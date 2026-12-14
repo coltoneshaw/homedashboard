@@ -17,7 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/coltoneshaw/starter/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Open returns a store on a fresh database, migrated to the latest version

@@ -1,9 +1,9 @@
-// Command starter is the web application: the JSON API and the embedded UI in
+// Command homedashboard is the web application: the JSON API and the embedded UI in
 // one binary.
 //
-//	starter              serve (the default)
-//	starter healthcheck  exit 0 when the local server answers /healthz
-//	starter version      print the build version
+//	homedashboard              serve (the default)
+//	homedashboard healthcheck  exit 0 when the local server answers /healthz
+//	homedashboard version      print the build version
 //
 // healthcheck exists because the runtime image is distroless: there is no
 // shell, curl or wget to probe with, so the binary probes itself.
@@ -21,9 +21,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/coltoneshaw/starter/internal/config"
-	"github.com/coltoneshaw/starter/internal/httpapi"
-	"github.com/coltoneshaw/starter/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/httpapi"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -46,7 +46,7 @@ func main() {
 		err = fmt.Errorf("unknown command %q (want serve, healthcheck or version)", cmd)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "starter:", err)
+		fmt.Fprintln(os.Stderr, "homedashboard:", err)
 		os.Exit(1)
 	}
 }
@@ -84,7 +84,7 @@ func serve() error {
 		// Refuse by name rather than fail later in whatever query first
 		// touches a missing column.
 		return errors.New("the database has unapplied migrations: run `make migrate` " +
-			"(or starter-migrate up), or set MIGRATE_ON_START=true")
+			"(or homedashboard-migrate up), or set MIGRATE_ON_START=true")
 	}
 
 	srv := &http.Server{

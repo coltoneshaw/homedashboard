@@ -9,7 +9,7 @@ export function App() {
     <AppShell header={{ height: 56 }} padding="md">
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
-          <Title order={3}>starter</Title>
+          <Title order={3}>homedashboard</Title>
           <HealthBadge />
         </Group>
       </AppShell.Header>

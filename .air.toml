@@ -3,8 +3,8 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-cmd = "go build -o ./tmp/starter ./cmd/starter"
-entrypoint = ["./tmp/starter", "serve"]
+cmd = "go build -o ./tmp/homedashboard ./cmd/homedashboard"
+entrypoint = ["./tmp/homedashboard", "serve"]
 # Deliberately not "sql". Watching migrations meant writing one restarted the
 # server; migrations apply with `make migrate`, as a separate decision.
 include_ext = ["go"]

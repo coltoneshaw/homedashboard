@@ -1,4 +1,4 @@
-# starter
+# homedashboard
 
 Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, layout and commands; this file is the rules.
 

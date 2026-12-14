@@ -42,15 +42,15 @@ RUN --mount=type=cache,target=/go/pkg/mod \
        -o /out/ ./cmd/...
 
 # distroless/static: no shell, no package manager, CA certs and tzdata only,
-# and runs as uid 65532. The binary health-checks itself (`starter
+# and runs as uid 65532. The binary health-checks itself (`homedashboard
 # healthcheck`) because there is no curl or wget to do it.
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
-COPY --from=build /out/starter /out/starter-migrate /usr/local/bin/
+COPY --from=build /out/homedashboard /out/homedashboard-migrate /usr/local/bin/
 ENV LISTEN_ADDR=0.0.0.0:8080 \
     LOG_FORMAT=json
 EXPOSE 8080
 USER nonroot:nonroot
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
-    CMD ["/usr/local/bin/starter", "healthcheck"]
-ENTRYPOINT ["/usr/local/bin/starter"]
+    CMD ["/usr/local/bin/homedashboard", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/homedashboard"]
 CMD ["serve"]

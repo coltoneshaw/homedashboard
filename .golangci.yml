@@ -106,7 +106,7 @@ formatters:
   settings:
     goimports:
       # Own imports grouped after third-party. `make init` rewrites this.
-      local-prefixes: [github.com/coltoneshaw/starter]
+      local-prefixes: [github.com/coltoneshaw/homedashboard]
   exclusions:
     paths:
       - web/node_modules

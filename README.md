@@ -1,24 +1,7 @@
-# starter
+# homedashboard
 
 A Go API and a Mantine UI shipped as one binary, with Postgres behind it.
 
-<!-- template:start -->
-## Using this template
-
-This is the shared baseline cut from factoryd (range-factory) and stigsmith: factoryd's strict frontend and lint policy, plus stigsmith's generated wire types, CI shape and container build.
-
-```bash
-gh repo create coltoneshaw/myapp --template coltoneshaw/go-mantine-starter --private --clone
-cd myapp
-make init NAME=myapp MODULE=github.com/coltoneshaw/myapp
-make db-up && make ui-install && make check
-git add -A && git commit -m "Initialise from go-mantine-starter"
-```
-
-`make init` rewrites the module path, the binary names (`cmd/myapp`, `cmd/myapp-migrate`), the compose project, the Postgres user and database, and the UI title, then deletes itself and this section. Change `DB_PORT` in the Makefile (and the CI service port) if two projects will run their dev databases at once.
-
-Then replace the sample notes feature (`internal/store/migrations/00001_notes.sql`, the notes routes in `internal/httpapi/routes.go`, `web/src/features/notes/`) with your first real one.
-<!-- template:end -->
 
 ## Stack
 
@@ -84,8 +67,8 @@ With `MIGRATE_ON_START=false` the server refuses to start against a schema with 
 ## Layout
 
 ```
-cmd/starter/            the server (serve | healthcheck | version)
-cmd/starter-migrate/    up | down | down-to N | status
+cmd/homedashboard/            the server (serve | healthcheck | version)
+cmd/homedashboard-migrate/    up | down | down-to N | status
 internal/config/        environment parsing, the complete list of settings
 internal/store/         pgx pool, goose migrator, every SQL query
 internal/storetest/     a migrated scratch database per test

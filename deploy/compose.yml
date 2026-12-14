@@ -7,20 +7,20 @@
 # Required values use `:?` so a missing secret stops `up` with its name
 # instead of starting a database with an empty password. CI parses this file
 # (`docker compose config`) so a typo is found before a deploy is.
-name: starter-deploy
+name: homedashboard-deploy
 
 services:
   db:
     image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     restart: unless-stopped
     environment:
-      POSTGRES_USER: starter
+      POSTGRES_USER: homedashboard
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: starter
+      POSTGRES_DB: homedashboard
     volumes:
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U starter -d starter"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U homedashboard -d homedashboard"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -31,13 +31,13 @@ services:
       context: ..
       args:
         VERSION: ${VERSION:-dev}
-    image: ${IMAGE:-starter:latest}
+    image: ${IMAGE:-homedashboard:latest}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://starter:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/starter?sslmode=disable
+      DATABASE_URL: postgres://homedashboard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/homedashboard?sslmode=disable
       # A deployment migrates on start; the dev loop never does (see the
       # Makefile's `dev` target).
       MIGRATE_ON_START: "true"

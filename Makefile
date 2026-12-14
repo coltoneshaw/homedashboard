@@ -1,4 +1,4 @@
-# starter: Go API + Mantine UI in one binary, Postgres behind it.
+# homedashboard: Go API + Mantine UI in one binary, Postgres behind it.
 #
 # `make check` is the gate. It is what CI runs and what must be green before a
 # push. CI calls these same targets rather than restating them, so the gate and
@@ -7,7 +7,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-APP     := starter
+APP     := homedashboard
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
 IMAGE   ?= $(APP):$(VERSION)
@@ -55,7 +55,7 @@ export DB_PORT
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset migrate migrate-down migrate-status psql \
-        docker-build docker-run docker-down init clean
+        docker-build docker-run docker-down clean
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -175,7 +175,7 @@ webui-check: ## Refuse a placeholder-only or relatively-referenced bundle
 	@test -f $(WEBUI_DIR)/.keep || { echo "!! $(WEBUI_DIR)/.keep is missing; web/public/.keep must exist"; exit 1; }
 
 # ── Build ───────────────────────────────────────────
-build: ui-build ## Build bin/starter and bin/starter-migrate (frontend embedded)
+build: ui-build ## Build bin/homedashboard and bin/homedashboard-migrate (frontend embedded)
 	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
 
 build-linux: ui-build ## Cross-build linux/amd64 into bin/linux-amd64/
@@ -236,9 +236,6 @@ psql: ## Shell on the dev database
 	@docker compose exec db psql -U $(APP) -d $(APP)
 
 # ── Project ─────────────────────────────────────────
-init: ## Rename this template: make init NAME=myapp MODULE=github.com/you/myapp
-	@./scripts/init.sh "$(NAME)" "$(MODULE)"
-
 clean: ## Remove build output
 	rm -rf bin tmp coverage.out
 	find $(WEBUI_DIR) -mindepth 1 ! -name .keep -exec rm -rf {} +

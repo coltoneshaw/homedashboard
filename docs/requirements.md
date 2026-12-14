@@ -1,0 +1,246 @@
+# Family Home Dashboard: requirements log
+
+Living document. Requirements are logged as they come up, then mapped to phases once the interview is done.
+
+Status key: **Decided** (agreed), **Proposed** (suggested, not confirmed), **Open** (needs an answer).
+
+Sources: `spec` = the original "2027 Family Home Dashboard" write-up, `interview` = answers given in conversation.
+
+## 1. Vision
+
+A wall-mounted, touch-first family dashboard in the living room that also works on phones and laptops. Anyone in the family should be able to walk up and immediately see what's happening today, what needs doing, what's coming up and what we're working toward together. It supports the 2027 "Year of Intentional Living".
+
+## 2. Decisions so far
+
+| ID | Decision | Status |
+|---|---|---|
+| D-1 | The budget is mid-migration from YNAB to Actual. Build against YNAB first, behind a provider interface so Actual can replace it | Decided |
+| D-2 | Todoist is no longer in use. Tasks must be easy for the whole family and must not need extra subscriptions | Decided |
+| D-3 | Tasks are built into the dashboard's own database, with optional Google Tasks sync later | Proposed |
+| D-4 | Apple Reminders is skipped (no server API) | Proposed |
+| D-5 | Built from Colton's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
+| D-7 | The existing `household` Go app (kids' Plex review queue) is pulled into this dashboard as a module | Decided |
+| D-8 | Hostname is `home.silverhollow.xyz` | Decided |
+| D-6 | First deliverable is a plan, no code until it is agreed | Decided |
+
+## 3. Requirements
+
+### Devices and display
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| DEV-1 | Runs on a living-room touchscreen (27–32", 4K, Raspberry Pi 5, Chromium kiosk) | spec | Decided |
+| DEV-2 | Same app works on mobile and laptops | interview | Decided |
+| DEV-3 | Touch-first: large targets, recognizable icons, readable across the room | spec | Decided |
+| DEV-4 | Usable by a 5- and 7-year-old | spec | Decided |
+| DEV-5 | Light and dark modes | spec | Decided |
+| DEV-6 | When the room is dark the screen switches to dark mode and dims; late at night or with nobody around it turns off; touch or motion wakes it | interview | Decided |
+| DEV-9 | Light level and presence come from Home Assistant sensors, not hardware wired to the Pi | interview | Decided |
+| DEV-7 | Automatic screen wake and sleep | spec | Decided |
+| DEV-8 | Degrades gracefully when an integration is unavailable | spec | Decided |
+
+### Profiles and access
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| PRO-0 | Four profiles to start: two parents and two kids. Nobody else yet, but more can be added in admin | interview | Decided |
+| PRO-1 | Each family member has a profile with a face/photo and a colour | interview, spec | Decided |
+| PRO-2 | Kids' faces sit on the home screen; tapping one opens that child's personalized dashboard | interview | Decided |
+| PRO-3 | Tapping a face opens that person's normal dashboard with no PIN. A PIN only unlocks more (step-up), it is never needed for everyday use | interview | Decided |
+| PRO-4 | A personal dashboard flips back to the family dashboard after inactivity | interview | Decided, timeout Open |
+| PRO-5 | A child's dashboard shows what is needed from them (chores, tasks, schedule) | interview | Decided |
+| PRO-6 | A parent PIN unlocks the admin console, real budget numbers and YNAB approvals | interview | Decided |
+| PRO-8 | The wall screen authenticates with its own long-lived kiosk device token, not a person's login. Phones and laptops use Authentik single sign-on | interview | Decided |
+| PRO-9 | Authentik is where people and what they can do are defined. Every family member, kids included, is an Authentik user; groups there set their permissions in the dashboard | interview | Decided, group design Open |
+| PRO-11 | A PIN is a lightweight sign-in as that Authentik user: it opens a short, dashboard-only session with that person's permissions. It must be very easy to use | interview | Decided |
+| PRO-12 | The dashboard's admin console can create and edit people by writing to Authentik, so there is one source of truth without having to use Authentik's own UI | interview | Proposed |
+| PRO-10 | A PIN never works as an Authentik login for other apps. It is accepted only on a device holding a kiosk token, and locks out after repeated wrong attempts | interview | Proposed |
+| PRO-7 | The unlocked state ends on its own after a short idle period and when the screen returns to the family view | interview | Proposed |
+
+### Admin console
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| ADM-1 | An admin console for parents | interview | Decided |
+| ADM-2 | Create and edit profiles (name, photo, colour, PIN, role) | interview | Decided |
+| ADM-3 | Configure integrations (connect accounts, pick calendars, budget, etc.) | interview ("other things") | Proposed |
+| ADM-4 | Configure chores, rewards, thresholds and goals | spec | Proposed |
+
+### Idle and ambient mode
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| IDL-1 | When inactive, the dashboard shows family photos, possibly as a collage | interview | Decided, layout Open |
+| IDL-2 | Photos come from one dedicated Immich album (e.g. "Dashboard") that the family adds to. It does not exist yet; create it with a few test photos at build time | interview | Decided |
+| IDL-3 | Touch (or presence) returns to the family home screen | spec | Proposed |
+
+Note: the interview said the dashboard "needs to be inadvice and show a photo collage". This is logged as "when inactive". Correct it if it meant something else.
+
+### Tasks
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| TSK-1 | Parents can assign tasks to each other and to the kids | interview | Decided |
+| TSK-2 | Household tasks, reminders and responsibilities visible on the dashboard | spec | Decided |
+| TSK-3 | No extra subscriptions needed for the family to use tasks | interview | Decided |
+
+### Chores and rewards
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| CHR-1 | Yellow weekly chores and blue monthly chores | spec | Decided |
+| CHR-2 | Recurring chores with automatic resets | spec | Decided |
+| CHR-3 | Child-friendly completion: a tap counts immediately, with no parent approval step. Parents can undo it | interview | Decided |
+| CHR-4 | One shared family reward: everyone's chores fill the same weekly and monthly progress | interview | Decided |
+| CHR-5 | Configurable reward thresholds | spec | Decided |
+| CHR-6 | Rotating parent/child teams | spec | Decided |
+| CHR-7 | Travel mode when Colton is away | spec | Decided |
+
+### Calendar and travel
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| CAL-1 | Consolidated family schedule from multiple Google Calendars | spec | Decided |
+| CAL-2 | Work travel, vacations and family logistics shown | spec | Decided |
+| CAL-3 | Both parents' Google calendars appear everywhere a schedule is shown | interview | Decided |
+| CAL-4 | Both parents' Gmail is read to surface important things: action items proposed as tasks or events for a parent to accept | interview | Decided |
+| CAL-5 | Flights come from Google Calendar, where Flighty already puts them. No separate flight parsing | interview | Decided |
+| CAL-6 | Package deliveries are pulled from Gmail onto the dashboard | interview | Decided |
+
+### Weather
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| WTH-1 | Weather shown on the dashboard, sourced from Home Assistant | interview | Decided |
+
+### Meals
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| MEA-1 | Weekly breakfast, lunch and dinner plan | spec | Decided |
+| MEA-2 | Tonight's dinner shown prominently | spec | Decided |
+| MEA-3 | Freezer meal inventory | spec | Decided |
+| MEA-4 | Grocery list is built into the dashboard, added to by tap or voice | interview | Decided |
+| MEA-8 | Send a recipe from the dashboard to a phone: a QR code that opens or downloads it is the baseline | interview | Decided |
+| MEA-9 | AirDrop-style delivery through the Mac mini relay, if it proves feasible | interview | Proposed, needs research |
+| MEA-7 | The grocery list exports as simple lists grouped by store | interview | Decided |
+| MEA-10 | Items remember their usual store (e.g. toilet paper at Costco, other things at Trader Joe's), and the list is grouped by store. Start simple and refine the grouping over time | interview | Decided |
+| MEA-5 | Accommodates work travel and busy evenings | spec | Decided |
+| MEA-6 | Recipe access. Crouton has no known API, so moving to a recipe platform the dashboard can read is acceptable. Candidate: self-hosted Mealie | interview | Proposed, needs evaluation |
+
+### Finances
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| FIN-1 | Pull budget data from YNAB | interview | Decided |
+| FIN-2 | Home screen shows visuals only (e.g. bar charts), no real amounts | interview | Decided |
+| FIN-3 | A PIN is required to see actual numbers | interview | Decided |
+| FIN-4 | Show YNAB transactions and approve them from the dashboard | interview | Decided |
+| FIN-5 | Monthly spending against budget, remaining discretionary | spec | Decided |
+| FIN-6 | Emergency fund progress, savings and project goals | spec | Decided |
+| FIN-7 | Annual spending priorities | spec | Decided |
+
+### Goals and intentional living
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| GOL-1 | Set goals as a family and track them | interview | Decided |
+| GOL-2 | Goal types include run length, savings and working out | interview | Decided |
+| GOL-3 | Individual and shared goals | spec | Decided |
+| GOL-4 | Annual family priorities and progress toward the 2027 plan | spec | Decided |
+| GOL-5 | Weekly family commitments, date nights and intentional family time | spec | Decided |
+| GOL-6 | Health and habit tracking | spec | Decided |
+| GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava or Apple Health for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
+| GOL-8 | A parent can set a big goal with a deadline (e.g. run a marathon by March) and break it into smaller goals assigned to each week | interview | Decided |
+| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Colton can feed himself | interview | Decided |
+| GOL-9 | Weekly sub-goals are checked off automatically from synced data when it exists | interview | Decided |
+
+### Smart home
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| HA-1 | Home Assistant integration pulling device and household status | interview, spec | Decided |
+| HA-2 | Status at a glance: doors, locks, garage, temperatures, who's home, things left on | interview | Decided |
+| HA-3 | Quick controls for lights, thermostat, locks and garage | interview | Decided |
+| HA-4 | One-tap scenes and routines | interview | Decided |
+| HA-6 | The dashboard is an extension of the WiiM/Linkplay speaker network through Home Assistant: now playing, play and pause, volume, room grouping, source | interview | Decided |
+| HA-5 | Live camera views and a doorbell pop-up on the wall screen | interview | Decided |
+
+### Movies and TV
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| MOV-1 | Movie approval: parents allow or block titles for the kids' Plex profile, carried over from the `household` app | interview | Decided |
+| MOV-2 | Search for movies and shows and request them, as Seerr does, using the Seerr instance already in the cluster | interview | Decided |
+| MOV-3 | Show new releases on the dashboard | interview | Decided, placement Open |
+| MOV-4 | A kid's request waits for a parent to approve it | — | Proposed |
+
+### Voice and AI
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| AI-1 | A microphone on the display for easy input, started by a large on-screen mic button. Nothing listens until tapped | interview | Decided |
+| AI-2 | Walk up and speak naturally; the assistant turns it into actions, including several in one go (e.g. adding multiple tasks) | interview | Decided |
+| AI-3 | All AI runs locally, reusing the cluster's existing Ollama and LiteLLM stack. No cloud AI | interview | Decided |
+| AI-6 | Local speech-to-text service. None exists in the cluster today, so one has to be added | finding | Proposed |
+| AI-5 | Camera or vision AI | interview | Out of scope ("seeing" meant understanding speech) |
+| AI-4 | Daily briefings, recommendations and proactive reminders | spec (phase 6) | Proposed |
+
+### Platform
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| PLT-1 | Custom-built, fully modifiable, no dashboard subscription or proprietary ecosystem | spec | Decided |
+| PLT-2 | App and data run in the homelab; the Pi is a disposable display client | spec | Decided |
+| PLT-3 | Extensible with more integrations | spec | Decided |
+| PLT-5 | This is a life management system in two parts: a server in the cluster that holds the database and is the hub everything goes through, and clients on top of it (wall screen, phones, laptops) | interview | Decided |
+| PLT-6 | The server is API-first: everything the UI can do is available through a documented API with service tokens, so other tools can read and write | interview | Proposed |
+| PLT-7 | The server sends events as webhooks (task assigned, chore done, goal reached, and so on) that n8n can react to | interview | Proposed |
+| PLT-8 | n8n, already in the cluster, handles the long tail of glue automations instead of each being hard-coded in the server | interview | Proposed, split Open |
+| PLT-4 | Hardware budget of $1,000 all-in | spec | Decided |
+
+## 4. Open questions
+
+1. Tech stack and deployment target (D-5).
+- Evaluate Mealie as the recipe platform, including whether Crouton recipes can be moved across (MEA-6).
+- Where the repo and image builds live: GitHub (as the template is set up) or Gitea and Woodpecker (as the cluster apps are).
+- Which integrations live in the server and which in n8n (PLT-8).
+- Access away from home through the external ingress: leaning yes, Colton still deciding.
+- Authentik group and permission design (PRO-9).
+- Whether the Mac mini can AirDrop on request (MEA-9).
+
+## 5. Existing environment (beekeeper cluster, surveyed 2026-12-14)
+
+What the dashboard can integrate with or must fit into. Read-only survey; nothing was changed.
+
+| Area | What exists | Implication |
+|---|---|---|
+| Cluster | Talos Kubernetes (1 control plane, 3 workers), Flux GitOps, Gitea, Woodpecker CI | Deploy as a normal cluster app via a PR to the beekeeper repo |
+| App conventions | bjw-s `app-template` HelmRelease, iSCSI PVC, VolSync backups, SOPS secrets, non-root containers, pinned image tags | Follow `beekeeper/docs/ADDING-AN-APP.md` |
+| Ingress and auth | Traefik internal (LAN) with Authentik forward-auth; Traefik external needs a device certificate | Phones and laptops get SSO for free. The kiosk needs its own way in |
+| Database | CloudNativePG operator in use by several apps | Postgres is available the standard way |
+| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.silverhollow.xyz`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
+| Local AI limits | One model loaded at a time, one request at a time; idle models unload after 10 minutes | First voice request after idle will be slow while the model loads |
+| Speech-to-text | Nothing deployed (no Whisper or similar found) | Must be added for the mic feature |
+| AI roadmap | Cluster notes say the AI stack is due to be rearchitected | Talk to LiteLLM only, never to Ollama directly, so the change doesn't break the dashboard |
+| Home Assistant | HAOS virtual machine at `ha.silverhollow.xyz`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
+| Photos | Immich running, about 22k assets; iCloud stays primary and Immich is the independent copy | Use the Immich API with a read-only key |
+| Budget | Actual Budget deployed at `actual.silverhollow.xyz`; YNAB still in use with an API key | Both are reachable |
+| Notifications | ntfy running | Candidate for pushing recipes and reminders to phones |
+| Existing dashboard | `household` Go app at `household.silverhollow.xyz` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
+
+## 6. Interview log
+
+- **2026-12-14, round 1:** YNAB first. Todoist dropped; tasks must be subscription-free and family-friendly. Plan before code. Stack details to follow.
+- **2026-12-14, round 2:** Added admin console, kids' face tiles with personal dashboards, idle photo mode, darkness sensing, mic and built-in AI, local GPU vision, parent task assignment, Home Assistant, weather, PIN-gated finances with visual-only home view, YNAB transaction approval, family goal tracking.
+- **2026-12-14, round 3:** Tap a face for a normal dashboard, PIN only as a step-up for admin and finances. AI fully local. "Seeing stuff" meant speech understanding, so no camera or vision. Photos from Immich.
+- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Colton's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
+- **2026-12-14, round 5:** Dark room: dim then sleep, driven by Home Assistant light and presence sensors. Home Assistant covers status, quick controls, scenes, cameras and doorbell. Strava is the first fitness source.
+- **2026-12-14, round 6:** Chores count immediately. One shared family reward. Grocery list built in, with export. Weather from Home Assistant. StrongLifts and Crouton to be pulled in. Flights arrive through Google Calendar via Flighty.
+- **2026-12-14, round 7:** Immich already running. Four profiles to start. Both parents' Gmail and calendars. Local AI reuses the existing cluster stack. New: send recipes to phones; control the speaker network. Cluster surveyed and logged in section 5.
+- **2026-12-14, round 8:** Budget is mid-migration, YNAB first. The `household` app gets pulled in. Speakers are WiiM/Linkplay via Home Assistant. Recipes go to phones by QR code, with AirDrop via the Mac mini as a stretch.
+- **2026-12-14, round 9:** Photos from a new dedicated Immich album. Open to a new recipe platform. StrongLifts is manual or self-fed. Grocery list grouped by usual store, exported as simple lists.
+- **2026-12-14, round 10:** Kiosk device token agreed. PINs should map to Authentik users; proposed as profile-to-Authentik linking.
+- **2026-12-14, round 11:** Hostname agreed. Remote access leaning yes, undecided. People and permissions to live in Authentik, with PINs as a lightweight sign-in. Added movies: approval, Seerr-style search and requests, new releases.
+- **2026-12-14, round 12:** Framed as a two-part life management system: a hub server in the cluster plus clients. n8n is available and underused; proposed as the home for glue automations.
+- **2026-12-14, round 13:** Stack settled: the `go-mantine-homedashboard` template.

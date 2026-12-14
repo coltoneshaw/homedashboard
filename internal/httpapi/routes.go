@@ -8,8 +8,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/coltoneshaw/starter/internal/store"
-	"github.com/coltoneshaw/starter/internal/wire"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // registerAPI wires every typed JSON endpoint. One place to read the whole API

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/coltoneshaw/starter/internal/storetest"
-	"github.com/coltoneshaw/starter/internal/wire"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func newTestServer(t *testing.T) *httptest.Server {

@@ -5,7 +5,7 @@
 # diff, so a rename on the server cannot ship with the browser asking for the
 # old field.
 packages:
-  - path: "github.com/coltoneshaw/starter/internal/wire"
+  - path: "github.com/coltoneshaw/homedashboard/internal/wire"
     output_path: "web/src/lib/wire.ts"
     indent: "  "
     type_mappings:

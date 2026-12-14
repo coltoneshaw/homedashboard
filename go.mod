@@ -1,4 +1,4 @@
-module github.com/coltoneshaw/starter
+module github.com/coltoneshaw/homedashboard
 
 go 1.27.0
 

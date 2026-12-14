@@ -12,7 +12,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
-	"github.com/coltoneshaw/starter/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // APIPrefix is where every JSON endpoint lives. One prefix means the Vite dev
@@ -38,7 +38,7 @@ func New(db *store.DB, log *slog.Logger, version string) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	cfg := huma.DefaultConfig("starter", s.version)
+	cfg := huma.DefaultConfig("homedashboard", s.version)
 	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
 	// No $schema field injected into every response body: it would appear in
 	// the generated TypeScript as a field nobody set.

@@ -1,15 +1,15 @@
 # Local development database, and nothing else: the server runs on the host
 # under air, because rebuilding a container per edit is friction with no
 # payoff. The deployable stack (app + database) is deploy/compose.yml.
-name: starter
+name: homedashboard
 
 services:
   db:
     image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     environment:
-      POSTGRES_USER: starter
-      POSTGRES_PASSWORD: starter
-      POSTGRES_DB: starter
+      POSTGRES_USER: homedashboard
+      POSTGRES_PASSWORD: homedashboard
+      POSTGRES_DB: homedashboard
     ports:
       # Loopback only: a dev database with a hardcoded password has no business
       # on 0.0.0.0. The host port dodges a system Postgres (see DB_PORT in the
@@ -20,7 +20,7 @@ services:
     healthcheck:
       # Over TCP (-h): the image's first-boot init runs a temporary server on
       # the socket only, so a socket probe lets `up --wait` return early.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U starter -d starter"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U homedashboard -d homedashboard"]
       interval: 2s
       timeout: 3s
       retries: 20

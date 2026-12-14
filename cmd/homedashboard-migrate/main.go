@@ -1,9 +1,9 @@
-// Command starter-migrate applies and rolls back the database schema.
+// Command homedashboard-migrate applies and rolls back the database schema.
 //
-//	starter-migrate up          apply every pending migration
-//	starter-migrate down        roll back exactly one migration
-//	starter-migrate down-to N   unwind to version N (0 empties the schema)
-//	starter-migrate status      list migrations and whether each is applied
+//	homedashboard-migrate up          apply every pending migration
+//	homedashboard-migrate down        roll back exactly one migration
+//	homedashboard-migrate down-to N   unwind to version N (0 empties the schema)
+//	homedashboard-migrate status      list migrations and whether each is applied
 //
 // A separate binary from the server so that "change the schema" is always a
 // deliberate act with its own command line, never a side effect of a restart.
@@ -19,20 +19,20 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/coltoneshaw/starter/internal/config"
-	"github.com/coltoneshaw/starter/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
-		fmt.Fprintln(os.Stderr, "starter-migrate:", err)
+		fmt.Fprintln(os.Stderr, "homedashboard-migrate:", err)
 		os.Exit(1)
 	}
 }
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: starter-migrate up | down | down-to N | status")
+		return errors.New("usage: homedashboard-migrate up | down | down-to N | status")
 	}
 	cfg, err := config.FromEnv()
 	if err != nil {
@@ -61,7 +61,7 @@ func run(args []string) error {
 		return db.MigrateDown(ctx, log)
 	case "down-to":
 		if len(args) != 2 {
-			return errors.New("usage: starter-migrate down-to N")
+			return errors.New("usage: homedashboard-migrate down-to N")
 		}
 		v, err := strconv.ParseInt(args[1], 10, 64)
 		if err != nil || v < 0 {

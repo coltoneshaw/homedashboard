@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/coltoneshaw/starter/internal/store"
-	"github.com/coltoneshaw/starter/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
 func TestNotesRoundTrip(t *testing.T) {
