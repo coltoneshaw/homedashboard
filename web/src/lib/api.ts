@@ -52,10 +52,12 @@ async function problemMessage(response: Response): Promise<string> {
 const unauthorizedListeners = new Set<() => void>();
 
 /**
-Calls the listener whenever the server answers 401: the device token or the
-PIN session behind this page is gone. The session provider listens and asks
-for the session again, so the screen falls back to what it may still show.
-Returns the function that stops listening.
+Calls the listener whenever the server answers 401 or 403: the device token
+is gone, or the PIN session behind this page is (the device under it still
+answers, so that one is a 403). The session provider listens and asks for the
+session again, so the screen falls back to what it may still show. A 403 that
+is a plain "not yours to change" costs one extra session request and changes
+nothing. Returns the function that stops listening.
 */
 export function onUnauthorized(listener: () => void): () => void {
   unauthorizedListeners.add(listener);
@@ -98,7 +100,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   if (!response.ok) {
     // Not for the session request itself: its listener asks for the session
     // again, and a server that answered that with a 401 would be asked forever.
-    if (path !== '/session' && response.status === 401) {
+    if (path !== '/session' && (response.status === 401 || response.status === 403)) {
       for (const listener of unauthorizedListeners) listener();
     }
     throw new ApiError(response.status, await problemMessage(response));

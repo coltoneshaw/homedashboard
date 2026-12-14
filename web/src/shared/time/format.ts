@@ -40,6 +40,40 @@ export function formatLongDate(date: Date, timezone: string): string {
 }
 
 /**
+"Dec 14, 10:05 am": a moment in Admin, where a table says when something
+last happened. Unlike the wall's clock it says am or pm, because nothing
+around it does.
+*/
+export function formatDateTime(date: Date, timezone: string): string {
+  const {
+    month = '',
+    day = '',
+    hour = '',
+    minute = '',
+    dayPeriod = '',
+  } = parts(date, timezone, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${month} ${day}, ${hour}:${minute} ${dayPeriod.toLowerCase()}`;
+}
+
+/**
+"March 9": a date the API gives as `YYYY-MM-DD`, without its year. Read as
+written, in no timezone: a birthday is the same day everywhere.
+*/
+export function formatMonthDay(isoDate: string): string {
+  const { month = '', day = '' } = parts(new Date(`${isoDate}T12:00:00Z`), 'UTC', {
+    month: 'long',
+    day: 'numeric',
+  });
+  return `${month} ${day}`;
+}
+
+/**
 The local date as `YYYY-MM-DD`, the form the API takes and gives.
 */
 export function localDate(date: Date, timezone: string): string {

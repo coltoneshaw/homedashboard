@@ -121,15 +121,25 @@ describe('onUnauthorized', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('tells them about a 403 too: a PIN session that ended leaves the device, which is refused', async () => {
+    stubApi({ 'GET /api/v1/people/details': () => json({ title: 'Forbidden' }, 403) });
+    const listener = vi.fn();
+    const stop = onUnauthorized(listener);
+
+    await expect(apiJson('GET', '/people/details')).rejects.toMatchObject({ status: 403 });
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
   it('stays quiet for other refusals and for the session request itself', async () => {
     stubApi({
-      'GET /api/v1/todos': () => json({ title: 'Forbidden' }, 403),
+      'GET /api/v1/todos': () => json({ title: 'Conflict' }, 409),
       'GET /api/v1/session': () => json({ title: 'Unauthorized' }, 401),
     });
     const listener = vi.fn();
     const stop = onUnauthorized(listener);
 
-    await expect(apiJson('GET', '/todos')).rejects.toMatchObject({ status: 403 });
+    await expect(apiJson('GET', '/todos')).rejects.toMatchObject({ status: 409 });
     await expect(apiJson('GET', '/session')).rejects.toMatchObject({ status: 401 });
     expect(listener).not.toHaveBeenCalled();
     stop();

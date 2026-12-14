@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatClock, formatLongDate, formatSleeps, localDate, weekdayName } from './format';
+import {
+  formatClock,
+  formatDateTime,
+  formatLongDate,
+  formatMonthDay,
+  formatSleeps,
+  localDate,
+  weekdayName,
+} from './format';
 
 const CHICAGO = 'America/Chicago';
 
@@ -16,6 +24,24 @@ describe('formatClock', () => {
 
   it("uses the household's timezone", () => {
     expect(formatClock(new Date('2026-12-14T16:05:00Z'), 'Europe/London')).toBe('4:05');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('writes the day and the time, with am or pm', () => {
+    expect(formatDateTime(new Date('2026-12-14T16:05:00Z'), CHICAGO)).toBe('Dec 14, 10:05 am');
+    expect(formatDateTime(new Date('2026-12-14T21:30:00Z'), CHICAGO)).toBe('Dec 14, 3:30 pm');
+  });
+
+  it('is the household day, not the UTC one', () => {
+    expect(formatDateTime(new Date('2026-12-15T03:00:00Z'), CHICAGO)).toBe('Dec 14, 9:00 pm');
+  });
+});
+
+describe('formatMonthDay', () => {
+  it('writes a date without its year, the same day in every timezone', () => {
+    expect(formatMonthDay('1988-03-09')).toBe('March 9');
+    expect(formatMonthDay('2020-12-31')).toBe('December 31');
   });
 });
 

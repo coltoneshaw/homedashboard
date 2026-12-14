@@ -10,7 +10,7 @@ import { SessionProvider } from '@/shared/session/SessionProvider';
 import { adminTheme } from '@/shared/theme/adminTheme';
 import { json, stubApi } from '@/test/renderUi';
 import { setStubSession } from '@/test/stubSession';
-import { health } from '@/test/wireFixtures';
+import { apiTokenList, deviceList, health, personDetailList, settings } from '@/test/wireFixtures';
 import { routes } from './router';
 
 const PARENT: Partial<Session> = { kind: 'pin', personId: 1, role: 'parent', canAdmin: true };
@@ -19,7 +19,14 @@ const PARENT: Partial<Session> = { kind: 'pin', personId: 1, role: 'parent', can
 The real route table and layouts at an address, as a given session.
 */
 function renderApp(path: string, session: Partial<Session> = {}) {
-  stubApi({ 'GET /api/v1/health': () => json(health()) });
+  stubApi({
+    'GET /api/v1/health': () => json(health()),
+    // What Foundation's own admin pages ask for.
+    'GET /api/v1/people/details': () => json(personDetailList()),
+    'GET /api/v1/devices': () => json(deviceList()),
+    'GET /api/v1/tokens': () => json(apiTokenList()),
+    'GET /api/v1/settings': () => json(settings()),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
@@ -104,6 +111,16 @@ describe('admin routes', () => {
     const router = renderApp('/admin', PARENT);
     expect(await screen.findByRole('heading', { level: 2, name: 'People' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/admin/people');
+    expect(await screen.findByRole('row', { name: /Colton/ })).toBeInTheDocument();
+  });
+
+  it('shows the screens, the service tokens and the household settings under Devices', async () => {
+    renderApp('/admin/devices', PARENT);
+    expect(await screen.findByRole('row', { name: /Living room wall/ })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /Home Assistant/ })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: /^Timezone/ })).toHaveValue(
+      'America/Chicago',
+    );
   });
 
   it.each([
@@ -161,8 +178,11 @@ describe('admin routes', () => {
 
 describe('routes outside both layouts', () => {
   it('/enroll is the enrolment page, even for a browser that is not enrolled', async () => {
+    // No code after a # here, so it says so instead of asking the server.
     renderApp('/enroll', { authenticated: false, kind: 'none' });
-    expect(await screen.findByRole('heading', { name: 'Set up this screen' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'This link is not complete' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 

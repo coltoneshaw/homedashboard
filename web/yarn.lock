@@ -700,6 +700,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mantine/form@npm:^9.9.1":
+  version: 9.9.1
+  resolution: "@mantine/form@npm:9.9.1"
+  dependencies:
+    "@standard-schema/spec": "npm:^1.1.0"
+    fast-deep-equal: "npm:^3.1.3"
+    klona: "npm:^2.0.6"
+  peerDependencies:
+    react: ^19.2.0
+  checksum: 10c0/10678148bae9a795460dcd0b8565b9439f6471981e9ad5de14c0d08a14a2c2839d7e97cdc2f014d8c9c1cdc0529bac29caf38472772aa3cd09029dd5740a2abf
+  languageName: node
+  linkType: hard
+
 "@mantine/hooks@npm:^9.9.1":
   version: 9.9.1
   resolution: "@mantine/hooks@npm:9.9.1"
@@ -3338,6 +3351,7 @@ __metadata:
     "@fontsource-variable/fredoka": "npm:^5.3.1"
     "@fontsource-variable/nunito": "npm:^5.3.1"
     "@mantine/core": "npm:^9.9.1"
+    "@mantine/form": "npm:^9.9.1"
     "@mantine/hooks": "npm:^9.9.1"
     "@mantine/notifications": "npm:^9.9.1"
     "@playwright/test": "npm:^1.66.0"
@@ -3864,6 +3878,13 @@ __metadata:
   dependencies:
     "@keyv/serialize": "npm:^1.1.1"
   checksum: 10c0/c3ea795b6e03593ca57c8f70928a69bad14c13389a7fb75649a115ff55615244b04d8902798d841c17f0bb4a8a8866c97133b543b93f151b440170bba09176db
+  languageName: node
+  linkType: hard
+
+"klona@npm:^2.0.6":
+  version: 2.0.6
+  resolution: "klona@npm:2.0.6"
+  checksum: 10c0/94eed2c6c2ce99f409df9186a96340558897b3e62a85afdc1ee39103954d2ebe1c1c4e9fe2b0952771771fa96d70055ede8b27962a7021406374fdb695fd4d01
   languageName: node
   linkType: hard
 

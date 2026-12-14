@@ -18,6 +18,7 @@
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
     "@mantine/core": "^9.9.1",
+    "@mantine/form": "^9.9.1",
     "@mantine/hooks": "^9.9.1",
     "@mantine/notifications": "^9.9.1",
     "@tabler/icons-react": "^3.58.0",

@@ -1,8 +1,18 @@
-import { NotBuiltYet } from '@/shared/wall/NotBuiltYet';
+import { AdminPage } from '@/shared/ui/AdminPage';
+import { ScreensCard } from './ScreensCard';
+import { SettingsCard } from './SettingsCard';
+import { TokensCard } from './TokensCard';
 
 /**
-Devices and settings. A stub until its package replaces it.
+Admin, Devices and settings: the enrolled screens with their enrol links, the
+service tokens other systems use, and the household's settings.
 */
 export function DevicesAdminPage() {
-  return <NotBuiltYet name="Devices and settings" variant="admin" />;
+  return (
+    <AdminPage title="Devices and settings">
+      <ScreensCard />
+      <TokensCard />
+      <SettingsCard />
+    </AdminPage>
+  );
 }

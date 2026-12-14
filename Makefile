@@ -54,7 +54,8 @@ GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 #
 # DEV_DB is the database `make migrate`, `make seed`, `make dev`, `make run`
 # and `make psql` use. LISTEN_ADDR is where the Go server binds in
-# development. VITE_PORT is the Vite dev server's port.
+# development. VITE_PORT is the Vite dev server's port, and the one to open in
+# a browser under `make dev`.
 DB_PORT     ?= 5440
 DEV_DB      ?= $(APP)
 LISTEN_ADDR ?= 127.0.0.1:8080
@@ -63,9 +64,23 @@ export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_
 export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/postgres?sslmode=disable
 export DB_PORT
 
+# The browser test (`make ui-e2e`) has a database and a port of its own, both
+# derived from the checkout's, so it never touches DEV_DB or a server someone
+# has running, and two checkouts can run it at once.
+E2E_DB   ?= $(DEV_DB)_e2e
+E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(lastword $(subst :, ,$(LISTEN_ADDR))) + 100 )))
+E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
+
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.
+#
+# Under `make dev` the UI a browser opens is Vite's, so enrol links and their
+# QR codes have to name Vite's address, not the Go server's: that is
+# DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
+# the bundle embedded in the binary and keeps the server's own address.
+DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
 DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)
+DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL)
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
 # psql inside the dev database's container, as its superuser. The compose
@@ -81,7 +96,7 @@ DB_ADMIN := docker compose exec -T db
         docker-build docker-run docker-down clean
 
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 # ── Gate ────────────────────────────────────────────
@@ -182,8 +197,16 @@ ui-deadcode: ## knip: unused files, deps and exports
 
 ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every frontend check except the build
 
-ui-e2e: ## Playwright against a running app (E2E_BASE_URL, default :8080)
-	@cd $(WEB_DIR) && $(YARN) test:e2e
+# Playwright starts bin/homedashboard itself (web/playwright.config.ts) on
+# E2E_ADDR against E2E_DB, which is created empty here and dropped afterwards
+# whether the tests pass or not. E2E_DB goes into SQL as an identifier, so it
+# has to look like one. E2E_VERBOSE=1 shows the server's log.
+ui-e2e: build ## Playwright against the real binary on a scratch database (needs `make db-up`)
+	@[[ "$(E2E_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$(E2E_DB)" != "$(DEV_DB)" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$(E2E_DB)'"; exit 1; }
+	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
+	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
+	@cd $(WEB_DIR) && E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
+	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
 ui-build: ## Build the frontend into the Go embed directory
 	@cd $(WEB_DIR) && $(YARN) build
@@ -223,12 +246,12 @@ docker-down: ## Stop the deploy stack and delete its volume
 # migration and applying it are two decisions.
 dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
 	@trap 'kill 0' INT TERM EXIT; \
-	  $(DEV_SERVER_ENV) $(AIR) & \
+	  $(DEV_LOOP_ENV) $(AIR) & \
 	  (cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev) & \
 	  wait
 
 dev-backend: $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(DEV_SERVER_ENV) $(AIR)
+	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
@@ -237,8 +260,10 @@ run: ## Run the server once against the dev database, on LISTEN_ADDR
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
+# The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
+# open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(DEV_SERVER_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout on the machine. db-down and

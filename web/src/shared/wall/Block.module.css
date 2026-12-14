@@ -38,3 +38,9 @@
   background: none;
   color: var(--hd-text);
 }
+
+/* The dark scheme's border is darker than its ground, which is right for a
+   filled block and invisible for one that is only an outline. */
+:global([data-scheme='dark']) .dashed {
+  border-color: var(--hd-mute);
+}

@@ -1,7 +1,8 @@
 # homedashboard
 
-A Go API and a Mantine UI shipped as one binary, with Postgres behind it.
+The family's home dashboard: a wall screen in the living room, the same thing on phones and laptops, and an Admin for the parents. A Go API and a React UI shipped as one binary, with Postgres behind it.
 
+Product documents are under `docs/`: what it has to do (`requirements.md`), how the family uses it (`how-we-use-it.md`), the plan (`plan.md`) and the approved designs (`design/`).
 
 ## Stack
 
@@ -10,22 +11,59 @@ A Go API and a Mantine UI shipped as one binary, with Postgres behind it.
 | Backend | Go (pinned by go.mod's `toolchain` line), `net/http` + huma v2 for typed routes, validation and OpenAPI |
 | Database | Postgres 19, pgx v5, goose migrations embedded in the binary |
 | Contract | `internal/wire` Go structs generate `web/src/lib/wire.ts` with tygo; CI fails when it is stale |
-| Frontend | React 19 + React Compiler, Mantine 9, TanStack Query, React Router 7, Vite 8 |
-| Frontend tooling | yarn 4 (Berry, via corepack), TypeScript 6.0 strict+ (7 waits on typescript-eslint support), ESLint strict type-checked, oxfmt, knip, vitest, Playwright |
+| Live updates | Server-sent events at `/api/v1/events`; a change on one screen shows on every other |
+| Frontend | React 19 + React Compiler, Mantine 9, TanStack Query, React Router, Vite 8 |
+| Frontend tooling | yarn 4 (Berry, via corepack), TypeScript 6.0 strict+, ESLint strict type-checked, oxfmt, knip, vitest, Playwright |
 | Go tooling | golangci-lint v2 (curated strict set, gofumpt, goimports), air, gotestsum, govulncheck, all pinned in `./.tools` |
-| Container | Multi-stage, digest-pinned bases, distroless nonroot runtime (~25 MB), self-healthcheck |
+| Container | Multi-stage, digest-pinned bases, distroless nonroot runtime, self-healthcheck |
 
 ## Getting started
 
-Prerequisites: Go, Node 26 and corepack (`npm install -g corepack`), Docker.
+Prerequisites: Go, Node 26 with corepack (`npm install -g corepack`), Docker.
 
 ```bash
 make db-up        # Postgres on 127.0.0.1:5440
 make ui-install   # frontend dependencies
-make dev          # migrate, then air (:8080) and Vite (:5173) with hot reload
+make migrate      # create the schema in the dev database
+make seed         # the sample family; prints an enrol link and two PINs
+make dev          # air (Go, on LISTEN_ADDR) and Vite (on VITE_PORT) with hot reload
 ```
 
-Open http://localhost:5173. The API's OpenAPI docs are at http://localhost:8080/api/v1/docs.
+`make seed` ends with something like this:
+
+```
+Open this on the wall to enrol it as "Living room wall":
+  http://localhost:5173/enroll#hdd_...
+
+Sample PINs, to change in Admin:
+  Colton  1234
+  Haley  4321
+```
+
+Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
+
+The link is for `make dev`, where the browser talks to Vite. To use the binary alone (`make build`, then `make run`), open the same link on the Go server's address instead: the part after the `#` is the same.
+
+The OpenAPI document is at `/api/v1/openapi.json`.
+
+### How a browser gets in
+
+Nothing is shown to a browser the household has not enrolled.
+
+1. **A device.** A parent adds a screen in Admin, under Devices and settings, and opens its link (or scans its QR code) on that screen. That sets a long-lived cookie. A device is a `wall` (the shared screen: it goes back to Today by itself) or a `browser` (a phone or laptop: it stays where it is).
+2. **A PIN.** On an enrolled device a person unlocks what is theirs with a 4 to 8 digit PIN. A parent's PIN opens Admin. Five wrong tries lock that person out on that device for five minutes, doubling each time. A PIN session ends after five minutes without a touch, and after thirty whatever happens.
+3. **A parent's PIN is theirs alone.** Another parent cannot set, change or remove it, or change that parent's role or sign-in name: Admin says "Only {name} can change this." A forgotten one is reset on the host with `homedashboard pin reset <name>`.
+
+### Starting from nothing
+
+An empty database has no parent to sign in as and no screen to sign in on. Two commands on the host make the first of each:
+
+```bash
+homedashboard parent add Sam               # asks for the PIN; or --pin 2468
+homedashboard device add "Living room wall"   # prints the enrol link; --kind browser for a phone
+```
+
+In development, run them through the dev database with `go run ./cmd/homedashboard parent add Sam` (with `DATABASE_URL` and `PUBLIC_URL` set as the Makefile sets them), or just use `make seed`.
 
 ## The gate
 
@@ -35,21 +73,43 @@ make check
 
 This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
 
-`make test` needs the dev database up (`make db-up`). Database tests fail, rather than skip, when it is missing: a skipped suite reports green for tests that never ran.
+`make test` needs the dev database up (`make db-up`). Database tests fail, rather than skip, when it is missing: a skipped suite reports green for tests that never ran. Each test makes and drops a scratch database of its own, so tests never touch the dev database.
+
+`make ui-e2e` is the browser test and is not part of the gate. It builds the binary, makes an empty scratch database, starts the server on a port of its own, and then does what a new household does: `parent add`, `device add`, open the enrol link, see the wall, unlock Admin with the PIN. It changes nothing in the dev database.
 
 ## Common tasks
 
 | Task | Command |
 |---|---|
 | List every target | `make help` |
-| Add a migration | create `internal/store/migrations/0000N_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
+| Sample data again, from scratch | `make seed SEED_ARGS="--reset"` (add `--theme everyday` to force the plain theme) |
+| Add a migration | create `internal/store/migrations/000NN_name.sql` with `-- +goose Up` / `-- +goose Down`, then `make migrate` |
+| Rebuild the dev database | `make db-recreate` (drops and recreates `DEV_DB` only, then migrates) |
 | Change an API shape | edit `internal/wire`, then `make types` and commit `web/src/lib/wire.ts` |
 | Format everything | `make fmt ui-fmt` |
 | Vulnerability scan | `make vuln` |
 | Build binaries | `make build` (frontend embedded) or `make build-linux` |
 | Build the image | `make docker-build` |
 | Run the deployable stack | `make docker-run` (app + Postgres from `deploy/compose.yml`), `make docker-down` to remove it |
-| Browser tests | start the app, then `make ui-e2e` (`E2E_BASE_URL` to point elsewhere) |
+| Browser test | `make ui-e2e` (`E2E_VERBOSE=1` shows the server's log) |
+| Screenshots at a fixed moment | run the server with `CLOCK_FIXED=2026-12-14T10:05:00-06:00` |
+
+## Commands
+
+```
+homedashboard                 serve (the default)
+homedashboard healthcheck     exit 0 when the local server answers /healthz
+homedashboard version         print the build version
+
+homedashboard seed [--reset] [--theme everyday]         fill an empty database with the sample family
+homedashboard device add <name> [--kind wall|browser]   add a screen and print its enrol link
+homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
+homedashboard pin reset <name> [--pin 1234]             give someone a new PIN and clear their lockouts
+
+homedashboard-migrate up | down | down-to N | status
+```
+
+The second group talks straight to the database (`DATABASE_URL`) and needs no running server. They exist because the runtime image has no shell, and because an empty database has nobody to sign in as. `seed` refuses a database that already has people unless `--reset`, which rolls every migration down and up first.
 
 ## Configuration
 
@@ -59,26 +119,130 @@ Environment only, read in `internal/config`:
 |---|---|---|
 | `DATABASE_URL` | (required) | Postgres DSN |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
+| `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enrol links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
+| `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
 | `LOG_FORMAT` | `text` (`json` in the image) | `text` or `json` |
 | `MIGRATE_ON_START` | `false` (`true` in `deploy/compose.yml`) | Apply pending migrations before serving |
+| `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
+| `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
+| `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
+| `AUTH_SSO_ENABLED` | `false` | Honour the sign-in proxy's headers (see below) |
+| `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs the proxy connects from |
+| `AUTH_SSO_PROXY_SECRET` | (unset) | The secret the proxy adds on the signed-in route; at least 32 characters |
+| `AUTH_SSO_SECRET_HEADER` | `X-HD-Proxy-Secret` | The header that carries the secret |
+| `AUTH_SSO_USER_HEADER` | `X-authentik-username` | The header that carries the username |
+| `AUTH_SSO_GROUPS_HEADER` | `X-authentik-groups` | The header that carries the groups, separated by `\|` |
+| `AUTH_SSO_PARENT_GROUP` | `dashboard-parents` | Members of this group are parents |
 
 With `MIGRATE_ON_START=false` the server refuses to start against a schema with pending migrations, naming the fix, instead of failing later in whatever query first touches a missing column.
+
+The household's own settings (timezone, the weekly reset day, dinner time, how long a screen waits before it goes home) are not environment: they are in Admin, under Devices and settings.
+
+Make variables for development, set once in the shell or on the command line:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DEV_DB` | `homedashboard` | The database `migrate`, `seed`, `dev`, `run`, `psql`, `db-create` and `db-recreate` use |
+| `LISTEN_ADDR` | `127.0.0.1:8080` | Where the Go server binds under `dev`, `dev-backend` and `run` |
+| `VITE_PORT` | `5173` | The Vite dev server's port: the one to open under `make dev` |
+| `DEV_PUBLIC_URL` | `http://localhost:$VITE_PORT` | `PUBLIC_URL` for `dev`, `dev-backend` and `seed`, so enrol links point at Vite |
+| `DB_PORT` | `5440` | The dev Postgres port on the host |
+| `E2E_DB`, `E2E_ADDR` | `$DEV_DB_e2e`, the `LISTEN_ADDR` port + 100 | The browser test's scratch database and server address |
+
+## Working side by side
+
+Several checkouts (git worktrees) can be worked on at once on one machine. They share one Postgres container and nothing else: each has its own dev database, server port and Vite port.
+
+```bash
+git worktree add ../homedashboard-p3 -b p3 f0
+cd ../homedashboard-p3
+make tools ui-install                      # ./.tools and web/node_modules are per checkout
+export DEV_DB=homedashboard_p3 LISTEN_ADDR=127.0.0.1:8093 VITE_PORT=5183
+make db-up db-create migrate seed          # finds the shared container; creates only $DEV_DB
+make dev
+```
+
+- `make db-up` from any checkout starts or finds the same container (the compose project is named). It allows 400 connections, because several `-race` test runs open scratch databases at once.
+- **Never** run `make db-down` or `make db-reset` while someone else is working: they take the database away from every checkout, tests included. `make db-create` and `make db-recreate` touch `DEV_DB` only.
+- `make check` uses no fixed port and no dev database, so gates in different checkouts never collide. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
+- A checkout's dev database holds only the migrations that checkout has. After merging a lower-numbered migration into a database that already has a higher one, run `make db-recreate`.
+
+## Deploying
+
+`deploy/compose.yml` is the app and its database on one host:
+
+```bash
+POSTGRES_PASSWORD=... PUBLIC_URL=https://dashboard.example.com COOKIE_SECURE=true \
+  docker compose -f deploy/compose.yml up -d --build
+docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard parent add Sam --pin 2468
+docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard device add "Living room wall"
+```
+
+The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
+
+Set `PUBLIC_URL` to the address people type. Enrol links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defence).
+
+### Sign-in through Authentik (forward-auth)
+
+The wall has no keyboard and signs in with its device cookie, so it cannot sit behind a login page. Phones and laptops can. Both reach the app through the same reverse proxy, which means the proxy's address alone proves nothing about who a request is from. The app therefore honours the proxy's identity headers only when all three hold:
+
+1. `AUTH_SSO_ENABLED=true`;
+2. the connection comes from an address in `AUTH_TRUSTED_PROXIES`;
+3. the request carries `AUTH_SSO_SECRET_HEADER` with the value of `AUTH_SSO_PROXY_SECRET`.
+
+The app refuses to start with SSO enabled and no trusted proxies, or a secret shorter than 32 characters.
+
+On the proxy (Traefik with Authentik's forward-auth outpost is the intended setup) there are two routes to the same app:
+
+| Route | Who uses it | What the proxy must do |
+|---|---|---|
+| Signed-in, for example `dashboard.example.com` | phones and laptops | Run forward-auth. Pass `X-authentik-username` and `X-authentik-groups` from Authentik. **Add** the secret header with the shared secret |
+| Device, for example `wall.example.com`, or the LAN address | the wall, and any browser enrolled with a link | No forward-auth. **Strip** `X-authentik-*` and the secret header from the incoming request |
+
+The stripping on the device route is not optional. Without it anyone who can reach that route can send `X-authentik-username: someone` themselves; with it, and the secret added only after forward-auth has passed, the headers can only have come from Authentik. Do not publish the app's port past the proxy.
+
+A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
+
+Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enrol each device on the route it will use.
 
 ## Layout
 
 ```
-cmd/homedashboard/            the server (serve | healthcheck | version)
+cmd/homedashboard/            serve | healthcheck | version | seed | device add | parent add | pin reset
 cmd/homedashboard-migrate/    up | down | down-to N | status
 internal/config/        environment parsing, the complete list of settings
-internal/store/         pgx pool, goose migrator, every SQL query
+internal/app/           wires config, store, services, the HTTP server and the workers; the host commands
+internal/clock/         the only place time.Now is called; a fixed clock for tests and screenshots
+internal/dates/         local dates and times of day in the household's timezone
+internal/auth/          principals (device, PIN, SSO, service token), PIN hashing and lockout, capabilities
+internal/events/        the in-process event bus behind live updates and webhooks
+internal/worker/        periodic jobs
+internal/home/          the seams between features: todos, events, dinners, goals, as interfaces
+internal/services/      the fixed list that builds every feature's service
+internal/<feature>/     one domain package per feature: rules, service, jobs (chores, tasks, rewards,
+                        themes, calendar, weather, webhook, meals, goals, year, today)
+internal/store/         pgx pool, goose migrator, every SQL query, one file per area
 internal/storetest/     a migrated scratch database per test
-internal/wire/          JSON shapes on the wire (source of web/src/lib/wire.ts)
-internal/httpapi/       huma routes under /api/v1, /healthz, the embedded SPA
-web/src/app/            shell, routing, providers, theme
-web/src/features/<x>/   one directory per feature: pages + named query hooks
-web/src/shared/ui/      feature-agnostic components
-web/src/lib/            API client, query keys, generated wire types
+internal/seed/          the sample family, one file per feature
+internal/wire/          JSON shapes on the wire (source of web/src/lib/wire.ts), one file per area
+internal/httpapi/       huma routes under /api/v1 (routes_<area>.go), /healthz, the embedded SPA
+internal/httpserver/    the http.Server and its timeouts
+web/src/app/            router, the wall and Admin layouts, live updates
+web/src/features/<x>/   one directory per feature: pages, named query hooks, routes.ts
+web/src/shared/wall/    the wall's component kit ("Blocks"), sized in design pixels
+web/src/shared/         layout, theme, session and PIN pad, read aloud, people, todos, time, Admin pieces
+web/src/lib/            API client, query keys, live stream, generated wire types
+web/src/test/           renderUi, stubApi, fixtures
+web/e2e/                the Playwright browser test
 deploy/compose.yml      the deployable stack
+docs/                   requirements, usage, plan, designs
 ```
 
-ESLint enforces the frontend layering: `lib` imports nothing above it, `shared` imports no feature, features never import the app shell, and `.tsx` files never call `useQuery` directly (queries live in named hooks in `.ts` files).
+Rules the layout depends on (the linters enforce most of them; `CLAUDE.md` has the full list):
+
+- SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types.
+- The database never supplies the time: the store binds the clock's `now` into every write, so a fixed clock and stored rows always agree.
+- Every API operation is registered through `op()` with a capability (`public`, `wall` or `parent`); one middleware checks it.
+- A feature never imports another feature. What two features need goes through `internal/home` on the server and `web/src/shared` in the browser.
+- Frontend layering: `lib` < `shared` < `features` < `app`. A `.tsx` file never calls `useQuery` directly; queries live in named hooks in `.ts` files.
+- The wall is drawn at 2560 x 1440 and scaled to the screen; under 1900 px wide it stacks. Wall CSS is sized in `--u` (one design pixel) and coloured by the tokens in `web/src/shared/theme/tokens.css`. Admin is plain Mantine.
