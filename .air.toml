@@ -1,0 +1,23 @@
+# air hot-reloads the server on Go changes (`make dev`, `make dev-backend`).
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -o ./tmp/starter ./cmd/starter"
+entrypoint = ["./tmp/starter", "serve"]
+# Deliberately not "sql". Watching migrations meant writing one restarted the
+# server; migrations apply with `make migrate`, as a separate decision.
+include_ext = ["go"]
+include_dir = ["cmd", "internal"]
+exclude_dir = ["internal/httpapi/webui"]
+exclude_regex = ["_test\\.go$"]
+delay = 300
+stop_on_error = true
+send_interrupt = true
+kill_delay = "2s"
+
+[log]
+time = false
+
+[misc]
+clean_on_exit = true

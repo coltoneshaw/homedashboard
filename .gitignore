@@ -1,0 +1,35 @@
+# Build output
+bin/
+tmp/
+coverage.out
+coverage/
+
+# Repo-scoped Go tools (`make tools`)
+.tools/
+
+# The Vite output is build product; only the placeholder that keeps
+# //go:embed all:webui matching a file is tracked.
+internal/httpapi/webui/*
+!internal/httpapi/webui/.keep
+
+# Frontend
+node_modules/
+web/.yarn/*
+!web/.yarn/releases
+web/*.tsbuildinfo
+web/src/lib/wire.ts.check
+web/test-results/
+web/playwright-report/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.local
+
+# Scratch
+.DS_Store
+.playwright-mcp/
+
+# /audit reports
+.audit/

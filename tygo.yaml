@@ -1,0 +1,21 @@
+# Generates web/src/lib/wire.ts from internal/wire.
+#
+# The Go structs are the contract. The output is checked in and `make
+# types-check` (in `make check` and CI) fails when regenerating it produces a
+# diff, so a rename on the server cannot ship with the browser asking for the
+# old field.
+packages:
+  - path: "github.com/coltoneshaw/starter/internal/wire"
+    output_path: "web/src/lib/wire.ts"
+    indent: "  "
+    type_mappings:
+      # Timestamps cross the wire as RFC 3339 strings. Left as `any` they would
+      # typecheck against anything, which is the opposite of the point.
+      time.Time: "string /* RFC3339 */"
+    frontmatter: |
+      /**
+       * Generated from internal/wire by `make types`. Do not edit.
+       *
+       * The Go structs are the contract. If a field here is wrong, fix the Go
+       * and regenerate; CI fails when this file and the Go disagree.
+       */

@@ -1,0 +1,43 @@
+import { MantineProvider } from '@mantine/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
+import { vi } from 'vitest';
+import { theme } from '@/app/theme';
+
+/**
+Renders a component inside every provider the app has, with a fresh query
+client per call (no retries, so an error state renders immediately).
+*/
+export function renderUi(ui: ReactElement, { route = '/' }: { route?: string } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MantineProvider theme={theme}>
+        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+      </MantineProvider>
+    </QueryClientProvider>,
+  );
+}
+
+/**
+Stubs fetch with a handler keyed by "METHOD /path".
+*/
+export function stubApi(routes: Record<string, () => Response>) {
+  const fetchStub = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
+    const key = `${init?.method ?? 'GET'} ${url.pathname}`;
+    const handler = routes[key];
+    if (!handler) throw new Error(`unexpected request: ${key}`);
+    return Promise.resolve(handler());
+  };
+  vi.stubGlobal('fetch', fetchStub);
+}
+
+export function json(body: unknown, status = 200): Response {
+  return Response.json(body, {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}

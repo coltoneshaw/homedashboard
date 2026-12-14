@@ -1,0 +1,52 @@
+# The deployable stack: the app and its database on one host. The project
+# name differs from compose.yaml's so this never shares containers or a
+# volume with the dev database.
+#
+#   POSTGRES_PASSWORD=... docker compose -f deploy/compose.yml up -d --build
+#
+# Required values use `:?` so a missing secret stops `up` with its name
+# instead of starting a database with an empty password. CI parses this file
+# (`docker compose config`) so a typo is found before a deploy is.
+name: starter-deploy
+
+services:
+  db:
+    image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: starter
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: starter
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U starter -d starter"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published: only the app reaches it, over the compose network.
+
+  app:
+    build:
+      context: ..
+      args:
+        VERSION: ${VERSION:-dev}
+    image: ${IMAGE:-starter:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://starter:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/starter?sslmode=disable
+      # A deployment migrates on start; the dev loop never does (see the
+      # Makefile's `dev` target).
+      MIGRATE_ON_START: "true"
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+volumes:
+  pgdata:

@@ -1,0 +1,170 @@
+import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
+import unicorn from 'eslint-plugin-unicorn';
+import importX from 'eslint-plugin-import-x';
+import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import tseslint from 'typescript-eslint';
+
+/**
+ * Lint policy. Carried from factoryd, the strictest of the projects this
+ * template was cut from.
+ *
+ * Type-aware rules are on: most of what is worth catching here is a type
+ * question (a promise nobody awaited, a value narrowed from `any`, a response
+ * field that does not exist), and the untyped rule set sees none of it.
+ *
+ * `--max-warnings 0`, so a warning is an error that reads more politely. When
+ * a rule is wrong for a line, disable it at the line with a reason.
+ */
+export default tseslint.config(
+  { ignores: ['dist', '../internal/httpapi/webui', 'test-results', 'src/lib/wire.ts'] },
+  {
+    extends: [
+      js.configs.recommended,
+      ...tseslint.configs.strictTypeChecked,
+      ...tseslint.configs.stylisticTypeChecked,
+    ],
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      globals: globals.browser,
+      parserOptions: {
+        project: ['./tsconfig.app.json', './tsconfig.node.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    linterOptions: {
+      // An eslint-disable that no longer suppresses anything is noise that
+      // hides the next real one.
+      reportUnusedDisableDirectives: 'error',
+    },
+    plugins: {
+      'react-hooks': reactHooks,
+      'react-refresh': reactRefresh,
+      'import-x': importX,
+    },
+    settings: {
+      'import-x/resolver-next': [
+        createTypeScriptImportResolver({ project: './tsconfig.app.json' }),
+      ],
+    },
+    rules: {
+      ...reactHooks.configs.recommended.rules,
+      'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
+      'import-x/order': [
+        'error',
+        {
+          groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
+          'newlines-between': 'never',
+        },
+      ],
+      'import-x/no-duplicates': 'error',
+      'import-x/no-cycle': 'error',
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      '@typescript-eslint/consistent-type-imports': ['error', { prefer: 'type-imports' }],
+      // A switch over a union names every member, so adding one to the union
+      // (or to a Go enum, through wire.ts) lights up every place that decides
+      // on it.
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: false, requireDefaultForNonUnion: true },
+      ],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      // tsconfig's noPropertyAccessFromIndexSignature requires env['X'];
+      // without this the two rules demand opposite spellings.
+      '@typescript-eslint/dot-notation': ['error', { allowIndexSignaturePropertyAccess: true }],
+      eqeqeq: ['error', 'always'],
+      'no-console': ['error', { allow: ['warn', 'error'] }],
+    },
+  },
+
+  // unicorn: opinionated best practices, scoped to source.
+  { ...unicorn.configs.recommended, files: ['**/*.{ts,tsx}'] },
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      'unicorn/prevent-abbreviations': 'off', // React's ref/props/etc. are unavoidable
+      'unicorn/no-null': 'off', // null is how React renders nothing, and Mantine's API takes it
+      // Components are PascalCase files, everything else camelCase.
+      'unicorn/filename-case': ['error', { cases: { camelCase: true, pascalCase: true } }],
+    },
+  },
+
+  // JSX accessibility.
+  { ...jsxA11y.flatConfigs.recommended, files: ['**/*.tsx'] },
+
+  // Structure. lib and shared are the layers every feature builds on, so a
+  // dependency from either into a feature or the app shell inverts the stack.
+  // One feature composing another is fine as long as it stays acyclic
+  // (import-x/no-cycle above).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'import-x/no-restricted-paths': [
+        'error',
+        {
+          zones: [
+            {
+              target: './src/lib',
+              from: ['./src/features', './src/shared', './src/app'],
+              message: 'lib is the bottom layer; move the shared part into lib instead.',
+            },
+            {
+              target: './src/shared',
+              from: ['./src/features', './src/app'],
+              message:
+                'shared/ is feature-agnostic; a component that needs a feature belongs in it.',
+            },
+            {
+              target: './src/features',
+              from: './src/app',
+              message: 'a feature must not import the app shell; the shell composes features.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Fetching. A component reads data; how that data is cached, keyed and
+  // retried is a separate job with a name, so useQuery lives in a named hook in
+  // a .ts module (see features/notes/useNotes.ts). useMutation is exempt: a
+  // mutation often drives local component state.
+  {
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@tanstack/react-query',
+              importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
+              message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // Test helpers export render functions, not components; fast refresh does
+  // not apply to them.
+  {
+    files: ['src/test/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
+
+  // Node-side files: Playwright specs and tool configs run in Node, not the
+  // browser, and are not React.
+  {
+    files: ['e2e/**/*.ts', '*.config.ts'],
+    languageOptions: { globals: globals.node },
+  },
+);

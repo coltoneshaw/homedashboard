@@ -1,0 +1,46 @@
+# Keeps every pin moving: Go modules, the frontend, the Actions, and the
+# digest-pinned base images. A stale pin is how a template ships known
+# vulnerabilities (Go 1.27.1 did, before this file existed).
+#
+# Minor and patch updates are grouped per ecosystem so a week's churn is one
+# PR to review, not twenty. Majors arrive alone, because they are the ones that
+# break things. Every PR has to pass `make check` like any other change.
+version: 2
+
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm # covers yarn berry
+    directory: /web
+    schedule: { interval: weekly }
+    ignore:
+      # TypeScript 7 is the native (Go) compiler and typescript-eslint does not
+      # support it yet (it needs < 6.1), which would turn off every type-aware
+      # lint rule. Remove this once typescript-eslint supports 7.
+      - dependency-name: typescript
+        versions: [">= 7"]
+    groups:
+      web-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions:
+        update-types: [minor, patch]
+
+  # The Dockerfile's base images. Dependabot bumps tag and digest together.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+
+  # The Postgres image in compose.yaml and deploy/compose.yml.
+  - package-ecosystem: docker-compose
+    directories: [/, /deploy]
+    schedule: { interval: weekly }

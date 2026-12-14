@@ -1,0 +1,48 @@
+# starter
+
+Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, layout and commands; this file is the rules.
+
+## The gate
+
+- `make check` must pass before any commit or push. It is exactly what CI runs. Do not report work as done with it red.
+- `make test` needs `make db-up`. Database tests fail rather than skip when Postgres is missing, on purpose. Do not add `t.Skip` for a missing dependency.
+- Never weaken a check to make it pass: no lowering lint levels, no `--max-warnings` above 0, no removing a linter, no `any`, no `@ts-expect-error`, no blanket `eslint-disable`. Fix the code.
+- When a linter is genuinely wrong for one line, suppress at that line with the specific rule and a reason: `//nolint:gosec // G704: target is our own listener` or `// eslint-disable-next-line rule-name -- why`. nolintlint and `reportUnusedDisableDirectives` reject anything less.
+
+## Go
+
+- Tool versions are pinned in the Makefile only, installed into `./.tools`. Never `go install` a tool globally or name a version in CI.
+- Every package has a doc comment. Every exported identifier has a doc comment.
+- Errors wrap with `%w` and a `pkg: what failed` prefix. `pgx.ErrNoRows` never leaves `internal/store`; return `store.ErrNotFound`.
+- SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types; store types never go on the wire.
+- Every outbound call and query takes a `context.Context` from the caller. No `context.Background()` on a request path.
+- A 500 never carries the underlying error to the client: log it, return `huma.Error500InternalServerError("internal error")`.
+- Imports: stdlib, third party, then this module, enforced by goimports.
+
+## API contract
+
+- New endpoints register through huma in `internal/httpapi/routes.go` with an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
+- Request and response bodies are types in `internal/wire`. After changing one, run `make types` and commit `web/src/lib/wire.ts` in the same change. Never edit `wire.ts` by hand.
+- Everything JSON lives under `/api/v1`.
+
+## Database
+
+- Migrations are `internal/store/migrations/0000N_name.sql` with both `-- +goose Up` and a `-- +goose Down` that actually runs. `TestMigrationsRollAllTheWayDown` checks it with rows present.
+- Never edit a migration that has shipped; add a new one.
+- Put invariants in the schema (`NOT NULL`, `CHECK`, foreign keys) as well as in huma validation.
+- The dev server never migrates on start. Apply with `make migrate`.
+
+## Frontend
+
+- yarn via corepack (`corepack yarn ...`, or the `make ui-*` targets). Never npm.
+- Layering is lint-enforced: `lib` < `shared` < `features` < `app`. Something two features need moves down to `shared/` or `lib/`.
+- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `features/notes/useNotes.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `lib/api.ts`.
+- Render query results through `shared/ui/QueryState` so loading, error and data are always handled in that order.
+- Components are PascalCase files, everything else camelCase. Mantine components and theme tokens before custom CSS.
+- Tests render through `test/renderUi.tsx` and stub the API with `stubApi`. Assert what a user sees (roles, labels, text), not implementation details.
+- The React Compiler is on: `useMemo`/`useCallback` only for semantic identity, not performance.
+
+## Containers
+
+- Base images are pinned by digest. Bump the tag and the digest together.
+- The runtime is distroless nonroot: no shell. Anything the container needs to run has to be in the Go binary.

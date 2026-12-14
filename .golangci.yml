@@ -1,0 +1,112 @@
+# Go lint policy. Carried from range-factory (which took it from factoryd and
+# shares it with stigsmith), so every project starts at the same bar.
+#
+# Curated, not "enable everything": linters that fight each other or force
+# noise-suppression comments are left out deliberately. When one fires, fix
+# the code. When the code is right and the linter is wrong, suppress at the
+# line with //nolint:<linter> // <why>; nolintlint refuses a suppression that
+# does not name its linter and give a reason.
+version: "2"
+
+run:
+  timeout: 5m
+  relative-path-mode: cfg
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - containedctx
+    - contextcheck
+    - durationcheck
+    - errcheck
+    - errname
+    - errorlint
+    - exhaustive
+    - forcetypeassert
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - nilerr
+    - noctx
+    - nolintlint
+    - prealloc
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+  settings:
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+        - (*os.File).Close
+        - (net/http.ResponseWriter).Write
+    exhaustive:
+      # A switch over an enum names every case, or says why it has a default.
+      default-signifies-exhaustive: true
+    gocritic:
+      enabled-tags: [diagnostic, style, performance]
+      disabled-checks:
+        - whyNoLint # nolintlint already requires the reason
+        - hugeParam # small structs by value are fine; flagging them is noise
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # struct order is for readers, not for padding
+        - shadow # `err :=` in a nested scope is idiomatic Go
+    nakedret:
+      max-func-lines: 0
+    nolintlint:
+      # A suppression must name the linter it silences and say why: the reason
+      # on the same line is what a reviewer reads instead of the finding.
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments # every package carries a doc comment
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: var-naming
+  exclusions:
+    paths:
+      - web/node_modules # vendors Go source of its own (flatted); not ours to lint
+    rules:
+      # unparam is excluded in tests because a helper's parameter often
+      # documents intent at the call site even when every caller passes the
+      # same value today. bodyclose because test helpers close bodies in
+      # t.Cleanup, which the linter cannot follow.
+      - path: _test\.go
+        linters: [gosec, noctx, errcheck, gocritic, unparam, forcetypeassert, bodyclose]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      # Own imports grouped after third-party. `make init` rewrites this.
+      local-prefixes: [github.com/coltoneshaw/starter]
+  exclusions:
+    paths:
+      - web/node_modules
