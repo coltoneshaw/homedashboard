@@ -1,0 +1,40 @@
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 16);
+}
+
+.label {
+  margin: 0;
+  font-family: var(--hd-font-text);
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.md {
+  font-size: max(calc(var(--u) * 18), var(--fs-min));
+  letter-spacing: calc(var(--u) * 1.2);
+}
+
+.sm {
+  font-size: max(calc(var(--u) * 15), var(--fs-min));
+  letter-spacing: calc(var(--u) * 1);
+}
+
+/* The colour of whatever block it is in. */
+.text {
+  color: inherit;
+}
+
+.accent {
+  color: var(--hd-accent);
+}
+
+.hint {
+  color: var(--hd-mute);
+  font-size: max(calc(var(--u) * 19), var(--fs-min));
+  font-weight: 700;
+  text-align: right;
+}

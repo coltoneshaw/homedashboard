@@ -1,0 +1,27 @@
+.loading {
+  margin: 0;
+  color: var(--hd-mute);
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+  font-weight: 800;
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  box-sizing: border-box;
+  padding: calc(var(--u) * 14) calc(var(--u) * 20);
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 22);
+  background: var(--hd-coral);
+  color: var(--hd-on-fill);
+  font-size: max(calc(var(--u) * 22), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.errorTitle {
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 28), var(--fs-min));
+  font-weight: 700;
+}

@@ -1,0 +1,27 @@
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 12);
+  min-height: calc(var(--u) * 204);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 38), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.body {
+  max-width: calc(var(--u) * 900);
+  margin: 0;
+  color: var(--hd-mute);
+  font-size: max(calc(var(--u) * 23), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.25;
+}

@@ -1,0 +1,160 @@
+/* Plain by default, so it sits in Admin like any Mantine form. Inside the
+   wall ([data-wall]) the same markup takes the Blocks look. */
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dots {
+  display: flex;
+  gap: 10px;
+  min-height: 18px;
+}
+
+.dot {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.dotFilled {
+  background: currentcolor;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.error {
+  margin: 0;
+  color: var(--mantine-color-red-7);
+  font-weight: 700;
+  text-align: center;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 10px;
+}
+
+.key {
+  height: 64px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 12px;
+  background: var(--mantine-color-default);
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.key:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.word {
+  font-size: 0.95rem;
+}
+
+.go:not(:disabled) {
+  background: var(--mantine-primary-color-filled);
+  color: var(--mantine-color-white);
+}
+
+.cancel {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+[data-wall] .root {
+  gap: calc(var(--u) * 20);
+}
+
+[data-wall] .title {
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 40), var(--fs-min));
+  line-height: 1.1;
+}
+
+[data-wall] .dots {
+  gap: calc(var(--u) * 14);
+  min-height: calc(var(--u) * 30);
+}
+
+[data-wall] .dot {
+  width: calc(var(--u) * 30);
+  height: calc(var(--u) * 30);
+  border: var(--bw3) solid var(--hd-border);
+  background: var(--hd-surface);
+}
+
+[data-wall] .dotFilled {
+  background: var(--hd-dark);
+}
+
+[data-wall] .error {
+  padding: calc(var(--u) * 8) calc(var(--u) * 20);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: calc(var(--u) * 18);
+  background: var(--hd-coral);
+  color: var(--hd-on-fill);
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+  font-weight: 800;
+}
+
+[data-wall] .keys {
+  grid-template-columns: repeat(3, calc(var(--u) * 168));
+  gap: calc(var(--u) * 14);
+}
+
+[data-wall] .key {
+  height: calc(var(--u) * 112);
+  min-height: 48px;
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 28);
+  background: var(--hd-surface);
+  color: var(--hd-text);
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 52), var(--fs-min));
+}
+
+[data-wall] .word {
+  font-family: var(--hd-font-text);
+  font-size: max(calc(var(--u) * 26), var(--fs-min));
+  font-weight: 800;
+}
+
+[data-wall] .go:not(:disabled) {
+  background: var(--hd-accent);
+  color: var(--hd-on-fill);
+}
+
+[data-wall] .cancel {
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+  font-weight: 800;
+  color: var(--hd-text);
+}

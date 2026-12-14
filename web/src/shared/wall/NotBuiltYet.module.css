@@ -1,0 +1,9 @@
+.main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+[data-wall-mode='stack'] .main {
+  min-height: 240px;
+}

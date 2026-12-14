@@ -1,9 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { resetActivity } from '@/lib/activity';
+import { FakeEventSource } from './fakeEventSource';
+import { resetStubSession } from './stubSession';
 
-// jsdom lacks the browser APIs Mantine reads on mount. Stubbed per test (and
-// unstubbed after) so a test that replaces one cannot leak it into the next.
+// jsdom lacks the browser APIs Mantine and the shell read on mount. Stubbed per
+// test (and unstubbed after) so a test that replaces one cannot leak it into
+// the next.
 beforeEach(() => {
   vi.stubGlobal(
     'matchMedia',
@@ -27,6 +31,21 @@ beforeEach(() => {
     },
   );
   Element.prototype.scrollIntoView = vi.fn();
+
+  // The live stream: tests play the server through FakeEventSource.latest().
+  vi.stubGlobal('EventSource', FakeEventSource);
+
+  // A voice that records what it was asked to say.
+  vi.stubGlobal('speechSynthesis', { speak: vi.fn(), cancel: vi.fn() });
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      readonly text: string;
+      constructor(text: string) {
+        this.text = text;
+      }
+    },
+  );
 });
 
 // Without vitest globals, testing-library does not register its own cleanup,
@@ -35,4 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  FakeEventSource.instances = [];
+  resetActivity();
+  resetStubSession();
 });

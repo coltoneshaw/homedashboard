@@ -1,0 +1,22 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: calc(var(--u) * 6);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: 999px;
+  background: var(--hd-surface);
+  color: var(--hd-text);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.md {
+  padding: calc(var(--u) * 3) calc(var(--u) * 14);
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+}
+
+.sm {
+  padding: calc(var(--u) * 2) calc(var(--u) * 10);
+  font-size: max(calc(var(--u) * 19), var(--fs-min));
+}

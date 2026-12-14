@@ -1,0 +1,57 @@
+.root {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.value {
+  font-family: var(--hd-font-display);
+  font-weight: 700;
+  line-height: 0.9;
+}
+
+.unit {
+  font-weight: 800;
+}
+
+.side {
+  max-width: 50%;
+  margin-left: auto;
+  color: var(--hd-mute);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.card {
+  gap: calc(var(--u) * 12);
+}
+
+.card .value {
+  font-size: max(calc(var(--u) * 104), var(--fs-min));
+}
+
+.card .unit {
+  font-size: max(calc(var(--u) * 28), var(--fs-min));
+}
+
+.card .side {
+  font-size: max(calc(var(--u) * 21), var(--fs-min));
+}
+
+.big {
+  gap: calc(var(--u) * 20);
+}
+
+.big .value {
+  font-size: max(calc(var(--u) * 200), var(--fs-min));
+}
+
+.big .unit {
+  font-size: max(calc(var(--u) * 44), var(--fs-min));
+}
+
+.big .side {
+  font-size: max(calc(var(--u) * 28), var(--fs-min));
+}

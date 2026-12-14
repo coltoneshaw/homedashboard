@@ -1,0 +1,148 @@
+.root {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: var(--touch-min);
+  box-sizing: border-box;
+  background: var(--hd-surface);
+  color: var(--hd-text);
+  text-align: left;
+}
+
+.busy {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: 50%;
+  background: var(--circle, var(--hd-surface));
+  color: var(--hd-on-dark);
+}
+
+.done .circle {
+  border-color: var(--hd-dark);
+  background: var(--hd-dark);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.done .title {
+  color: var(--hd-mute);
+  text-decoration: line-through;
+}
+
+.sub {
+  color: var(--hd-mute);
+  font-weight: 700;
+}
+
+.trailing {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* sm: a line on one of Today's person cards. */
+.sm {
+  gap: calc(var(--u) * 12);
+  height: calc(var(--u) * 52);
+  padding: 0 calc(var(--u) * 12);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: calc(var(--u) * 16);
+  white-space: nowrap;
+}
+
+.sm .circle {
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+}
+
+.sm .title {
+  font-size: max(calc(var(--u) * 21), var(--fs-min));
+}
+
+.sm.kid .title {
+  font-size: max(calc(var(--u) * 25), var(--fs-min));
+}
+
+.sm .sub {
+  font-size: max(calc(var(--u) * 15), var(--fs-min));
+}
+
+/* md: a goal's week item, a chore in a list. */
+.md {
+  gap: calc(var(--u) * 16);
+  height: calc(var(--u) * 70);
+  padding: 0 calc(var(--u) * 18);
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 20);
+}
+
+.md .circle {
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 40);
+}
+
+.md .title {
+  font-size: max(calc(var(--u) * 22), var(--fs-min));
+}
+
+.md .sub {
+  font-size: max(calc(var(--u) * 17), var(--fs-min));
+}
+
+/* lg: a kid's own job, readable from across the room. */
+.lg {
+  gap: calc(var(--u) * 22);
+  height: calc(var(--u) * 150);
+  padding: 0 calc(var(--u) * 26);
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 28);
+}
+
+.lg .circle {
+  width: calc(var(--u) * 88);
+  height: calc(var(--u) * 88);
+  border-width: calc(var(--bw3) + 1px);
+}
+
+.lg .title {
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 50), var(--fs-min));
+  font-weight: 700;
+}
+
+.lg .sub {
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+}
+
+[data-wall-mode='stack'] .root {
+  height: auto;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  white-space: normal;
+}
+
+[data-wall-mode='stack'] .circle {
+  min-width: 24px;
+  min-height: 24px;
+}

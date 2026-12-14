@@ -1,0 +1,45 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 12);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 16);
+}
+
+.count {
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 84), var(--fs-min));
+  font-weight: 700;
+  line-height: 1;
+}
+
+.unit {
+  font-size: max(calc(var(--u) * 28), var(--fs-min));
+  font-weight: 800;
+}
+
+.shop {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--u) * 64);
+  min-height: var(--touch-min);
+  margin-left: auto;
+  padding: 0 calc(var(--u) * 28);
+  border-radius: 999px;
+  background: var(--hd-dark);
+  color: var(--hd-on-dark);
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.line {
+  margin: 0;
+  font-size: max(calc(var(--u) * 30), var(--fs-min));
+  font-weight: 800;
+}
