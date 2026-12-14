@@ -1,7 +1,7 @@
 import { AppShell, Group, Title } from '@mantine/core';
 import { Route, Routes } from 'react-router';
-import { NotesPage } from '@/features/notes/NotesPage';
 import { HealthBadge } from '@/features/system/HealthBadge';
+import { StatusPage } from '@/features/system/StatusPage';
 import { NotFound } from './NotFound';
 
 export function App() {
@@ -15,7 +15,7 @@ export function App() {
       </AppShell.Header>
       <AppShell.Main>
         <Routes>
-          <Route path="/" element={<NotesPage />} />
+          <Route path="/" element={<StatusPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AppShell.Main>

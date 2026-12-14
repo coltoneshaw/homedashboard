@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -74,39 +73,6 @@ func TestHealth(t *testing.T) {
 	}
 }
 
-func TestNotesLifecycle(t *testing.T) {
-	ts := newTestServer(t)
-
-	resp := do(t, http.MethodPost, ts.URL+"/api/v1/notes", wire.CreateNote{Body: "hello"})
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("create: status %d", resp.StatusCode)
-	}
-	created := decode[wire.Note](t, resp)
-
-	list := decode[wire.NoteList](t, do(t, http.MethodGet, ts.URL+"/api/v1/notes", nil))
-	if len(list.Notes) != 1 || list.Notes[0].ID != created.ID {
-		t.Fatalf("list: %+v", list)
-	}
-
-	path := ts.URL + "/api/v1/notes/" + strconv.FormatInt(created.ID, 10)
-	if resp := do(t, http.MethodDelete, path, nil); resp.StatusCode != http.StatusNoContent {
-		t.Fatalf("delete: status %d", resp.StatusCode)
-	}
-	if resp := do(t, http.MethodDelete, path, nil); resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("second delete: want 404, got %d", resp.StatusCode)
-	}
-}
-
-// An empty body is refused by huma's validation, from the tags on
-// wire.CreateNote, before the handler or the database sees it.
-func TestCreateNoteValidates(t *testing.T) {
-	ts := newTestServer(t)
-	resp := do(t, http.MethodPost, ts.URL+"/api/v1/notes", wire.CreateNote{Body: ""})
-	if resp.StatusCode != http.StatusUnprocessableEntity {
-		t.Fatalf("want 422, got %d", resp.StatusCode)
-	}
-}
-
 func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
 	ts := newTestServer(t)
 	resp := do(t, http.MethodGet, ts.URL+"/api/v1/nope", nil)
@@ -120,7 +86,7 @@ func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
 
 func TestClientRoutesServeTheShell(t *testing.T) {
 	ts := newTestServer(t)
-	for _, p := range []string{"/", "/notes", "/deep/client/route"} {
+	for _, p := range []string{"/", "/chores", "/deep/client/route"} {
 		resp := do(t, http.MethodGet, ts.URL+p, nil)
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "/assets/app.js") {

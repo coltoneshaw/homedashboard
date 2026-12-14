@@ -5,7 +5,7 @@ import type { Health } from '@/lib/wire';
 
 export function useHealth() {
   return useQuery({
-    queryKey: qk.health(),
+    queryKey: qk.health.all(),
     queryFn: () => apiJson<Health>('GET', '/health'),
     refetchInterval: 30_000,
   });

@@ -7,19 +7,432 @@
  */
 
 //////////
-// source: wire.go
-/*
-Package wire holds the JSON shapes that cross the HTTP boundary.
+// source: devices.go
 
-These structs are the contract. huma reads their tags to validate requests
-and to write the OpenAPI document; tygo reads them to generate
-web/src/lib/wire.ts. `make types-check` (in `make check` and CI) fails when
-the generated file is stale, so a field renamed here cannot reach the browser
-with the frontend still asking for the old one.
+/**
+ * Device is an enrolled screen: the wall, or a browser someone carries.
+ */
+export interface Device {
+  id: number /* int64 */;
+  name: string;
+  kind: 'wall' | 'browser';
+  /**
+   * IdleSeconds is absent when the device uses the household value.
+   */
+  idleSeconds?: number /* int */;
+  layoutMode: 'auto' | 'canvas' | 'stack';
+  colorScheme: 'auto' | 'light' | 'dark';
+  lastSeenAt?: string /* RFC3339 */;
+  createdAt: string /* RFC3339 */;
+}
+/**
+ * DeviceList is the answer from GET /api/v1/devices.
+ */
+export interface DeviceList {
+  devices: Device[];
+}
+/**
+ * DeviceInput is the request body for creating and updating a device. The
+ * bounds mirror the CHECKs on devices.
+ */
+export interface DeviceInput {
+  name: string;
+  kind: 'wall' | 'browser';
+  idleSeconds?: number /* int */;
+  layoutMode: 'auto' | 'canvas' | 'stack';
+  colorScheme: 'auto' | 'light' | 'dark';
+}
+/**
+ * DeviceCreated is the answer when a device is created or its token rotated.
+ */
+export interface DeviceCreated {
+  device: Device;
+  /**
+   * Token is shown once; only its hash is stored.
+   */
+  token: string;
+  /**
+   * EnrollURL is the address to open on the device, also drawn as a QR code.
+   */
+  enrollUrl: string;
+}
+/**
+ * ApiToken is a service token for another system, such as Home Assistant.
+ */
+export interface ApiToken {
+  id: number /* int64 */;
+  name: string;
+  scope: 'read' | 'write' | 'admin';
+  lastUsedAt?: string /* RFC3339 */;
+  createdAt: string /* RFC3339 */;
+}
+/**
+ * ApiTokenList is the answer from GET /api/v1/tokens.
+ */
+export interface ApiTokenList {
+  tokens: ApiToken[];
+}
+/**
+ * ApiTokenInput is the request body for POST /api/v1/tokens.
+ */
+export interface ApiTokenInput {
+  name: string;
+  scope: 'read' | 'write' | 'admin';
+}
+/**
+ * ApiTokenCreated is the answer from POST /api/v1/tokens.
+ */
+export interface ApiTokenCreated {
+  token: ApiToken;
+  /**
+   * Secret is shown once; only its hash is stored.
+   */
+  secret: string;
+}
 
-Only types that cross the wire live here. Store rows and domain types stay
-in their own packages and are converted at the handler.
-*/
+//////////
+// source: people.go
+
+/**
+ * Person is someone in the household as every screen may see them.
+ */
+export interface Person {
+  id: number /* int64 */;
+  name: string;
+  initial: string;
+  /**
+   * Color is a lower-case hex colour, such as "#7b5cd6".
+   */
+  color: string;
+  role: 'parent' | 'kid';
+  sortOrder: number /* int */;
+  /**
+   * HasPin says whether the person can unlock a wall; the PIN itself never
+   * leaves the server.
+   */
+  hasPin: boolean;
+  /**
+   * LeftCount is how many of today's todos are still open.
+   */
+  leftCount: number /* int */;
+}
+/**
+ * PersonList is the answer from GET /api/v1/people: active people in sort
+ * order.
+ */
+export interface PersonList {
+  people: Person[];
+}
+/**
+ * PersonDetail is a person as a parent sees them in Admin.
+ */
+export interface PersonDetail {
+  id: number /* int64 */;
+  name: string;
+  initial: string;
+  color: string;
+  role: 'parent' | 'kid';
+  /**
+   * Birthday is YYYY-MM-DD.
+   */
+  birthday?: string;
+  /**
+   * SSOSubject is the identity the sign-in proxy reports for this person.
+   */
+  ssoSubject?: string;
+  hasPin: boolean;
+  sortOrder: number /* int */;
+  active: boolean;
+}
+/**
+ * PersonDetailList is the answer from GET /api/v1/people/details.
+ */
+export interface PersonDetailList {
+  people: PersonDetail[];
+}
+/**
+ * PersonInput is the request body for creating and updating a person. The
+ * bounds mirror the CHECKs on people. An empty ssoSubject is stored as none.
+ */
+export interface PersonInput {
+  name: string;
+  initial: string;
+  color: string;
+  role: 'parent' | 'kid';
+  birthday?: string;
+  ssoSubject?: string;
+  sortOrder: number /* int */;
+  active: boolean;
+}
+/**
+ * SetPin is the request body for PUT /api/v1/people/{id}/pin.
+ */
+export interface SetPin {
+  pin: string;
+}
+/**
+ * Pillar is one of the areas of family life that goals hang from.
+ */
+export interface Pillar {
+  id: number /* int64 */;
+  key: string;
+  name: string;
+  longName: string;
+  description: string;
+  sortOrder: number /* int */;
+}
+/**
+ * PillarList is the answer from GET /api/v1/pillars.
+ */
+export interface PillarList {
+  pillars: Pillar[];
+}
+
+//////////
+// source: session.go
+
+/**
+ * Session is the answer from GET /api/v1/session: who is asking, what they
+ * may do, and the settings the shell needs before it draws anything.
+ */
+export interface Session {
+  authenticated: boolean;
+  /**
+   * Kind is the credential that won: a PIN session beats the device it was
+   * started on.
+   */
+  kind: 'none' | 'device' | 'pin' | 'sso' | 'service';
+  /**
+   * DeviceID, DeviceName and DeviceKind are set for an enrolled device, with
+   * or without a PIN session on top.
+   */
+  deviceId?: number /* int64 */;
+  deviceName?: string;
+  deviceKind?: 'wall' | 'browser';
+  /**
+   * PersonID and Role are set when a person is signed in (PIN or SSO).
+   */
+  personId?: number /* int64 */;
+  role?: 'parent' | 'kid';
+  /**
+   * CanAdmin is true for a parent, however they signed in, and for a
+   * service token with the admin scope.
+   */
+  canAdmin: boolean;
+  /**
+   * PinExpiresAt is when the PIN session ends whatever happens.
+   */
+  pinExpiresAt?: string /* RFC3339 */;
+  /**
+   * ServerTime drives the client clock.
+   */
+  serverTime: string /* RFC3339 */;
+  /**
+   * ClockFrozen is true when the server runs on a fixed clock.
+   */
+  clockFrozen: boolean;
+  /**
+   * Timezone is the household's IANA zone.
+   */
+  timezone: string;
+  /**
+   * IdleSeconds is how long this device waits before going home: its own
+   * value, or the household's.
+   */
+  idleSeconds: number /* int */;
+  /**
+   * PinIdleSeconds is how long a PIN session lasts without input.
+   */
+  pinIdleSeconds: number /* int */;
+  layoutMode: 'auto' | 'canvas' | 'stack';
+  colorScheme: 'auto' | 'light' | 'dark';
+  /**
+   * PublicURL is the address to put in QR codes: a kiosk loaded from
+   * localhost cannot use its own origin.
+   */
+  publicUrl: string;
+  /**
+   * Version is the build's version string.
+   */
+  version: string;
+}
+/**
+ * EnrollDevice is the request body for POST /api/v1/session/device.
+ */
+export interface EnrollDevice {
+  token: string;
+}
+/**
+ * StartPinSession is the request body for POST /api/v1/session/pin.
+ */
+export interface StartPinSession {
+  personId: number /* int64 */;
+  pin: string;
+}
+/**
+ * Settings is the household's settings.
+ */
+export interface Settings {
+  timezone: string;
+  /**
+   * ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
+   * Sunday.
+   */
+  resetWeekday: number /* int */;
+  /**
+   * DinnerTime is HH:MM in the household's zone.
+   */
+  dinnerTime: string;
+  idleSeconds: number /* int */;
+}
+/**
+ * SettingsInput is the request body for PUT /api/v1/settings. The bounds
+ * mirror the CHECKs on household_settings. The handler also refuses a
+ * timezone that does not load as an IANA zone.
+ */
+export interface SettingsInput {
+  timezone: string;
+  resetWeekday: number /* int */;
+  dinnerTime: string;
+  idleSeconds: number /* int */;
+}
+
+//////////
+// source: shared.go
+
+/**
+ * Todo is one thing for one person to do, whichever feature it comes from.
+ */
+export interface Todo {
+  source: 'chore' | 'task' | 'mealPrep' | 'goal';
+  /**
+   * ID is the source's own identifier; with Source it names the todo.
+   */
+  id: string;
+  title: string;
+  personId: number /* int64 */;
+  /**
+   * HelperIDs are the people who help, such as a team's lead.
+   */
+  helperIds: number /* int64 */[];
+  done: boolean;
+  due: 'today' | 'later' | 'month';
+  /**
+   * Cadence is set for chores.
+   */
+  cadence?: 'weekly' | 'monthly';
+  /**
+   * Stars is what ticking it earns; zero for anything but a chore.
+   */
+  stars: number /* int */;
+  note: string;
+}
+/**
+ * TodoList is the answer from GET /api/v1/todos.
+ */
+export interface TodoList {
+  /**
+   * Date is the local date the list is for, YYYY-MM-DD.
+   */
+  date: string;
+  items: Todo[];
+}
+/**
+ * TodoResult is the answer from ticking or un-ticking a todo.
+ */
+export interface TodoResult {
+  todo: Todo;
+  /**
+   * StarsAdded is negative when an un-tick took stars back.
+   */
+  starsAdded: number /* int */;
+  starBalance: number /* int */;
+}
+/**
+ * StarLight is one lit star in the bank, in the colour of whoever earned it.
+ */
+export interface StarLight {
+  /**
+   * PersonID is absent for a star nobody in particular earned.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * StarBank is the answer from GET /api/v1/stars.
+ */
+export interface StarBank {
+  balance: number /* int */;
+  spinCost: number /* int */;
+  /**
+   * StarsToSpin is how many more the family needs for a spin; zero when
+   * there are enough.
+   */
+  starsToSpin: number /* int */;
+  addedThisWeek: number /* int */;
+  /**
+   * Lights are the most recent stars, at most twenty.
+   */
+  lights: StarLight[];
+}
+/**
+ * GoalStatus is how a goal is going, in one word of tone and a few of text.
+ */
+export interface GoalStatus {
+  tone: 'ok' | 'push' | 'over';
+  label: string;
+}
+/**
+ * VizCell is one box, day, month or rung of a goal drawing.
+ */
+export interface VizCell {
+  label: string;
+  state: 'done' | 'planned' | 'open' | 'yes' | 'no' | 'now' | 'soon' | 'current' | 'upcoming';
+  /**
+   * Height is 0 to 100, for ladders only.
+   */
+  height: number /* int */;
+}
+/**
+ * GoalViz is the drawing of a goal's progress, already worked out: the
+ * frontend draws it and decides nothing.
+ */
+export interface GoalViz {
+  type: 'boxes' | 'days' | 'months' | 'ladder' | 'countdown' | 'text';
+  total: number /* int */;
+  filled: number /* int */;
+  cells: VizCell[];
+  value: string;
+  unit: string;
+  text: string;
+}
+/**
+ * GoalSlice is one person's share of one goal, as their dashboard and the
+ * Today screen show it.
+ */
+export interface GoalSlice {
+  goalId: number /* int64 */;
+  personId: number /* int64 */;
+  kind: 'reach_number' | 'keep_rhythm' | 'follow_plan' | 'stay_under' | 'make_time' | 'look_forward';
+  /**
+   * KindLabel is the kind in words, such as "Keep a rhythm".
+   */
+  kindLabel: string;
+  title: string;
+  shortTitle: string;
+  caption: string;
+  segments: number /* int */;
+  filled: number /* int */;
+  footer: string;
+  /**
+   * ActionLabel is the quick-log button's text; empty when the goal has no
+   * quick action.
+   */
+  actionLabel: string;
+  viz: GoalViz;
+}
+
+//////////
+// source: system.go
 
 /**
  * Health is the answer from GET /api/v1/health.
@@ -28,7 +441,7 @@ export interface Health {
   /**
    * Status is "ok" when every dependency answered.
    */
-  status: string;
+  status: 'ok' | 'degraded';
   /**
    * Version is the build's version string.
    */
@@ -39,24 +452,51 @@ export interface Health {
   database: string;
 }
 /**
- * Note is one note.
+ * LiveHello is the first message on the event stream. A page that loaded with
+ * a different version reloads itself, which is how a kiosk picks up a deploy.
  */
-export interface Note {
-  id: number /* int64 */;
-  body: string;
-  createdAt: string /* RFC3339 */;
+export interface LiveHello {
+  version: string;
 }
 /**
- * NoteList is the answer from GET /api/v1/notes.
+ * LiveChange says something changed. It carries no payload, so nothing private
+ * crosses the stream: each client refetches with its own permissions.
  */
-export interface NoteList {
-  notes: Note[];
+export interface LiveChange {
+  /**
+   * Type is the event type, such as "chore.completed".
+   */
+  type: string;
+  /**
+   * Topics are the query-key roots to invalidate.
+   */
+  topics: string[];
 }
 /**
- * CreateNote is the request body for POST /api/v1/notes. The length bounds
- * mirror the CHECK constraint in the notes migration, so huma refuses with a
- * 422 that names the field instead of the database refusing with a 500.
+ * LivePing keeps the event stream open through proxies. A separate type from
+ * the other two on purpose: huma names a stream's events by Go type.
  */
-export interface CreateNote {
-  body: string;
+export interface LivePing {
+  at: string /* RFC3339 */;
+}
+/**
+ * Integration is one outside system the dashboard can be connected to.
+ */
+export interface Integration {
+  key: string;
+  name: string;
+  /**
+   * Connected is false for everything in this build.
+   */
+  connected: boolean;
+  /**
+   * Detail says what it will bring and in which phase of the plan.
+   */
+  detail: string;
+}
+/**
+ * IntegrationList is the answer from GET /api/v1/integrations.
+ */
+export interface IntegrationList {
+  integrations: Integration[];
 }

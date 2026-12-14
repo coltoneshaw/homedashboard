@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { json, stubApi } from '@/test/renderUi';
-import { ApiError, apiJson } from './api';
+import { ApiError, apiJson, apiVoid } from './api';
 
 describe('apiJson', () => {
   it('returns the decoded body', async () => {
@@ -33,5 +33,22 @@ describe('apiJson', () => {
       'GET /api/v1/thing': () => new Response('nope', { status: 502, statusText: 'Bad Gateway' }),
     });
     await expect(apiJson('GET', '/thing')).rejects.toThrow('502 Bad Gateway');
+  });
+});
+
+describe('apiVoid', () => {
+  it('resolves on an answer with no body', async () => {
+    stubApi({ 'DELETE /api/v1/thing/3': () => new Response(null, { status: 204 }) });
+    await expect(apiVoid('DELETE', '/thing/3')).resolves.toBeUndefined();
+  });
+
+  it("rejects with the server's sentence when refused", async () => {
+    stubApi({
+      'DELETE /api/v1/thing/3': () => json({ title: 'Conflict', detail: 'Still in use' }, 409),
+    });
+    await expect(apiVoid('DELETE', '/thing/3')).rejects.toMatchObject({
+      status: 409,
+      message: 'Still in use',
+    });
   });
 });

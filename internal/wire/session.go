@@ -1,0 +1,75 @@
+package wire
+
+import "time"
+
+// Session is the answer from GET /api/v1/session: who is asking, what they
+// may do, and the settings the shell needs before it draws anything.
+type Session struct {
+	Authenticated bool `json:"authenticated"`
+	// Kind is the credential that won: a PIN session beats the device it was
+	// started on.
+	Kind string `json:"kind" enum:"none,device,pin,sso,service" tstype:"'none' | 'device' | 'pin' | 'sso' | 'service'"`
+	// DeviceID, DeviceName and DeviceKind are set for an enrolled device, with
+	// or without a PIN session on top.
+	DeviceID   *int64  `json:"deviceId,omitempty"`
+	DeviceName *string `json:"deviceName,omitempty"`
+	DeviceKind *string `json:"deviceKind,omitempty" enum:"wall,browser" tstype:"'wall' | 'browser'"`
+	// PersonID and Role are set when a person is signed in (PIN or SSO).
+	PersonID *int64  `json:"personId,omitempty"`
+	Role     *string `json:"role,omitempty" enum:"parent,kid" tstype:"'parent' | 'kid'"`
+	// CanAdmin is true for a parent, however they signed in, and for a
+	// service token with the admin scope.
+	CanAdmin bool `json:"canAdmin"`
+	// PinExpiresAt is when the PIN session ends whatever happens.
+	PinExpiresAt *time.Time `json:"pinExpiresAt,omitempty"`
+	// ServerTime drives the client clock.
+	ServerTime time.Time `json:"serverTime"`
+	// ClockFrozen is true when the server runs on a fixed clock.
+	ClockFrozen bool `json:"clockFrozen"`
+	// Timezone is the household's IANA zone.
+	Timezone string `json:"timezone"`
+	// IdleSeconds is how long this device waits before going home: its own
+	// value, or the household's.
+	IdleSeconds int `json:"idleSeconds"`
+	// PinIdleSeconds is how long a PIN session lasts without input.
+	PinIdleSeconds int    `json:"pinIdleSeconds"`
+	LayoutMode     string `json:"layoutMode" enum:"auto,canvas,stack" tstype:"'auto' | 'canvas' | 'stack'"`
+	ColorScheme    string `json:"colorScheme" enum:"auto,light,dark" tstype:"'auto' | 'light' | 'dark'"`
+	// PublicURL is the address to put in QR codes: a kiosk loaded from
+	// localhost cannot use its own origin.
+	PublicURL string `json:"publicUrl"`
+	// Version is the build's version string.
+	Version string `json:"version"`
+}
+
+// EnrollDevice is the request body for POST /api/v1/session/device.
+type EnrollDevice struct {
+	Token string `json:"token" minLength:"20" maxLength:"200"`
+}
+
+// StartPinSession is the request body for POST /api/v1/session/pin.
+type StartPinSession struct {
+	PersonID int64  `json:"personId" minimum:"1"`
+	PIN      string `json:"pin" pattern:"^[0-9]{4,8}$"`
+}
+
+// Settings is the household's settings.
+type Settings struct {
+	Timezone string `json:"timezone"`
+	// ResetWeekday is the ISO weekday of the weekly reset: 1 is Monday, 7 is
+	// Sunday.
+	ResetWeekday int `json:"resetWeekday"`
+	// DinnerTime is HH:MM in the household's zone.
+	DinnerTime  string `json:"dinnerTime"`
+	IdleSeconds int    `json:"idleSeconds"`
+}
+
+// SettingsInput is the request body for PUT /api/v1/settings. The bounds
+// mirror the CHECKs on household_settings. The handler also refuses a
+// timezone that does not load as an IANA zone.
+type SettingsInput struct {
+	Timezone     string `json:"timezone" minLength:"1" maxLength:"64"`
+	ResetWeekday int    `json:"resetWeekday" minimum:"1" maximum:"7"`
+	DinnerTime   string `json:"dinnerTime" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
+	IdleSeconds  int    `json:"idleSeconds" minimum:"15" maximum:"3600"`
+}
