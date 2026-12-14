@@ -1,0 +1,31 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--u) * 6);
+  box-sizing: border-box;
+  padding: calc(var(--u) * 10) calc(var(--u) * 12);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: calc(var(--u) * 16);
+  background: var(--hd-surface);
+  color: var(--hd-text);
+}
+
+.label {
+  color: var(--hd-mute);
+  font-size: max(calc(var(--u) * 15), var(--fs-min));
+  font-weight: 800;
+  letter-spacing: calc(var(--u) * 1);
+  text-transform: uppercase;
+}
+
+.title {
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 22), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.open .title {
+  color: var(--hd-mute);
+}

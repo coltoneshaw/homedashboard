@@ -1,0 +1,45 @@
+.root {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: calc(var(--u) * 28);
+  min-height: calc(var(--u) * 316);
+}
+
+.lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(var(--u) * 96);
+  height: calc(var(--u) * 96);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: var(--hd-dark);
+  color: var(--hd-on-dark);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 12);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 52), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.body {
+  max-width: calc(var(--u) * 1200);
+  margin: 0;
+  color: var(--hd-mute);
+  font-size: max(calc(var(--u) * 28), var(--fs-min));
+  font-weight: 700;
+  line-height: 1.3;
+}

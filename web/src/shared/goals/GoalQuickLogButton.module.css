@@ -1,0 +1,22 @@
+.root {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--u) * 14);
+}
+
+.note {
+  font-size: max(calc(var(--u) * 22), var(--fs-min));
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.refused {
+  padding: calc(var(--u) * 4) calc(var(--u) * 14);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: calc(var(--u) * 14);
+  background: var(--hd-coral);
+  color: var(--hd-on-fill);
+  text-decoration: none;
+}

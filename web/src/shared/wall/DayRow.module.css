@@ -1,0 +1,32 @@
+.root {
+  display: flex;
+  gap: calc(var(--u) * 8);
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--u) * 54);
+  height: calc(var(--u) * 64);
+  min-width: 26px;
+  min-height: var(--touch-min);
+  box-sizing: border-box;
+  padding: 0;
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 14);
+  background: var(--hd-surface);
+  color: var(--hd-text);
+  font-size: max(calc(var(--u) * 24), var(--fs-min));
+  font-weight: 800;
+}
+
+.planned {
+  background: var(--person, var(--hd-accent));
+  color: var(--hd-on-fill);
+}
+
+.done {
+  background: var(--hd-dark);
+  color: var(--hd-on-dark);
+}

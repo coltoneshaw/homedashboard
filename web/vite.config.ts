@@ -7,9 +7,20 @@ import { defineConfig } from 'vite';
 // The dev server proxies the API to the Go server. One entry, because the API
 // is namespaced: without a prefix the dev server cannot tell an API GET from a
 // client route, and a missing entry answers index.html, so the fetch succeeds
-// and the JSON parse fails far from the cause. ws:true covers websocket
-// upgrades under the same prefix.
-const apiTarget = process.env['VITE_PROXY_TARGET'] ?? 'http://127.0.0.1:8080';
+// and the JSON parse fails far from the cause.
+//
+// The target is VITE_PROXY_TARGET when set, else the Go server's own
+// LISTEN_ADDR, so `LISTEN_ADDR=127.0.0.1:8091 VITE_PORT=5181 make dev` points
+// one builder's frontend at that builder's backend with nothing else to set.
+const listenAddress = process.env['LISTEN_ADDR'];
+const apiTarget =
+  process.env['VITE_PROXY_TARGET'] ??
+  (listenAddress === undefined ? 'http://127.0.0.1:8090' : `http://${listenAddress}`);
+
+// Each builder has a port of its own (VITE_PORT). strictPort, because Vite's
+// habit of quietly taking the next free port would put one builder's browser
+// on another builder's server.
+const port = Number(process.env['VITE_PORT'] ?? 5173);
 
 export default defineConfig({
   plugins: [
@@ -25,7 +36,7 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('src', import.meta.url)) },
   },
   // Absolute, never './': a relative base resolves assets against the current
-  // path, so a deep link to /notes/3 asks for /notes/assets/... and gets the
+  // path, so a deep link to /goals/3 asks for /goals/assets/... and gets the
   // shell back as text/html. `make webui-check` enforces this.
   base: '/',
   build: {
@@ -33,8 +44,13 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    port,
+    strictPort: true,
     proxy: {
-      '/api/v1': { target: apiTarget, changeOrigin: true, ws: true },
+      // changeOrigin stays false: the server refuses a write whose Origin does
+      // not match Host, and rewriting Host to the Go address would make every
+      // POST from the dev server look foreign.
+      '/api/v1': { target: apiTarget, changeOrigin: false },
     },
   },
   test: {
@@ -43,5 +59,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
     globals: false,
+    // CSS modules are really compiled in tests, so a class name a component
+    // asks for and the module does not have fails there (see shared/wall/cx.ts)
+    // instead of rendering unstyled on the wall.
+    css: { include: [/\.module\.css$/] },
   },
 });

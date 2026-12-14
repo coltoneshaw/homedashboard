@@ -1,0 +1,40 @@
+.root {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: calc(var(--u) * var(--block-pad, 28));
+  border: var(--bw3) solid var(--hd-border);
+  border-radius: calc(var(--u) * 32);
+  box-shadow: calc(var(--u) * 8) calc(var(--u) * 8) 0 var(--hd-shadow);
+}
+
+.surface {
+  background: var(--hd-surface);
+  color: var(--hd-text);
+}
+
+.accent {
+  background: var(--hd-accent);
+  color: var(--hd-on-fill);
+}
+
+.dark {
+  background: var(--hd-dark);
+  color: var(--hd-on-dark);
+}
+
+.ground {
+  background: var(--hd-ground);
+  color: var(--hd-text);
+}
+
+.person {
+  background: var(--person);
+  color: var(--hd-on-fill);
+}
+
+.dashed {
+  border-style: dashed;
+  box-shadow: none;
+  background: none;
+  color: var(--hd-text);
+}

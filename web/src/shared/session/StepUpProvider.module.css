@@ -1,0 +1,47 @@
+/* Plain in Admin; the Blocks look inside the wall. */
+.note {
+  margin: 0;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.choice {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 999px;
+  background: var(--mantine-color-default);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+[data-wall] .who {
+  gap: calc(var(--u) * 20);
+}
+
+[data-wall] .choices {
+  gap: calc(var(--u) * 16);
+}
+
+[data-wall] .choice {
+  height: calc(var(--u) * 96);
+  padding: 0 calc(var(--u) * 44);
+  border: var(--bw3) solid var(--hd-border);
+  background: var(--hd-surface);
+  color: var(--hd-text);
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 40), var(--fs-min));
+  font-weight: 700;
+}

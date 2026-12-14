@@ -1,0 +1,17 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: calc(var(--u) * 48);
+  height: calc(var(--u) * 48);
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 50%;
+  background: var(--hd-dark);
+  color: var(--hd-on-dark);
+  font-family: var(--hd-font-display);
+  font-size: max(calc(var(--u) * 26), var(--fs-min));
+  font-weight: 700;
+  line-height: 1;
+}

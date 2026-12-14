@@ -1,0 +1,66 @@
+.root {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.box {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  border: var(--bw2) solid var(--hd-border);
+  background: var(--hd-surface);
+}
+
+.dark .on {
+  background: var(--hd-dark);
+}
+
+.person .on {
+  background: var(--person);
+}
+
+.slice {
+  gap: calc(var(--u) * 4);
+}
+
+.slice .box {
+  height: calc(var(--u) * 24);
+  min-height: 10px;
+  border-radius: calc(var(--u) * 7);
+}
+
+.slice.dense .box {
+  border-radius: calc(var(--u) * 5);
+}
+
+.card {
+  gap: calc(var(--u) * 8);
+}
+
+.card .box {
+  height: calc(var(--u) * 64);
+  border-width: var(--bw3);
+  border-radius: calc(var(--u) * 14);
+}
+
+.card.dense {
+  gap: calc(var(--u) * 6);
+}
+
+.card.dense .box {
+  height: calc(var(--u) * 72);
+  border-radius: calc(var(--u) * 8);
+}
+
+.big {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: calc(var(--u) * 8);
+}
+
+.big .box {
+  height: calc(var(--u) * 96);
+  border-width: var(--bw3);
+  border-radius: calc(var(--u) * 16);
+}

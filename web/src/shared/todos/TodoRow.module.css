@@ -1,0 +1,19 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: calc(var(--u) * 6);
+  min-width: 0;
+}
+
+.refused {
+  margin: 0;
+  padding: calc(var(--u) * 6) calc(var(--u) * 14);
+  border: var(--bw2) solid var(--hd-border);
+  border-radius: calc(var(--u) * 14);
+  background: var(--hd-coral);
+  color: var(--hd-on-fill);
+  font-size: max(calc(var(--u) * 19), var(--fs-min));
+  font-weight: 800;
+  line-height: 1.25;
+}

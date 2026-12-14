@@ -1,0 +1,86 @@
+/*
+The wall's design tokens. Everything on the wall is coloured by these and sized
+in --u, the design pixel: 1px on the 2560 x 1440 canvas, smaller when stacked.
+
+    length:    calc(var(--u) * N)                         N is the board's pixel value
+    font size: max(calc(var(--u) * N), var(--fs-min))     never below 13px when stacked
+    borders:   var(--bw3), var(--bw2)                     3px and 2px on the canvas
+
+A theme overrides ground, shadow, accent, dark and the banner pair inline on
+the wall root (shared/theme/themeVariables.ts). Person colours, coral, the now
+line, surfaces and lanes never change with a theme.
+*/
+[data-wall] {
+  --hd-ground: #f2f0fa;
+  --hd-surface: #ffffff;
+  --hd-text: #1d1d27;
+  --hd-border: #1d1d27;
+  --hd-on-fill: #1d1d27;
+  --hd-mute: #4a4a5a;
+  --hd-line: #d9d6e6;
+  --hd-lane: #f2f0fa;
+  --hd-shadow: #1d1d27;
+  --hd-accent: #ffe37a;
+  --hd-dark: #1d1d27;
+  --hd-on-dark: #ffffff;
+  --hd-coral: #ff8a70;
+  --hd-now: #e03131;
+  --hd-banner-text: #1d1d27;
+
+  --hd-font-text: 'Nunito Variable', Nunito, system-ui, sans-serif;
+  --hd-font-display: 'Fredoka Variable', Fredoka, system-ui, sans-serif;
+
+  --u: 1px;
+  --fs-min: 0px;
+  --bw3: 3px;
+  --bw2: 2px;
+  --touch-min: 0px;
+
+  color: var(--hd-text);
+  font-family: var(--hd-font-text);
+  font-weight: 700;
+  line-height: 1.2;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-wall][data-scheme='dark'] {
+  --hd-ground: #15141b;
+  --hd-surface: #23222c;
+  --hd-text: #f2f0fa;
+  --hd-border: #0b0b10;
+  --hd-mute: #b4b1c4;
+  --hd-line: #3a3848;
+  --hd-lane: #2c2b37;
+}
+
+[data-wall][data-wall-mode='stack'] {
+  --u: 0.56px;
+  --fs-min: 13px;
+  --bw3: 2px;
+  --bw2: 1.5px;
+  --touch-min: 40px;
+}
+
+@media (min-width: 900px) {
+  [data-wall][data-wall-mode='stack'] {
+    --u: 0.66px;
+  }
+}
+
+/* Resets, inside :where() so they weigh less than any class: a component's
+   own colour or font size always wins over them. */
+:where([data-wall]) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where([data-wall]) button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+[data-wall] :focus-visible {
+  outline: var(--bw3) solid var(--hd-now);
+  outline-offset: 2px;
+}
