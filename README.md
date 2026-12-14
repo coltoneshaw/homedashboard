@@ -165,6 +165,7 @@ make dev
 - `make db-up` from any checkout starts or finds the same container (the compose project is named). It allows 400 connections, because several `-race` test runs open scratch databases at once.
 - **Never** run `make db-down` or `make db-reset` while someone else is working: they take the database away from every checkout, tests included. `make db-create` and `make db-recreate` touch `DEV_DB` only.
 - `make check` uses no fixed port and no dev database, so gates in different checkouts never collide. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
+- When a checkout is finished with, take its database and its directory away: `docker compose exec -T db dropdb -U homedashboard homedashboard_p3`, then `git worktree remove ../homedashboard-p3` from the main checkout.
 - A checkout's dev database holds only the migrations that checkout has. After merging a lower-numbered migration into a database that already has a higher one, run `make db-recreate`.
 
 ## Deploying

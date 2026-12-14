@@ -2,6 +2,8 @@
 # daemon would otherwise ship on every build, or, for node_modules, macOS
 # binaries that would overlay the image's Linux ones.
 .git
+# Agent worktrees are whole checkouts, node_modules included.
+.claude/
 .tools/
 bin/
 tmp/
