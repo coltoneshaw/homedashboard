@@ -1,43 +1,29 @@
 package httpapi
 
-import (
-	"context"
-	"net/http"
-	"time"
+import "github.com/danielgtaylor/huma/v2"
 
-	"github.com/danielgtaylor/huma/v2"
-
-	"github.com/coltoneshaw/homedashboard/internal/wire"
-)
-
-// registerAPI wires every typed JSON endpoint. One place to read the whole API
-// surface: method, path, and what each one is for.
+// registerAPI wires every typed JSON endpoint. It is a fixed list with every
+// area already in it, Foundation's first and then one line per feature:
+// nobody appends. An area's operations live in its own routes_<area>.go.
 func (s *Server) registerAPI(api huma.API) {
-	huma.Register(api, huma.Operation{
-		OperationID: "get-health", Method: http.MethodGet, Path: "/health",
-		Summary: "Service health", Tags: []string{"System"},
-		Description: "The build version and whether the database answers. Answers 503 with " +
-			"the same body when a dependency is down, so a monitor can read the reason.",
-	}, s.getHealth)
-}
+	// Foundation.
+	s.registerSystem(api)
+	s.registerSession(api)
+	s.registerSettings(api)
+	s.registerPeople(api)
+	s.registerDevices(api)
+	s.registerTodos(api)
 
-type healthOutput struct {
-	Status int `json:"-"`
-	Body   wire.Health
-}
-
-func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, error) {
-	out := &healthOutput{
-		Status: http.StatusOK,
-		Body:   wire.Health{Status: "ok", Version: s.version, Database: "ok"},
-	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if err := s.db.Ping(ctx); err != nil {
-		s.log.Warn("health: database ping failed", "error", err)
-		out.Status = http.StatusServiceUnavailable
-		out.Body.Status = "degraded"
-		out.Body.Database = "unreachable"
-	}
-	return out, nil
+	// Features.
+	s.registerChores(api)
+	s.registerTasks(api)
+	s.registerRewards(api)
+	s.registerThemes(api)
+	s.registerCalendar(api)
+	s.registerWeather(api)
+	s.registerWebhooks(api)
+	s.registerMeals(api)
+	s.registerGoals(api)
+	s.registerYear(api)
+	s.registerToday(api)
 }

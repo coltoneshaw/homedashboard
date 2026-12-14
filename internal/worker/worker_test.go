@@ -1,0 +1,72 @@
+package worker
+
+import (
+	"context"
+	"errors"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	var steady, failing, panicking atomic.Int32
+	enough := make(chan struct{})
+
+	jobs := []Job{
+		{Name: "steady", Every: time.Millisecond, Run: func(context.Context) error {
+			if steady.Add(1) == 3 {
+				close(enough)
+			}
+			return nil
+		}},
+		{Name: "failing", Every: time.Millisecond, Run: func(context.Context) error {
+			failing.Add(1)
+			return errors.New("not today")
+		}},
+		{Name: "panicking", Every: time.Millisecond, Run: func(context.Context) error {
+			panicking.Add(1)
+			panic("boom")
+		}},
+		{Name: "no interval", Run: func(context.Context) error {
+			t.Error("a job with no interval must not run")
+			return nil
+		}},
+	}
+
+	done := make(chan struct{})
+	go func() {
+		Run(ctx, jobs, nil)
+		close(done)
+	}()
+
+	select {
+	case <-enough:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the steady job did not run three times")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the context ended")
+	}
+
+	// A job that fails or panics is called again, and neither stops the others.
+	if failing.Load() < 1 || panicking.Load() < 1 {
+		t.Fatalf("failing ran %d times, panicking %d", failing.Load(), panicking.Load())
+	}
+}
+
+func TestRunWithNoJobsReturns(t *testing.T) {
+	done := make(chan struct{})
+	go func() {
+		Run(t.Context(), nil, nil)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Run with no jobs should return at once")
+	}
+}

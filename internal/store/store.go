@@ -9,7 +9,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 )
 
 // connectAttempts and connectBackoff bound the wait for Postgres at startup.
@@ -20,20 +24,108 @@ const (
 	connectBackoff  = time.Second
 )
 
-// ErrNotFound is returned when a lookup matches no row. Callers test for it
-// with errors.Is; pgx.ErrNoRows never escapes this package.
-var ErrNotFound = errors.New("store: not found")
+// The errors a caller may test for with errors.Is. Every store method returns
+// its errors through pgErr, so these four are the whole vocabulary: no pgx
+// error and no Postgres code escapes this package.
+var (
+	// ErrNotFound is returned when a lookup, update or delete matches no row.
+	ErrNotFound = errors.New("store: not found")
+	// ErrConflict is returned when a unique constraint refuses a write, such
+	// as a second person with the same name.
+	ErrConflict = errors.New("store: conflict")
+	// ErrReferenced is returned when a foreign key refuses a write: deleting
+	// a row something still points at, or pointing at a row that is not there.
+	ErrReferenced = errors.New("store: still referenced")
+	// ErrInsufficientStars is returned when a ledger entry would take the star
+	// bank below zero. The CHECK on star_bank is what refuses it.
+	ErrInsufficientStars = errors.New("store: not enough stars")
+)
+
+// starBankCheck is the name Postgres gives the CHECK on star_bank.balance.
+const starBankCheck = "star_bank_balance_check"
+
+// pgErr maps pgx.ErrNoRows and the Postgres constraint codes to the errors
+// above, and passes anything else through. Callers wrap the result:
+//
+//	return fmt.Errorf("store: create person: %w", pgErr(err))
+func pgErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok {
+		switch pg.Code {
+		case "23505": // unique_violation
+			return fmt.Errorf("%w (%s)", ErrConflict, pg.ConstraintName)
+		case "23503": // foreign_key_violation
+			return fmt.Errorf("%w (%s)", ErrReferenced, pg.ConstraintName)
+		case "23514": // check_violation
+			if pg.ConstraintName == starBankCheck {
+				return ErrInsufficientStars
+			}
+		}
+	}
+	return err
+}
 
 // DB is a Postgres handle. Safe for concurrent use.
 type DB struct {
 	pool *pgxpool.Pool
+	clk  clock.Clock
 }
 
-// Open connects, waits for the server to answer, and returns a pooled handle.
-// It does not migrate; see Migrate.
-func Open(ctx context.Context, dsn string, log *slog.Logger) (*DB, error) {
+// now is the instant every write binds. Postgres never supplies the time:
+// no SQL here says now() or CURRENT_DATE (TestNoSQLAsksPostgresForTheTime
+// reads the source to make sure), so a fixed clock and the stored rows agree.
+func (db *DB) now() time.Time { return db.clk.Now() }
+
+// timeOr is t, or the store clock's now when t is zero. Insert params carry
+// an explicit time so seeds can back-date; everything else leaves it zero.
+func (db *DB) timeOr(t time.Time) time.Time {
+	if t.IsZero() {
+		return db.now()
+	}
+	return t
+}
+
+// Tx is a transaction in progress. Store methods whose name ends in Tx take
+// one, so a caller can put several writes (a completion and its star, a spend
+// and its redemption) in one commit with InTx.
+type Tx struct {
+	tx pgx.Tx
+}
+
+// InTx runs fn in a transaction: committed when fn returns nil, rolled back
+// when it returns an error or panics.
+func (db *DB) InTx(ctx context.Context, fn func(tx Tx) error) error {
+	tx, err := db.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("store: begin: %w", pgErr(err))
+	}
+	// A rollback after a commit is a no-op, so this covers the error and
+	// panic paths without tracking which one happened. The caller's context
+	// may be the reason fn failed, and a rollback needs a live one.
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	if err := fn(Tx{tx: tx}); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("store: commit: %w", pgErr(err))
+	}
+	return nil
+}
+
+// Open connects, waits for the server to answer, and returns a pooled handle
+// that stamps its writes from clk. It does not migrate; see Migrate.
+func Open(ctx context.Context, dsn string, log *slog.Logger, clk clock.Clock) (*DB, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
+	}
+	if clk == nil {
+		clk = clock.System()
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -65,7 +157,7 @@ func Open(ctx context.Context, dsn string, log *slog.Logger) (*DB, error) {
 		case <-time.After(connectBackoff):
 		}
 	}
-	return &DB{pool: pool}, nil
+	return &DB{pool: pool, clk: clk}, nil
 }
 
 // Close releases every connection.

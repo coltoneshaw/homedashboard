@@ -1,0 +1,172 @@
+// Package app assembles the process: configuration, the store, every
+// service, the HTTP handler, the server and the background jobs.
+//
+// It is the only package that knows about all of them. cmd/homedashboard is
+// a thin shell over it: Serve runs the server, and CLI runs the commands a
+// person types on the host (seed, device add, parent add, pin reset).
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/httpapi"
+	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/services"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
+)
+
+// App is the assembled process, before anything is listening.
+type App struct {
+	Config   config.Config
+	Log      *slog.Logger
+	Clock    clock.Clock
+	DB       *store.DB
+	Bus      *events.Bus
+	Auth     *auth.Service
+	Services *services.Set
+}
+
+// New connects to the database and builds every service. It does not migrate
+// and does not listen. Call Close when done.
+func New(ctx context.Context, cfg config.Config, version string, log *slog.Logger) (*App, error) {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	clk := clock.System()
+	if !cfg.ClockFixed.IsZero() {
+		clk = clock.Fixed(cfg.ClockFixed)
+		log.Warn("the clock is fixed: for development and screenshots only", "at", cfg.ClockFixed)
+	}
+
+	db, err := store.Open(ctx, cfg.DatabaseURL, log, clk)
+	if err != nil {
+		return nil, err
+	}
+	return assemble(cfg, db, clk, version, log), nil
+}
+
+// assemble builds every service over an open database. The order is fixed:
+// the bus, then the services (which fill in the shared sources and hang the
+// webhook queue on the bus), then auth.
+func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, log *slog.Logger) *App {
+	bus := events.NewBus(clk, log)
+	set := services.New(home.Deps{
+		DB:        db,
+		Clock:     clk,
+		Bus:       bus,
+		Log:       log,
+		Src:       &home.Sources{},
+		PublicURL: cfg.PublicURL,
+		Version:   version,
+	})
+	authSvc := auth.New(db, clk, log, auth.Config{
+		CookieSecure:    cfg.CookieSecure,
+		PublicURL:       cfg.PublicURL,
+		SSOEnabled:      cfg.SSOEnabled,
+		TrustedProxies:  cfg.TrustedProxies,
+		SSOProxySecret:  cfg.SSOProxySecret,
+		SSOSecretHeader: cfg.SSOSecretHeader,
+		SSOUserHeader:   cfg.SSOUserHeader,
+		SSOGroupsHeader: cfg.SSOGroupsHeader,
+		SSOParentGroup:  cfg.SSOParentGroup,
+		PinIdleTimeout:  cfg.PinIdleTimeout,
+		PinMaxAge:       cfg.PinMaxAge,
+	})
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Services: set}
+}
+
+// Close releases the database connections.
+func (a *App) Close() { a.DB.Close() }
+
+// Handler returns the complete HTTP handler: the API and the embedded UI.
+func (a *App) Handler() http.Handler {
+	return httpapi.New(httpapi.Deps{Home: a.Services.Deps(), Services: a.Services, Auth: a.Auth}).Handler()
+}
+
+// EnsureSchema applies pending migrations when the configuration says to, and
+// otherwise refuses to go on with a stale schema: by name, rather than in
+// whatever query first touches a missing column.
+func (a *App) EnsureSchema(ctx context.Context) error {
+	if a.Config.MigrateOnStart {
+		_, err := a.DB.Migrate(ctx, a.Log)
+		return err
+	}
+	pending, err := a.DB.HasPending(ctx)
+	if err != nil {
+		return err
+	}
+	if pending {
+		return errors.New("the database has unapplied migrations: run `make migrate` " +
+			"(or homedashboard-migrate up), or set MIGRATE_ON_START=true")
+	}
+	return nil
+}
+
+// Run serves on ln and runs the background jobs until ctx ends, then shuts
+// both down, giving in-flight requests the configured time to finish.
+func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
+	// Building the handler calls nothing that waits; each request brings its
+	// own context, taken from BaseContext below.
+	handler := a.Handler() //nolint:contextcheck // see above: nothing here takes a context
+	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
+	// Requests inherit the process context, so an open event stream ends when
+	// the server is told to stop instead of holding the shutdown open.
+	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+
+	jobsDone := make(chan struct{})
+	go func() {
+		defer close(jobsDone)
+		worker.Run(ctx, a.Services.Jobs(), a.Log)
+	}()
+
+	errc := make(chan error, 1)
+	go func() {
+		a.Log.Info("listening", "addr", ln.Addr().String(), "version", version, "public_url", a.Config.PublicURL)
+		errc <- srv.Serve(ln)
+	}()
+
+	select {
+	case err := <-errc:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+
+	a.Log.Info("shutting down")
+	// The process context is already done; shutdown needs one of its own.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.Config.ShutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
+	<-jobsDone
+	return nil
+}
+
+// Serve is the whole server: assemble, check the schema, listen, run.
+func Serve(ctx context.Context, cfg config.Config, version string, log *slog.Logger) error {
+	a, err := New(ctx, cfg, version, log)
+	if err != nil {
+		return err
+	}
+	defer a.Close()
+	if err := a.EnsureSchema(ctx); err != nil {
+		return err
+	}
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	return a.Run(ctx, ln, version)
+}

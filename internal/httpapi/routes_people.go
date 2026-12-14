@@ -1,0 +1,278 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// registerPeople wires the household's people, their PINs, and the pillars.
+func (s *Server) registerPeople(api huma.API) {
+	huma.Register(api, op("list-people", http.MethodGet, "/people", "The household, as every screen shows it",
+		"People", auth.CapWall, describe("Active people in sort order, each with how many of today's todos they "+
+			"have left.")), s.listPeople)
+	huma.Register(api, op("list-people-details", http.MethodGet, "/people/details", "The household, as Admin shows it",
+		"People", auth.CapParent), s.listPeopleDetails)
+	huma.Register(api, op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
+		status(http.StatusCreated)), s.createPerson)
+	huma.Register(api, op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
+		describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403).")),
+		s.updatePerson)
+	huma.Register(api, op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
+		auth.CapParent, describe("Answers 409 when something still belongs to them; set them inactive instead.")),
+		s.deletePerson)
+	huma.Register(api, op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
+		auth.CapParent, describe("A parent who already has a PIN is the only one who may change it (403).")),
+		s.setPersonPin)
+	huma.Register(api, op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
+		auth.CapParent, describe("A parent who has a PIN is the only one who may remove it (403).")),
+		s.clearPersonPin)
+
+	huma.Register(api, op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
+		auth.CapWall), s.listPillars)
+}
+
+func toWirePerson(p *store.Person, left int) wire.Person {
+	return wire.Person{
+		ID: p.ID, Name: p.Name, Initial: p.Initial, Color: p.Color, Role: p.Role,
+		SortOrder: p.SortOrder, HasPin: p.HasPin(), LeftCount: left,
+	}
+}
+
+func toWirePersonDetail(p *store.Person) wire.PersonDetail {
+	return wire.PersonDetail{
+		ID: p.ID, Name: p.Name, Initial: p.Initial, Color: p.Color, Role: p.Role,
+		Birthday: fmtDatePtr(p.Birthday), SSOSubject: p.SSOSubject, HasPin: p.HasPin(),
+		SortOrder: p.SortOrder, Active: p.Active,
+	}
+}
+
+type peopleOutput struct {
+	Body wire.PersonList
+}
+
+func (s *Server) listPeople(ctx context.Context, _ *struct{}) (*peopleOutput, error) {
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	local, err := home.LocalNow(ctx, s.home)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	left, err := home.LeftCounts(ctx, s.home, local.Today, auth.From(ctx))
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	out := &peopleOutput{Body: wire.PersonList{People: make([]wire.Person, 0, len(people))}}
+	for i := range people {
+		out.Body.People = append(out.Body.People, toWirePerson(&people[i], left[people[i].ID]))
+	}
+	return out, nil
+}
+
+type peopleDetailsOutput struct {
+	Body wire.PersonDetailList
+}
+
+func (s *Server) listPeopleDetails(ctx context.Context, _ *struct{}) (*peopleDetailsOutput, error) {
+	people, err := s.db.PeopleList(ctx, false)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	out := &peopleDetailsOutput{Body: wire.PersonDetailList{People: make([]wire.PersonDetail, 0, len(people))}}
+	for i := range people {
+		out.Body.People = append(out.Body.People, toWirePersonDetail(&people[i]))
+	}
+	return out, nil
+}
+
+type personDetailOutput struct {
+	Body wire.PersonDetail
+}
+
+// personParams turns the request body into store params: the birthday
+// parsed, and a blank sign-in name stored as none (the column holds 1 to 120
+// characters or NULL).
+func personParams(in wire.PersonInput) (store.PersonParams, error) {
+	p := store.PersonParams{
+		Name:      strings.TrimSpace(in.Name),
+		Initial:   strings.TrimSpace(in.Initial),
+		Color:     in.Color,
+		Role:      in.Role,
+		SortOrder: in.SortOrder,
+		Active:    in.Active,
+	}
+	if p.Name == "" {
+		return store.PersonParams{}, huma.Error422UnprocessableEntity("name cannot be blank")
+	}
+	if p.Initial == "" {
+		return store.PersonParams{}, huma.Error422UnprocessableEntity("initial cannot be blank")
+	}
+	if in.Birthday != nil {
+		birthday, err := parseDate("birthday", *in.Birthday)
+		if err != nil {
+			return store.PersonParams{}, err
+		}
+		p.Birthday = &birthday
+	}
+	if in.SSOSubject != nil {
+		if subject := strings.TrimSpace(*in.SSOSubject); subject != "" {
+			p.SSOSubject = &subject
+		}
+	}
+	return p, nil
+}
+
+func personEvent(kind string, p store.Person) events.Event {
+	return events.Event{
+		Type:   kind,
+		Topics: []string{"people"},
+		Data:   personPayload{PersonID: p.ID, Name: p.Name, Role: p.Role},
+	}
+}
+
+// personPayload is the webhook body for person.created and person.updated.
+type personPayload struct {
+	PersonID int64  `json:"personId"`
+	Name     string `json:"name"`
+	Role     string `json:"role"`
+}
+
+type createPersonInput struct {
+	Body wire.PersonInput
+}
+
+func (s *Server) createPerson(ctx context.Context, in *createPersonInput) (*personDetailOutput, error) {
+	params, err := personParams(in.Body)
+	if err != nil {
+		return nil, err
+	}
+	person, err := s.db.PersonCreate(ctx, params)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	s.publish(ctx, personEvent("person.created", person))
+	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
+}
+
+type updatePersonInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The id of the thing."`
+	Body wire.PersonInput
+}
+
+// onlyThem is the 403 for touching the credentials of a parent who has a PIN.
+func onlyThem(target store.Person) error {
+	return huma.Error403Forbidden("Only " + target.Name + " can change this.")
+}
+
+func sameSubject(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*personDetailOutput, error) {
+	params, err := personParams(in.Body)
+	if err != nil {
+		return nil, err
+	}
+	current, err := s.db.PersonGet(ctx, in.ID)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	// A role or a sign-in name is a way to become someone, like a PIN.
+	changesIdentity := params.Role != current.Role || !sameSubject(params.SSOSubject, current.SSOSubject)
+	if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), current) {
+		return nil, onlyThem(current)
+	}
+	person, err := s.db.PersonUpdate(ctx, in.ID, params)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	s.publish(ctx, personEvent("person.updated", person))
+	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
+}
+
+func (s *Server) deletePerson(ctx context.Context, in *idPath) (*struct{}, error) {
+	err := s.db.PersonDelete(ctx, in.ID)
+	if errors.Is(err, store.ErrReferenced) {
+		return nil, huma.Error409Conflict("Something still belongs to them. Set them inactive instead.")
+	}
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	s.publish(ctx, events.Event{Type: "person.deleted", Topics: []string{"people"}})
+	return nil, nil
+}
+
+type setPersonPinInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The id of the thing."`
+	Body wire.SetPin
+}
+
+// pinTarget loads the person whose PIN is about to change and applies the
+// whose-PIN rule.
+func (s *Server) pinTarget(ctx context.Context, id int64) (store.Person, error) {
+	target, err := s.db.PersonGet(ctx, id)
+	if err != nil {
+		return store.Person{}, s.fail(ctx, err)
+	}
+	if !auth.MayChangeCredentials(auth.From(ctx), target) {
+		return store.Person{}, onlyThem(target)
+	}
+	return target, nil
+}
+
+func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*struct{}, error) {
+	target, err := s.pinTarget(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.auth.SetPIN(ctx, target.ID, in.Body.PIN); err != nil {
+		if errors.Is(err, auth.ErrInvalidPIN) {
+			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
+		}
+		return nil, s.fail(ctx, err)
+	}
+	return nil, nil
+}
+
+func (s *Server) clearPersonPin(ctx context.Context, in *idPath) (*struct{}, error) {
+	target, err := s.pinTarget(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.auth.ClearPIN(ctx, target.ID); err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return nil, nil
+}
+
+type pillarsOutput struct {
+	Body wire.PillarList
+}
+
+func (s *Server) listPillars(ctx context.Context, _ *struct{}) (*pillarsOutput, error) {
+	pillars, err := s.db.PillarList(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	out := &pillarsOutput{Body: wire.PillarList{Pillars: make([]wire.Pillar, 0, len(pillars))}}
+	for _, p := range pillars {
+		out.Body.Pillars = append(out.Body.Pillars, wire.Pillar{
+			ID: p.ID, Key: p.Key, Name: p.Name, LongName: p.LongName, Description: p.Description, SortOrder: p.SortOrder,
+		})
+	}
+	return out, nil
+}

@@ -1,0 +1,178 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// registerSession wires who-am-I, device enrolment and the PIN session.
+func (s *Server) registerSession(api huma.API) {
+	huma.Register(api, op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
+		"Session", auth.CapPublic,
+		describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
+		s.getSession)
+
+	huma.Register(api, op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
+		"Session", auth.CapPublic,
+		describe("Takes the token from an enrol link and sets the `hd_device` cookie.")),
+		s.enrollDevice)
+
+	huma.Register(api, op("start-pin-session", http.MethodPost, "/session/pin", "Sign a person in with their PIN",
+		"Session", auth.CapWall,
+		describe("Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` "+
+			"cookie. Answers 401 for a wrong PIN and 429, with Retry-After, while the person is locked out on "+
+			"this device.")),
+		s.startPinSession)
+
+	huma.Register(api, op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
+		auth.CapWall, describe("Clears the `hd_pin` cookie. The device stays enrolled.")),
+		s.endPinSession)
+}
+
+type sessionOutput struct {
+	SetCookie []string `header:"Set-Cookie"`
+	Body      wire.Session
+}
+
+type cookieOutput struct {
+	SetCookie []string `header:"Set-Cookie"`
+}
+
+type getSessionInput struct {
+	DeviceToken string `cookie:"hd_device" doc:"The device token, when this browser is enrolled."`
+}
+
+func (s *Server) getSession(ctx context.Context, in *getSessionInput) (*sessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	body, err := s.toWireSession(ctx, id)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	out := &sessionOutput{Body: body}
+	if id.Device != nil && in.DeviceToken != "" {
+		// A browser caps a cookie's life; asking who you are starts it again.
+		out.SetCookie = []string{s.auth.DeviceCookie(in.DeviceToken).String()}
+	}
+	return out, nil
+}
+
+// toWireSession describes an identity to the browser, with the household and
+// device settings the shell needs before it draws anything.
+func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Session, error) {
+	local, err := home.LocalNow(ctx, s.home)
+	if err != nil {
+		return wire.Session{}, err
+	}
+	p := id.Principal
+	out := wire.Session{
+		Authenticated:  p.Authenticated(),
+		Kind:           string(p.Kind),
+		CanAdmin:       p.Parent(),
+		ServerTime:     s.clock.Now(),
+		ClockFrozen:    clock.IsFixed(s.clock),
+		Timezone:       local.Settings.Timezone,
+		IdleSeconds:    local.Settings.IdleSeconds,
+		PinIdleSeconds: int(s.auth.PinIdleTimeout().Seconds()),
+		LayoutMode:     "auto",
+		ColorScheme:    "auto",
+		PublicURL:      s.auth.PublicURL(),
+		Version:        s.version,
+	}
+	if d := id.Device; d != nil {
+		out.DeviceID = ptr(d.ID)
+		out.DeviceName = ptr(d.Name)
+		out.DeviceKind = ptr(d.Kind)
+		out.LayoutMode = d.LayoutMode
+		out.ColorScheme = d.ColorScheme
+		if d.IdleSeconds != nil {
+			out.IdleSeconds = *d.IdleSeconds
+		}
+	}
+	if p.PersonID != 0 {
+		out.PersonID = ptr(p.PersonID)
+	}
+	if p.Role != "" {
+		out.Role = ptr(p.Role)
+	}
+	if id.PinSession != nil {
+		out.PinExpiresAt = ptr(id.PinSession.ExpiresAt)
+	}
+	return out, nil
+}
+
+type enrollDeviceInput struct {
+	Body wire.EnrollDevice
+}
+
+func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cookieOutput, error) {
+	_, err := s.db.DeviceByTokenHash(ctx, auth.HashToken(in.Body.Token))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, huma.Error401Unauthorized("That link does not work any more. Ask a parent for a new one.")
+	}
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(in.Body.Token).String()}}, nil
+}
+
+type startPinSessionInput struct {
+	Body wire.StartPinSession
+}
+
+func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) (*sessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	if id.Device == nil {
+		// Signed in through the proxy, or a service token: there is no
+		// device for a PIN session to sit on.
+		return nil, huma.Error403Forbidden("A PIN only works on an enrolled screen.")
+	}
+
+	token, sess, err := s.auth.StartPIN(ctx, id.Device.ID, in.Body.PersonID, in.Body.PIN)
+	if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
+		if pinErr.Refused {
+			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
+			return nil, huma.ErrorWithHeaders(
+				huma.Error429TooManyRequests(pinErr.Message()),
+				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
+			)
+		}
+		return nil, huma.Error401Unauthorized(pinErr.Message())
+	}
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+
+	signedIn := auth.Identity{
+		Principal: auth.Principal{
+			Kind: auth.KindPIN, DeviceID: id.Device.ID, PersonID: sess.PersonID, Role: sess.PersonRole,
+		},
+		Device:     id.Device,
+		PinSession: &sess,
+	}
+	body, err := s.toWireSession(ctx, signedIn)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &sessionOutput{SetCookie: []string{s.auth.PinCookie(token).String()}, Body: body}, nil
+}
+
+func (s *Server) endPinSession(ctx context.Context, _ *struct{}) (*cookieOutput, error) {
+	if sess := auth.IdentityFrom(ctx).PinSession; sess != nil {
+		if err := s.auth.EndPinSession(ctx, sess.ID); err != nil {
+			return nil, s.fail(ctx, err)
+		}
+	}
+	// Cleared even when there was no session: the cookie may be a stale one.
+	return &cookieOutput{SetCookie: []string{s.auth.ClearPinCookie().String()}}, nil
+}

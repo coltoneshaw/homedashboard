@@ -1,0 +1,335 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+func personInput(name string) wire.PersonInput {
+	return wire.PersonInput{Name: name, Initial: name[:1], Color: "#9ec9ff", Role: "kid", SortOrder: 9, Active: true}
+}
+
+func TestPeopleLifecycle(t *testing.T) {
+	ts := newTestServer(t)
+	parent := ts.asParent(t)
+	events := ts.published(t)
+
+	// Create.
+	in := personInput("Ada")
+	in.Birthday = ptr("2019-02-03")
+	in.SSOSubject = ptr("  ada@example.test  ")
+	resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
+	wantStatus(t, resp, http.StatusCreated)
+	ada := decode[wire.PersonDetail](t, resp)
+	if ada.ID == 0 || ada.Name != "Ada" || ada.Role != "kid" || ada.HasPin || !ada.Active || ada.SortOrder != 9 ||
+		ada.Birthday == nil || *ada.Birthday != "2019-02-03" || ada.SSOSubject == nil || *ada.SSOSubject != "ada@example.test" {
+		t.Fatalf("created: %+v", ada)
+	}
+	if got := events(); !slices.Equal(got, []string{"person.created: people"}) {
+		t.Fatalf("events after create: %v", got)
+	}
+
+	// Update: every field replaced, the optional ones cleared.
+	in = wire.PersonInput{Name: " Ada L ", Initial: "AL", Color: "#112233", Role: "kid", SortOrder: 3, Active: false}
+	resp = do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in)
+	wantStatus(t, resp, http.StatusOK)
+	updated := decode[wire.PersonDetail](t, resp)
+	if updated.Name != "Ada L" || updated.Initial != "AL" || updated.Color != "#112233" || updated.SortOrder != 3 ||
+		updated.Active || updated.Birthday != nil || updated.SSOSubject != nil {
+		t.Fatalf("updated: %+v", updated)
+	}
+	if got := events(); !slices.Equal(got, []string{"person.updated: people"}) {
+		t.Fatalf("events after update: %v", got)
+	}
+
+	// The two lists: Admin's has everyone; the wall's has the active, in
+	// sort order.
+	details := decode[wire.PersonDetailList](t, do(t, parent, http.MethodGet, "/api/v1/people/details", nil))
+	if len(details.People) != 5 {
+		t.Fatalf("%d people in details, want 5", len(details.People))
+	}
+	wall := decode[wire.PersonList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/people", nil))
+	names := make([]string, 0, len(wall.People))
+	for _, p := range wall.People {
+		names = append(names, p.Name)
+	}
+	if !slices.Equal(names, []string{"Colton", "Haley", "Philip", "Winston"}) {
+		t.Fatalf("the wall's people: %v", names)
+	}
+
+	// Delete.
+	wantStatus(t, do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNoContent)
+	if got := events(); !slices.Equal(got, []string{"person.deleted: people"}) {
+		t.Fatalf("events after delete: %v", got)
+	}
+	wantStatus(t, do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNotFound)
+	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in), http.StatusNotFound)
+	if got := events(); len(got) != 0 {
+		t.Fatalf("a refused write published %v", got)
+	}
+}
+
+func TestPeopleValidation(t *testing.T) {
+	ts := newTestServer(t)
+	parent := ts.asParent(t)
+	events := ts.published(t)
+
+	bad := map[string]func(*wire.PersonInput){
+		"an empty name":          func(p *wire.PersonInput) { p.Name = "" },
+		"a blank name":           func(p *wire.PersonInput) { p.Name = "   " },
+		"a name too long":        func(p *wire.PersonInput) { p.Name = strings.Repeat("a", 41) },
+		"no initial":             func(p *wire.PersonInput) { p.Initial = "" },
+		"a blank initial":        func(p *wire.PersonInput) { p.Initial = " " },
+		"an initial too long":    func(p *wire.PersonInput) { p.Initial = "ABC" },
+		"a colour name":          func(p *wire.PersonInput) { p.Color = "blue" },
+		"an upper-case colour":   func(p *wire.PersonInput) { p.Color = "#AABBCC" },
+		"a short colour":         func(p *wire.PersonInput) { p.Color = "#abc" },
+		"an unknown role":        func(p *wire.PersonInput) { p.Role = "pet" },
+		"a birthday not a date":  func(p *wire.PersonInput) { p.Birthday = ptr("3 Feb 2019") },
+		"a birthday not real":    func(p *wire.PersonInput) { p.Birthday = ptr("2019-02-30") },
+		"a sign-in name too big": func(p *wire.PersonInput) { p.SSOSubject = ptr(strings.Repeat("a", 121)) },
+		"a negative sort order":  func(p *wire.PersonInput) { p.SortOrder = -1 },
+		"a huge sort order":      func(p *wire.PersonInput) { p.SortOrder = 1000 },
+	}
+	for name, mutate := range bad {
+		in := personInput("Zed")
+		mutate(&in)
+		if resp := do(t, parent, http.MethodPost, "/api/v1/people", in); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("create with %s: status %d, want 422", name, resp.StatusCode)
+		}
+		if resp := do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.person(t, "Philip").ID), in); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("update with %s: status %d, want 422", name, resp.StatusCode)
+		}
+	}
+	// A path id that is not a positive number.
+	for _, id := range []string{"0", "-4", "abc"} {
+		if resp := do(t, parent, http.MethodPut, "/api/v1/people/"+id, personInput("Zed")); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("id %q: status %d, want 422", id, resp.StatusCode)
+		}
+	}
+
+	// A name someone already has.
+	resp := do(t, parent, http.MethodPost, "/api/v1/people", personInput("Philip"))
+	if got := wantProblem(t, resp, http.StatusConflict); got != "That name is already taken" {
+		t.Fatalf("detail %q", got)
+	}
+	if got := events(); len(got) != 0 {
+		t.Fatalf("refused writes published %v", got)
+	}
+	if n, _ := ts.DB.PeopleCount(t.Context()); n != 4 {
+		t.Fatalf("%d people after only refusals, want 4", n)
+	}
+}
+
+// The column holds 1 to 120 characters or NULL, and is unique: two people
+// with an empty sign-in name must both be storable.
+func TestAnEmptySSOSubjectIsStoredAsNone(t *testing.T) {
+	ts := newTestServer(t)
+	parent := ts.asParent(t)
+
+	for _, name := range []string{"Ada", "Bea"} {
+		for _, subject := range []string{"", "   "} {
+			in := personInput(name + subject)
+			in.Name = name + itoa(int64(len(subject)))
+			in.SSOSubject = ptr(subject)
+			resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
+			wantStatus(t, resp, http.StatusCreated)
+			created := decode[wire.PersonDetail](t, resp)
+			if created.SSOSubject != nil {
+				t.Fatalf("%q came back as %q, want none", subject, *created.SSOSubject)
+			}
+			stored, err := ts.DB.PersonGet(t.Context(), created.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stored.SSOSubject != nil {
+				t.Fatalf("%q was stored as %q, want NULL", subject, *stored.SSOSubject)
+			}
+		}
+	}
+
+	// Clearing one that was set, on update.
+	philip := ts.person(t, "Philip")
+	in := wire.PersonInput{Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 3, Active: true, SSOSubject: ptr("philip")}
+	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	in.SSOSubject = ptr("")
+	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	if stored, _ := ts.DB.PersonGet(t.Context(), philip.ID); stored.SSOSubject != nil {
+		t.Fatalf("an emptied sign-in name was stored as %q", *stored.SSOSubject)
+	}
+
+	// Two people cannot share one.
+	in.SSOSubject = ptr("shared")
+	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	winston := wire.PersonInput{Name: "Winston", Initial: "W", Color: "#cbb8ff", Role: "kid", SortOrder: 4, Active: true, SSOSubject: ptr("shared")}
+	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.person(t, "Winston").ID), winston), http.StatusConflict)
+}
+
+// Whose PIN: a parent who has a PIN is the only one who can change what lets
+// someone be them. It is what keeps a private goal private between parents.
+func TestWhosePINRules(t *testing.T) {
+	ts := newTestServer(t)
+	ctx := t.Context()
+	colton, haley, philip := ts.person(t, "Colton"), ts.person(t, "Haley"), ts.person(t, "Philip")
+	asColton := ts.asPerson(t, colton.ID)
+	admin := ts.asService(t, auth.ScopeAdmin)
+
+	pinPath := func(id int64) string { return "/api/v1/people/" + itoa(id) + "/pin" }
+	haleyInput := func() wire.PersonInput {
+		return wire.PersonInput{Name: "Haley", Initial: "H", Color: "#ffb3d4", Role: "parent", SortOrder: 2, Active: true}
+	}
+
+	// Haley has no PIN yet: any parent can set her up, including her role
+	// and sign-in name.
+	in := haleyInput()
+	in.SSOSubject = ptr("haley")
+	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
+	if stored, _ := ts.DB.PersonGet(ctx, haley.ID); !stored.HasPin() {
+		t.Fatal("the PIN was not stored")
+	}
+
+	// Now she has one, and it is hers alone.
+	const onlyHaley = "Only Haley can change this."
+	refusals := []struct {
+		name   string
+		client *testClient
+		method string
+		path   string
+		body   any
+	}{
+		{"another parent sets her PIN", asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "0000"}},
+		{"another parent clears her PIN", asColton, http.MethodDelete, pinPath(haley.ID), nil},
+		{"another parent makes her a kid", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
+			in := haleyInput()
+			in.SSOSubject = ptr("haley")
+			in.Role = "kid"
+			return in
+		}()},
+		{"another parent takes her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
+			in := haleyInput()
+			in.SSOSubject = ptr("colton")
+			return in
+		}()},
+		{"another parent clears her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), haleyInput()},
+		{"an admin token sets her PIN", admin, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "0000"}},
+		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(haley.ID), nil},
+		{"an admin token changes her role", admin, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
+			in := haleyInput()
+			in.SSOSubject = ptr("haley")
+			in.Role = "kid"
+			return in
+		}()},
+	}
+	for _, r := range refusals {
+		resp := do(t, r.client, r.method, r.path, r.body)
+		if resp.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: status %d, want 403", r.name, resp.StatusCode)
+			continue
+		}
+		if got := decode[problem](t, resp).Detail; got != onlyHaley {
+			t.Errorf("%s: detail %q", r.name, got)
+		}
+	}
+	stored, _ := ts.DB.PersonGet(ctx, haley.ID)
+	if ok, _ := auth.VerifyPIN("4321", *stored.PinHash); !ok || stored.Role != "parent" || stored.SSOSubject == nil || *stored.SSOSubject != "haley" {
+		t.Fatalf("a refused change went through: %+v", stored)
+	}
+
+	// The rest of her is still any parent's to edit: her colour, her place.
+	in = haleyInput()
+	in.SSOSubject = ptr("haley")
+	in.Color = "#abcdef"
+	in.SortOrder = 5
+	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
+
+	// She can do all of it herself.
+	asHaley := ts.asPerson(t, haley.ID)
+	wantStatus(t, do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), haleyInput()), http.StatusOK)
+	wantStatus(t, do(t, asHaley, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
+	// A new PIN signs her out everywhere, this screen included.
+	if s := getSession(t, asHaley); s.Kind != "device" {
+		t.Fatalf("after changing her PIN she should be signed out: %+v", s)
+	}
+	asHaley = ts.asPerson(t, haley.ID)
+	wantStatus(t, do(t, asHaley, http.MethodDelete, pinPath(haley.ID), nil), http.StatusNoContent)
+	if stored, _ := ts.DB.PersonGet(ctx, haley.ID); stored.HasPin() {
+		t.Fatal("her PIN was not cleared")
+	}
+	// With no PIN she is once more any parent's to set up.
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
+
+	// A kid is any parent's to set up, PIN or no PIN, and a PIN makes them
+	// themselves and nothing more.
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	wantStatus(t, do(t, admin, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	wall := ts.asDevice(t)
+	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: philip.ID, PIN: "1357"}), http.StatusOK)
+	if s := getSession(t, wall); s.Kind != "pin" || s.CanAdmin || *s.Role != "kid" {
+		t.Fatalf("a kid with a PIN: %+v", s)
+	}
+	wantStatus(t, do(t, wall, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "0000"}), http.StatusForbidden)
+	wantStatus(t, do(t, asColton, http.MethodDelete, pinPath(philip.ID), nil), http.StatusNoContent)
+
+	// Validation and unknown people.
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
+	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
+	wantStatus(t, do(t, asColton, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
+}
+
+// leftSource is a to-do source with a fixed list, for the left counts.
+type leftSource struct{ todos []home.Todo }
+
+func (leftSource) Key() string { return "chore" }
+
+func (s leftSource) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return s.todos, nil }
+
+func (leftSource) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+	return home.TodoChange{}, nil
+}
+
+func TestPeopleCarryTheirLeftCount(t *testing.T) {
+	ts := newTestServer(t)
+	colton, philip := ts.person(t, "Colton"), ts.person(t, "Philip")
+	ts.Src.Todos = []home.TodoSource{leftSource{todos: []home.Todo{
+		{Source: "chore", ID: "1", PersonID: philip.ID, Due: home.DueToday},
+		{Source: "chore", ID: "2", PersonID: philip.ID, Due: home.DueToday},
+		{Source: "chore", ID: "3", PersonID: philip.ID, Due: home.DueToday, Done: true},
+		{Source: "chore", ID: "4", PersonID: philip.ID, Due: home.DueLater},
+		{Source: "chore", ID: "5", PersonID: colton.ID, Due: home.DueMonth},
+	}}}
+
+	list := decode[wire.PersonList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/people", nil))
+	left := map[string]int{}
+	for _, p := range list.People {
+		left[p.Name] = p.LeftCount
+	}
+	if left["Philip"] != 2 || left["Colton"] != 0 || left["Haley"] != 0 || left["Winston"] != 0 {
+		t.Fatalf("left counts: %v", left)
+	}
+}
+
+func TestPillars(t *testing.T) {
+	ts := newTestServer(t)
+	list := decode[wire.PillarList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/pillars", nil))
+	keys := make([]string, 0, 3)
+	for _, p := range list.Pillars {
+		keys = append(keys, p.Key)
+		if p.ID == 0 || p.Name == "" || p.LongName == "" {
+			t.Errorf("pillar: %+v", p)
+		}
+	}
+	if !slices.Equal(keys, []string{"financial", "physical", "relational"}) {
+		t.Fatalf("pillars: %v", keys)
+	}
+}

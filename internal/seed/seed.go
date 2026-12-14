@@ -1,0 +1,237 @@
+// Package seed fills an empty database with the sample family, so the wall
+// looks like the designs and every screen has something on it.
+//
+// Everything is laid out around the Monday of the current week, called W, and
+// dated from the clock in Env through the explicit time fields of the store's
+// params, never from the wall clock. Run under CLOCK_FIXED and the result is
+// the same every time.
+//
+// seed.go is the scaffold and Foundation's own rows. Each feature fills its
+// own file (chores.go, goals.go, ...) with store methods only, no SQL; the
+// list of them in Run is fixed.
+package seed
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// WallDeviceName is the device the seed enrols.
+const WallDeviceName = "Living room wall"
+
+// ErrAlreadySeeded is returned when the database already has people and the
+// run was not told to reset it.
+var ErrAlreadySeeded = errors.New("seed: the database already has people; pass --reset to empty it and seed again")
+
+// Options are the seed command's flags.
+type Options struct {
+	// Reset rolls every migration down and up first, emptying the database.
+	Reset bool
+	// Theme is the --theme value. "everyday" forces the Everyday theme so the
+	// wall matches the everyday screenshots whatever the date; empty leaves
+	// the themes to run by date.
+	Theme string
+}
+
+// Result is what the seed command prints.
+type Result struct {
+	// EnrollURL enrols a browser as the seeded wall device.
+	EnrollURL string
+	// PINs are the sample PINs, by person name, in household order.
+	PINs []SamplePIN
+}
+
+// SamplePIN is one seeded person's PIN. They are samples to replace in Admin.
+type SamplePIN struct {
+	Name, PIN string
+}
+
+// Env is what every feature's seed function works from.
+type Env struct {
+	DB    *store.DB
+	Clock clock.Clock
+	// Loc is the household's timezone.
+	Loc *time.Location
+	// Today is the local date on the clock.
+	Today dates.Date
+	// W is the Monday of the week containing Today.
+	W dates.Date
+	// ForceTheme is the --theme value, empty when not given. The themes seed
+	// honours it.
+	ForceTheme string
+
+	people map[string]int64
+}
+
+// P returns the id of a seeded person by name. It panics on a name the
+// family does not have: that is a mistake in a seed file, not something to
+// handle.
+func (e *Env) P(name string) int64 {
+	id, ok := e.people[name]
+	if !ok {
+		panic("seed: no person named " + name)
+	}
+	return id
+}
+
+// Day returns the date offset days from W: Day(0) is this Monday, Day(-7)
+// last Monday, Day(5) this Saturday.
+func (e *Env) Day(offset int) dates.Date { return e.W.AddDays(offset) }
+
+// At returns a local time on a day, in the household's timezone.
+func (e *Env) At(day dates.Date, hour, minute int) time.Time {
+	return day.At(e.Loc, hour, minute)
+}
+
+// familyMember is one of the four sample people.
+type familyMember struct {
+	name, initial, color, role string
+	birthday                   dates.Date
+	pin                        string
+}
+
+// family is the sample household, in order. Birthdays and PINs are samples
+// to replace in Admin.
+var family = []familyMember{
+	{"Colton", "C", "#9ec9ff", auth.RoleParent, dates.New(1988, time.March, 9), "1234"},
+	{"Haley", "H", "#ffb3d4", auth.RoleParent, dates.New(1989, time.June, 21), "4321"},
+	{"Philip", "P", "#9be7b8", auth.RoleKid, dates.New(2017, time.September, 12), ""},
+	{"Winston", "W", "#cbb8ff", auth.RoleKid, dates.New(2020, time.April, 18), ""},
+}
+
+// Family creates the four sample people (Colton and Haley, parents; Philip
+// and Winston, kids) and returns them in order. They have no PINs: a test
+// that needs one sets it with tiny hash parameters, and Run sets the sample
+// ones.
+func Family(ctx context.Context, db *store.DB) ([]store.Person, error) {
+	people := make([]store.Person, 0, len(family))
+	for i, m := range family {
+		birthday := m.birthday
+		p, err := db.PersonCreate(ctx, store.PersonParams{
+			Name: m.name, Initial: m.initial, Color: m.color, Role: m.role,
+			Birthday: &birthday, SortOrder: i + 1, Active: true,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("seed: family: %w", err)
+		}
+		people = append(people, p)
+	}
+	return people, nil
+}
+
+// Run seeds the database: Foundation's rows, then each feature's in a fixed
+// order. It refuses when there are already people, unless opts.Reset.
+func Run(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, log *slog.Logger, opts Options) (Result, error) {
+	if opts.Reset {
+		if err := db.MigrateDownTo(ctx, log, 0); err != nil {
+			return Result{}, fmt.Errorf("seed: reset: %w", err)
+		}
+		if _, err := db.Migrate(ctx, log); err != nil {
+			return Result{}, fmt.Errorf("seed: reset: %w", err)
+		}
+	}
+	count, err := db.PeopleCount(ctx)
+	if err != nil {
+		return Result{}, fmt.Errorf("seed: %w", err)
+	}
+	if count > 0 {
+		return Result{}, ErrAlreadySeeded
+	}
+
+	env, result, err := seedFoundation(ctx, db, clk, authSvc, opts)
+	if err != nil {
+		return Result{}, err
+	}
+
+	// The fixed list. The order matters where one feature's rows point at
+	// another's, and for the star ledger, which reads oldest first.
+	features := []struct {
+		name string
+		fn   func(context.Context, *Env) error
+	}{
+		{"chores", seedChores},
+		{"tasks", seedTasks},
+		{"rewards", seedRewards},
+		{"themes", seedThemes},
+		{"calendar", seedCalendar},
+		{"weather", seedWeather},
+		{"webhooks", seedWebhooks},
+		{"meals", seedMeals},
+		{"goals", seedGoals},
+		{"year", seedYear},
+	}
+	for _, f := range features {
+		if err := f.fn(ctx, env); err != nil {
+			return Result{}, fmt.Errorf("seed: %s: %w", f.name, err)
+		}
+	}
+	return result, nil
+}
+
+// seedFoundation writes the rows every feature builds on: the settings, the
+// family and their PINs, the wall device, the star rules and the stars
+// carried over from before the sample fortnight.
+func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, opts Options) (*Env, Result, error) {
+	settings, err := db.SettingsUpdate(ctx, store.SettingsParams{
+		Timezone:     "America/Chicago",
+		ResetWeekday: 7,
+		DinnerTime:   dates.TimeOfDay{Hour: 18},
+		IdleSeconds:  90,
+	})
+	if err != nil {
+		return nil, Result{}, fmt.Errorf("seed: settings: %w", err)
+	}
+	loc := settings.Location()
+	today := dates.In(clk.Now(), loc)
+	env := &Env{
+		DB: db, Clock: clk, Loc: loc, Today: today, W: today.Monday(),
+		ForceTheme: opts.Theme, people: map[string]int64{},
+	}
+
+	people, err := Family(ctx, db)
+	if err != nil {
+		return nil, Result{}, err
+	}
+	var result Result
+	for i := range people {
+		p := &people[i]
+		env.people[p.Name] = p.ID
+		if pin := family[i].pin; pin != "" {
+			if err := authSvc.SetPIN(ctx, p.ID, pin); err != nil {
+				return nil, Result{}, fmt.Errorf("seed: pin for %s: %w", p.Name, err)
+			}
+			result.PINs = append(result.PINs, SamplePIN{Name: p.Name, PIN: pin})
+		}
+	}
+
+	_, token, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
+	if err != nil {
+		return nil, Result{}, fmt.Errorf("seed: wall device: %w", err)
+	}
+	result.EnrollURL = authSvc.EnrollURL(token)
+
+	if _, err := db.StarsRulesUpdate(ctx, store.StarRules{
+		StarsPerWeeklyJob: 1, StarsPerMonthlyJob: 3, SpinCost: 20,
+	}); err != nil {
+		return nil, Result{}, fmt.Errorf("seed: star rules: %w", err)
+	}
+	// The ledger's oldest entry; chores and rewards write the rest.
+	err = db.InTx(ctx, func(tx store.Tx) error {
+		_, err := db.StarsApplyTx(ctx, tx, store.StarEntry{
+			Kind: "adjust", Amount: 8, Note: "Carried over", CreatedAt: env.At(env.Day(-14), 9, 0),
+		})
+		return err
+	})
+	if err != nil {
+		return nil, Result{}, fmt.Errorf("seed: carried-over stars: %w", err)
+	}
+	return env, result, nil
+}
