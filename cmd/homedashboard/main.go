@@ -5,13 +5,22 @@
 //	homedashboard healthcheck  exit 0 when the local server answers /healthz
 //	homedashboard version      print the build version
 //
+// and, on the host, straight against the database:
+//
+//	homedashboard seed [--reset] [--theme everyday]         fill an empty database with the sample family
+//	homedashboard device add <name> [--kind wall|browser]   add a screen and print its enrol link
+//	homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
+//	homedashboard pin reset <name> [--pin 1234]             give someone a new PIN
+//
 // healthcheck exists because the runtime image is distroless: there is no
-// shell, curl or wget to probe with, so the binary probes itself.
+// shell, curl or wget to probe with, so the binary probes itself. The host
+// commands exist for the same reason, and because an empty database has no
+// parent to sign in as: `parent add` and `device add` are how the first one
+// and the first screen come to be.
 package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -21,30 +30,40 @@ import (
 	"syscall"
 	"time"
 
+	// The household's timezone must load on the distroless image, which has
+	// no zone database of its own.
+	_ "time/tzdata"
+
+	"github.com/coltoneshaw/homedashboard/internal/app"
 	"github.com/coltoneshaw/homedashboard/internal/config"
-	"github.com/coltoneshaw/homedashboard/internal/httpapi"
-	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
 func main() {
+	args := os.Args[1:]
 	cmd := "serve"
-	if len(os.Args) > 1 {
-		cmd = os.Args[1]
+	if len(args) > 0 {
+		cmd = args[0]
 	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	var err error
-	switch cmd {
-	case "serve":
-		err = serve()
-	case "healthcheck":
-		err = healthcheck()
-	case "version":
+	switch {
+	case cmd == "serve":
+		err = serve(ctx)
+	case cmd == "healthcheck":
+		err = healthcheck(ctx)
+	case cmd == "version":
 		fmt.Println(version)
+	case app.Handles(args):
+		cli := app.CLI{Version: version, Log: newLogger("text"), In: os.Stdin, Out: os.Stdout}
+		err = cli.Run(ctx, args)
 	default:
-		err = fmt.Errorf("unknown command %q (want serve, healthcheck or version)", cmd)
+		err = fmt.Errorf("unknown command %q; want serve, healthcheck, version, or one of:\n%s", cmd, app.Usage)
 	}
+	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "homedashboard:", err)
 		os.Exit(1)
@@ -58,67 +77,15 @@ func newLogger(format string) *slog.Logger {
 	return slog.New(slog.NewTextHandler(os.Stderr, nil))
 }
 
-func serve() error {
+func serve(ctx context.Context) error {
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
 	}
-	log := newLogger(cfg.LogFormat)
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	db, err := store.Open(ctx, cfg.DatabaseURL, log)
-	if err != nil {
-		return err
-	}
-	defer db.Close()
-
-	if cfg.MigrateOnStart {
-		if _, err := db.Migrate(ctx, log); err != nil {
-			return err
-		}
-	} else if pending, err := db.HasPending(ctx); err != nil {
-		return err
-	} else if pending {
-		// Refuse by name rather than fail later in whatever query first
-		// touches a missing column.
-		return errors.New("the database has unapplied migrations: run `make migrate` " +
-			"(or homedashboard-migrate up), or set MIGRATE_ON_START=true")
-	}
-
-	srv := &http.Server{
-		Addr:              cfg.ListenAddr,
-		Handler:           httpapi.New(db, log, version).Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
-	}
-
-	errc := make(chan error, 1)
-	go func() {
-		log.Info("listening", "addr", cfg.ListenAddr, "version", version)
-		errc <- srv.ListenAndServe()
-	}()
-
-	select {
-	case err := <-errc:
-		return fmt.Errorf("serve: %w", err)
-	case <-ctx.Done():
-	}
-
-	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-	return nil
+	return app.Serve(ctx, cfg, version, newLogger(cfg.LogFormat))
 }
 
-func healthcheck() error {
+func healthcheck(ctx context.Context) error {
 	addr := os.Getenv("LISTEN_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -131,7 +98,7 @@ func healthcheck() error {
 		host = "127.0.0.1"
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	// The target is this process's own listener, named by LISTEN_ADDR from its
 	// own environment; there is no remote input to forge it from.

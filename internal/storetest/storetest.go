@@ -17,14 +17,24 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Open returns a store on a fresh database, migrated to the latest version
-// and dropped when the test ends.
+// and dropped when the test ends. It runs on the system clock; a test about
+// time uses OpenAt.
 func Open(t *testing.T) *store.DB {
 	t.Helper()
-	db := OpenUnmigrated(t)
+	return OpenAt(t, clock.System())
+}
+
+// OpenAt is Open with the store stamping its writes from clk. Hand the same
+// clock to whatever is under test, so the rows and the code reading them
+// agree on what "now" is.
+func OpenAt(t *testing.T, clk clock.Clock) *store.DB {
+	t.Helper()
+	db := openScratch(t, clk)
 	if _, err := db.Migrate(t.Context(), nil); err != nil {
 		t.Fatalf("migrate scratch database: %v", err)
 	}
@@ -33,6 +43,11 @@ func Open(t *testing.T) *store.DB {
 
 // OpenUnmigrated is Open without the migration, for tests about migrating.
 func OpenUnmigrated(t *testing.T) *store.DB {
+	t.Helper()
+	return openScratch(t, clock.System())
+}
+
+func openScratch(t *testing.T, clk clock.Clock) *store.DB {
 	t.Helper()
 	admin := os.Getenv("TEST_DATABASE_URL")
 	if admin == "" {
@@ -73,7 +88,7 @@ func OpenUnmigrated(t *testing.T) *store.DB {
 		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
 	}
 	dsn.Path = "/" + name
-	db, err := store.Open(t.Context(), dsn.String(), nil)
+	db, err := store.Open(t.Context(), dsn.String(), nil, clk)
 	if err != nil {
 		t.Fatalf("open scratch database: %v", err)
 	}

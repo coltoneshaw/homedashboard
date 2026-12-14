@@ -2,10 +2,28 @@ package config
 
 import (
 	"errors"
+	"strings"
 	"testing"
+	"time"
 )
 
+// clearEnv empties every variable FromEnv reads, so a test starts from the
+// defaults whatever the developer's shell exports.
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, key := range []string{
+		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
+		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
+		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE",
+	} {
+		t.Setenv(key, "")
+	}
+	t.Setenv("DATABASE_URL", "postgres://x")
+}
+
 func TestFromEnvRequiresDatabaseURL(t *testing.T) {
+	clearEnv(t)
 	t.Setenv("DATABASE_URL", "")
 	if _, err := FromEnv(); !errors.Is(err, ErrNoDatabaseURL) {
 		t.Fatalf("want ErrNoDatabaseURL, got %v", err)
@@ -13,10 +31,7 @@ func TestFromEnvRequiresDatabaseURL(t *testing.T) {
 }
 
 func TestFromEnvDefaults(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://x")
-	t.Setenv("LISTEN_ADDR", "")
-	t.Setenv("LOG_FORMAT", "")
-	t.Setenv("MIGRATE_ON_START", "")
+	clearEnv(t)
 	cfg, err := FromEnv()
 	if err != nil {
 		t.Fatal(err)
@@ -24,20 +39,151 @@ func TestFromEnvDefaults(t *testing.T) {
 	if cfg.ListenAddr != "127.0.0.1:8080" || cfg.LogFormat != "text" || cfg.MigrateOnStart {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
+	if cfg.PublicURL != "http://127.0.0.1:8080" {
+		t.Errorf("PublicURL = %q, want the listen address", cfg.PublicURL)
+	}
+	if cfg.CookieSecure || cfg.SSOEnabled || !cfg.ClockFixed.IsZero() || len(cfg.TrustedProxies) != 0 {
+		t.Errorf("auth should be off by default: %+v", cfg)
+	}
+	if cfg.PinIdleTimeout != 5*time.Minute || cfg.PinMaxAge != 30*time.Minute {
+		t.Errorf("PIN timeouts = %s and %s", cfg.PinIdleTimeout, cfg.PinMaxAge)
+	}
+	if cfg.SSOSecretHeader != "X-HD-Proxy-Secret" || cfg.SSOUserHeader != "X-authentik-username" ||
+		cfg.SSOGroupsHeader != "X-authentik-groups" || cfg.SSOParentGroup != "dashboard-parents" {
+		t.Errorf("SSO header defaults: %+v", cfg)
+	}
 }
 
 func TestFromEnvRefusesAnUnreadableBool(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://x")
-	t.Setenv("MIGRATE_ON_START", "ture")
-	if _, err := FromEnv(); err == nil {
-		t.Fatal("want an error for an unreadable MIGRATE_ON_START")
+	for _, key := range []string{"MIGRATE_ON_START", "COOKIE_SECURE", "AUTH_SSO_ENABLED"} {
+		t.Run(key, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv(key, "ture")
+			if _, err := FromEnv(); err == nil {
+				t.Fatalf("want an error for an unreadable %s", key)
+			}
+		})
 	}
 }
 
 func TestFromEnvRefusesAnUnknownLogFormat(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://x")
+	clearEnv(t)
 	t.Setenv("LOG_FORMAT", "yaml")
 	if _, err := FromEnv(); err == nil {
 		t.Fatal("want an error for LOG_FORMAT=yaml")
+	}
+}
+
+const goodSecret = "0123456789abcdef0123456789abcdef"
+
+func TestFromEnvRefusesSSOWithoutASecretOrProxies(t *testing.T) {
+	cases := []struct {
+		name, secret, proxies, wantErr string
+	}{
+		{"no secret", "", "10.0.0.0/8", "AUTH_SSO_PROXY_SECRET"},
+		{"a short secret", "too-short", "10.0.0.0/8", "AUTH_SSO_PROXY_SECRET"},
+		{"no trusted proxies", goodSecret, "", "AUTH_TRUSTED_PROXIES"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("AUTH_SSO_ENABLED", "true")
+			t.Setenv("AUTH_SSO_PROXY_SECRET", tc.secret)
+			t.Setenv("AUTH_TRUSTED_PROXIES", tc.proxies)
+			_, err := FromEnv()
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("want an error naming %s, got %v", tc.wantErr, err)
+			}
+		})
+	}
+
+	// The same values are fine while SSO is off.
+	clearEnv(t)
+	t.Setenv("AUTH_SSO_PROXY_SECRET", "too-short")
+	if _, err := FromEnv(); err != nil {
+		t.Fatalf("a short secret with SSO off should load: %v", err)
+	}
+}
+
+func TestFromEnvReadsSSO(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("AUTH_SSO_ENABLED", "true")
+	t.Setenv("AUTH_SSO_PROXY_SECRET", goodSecret)
+	t.Setenv("AUTH_TRUSTED_PROXIES", "10.42.0.0/16, 192.168.1.7 ,fd00::/8")
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(cfg.TrustedProxies))
+	for _, p := range cfg.TrustedProxies {
+		got = append(got, p.String())
+	}
+	if want := "10.42.0.0/16 192.168.1.7/32 fd00::/8"; strings.Join(got, " ") != want {
+		t.Fatalf("TrustedProxies = %v, want %s", got, want)
+	}
+
+	t.Setenv("AUTH_TRUSTED_PROXIES", "the-proxy")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("a host name is not a network")
+	}
+}
+
+func TestFromEnvReadsTheClockAndTimeouts(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("CLOCK_FIXED", "2026-12-14T10:05:00-06:00")
+	t.Setenv("PIN_IDLE_TIMEOUT", "90s")
+	t.Setenv("PIN_MAX_AGE", "1h")
+	cfg, err := FromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC); !cfg.ClockFixed.Equal(want) {
+		t.Errorf("ClockFixed = %v", cfg.ClockFixed)
+	}
+	if cfg.PinIdleTimeout != 90*time.Second || cfg.PinMaxAge != time.Hour {
+		t.Errorf("PIN timeouts = %s and %s", cfg.PinIdleTimeout, cfg.PinMaxAge)
+	}
+
+	for key, bad := range map[string]string{
+		"CLOCK_FIXED":      "next Monday",
+		"PIN_IDLE_TIMEOUT": "five minutes",
+		"PIN_MAX_AGE":      "-1m",
+	} {
+		t.Run(key, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv(key, bad)
+			if _, err := FromEnv(); err == nil {
+				t.Fatalf("want an error for %s=%q", key, bad)
+			}
+		})
+	}
+}
+
+func TestFromEnvPublicURL(t *testing.T) {
+	cases := []struct {
+		listen, public, want string
+	}{
+		{"127.0.0.1:8090", "", "http://127.0.0.1:8090"},
+		{"0.0.0.0:8080", "", "http://localhost:8080"},
+		{":8080", "", "http://localhost:8080"},
+		{"0.0.0.0:8080", "https://home.example.test/", "https://home.example.test"},
+	}
+	for _, tc := range cases {
+		clearEnv(t)
+		t.Setenv("LISTEN_ADDR", tc.listen)
+		t.Setenv("PUBLIC_URL", tc.public)
+		cfg, err := FromEnv()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.PublicURL != tc.want {
+			t.Errorf("listen %q, PUBLIC_URL %q: got %q, want %q", tc.listen, tc.public, cfg.PublicURL, tc.want)
+		}
+	}
+
+	clearEnv(t)
+	t.Setenv("PUBLIC_URL", "home.example.test")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("PUBLIC_URL without a scheme should be refused")
 	}
 }

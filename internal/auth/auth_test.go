@@ -1,0 +1,949 @@
+package auth_test
+
+import (
+	"errors"
+	"net/http"
+	"net/netip"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+// start is where each test's clock begins: Monday 2026-12-14, 10:05 in
+// Chicago.
+var start = time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC)
+
+// tiny are argon2id settings small enough that a test hashing a PIN a dozen
+// times takes no time.
+var tiny = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 16, SaltLen: 8}
+
+const (
+	proxySecret = "0123456789abcdef0123456789abcdef"
+	proxyAddr   = "10.42.0.7:51234"
+)
+
+// fixture is an auth service on a scratch database with a stopped clock, a
+// parent and a kid, and one enrolled device.
+type fixture struct {
+	svc         *auth.Service
+	db          *store.DB
+	clk         *clock.Manual
+	colton      store.Person
+	philip      store.Person
+	device      store.Device
+	deviceToken string
+}
+
+func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture {
+	t.Helper()
+	clk := clock.Fixed(at)
+	db := storetest.OpenAt(t, clk)
+	cfg := auth.Config{PublicURL: "http://wall.test/", Params: tiny}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	f := &fixture{svc: auth.New(db, clk, nil, cfg), db: db, clk: clk}
+
+	var err error
+	f.colton, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.philip, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: auth.RoleKid, SortOrder: 2, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SetPIN(t.Context(), f.colton.ID, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	f.device, f.deviceToken, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// withSSO turns the sign-in proxy on, trusting 10.42.0.0/16.
+func withSSO(cfg *auth.Config) {
+	cfg.SSOEnabled = true
+	cfg.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("10.42.0.0/16")}
+	cfg.SSOProxySecret = proxySecret
+	cfg.SSOSecretHeader = "X-HD-Proxy-Secret"
+	cfg.SSOUserHeader = "X-Authentik-Username"
+	cfg.SSOGroupsHeader = "X-Authentik-Groups"
+	cfg.SSOParentGroup = "parents"
+}
+
+func headers(h map[string]string) func(string) string {
+	return func(name string) string { return h[name] }
+}
+
+func (f *fixture) resolve(t *testing.T, r auth.Request) auth.Identity {
+	t.Helper()
+	id, err := f.svc.Resolve(t.Context(), r)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	return id
+}
+
+// signIn starts a PIN session for Colton with the right PIN.
+func (f *fixture) signIn(t *testing.T) string {
+	t.Helper()
+	token, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	if err != nil {
+		t.Fatalf("StartPIN: %v", err)
+	}
+	return token
+}
+
+func TestResolveEachCredential(t *testing.T) {
+	f := newFixture(t, start, withSSO)
+	ctx := t.Context()
+	subject := "colton@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	kidSubject := "philip@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.philip.ID, store.PersonParams{
+		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: auth.RoleKid, SSOSubject: &kidSubject, SortOrder: 2, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, readSecret, err := f.svc.APITokenAdd(ctx, "Reader", auth.ScopeRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, adminSecret, err := f.svc.APITokenAdd(ctx, "Backup", auth.ScopeAdmin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinToken := f.signIn(t)
+	sso := func(user, groups string) func(string) string {
+		return headers(map[string]string{
+			"X-HD-Proxy-Secret": proxySecret, "X-Authentik-Username": user, "X-Authentik-Groups": groups,
+		})
+	}
+
+	tests := []struct {
+		name string
+		req  auth.Request
+		want auth.Principal
+	}{
+		{"nothing at all", auth.Request{}, auth.Principal{Kind: auth.KindNone}},
+		{
+			"a device cookie",
+			auth.Request{DeviceToken: f.deviceToken},
+			auth.Principal{Kind: auth.KindDevice, DeviceID: f.device.ID},
+		},
+		{"an unknown device cookie", auth.Request{DeviceToken: "hdd_nope"}, auth.Principal{Kind: auth.KindNone}},
+		{
+			"a PIN session on its device",
+			auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken},
+			auth.Principal{Kind: auth.KindPIN, DeviceID: f.device.ID, PersonID: f.colton.ID, Role: auth.RoleParent},
+		},
+		{"a PIN cookie with no device", auth.Request{PinToken: pinToken}, auth.Principal{Kind: auth.KindNone}},
+		{
+			"an unknown PIN cookie falls back to the device",
+			auth.Request{DeviceToken: f.deviceToken, PinToken: "nope"},
+			auth.Principal{Kind: auth.KindDevice, DeviceID: f.device.ID},
+		},
+		{
+			"a read token",
+			auth.Request{Authorization: "Bearer " + readSecret},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead},
+		},
+		{
+			"an admin token, any case of the scheme",
+			auth.Request{Authorization: "bearer " + adminSecret},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin},
+		},
+		{
+			"a proxy sign-in linked to a parent",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(subject, "")},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.colton.ID, Role: auth.RoleParent},
+		},
+		{
+			"a proxy sign-in linked to a kid",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "family")},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleKid},
+		},
+		{
+			"a kid in the parent group is a parent",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "family|parents")},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleParent},
+		},
+		{
+			"a proxy sign-in linked to nobody",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso("stranger", "")},
+			auth.Principal{Kind: auth.KindSSO, Role: auth.RoleKid},
+		},
+		{
+			"a stranger in the parent group",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso("stranger", "parents")},
+			auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent},
+		},
+
+		// Precedence: bearer, then the proxy, then the device and its PIN.
+		{
+			"a token beats the proxy and the cookies",
+			auth.Request{
+				Authorization: "Bearer " + readSecret, RemoteAddr: proxyAddr, Header: sso(subject, "parents"),
+				DeviceToken: f.deviceToken, PinToken: pinToken,
+			},
+			auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead},
+		},
+		{
+			"the proxy beats the cookies",
+			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: f.deviceToken, PinToken: pinToken},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleKid},
+		},
+		{
+			"a scheme that is not Bearer is not a token",
+			auth.Request{Authorization: "Basic Zm9vOmJhcg==", DeviceToken: f.deviceToken},
+			auth.Principal{Kind: auth.KindDevice, DeviceID: f.device.ID},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := f.resolve(t, tt.req).Principal
+			if got != tt.want {
+				t.Fatalf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+
+	// A bad bearer token is an error, and never falls through to the cookies
+	// that came with it.
+	for _, header := range []string{"Bearer hds_nope", "Bearer ", "Bearer " + f.deviceToken} {
+		_, err := f.svc.Resolve(ctx, auth.Request{Authorization: header, DeviceToken: f.deviceToken, PinToken: pinToken})
+		if !errors.Is(err, auth.ErrBadToken) {
+			t.Errorf("%q: got %v, want ErrBadToken", header, err)
+		}
+	}
+}
+
+func TestResolveKeepsTheRowsItFound(t *testing.T) {
+	f := newFixture(t, start)
+	pinToken := f.signIn(t)
+
+	id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken})
+	if id.Device == nil || id.Device.ID != f.device.ID || id.PinSession == nil || id.PinSession.PersonID != f.colton.ID {
+		t.Fatalf("identity lacks its rows: %+v", id)
+	}
+	id = f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
+	if id.Device == nil || id.PinSession != nil {
+		t.Fatalf("a device alone: %+v", id)
+	}
+
+	// The device was seen.
+	if got, _ := f.db.DeviceGet(t.Context(), f.device.ID); got.LastSeenAt == nil || !got.LastSeenAt.Equal(start) {
+		t.Fatalf("device last seen: %v", got.LastSeenAt)
+	}
+}
+
+func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
+	f := newFixture(t, start, withSSO)
+	ctx := t.Context()
+	subject := "colton@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	full := map[string]string{
+		"X-HD-Proxy-Secret": proxySecret, "X-Authentik-Username": subject, "X-Authentik-Groups": "parents",
+	}
+	without := func(name string) map[string]string {
+		out := map[string]string{}
+		for k, v := range full {
+			if k != name {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	wrongSecret := without("X-HD-Proxy-Secret")
+	wrongSecret["X-HD-Proxy-Secret"] = strings.Repeat("x", len(proxySecret))
+
+	tests := []struct {
+		name    string
+		addr    string
+		headers map[string]string
+		want    auth.Kind
+	}{
+		{"trusted address with the secret", proxyAddr, full, auth.KindSSO},
+		{"trusted IPv4-mapped IPv6 address", "[::ffff:10.42.0.7]:4000", full, auth.KindSSO},
+		{"untrusted address, even with the secret", "192.168.1.50:4000", full, auth.KindNone},
+		{"loopback is not trusted unless listed", "127.0.0.1:4000", full, auth.KindNone},
+		{"trusted address without the secret", proxyAddr, without("X-HD-Proxy-Secret"), auth.KindNone},
+		{"trusted address with the wrong secret", proxyAddr, wrongSecret, auth.KindNone},
+		{"trusted address, secret, no user", proxyAddr, without("X-Authentik-Username"), auth.KindNone},
+		{"an address that does not parse", "not-an-address", full, auth.KindNone},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := f.resolve(t, auth.Request{RemoteAddr: tt.addr, Header: headers(tt.headers)}).Principal
+			if got.Kind != tt.want {
+				t.Fatalf("got %+v, want kind %s", got, tt.want)
+			}
+		})
+	}
+
+	// The wall comes through the same proxy without forward-auth: no secret,
+	// so the headers a browser forged are ignored and the cookie decides.
+	got := f.resolve(t, auth.Request{
+		RemoteAddr: proxyAddr, Header: headers(without("X-HD-Proxy-Secret")), DeviceToken: f.deviceToken,
+	}).Principal
+	if got.Kind != auth.KindDevice {
+		t.Fatalf("forged headers through the proxy: %+v", got)
+	}
+
+	// With SSO off, even a perfect set of headers is nothing.
+	off := newFixture(t, start)
+	if got := off.resolve(t, auth.Request{RemoteAddr: proxyAddr, Header: headers(full)}).Principal; got.Kind != auth.KindNone {
+		t.Fatalf("SSO is off but the headers were honoured: %+v", got)
+	}
+}
+
+// wrong tries a wrong PIN and returns the refusal.
+func (f *fixture) wrong(t *testing.T) *auth.PinError {
+	t.Helper()
+	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "0000")
+	pinErr, ok := errors.AsType[*auth.PinError](err)
+	if !ok {
+		t.Fatalf("a wrong PIN gave %v, want a *PinError", err)
+	}
+	return pinErr
+}
+
+func TestPinThrottleFourWrongThenRight(t *testing.T) {
+	f := newFixture(t, start)
+	for i, want := range []string{
+		"Wrong PIN. 4 tries left.", "Wrong PIN. 3 tries left.", "Wrong PIN. 2 tries left.", "Wrong PIN. 1 try left.",
+	} {
+		e := f.wrong(t)
+		if e.Locked || e.Refused || e.Message() != want {
+			t.Fatalf("wrong PIN %d: %+v %q, want %q", i+1, e, e.Message(), want)
+		}
+	}
+	// The fifth try is right: in, and the count starts again.
+	f.signIn(t)
+	if e := f.wrong(t); e.Message() != "Wrong PIN. 4 tries left." {
+		t.Fatalf("after a right PIN the count should restart, got %q", e.Message())
+	}
+}
+
+func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
+	f := newFixture(t, start)
+	for range 4 {
+		f.wrong(t)
+	}
+	// The fifth wrong PIN locks for five minutes. It is still a wrong PIN
+	// (401), not a refusal (429).
+	e := f.wrong(t)
+	if !e.Locked || e.Refused || e.RetryAfter != 5*time.Minute || e.Message() != "Too many tries. Try again in 5 minutes." {
+		t.Fatalf("fifth wrong PIN: %+v %q", e, e.Message())
+	}
+
+	// While locked the right PIN is refused unread, and wrong ones do not
+	// extend the lock.
+	f.clk.Advance(2 * time.Minute)
+	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	e, ok := errors.AsType[*auth.PinError](err)
+	if !ok || !e.Locked || !e.Refused || e.RetryAfter != 3*time.Minute || e.Message() != "Too many tries. Try again in 3 minutes." {
+		t.Fatalf("right PIN while locked: %v", err)
+	}
+	if e := f.wrong(t); !e.Refused || e.RetryAfter != 3*time.Minute {
+		t.Fatalf("wrong PIN while locked: %+v", e)
+	}
+
+	// One second before the lock ends it still holds; at the end it is gone.
+	f.clk.Advance(3*time.Minute - time.Second)
+	if e := f.wrong(t); !e.Refused || e.Message() != "Too many tries. Try again in 1 minute." {
+		t.Fatalf("a second before the lock ends: %+v %q", e, e.Message())
+	}
+	f.clk.Advance(time.Second)
+
+	// The next wrong PIN locks at once, for twice as long: 10, 20, 40, then
+	// 60 minutes and no more.
+	for _, want := range []time.Duration{10 * time.Minute, 20 * time.Minute, 40 * time.Minute, time.Hour, time.Hour} {
+		e := f.wrong(t)
+		if !e.Locked || e.Refused || e.RetryAfter != want {
+			t.Fatalf("lock should be %v: %+v", want, e)
+		}
+		f.clk.Advance(want)
+	}
+
+	// The lock has expired on the clock, so the right PIN works, and clears
+	// the count.
+	f.signIn(t)
+	if e := f.wrong(t); e.Locked || e.TriesLeft != 4 {
+		t.Fatalf("after signing in the count should restart: %+v", e)
+	}
+}
+
+func TestPinThrottleIsPerPersonAndDevice(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
+	for range 5 {
+		f.wrong(t)
+	}
+	// Colton is locked on the wall, but not on his phone.
+	phone, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.StartPIN(ctx, phone.ID, f.colton.ID, "1234"); err != nil {
+		t.Fatalf("a lock on one device should not reach another: %v", err)
+	}
+	// And someone else is not locked on the wall.
+	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.philip.ID, "2468"); err != nil {
+		t.Fatalf("a lock on one person should not reach another: %v", err)
+	}
+}
+
+func TestStartPINRefusals(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
+
+	// Nobody there.
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, 999_999, "1234"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unknown person: %v", err)
+	}
+	// Someone with no PIN: the same answer as a wrong PIN, and it counts.
+	_, _, err := f.svc.StartPIN(ctx, f.device.ID, f.philip.ID, "1234")
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
+		t.Fatalf("a person with no PIN: %v", err)
+	}
+	// Someone inactive, even with the right PIN.
+	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "1234")
+	if _, ok := errors.AsType[*auth.PinError](err); !ok {
+		t.Fatalf("an inactive person: %v", err)
+	}
+}
+
+func TestPinSessionAbsoluteExpiry(t *testing.T) {
+	f := newFixture(t, start)
+	pinToken := f.signIn(t)
+	active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
+
+	// Someone is there the whole time, tapping every two minutes. The idle
+	// rule never fires; the absolute limit does, at 30 minutes.
+	for f.clk.Now().Before(start.Add(28 * time.Minute)) {
+		f.clk.Advance(2 * time.Minute)
+		if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+			t.Fatalf("at %v the session should be alive: %+v", f.clk.Now().Sub(start), got)
+		}
+	}
+	f.clk.Set(start.Add(30*time.Minute - time.Second))
+	if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+		t.Fatalf("a second before the limit: %+v", got)
+	}
+	f.clk.Set(start.Add(30 * time.Minute))
+	if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("at the limit the session should be over, leaving the device: %+v", got)
+	}
+}
+
+func TestPinSessionIdleExpiryCountsOnlyRealInput(t *testing.T) {
+	f := newFixture(t, start)
+	pinToken := f.signIn(t)
+	polling := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken}
+	active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
+
+	// A wall left on Admin polls every 20 seconds. That is not someone being
+	// there: the session dies five minutes after the last real input.
+	for range 14 {
+		f.clk.Advance(20 * time.Second)
+		if got := f.resolve(t, polling).Principal; got.Kind != auth.KindPIN {
+			t.Fatalf("at %v the session should still be alive: %+v", f.clk.Now().Sub(start), got)
+		}
+	}
+	f.clk.Set(start.Add(5*time.Minute - time.Second))
+	if got := f.resolve(t, polling).Principal; got.Kind != auth.KindPIN {
+		t.Fatalf("a second before five minutes: %+v", got)
+	}
+	f.clk.Set(start.Add(5 * time.Minute))
+	if got := f.resolve(t, polling).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("polling kept a PIN session alive past five minutes: %+v", got)
+	}
+	// It stays dead, even for an active request.
+	if got := f.resolve(t, active).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("an expired session came back: %+v", got)
+	}
+
+	// The same five minutes with real input in them: alive.
+	pinToken = f.signIn(t)
+	began := f.clk.Now()
+	polling.PinToken, active.PinToken = pinToken, pinToken
+	f.clk.Advance(4 * time.Minute)
+	if got := f.resolve(t, active).Principal; got.Kind != auth.KindPIN {
+		t.Fatalf("at four minutes: %+v", got)
+	}
+	f.clk.Set(began.Add(8 * time.Minute))
+	if got := f.resolve(t, polling).Principal; got.Kind != auth.KindPIN {
+		t.Fatalf("input at four minutes should carry the session to nine: %+v", got)
+	}
+	f.clk.Set(began.Add(9 * time.Minute))
+	if got := f.resolve(t, polling).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("five minutes after the last input: %+v", got)
+	}
+}
+
+// Nothing may read Postgres's clock: under CLOCK_FIXED the server's time and
+// the database's differ by however long ago the screenshots were dated, and a
+// PIN session written with one and checked with the other would never work.
+func TestPinLoginWorksAYearInThePast(t *testing.T) {
+	lastYear := clock.System().Now().AddDate(-1, 0, 0).UTC().Truncate(time.Second)
+	f := newFixture(t, lastYear)
+
+	token, sess, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	if err != nil {
+		t.Fatalf("StartPIN a year ago: %v", err)
+	}
+	if !sess.CreatedAt.Equal(lastYear) || !sess.LastSeenAt.Equal(lastYear) || !sess.ExpiresAt.Equal(lastYear.Add(30*time.Minute)) {
+		t.Fatalf("the session is not dated from the fixed clock: %+v", sess)
+	}
+	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token, Active: true}).Principal
+	if got.Kind != auth.KindPIN || got.PersonID != f.colton.ID {
+		t.Fatalf("the session does not resolve: %+v", got)
+	}
+	// And it still ends when that clock says so.
+	f.clk.Advance(5 * time.Minute)
+	if got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token}).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("idle expiry a year ago: %+v", got)
+	}
+
+	// The lock is on the same clock.
+	for range 5 {
+		f.wrong(t)
+	}
+	f.clk.Advance(5 * time.Minute)
+	f.signIn(t)
+}
+
+func TestOnePersonAtATimeOnADevice(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
+	first := f.signIn(t)
+	second, sess, err := f.svc.OpenPinSession(ctx, f.device.ID, f.philip.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: first}).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("the first session should have ended: %+v", got)
+	}
+	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: second}).Principal
+	if got.Kind != auth.KindPIN || got.PersonID != f.philip.ID || got.Role != auth.RoleKid {
+		t.Fatalf("the second session: %+v", got)
+	}
+
+	// A session only works on the device it was started on.
+	_, phoneToken, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, auth.Request{DeviceToken: phoneToken, PinToken: second}).Principal; got.Kind != auth.KindDevice || got.PersonID != 0 {
+		t.Fatalf("a PIN cookie carried to another device: %+v", got)
+	}
+
+	// Ending it is the end of it.
+	if err := f.svc.EndPinSession(ctx, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: second}).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("an ended session: %+v", got)
+	}
+}
+
+func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
+	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
+
+	// A new PIN signs the person out.
+	token := f.signIn(t)
+	if err := f.svc.SetPIN(ctx, f.colton.ID, "9999"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("after a new PIN: %+v", got)
+	}
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "1234"); err == nil {
+		t.Fatal("the old PIN still works")
+	}
+	token, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Going inactive ends it without anyone ending it.
+	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("an inactive person's session: %+v", got)
+	}
+	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
+		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Clearing the PIN signs out, and then no PIN is right.
+	token, _, err = f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.ClearPIN(ctx, f.colton.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("after clearing the PIN: %+v", got)
+	}
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999"); err == nil {
+		t.Fatal("a cleared PIN still works")
+	}
+
+	// Rotating the device's token kills the old token and the session on it.
+	if err := f.svc.SetPIN(ctx, f.colton.ID, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	token = f.signIn(t)
+	_, newDeviceToken, err := f.svc.DeviceRotate(ctx, f.device.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindNone {
+		t.Fatalf("the old device token after a rotate: %+v", got)
+	}
+	if got := f.resolve(t, auth.Request{DeviceToken: newDeviceToken, PinToken: token}).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("the new device token should be a device with nobody signed in: %+v", got)
+	}
+
+	// Revoking the device is the end of it.
+	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, auth.Request{DeviceToken: newDeviceToken}).Principal; got.Kind != auth.KindNone {
+		t.Fatalf("a revoked device: %+v", got)
+	}
+	if _, _, err := f.svc.DeviceRotate(ctx, f.device.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("rotating a revoked device: %v", err)
+	}
+}
+
+func TestRevokedServiceTokenStopsWorking(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
+	token, secret, err := f.svc.APITokenAdd(ctx, "Home Assistant", auth.ScopeWrite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(secret, "hds_") {
+		t.Fatalf("a service token should start hds_: %q", secret)
+	}
+	f.clk.Advance(time.Minute)
+	if got := f.resolve(t, auth.Request{Authorization: "Bearer " + secret}).Principal; got.Scope != auth.ScopeWrite {
+		t.Fatalf("got %+v", got)
+	}
+	if got, _ := f.db.APITokenByHash(ctx, auth.HashToken(secret)); got.LastUsedAt == nil || !got.LastUsedAt.Equal(f.clk.Now()) {
+		t.Fatalf("last used: %v", got.LastUsedAt)
+	}
+	if err := f.db.APITokenRevoke(ctx, token.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Resolve(ctx, auth.Request{Authorization: "Bearer " + secret}); !errors.Is(err, auth.ErrBadToken) {
+		t.Fatalf("a revoked token: %v", err)
+	}
+	if _, _, err := f.svc.APITokenAdd(ctx, "Home Assistant", auth.ScopeRead); err != nil {
+		t.Fatalf("a revoked token's name should be free: %v", err)
+	}
+}
+
+func TestMayChangeCredentials(t *testing.T) {
+	pin := "$argon2id$..."
+	colton := auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent}
+	haleyWithPin := store.Person{ID: 2, Role: auth.RoleParent, PinHash: &pin}
+	haleyWithout := store.Person{ID: 2, Role: auth.RoleParent}
+	kidWithPin := store.Person{ID: 3, Role: auth.RoleKid, PinHash: &pin}
+
+	tests := []struct {
+		name   string
+		by     auth.Principal
+		target store.Person
+		want   bool
+	}{
+		{"another parent who has a PIN", colton, haleyWithPin, false},
+		{"another parent with no PIN yet", colton, haleyWithout, true},
+		{"a kid, PIN or not", colton, kidWithPin, true},
+		{"yourself", colton, store.Person{ID: 1, Role: auth.RoleParent, PinHash: &pin}, true},
+		{"yourself, through the proxy", auth.Principal{Kind: auth.KindSSO, PersonID: 2, Role: auth.RoleParent}, haleyWithPin, true},
+		{"an admin token is not that parent", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, haleyWithPin, false},
+		{"an admin token and a parent with no PIN", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, haleyWithout, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := auth.MayChangeCredentials(tt.by, tt.target); got != tt.want {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPrincipalCapabilities(t *testing.T) {
+	principals := map[string]auth.Principal{
+		"nobody":       {Kind: auth.KindNone},
+		"zero":         {},
+		"device":       {Kind: auth.KindDevice, DeviceID: 1},
+		"kid by PIN":   {Kind: auth.KindPIN, DeviceID: 1, PersonID: 3, Role: auth.RoleKid},
+		"parent PIN":   {Kind: auth.KindPIN, DeviceID: 1, PersonID: 1, Role: auth.RoleParent},
+		"kid by SSO":   {Kind: auth.KindSSO, PersonID: 3, Role: auth.RoleKid},
+		"parent SSO":   {Kind: auth.KindSSO, PersonID: 1, Role: auth.RoleParent},
+		"read token":   {Kind: auth.KindService, Scope: auth.ScopeRead},
+		"write token":  {Kind: auth.KindService, Scope: auth.ScopeWrite},
+		"admin token":  {Kind: auth.KindService, Scope: auth.ScopeAdmin},
+		"unknown kind": {Kind: "martian", Role: auth.RoleParent},
+	}
+	// For each: wall GET, wall write, parent.
+	want := map[string][3]bool{
+		"nobody":       {false, false, false},
+		"zero":         {false, false, false},
+		"device":       {true, true, false},
+		"kid by PIN":   {true, true, false},
+		"parent PIN":   {true, true, true},
+		"kid by SSO":   {true, true, false},
+		"parent SSO":   {true, true, true},
+		"read token":   {true, false, false},
+		"write token":  {true, true, false},
+		"admin token":  {true, true, true},
+		"unknown kind": {true, true, false},
+	}
+	for name, p := range principals {
+		got := [3]bool{
+			p.Allows(auth.CapWall, http.MethodGet),
+			p.Allows(auth.CapWall, http.MethodPost),
+			p.Allows(auth.CapParent, http.MethodPost),
+		}
+		if got != want[name] {
+			t.Errorf("%s: wall GET, wall write, parent = %v, want %v", name, got, want[name])
+		}
+		if !p.Allows(auth.CapPublic, http.MethodPost) {
+			t.Errorf("%s: public should always be allowed", name)
+		}
+		if p.Allows(auth.Cap(0), http.MethodGet) {
+			t.Errorf("%s: an operation with no capability must be refused", name)
+		}
+	}
+
+	if !principals["parent PIN"].Is(1) || principals["parent PIN"].Is(2) || principals["parent PIN"].Is(0) {
+		t.Error("Is should match the signed-in person only")
+	}
+	if principals["device"].Is(0) || principals["admin token"].Is(0) {
+		t.Error("a device or a token is nobody")
+	}
+	for c, want := range map[auth.Cap]string{auth.CapPublic: "public", auth.CapWall: "wall", auth.CapParent: "parent", auth.Cap(0): "unknown"} {
+		if c.String() != want {
+			t.Errorf("Cap(%d).String() = %q, want %q", c, c.String(), want)
+		}
+	}
+}
+
+func TestContextCarriesTheIdentity(t *testing.T) {
+	ctx := t.Context()
+	if got := auth.From(ctx); got.Authenticated() || got.Parent() {
+		t.Fatalf("outside a request there is nobody: %+v", got)
+	}
+	want := auth.Identity{Principal: auth.Principal{Kind: auth.KindPIN, PersonID: 4, Role: auth.RoleParent}}
+	ctx = auth.With(ctx, want)
+	if got := auth.From(ctx); got != want.Principal {
+		t.Fatalf("got %+v", got)
+	}
+	if got := auth.IdentityFrom(ctx); got.Principal != want.Principal {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestPinHashing(t *testing.T) {
+	hash, err := auth.HashPIN("1234", tiny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(hash, "$argon2id$v=19$m=8,t=1,p=1$") {
+		t.Fatalf("not a PHC string: %s", hash)
+	}
+	if ok, err := auth.VerifyPIN("1234", hash); err != nil || !ok {
+		t.Fatalf("the right PIN: %v %v", ok, err)
+	}
+	if ok, err := auth.VerifyPIN("1235", hash); err != nil || ok {
+		t.Fatalf("a wrong PIN: %v %v", ok, err)
+	}
+	// Salted: the same PIN never hashes the same twice.
+	again, _ := auth.HashPIN("1234", tiny)
+	if again == hash {
+		t.Fatal("two hashes of one PIN are identical")
+	}
+	// The settings come from the hash, so a hash made with other settings
+	// still verifies.
+	other, _ := auth.HashPIN("987654", auth.Params{Memory: 16, Time: 2, Threads: 2, KeyLen: 24, SaltLen: 12})
+	if ok, err := auth.VerifyPIN("987654", other); err != nil || !ok {
+		t.Fatalf("a hash with other settings: %v %v", ok, err)
+	}
+	if auth.DefaultParams.Memory != 19456 || auth.DefaultParams.Time != 2 || auth.DefaultParams.Threads != 1 {
+		t.Fatalf("the default settings changed: %+v", auth.DefaultParams)
+	}
+
+	for _, bad := range []string{
+		"", "plaintext", "$argon2i$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA", "$argon2id$v=18$m=8,t=1,p=1$c2FsdA$aGFzaA",
+		"$argon2id$v=19$m=8,t=1$c2FsdA$aGFzaA", "$argon2id$v=19$m=8,t=1,p=1$!!!$aGFzaA",
+		"$argon2id$v=19$m=8,t=1,p=1$c2FsdA$!!!", "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$",
+	} {
+		if ok, err := auth.VerifyPIN("1234", bad); err == nil || ok {
+			t.Errorf("%q should not verify: %v %v", bad, ok, err)
+		}
+	}
+
+	for pin, want := range map[string]bool{
+		"1234": true, "12345678": true, "123": false, "123456789": false, "12a4": false, "": false, "１２３４": false,
+	} {
+		if auth.ValidPIN(pin) != want {
+			t.Errorf("ValidPIN(%q) = %v", pin, !want)
+		}
+	}
+}
+
+func TestTokens(t *testing.T) {
+	device, err := auth.NewDeviceToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, _ := auth.NewServiceToken()
+	pin, _ := auth.NewPinToken()
+	if !strings.HasPrefix(device, "hdd_") || !strings.HasPrefix(service, "hds_") || len(pin) != 43 || len(device) != 47 {
+		t.Fatalf("tokens: %q %q %q", device, service, pin)
+	}
+	if other, _ := auth.NewDeviceToken(); other == device {
+		t.Fatal("two tokens are the same")
+	}
+	hash := auth.HashToken(device)
+	if len(hash) != 64 || hash != auth.HashToken(device) || hash == auth.HashToken(service) {
+		t.Fatalf("HashToken: %q", hash)
+	}
+}
+
+func TestCookies(t *testing.T) {
+	f := newFixture(t, start)
+	d := f.svc.DeviceCookie("hdd_x")
+	if d.Name != "hd_device" || d.Value != "hdd_x" || !d.HttpOnly || d.Secure || d.Path != "/" ||
+		d.SameSite != http.SameSiteLaxMode || d.MaxAge != 400*24*60*60 {
+		t.Fatalf("device cookie: %+v", d)
+	}
+	p := f.svc.PinCookie("tok")
+	if p.Name != "hd_pin" || !p.HttpOnly || p.MaxAge != 0 || p.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("PIN cookie: %+v", p)
+	}
+	if c := f.svc.ClearPinCookie(); c.Value != "" || c.MaxAge >= 0 {
+		t.Fatalf("clearing cookie: %+v", c)
+	}
+
+	secure := newFixture(t, start, func(cfg *auth.Config) { cfg.CookieSecure = true })
+	if !secure.svc.DeviceCookie("x").Secure || !secure.svc.PinCookie("x").Secure {
+		t.Fatal("COOKIE_SECURE should mark both cookies Secure")
+	}
+
+	if got := f.svc.EnrollURL("hdd_x"); got != "http://wall.test/enroll#hdd_x" {
+		t.Fatalf("EnrollURL = %q", got)
+	}
+	if f.svc.PinIdleTimeout() != 5*time.Minute {
+		t.Fatalf("PinIdleTimeout = %v", f.svc.PinIdleTimeout())
+	}
+}
+
+func TestParentAddAndPinReset(t *testing.T) {
+	clk := clock.Fixed(start)
+	db := storetest.OpenAt(t, clk)
+	svc := auth.New(db, clk, nil, auth.Config{Params: tiny})
+	ctx := t.Context()
+
+	// On an empty database.
+	haley, err := svc.ParentAdd(ctx, "  haley ", "4321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if haley.Name != "haley" || haley.Initial != "H" || haley.Role != auth.RoleParent || !haley.HasPin() || !haley.Active {
+		t.Fatalf("new parent: %+v", haley)
+	}
+	colton, err := svc.ParentAdd(ctx, "Colton", "1234")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if colton.Color == haley.Color || colton.SortOrder <= haley.SortOrder {
+		t.Fatalf("a second parent should get the next colour and place: %+v then %+v", haley, colton)
+	}
+
+	if _, err := svc.ParentAdd(ctx, "Colton", "1234"); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a taken name: %v", err)
+	}
+	if _, err := svc.ParentAdd(ctx, "   ", "1234"); err == nil {
+		t.Fatal("a blank name should be refused")
+	}
+	if _, err := svc.ParentAdd(ctx, "Zed", "12"); !errors.Is(err, auth.ErrInvalidPIN) {
+		t.Fatalf("a short PIN: %v", err)
+	}
+	if n, _ := db.PeopleCount(ctx); n != 2 {
+		t.Fatalf("%d people after two refusals, want 2", n)
+	}
+
+	// pin reset: a parent locked out of their own PIN gets back in from the
+	// host, lockout and all.
+	device, _, err := svc.DeviceAdd(ctx, store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "0000"); err == nil {
+			t.Fatal("a wrong PIN worked")
+		}
+	}
+	if _, err := svc.PinReset(ctx, "Colton", "2468"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "2468"); err != nil {
+		t.Fatalf("the new PIN right after a reset, despite the earlier lock: %v", err)
+	}
+	if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "1234"); err == nil {
+		t.Fatal("the old PIN still works after a reset")
+	}
+
+	if _, err := svc.PinReset(ctx, "Nobody", "2468"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("resetting nobody's PIN: %v", err)
+	}
+	if _, err := svc.PinReset(ctx, "Colton", "abcd"); !errors.Is(err, auth.ErrInvalidPIN) {
+		t.Fatalf("resetting to a bad PIN: %v", err)
+	}
+	if err := svc.SetPIN(ctx, 999_999, "1234"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("SetPIN for nobody: %v", err)
+	}
+}

@@ -1,72 +1,18 @@
 package httpapi
 
 import (
-	"bytes"
-	"encoding/json"
 	"io"
-	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/fstest"
 
-	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-func newTestServer(t *testing.T) *httptest.Server {
-	t.Helper()
-	s := New(storetest.Open(t), slog.New(slog.DiscardHandler), "test")
-	s.ui = fstest.MapFS{
-		"index.html":    {Data: []byte(`<html><script src="/assets/app.js"></script></html>`)},
-		"assets/app.js": {Data: []byte("console.log(1)")},
-	}
-	ts := httptest.NewServer(s.Handler())
-	t.Cleanup(ts.Close)
-	return ts
-}
-
-func do(t *testing.T, method, url string, body any) *http.Response {
-	t.Helper()
-	var r io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(t.Context(), method, url, r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = resp.Body.Close() })
-	return resp
-}
-
-func decode[T any](t *testing.T, resp *http.Response) T {
-	t.Helper()
-	var v T
-	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
-		t.Fatalf("decode %T: %v", v, err)
-	}
-	return v
-}
-
 func TestHealth(t *testing.T) {
 	ts := newTestServer(t)
-	resp := do(t, http.MethodGet, ts.URL+"/api/v1/health", nil)
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status %d", resp.StatusCode)
-	}
+	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/health", nil)
+	wantStatus(t, resp, http.StatusOK)
 	h := decode[wire.Health](t, resp)
 	if h.Status != "ok" || h.Database != "ok" || h.Version != "test" {
 		t.Fatalf("unexpected health: %+v", h)
@@ -75,7 +21,7 @@ func TestHealth(t *testing.T) {
 
 func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
 	ts := newTestServer(t)
-	resp := do(t, http.MethodGet, ts.URL+"/api/v1/nope", nil)
+	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/nope", nil)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("want 404, got %d", resp.StatusCode)
 	}
@@ -86,8 +32,8 @@ func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
 
 func TestClientRoutesServeTheShell(t *testing.T) {
 	ts := newTestServer(t)
-	for _, p := range []string{"/", "/chores", "/deep/client/route"} {
-		resp := do(t, http.MethodGet, ts.URL+p, nil)
+	for _, p := range []string{"/", "/chores", "/deep/client/route", "/enroll"} {
+		resp := do(t, ts.anonymous(), http.MethodGet, p, nil)
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "/assets/app.js") {
 			t.Errorf("%s: status %d, body %q", p, resp.StatusCode, body)
@@ -97,7 +43,7 @@ func TestClientRoutesServeTheShell(t *testing.T) {
 		}
 	}
 
-	resp := do(t, http.MethodGet, ts.URL+"/assets/app.js", nil)
+	resp := do(t, ts.anonymous(), http.MethodGet, "/assets/app.js", nil)
 	if cc := resp.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") {
 		t.Errorf("hashed asset Cache-Control = %q", cc)
 	}
@@ -105,7 +51,28 @@ func TestClientRoutesServeTheShell(t *testing.T) {
 
 func TestHealthz(t *testing.T) {
 	ts := newTestServer(t)
-	if resp := do(t, http.MethodGet, ts.URL+"/healthz", nil); resp.StatusCode != http.StatusOK {
-		t.Fatalf("status %d", resp.StatusCode)
+	resp := do(t, ts.anonymous(), http.MethodGet, "/healthz", nil)
+	wantStatus(t, resp, http.StatusOK)
+}
+
+func TestSecurityHeaders(t *testing.T) {
+	ts := newTestServer(t)
+	for _, path := range []string{"/", "/api/v1/health", "/assets/app.js"} {
+		resp := do(t, ts.anonymous(), http.MethodGet, path, nil)
+		csp := resp.Header.Get("Content-Security-Policy")
+		for _, want := range []string{
+			"default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
+			"font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'",
+		} {
+			if !strings.Contains(csp, want) {
+				t.Errorf("%s: Content-Security-Policy %q lacks %q", path, csp, want)
+			}
+		}
+		if got := resp.Header.Get("X-Content-Type-Options"); got != "nosniff" {
+			t.Errorf("%s: X-Content-Type-Options = %q", path, got)
+		}
+		if got := resp.Header.Get("X-Frame-Options"); got != "DENY" {
+			t.Errorf("%s: X-Frame-Options = %q", path, got)
+		}
 	}
 }

@@ -1,0 +1,476 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+var testNow = time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC)
+
+// newApp assembles the app over a scratch database, as New does over a real
+// one.
+func newApp(t *testing.T, db *store.DB, clk clock.Clock) *App {
+	t.Helper()
+	cfg := config.Config{
+		PublicURL:       "http://wall.test",
+		ShutdownTimeout: 5 * time.Second,
+		PinIdleTimeout:  5 * time.Minute,
+		PinMaxAge:       30 * time.Minute,
+	}
+	return assemble(cfg, db, clk, "test", slog.New(slog.DiscardHandler))
+}
+
+// cli runs one host command and returns what it printed.
+func cli(t *testing.T, a *App, stdin string, args ...string) (string, error) {
+	t.Helper()
+	var out bytes.Buffer
+	c := CLI{Version: "test", Log: slog.New(slog.DiscardHandler), In: strings.NewReader(stdin), Out: &out}
+	positional, flags, err := splitArgs(args)
+	if err != nil {
+		return "", err
+	}
+	err = c.run(t.Context(), a, positional, flags)
+	return out.String(), err
+}
+
+var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
+
+// browser is a cookie jar and a server, enough to walk the enrol flow.
+type browser struct {
+	t       *testing.T
+	url     string
+	cookies map[string]string
+}
+
+func (b *browser) do(method, path string, body any) *http.Response {
+	b.t.Helper()
+	var r io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			b.t.Fatal(err)
+		}
+		r = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(b.t.Context(), method, b.url+path, r)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for name, value := range b.cookies {
+		req.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { _ = resp.Body.Close() })
+	for _, c := range resp.Cookies() {
+		b.cookies[c.Name] = c.Value
+	}
+	return resp
+}
+
+// The whole way in, from nothing: no sample data, no seed. Two commands on
+// the host, then a browser reaches Admin.
+func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	srv := httptest.NewServer(a.Handler())
+	t.Cleanup(srv.Close)
+	b := &browser{t: t, url: srv.URL, cookies: map[string]string{}}
+
+	// Nothing is set up: the API says so.
+	if resp := b.do(http.MethodGet, "/api/v1/people/details", nil); resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("before anything: status %d, want 401", resp.StatusCode)
+	}
+
+	// homedashboard parent add Dana --pin 2468
+	out, err := cli(t, a, "", "parent", "add", "Dana", "--pin", "2468")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Added Dana as a parent") {
+		t.Fatalf("parent add printed %q", out)
+	}
+	// homedashboard device add "Hall tablet" --kind browser
+	out, err = cli(t, a, "", "device", "add", "Hall", "tablet", "--kind", "browser")
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := enrolLink.FindStringSubmatch(out)
+	if link == nil || !strings.Contains(out, `Added the browser device "Hall tablet"`) {
+		t.Fatalf("device add printed %q", out)
+	}
+
+	// The browser opens the link: the page posts the token from the fragment.
+	if resp := b.do(http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: link[1]}); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("enrolling: status %d", resp.StatusCode)
+	}
+	// Enrolled, but nobody is signed in yet.
+	if resp := b.do(http.MethodGet, "/api/v1/people/details", nil); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("enrolled but not signed in: status %d, want 403", resp.StatusCode)
+	}
+	// The PIN pad lists the household.
+	resp := b.do(http.MethodGet, "/api/v1/people", nil)
+	var people wire.PersonList
+	if err := json.NewDecoder(resp.Body).Decode(&people); err != nil {
+		t.Fatal(err)
+	}
+	if len(people.People) != 1 || people.People[0].Name != "Dana" || !people.People[0].HasPin || people.People[0].Role != "parent" {
+		t.Fatalf("people: %+v", people.People)
+	}
+	if resp := b.do(http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: people.People[0].ID, PIN: "2468"}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("the PIN: status %d", resp.StatusCode)
+	}
+
+	// Admin.
+	resp = b.do(http.MethodGet, "/api/v1/people/details", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /people/details as the first parent: status %d", resp.StatusCode)
+	}
+	var details wire.PersonDetailList
+	if err := json.NewDecoder(resp.Body).Decode(&details); err != nil {
+		t.Fatal(err)
+	}
+	if len(details.People) != 1 || details.People[0].Name != "Dana" || details.People[0].Initial != "D" || !details.People[0].Active {
+		t.Fatalf("details: %+v", details.People)
+	}
+}
+
+func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
+	a := newApp(t, storetest.Open(t), clock.System())
+	out, err := cli(t, a, "13579\n", "parent", "add", "Sam")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "PIN (4 to 8 digits): ") || strings.Contains(out, "13579") {
+		t.Fatalf("printed %q", out)
+	}
+	sam, err := a.DB.PersonByName(t.Context(), "Sam")
+	if err != nil || !sam.HasPin() || sam.Role != "parent" {
+		t.Fatalf("Sam: %+v %v", sam, err)
+	}
+
+	// A PIN typed without a newline at the end still counts; nothing typed,
+	// or not a PIN, does not, and nobody is created.
+	if _, err := cli(t, a, "2468", "parent", "add", "Alex"); err != nil {
+		t.Fatalf("a PIN with no newline: %v", err)
+	}
+	for _, stdin := range []string{"", "\n", "12\n", "abcd\n"} {
+		if _, err := cli(t, a, stdin, "parent", "add", "Nope"); err == nil {
+			t.Errorf("stdin %q was accepted as a PIN", stdin)
+		}
+	}
+	if _, err := a.DB.PersonByName(t.Context(), "Nope"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("a refused PIN still created the parent: %v", err)
+	}
+
+	// A name that is taken.
+	if _, err := cli(t, a, "", "parent", "add", "Sam", "--pin", "1234"); err == nil || !strings.Contains(err.Error(), `already someone called "Sam"`) {
+		t.Fatalf("a taken name: %v", err)
+	}
+}
+
+func TestPinResetFromTheHost(t *testing.T) {
+	a := newApp(t, storetest.Open(t), clock.System())
+	ctx := t.Context()
+	if _, err := cli(t, a, "", "parent", "add", "Dana", "--pin", "2468"); err != nil {
+		t.Fatal(err)
+	}
+	dana, _ := a.DB.PersonByName(ctx, "Dana")
+	device, _, err := a.Auth.DeviceAdd(ctx, store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Dana forgets her PIN and locks herself out; she is also still signed in
+	// on another screen.
+	token, _, err := a.Auth.OpenPinSession(ctx, device.ID, dana.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, _, _ := a.Auth.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	for range 5 {
+		_, _, _ = a.Auth.StartPIN(ctx, phone.ID, dana.ID, "0000")
+	}
+
+	out, err := cli(t, a, "", "pin", "reset", "Dana", "--pin=1357")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Dana has a new PIN") {
+		t.Fatalf("printed %q", out)
+	}
+	// The new PIN works at once, on the phone that was locked; the old one
+	// does not; the old session is over.
+	if _, _, err := a.Auth.StartPIN(ctx, phone.ID, dana.ID, "1357"); err != nil {
+		t.Fatalf("the new PIN on the locked phone: %v", err)
+	}
+	if _, _, err := a.Auth.StartPIN(ctx, device.ID, dana.ID, "2468"); err == nil {
+		t.Fatal("the old PIN still works")
+	}
+	sess, err := a.DB.PinSessionByTokenHash(ctx, hashOf(token))
+	if err != nil || sess.EndedAt == nil {
+		t.Fatalf("the session from before the reset is still open: %+v %v", sess, err)
+	}
+
+	if _, err := cli(t, a, "", "pin", "reset", "Nobody", "--pin", "1357"); err == nil || !strings.Contains(err.Error(), `nobody called "Nobody"`) {
+		t.Fatalf("resetting nobody: %v", err)
+	}
+	if _, err := cli(t, a, "", "pin", "reset", "Dana", "--pin", "12"); err == nil {
+		t.Fatal("a short PIN was accepted")
+	}
+}
+
+func TestDeviceAdd(t *testing.T) {
+	a := newApp(t, storetest.Open(t), clock.System())
+	out, err := cli(t, a, "", "device", "add", "--kind", "wall", "Living room wall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrolLink.FindString(out) == "" {
+		t.Fatalf("printed %q", out)
+	}
+	// The default kind is the wall.
+	if _, err := cli(t, a, "", "device", "add", "Kitchen"); err != nil {
+		t.Fatal(err)
+	}
+	devices, _ := a.DB.DeviceList(t.Context())
+	if len(devices) != 2 || devices[0].Kind != "wall" || devices[1].Kind != "wall" {
+		t.Fatalf("devices: %+v", devices)
+	}
+
+	if _, err := cli(t, a, "", "device", "add", "Kitchen"); err == nil || !strings.Contains(err.Error(), `already a device called "Kitchen"`) {
+		t.Fatalf("a taken name: %v", err)
+	}
+	if _, err := cli(t, a, "", "device", "add", "Fridge", "--kind", "fridge"); !errors.Is(err, errUsage) {
+		t.Fatalf("an unknown kind: %v", err)
+	}
+	if _, err := cli(t, a, "", "device", "add", "Fridge", "--colour", "red"); !errors.Is(err, errUsage) {
+		t.Fatalf("an unknown flag: %v", err)
+	}
+}
+
+func TestSeedCommand(t *testing.T) {
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	out, err := cli(t, a, "", "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Colton  1234", "Haley  4321", "Living room wall"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("seed printed %q, which lacks %q", out, want)
+		}
+	}
+	// Twice: refused, with the way on.
+	if _, err := cli(t, a, "", "seed"); err == nil || !strings.Contains(err.Error(), "--reset") {
+		t.Fatalf("a second seed: %v", err)
+	}
+	if _, err := cli(t, a, "", "seed", "--reset", "--theme", "everyday"); err != nil {
+		t.Fatalf("seed --reset: %v", err)
+	}
+	if n, _ := a.DB.PeopleCount(t.Context()); n != 4 {
+		t.Fatalf("%d people after a reset, want 4", n)
+	}
+	if _, err := cli(t, a, "", "seed", "--rest"); !errors.Is(err, errUsage) {
+		t.Fatalf("a misspelt flag: %v", err)
+	}
+}
+
+// seed --reset builds the schema itself, so it works on a database nobody
+// has migrated; every other command says to migrate first.
+func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
+	a := newApp(t, storetest.OpenUnmigrated(t), clock.System())
+	for _, args := range [][]string{
+		{"seed"}, {"parent", "add", "Dana", "--pin", "2468"}, {"device", "add", "Wall"}, {"pin", "reset", "Dana", "--pin", "2468"},
+	} {
+		if _, err := cli(t, a, "", args...); err == nil || !strings.Contains(err.Error(), "unapplied migrations") {
+			t.Errorf("%v on an unmigrated database: %v", args, err)
+		}
+	}
+	if _, err := cli(t, a, "", "seed", "--reset"); err != nil {
+		t.Fatalf("seed --reset on an unmigrated database: %v", err)
+	}
+	if n, _ := a.DB.PeopleCount(t.Context()); n != 4 {
+		t.Fatalf("%d people, want 4", n)
+	}
+}
+
+func TestCommandLine(t *testing.T) {
+	for _, args := range [][]string{
+		{"seed"}, {"device", "add", "x"}, {"parent", "add", "x"}, {"pin", "reset", "x"}, {"seed", "--reset"},
+	} {
+		if !Handles(args) {
+			t.Errorf("Handles(%v) = false", args)
+		}
+	}
+	for _, args := range [][]string{nil, {}, {"serve"}, {"healthcheck"}, {"version"}, {"--reset"}} {
+		if Handles(args) {
+			t.Errorf("Handles(%v) = true", args)
+		}
+	}
+
+	positional, flags, err := splitArgs([]string{"device", "--kind=browser", "add", "Hall", "tablet", "--reset"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(positional, " ") != "device add Hall tablet" || flags["kind"] != "browser" || flags["reset"] != "true" || len(flags) != 2 {
+		t.Fatalf("got %v %v", positional, flags)
+	}
+	for _, args := range [][]string{{"parent", "add", "x", "--pin"}, {"seed", "--reset=yes"}} {
+		if _, _, err := splitArgs(args); !errors.Is(err, errUsage) {
+			t.Errorf("splitArgs(%v): %v", args, err)
+		}
+	}
+
+	// Commands that are not commands never reach the database.
+	a := &App{}
+	for _, args := range [][]string{
+		{"device"},
+		{"device", "add"},
+		{"device", "remove", "x"},
+		{"parent", "add"},
+		{"pin", "reset"},
+		{"pin", "show", "x"},
+		{"seed", "everything"},
+		{},
+	} {
+		if _, err := cli(t, a, "", args...); !errors.Is(err, errUsage) || !strings.Contains(err.Error(), "homedashboard seed") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+	// And the real entry point refuses them before reading any configuration.
+	c := CLI{Out: io.Discard, In: strings.NewReader("")}
+	if err := c.Run(t.Context(), []string{"device", "add"}); !errors.Is(err, errUsage) {
+		t.Fatalf("Run: %v", err)
+	}
+}
+
+func TestEnsureSchema(t *testing.T) {
+	// Migrated: fine either way.
+	a := newApp(t, storetest.Open(t), clock.System())
+	if err := a.EnsureSchema(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Not migrated: refused by name, unless told to migrate on start.
+	a = newApp(t, storetest.OpenUnmigrated(t), clock.System())
+	err := a.EnsureSchema(t.Context())
+	if err == nil || !strings.Contains(err.Error(), "make migrate") {
+		t.Fatalf("an unmigrated database: %v", err)
+	}
+	a.Config.MigrateOnStart = true
+	if err := a.EnsureSchema(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.DB.SettingsGet(t.Context()); err != nil {
+		t.Fatalf("after migrating on start: %v", err)
+	}
+}
+
+// Run serves, runs the jobs, and stops cleanly when told to, even with an
+// event stream open.
+func TestRunServesAndShutsDown(t *testing.T) {
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	_, token, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx, ln, "test") }()
+	base := "http://" + ln.Addr().String()
+
+	get := func(path string) *http.Response {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.AddCookie(&http.Cookie{Name: "hd_device", Value: token})
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = resp.Body.Close() })
+		return resp
+	}
+	if resp := get("/healthz"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("/healthz: status %d", resp.StatusCode)
+	}
+	if resp := get("/api/v1/todos"); resp.StatusCode != http.StatusOK {
+		t.Fatalf("/api/v1/todos: status %d", resp.StatusCode)
+	}
+
+	// An open stream must not hold the shutdown.
+	events := get("/api/v1/events")
+	buf := make([]byte, 64)
+	if n, err := events.Body.Read(buf); err != nil || !strings.Contains(string(buf[:n]), "hello") {
+		t.Fatalf("the stream's first bytes: %q %v", buf[:n], err)
+	}
+
+	// The day job ran at start: its state is there.
+	deadline := clock.System().Now().Add(5 * time.Second)
+	for {
+		if _, err := a.DB.WorkerStateGet(t.Context(), "day.changed"); err == nil {
+			break
+		}
+		if clock.System().Now().After(deadline) {
+			t.Fatal("the day job never ran")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run returned %v after a clean stop", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return within 5 seconds of being told to stop")
+	}
+	if _, err := http.Get(base + "/healthz"); err == nil {
+		t.Fatal("the server is still listening after Run returned")
+	}
+}
+
+func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
+	const password = "s3cret-pass"
+	_, err := New(t.Context(), config.Config{
+		DatabaseURL: "postgres://user:" + password + "@db:5432/%zz", ClockFixed: testNow,
+	}, "test", nil)
+	if err == nil {
+		t.Fatal("New accepted a DSN that does not parse")
+	}
+	// The DSN carries the password; it must not come back in the error.
+	if strings.Contains(err.Error(), password) {
+		t.Fatalf("the password leaked into the error: %v", err)
+	}
+}
+
+func hashOf(token string) string { return auth.HashToken(token) }

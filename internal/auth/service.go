@@ -1,0 +1,321 @@
+package auth
+
+import (
+	"context"
+	"crypto/subtle"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"strings"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// The cookies a browser carries.
+const (
+	// DeviceCookieName holds the device token.
+	DeviceCookieName = "hd_device"
+	// PinCookieName holds the PIN session token, alongside the device token.
+	PinCookieName = "hd_pin"
+)
+
+const (
+	// deviceCookieAge is how long an enrolled browser stays enrolled without
+	// being opened. Browsers cap a cookie's life at 400 days; GET /session
+	// refreshes it.
+	deviceCookieAge = 400 * 24 * time.Hour
+	// touchEvery bounds how often a request moves a last-seen time: often
+	// enough for the idle rule, rarely enough that polling is not a write
+	// per request.
+	touchEvery = 30 * time.Second
+)
+
+// Config is how the server is told to authenticate.
+type Config struct {
+	// CookieSecure marks cookies Secure; set it when the app is served over
+	// HTTPS.
+	CookieSecure bool
+	// PublicURL is the address people reach the app at, used in enrol links.
+	PublicURL string
+
+	// SSOEnabled turns on the sign-in proxy's headers. They are honoured only
+	// from TrustedProxies and only with the proxy secret: the wall and the
+	// phones come through the same proxy, so the address alone proves
+	// nothing.
+	SSOEnabled      bool
+	TrustedProxies  []netip.Prefix
+	SSOProxySecret  string
+	SSOSecretHeader string
+	SSOUserHeader   string
+	SSOGroupsHeader string
+	SSOParentGroup  string
+
+	// PinIdleTimeout ends a PIN session nobody has touched.
+	PinIdleTimeout time.Duration
+	// PinMaxAge ends a PIN session whatever happens.
+	PinMaxAge time.Duration
+
+	// Params are the argon2id settings for new PINs. Tests use tiny ones.
+	Params Params
+}
+
+// Service resolves requests to principals and manages the credentials behind
+// them.
+type Service struct {
+	db  *store.DB
+	clk clock.Clock
+	log *slog.Logger
+	cfg Config
+}
+
+// New builds a Service. Zero values in cfg get the defaults.
+func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	if cfg.PinIdleTimeout <= 0 {
+		cfg.PinIdleTimeout = 5 * time.Minute
+	}
+	if cfg.PinMaxAge <= 0 {
+		cfg.PinMaxAge = 30 * time.Minute
+	}
+	if cfg.Params == (Params{}) {
+		cfg.Params = DefaultParams
+	}
+	return &Service{db: db, clk: clk, log: log, cfg: cfg}
+}
+
+// PinIdleTimeout is how long a PIN session lasts without input.
+func (s *Service) PinIdleTimeout() time.Duration { return s.cfg.PinIdleTimeout }
+
+// PublicURL is the address people reach the app at, without a trailing slash.
+func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL, "/") }
+
+// EnrollURL is the link that enrols a browser as a device. The token rides in
+// the fragment, which browsers never send to a server or write to its logs.
+func (s *Service) EnrollURL(token string) string { return s.PublicURL() + "/enroll#" + token }
+
+// Identity is a principal and the rows it was resolved from.
+type Identity struct {
+	Principal Principal
+	// Device is set for a device and for a PIN session on it.
+	Device *store.Device
+	// PinSession is set for a PIN session.
+	PinSession *store.PinSession
+}
+
+// Request is the part of an HTTP request that says who is asking.
+type Request struct {
+	// Authorization is the Authorization header.
+	Authorization string
+	// RemoteAddr is the peer's address, as host:port.
+	RemoteAddr string
+	// Header reads a request header by name.
+	Header func(name string) string
+	// DeviceToken and PinToken are the values of the two cookies.
+	DeviceToken string
+	PinToken    string
+	// Active says the request proves someone is there: any write, or a read
+	// the browser marked as following a tap or a key. Only such a request
+	// keeps a PIN session alive; polling does not.
+	Active bool
+}
+
+// ErrBadToken is returned when a bearer token is not a live service token. It
+// is a 401 and never falls through to another credential.
+var ErrBadToken = errors.New("auth: bad bearer token")
+
+// Resolve works out who a request comes from. The order is: bearer token,
+// then the sign-in proxy's headers, then the device cookie with a PIN session
+// on top when there is a good one. Nobody at all is not an error: the answer
+// is a principal of KindNone.
+func (s *Service) Resolve(ctx context.Context, r Request) (Identity, error) {
+	if token, ok := bearer(r.Authorization); ok {
+		return s.resolveService(ctx, token)
+	}
+	if id, ok, err := s.resolveSSO(ctx, r); err != nil || ok {
+		return id, err
+	}
+	return s.resolveDevice(ctx, r)
+}
+
+func bearer(header string) (string, bool) {
+	const prefix = "bearer "
+	if len(header) < len(prefix) || !strings.EqualFold(header[:len(prefix)], prefix) {
+		return "", false
+	}
+	return strings.TrimSpace(header[len(prefix):]), true
+}
+
+func (s *Service) resolveService(ctx context.Context, token string) (Identity, error) {
+	t, err := s.db.APITokenByHash(ctx, HashToken(token))
+	if errors.Is(err, store.ErrNotFound) {
+		return Identity{}, ErrBadToken
+	}
+	if err != nil {
+		return Identity{}, fmt.Errorf("auth: resolve service token: %w", err)
+	}
+	if s.stale(t.LastUsedAt) {
+		if err := s.db.APITokenTouch(ctx, t.ID); err != nil {
+			s.log.Warn("auth: could not record a token's use", "error", err)
+		}
+	}
+	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope}}, nil
+}
+
+// resolveSSO honours the proxy's headers only when all three hold: SSO is on,
+// the peer is a trusted proxy, and the request carries the proxy secret. The
+// proxy adds that secret only on the route that has passed forward-auth.
+func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, error) {
+	if !s.cfg.SSOEnabled || r.Header == nil || !s.trusted(r.RemoteAddr) {
+		return Identity{}, false, nil
+	}
+	secret := r.Header(s.cfg.SSOSecretHeader)
+	if s.cfg.SSOProxySecret == "" ||
+		subtle.ConstantTimeCompare([]byte(secret), []byte(s.cfg.SSOProxySecret)) != 1 {
+		return Identity{}, false, nil
+	}
+	user := strings.TrimSpace(r.Header(s.cfg.SSOUserHeader))
+	if user == "" {
+		return Identity{}, false, nil
+	}
+
+	p := Principal{Kind: KindSSO, Role: RoleKid}
+	person, err := s.db.PersonBySSOSubject(ctx, user)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		// Signed in, but nobody in the household is linked to that name.
+	case err != nil:
+		return Identity{}, false, fmt.Errorf("auth: resolve sso user: %w", err)
+	default:
+		p.PersonID = person.ID
+		p.Role = person.Role
+	}
+	for group := range strings.SplitSeq(r.Header(s.cfg.SSOGroupsHeader), "|") {
+		if s.cfg.SSOParentGroup != "" && strings.TrimSpace(group) == s.cfg.SSOParentGroup {
+			p.Role = RoleParent
+		}
+	}
+	return Identity{Principal: p}, true, nil
+}
+
+func (s *Service) trusted(remoteAddr string) bool {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	for _, prefix := range s.cfg.TrustedProxies {
+		if prefix.Contains(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) resolveDevice(ctx context.Context, r Request) (Identity, error) {
+	none := Identity{Principal: Principal{Kind: KindNone}}
+	if r.DeviceToken == "" {
+		return none, nil
+	}
+	device, err := s.db.DeviceByTokenHash(ctx, HashToken(r.DeviceToken))
+	if errors.Is(err, store.ErrNotFound) {
+		return none, nil
+	}
+	if err != nil {
+		return Identity{}, fmt.Errorf("auth: resolve device: %w", err)
+	}
+	if s.stale(device.LastSeenAt) {
+		if err := s.db.DeviceTouch(ctx, device.ID); err != nil {
+			s.log.Warn("auth: could not record a device was seen", "error", err)
+		}
+	}
+	id := Identity{Principal: Principal{Kind: KindDevice, DeviceID: device.ID}, Device: &device}
+
+	if r.PinToken == "" {
+		return id, nil
+	}
+	sess, err := s.db.PinSessionByTokenHash(ctx, HashToken(r.PinToken))
+	if errors.Is(err, store.ErrNotFound) {
+		return id, nil
+	}
+	if err != nil {
+		return Identity{}, fmt.Errorf("auth: resolve pin session: %w", err)
+	}
+	now := s.clk.Now()
+	if !s.pinSessionGood(sess, device.ID, now) {
+		return id, nil
+	}
+	if r.Active && now.Sub(sess.LastSeenAt) >= touchEvery {
+		if err := s.db.PinSessionTouch(ctx, sess.ID); err != nil {
+			s.log.Warn("auth: could not keep a pin session alive", "error", err)
+		} else {
+			sess.LastSeenAt = now
+		}
+	}
+	id.Principal = Principal{Kind: KindPIN, DeviceID: device.ID, PersonID: sess.PersonID, Role: sess.PersonRole}
+	id.PinSession = &sess
+	return id, nil
+}
+
+// pinSessionGood is the whole rule for a PIN session: on the device it was
+// started on, not ended, not past its absolute expiry, touched within the
+// idle timeout, and for a person who is still active.
+func (s *Service) pinSessionGood(sess store.PinSession, deviceID int64, now time.Time) bool {
+	return sess.DeviceID == deviceID &&
+		sess.EndedAt == nil &&
+		now.Before(sess.ExpiresAt) &&
+		now.Sub(sess.LastSeenAt) < s.cfg.PinIdleTimeout &&
+		sess.PersonActive
+}
+
+func (s *Service) stale(last *time.Time) bool {
+	return last == nil || s.clk.Now().Sub(*last) >= touchEvery
+}
+
+// DeviceCookie is the cookie that carries a device token.
+//
+// Secure follows COOKIE_SECURE rather than being always on: the kiosk reaches
+// the app over plain HTTP on the home network, where a Secure cookie would
+// never be sent back.
+func (s *Service) DeviceCookie(token string) *http.Cookie {
+	return &http.Cookie{ //nolint:gosec // G124: Secure is COOKIE_SECURE, see above; HttpOnly and SameSite are set
+		Name:     DeviceCookieName,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   int(deviceCookieAge.Seconds()),
+		HttpOnly: true,
+		Secure:   s.cfg.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+	}
+}
+
+// PinCookie is the cookie that carries a PIN session token. It has no
+// lifetime of its own: it goes when the browser closes, and the server ends
+// the session long before that.
+func (s *Service) PinCookie(token string) *http.Cookie {
+	return &http.Cookie{ //nolint:gosec // G124: Secure is COOKIE_SECURE, as for DeviceCookie; HttpOnly and SameSite are set
+		Name:     PinCookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.cfg.CookieSecure,
+		SameSite: http.SameSiteStrictMode,
+	}
+}
+
+// ClearPinCookie is the cookie that removes a PIN session from the browser.
+func (s *Service) ClearPinCookie() *http.Cookie {
+	c := s.PinCookie("") //nolint:gosec // G124: the attributes are PinCookie's
+	c.MaxAge = -1
+	return c
+}

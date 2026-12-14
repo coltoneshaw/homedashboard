@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/config"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -43,7 +44,7 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := store.Open(ctx, cfg.DatabaseURL, log)
+	db, err := store.Open(ctx, cfg.DatabaseURL, log, clock.System())
 	if err != nil {
 		return err
 	}

@@ -9,10 +9,18 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
+
+// minProxySecret is the shortest AUTH_SSO_PROXY_SECRET accepted. The secret
+// is all that stands between a request and "I am a parent" on the route that
+// skips forward-auth, so it has to be long enough not to be guessed.
+const minProxySecret = 32
 
 // Config is the validated process configuration.
 type Config struct {
@@ -29,6 +37,35 @@ type Config struct {
 	MigrateOnStart bool
 	// ShutdownTimeout bounds how long in-flight requests get to finish.
 	ShutdownTimeout time.Duration
+
+	// PublicURL is the address people reach the app at, used in enrol links
+	// and QR codes. Defaults to http:// and the listen address.
+	PublicURL string
+	// CookieSecure marks the session cookies Secure. Set it when the app is
+	// served over HTTPS.
+	CookieSecure bool
+	// ClockFixed stops the clock at one instant, for development and
+	// screenshots only. Zero means the real clock.
+	ClockFixed time.Time
+
+	// SSOEnabled honours the sign-in proxy's headers. It needs
+	// TrustedProxies and SSOProxySecret.
+	SSOEnabled bool
+	// TrustedProxies are the networks the sign-in proxy connects from.
+	TrustedProxies []netip.Prefix
+	// SSOProxySecret is the value the proxy sends in SSOSecretHeader on the
+	// route that has passed forward-auth.
+	SSOProxySecret  string
+	SSOSecretHeader string
+	SSOUserHeader   string
+	SSOGroupsHeader string
+	// SSOParentGroup is the group whose members are parents.
+	SSOParentGroup string
+
+	// PinIdleTimeout ends a PIN session nobody has touched.
+	PinIdleTimeout time.Duration
+	// PinMaxAge ends a PIN session whatever happens.
+	PinMaxAge time.Duration
 }
 
 // ErrNoDatabaseURL is returned when DATABASE_URL is unset.
@@ -41,6 +78,11 @@ func FromEnv() (Config, error) {
 		ListenAddr:      getenv("LISTEN_ADDR", "127.0.0.1:8080"),
 		LogFormat:       getenv("LOG_FORMAT", "text"),
 		ShutdownTimeout: 15 * time.Second,
+		SSOProxySecret:  os.Getenv("AUTH_SSO_PROXY_SECRET"),
+		SSOSecretHeader: getenv("AUTH_SSO_SECRET_HEADER", "X-HD-Proxy-Secret"),
+		SSOUserHeader:   getenv("AUTH_SSO_USER_HEADER", "X-authentik-username"),
+		SSOGroupsHeader: getenv("AUTH_SSO_GROUPS_HEADER", "X-authentik-groups"),
+		SSOParentGroup:  getenv("AUTH_SSO_PARENT_GROUP", "dashboard-parents"),
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, ErrNoDatabaseURL
@@ -48,11 +90,45 @@ func FromEnv() (Config, error) {
 	if cfg.LogFormat != "text" && cfg.LogFormat != "json" {
 		return Config{}, fmt.Errorf("config: LOG_FORMAT must be text or json, got %q", cfg.LogFormat)
 	}
-	migrate, err := parseBool("MIGRATE_ON_START", false)
-	if err != nil {
+
+	var err error
+	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START", false); err != nil {
 		return Config{}, err
 	}
-	cfg.MigrateOnStart = migrate
+	if cfg.CookieSecure, err = parseBool("COOKIE_SECURE", false); err != nil {
+		return Config{}, err
+	}
+	if cfg.SSOEnabled, err = parseBool("AUTH_SSO_ENABLED", false); err != nil {
+		return Config{}, err
+	}
+	if cfg.PinIdleTimeout, err = parseDuration("PIN_IDLE_TIMEOUT", 5*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.PinMaxAge, err = parseDuration("PIN_MAX_AGE", 30*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.TrustedProxies, err = parsePrefixes("AUTH_TRUSTED_PROXIES"); err != nil {
+		return Config{}, err
+	}
+	if cfg.ClockFixed, err = parseTime("CLOCK_FIXED"); err != nil {
+		return Config{}, err
+	}
+	if cfg.PublicURL, err = parsePublicURL(cfg.ListenAddr); err != nil {
+		return Config{}, err
+	}
+
+	// The proxy's headers say "this is a parent". Without a trusted source
+	// and a secret only the proxy knows, anyone who can reach the port could
+	// say it too, so refuse to start half-configured.
+	if cfg.SSOEnabled {
+		if len(cfg.SSOProxySecret) < minProxySecret {
+			return Config{}, fmt.Errorf(
+				"config: AUTH_SSO_ENABLED needs AUTH_SSO_PROXY_SECRET of at least %d characters", minProxySecret)
+		}
+		if len(cfg.TrustedProxies) == 0 {
+			return Config{}, errors.New("config: AUTH_SSO_ENABLED needs AUTH_TRUSTED_PROXIES")
+		}
+	}
 	return cfg, nil
 }
 
@@ -76,4 +152,77 @@ func parseBool(key string, fallback bool) (bool, error) {
 		return false, fmt.Errorf("config: %s: %w", key, err)
 	}
 	return v, nil
+}
+
+func parseDuration(key string, fallback time.Duration) (time.Duration, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("config: %s: %w", key, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("config: %s must be positive, got %s", key, raw)
+	}
+	return d, nil
+}
+
+// parsePrefixes reads a comma-separated list of networks. A bare address is
+// that one host.
+func parsePrefixes(key string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for part := range strings.SplitSeq(os.Getenv(key), ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if addr, err := netip.ParseAddr(part); err == nil {
+			out = append(out, netip.PrefixFrom(addr, addr.BitLen()))
+			continue
+		}
+		prefix, err := netip.ParsePrefix(part)
+		if err != nil {
+			return nil, fmt.Errorf("config: %s: %q is not an address or a network", key, part)
+		}
+		out = append(out, prefix.Masked())
+	}
+	return out, nil
+}
+
+func parseTime(key string) (time.Time, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("config: %s must be RFC 3339, such as 2026-12-14T10:05:00-06:00: %w", key, err)
+	}
+	return t, nil
+}
+
+// parsePublicURL reads PUBLIC_URL, falling back to the listen address. An
+// address that binds every interface names no host a browser could use, so
+// the fallback says localhost.
+func parsePublicURL(listenAddr string) (string, error) {
+	raw := strings.TrimRight(os.Getenv("PUBLIC_URL"), "/")
+	if raw == "" {
+		host := listenAddr
+		switch {
+		case strings.HasPrefix(host, ":"):
+			host = "localhost" + host
+		case strings.HasPrefix(host, "0.0.0.0:"):
+			host = "localhost" + strings.TrimPrefix(host, "0.0.0.0")
+		case strings.HasPrefix(host, "[::]:"):
+			host = "localhost" + strings.TrimPrefix(host, "[::]")
+		}
+		return "http://" + host, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "", fmt.Errorf("config: PUBLIC_URL must be an http or https address, got %q", raw)
+	}
+	return raw, nil
 }
