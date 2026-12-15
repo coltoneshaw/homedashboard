@@ -259,6 +259,32 @@ func init() {
 				(outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, created_at, updated_at)
 			VALUES ('c-1', '2026-12-01', 'Everyday', 'Groceries', FALSE, 800000, 412340, $1, $1)`, foundationAt)
 	})
+	registerRoundTrip("20_money_ledger", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_accounts
+				(outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli,
+				 created_at, updated_at)
+			VALUES ('a-1', 'Checking', 'checking', TRUE, FALSE, 1000, 1000, 0, $1, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_payees (outside_ref, name, transfer_account_ref, created_at, updated_at)
+			VALUES ('p-1', 'The market', '', $1, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_transactions
+				(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
+				 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at)
+			VALUES ('t-1', '', 'a-1', '2026-12-10', -41230, 'p-1', 'The market', 'c-1', 'Groceries', '', 'cleared', TRUE, '', '',
+				$1, $1)`, foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_scheduled
+				(outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
+				 created_at, updated_at)
+			VALUES ('s-1', 'a-1', '2026-01-01', '2027-01-01', 'monthly', -15000, 'Music', 'Subscriptions', '', $1, $1)`,
+			foundationAt)
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at)
+			VALUES ('transactions', 'last-used', 42, $1, $1)`, foundationAt)
+	})
 }
 
 func init() {

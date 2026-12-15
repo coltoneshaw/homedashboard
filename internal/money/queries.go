@@ -132,3 +132,256 @@ func deleteCategoriesExcept(ctx context.Context, q store.Querier, month dates.Da
 	return store.ExecCount(ctx, q, fmt.Sprintf("delete money categories gone from %s", month), `
 		DELETE FROM money_categories WHERE month = $1 AND outside_ref <> ALL($2::text[])`, month, refs)
 }
+
+// The kinds of thing that are read by how far the last read got.
+const (
+	readAccounts     = "accounts"
+	readPayees       = "payees"
+	readTransactions = "transactions"
+)
+
+// read is how far one kind of thing has been read, and from which budget.
+type read struct {
+	Budget    string
+	Knowledge int64
+}
+
+// listReads returns how far each kind has been read, by kind.
+func listReads(ctx context.Context, q store.Querier) (map[string]read, error) {
+	type row struct {
+		kind string
+		read read
+	}
+	rows, err := store.QueryAll(ctx, q, "list money reads", func(r store.Row) (row, error) {
+		var out row
+		err := r.Scan(&out.kind, &out.read.Budget, &out.read.Knowledge)
+		return out, err
+	}, `SELECT kind, budget, knowledge FROM money_reads ORDER BY kind`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]read, len(rows))
+	for _, r := range rows {
+		out[r.kind] = r.read
+	}
+	return out, nil
+}
+
+// saveRead records how far a kind has been read.
+func saveRead(ctx context.Context, q store.Querier, kind string, r read, at time.Time) error {
+	return store.Exec(ctx, q, "save money read of "+kind, `
+		INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $4)
+		ON CONFLICT (kind) DO UPDATE
+		SET budget = EXCLUDED.budget, knowledge = EXCLUDED.knowledge, updated_at = EXCLUDED.updated_at`,
+		kind, r.Budget, r.Knowledge, at)
+}
+
+// deleteEverything forgets all that was read, for when a parent has picked
+// another budget: nothing of the old one is left to be taken for the new.
+func deleteEverything(ctx context.Context, q store.Querier) error {
+	for _, table := range []string{
+		"money_categories", "money_accounts", "money_payees", "money_transactions", "money_scheduled", "money_reads",
+	} {
+		// The table is one of the names above, never a caller's.
+		if err := store.Exec(ctx, q, "delete all of "+table, `DELETE FROM `+table+` WHERE id > 0`); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// account is one account of the budget.
+type account struct {
+	Ref, Name, Kind                            string
+	OnBudget, Closed                           bool
+	BalanceMilli, ClearedMilli, UnclearedMilli int64
+}
+
+// saveAccount writes an account, and says whether it is new.
+func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time) (bool, error) {
+	return store.QueryOne(ctx, q, "save money account", store.Value[bool], `
+		INSERT INTO money_accounts
+			(outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli,
+			 created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		ON CONFLICT (outside_ref) DO UPDATE
+		SET name = EXCLUDED.name, kind = EXCLUDED.kind, on_budget = EXCLUDED.on_budget, closed = EXCLUDED.closed,
+		    balance_milli = EXCLUDED.balance_milli, cleared_balance_milli = EXCLUDED.cleared_balance_milli,
+		    uncleared_balance_milli = EXCLUDED.uncleared_balance_milli, updated_at = EXCLUDED.updated_at
+		RETURNING created_at = updated_at`,
+		a.Ref, a.Name, a.Kind, a.OnBudget, a.Closed, a.BalanceMilli, a.ClearedMilli, a.UnclearedMilli, at)
+}
+
+// deleteAccounts removes accounts the budget app deleted, and names them.
+func deleteAccounts(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money accounts", store.Value[string],
+		`DELETE FROM money_accounts WHERE outside_ref = ANY($1::text[]) RETURNING name`, refs)
+}
+
+// listAccounts returns the accounts: the open ones first, by name.
+func listAccounts(ctx context.Context, q store.Querier) ([]account, error) {
+	return store.QueryAll(ctx, q, "list money accounts", func(row store.Row) (account, error) {
+		var a account
+		err := row.Scan(&a.Ref, &a.Name, &a.Kind, &a.OnBudget, &a.Closed, &a.BalanceMilli, &a.ClearedMilli,
+			&a.UnclearedMilli)
+		return a, err
+	}, `SELECT outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli
+		FROM money_accounts ORDER BY closed, name, id`)
+}
+
+// payee is who a transaction pays.
+type payee struct {
+	Ref, Name, TransferAccountRef string
+}
+
+// savePayee writes a payee, and says whether it is new.
+func savePayee(ctx context.Context, q store.Querier, p *payee, at time.Time) (bool, error) {
+	return store.QueryOne(ctx, q, "save money payee", store.Value[bool], `
+		INSERT INTO money_payees (outside_ref, name, transfer_account_ref, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $4)
+		ON CONFLICT (outside_ref) DO UPDATE
+		SET name = EXCLUDED.name, transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at
+		RETURNING created_at = updated_at`,
+		p.Ref, p.Name, p.TransferAccountRef, at)
+}
+
+// deletePayees removes payees the budget app deleted, and names them.
+func deletePayees(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money payees", store.Value[string],
+		`DELETE FROM money_payees WHERE outside_ref = ANY($1::text[]) RETURNING name`, refs)
+}
+
+// transaction is one transaction, or one line of a split when ParentRef
+// names the transaction it is part of.
+type transaction struct {
+	Ref, ParentRef, AccountRef string
+	On                         dates.Date
+	AmountMilli                int64
+	PayeeRef, PayeeName        string
+	CategoryRef, CategoryName  string
+	Memo, Cleared, Flag        string
+	Approved                   bool
+	TransferAccountRef         string
+}
+
+// saveTransaction writes a transaction or a line, and says whether it is
+// new.
+func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at time.Time) (bool, error) {
+	return store.QueryOne(ctx, q, "save money transaction", store.Value[bool], `
+		INSERT INTO money_transactions
+			(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
+			 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+		ON CONFLICT (outside_ref) DO UPDATE
+		SET parent_ref = EXCLUDED.parent_ref, account_ref = EXCLUDED.account_ref, happened_on = EXCLUDED.happened_on,
+		    amount_milli = EXCLUDED.amount_milli, payee_ref = EXCLUDED.payee_ref, payee_name = EXCLUDED.payee_name,
+		    category_ref = EXCLUDED.category_ref, category_name = EXCLUDED.category_name, memo = EXCLUDED.memo,
+		    cleared = EXCLUDED.cleared, approved = EXCLUDED.approved, flag = EXCLUDED.flag,
+		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at
+		RETURNING created_at = updated_at`,
+		t.Ref, t.ParentRef, t.AccountRef, t.On, t.AmountMilli, t.PayeeRef, t.PayeeName, t.CategoryRef, t.CategoryName,
+		t.Memo, t.Cleared, t.Approved, t.Flag, t.TransferAccountRef, at)
+}
+
+// deleteTransactions removes transactions the budget app deleted, with
+// their lines, and names who each paid.
+func deleteTransactions(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money transactions", store.Value[string], `
+		DELETE FROM money_transactions WHERE outside_ref = ANY($1::text[]) OR parent_ref = ANY($1::text[])
+		RETURNING CASE WHEN parent_ref = '' THEN payee_name ELSE '' END`, refs)
+}
+
+// deleteLines removes the lines of transactions, before the lines each has
+// now are written.
+func deleteLines(ctx context.Context, q store.Querier, parents []string) error {
+	return store.Exec(ctx, q, "delete money transaction lines",
+		`DELETE FROM money_transactions WHERE parent_ref <> '' AND parent_ref = ANY($1::text[])`, parents)
+}
+
+// deleteTransactionsBefore forgets the transactions before a day.
+func deleteTransactionsBefore(ctx context.Context, q store.Querier, day dates.Date) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("delete money transactions before %s", day),
+		`DELETE FROM money_transactions WHERE happened_on < $1`, day)
+}
+
+// listTransactions returns the latest transactions, without their lines.
+func listTransactions(ctx context.Context, q store.Querier, limit int) ([]transaction, error) {
+	return store.QueryAll(ctx, q, "list money transactions", scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions
+		WHERE parent_ref = '' ORDER BY happened_on DESC, id DESC LIMIT $1`, limit)
+}
+
+// listLines returns the lines of one transaction.
+func listLines(ctx context.Context, q store.Querier, parent string) ([]transaction, error) {
+	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions WHERE parent_ref = $1 ORDER BY id`, parent)
+}
+
+const transactionColumns = `outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name,
+	category_ref, category_name, memo, cleared, approved, flag, transfer_account_ref`
+
+func scanTransaction(row store.Row) (transaction, error) {
+	var t transaction
+	err := row.Scan(&t.Ref, &t.ParentRef, &t.AccountRef, &t.On, &t.AmountMilli, &t.PayeeRef, &t.PayeeName,
+		&t.CategoryRef, &t.CategoryName, &t.Memo, &t.Cleared, &t.Approved, &t.Flag, &t.TransferAccountRef)
+	return t, err
+}
+
+// scheduled is a transaction that is set to come.
+type scheduled struct {
+	Ref, AccountRef         string
+	FirstOn, NextOn         dates.Date
+	Frequency               string
+	AmountMilli             int64
+	PayeeName, CategoryName string
+	Memo                    string
+}
+
+func (s *scheduled) same(o *scheduled) bool { return *s == *o }
+
+// saveScheduled writes a scheduled transaction.
+func saveScheduled(ctx context.Context, q store.Querier, s *scheduled, at time.Time) error {
+	return store.Exec(ctx, q, "save money scheduled", `
+		INSERT INTO money_scheduled
+			(outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
+			 created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+		ON CONFLICT (outside_ref) DO UPDATE
+		SET account_ref = EXCLUDED.account_ref, first_on = EXCLUDED.first_on, next_on = EXCLUDED.next_on,
+		    frequency = EXCLUDED.frequency, amount_milli = EXCLUDED.amount_milli, payee_name = EXCLUDED.payee_name,
+		    category_name = EXCLUDED.category_name, memo = EXCLUDED.memo, updated_at = EXCLUDED.updated_at`,
+		s.Ref, s.AccountRef, s.FirstOn, s.NextOn, s.Frequency, s.AmountMilli, s.PayeeName, s.CategoryName, s.Memo, at)
+}
+
+// listScheduled returns what is scheduled, the soonest first.
+func listScheduled(ctx context.Context, q store.Querier) ([]scheduled, error) {
+	return store.QueryAll(ctx, q, "list money scheduled", func(row store.Row) (scheduled, error) {
+		var s scheduled
+		err := row.Scan(&s.Ref, &s.AccountRef, &s.FirstOn, &s.NextOn, &s.Frequency, &s.AmountMilli, &s.PayeeName,
+			&s.CategoryName, &s.Memo)
+		return s, err
+	}, `SELECT outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo
+		FROM money_scheduled ORDER BY next_on, id`)
+}
+
+// deleteScheduledExcept removes what is no longer scheduled.
+func deleteScheduledExcept(ctx context.Context, q store.Querier, refs []string) error {
+	return store.Exec(ctx, q, "delete money scheduled that are gone",
+		`DELETE FROM money_scheduled WHERE outside_ref <> ALL($1::text[])`, refs)
+}
+
+// kept is how many of each thing is kept.
+type kept struct {
+	Accounts, Payees, Transactions, Scheduled int
+}
+
+// countKept counts what is kept. A split counts once.
+func countKept(ctx context.Context, q store.Querier) (kept, error) {
+	return store.QueryOne(ctx, q, "count money kept", func(row store.Row) (kept, error) {
+		var k kept
+		err := row.Scan(&k.Accounts, &k.Payees, &k.Transactions, &k.Scheduled)
+		return k, err
+	}, `SELECT (SELECT count(id) FROM money_accounts), (SELECT count(id) FROM money_payees),
+		(SELECT count(id) FROM money_transactions WHERE parent_ref = ''), (SELECT count(id) FROM money_scheduled)`)
+}

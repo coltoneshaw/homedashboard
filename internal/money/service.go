@@ -1,5 +1,6 @@
-// Package money is the parents' budget: this month's categories, read from
-// the budget app (YNAB) into the module's own table.
+// Package money is the parents' budget, read from the budget app (YNAB)
+// into the module's own tables: a year of months with each category, the
+// accounts, who is paid, the year's transactions and what is scheduled.
 //
 // It is the data half only. The sync fetches and keeps; the Money screens
 // are still drawn from sample content and get their endpoints later. The
@@ -55,7 +56,7 @@ func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:     Budget,
 		Name:    "Budget",
-		Detail:  "A year of the budget from YNAB, month by month. Never an amount on a screen.",
+		Detail:  "A year of the budget from YNAB. Never an amount on a screen.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
 		//nolint:gosec // G101: these are YNAB's public addresses, not a credential
 		OAuth: &outside.OAuth{
@@ -72,7 +73,7 @@ func (s *Service) Integrations() []home.Integration {
 			Choices: s.budgets,
 		}},
 		Check: s.check,
-		Holds: &home.Holdings{Label: "Months", List: s.holds},
+		Holds: &home.Holdings{Label: "Budget", List: s.holds, Open: s.held},
 		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
 	}}
 }
@@ -97,10 +98,10 @@ func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choic
 			Budgets []struct {
 				ID   string `json:"id"`
 				Name string `json:"name"`
-			} `json:"budgets"`
+			} `json:"plans"`
 		} `json:"data"`
 	}
-	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/budgets"}, &answer); err != nil {
+	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/plans"}, &answer); err != nil {
 		return nil, fmt.Errorf("money: list budgets: %w", err)
 	}
 	choices := []home.Choice{{Value: lastUsed, Label: "Whichever was opened last"}}
@@ -138,20 +139,84 @@ type monthCategory struct {
 	GoalPercent *int    `json:"goal_percentage_complete"`
 }
 
-// holds lists the months that are kept, the latest first, with how many
-// categories each has. Never an amount.
+// The ids of what the budget holds.
+const (
+	heldMonths       = "months"
+	heldAccounts     = "accounts"
+	heldTransactions = "transactions"
+	heldScheduled    = "scheduled"
+)
+
+// heldTransactionsShown is how many of the latest transactions Admin lists.
+const heldTransactionsShown = 200
+
+// holds says how much of the budget is kept. Never an amount.
 func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
 	months, err := listMonths(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("money: holds: %w", err)
 	}
-	out := make([]home.Held, 0, len(months))
-	for _, m := range months {
-		detail := fmt.Sprintf("%d categories", m.Categories)
-		if m.Categories == 1 {
-			detail = "1 category"
+	k, err := countKept(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("money: holds: %w", err)
+	}
+	return []home.Held{
+		{ID: heldMonths, Name: "Months", Detail: strconv.Itoa(len(months))},
+		{ID: heldAccounts, Name: "Accounts", Detail: strconv.Itoa(k.Accounts)},
+		{ID: heldTransactions, Name: "Transactions", Detail: strconv.Itoa(k.Transactions)},
+		{ID: heldScheduled, Name: "Scheduled", Detail: strconv.Itoa(k.Scheduled)},
+		{ID: "payees", Name: "Payees", Detail: strconv.Itoa(k.Payees)},
+	}, nil
+}
+
+// held lists one of the things the budget holds, by name: which account,
+// who was paid and when. Never an amount.
+func (s *Service) held(ctx context.Context, id string) ([]home.Held, error) {
+	out := []home.Held{}
+	switch id {
+	case heldMonths:
+		months, err := listMonths(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held months: %w", err)
 		}
-		out = append(out, home.Held{ID: m.Month.String(), Name: monthWords(m.Month), Detail: detail})
+		for _, m := range months {
+			out = append(out, home.Held{
+				ID: m.Month.String(), Name: monthWords(m.Month),
+				Detail: fmt.Sprintf("%d categories", m.Categories),
+			})
+		}
+	case heldAccounts:
+		accounts, err := listAccounts(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held accounts: %w", err)
+		}
+		for _, a := range accounts {
+			detail := a.Kind
+			if a.Closed {
+				detail += ", closed"
+			}
+			out = append(out, home.Held{ID: a.Ref, Name: a.Name, Detail: detail})
+		}
+	case heldTransactions:
+		rows, err := listTransactions(ctx, s.deps.DB, heldTransactionsShown)
+		if err != nil {
+			return nil, fmt.Errorf("money: held transactions: %w", err)
+		}
+		for i := range rows {
+			t := &rows[i]
+			out = append(out, home.Held{ID: t.Ref, Name: t.PayeeName, Detail: t.On.String() + ", " + t.CategoryName})
+		}
+	case heldScheduled:
+		rows, err := listScheduled(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held scheduled: %w", err)
+		}
+		for i := range rows {
+			r := &rows[i]
+			out = append(out, home.Held{ID: r.Ref, Name: r.PayeeName, Detail: r.NextOn.String() + ", " + r.Frequency})
+		}
+	default:
+		return nil, store.ErrNotFound
 	}
 	return out, nil
 }
@@ -183,7 +248,22 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	}
 	this := local.Today.MonthStart()
 	oldest := this.AddMonths(-monthsKept)
-	budget := ynab + "/budgets/" + url.PathEscape(conn.Setting("budget"))
+	// YNAB calls a budget a plan.
+	budget := ynab + "/plans/" + url.PathEscape(conn.Setting("budget"))
+	// What was read from another budget is not this one's.
+	reads, err := listReads(ctx, s.deps.DB)
+	if err != nil {
+		return report, fmt.Errorf("money: pull budget: %w", err)
+	}
+	for _, r := range reads {
+		if r.Budget != conn.Setting("budget") {
+			if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error { return deleteEverything(ctx, tx) }); err != nil {
+				return report, fmt.Errorf("money: forget the other budget: %w", err)
+			}
+			reads = nil
+			break
+		}
+	}
 
 	var has monthsAnswer
 	if err := conn.JSON(ctx, outside.Call{URL: budget + "/months"}, &has); err != nil {
@@ -197,7 +277,6 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	for _, m := range kept {
 		have[m.Month] = true
 	}
-	read := 0
 	for _, each := range has.Data.Months {
 		month, err := dates.Parse(each.Month)
 		if err != nil || month.Before(oldest) || month.After(this) {
@@ -210,16 +289,14 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		if err := s.pullMonth(ctx, conn, budget, month, this, &report); err != nil {
 			return report, fmt.Errorf("money: pull %s: %w", month, err)
 		}
-		read++
 	}
 	gone, err := deleteMonthsBefore(ctx, s.deps.DB, oldest)
 	if err != nil {
 		return report, fmt.Errorf("money: pull budget: %w", err)
 	}
 	report.Changed += gone
-	report.Summary = fmt.Sprintf("%d months read.", read)
-	if read == 1 {
-		report.Summary = "1 month read."
+	if err := s.pullLedger(ctx, conn, budget, oldest, reads, &report); err != nil {
+		return report, err
 	}
 	return report, nil
 }
