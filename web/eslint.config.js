@@ -36,6 +36,38 @@ const moduleZones = readdirSync(new URL('src/modules', import.meta.url), { withF
  * `--max-warnings 0`, so a warning is an error that reads more politely. When
  * a rule is wrong for a line, disable it at the line with a reason.
  */
+// What `no-restricted-imports` refuses, named once: a block that sets the rule
+// replaces it whole, so each block lists the ones that apply to its files.
+const noQuery = {
+  name: '@tanstack/react-query',
+  importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
+  message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
+};
+const noMutation = {
+  name: '@tanstack/react-query',
+  importNames: ['useMutation'],
+  message:
+    "Use useChange('METHOD /path', ...) from '@/lib/useChange': it refetches what the route says it makes stale.",
+};
+const noMantineLooks = {
+  name: '@mantine/core',
+  importNames: [
+    'Button',
+    'Badge',
+    'Alert',
+    'Text',
+    'Title',
+    'Paper',
+    'Card',
+    'ActionIcon',
+    'Modal',
+    'Table',
+    'Anchor',
+  ],
+  message:
+    "Use the base from '@/shared/ds' (Button, Badge, Callout, Text, Title, Panel, IconButton, Dialog, DataTable, TextLink): say what it is for and the look follows.",
+};
+
 export default tseslint.config(
   {
     ignores: [
@@ -197,21 +229,14 @@ export default tseslint.config(
 
   // Fetching. A component reads data; how that data is cached, keyed and
   // retried is a separate job with a name, so useQuery lives in a named hook in
-  // a .ts module (see modules/system/useHealth.ts). useMutation is exempt: a
-  // mutation often drives local component state.
+  // a .ts module (see modules/system/useHealth.ts).
   {
     files: ['src/**/*.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
-              message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
-            },
-          ],
+          paths: [noQuery],
         },
       ],
     },
@@ -228,31 +253,40 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
-              message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
-            },
-            {
-              name: '@mantine/core',
-              importNames: [
-                'Button',
-                'Badge',
-                'Alert',
-                'Text',
-                'Title',
-                'Paper',
-                'Card',
-                'ActionIcon',
-                'Modal',
-                'Table',
-                'Anchor',
-              ],
-              message:
-                "Use the base from '@/shared/ds' (Button, Badge, Callout, Text, Title, Panel, IconButton, Dialog, DataTable, TextLink): say what it is for and the look follows.",
-            },
-          ],
+          paths: [noQuery, noMantineLooks],
+        },
+      ],
+    },
+  },
+
+  // A module's writes and its clock. A write is `useChange`, which reads what
+  // the route's `kit.Tells` makes stale again, so a module never wires a
+  // mutation and its invalidation by hand. And the time is `useNow`, the
+  // server's clock in the household's zone, with `lib/dates` for days: the
+  // screen's own clock is in the wrong zone on a phone and plain wrong on a
+  // wall. The import rule is repeated whole because a later block replaces it.
+  {
+    files: ['src/modules/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: [noMutation] }] },
+  },
+  {
+    files: ['src/modules/**/*.tsx'],
+    rules: { 'no-restricted-imports': ['error', { paths: [noQuery, noMantineLooks, noMutation] }] },
+  },
+  {
+    files: ['src/modules/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date']",
+          message:
+            "Use useNow() from '@/shared/board' for now and today, and '@/lib/dates' to move or write a day.",
+        },
+        {
+          selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+          message:
+            "Use useNow() from '@/shared/board': the clock is the server's, not this screen's.",
         },
       ],
     },
