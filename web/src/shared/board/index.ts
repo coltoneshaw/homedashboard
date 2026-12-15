@@ -4,11 +4,13 @@ declares widgets and sheets with `defineWidget`, `defineSheet` and
 `defineModule`; a screen draws a `Board` inside a `Screen`; a widget draws
 itself in a `WidgetTile`. Import from here and nowhere deeper.
 */
+export { ArrangeButton } from './ArrangeButton';
 export { Board } from './Board';
 export { resetBoards, useBoardLayout } from './boardStore';
 export { useFrame } from './frame';
 export { defineModule } from './module';
 export type { Module } from './module';
+export { OffBoard } from './OffBoard';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
 export { Screen } from './Screen';

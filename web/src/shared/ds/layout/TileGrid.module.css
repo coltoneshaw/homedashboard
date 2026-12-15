@@ -9,8 +9,8 @@
   grid-auto-rows: calc(var(--mantine-spacing-xl) * 9.4);
 }
 
-/* The rows share the height left on the screen. On a phone the grid is one column and scrolls. */
-@media (min-width: 62em) {
+/* The rows share the height left on the screen. Narrower than a laptop the grid scrolls instead. */
+@media (min-width: 75em) {
   .grid[data-rows='fit'] {
     flex: 1;
     grid-auto-rows: minmax(0, 1fr);

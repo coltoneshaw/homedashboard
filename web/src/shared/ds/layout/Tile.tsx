@@ -1,9 +1,11 @@
 import { ActionIcon, Group, Indicator, Paper, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconArrowsMaximize } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
+import { use } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import classes from './Tile.module.css';
+import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
 import type { TileSize } from './tileSize';
 
@@ -20,6 +22,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   The small capital label at the top: "Everyone's day".
   */
   label?: string;
+  /**
+  What the tile is called in its controls: "Move Read 20 books earlier".
+  Left out, the label.
+  */
+  name?: string;
   /**
   A quiet hint opposite the label: "Tap to tick".
   */
@@ -56,7 +63,7 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   /**
   The tile's shape inside a TileGrid, in cells across by cells down: "1x1"
   is one cell, "2x2" is two by two, "6x1" is a whole row of the wall.
-  Outside a TileGrid it does nothing.
+  Outside a TileGrid it does nothing. On a board the board decides, and this is ignored.
   */
   size?: TileSize;
   /**
@@ -80,6 +87,7 @@ something in it still needs doing. What goes inside is up to the content.
 */
 export function Tile({
   label,
+  name = label ?? 'this tile',
   hint,
   tone = 'plain',
   color,
@@ -87,12 +95,16 @@ export function Tile({
   onOpen,
   count = 0,
   countLabel = 'to do',
-  size,
+  size: ownSize,
   actions,
-  drag,
+  drag: ownDrag,
   h = '100%',
   children,
 }: TileProperties) {
+  const frame = use(TileFrameContext);
+  const arranging = frame?.arranging;
+  const size = frame?.size ?? ownSize;
+  const drag = arranging?.drag ?? ownDrag;
   return (
     <Indicator
       color="coral"
@@ -118,35 +130,40 @@ export function Tile({
         {...(color ? { bg: color } : {})}
         {...(isRaised && tone !== 'dark' ? { shadow: 'md' } : {})}
       >
-        <Stack gap="md" h="100%">
-          {label ? (
-            <Group justify="space-between" wrap="nowrap">
-              <Text variant="label">{label}</Text>
-              <Group gap="sm" wrap="nowrap">
-                {hint ? (
-                  <Text size="sm" c="dimmed">
-                    {hint}
-                  </Text>
-                ) : null}
-                {actions}
-                {onOpen ? (
-                  <ActionIcon
-                    variant="subtle"
-                    color="gray"
-                    c="var(--mantine-color-text)"
-                    my="calc(var(--mantine-spacing-sm) * -1)"
-                    aria-label={`Open ${label} full screen`}
-                    onClick={onOpen}
-                  >
-                    <IconArrowsMaximize aria-hidden />
-                  </ActionIcon>
-                ) : null}
+        {/* What is inside a tile is not in the board's place; only the tile is. */}
+        <TileFrameContext value={undefined}>
+          <Stack gap="md" h="100%">
+            {label || arranging ? (
+              <Group justify="space-between" wrap="nowrap">
+                <Text variant="label">{label}</Text>
+                <Group gap="sm" wrap="nowrap">
+                  {hint && !arranging ? (
+                    <Text size="sm" c="dimmed">
+                      {hint}
+                    </Text>
+                  ) : null}
+                  {arranging?.controls(name)}
+                  {actions}
+                  {onOpen && !arranging ? (
+                    <ActionIcon
+                      variant="subtle"
+                      color="gray"
+                      c="var(--mantine-color-text)"
+                      my="calc(var(--mantine-spacing-sm) * -1)"
+                      aria-label={`Open ${name} full screen`}
+                      onClick={onOpen}
+                    >
+                      <IconArrowsMaximize aria-hidden />
+                    </ActionIcon>
+                  ) : null}
+                </Group>
               </Group>
-            </Group>
-          ) : null}
-          {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
-          {children}
-        </Stack>
+            ) : null}
+            {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
+            {children}
+            {arranging?.corner(name)}
+          </Stack>
+        </TileFrameContext>
       </Paper>
     </Indicator>
   );

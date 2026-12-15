@@ -1,20 +1,18 @@
-import { Grid, Modal, SimpleGrid, Stack } from '@mantine/core';
+import { Grid, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import {
   ChoreCard,
-  FacePicker,
   PageBar,
   RewardTile,
-  samplePeople,
   SchemeToggle,
   Sheet,
   SpinWheel,
   StarBank,
-  TaskListBlock,
   Tile,
 } from '@/shared/ds';
 import { Screen } from '@/shared/board';
-import { sampleGrabs } from '@/modules/today/todayFixtures';
+import { GrabsList } from './GrabsList';
+import { useGrabs } from './grabsStore';
 import { sampleChores, sampleChoresDone, samplePrizes, sampleRewards } from './choresFixtures';
 
 const spinId = 'r-spin';
@@ -27,8 +25,7 @@ only on this screen until the Chores endpoints exist.
 */
 export function ChoresPage() {
   const [done, setDone] = useState<Readonly<Record<string, boolean>>>(sampleChoresDone);
-  const [doneBy, setDoneBy] = useState<Readonly<Record<string, number>>>({});
-  const [asking, setAsking] = useState<string>();
+  const { tasks: grabs } = useGrabs();
   const [spent, setSpent] = useState(0);
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   const [turn, setTurn] = useState(0);
@@ -43,15 +40,6 @@ export function ChoresPage() {
     monthly: person.monthly.map((chore) => ({ ...chore, isDone: done[chore.id] ?? false })),
   }));
 
-  const grabs = sampleGrabs.map((task) => {
-    const by = samplePeople.find((person) => person.id === doneBy[task.id]);
-    return {
-      ...task,
-      isDone: done[task.id] ?? false,
-      ...(by && done[task.id] && { detail: `${by.name} did it` }),
-    };
-  });
-
   // One star per star earned, in the colour of whoever earned it.
   const earned = [
     ...columns.flatMap((person) =>
@@ -59,9 +47,9 @@ export function ChoresPage() {
         .filter((chore) => chore.isDone)
         .flatMap((chore) => Array.from({ length: chore.stars }, () => person.color)),
     ),
-    ...sampleGrabs.flatMap((task) => {
-      const by = samplePeople.find((person) => person.id === doneBy[task.id]);
-      return by && done[task.id] === true ? Array.from({ length: task.stars }, () => by.color) : [];
+    ...grabs.flatMap((task) => {
+      const { by } = task;
+      return by ? Array.from({ length: task.stars }, () => by.color) : [];
     }),
   ];
   const bank = earned.slice(spent);
@@ -97,14 +85,7 @@ export function ChoresPage() {
         <Grid.Col span={{ base: 24, lg: 7 }}>
           <Stack gap="md" h="100%">
             <StarBank earned={bank} target={12} reward="a spin of the wheel" />
-            <TaskListBlock
-              kind="grabs"
-              tasks={grabs}
-              onToggle={(id, isDone) => {
-                if (isDone) setAsking(id);
-                else toggle(id, false);
-              }}
-            />
+            <GrabsList />
             <Tile label="What stars can buy" hint="The family decides together">
               <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
                 {sampleRewards.map((reward) => (
@@ -144,26 +125,6 @@ export function ChoresPage() {
           />
         </Stack>
       </Sheet>
-
-      <Modal
-        opened={asking !== undefined}
-        onClose={() => {
-          setAsking(undefined);
-        }}
-        title="Who did it?"
-        size="xl"
-        centered
-      >
-        <FacePicker
-          people={samplePeople}
-          onPick={(personId) => {
-            if (asking === undefined) return;
-            toggle(asking, true);
-            setDoneBy((previous) => ({ ...previous, [asking]: personId }));
-            setAsking(undefined);
-          }}
-        />
-      </Modal>
     </Screen>
   );
 }

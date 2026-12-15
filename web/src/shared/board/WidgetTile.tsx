@@ -1,17 +1,9 @@
-import { ActionIcon, Box, Group, Popover } from '@mantine/core';
-import {
-  IconAdjustmentsHorizontal,
-  IconArrowLeft,
-  IconArrowRight,
-  IconArrowsDiagonal,
-  IconX,
-} from '@tabler/icons-react';
-import { useRef } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
-import { pick, Tile, tileSpan } from '@/shared/ds';
-import type { TileSize } from '@/shared/ds';
+import { ActionIcon, Popover } from '@mantine/core';
+import { IconAdjustmentsHorizontal } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { pick, Tile } from '@/shared/ds';
+import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
-import classes from './WidgetTile.module.css';
 
 /**
 How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
@@ -66,72 +58,10 @@ function tone(owner: Owner | undefined, emphasis: Emphasis) {
 }
 
 /**
-The corner of a tile being arranged: drag it out or in and the tile takes
-more or fewer cells, among the shapes its widget allows.
-*/
-function ResizeCorner({
-  title,
-  size,
-  sizes,
-  onResize,
-}: {
-  title: string;
-  size: TileSize;
-  sizes: readonly TileSize[];
-  onResize: (size: TileSize) => void;
-}) {
-  const cell = useRef<{ left: number; top: number; width: number; height: number }>(undefined);
-  const start = (event: PointerEvent<HTMLDivElement>) => {
-    const tile = event.currentTarget.offsetParent;
-    if (!tile) return;
-    const box = tile.getBoundingClientRect();
-    const { cols, rows } = tileSpan(size);
-    cell.current = {
-      left: box.left,
-      top: box.top,
-      width: box.width / cols,
-      height: box.height / rows,
-    };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const move = (event: PointerEvent<HTMLDivElement>) => {
-    const from = cell.current;
-    if (!from) return;
-    const cols = Math.max(1, Math.round((event.clientX - from.left) / from.width));
-    const rows = Math.max(1, Math.round((event.clientY - from.top) / from.height));
-    const next = sizes.find((each) => each === `${cols}x${rows}`);
-    if (next && next !== size) onResize(next);
-  };
-  return (
-    <Box
-      className={pick(classes, 'corner')}
-      role="img"
-      aria-label={`Drag to resize ${title}`}
-      draggable
-      onDragStart={(event) => {
-        // The corner resizes; it must not start dragging the whole tile.
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onPointerDown={start}
-      onPointerMove={move}
-      onPointerUp={() => {
-        cell.current = undefined;
-      }}
-      onPointerCancel={() => {
-        cell.current = undefined;
-      }}
-    >
-      <IconArrowsDiagonal aria-hidden />
-    </Box>
-  );
-}
-
-/**
-The container of every widget: a Tile that takes its shape from the board
-and, while the board is being arranged, shows the controls to move, resize
-and remove it. A widget says what it is and whose; this decides how that
-looks. Outside a board it is a plain tile.
+The container a widget draws itself in. A widget says what the tile is,
+whose it is and how much it matters; this decides how that looks, and adds
+the settings button. The board gives the tile its shape and, while it is
+being arranged, its move and resize controls. Outside a board it is a plain tile.
 */
 export function WidgetTile({
   label,
@@ -146,91 +76,40 @@ export function WidgetTile({
   settings,
   children,
 }: WidgetTileProperties) {
-  const frame = useFrame();
-  const arranging = frame?.isArranging ? frame : undefined;
-  const settingsButton = settings ? (
-    <Popover position="bottom-end" withArrow>
-      <Popover.Target>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          c="var(--mantine-color-text)"
-          className={pick(classes, 'above')}
-          my="calc(var(--mantine-spacing-sm) * -1)"
-          aria-label={`Settings for ${title}`}
-        >
-          <IconAdjustmentsHorizontal aria-hidden />
-        </ActionIcon>
-      </Popover.Target>
-      <Popover.Dropdown>{settings}</Popover.Dropdown>
-    </Popover>
-  ) : null;
-  const moving = arranging ? (
-    <Group
-      gap={0}
-      wrap="nowrap"
-      my="calc(var(--mantine-spacing-sm) * -1)"
-      className={pick(classes, 'above')}
-    >
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        c="var(--mantine-color-text)"
-        aria-label={`Move ${title} earlier`}
-        disabled={!arranging.onBack}
-        onClick={arranging.onBack}
-      >
-        <IconArrowLeft aria-hidden />
-      </ActionIcon>
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        c="var(--mantine-color-text)"
-        aria-label={`Move ${title} later`}
-        disabled={!arranging.onForward}
-        onClick={arranging.onForward}
-      >
-        <IconArrowRight aria-hidden />
-      </ActionIcon>
-      {arranging.onRemove ? (
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          c="var(--mantine-color-text)"
-          aria-label={`Take ${title} off this page`}
-          onClick={arranging.onRemove}
-        >
-          <IconX aria-hidden />
-        </ActionIcon>
-      ) : null}
-    </Group>
-  ) : null;
+  const isArranging = useFrame()?.isArranging === true;
   return (
     <Tile
       label={label}
+      name={title}
       {...tone(owner, emphasis)}
-      {...(hint && !arranging ? { hint } : {})}
-      {...(frame ? { size: frame.placement.size } : {})}
-      {...(arranging ? { drag: arranging.drag } : {})}
+      {...(hint ? { hint } : {})}
       {...(count === undefined ? {} : { count })}
       {...(countLabel === undefined ? {} : { countLabel })}
-      {...(onOpen && !arranging ? { onOpen } : {})}
+      {...(onOpen ? { onOpen } : {})}
       actions={
         <>
-          {moving ?? actions}
-          {settingsButton}
+          {isArranging ? null : actions}
+          {settings ? (
+            <Popover position="bottom-end" withArrow>
+              <Popover.Target>
+                <ActionIcon
+                  variant="subtle"
+                  color="gray"
+                  c="var(--mantine-color-text)"
+                  className={pick(classes, 'above')}
+                  my="calc(var(--mantine-spacing-sm) * -1)"
+                  aria-label={`Settings for ${title}`}
+                >
+                  <IconAdjustmentsHorizontal aria-hidden />
+                </ActionIcon>
+              </Popover.Target>
+              <Popover.Dropdown>{settings}</Popover.Dropdown>
+            </Popover>
+          ) : null}
         </>
       }
     >
       {children}
-      {arranging && arranging.sizes.length > 1 ? (
-        <ResizeCorner
-          title={title}
-          size={arranging.placement.size}
-          sizes={arranging.sizes}
-          onResize={arranging.onResize}
-        />
-      ) : null}
     </Tile>
   );
 }

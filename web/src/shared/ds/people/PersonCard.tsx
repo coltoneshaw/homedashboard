@@ -66,7 +66,7 @@ export function PersonCard({
     </Group>
   );
   return (
-    <Tile color={color}>
+    <Tile color={color} name={name}>
       {onOpen ? (
         <UnstyledButton aria-label={`Open ${name}'s list`} onClick={onOpen}>
           {who}

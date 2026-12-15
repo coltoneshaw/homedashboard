@@ -26,6 +26,11 @@ export interface Module {
   routes?: readonly ModuleRoute[];
   widgets?: readonly Widget[];
   sheets?: readonly Sheet[];
+  /**
+  How many things each person still has to do because of this module, by
+  person id. The shell adds every module's together for the faces in the dock.
+  */
+  useAttention?: () => Readonly<Record<number, number>>;
 }
 
 /**

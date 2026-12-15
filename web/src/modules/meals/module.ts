@@ -2,6 +2,7 @@ import { IconToolsKitchen2 } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { MealsPage } from './MealsPage';
 import { StockPage } from './StockPage';
+import { dinnerSheet, tonightWidget, weekWidget } from './widgets';
 
 /**
 The week's dinners, groceries and what is in the house.
@@ -14,4 +15,6 @@ export const mealsModule = defineModule({
     { path: '/meals', Component: MealsPage },
     { path: '/stock', Component: StockPage },
   ],
+  widgets: [tonightWidget, weekWidget],
+  sheets: [dinnerSheet],
 });

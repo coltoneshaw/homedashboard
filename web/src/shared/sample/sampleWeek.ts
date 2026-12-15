@@ -1,7 +1,8 @@
 import { samplePeople } from '@/shared/ds';
 
 /**
-Sample content for the design system page only. Real content comes from the API.
+Sample content more than one module draws while the screens are drafts:
+the family's week, its weather and a few marks. Real content comes from the API.
 */
 
 const [colton, haley, philip, winston] = samplePeople;

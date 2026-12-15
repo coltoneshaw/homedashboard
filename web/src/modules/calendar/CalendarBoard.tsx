@@ -5,7 +5,7 @@ import {
   sampleNow,
   sampleSpans,
   sampleTimeline,
-} from '@/modules/design/designFixtures';
+} from '@/shared/sample/sampleWeek';
 import { DaySchedule, MonthGrid, Tile, WeekAhead } from '@/shared/ds';
 
 /**

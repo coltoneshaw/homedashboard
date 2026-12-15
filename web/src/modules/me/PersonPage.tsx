@@ -5,29 +5,13 @@ import { FacePicker, PageBar, PersonAvatar, samplePeople, SchemeToggle, Tile } f
 import { Screen } from '@/shared/board';
 import { sampleChores, sampleChoresDone } from '@/modules/chores/choresFixtures';
 import { useGoals } from '@/modules/goals/goalsStore';
-import { sampleCards, sampleDone } from '@/modules/today/todayFixtures';
 import { sampleDate, sampleNowMinutes, samplePersonDays } from './meFixtures';
 import { MyDay, WhatsNext } from './MyDay';
 import { MyGoals } from './MyGoals';
 import { MyJobs, MyStars } from './MyJobs';
 import { MANY_GOALS, pick } from './personStyles';
 import { QuickTodos } from './QuickTodos';
-
-interface Todo {
-  id: string;
-  title: string;
-  isDone: boolean;
-}
-
-/**
-Each grown-up's quick list starts with what Today has for them.
-*/
-const startingTodos: Readonly<Record<number, readonly Todo[]>> = Object.fromEntries(
-  sampleCards.map((card) => [
-    card.id,
-    card.todos.map((todo) => ({ ...todo, isDone: sampleDone[todo.id] ?? false })),
-  ]),
-);
+import { useTodos } from './todosStore';
 
 /**
 One person's own dashboard, reached by tapping their face in the dock:
@@ -40,7 +24,7 @@ export function PersonPage() {
   const navigate = useNavigate();
   const { personId } = useParams();
   const [done, setDone] = useState<Readonly<Record<string, boolean>>>(sampleChoresDone);
-  const [todos, setTodos] = useState(startingTodos);
+  const { todos, toggle: toggleTodo, add: addTodo } = useTodos();
   const { goals } = useGoals();
 
   const dock = sampleChores.map((each) => ({
@@ -87,10 +71,6 @@ export function PersonPage() {
   const goalCount = goals.filter(
     (goal) => goal.ownerIds.includes(person.id) && goal.isParentsOnly !== true,
   ).length;
-
-  const setMine = (next: readonly Todo[]) => {
-    setTodos((previous) => ({ ...previous, [person.id]: next }));
-  };
 
   return (
     <Screen
@@ -158,14 +138,9 @@ export function PersonPage() {
               <Box className={pick('share')}>
                 <QuickTodos
                   todos={mine}
-                  onToggle={(id, isDone) => {
-                    setMine(mine.map((todo) => (todo.id === id ? { ...todo, isDone } : todo)));
-                  }}
+                  onToggle={toggleTodo}
                   onAdd={(title) => {
-                    setMine([
-                      ...mine,
-                      { id: `quick-${person.id}-${mine.length}`, title, isDone: false },
-                    ]);
+                    addTodo(person.id, title);
                   }}
                 />
               </Box>

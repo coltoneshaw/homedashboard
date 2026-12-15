@@ -1,8 +1,8 @@
-import burgers from '@/modules/design/pictures/burgers.svg';
-import fajitas from '@/modules/design/pictures/fajitas.svg';
-import pastaBake from '@/modules/design/pictures/pastaBake.svg';
-import pizza from '@/modules/design/pictures/pizza.svg';
-import pulledPork from '@/modules/design/pictures/pulledPork.svg';
+import burgers from '@/shared/sample/pictures/burgers.svg';
+import fajitas from '@/shared/sample/pictures/fajitas.svg';
+import pastaBake from '@/shared/sample/pictures/pastaBake.svg';
+import pizza from '@/shared/sample/pictures/pizza.svg';
+import pulledPork from '@/shared/sample/pictures/pulledPork.svg';
 import { samplePeople } from '@/shared/ds';
 
 const [colton, haley] = samplePeople;

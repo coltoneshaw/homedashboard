@@ -1,6 +1,7 @@
 import { Group, Modal, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
+import { TileFrameContext } from './tileFrame';
 import classes from './Sheet.module.css';
 
 interface SheetProperties {
@@ -49,7 +50,8 @@ export function Sheet({ isOpen, onClose, title, lead, aside, children }: SheetPr
         </Group>
       }
     >
-      {children}
+      {/* A sheet opened from a tile is not in that tile's place on the board. */}
+      <TileFrameContext value={undefined}>{children}</TileFrameContext>
     </Modal>
   );
 }

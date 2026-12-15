@@ -1,13 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { resetBoards } from '@/shared/board';
 import { renderUi } from '@/test/renderUi';
-import { resetStock } from '@/modules/meals/stockStore';
 import { TodayPage } from './TodayPage';
 
 describe('TodayPage', () => {
   beforeEach(() => {
-    resetStock();
+    resetBoards();
   });
 
   it('shows the day, dinner, each person and the days ahead', () => {

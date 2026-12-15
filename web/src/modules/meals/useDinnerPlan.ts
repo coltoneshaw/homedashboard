@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createSampleStore } from '@/lib/sampleStore';
 import { type places, useStock } from './stockStore';
 
 interface Picked {
@@ -13,16 +14,18 @@ interface Picked {
   place?: (typeof places)[number];
 }
 
+const store = createSampleStore<Readonly<Record<string, Picked>>>({});
+
 /**
 Planning dinners on a screen: which day is being planned, what has been
-picked for each day, and the stock those picks come out of. Taking a stock
+picked for each day (shared by every screen), and the stock those picks come out of. Taking a stock
 meal off the plan, or swapping it for another, puts it back in stock.
 */
 export function useDinnerPlan() {
   const { stock: everything, add, take } = useStock();
   const stock = everything.filter((item) => item.isMeal);
   const [planning, setPlanning] = useState<string>();
-  const [planned, setPlanned] = useState<Readonly<Record<string, Picked>>>({});
+  const planned = store.useValue();
 
   const release = () => {
     const current = planning === undefined ? undefined : planned[planning];
@@ -44,7 +47,7 @@ export function useDinnerPlan() {
       release();
       const from = stock.find((item) => item.id === choice.stockId);
       if (from) take(from.id);
-      setPlanned((previous) => ({
+      store.change((previous) => ({
         ...previous,
         [planning]: {
           title: choice.title,
@@ -57,7 +60,7 @@ export function useDinnerPlan() {
     clear: () => {
       if (planning === undefined) return;
       release();
-      setPlanned((previous) =>
+      store.change((previous) =>
         Object.fromEntries(Object.entries(previous).filter(([date]) => date !== planning)),
       );
       setPlanning(undefined);

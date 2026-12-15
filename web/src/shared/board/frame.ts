@@ -1,6 +1,5 @@
 import { createContext, use } from 'react';
-import type { ComponentProps } from 'react';
-import type { Tile, TileSize } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
 import type { Placement } from './widget';
 
 /**
@@ -27,7 +26,6 @@ export interface Frame {
   Takes it off the board. Left out on a board whose tiles follow its data.
   */
   onRemove?: () => void;
-  drag: NonNullable<ComponentProps<typeof Tile>['drag']>;
 }
 
 export const FrameContext = createContext<Frame | undefined>(undefined);

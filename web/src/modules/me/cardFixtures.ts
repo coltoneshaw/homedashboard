@@ -1,7 +1,8 @@
 import { samplePeople } from '@/shared/ds';
 
 /**
-Sample content for the draft Today screen. It is replaced by the Today endpoint.
+Each person's card on a board: what they have to do today and one goal.
+Sample content, replaced by the Today endpoint.
 */
 
 const [colton, haley, philip, winston] = samplePeople;
@@ -43,12 +44,6 @@ export const sampleCards = [
     ],
     goal: { text: 'Ride a bike without help · step 2 of 4', total: 4, filled: 1 },
   },
-] as const;
-
-export const sampleGrabs = [
-  { id: 'g-bins', title: 'Take out the bins', stars: 2, due: 'Due yesterday', isOverdue: true },
-  { id: 'g-dish', title: 'Empty the dishwasher', stars: 1, due: 'Due today' },
-  { id: 'g-mail', title: 'Bring in the mail', stars: 1, due: 'By Thursday' },
 ] as const;
 
 export const sampleDone: Readonly<Record<string, boolean>> = { 'p-bed': true, 'w-bed': true };

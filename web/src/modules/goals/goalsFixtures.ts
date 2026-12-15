@@ -1,4 +1,4 @@
-import { sampleLadder, sampleWeekMarks, sampleYearMarks } from '@/modules/design/designFixtures';
+import { sampleLadder, sampleWeekMarks, sampleYearMarks } from '@/shared/sample/sampleWeek';
 import type { GoalDisplay, GoalProgress, GoalStatusName, TileSize } from '@/shared/ds';
 
 /**

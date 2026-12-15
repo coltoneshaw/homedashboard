@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { resetSampleStores } from '@/lib/sampleStore';
 
 // jsdom lacks the browser APIs Mantine reads on mount. Stubbed per test (and
 // unstubbed after) so a test that replaces one cannot leak it into the next.
@@ -34,5 +35,6 @@ beforeEach(() => {
 // element an earlier case left behind and the failure names the wrong test.
 afterEach(() => {
   cleanup();
+  resetSampleStores();
   vi.unstubAllGlobals();
 });

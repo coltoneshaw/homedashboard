@@ -62,8 +62,8 @@ import {
   sampleAheadDays,
   sampleNow,
   sampleSpans,
-} from './designFixtures';
-import fajitas from './pictures/fajitas.svg';
+} from '@/shared/sample/sampleWeek';
+import fajitas from '@/shared/sample/pictures/fajitas.svg';
 import { Specimen } from './Specimen';
 
 const toBuySample = 2;

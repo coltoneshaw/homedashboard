@@ -13,6 +13,8 @@ export { everyday, presets } from './theme/presets';
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
 export { Tile } from './layout/Tile';
+export { TileFrameContext } from './layout/tileFrame';
+export type { TileFrame } from './layout/tileFrame';
 export { tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
 export { TileGrid } from './layout/TileGrid';

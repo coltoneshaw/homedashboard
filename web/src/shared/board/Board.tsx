@@ -1,6 +1,9 @@
 import { Box, Button, Group, Text } from '@mantine/core';
 import { useState } from 'react';
-import { pick, Tile, TileGrid } from '@/shared/ds';
+import type { ComponentProps } from 'react';
+import { pick, Tile, TileFrameContext, TileGrid } from '@/shared/ds';
+import type { TileFrame } from '@/shared/ds';
+import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import classes from './Board.module.css';
 import { FrameContext } from './frame';
@@ -31,15 +34,37 @@ interface BoardProperties {
   scrolls. unit: every row is one unit tall and the board scrolls.
   */
   rows?: 'fit' | 'unit';
+  /**
+  How many cells across, by screen width, for a board laid out for a
+  particular grid. The wall is always six.
+  */
+  columns?: ComponentProps<typeof TileGrid>['columns'];
 }
 
+type Drag = NonNullable<TileFrame['arranging']>['drag'];
+
 /**
-One tile's slot. A tile whose choice has gone (the goal was removed) is left off.
+One tile's place on the board. A tile whose choice has gone (the goal was
+removed) is left off. The first Tile the widget draws takes the place's
+shape and, while arranging, its controls.
 */
-function Slot({ widget, frame }: { widget: Widget; frame: Frame }) {
+function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Drag }) {
   const choices = widget.useChoices();
-  return choices.every((choice) => choice.id !== frame.placement.id) ? null : (
-    <FrameContext value={frame}>{widget.render(frame.placement)}</FrameContext>
+  if (choices.every((choice) => choice.id !== frame.placement.id)) return null;
+  const place: TileFrame = {
+    size: frame.placement.size,
+    ...(frame.isArranging && {
+      arranging: {
+        drag,
+        controls: (name) => <MoveControls frame={frame} name={name} />,
+        corner: (name) => <ResizeCorner frame={frame} name={name} />,
+      },
+    }),
+  };
+  return (
+    <FrameContext value={frame}>
+      <TileFrameContext value={place}>{widget.render(frame.placement)}</TileFrameContext>
+    </FrameContext>
   );
 }
 
@@ -83,11 +108,29 @@ export function Board({
   personId,
   palette,
   rows = 'unit',
+  columns = { base: 1, sm: 2, md: 3, xl: 4 },
 }: BoardProperties) {
   const registry = useRegistry();
   const [draggedId, setDraggedId] = useState<string>();
   const { items } = layout;
   const offered = registry.widgets.filter((widget) => !palette || palette.includes(widget.id));
+
+  const dragOf = (placement: Placement): Drag => ({
+    draggable: true,
+    onDragStart: () => {
+      setDraggedId(placement.id);
+    },
+    onDragOver: (event) => {
+      event.preventDefault();
+    },
+    onDrop: () => {
+      if (draggedId) layout.moveBefore(draggedId, placement.id);
+      setDraggedId(undefined);
+    },
+    onDragEnd: () => {
+      setDraggedId(undefined);
+    },
+  });
 
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
@@ -115,22 +158,6 @@ export function Board({
           layout.remove(placement.id);
         },
       }),
-      drag: {
-        draggable: true,
-        onDragStart: () => {
-          setDraggedId(placement.id);
-        },
-        onDragOver: (event) => {
-          event.preventDefault();
-        },
-        onDrop: () => {
-          if (draggedId) layout.moveBefore(draggedId, placement.id);
-          setDraggedId(undefined);
-        },
-        onDragEnd: () => {
-          setDraggedId(undefined);
-        },
-      },
     };
   };
 
@@ -142,16 +169,17 @@ export function Board({
           button changes how it is drawn.
         </Text>
       ) : null}
-      <TileGrid
-        columns={{ base: 1, sm: 2, md: 3, xl: 4 }}
-        wallColumns={6}
-        rows={rows === 'fit' ? 'fit' : 'fixed'}
-      >
+      <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
         {items.map((placement, index) => {
           const widget = registry.widget(placement.widget);
           // A tile from a module that is switched off is skipped, and kept in the layout.
           return widget ? (
-            <Slot key={placement.id} widget={widget} frame={frameOf(placement, index, widget)} />
+            <Slot
+              key={placement.id}
+              widget={widget}
+              frame={frameOf(placement, index, widget)}
+              drag={dragOf(placement)}
+            />
           ) : null;
         })}
         {isArranging && !layout.isFollowing ? (

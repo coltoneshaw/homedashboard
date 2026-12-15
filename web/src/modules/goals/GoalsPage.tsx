@@ -1,8 +1,7 @@
 import { Badge, Button } from '@mantine/core';
-import { IconLayoutDashboard } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { Board, Screen } from '@/shared/board';
+import { ArrangeButton, Board, Screen } from '@/shared/board';
 import { GoalForm, Notice, PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
 import { goalLinks } from './goalLinks';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
@@ -64,16 +63,7 @@ export function GoalsPage() {
               <Badge variant="default" size="lg" visibleFrom="md">
                 Draft until the retreat
               </Badge>
-              <Button
-                variant={isArranging ? 'filled' : 'default'}
-                aria-pressed={isArranging}
-                leftSection={<IconLayoutDashboard aria-hidden />}
-                onClick={() => {
-                  setIsArranging((previous) => !previous);
-                }}
-              >
-                {isArranging ? 'Done arranging' : 'Arrange'}
-              </Button>
+              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} />
               <Button
                 variant="default"
                 onClick={() => {

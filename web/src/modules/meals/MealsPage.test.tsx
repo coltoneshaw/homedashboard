@@ -2,8 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
-import { resetStock } from './stockStore';
 import { MealsPage } from './MealsPage';
+import { resetStock } from './stockStore';
 
 describe('MealsPage', () => {
   beforeEach(() => {
