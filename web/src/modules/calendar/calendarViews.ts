@@ -133,6 +133,16 @@ export function monthOf(
 }
 
 /**
+The stored entry behind something a view drew, by the id the view gave it:
+the event's own, or the event's with the day after it. Nothing for a date
+another feature contributes, which has no entry to open.
+*/
+export function entryOf(events: readonly CalendarEvent[], id: string): number | undefined {
+  const event = events.find((each) => id === each.id || id.startsWith(`${each.id}-`));
+  return event?.entryId === undefined || event.entryId === 0 ? undefined : event.entryId;
+}
+
+/**
 The first and last day of the month a day is in.
 */
 export function monthAround(day: Day): { from: Day; to: Day } {

@@ -1,4 +1,4 @@
-import { Box, Divider, Group, Stack } from '@mantine/core';
+import { Box, Divider, Group, Stack, UnstyledButton } from '@mantine/core';
 import {
   IconCloud,
   IconCloudRain,
@@ -70,6 +70,10 @@ interface WeekAheadProperties {
   Opens the calendar full screen.
   */
   onOpen?: () => void;
+  /**
+  Called with a line's or a bar's id when it is pressed.
+  */
+  onPick?: (id: string) => void;
 }
 
 const skies = {
@@ -85,7 +89,14 @@ The weather and the week together: what it is like now, then seven days
 with each day's forecast and what is on. Anything that lasts whole days,
 like someone being away, is a bar across those days.
 */
-export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekAheadProperties) {
+export function WeekAhead({
+  now,
+  days,
+  spans = [],
+  maxLines = 2,
+  onOpen,
+  onPick,
+}: WeekAheadProperties) {
   const NowIcon = now ? skies[now.sky] : undefined;
   const columns = { '--week-days': String(days.length) };
   const bars = spans
@@ -147,24 +158,44 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
             </Box>
             {bars.length > 0 ? (
               <Box className={pick(classes, 'row')}>
-                {bars.map((bar) => (
-                  <Panel
-                    key={bar.id}
-                    kind="fill"
-                    personColor={bar.color}
-                    radius="xl"
-                    px="sm"
-                    className={pick(classes, 'bar')}
-                    __vars={{
+                {bars.map((bar) => {
+                  const place = {
+                    className: pick(classes, 'bar'),
+                    __vars: {
                       '--bar-start': String(bar.start),
                       '--bar-length': String(bar.length),
-                    }}
-                  >
+                    },
+                  };
+                  const words = (
                     <Text size="sm" kind="strong" truncate>
                       {bar.title}
                     </Text>
-                  </Panel>
-                ))}
+                  );
+                  return onPick ? (
+                    <UnstyledButton
+                      key={bar.id}
+                      {...place}
+                      onClick={() => {
+                        onPick(bar.id);
+                      }}
+                    >
+                      <Panel kind="fill" personColor={bar.color} radius="xl" px="sm">
+                        {words}
+                      </Panel>
+                    </UnstyledButton>
+                  ) : (
+                    <Panel
+                      key={bar.id}
+                      kind="fill"
+                      personColor={bar.color}
+                      radius="xl"
+                      px="sm"
+                      {...place}
+                    >
+                      {words}
+                    </Panel>
+                  );
+                })}
               </Box>
             ) : null}
             <Box className={pick(classes, 'row')}>
@@ -173,7 +204,17 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
                   {day.lines
                     .slice(0, day.lines.length > maxLines ? maxLines - 1 : maxLines)
                     .map((line) => (
-                      <Group key={line.id} gap="xs" wrap="nowrap">
+                      <Group
+                        key={line.id}
+                        gap="xs"
+                        wrap="nowrap"
+                        {...(onPick && {
+                          component: UnstyledButton,
+                          onClick: () => {
+                            onPick(line.id);
+                          },
+                        })}
+                      >
                         <PersonDots colors={line.colors} />
                         <Text size="sm" truncate>
                           {line.text}

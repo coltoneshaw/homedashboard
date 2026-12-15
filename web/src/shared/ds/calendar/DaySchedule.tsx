@@ -43,6 +43,10 @@ interface DayScheduleProperties {
   Minutes after midnight for the "now" line; leave out to hide it.
   */
   now?: number;
+  /**
+  Called with an event's id when it is pressed.
+  */
+  onPick?: (id: string) => void;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -66,7 +70,14 @@ Everyone's day, a column each, with the clock running down the side. Each
 column is Mantine's DayView, so a chip is exactly as tall as the event is
 long and overlapping events sit side by side.
 */
-export function DaySchedule({ date, people, fromHour, toHour, now }: DayScheduleProperties) {
+export function DaySchedule({
+  date,
+  people,
+  fromHour,
+  toHour,
+  now,
+  onPick,
+}: DayScheduleProperties) {
   return (
     <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')}>
       {people.map((person, index) => {
@@ -97,6 +108,13 @@ export function DaySchedule({ date, people, fromHour, toHour, now }: DaySchedule
               endTime={clock(toHour * 60)}
               slotLabelFormat="h"
               withCurrentTimeIndicator={now !== undefined}
+              {...(onPick && {
+                // A still picture unless something can be pressed.
+                mode: 'default' as const,
+                onEventClick: (event) => {
+                  onPick(String(event.id));
+                },
+              })}
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
               renderEventBody={(event) => {
                 const source = person.events.find((candidate) => candidate.id === event.id);

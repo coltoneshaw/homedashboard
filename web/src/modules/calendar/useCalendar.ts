@@ -25,6 +25,18 @@ export function useCalendarEvents(from: Day, to: Day) {
 }
 
 /**
+One event with all its calendar says about it. Asks nothing until there is
+an event to ask about.
+*/
+export function useCalendarEvent(id: number | undefined) {
+  return useQuery({
+    queryKey: keys.detail(id ?? 0),
+    queryFn: () => api('GET /calendar/events/{id}', { path: { id: id ?? 0 } }),
+    enabled: id !== undefined,
+  });
+}
+
+/**
 The calendars the wall can be fed from, for a parent to arrange.
 */
 export function useCalendarFeeds() {

@@ -20,6 +20,7 @@ import type {
   GoalViz,
   Health,
   CalendarEvent,
+  CalendarEventDetail,
   CalendarFeed,
   Integration,
   IntegrationAccount,
@@ -241,6 +242,19 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     timeLabel: '5:00 to 6:00',
     isEditable: false,
     isRepeating: false,
+    ...overrides,
+  };
+}
+
+export function calendarEventDetail(
+  overrides: Partial<CalendarEventDetail> = {},
+): CalendarEventDetail {
+  return {
+    event: calendarEvent({ entryId: 1 }),
+    location: 'Field 3',
+    notes: 'Bring water',
+    link: 'https://calendar.example.test/event',
+    guests: [{ name: 'Haley', response: 'yes' }],
     ...overrides,
   };
 }
