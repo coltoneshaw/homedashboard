@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -93,6 +94,8 @@ type ynabScheduled struct {
 	PayeeName    *string `json:"payee_name"`
 	CategoryName *string `json:"category_name"`
 	Deleted      bool    `json:"deleted"`
+	// Lines are its split, when it has one.
+	Lines []ynabLine `json:"subtransactions"`
 }
 
 // ledgerAnswer is any of YNAB's lists with how far it got.
@@ -177,13 +180,38 @@ func (l *ledger) gone(what string, names []string) {
 	}
 }
 
-// written is the change a write was: an addition or a change.
-func written(isNew bool, what, name, in string) home.Change {
-	if isNew {
-		return home.Added(what, name, in)
+// differing joins the names of the aspects that differ: "renamed, closed".
+func differing(aspects ...aspect) string {
+	var how []string
+	for _, each := range aspects {
+		if each.differs {
+			how = append(how, each.name)
+		}
 	}
-	return home.Altered(what, name, in)
+	return strings.Join(how, ", ")
 }
+
+// aspect is one thing about a row that may differ from what is kept.
+type aspect struct {
+	differs bool
+	name    string
+}
+
+// changed notes a row that was written: an addition, or a change with what
+// about it changed.
+func (l *ledger) changed(isNew bool, what, name, in, how string) {
+	if isNew {
+		l.note(home.Added(what, name, in))
+		return
+	}
+	change := home.Altered(what, name, in)
+	change.How = how
+	l.note(change)
+}
+
+// Each read below is compared with what is kept before anything is
+// written: a row that is already kept just so is left alone. So the log
+// says what really changed, however much was read to find it out.
 
 func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
 	whole := l.isWholeDue(readAccounts)
@@ -192,6 +220,14 @@ func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
 		return nil, err
 	}
 	err = l.keep(ctx, readAccounts, got.Data.Knowledge, whole, func(tx store.Tx) error {
+		kept, err := listAccounts(ctx, tx)
+		if err != nil {
+			return err
+		}
+		was := make(map[string]account, len(kept))
+		for _, a := range kept {
+			was[a.Ref] = a
+		}
 		var deleted []string
 		refs := []string{}
 		for _, a := range got.Data.Accounts {
@@ -205,17 +241,18 @@ func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
 				Ref: a.ID, Name: outside.Clip(a.Name, 200), Kind: outside.Clip(a.Type, 40), OnBudget: a.OnBudget,
 				Closed: a.Closed, BalanceMilli: a.Balance, ClearedMilli: a.Cleared, UnclearedMilli: a.Uncleared,
 			}
-			isNew, err := saveAccount(ctx, tx, &row, l.s.deps.Clock.Now())
-			if err != nil {
+			old, had := was[a.ID]
+			if had && old == row {
+				continue
+			}
+			if err := saveAccount(ctx, tx, &row, l.s.deps.Clock.Now()); err != nil {
 				return err
 			}
-			// A balance moves with every transaction; only a new account
-			// is worth a line.
-			if isNew {
-				l.note(home.Added("account", row.Name, ""))
-			} else {
-				l.report.Changed++
-			}
+			l.changed(!had, "account", row.Name, "", differing(
+				aspect{old.Name != row.Name, "renamed"}, aspect{old.Kind != row.Kind, "kind"},
+				aspect{old.Closed != row.Closed, "closed or reopened"}, aspect{old.OnBudget != row.OnBudget, "on or off budget"},
+				aspect{old.BalanceMilli != row.BalanceMilli || old.ClearedMilli != row.ClearedMilli ||
+					old.UnclearedMilli != row.UnclearedMilli, "balance"}))
 		}
 		names, err := deleteAccounts(ctx, tx, deleted)
 		if err == nil && whole {
@@ -245,6 +282,14 @@ func (l *ledger) payees(ctx context.Context) error {
 		return err
 	}
 	return l.keep(ctx, readPayees, got.Data.Knowledge, whole, func(tx store.Tx) error {
+		kept, err := listPayees(ctx, tx)
+		if err != nil {
+			return err
+		}
+		was := make(map[string]payee, len(kept))
+		for _, p := range kept {
+			was[p.Ref] = p
+		}
 		var deleted []string
 		refs := []string{}
 		for _, p := range got.Data.Payees {
@@ -255,11 +300,15 @@ func (l *ledger) payees(ctx context.Context) error {
 			}
 			refs = append(refs, p.ID)
 			row := payee{Ref: p.ID, Name: outside.Clip(p.Name, 300), TransferAccountRef: deref(p.TransferAccountID)}
-			isNew, err := savePayee(ctx, tx, &row, l.s.deps.Clock.Now())
-			if err != nil {
+			old, had := was[p.ID]
+			if had && old == row {
+				continue
+			}
+			if err := savePayee(ctx, tx, &row, l.s.deps.Clock.Now()); err != nil {
 				return err
 			}
-			l.note(written(isNew, "payee", row.Name, ""))
+			l.changed(!had, "payee", row.Name, "", differing(
+				aspect{old.Name != row.Name, "renamed"}, aspect{old.TransferAccountRef != row.TransferAccountRef, "transfer"}))
 		}
 		names, err := deletePayees(ctx, tx, deleted)
 		if err == nil && whole {
@@ -270,9 +319,23 @@ func (l *ledger) payees(ctx context.Context) error {
 	})
 }
 
-// transactions reads what changed among the transactions from a day on. A
-// split is kept as its transaction and a row for each line; a changed
-// transaction's lines are written afresh.
+// differs says what about a transaction differs from another, in words.
+// Never how much.
+func (t *transaction) differs(o *transaction) string {
+	return differing(
+		aspect{t.On != o.On, "day"}, aspect{t.AmountMilli != o.AmountMilli, "amount"},
+		aspect{t.PayeeRef != o.PayeeRef || t.PayeeName != o.PayeeName, "payee"},
+		aspect{t.CategoryRef != o.CategoryRef || t.CategoryName != o.CategoryName, "category"},
+		aspect{t.Memo != o.Memo, "memo"}, aspect{t.Cleared != o.Cleared, "cleared"},
+		aspect{t.Approved != o.Approved, "approved"}, aspect{t.Flag != o.Flag, "flag"},
+		aspect{t.AccountRef != o.AccountRef, "account"},
+		aspect{t.TransferAccountRef != o.TransferAccountRef, "transfer"}, aspect{t.MatchedRef != o.MatchedRef, "matched"})
+}
+
+// transactions reads the transactions from a day on, whole or only what
+// changed. A split is kept as its transaction and a row for each line; when
+// either differs from what is kept, the transaction's lines are written
+// afresh.
 func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map[string]string) error {
 	whole := l.isWholeDue(readTransactions)
 	got, err := l.read(ctx, readTransactions, "/transactions", url.Values{"since_date": {from.String()}}, whole)
@@ -293,14 +356,13 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 		}
 	}
 	return l.keep(ctx, readTransactions, got.Data.Knowledge, whole, func(tx store.Tx) error {
-		var deleted, changed []string
-		refs := []string{}
+		var deleted, sent []string
 		for i := range got.Data.Transactions {
 			l.report.Fetched++
 			if t := &got.Data.Transactions[i]; t.Deleted {
 				deleted = append(deleted, t.ID)
 			} else {
-				changed = append(changed, t.ID)
+				sent = append(sent, t.ID)
 			}
 		}
 		names, err := deleteTransactions(ctx, tx, deleted)
@@ -308,9 +370,26 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 			return err
 		}
 		l.gone("transaction", names)
-		if err := deleteLines(ctx, tx, changed); err != nil {
+
+		// What is kept of the ones that were sent, each with its lines.
+		kept, err := listTransactionsWithLines(ctx, tx, sent)
+		if err != nil {
 			return err
 		}
+		was := make(map[string]transaction, len(kept))
+		wasLines := map[string]map[string]transaction{}
+		for i := range kept {
+			if k := &kept[i]; k.ParentRef == "" {
+				was[k.Ref] = *k
+			} else {
+				if wasLines[k.ParentRef] == nil {
+					wasLines[k.ParentRef] = map[string]transaction{}
+				}
+				wasLines[k.ParentRef][k.Ref] = *k
+			}
+		}
+
+		refs := []string{}
 		for i := range got.Data.Transactions {
 			t := &got.Data.Transactions[i]
 			on, err := dates.Parse(t.Date)
@@ -321,12 +400,8 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 			row := asTransaction(&t.ynabLine, "", t.AccountID, on)
 			row.Cleared, row.Approved, row.Flag = t.Cleared, t.Approved, outside.Clip(deref(t.FlagColor), 20)
 			row.MatchedRef = deref(t.MatchedID)
-			isNew, err := saveTransaction(ctx, tx, &row, l.s.deps.Clock.Now())
-			if err != nil {
-				return err
-			}
-			// Who was paid and from which account, never how much.
-			l.note(written(isNew, "transaction", row.PayeeName, accounts[t.AccountID]))
+			lines := make([]transaction, 0, len(t.Lines))
+			sameLines := true
 			for j := range t.Lines {
 				if t.Lines[j].Deleted {
 					continue
@@ -337,10 +412,32 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 				if line.PayeeName == "" {
 					line.PayeeRef, line.PayeeName = row.PayeeRef, row.PayeeName
 				}
-				if _, err := saveTransaction(ctx, tx, &line, l.s.deps.Clock.Now()); err != nil {
+				lines = append(lines, line)
+				sameLines = sameLines && wasLines[t.ID][line.Ref] == line
+			}
+			sameLines = sameLines && len(lines) == len(wasLines[t.ID])
+			old, had := was[t.ID]
+			if had && old == row && sameLines {
+				continue
+			}
+			if err := deleteLines(ctx, tx, []string{t.ID}); err != nil {
+				return err
+			}
+			if err := saveTransaction(ctx, tx, &row, l.s.deps.Clock.Now()); err != nil {
+				return err
+			}
+			for j := range lines {
+				if err := saveTransaction(ctx, tx, &lines[j], l.s.deps.Clock.Now()); err != nil {
 					return err
 				}
 			}
+			// Who was paid and from which account, and what about it
+			// changed. Never how much.
+			how := row.differs(&old)
+			if !sameLines {
+				how = strings.TrimPrefix(how+", split", ", ")
+			}
+			l.changed(!had, "transaction", row.PayeeName, accounts[t.AccountID], how)
 		}
 		if whole {
 			names, err := deleteTransactionsExcept(ctx, tx, refs)
@@ -385,7 +482,8 @@ func asTransaction(t *ynabLine, parent, accountRef string, on dates.Date) transa
 }
 
 // scheduled reads all that is scheduled and makes the table match: there
-// are few, and what is next moves each time one comes due.
+// are few, and what is next moves each time one comes due. One that is
+// split is kept as itself and a row for each line, like a transaction.
 func (l *ledger) scheduled(ctx context.Context) error {
 	var got ledgerAnswer
 	if err := l.conn.JSON(ctx, outside.Call{URL: l.plan + "/scheduled_transactions"}, &got); err != nil {
@@ -396,35 +494,71 @@ func (l *ledger) scheduled(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		was := make(map[string]*scheduled, len(before))
+		was := make(map[string]scheduled, len(before))
 		for i := range before {
-			was[before[i].Ref] = &before[i]
+			was[before[i].Ref] = before[i]
 		}
 		refs := []string{}
-		for _, s := range got.Data.Scheduled {
+		// write keeps one row when it is not kept just so, and says whether
+		// it wrote.
+		write := func(row *scheduled) (wrote, isNew bool, err error) {
+			refs = append(refs, row.Ref)
+			old, had := was[row.Ref]
+			if had && old == *row {
+				return false, false, nil
+			}
+			return true, !had, saveScheduled(ctx, tx, row, l.s.deps.Clock.Now())
+		}
+		for i := range got.Data.Scheduled {
+			s := &got.Data.Scheduled[i]
 			first, errFirst := dates.Parse(s.DateFirst)
 			next, errNext := dates.Parse(s.DateNext)
 			if s.Deleted || errFirst != nil || errNext != nil {
 				continue
 			}
 			l.report.Fetched++
-			refs = append(refs, s.ID)
 			row := scheduled{
 				Ref: s.ID, AccountRef: s.AccountID, FirstOn: first, NextOn: next, Frequency: outside.Clip(s.Frequency, 40),
 				AmountMilli: s.Amount, PayeeName: outside.Clip(deref(s.PayeeName), 300),
 				CategoryName: outside.Clip(deref(s.CategoryName), 200), Memo: outside.Clip(deref(s.Memo), 600),
 			}
-			old, had := was[s.ID]
-			if had && old.same(&row) {
-				continue
-			}
-			if err := saveScheduled(ctx, tx, &row, l.s.deps.Clock.Now()); err != nil {
+			wrote, isNew, err := write(&row)
+			if err != nil {
 				return err
 			}
-			l.note(written(!had, "scheduled", row.PayeeName, row.CategoryName))
+			old := was[s.ID]
+			how := differing(
+				aspect{old.NextOn != row.NextOn || old.FirstOn != row.FirstOn, "day"},
+				aspect{old.Frequency != row.Frequency, "how often"}, aspect{old.AmountMilli != row.AmountMilli, "amount"},
+				aspect{old.PayeeName != row.PayeeName, "payee"}, aspect{old.CategoryName != row.CategoryName, "category"},
+				aspect{old.Memo != row.Memo, "memo"}, aspect{old.AccountRef != row.AccountRef, "account"})
+			splitChanged := false
+			for j := range s.Lines {
+				if s.Lines[j].Deleted {
+					continue
+				}
+				line := row
+				line.Ref, line.ParentRef, line.AmountMilli = s.Lines[j].ID, s.ID, s.Lines[j].Amount
+				line.CategoryName = outside.Clip(deref(s.Lines[j].CategoryName), 200)
+				line.Memo = outside.Clip(deref(s.Lines[j].Memo), 600)
+				if name := deref(s.Lines[j].PayeeName); name != "" {
+					line.PayeeName = outside.Clip(name, 300)
+				}
+				lineWrote, _, err := write(&line)
+				if err != nil {
+					return err
+				}
+				splitChanged = splitChanged || lineWrote
+			}
+			if splitChanged && !isNew {
+				how = strings.TrimPrefix(how+", split", ", ")
+			}
+			if wrote || splitChanged {
+				l.changed(isNew, "scheduled", row.PayeeName, row.CategoryName, how)
+			}
 		}
 		for i := range before {
-			if _, still := was[before[i].Ref]; still && !slices.Contains(refs, before[i].Ref) {
+			if before[i].ParentRef == "" && !slices.Contains(refs, before[i].Ref) {
 				l.note(home.Removed("scheduled", before[i].PayeeName, before[i].CategoryName))
 			}
 		}

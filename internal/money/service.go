@@ -229,6 +229,9 @@ func (s *Service) held(ctx context.Context, id string) ([]home.Held, error) {
 		}
 		for i := range rows {
 			r := &rows[i]
+			if r.ParentRef != "" {
+				continue
+			}
 			out = append(out, home.Held{ID: r.Ref, Name: r.PayeeName, Detail: r.NextOn.String() + ", " + r.Frequency})
 		}
 	default:

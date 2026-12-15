@@ -201,9 +201,9 @@ type account struct {
 	BalanceMilli, ClearedMilli, UnclearedMilli int64
 }
 
-// saveAccount writes an account, and says whether it is new.
-func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time) (bool, error) {
-	return store.QueryOne(ctx, q, "save money account", store.Value[bool], `
+// saveAccount writes an account.
+func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time) error {
+	return store.Exec(ctx, q, "save money account", `
 		INSERT INTO money_accounts
 			(outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli,
 			 created_at, updated_at)
@@ -211,8 +211,7 @@ func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time)
 		ON CONFLICT (outside_ref) DO UPDATE
 		SET name = EXCLUDED.name, kind = EXCLUDED.kind, on_budget = EXCLUDED.on_budget, closed = EXCLUDED.closed,
 		    balance_milli = EXCLUDED.balance_milli, cleared_balance_milli = EXCLUDED.cleared_balance_milli,
-		    uncleared_balance_milli = EXCLUDED.uncleared_balance_milli, updated_at = EXCLUDED.updated_at
-		RETURNING created_at = updated_at`,
+		    uncleared_balance_milli = EXCLUDED.uncleared_balance_milli, updated_at = EXCLUDED.updated_at`,
 		a.Ref, a.Name, a.Kind, a.OnBudget, a.Closed, a.BalanceMilli, a.ClearedMilli, a.UnclearedMilli, at)
 }
 
@@ -245,14 +244,22 @@ type payee struct {
 	Ref, Name, TransferAccountRef string
 }
 
-// savePayee writes a payee, and says whether it is new.
-func savePayee(ctx context.Context, q store.Querier, p *payee, at time.Time) (bool, error) {
-	return store.QueryOne(ctx, q, "save money payee", store.Value[bool], `
+// listPayees returns every payee.
+func listPayees(ctx context.Context, q store.Querier) ([]payee, error) {
+	return store.QueryAll(ctx, q, "list money payees", func(row store.Row) (payee, error) {
+		var p payee
+		err := row.Scan(&p.Ref, &p.Name, &p.TransferAccountRef)
+		return p, err
+	}, `SELECT outside_ref, name, transfer_account_ref FROM money_payees ORDER BY id`)
+}
+
+// savePayee writes a payee.
+func savePayee(ctx context.Context, q store.Querier, p *payee, at time.Time) error {
+	return store.Exec(ctx, q, "save money payee", `
 		INSERT INTO money_payees (outside_ref, name, transfer_account_ref, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $4)
 		ON CONFLICT (outside_ref) DO UPDATE
-		SET name = EXCLUDED.name, transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at
-		RETURNING created_at = updated_at`,
+		SET name = EXCLUDED.name, transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at`,
 		p.Ref, p.Name, p.TransferAccountRef, at)
 }
 
@@ -285,10 +292,9 @@ type transaction struct {
 	MatchedRef string
 }
 
-// saveTransaction writes a transaction or a line, and says whether it is
-// new.
-func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at time.Time) (bool, error) {
-	return store.QueryOne(ctx, q, "save money transaction", store.Value[bool], `
+// saveTransaction writes a transaction or a line.
+func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at time.Time) error {
+	return store.Exec(ctx, q, "save money transaction", `
 		INSERT INTO money_transactions
 			(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
 			 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at, matched_ref)
@@ -299,8 +305,7 @@ func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at ti
 		    category_ref = EXCLUDED.category_ref, category_name = EXCLUDED.category_name, memo = EXCLUDED.memo,
 		    cleared = EXCLUDED.cleared, approved = EXCLUDED.approved, flag = EXCLUDED.flag,
 		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at,
-		    matched_ref = EXCLUDED.matched_ref
-		RETURNING created_at = updated_at`,
+		    matched_ref = EXCLUDED.matched_ref`,
 		t.Ref, t.ParentRef, t.AccountRef, t.On, t.AmountMilli, t.PayeeRef, t.PayeeName, t.CategoryRef, t.CategoryName,
 		t.Memo, t.Cleared, t.Approved, t.Flag, t.TransferAccountRef, at, t.MatchedRef)
 }
@@ -347,6 +352,14 @@ func listTransactions(ctx context.Context, q store.Querier, limit int) ([]transa
 		WHERE parent_ref = '' ORDER BY happened_on DESC, id DESC LIMIT $1`, limit)
 }
 
+// listTransactionsWithLines returns some transactions and their lines, as
+// they are kept.
+func listTransactionsWithLines(ctx context.Context, q store.Querier, refs []string) ([]transaction, error) {
+	return store.QueryAll(ctx, q, "list money transactions with lines", scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions
+		WHERE outside_ref = ANY($1::text[]) OR parent_ref = ANY($1::text[]) ORDER BY id`, refs)
+}
+
 // listLines returns the lines of one transaction.
 func listLines(ctx context.Context, q store.Querier, parent string) ([]transaction, error) {
 	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `
@@ -365,28 +378,30 @@ func scanTransaction(row store.Row) (transaction, error) {
 
 // scheduled is a transaction that is set to come.
 type scheduled struct {
-	Ref, AccountRef         string
-	FirstOn, NextOn         dates.Date
-	Frequency               string
-	AmountMilli             int64
-	PayeeName, CategoryName string
-	Memo                    string
+	// ParentRef is the scheduled transaction this is a line of, "" for one
+	// that is not a line.
+	Ref, ParentRef, AccountRef string
+	FirstOn, NextOn            dates.Date
+	Frequency                  string
+	AmountMilli                int64
+	PayeeName, CategoryName    string
+	Memo                       string
 }
-
-func (s *scheduled) same(o *scheduled) bool { return *s == *o }
 
 // saveScheduled writes a scheduled transaction.
 func saveScheduled(ctx context.Context, q store.Querier, s *scheduled, at time.Time) error {
 	return store.Exec(ctx, q, "save money scheduled", `
 		INSERT INTO money_scheduled
 			(outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
-			 created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+			 created_at, updated_at, parent_ref)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
 		ON CONFLICT (outside_ref) DO UPDATE
 		SET account_ref = EXCLUDED.account_ref, first_on = EXCLUDED.first_on, next_on = EXCLUDED.next_on,
 		    frequency = EXCLUDED.frequency, amount_milli = EXCLUDED.amount_milli, payee_name = EXCLUDED.payee_name,
-		    category_name = EXCLUDED.category_name, memo = EXCLUDED.memo, updated_at = EXCLUDED.updated_at`,
-		s.Ref, s.AccountRef, s.FirstOn, s.NextOn, s.Frequency, s.AmountMilli, s.PayeeName, s.CategoryName, s.Memo, at)
+		    category_name = EXCLUDED.category_name, memo = EXCLUDED.memo, updated_at = EXCLUDED.updated_at,
+		    parent_ref = EXCLUDED.parent_ref`,
+		s.Ref, s.AccountRef, s.FirstOn, s.NextOn, s.Frequency, s.AmountMilli, s.PayeeName, s.CategoryName, s.Memo, at,
+		s.ParentRef)
 }
 
 // listScheduled returns what is scheduled, the soonest first.
@@ -394,9 +409,10 @@ func listScheduled(ctx context.Context, q store.Querier) ([]scheduled, error) {
 	return store.QueryAll(ctx, q, "list money scheduled", func(row store.Row) (scheduled, error) {
 		var s scheduled
 		err := row.Scan(&s.Ref, &s.AccountRef, &s.FirstOn, &s.NextOn, &s.Frequency, &s.AmountMilli, &s.PayeeName,
-			&s.CategoryName, &s.Memo)
+			&s.CategoryName, &s.Memo, &s.ParentRef)
 		return s, err
-	}, `SELECT outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo
+	}, `SELECT outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
+		       parent_ref
 		FROM money_scheduled ORDER BY next_on, id`)
 }
 
@@ -418,5 +434,5 @@ func countKept(ctx context.Context, q store.Querier) (kept, error) {
 		err := row.Scan(&k.Accounts, &k.Payees, &k.Transactions, &k.Scheduled)
 		return k, err
 	}, `SELECT (SELECT count(id) FROM money_accounts), (SELECT count(id) FROM money_payees),
-		(SELECT count(id) FROM money_transactions WHERE parent_ref = ''), (SELECT count(id) FROM money_scheduled)`)
+		(SELECT count(id) FROM money_transactions WHERE parent_ref = ''), (SELECT count(id) FROM money_scheduled WHERE parent_ref = '')`)
 }

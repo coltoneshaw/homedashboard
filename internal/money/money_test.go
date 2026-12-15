@@ -151,7 +151,11 @@ func (f *fakeYNAB) ledger(w http.ResponseWriter, r *http.Request) {
 			 "subtransactions":[]}]}}`,
 		"scheduled_transactions": `{"data":{"server_knowledge":10,"scheduled_transactions":[
 			{"id":"sch-music","date_first":"2026-01-05","date_next":"2027-01-05","frequency":"monthly","amount":-15990,
-			 "memo":null,"account_id":"a-check","payee_name":"Music","category_name":"Subscriptions","deleted":false}]}}`,
+			 "memo":null,"account_id":"a-check","payee_name":"Music","category_name":"Split","deleted":false,"subtransactions":[
+			  {"id":"sch-music-a","scheduled_transaction_id":"sch-music","amount":-9990,"memo":null,"payee_name":null,
+			   "category_name":"Subscriptions","deleted":false},
+			  {"id":"sch-music-b","scheduled_transaction_id":"sch-music","amount":-6000,"memo":"family plan","payee_name":null,
+			   "category_name":"Kids","deleted":false}]}]}}`,
 	}[kind]))
 }
 
@@ -373,6 +377,26 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("after a hidden half of a matched pair: %+v\nlines: %+v\nreads: %v", paid, lines, reads)
 	}
 	fake.set(func(f *fakeYNAB) { f.later = nil })
+	// The log says what really changed and what about it, never how much:
+	// the read of changes named the cafe's new category, and the whole
+	// read that followed wrote only the rows that differed, not the year.
+	lately := apitest.Decode[wire.LogList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/logs?source=sync&module=money&level=debug,info,warn,error&limit=2", nil)).Entries
+	var hows []string
+	for _, entry := range lately {
+		for _, change := range entry.Changes {
+			hows = append(hows, change.Did+" "+change.What+" "+change.Name+": "+change.How)
+		}
+	}
+	slices.Sort(hows)
+	if !slices.Equal(hows, []string{
+		"changed transaction Cafe: category, cleared, approved, flag",
+		"changed transaction Cafe: category, cleared, approved, flag",
+		"changed transaction The market: category, cleared, split",
+		"changed transaction The market: category, cleared, split",
+	}) {
+		t.Fatalf("what the log says changed: %q", hows)
+	}
 	// With two budgets and none picked it reads neither, and says what to
 	// do; picked, it reads that one.
 	fake.set(func(f *fakeYNAB) {
