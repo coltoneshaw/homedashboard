@@ -25,6 +25,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - Every operation is built with `kit.Op` and fails through `kit.Fail` (`internal/kit`). Each has an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
 - Request and response bodies are types in `internal/wire`. After changing one, run `make types` and commit `web/src/lib/wire.ts` in the same change. Never edit `wire.ts` by hand.
 - Everything JSON lives under `/api/v1`.
+- `docs/building-a-module.md` is how to add a module, against `internal/example`, a service with one of everything that a test drives end to end. A service raises a notice with `kit.Raise` and reads its settings with `kit.Settings`; it never checks its own switch.
 - `docs/api.md` is the scheme: URL and payload shapes, errors, events, and the steps for a new endpoint. `api/openapi.json` is the document itself; after changing a route or a wire type, run `make openapi` and commit it in the same change.
 
 ## Database

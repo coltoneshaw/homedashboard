@@ -12,6 +12,8 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | A module's routes and handlers | in the module's own package (`internal/<feature>/`), as a `Routes(api huma.API)` method on its service |
 | The platform's routes | `internal/httpapi/routes_<area>.go`, listed in `areas()` in `routes.go` |
 | The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
+| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Settings` (the module's settings) |
+| A whole module's service to copy | `internal/example`, walked through in `docs/building-a-module.md` |
 | The list of modules | `internal/modules` |
 | Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
 | The OpenAPI document | `api/openapi.json` (`make openapi`) |
@@ -133,6 +135,7 @@ POST /api/v1/notices
 - `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
 - `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
 - `personId` makes it one person's. `count` is how many things it stands for.
+- A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
 ## 7. What a module's service can bring

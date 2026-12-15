@@ -37,24 +37,6 @@ func (s *Server) registerNotices(api huma.API) {
 		s.clearNotices)
 }
 
-func toWireNotice(n *store.Notice) wire.Notice {
-	module, _, _ := strings.Cut(n.Type, ".")
-	return wire.Notice{
-		ID:        n.ID,
-		Type:      n.Type,
-		Module:    module,
-		Subject:   n.Subject,
-		Kind:      n.Kind,
-		Level:     n.Level,
-		PersonID:  n.PersonID,
-		Title:     n.Title,
-		Detail:    n.Detail,
-		Count:     n.Count,
-		CreatedAt: n.CreatedAt,
-		ExpiresAt: n.ExpiresAt,
-	}
-}
-
 type noticeListOutput struct {
 	Body wire.NoticeList
 }
@@ -66,7 +48,7 @@ func (s *Server) listNotices(ctx context.Context, _ *struct{}) (*noticeListOutpu
 	}
 	out := wire.NoticeList{Notices: make([]wire.Notice, 0, len(list))}
 	for i := range list {
-		out.Notices = append(out.Notices, toWireNotice(&list[i]))
+		out.Notices = append(out.Notices, kit.WireNotice(&list[i]))
 	}
 	return &noticeListOutput{Body: out}, nil
 }
@@ -101,22 +83,14 @@ func (s *Server) raiseNotice(ctx context.Context, in *raiseNoticeInput) (*notice
 		at := s.clock.Now().Add(time.Duration(in.Body.ExpiresInSeconds) * time.Second)
 		p.ExpiresAt = &at
 	}
-	n, isNew, err := s.db.NoticeRaise(ctx, p)
+	n, err := kit.Raise(ctx, s.home, p)
 	if errors.Is(err, store.ErrReferenced) {
 		return nil, huma.Error422UnprocessableEntity("there is no such person")
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	body := toWireNotice(&n)
-	e := events.Event{Type: "notice.updated", Topics: []string{"notices"}}
-	if isNew {
-		// Only a new notice goes out to webhooks: a count ticking from 2 to 3
-		// should not buzz a phone again.
-		e.Type, e.Data = "notice.raised", body
-	}
-	s.publish(ctx, e)
-	return &noticeOutput{Body: body}, nil
+	return &noticeOutput{Body: kit.WireNotice(&n)}, nil
 }
 
 type noticeID struct {
@@ -137,12 +111,8 @@ type clearNoticesInput struct {
 }
 
 func (s *Server) clearNotices(ctx context.Context, in *clearNoticesInput) (*struct{}, error) {
-	n, err := s.db.NoticeClearSubject(ctx, in.Type, strings.TrimSpace(in.Subject))
-	if err != nil {
+	if err := kit.Clear(ctx, s.home, in.Type, in.Subject); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
-	}
-	if n > 0 {
-		s.publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{"notices"}})
 	}
 	return nil, nil
 }
