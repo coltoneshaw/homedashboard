@@ -64,7 +64,7 @@ export function ChoreCard({ name, color, weekly, monthly, onToggle }: ChoreCardP
   const earned = all.filter((chore) => chore.isDone).reduce((sum, chore) => sum + chore.stars, 0);
   const left = all.filter((chore) => !chore.isDone).length;
   return (
-    <Tile color={color}>
+    <Tile color={color} name={`${name}'s jobs`}>
       <Group gap="sm" wrap="nowrap">
         <PersonAvatar name={name} color={color} />
         <Stack gap={0}>

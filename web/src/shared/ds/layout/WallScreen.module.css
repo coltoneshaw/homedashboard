@@ -1,0 +1,7 @@
+/* On the wall the screen is exactly as tall as the glass, so a fitted board has a height to share out. A screen with more on it than fits scrolls inside the glass, under the dock. */
+@media (min-width: 120em) {
+  .screen {
+    height: 100vh;
+    overflow-y: auto;
+  }
+}

@@ -3,7 +3,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { everyday } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
+import { pick } from '../internal/pick';
 import { Dock } from './Dock';
+import classes from './WallScreen.module.css';
 import type { DockFaces, DockItem } from './Dock';
 
 interface ScreenPerson {
@@ -46,7 +48,7 @@ export function WallScreen({ active, nav, people, header, faces, children }: Wal
   const [isReading, setIsReading] = useState(false);
   return (
     <ThemedMantine surface={everyday}>
-      <Stack p="xl" pt="lg" pb={0} gap="md" mih="100vh">
+      <Stack p="xl" pt="lg" pb={0} gap="md" mih="100vh" className={pick(classes, 'screen')}>
         {header}
         {children}
         <Box

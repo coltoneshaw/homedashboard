@@ -9,11 +9,17 @@
   grid-auto-rows: calc(var(--mantine-spacing-xl) * 9.4);
 }
 
-/* The rows share the height left on the screen. Narrower than a laptop the grid scrolls instead. */
+/*
+The rows share the height left on the screen. Each is at least as tall as
+what is in it, and what is left over is shared out between them, so a row of
+short tiles gives its room to a row of tall ones and nothing is cut off.
+Narrower than a laptop the grid scrolls instead.
+*/
 @media (min-width: 75em) {
   .grid[data-rows='fit'] {
     flex: 1;
-    grid-auto-rows: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    align-content: stretch;
   }
 }
 

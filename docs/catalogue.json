@@ -65,12 +65,44 @@
       ],
       "widgets": [
         {
+          "id": "chores.person",
+          "name": "A person's jobs",
+          "sizes": [
+            "1x3",
+            "1x2",
+            "2x2",
+            "2x3"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "chores.bank",
+          "name": "Family stars",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "3x1"
+          ],
+          "isPersonal": false
+        },
+        {
           "id": "chores.grabs",
           "name": "Up for grabs",
           "sizes": [
             "1x1",
             "1x2",
             "2x1"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "chores.rewards",
+          "name": "What stars can buy",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x1"
           ],
           "isPersonal": false
         },
@@ -107,7 +139,8 @@
         }
       ],
       "sheets": [
-        "chores.grabs"
+        "chores.grabs",
+        "chores.wheel"
       ],
       "metrics": [],
       "admin": [
