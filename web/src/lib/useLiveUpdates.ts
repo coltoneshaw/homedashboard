@@ -1,0 +1,48 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { API_PREFIX } from './api';
+import type { LiveChange } from './wire';
+
+function topicsOf(data: unknown): readonly string[] {
+  if (typeof data !== 'string') return [];
+  try {
+    const change = JSON.parse(data) as Partial<LiveChange>;
+    return Array.isArray(change.topics) ? change.topics : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+Keeps this screen in step with the others. The server says which areas
+changed, never what changed; each area is a query-key root, and everything
+held under it is fetched again with this screen's own permissions.
+
+The browser reconnects a dropped stream by itself. Whatever happened while
+it was down was missed, so every `hello` after the first refetches the lot.
+A screen that is not let in gets a refusal, and the browser stops asking.
+*/
+export function useLiveUpdates() {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const stream = new EventSource(`${API_PREFIX}/events`);
+    let hasConnected = false;
+    const onHello = () => {
+      if (hasConnected) void client.invalidateQueries();
+      hasConnected = true;
+    };
+    const onChange = (event: MessageEvent) => {
+      for (const topic of topicsOf(event.data)) {
+        void client.invalidateQueries({ queryKey: [topic] });
+      }
+    };
+    stream.addEventListener('hello', onHello);
+    stream.addEventListener('change', onChange);
+    return () => {
+      stream.removeEventListener('hello', onHello);
+      stream.removeEventListener('change', onChange);
+      stream.close();
+    };
+  }, [client]);
+}

@@ -4,7 +4,7 @@ error handling has one shape: a non-2xx answer becomes an ApiError carrying
 the status and the server's own explanation.
 */
 
-const API_PREFIX = '/api/v1';
+export const API_PREFIX = '/api/v1';
 
 export class ApiError extends Error {
   readonly status: number;

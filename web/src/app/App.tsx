@@ -1,5 +1,6 @@
 import { AppShell, Group, Title } from '@mantine/core';
 import { Route, Routes } from 'react-router';
+import { useLiveUpdates } from '@/lib/useLiveUpdates';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import { RegistryProvider, useRegistry } from '@/shared/board';
@@ -48,6 +49,7 @@ function ModuleRoutes() {
 }
 
 export function App() {
+  useLiveUpdates();
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />
