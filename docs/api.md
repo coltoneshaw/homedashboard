@@ -104,6 +104,7 @@ Every operation is the platform's or one module's. The endpoints a module's serv
 
 - A module a parent has switched off answers `404` with "That part of the dashboard is switched off." on every one of its operations. Who may call is checked first, so someone who is not let in learns nothing about what is on.
 - Its to-do sources leave everyone's list and the left counts, and cannot be ticked.
+- Its background jobs skip their runs, and pick up again when it is switched back on. No restart either way.
 - What the module holds is kept. Core modules (Today, People, Admin) and the platform always answer.
 
 ### A module's settings
@@ -140,7 +141,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | Implement | To bring |
 |---|---|
 | `Routes(api huma.API)` | endpoints, served under the module and off when it is off |
-| `Jobs() []worker.Job` | background jobs |
+| `Jobs() []worker.Job` | background jobs, which skip their runs while the module is off |
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |

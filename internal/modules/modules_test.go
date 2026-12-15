@@ -199,3 +199,52 @@ func TestEnabled(t *testing.T) {
 		}
 	}
 }
+
+// A switched-off module's jobs rest, and pick up again when it is back on.
+func TestJobsRestWhileTheirModuleIsOff(t *testing.T) {
+	db := storetest.Open(t)
+	ctx := t.Context()
+	runs := map[string]int{}
+	job := func(name string) feeder {
+		return feeder{worker.Job{Name: name, Run: func(context.Context) error {
+			runs[name]++
+			return nil
+		}}}
+	}
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{job("films")}},
+		{ID: "today", Name: "Today", About: "The wall.", Core: true, Services: []any{job("wall")}},
+	})
+	tick := func() {
+		t.Helper()
+		for _, j := range registry.Jobs()[1:] {
+			if err := j.Run(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	tick()
+	for _, id := range []string{"movies", "today"} {
+		if err := db.ModuleSwitch(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick()
+	// The film job rested; the core module's job cannot be switched away.
+	if runs["films"] != 1 || runs["wall"] != 2 {
+		t.Fatalf("with movies off: %v", runs)
+	}
+	if err := db.ModuleSwitch(ctx, "movies", true); err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	if runs["films"] != 2 || runs["wall"] != 3 {
+		t.Fatalf("with movies back on: %v", runs)
+	}
+}
+
+// feeder is a service with one job.
+type feeder struct{ job worker.Job }
+
+func (f feeder) Jobs() []worker.Job { return []worker.Job{f.job} }

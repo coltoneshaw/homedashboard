@@ -6,7 +6,7 @@
 // what it implements, and New finds it by type assertion:
 //
 //   - Router: its endpoints, served under the module and off when it is off.
-//   - Jobber: its background jobs.
+//   - Jobber: its background jobs, which rest while the module is off.
 //   - Seeder: its sample rows.
 //   - events.Sink: it hears every event before the screens do.
 //   - the interfaces in internal/home (TodoSource, DateContributor,
@@ -212,16 +212,39 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 }
 
 // Jobs collects every module's background jobs, after the platform's own.
+// A module's job checks the switch each time it is due and does nothing
+// while the module is off, so switching one off or back on needs no restart.
 func (r *Registry) Jobs() []worker.Job {
 	jobs := []worker.Job{home.DayJob(r.deps)}
 	for _, m := range r.list {
 		for _, svc := range m.Services {
-			if v, ok := svc.(Jobber); ok {
-				jobs = append(jobs, v.Jobs()...)
+			v, ok := svc.(Jobber)
+			if !ok {
+				continue
+			}
+			for _, job := range v.Jobs() {
+				if !m.Core {
+					job.Run = r.whileOn(m.ID, job.Run)
+				}
+				jobs = append(jobs, job)
 			}
 		}
 	}
 	return jobs
+}
+
+// whileOn runs a job only while its module is switched on.
+func (r *Registry) whileOn(id string, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		on, err := r.Enabled(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !on {
+			return nil
+		}
+		return run(ctx)
+	}
 }
 
 // SeedSteps returns every module's sample rows for the seed command, in
