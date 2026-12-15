@@ -144,6 +144,8 @@ const (
 type read struct {
 	Budget    string
 	Knowledge int64
+	// FilledAt is when it was last read whole; nil for never.
+	FilledAt *time.Time
 }
 
 // listReads returns how far each kind has been read, by kind.
@@ -154,9 +156,9 @@ func listReads(ctx context.Context, q store.Querier) (map[string]read, error) {
 	}
 	rows, err := store.QueryAll(ctx, q, "list money reads", func(r store.Row) (row, error) {
 		var out row
-		err := r.Scan(&out.kind, &out.read.Budget, &out.read.Knowledge)
+		err := r.Scan(&out.kind, &out.read.Budget, &out.read.Knowledge, &out.read.FilledAt)
 		return out, err
-	}, `SELECT kind, budget, knowledge FROM money_reads ORDER BY kind`)
+	}, `SELECT kind, budget, knowledge, filled_at FROM money_reads ORDER BY kind`)
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +172,12 @@ func listReads(ctx context.Context, q store.Querier) (map[string]read, error) {
 // saveRead records how far a kind has been read.
 func saveRead(ctx context.Context, q store.Querier, kind string, r read, at time.Time) error {
 	return store.Exec(ctx, q, "save money read of "+kind, `
-		INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $4)
+		INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at, filled_at)
+		VALUES ($1, $2, $3, $4, $4, $5)
 		ON CONFLICT (kind) DO UPDATE
-		SET budget = EXCLUDED.budget, knowledge = EXCLUDED.knowledge, updated_at = EXCLUDED.updated_at`,
-		kind, r.Budget, r.Knowledge, at)
+		SET budget = EXCLUDED.budget, knowledge = EXCLUDED.knowledge, updated_at = EXCLUDED.updated_at,
+		    filled_at = EXCLUDED.filled_at`,
+		kind, r.Budget, r.Knowledge, at, r.FilledAt)
 }
 
 // deleteEverything forgets all that was read, for when a parent has picked
@@ -219,6 +222,13 @@ func deleteAccounts(ctx context.Context, q store.Querier, refs []string) ([]stri
 		`DELETE FROM money_accounts WHERE outside_ref = ANY($1::text[]) RETURNING name`, refs)
 }
 
+// deleteAccountsExcept removes the accounts a whole read did not bring, and
+// names them.
+func deleteAccountsExcept(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money accounts that are gone", store.Value[string],
+		`DELETE FROM money_accounts WHERE outside_ref <> ALL($1::text[]) RETURNING name`, refs)
+}
+
 // listAccounts returns the accounts: the open ones first, by name.
 func listAccounts(ctx context.Context, q store.Querier) ([]account, error) {
 	return store.QueryAll(ctx, q, "list money accounts", func(row store.Row) (account, error) {
@@ -252,6 +262,13 @@ func deletePayees(ctx context.Context, q store.Querier, refs []string) ([]string
 		`DELETE FROM money_payees WHERE outside_ref = ANY($1::text[]) RETURNING name`, refs)
 }
 
+// deletePayeesExcept removes the payees a whole read did not bring, and
+// names them.
+func deletePayeesExcept(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money payees that are gone", store.Value[string],
+		`DELETE FROM money_payees WHERE outside_ref <> ALL($1::text[]) RETURNING name`, refs)
+}
+
 // transaction is one transaction, or one line of a split when ParentRef
 // names the transaction it is part of.
 type transaction struct {
@@ -263,6 +280,9 @@ type transaction struct {
 	Memo, Cleared, Flag        string
 	Approved                   bool
 	TransferAccountRef         string
+	// MatchedRef is the transaction this one was matched with, "" for
+	// none.
+	MatchedRef string
 }
 
 // saveTransaction writes a transaction or a line, and says whether it is
@@ -271,17 +291,18 @@ func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at ti
 	return store.QueryOne(ctx, q, "save money transaction", store.Value[bool], `
 		INSERT INTO money_transactions
 			(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
-			 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+			 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at, matched_ref)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16)
 		ON CONFLICT (outside_ref) DO UPDATE
 		SET parent_ref = EXCLUDED.parent_ref, account_ref = EXCLUDED.account_ref, happened_on = EXCLUDED.happened_on,
 		    amount_milli = EXCLUDED.amount_milli, payee_ref = EXCLUDED.payee_ref, payee_name = EXCLUDED.payee_name,
 		    category_ref = EXCLUDED.category_ref, category_name = EXCLUDED.category_name, memo = EXCLUDED.memo,
 		    cleared = EXCLUDED.cleared, approved = EXCLUDED.approved, flag = EXCLUDED.flag,
-		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at
+		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at,
+		    matched_ref = EXCLUDED.matched_ref
 		RETURNING created_at = updated_at`,
 		t.Ref, t.ParentRef, t.AccountRef, t.On, t.AmountMilli, t.PayeeRef, t.PayeeName, t.CategoryRef, t.CategoryName,
-		t.Memo, t.Cleared, t.Approved, t.Flag, t.TransferAccountRef, at)
+		t.Memo, t.Cleared, t.Approved, t.Flag, t.TransferAccountRef, at, t.MatchedRef)
 }
 
 // deleteTransactions removes transactions the budget app deleted, with
@@ -290,6 +311,20 @@ func deleteTransactions(ctx context.Context, q store.Querier, refs []string) ([]
 	return store.QueryAll(ctx, q, "delete money transactions", store.Value[string], `
 		DELETE FROM money_transactions WHERE outside_ref = ANY($1::text[]) OR parent_ref = ANY($1::text[])
 		RETURNING CASE WHEN parent_ref = '' THEN payee_name ELSE '' END`, refs)
+}
+
+// deleteTransactionsExcept removes every transaction and line a whole read
+// did not bring, and names who each transaction paid.
+func deleteTransactionsExcept(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "delete money transactions that are gone", store.Value[string], `
+		DELETE FROM money_transactions WHERE outside_ref <> ALL($1::text[])
+		RETURNING CASE WHEN parent_ref = '' THEN payee_name ELSE '' END`, refs)
+}
+
+// listHeldTransactions returns which of some transactions are kept.
+func listHeldTransactions(ctx context.Context, q store.Querier, refs []string) ([]string, error) {
+	return store.QueryAll(ctx, q, "list money transactions that are kept", store.Value[string],
+		`SELECT outside_ref FROM money_transactions WHERE outside_ref = ANY($1::text[]) ORDER BY id`, refs)
 }
 
 // deleteLines removes the lines of transactions, before the lines each has
@@ -319,12 +354,12 @@ func listLines(ctx context.Context, q store.Querier, parent string) ([]transacti
 }
 
 const transactionColumns = `outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name,
-	category_ref, category_name, memo, cleared, approved, flag, transfer_account_ref`
+	category_ref, category_name, memo, cleared, approved, flag, transfer_account_ref, matched_ref`
 
 func scanTransaction(row store.Row) (transaction, error) {
 	var t transaction
 	err := row.Scan(&t.Ref, &t.ParentRef, &t.AccountRef, &t.On, &t.AmountMilli, &t.PayeeRef, &t.PayeeName,
-		&t.CategoryRef, &t.CategoryName, &t.Memo, &t.Cleared, &t.Approved, &t.Flag, &t.TransferAccountRef)
+		&t.CategoryRef, &t.CategoryName, &t.Memo, &t.Cleared, &t.Approved, &t.Flag, &t.TransferAccountRef, &t.MatchedRef)
 	return t, err
 }
 

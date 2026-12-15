@@ -351,6 +351,27 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		paid[1].Cleared != "reconciled" || paid[1].CategoryName != "Groceries" || len(lines) != 0 {
 		t.Fatalf("the transactions after a change: %+v\nlines: %+v", paid, lines)
 	}
+	// YNAB keeps both halves of a matched pair and shows one. A read of
+	// changes brings the hidden half as if it were any transaction; a whole
+	// read does not. So a matched transaction that is not kept makes the
+	// transactions be read whole at once, and the table is made to match
+	// that: the hidden half is never kept, and the money is not counted
+	// twice.
+	fake.set(func(f *fakeYNAB) {
+		f.later = map[string]string{"transactions": `
+			{"id":"t-bank","date":"2026-12-12","amount":-4500,"memo":null,"cleared":"cleared","approved":false,
+			 "flag_color":null,"account_id":"a-check","payee_id":"p-cafe","payee_name":"Cafe","matched_transaction_id":"t-cafe",
+			 "category_id":null,"category_name":null,"transfer_account_id":null,"deleted":false,"subtransactions":[]}`}
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusOK)
+	paid, lines = ledger(t)
+	var reads []string
+	fake.set(func(f *fakeYNAB) { reads = f.ledgerCalls[len(f.ledgerCalls)-3:] })
+	if len(paid) != 2 || paid[0].Ref != "t-cafe" || paid[0].CategoryName != "Eating out" || len(lines) != 2 ||
+		!slices.Equal(reads, []string{"transactions@202025-12-01", "transactions@2025-12-01", "scheduled_transactions@"}) {
+		t.Fatalf("after a hidden half of a matched pair: %+v\nlines: %+v\nreads: %v", paid, lines, reads)
+	}
 	fake.set(func(f *fakeYNAB) { f.later = nil })
 	// With two budgets and none picked it reads neither, and says what to
 	// do; picked, it reads that one.
@@ -369,7 +390,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	heldResp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/holds/transactions", nil)
 	apitest.WantStatus(t, heldResp, http.StatusOK)
 	shown := apitest.Decode[wire.IntegrationHeldList](t, heldResp).Items
-	if len(shown) != 2 || shown[0].Name != "Cafe" || shown[0].Detail != "2026-12-12, Fun" {
+	if len(shown) != 2 || shown[0].Name != "Cafe" || shown[0].Detail != "2026-12-12, Eating out" {
 		t.Fatalf("the transactions a parent is shown: %+v", shown)
 	}
 

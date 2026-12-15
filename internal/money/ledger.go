@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -18,6 +19,24 @@ import (
 // ("server knowledge"); a read that says how far the last one got is sent
 // only what changed since, a deleted thing included. So the first read is
 // everything and each one after is small.
+//
+// What YNAB sends as changed is not always what it would send whole. Its
+// own answer to a whole read is the truth, so two things hold here:
+//
+//   - Each kind is read whole again once a day and the table made to match,
+//     so anything a read of changes got wrong does not last.
+//   - When a bank's transaction is matched to one entered by hand, YNAB
+//     keeps both and shows one. A whole read brings only the one that
+//     shows; a read of changes brings the hidden one too, not marked as
+//     deleted (seen against a real budget: 61 of them in a year). Keeping
+//     it would count that money twice. So when a read of changes brings a
+//     matched transaction that is not already kept, the transactions are
+//     read whole at once instead.
+//
+// A changed transaction does come with all its lines, changed or not.
+
+// wholeEvery is how often each kind is read whole.
+const wholeEvery = 24 * time.Hour
 
 // ynabAccount, ynabPayee, ynabTransaction, ynabLine and ynabScheduled are
 // these things as YNAB sends them (its OpenAPI document, 1.95).
@@ -58,6 +77,7 @@ type ynabTransaction struct {
 	Cleared   string     `json:"cleared"`
 	Approved  bool       `json:"approved"`
 	FlagColor *string    `json:"flag_color"`
+	MatchedID *string    `json:"matched_transaction_id"`
 	AccountID string     `json:"account_id"`
 	Lines     []ynabLine `json:"subtransactions"`
 }
@@ -96,11 +116,19 @@ type ledger struct {
 	report *home.SyncReport
 }
 
-// since reads one kind of thing from where the last read of it stopped.
-func (l *ledger) since(ctx context.Context, kind, path string, query url.Values) (ledgerAnswer, error) {
+// isWholeDue says whether a kind is due to be read whole: never read, or
+// not read whole for a day.
+func (l *ledger) isWholeDue(kind string) bool {
+	r := l.reads[kind]
+	return r.Knowledge == 0 || r.FilledAt == nil || l.s.deps.Clock.Now().Sub(*r.FilledAt) >= wholeEvery
+}
+
+// read reads one kind of thing: whole, or from where the last read of it
+// stopped.
+func (l *ledger) read(ctx context.Context, kind, path string, query url.Values, whole bool) (ledgerAnswer, error) {
 	var answer ledgerAnswer
-	if known := l.reads[kind].Knowledge; known > 0 {
-		query.Set("last_knowledge_of_server", strconv.FormatInt(known, 10))
+	if !whole {
+		query.Set("last_knowledge_of_server", strconv.FormatInt(l.reads[kind].Knowledge, 10))
 	}
 	address := l.plan + path
 	if len(query) > 0 {
@@ -113,7 +141,7 @@ func (l *ledger) since(ctx context.Context, kind, path string, query url.Values)
 }
 
 // keep runs one kind's writes and records how far its read got, together.
-func (l *ledger) keep(ctx context.Context, kind string, knowledge int64, write func(tx store.Tx) error) error {
+func (l *ledger) keep(ctx context.Context, kind string, knowledge int64, whole bool, write func(tx store.Tx) error) error {
 	err := l.s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := write(tx); err != nil {
 			return err
@@ -121,7 +149,12 @@ func (l *ledger) keep(ctx context.Context, kind string, knowledge int64, write f
 		if kind == "" {
 			return nil
 		}
-		return saveRead(ctx, tx, kind, read{Budget: l.budget, Knowledge: knowledge}, l.s.deps.Clock.Now())
+		now := l.s.deps.Clock.Now()
+		filled := l.reads[kind].FilledAt
+		if whole {
+			filled = &now
+		}
+		return saveRead(ctx, tx, kind, read{Budget: l.budget, Knowledge: knowledge, FilledAt: filled}, now)
 	})
 	if err != nil {
 		return fmt.Errorf("money: keep %s: %w", kind, err)
@@ -153,18 +186,21 @@ func written(isNew bool, what, name, in string) home.Change {
 }
 
 func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
-	got, err := l.since(ctx, readAccounts, "/accounts", url.Values{})
+	whole := l.isWholeDue(readAccounts)
+	got, err := l.read(ctx, readAccounts, "/accounts", url.Values{}, whole)
 	if err != nil {
 		return nil, err
 	}
-	err = l.keep(ctx, readAccounts, got.Data.Knowledge, func(tx store.Tx) error {
+	err = l.keep(ctx, readAccounts, got.Data.Knowledge, whole, func(tx store.Tx) error {
 		var deleted []string
+		refs := []string{}
 		for _, a := range got.Data.Accounts {
 			l.report.Fetched++
 			if a.Deleted {
 				deleted = append(deleted, a.ID)
 				continue
 			}
+			refs = append(refs, a.ID)
 			row := account{
 				Ref: a.ID, Name: outside.Clip(a.Name, 200), Kind: outside.Clip(a.Type, 40), OnBudget: a.OnBudget,
 				Closed: a.Closed, BalanceMilli: a.Balance, ClearedMilli: a.Cleared, UnclearedMilli: a.Uncleared,
@@ -182,6 +218,9 @@ func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
 			}
 		}
 		names, err := deleteAccounts(ctx, tx, deleted)
+		if err == nil && whole {
+			names, err = deleteAccountsExcept(ctx, tx, refs)
+		}
 		l.gone("account", names)
 		return err
 	})
@@ -200,18 +239,21 @@ func (l *ledger) accounts(ctx context.Context) (map[string]string, error) {
 }
 
 func (l *ledger) payees(ctx context.Context) error {
-	got, err := l.since(ctx, readPayees, "/payees", url.Values{})
+	whole := l.isWholeDue(readPayees)
+	got, err := l.read(ctx, readPayees, "/payees", url.Values{}, whole)
 	if err != nil {
 		return err
 	}
-	return l.keep(ctx, readPayees, got.Data.Knowledge, func(tx store.Tx) error {
+	return l.keep(ctx, readPayees, got.Data.Knowledge, whole, func(tx store.Tx) error {
 		var deleted []string
+		refs := []string{}
 		for _, p := range got.Data.Payees {
 			l.report.Fetched++
 			if p.Deleted {
 				deleted = append(deleted, p.ID)
 				continue
 			}
+			refs = append(refs, p.ID)
 			row := payee{Ref: p.ID, Name: outside.Clip(p.Name, 300), TransferAccountRef: deref(p.TransferAccountID)}
 			isNew, err := savePayee(ctx, tx, &row, l.s.deps.Clock.Now())
 			if err != nil {
@@ -220,6 +262,9 @@ func (l *ledger) payees(ctx context.Context) error {
 			l.note(written(isNew, "payee", row.Name, ""))
 		}
 		names, err := deletePayees(ctx, tx, deleted)
+		if err == nil && whole {
+			names, err = deletePayeesExcept(ctx, tx, refs)
+		}
 		l.gone("payee", names)
 		return err
 	})
@@ -229,12 +274,27 @@ func (l *ledger) payees(ctx context.Context) error {
 // split is kept as its transaction and a row for each line; a changed
 // transaction's lines are written afresh.
 func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map[string]string) error {
-	got, err := l.since(ctx, readTransactions, "/transactions", url.Values{"since_date": {from.String()}})
+	whole := l.isWholeDue(readTransactions)
+	got, err := l.read(ctx, readTransactions, "/transactions", url.Values{"since_date": {from.String()}}, whole)
 	if err != nil {
 		return err
 	}
-	return l.keep(ctx, readTransactions, got.Data.Knowledge, func(tx store.Tx) error {
+	if !whole {
+		// A matched transaction that is not kept may be the hidden half of
+		// a pair: only a whole read says which half shows.
+		if whole, err = l.bringsUnknownMatch(ctx, got.Data.Transactions); err != nil {
+			return err
+		}
+		if whole {
+			got, err = l.read(ctx, readTransactions, "/transactions", url.Values{"since_date": {from.String()}}, true)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return l.keep(ctx, readTransactions, got.Data.Knowledge, whole, func(tx store.Tx) error {
 		var deleted, changed []string
+		refs := []string{}
 		for i := range got.Data.Transactions {
 			l.report.Fetched++
 			if t := &got.Data.Transactions[i]; t.Deleted {
@@ -257,8 +317,10 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 			if t.Deleted || err != nil || on.Before(from) {
 				continue
 			}
+			refs = append(refs, t.ID)
 			row := asTransaction(&t.ynabLine, "", t.AccountID, on)
 			row.Cleared, row.Approved, row.Flag = t.Cleared, t.Approved, outside.Clip(deref(t.FlagColor), 20)
+			row.MatchedRef = deref(t.MatchedID)
 			isNew, err := saveTransaction(ctx, tx, &row, l.s.deps.Clock.Now())
 			if err != nil {
 				return err
@@ -269,6 +331,7 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 				if t.Lines[j].Deleted {
 					continue
 				}
+				refs = append(refs, t.Lines[j].ID)
 				line := asTransaction(&t.Lines[j], t.ID, t.AccountID, on)
 				line.Cleared, line.Approved = t.Cleared, t.Approved
 				if line.PayeeName == "" {
@@ -279,10 +342,36 @@ func (l *ledger) transactions(ctx context.Context, from dates.Date, accounts map
 				}
 			}
 		}
+		if whole {
+			names, err := deleteTransactionsExcept(ctx, tx, refs)
+			if err != nil {
+				return err
+			}
+			l.gone("transaction", names)
+		}
 		// A year is kept, so the oldest days fall off as it moves.
 		_, err = deleteTransactionsBefore(ctx, tx, from)
 		return err
 	})
+}
+
+// bringsUnknownMatch says whether a read of changes brought a matched
+// transaction that is not kept.
+func (l *ledger) bringsUnknownMatch(ctx context.Context, changed []ynabTransaction) (bool, error) {
+	matched := []string{}
+	for i := range changed {
+		if t := &changed[i]; !t.Deleted && deref(t.MatchedID) != "" {
+			matched = append(matched, t.ID)
+		}
+	}
+	if len(matched) == 0 {
+		return false, nil
+	}
+	held, err := listHeldTransactions(ctx, l.s.deps.DB, matched)
+	if err != nil {
+		return false, fmt.Errorf("money: pull transactions: %w", err)
+	}
+	return len(held) < len(matched), nil
 }
 
 // asTransaction is a transaction or a line of one, as it is kept.
@@ -302,7 +391,7 @@ func (l *ledger) scheduled(ctx context.Context) error {
 	if err := l.conn.JSON(ctx, outside.Call{URL: l.plan + "/scheduled_transactions"}, &got); err != nil {
 		return fmt.Errorf("money: pull scheduled: %w", err)
 	}
-	return l.keep(ctx, "", 0, func(tx store.Tx) error {
+	return l.keep(ctx, "", 0, false, func(tx store.Tx) error {
 		before, err := listScheduled(ctx, tx)
 		if err != nil {
 			return err
