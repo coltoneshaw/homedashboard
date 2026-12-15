@@ -14,6 +14,10 @@ import (
 // ErrInvalidPIN is returned when a PIN is not 4 to 8 digits.
 var ErrInvalidPIN = errors.New("auth: a PIN is 4 to 8 digits")
 
+// ErrPinTaken is returned when someone else in the family already has the
+// PIN. A PIN says who is there, so no two people can share one.
+var ErrPinTaken = errors.New("auth: someone else already has that PIN")
+
 // MayChangeCredentials reports whether by may set or clear target's PIN, or
 // change their role or sign-in name. A parent who already has a PIN is the
 // only one who may: that is what keeps a private goal private from the other
@@ -27,17 +31,42 @@ func MayChangeCredentials(by Principal, target store.Person) bool {
 	return true
 }
 
-// SetPIN gives a person a new PIN, signs them out everywhere and forgets any
-// wrong guesses.
+// SetPIN gives a person a new PIN, signs them out everywhere and forgets
+// every wrong guess. It is ErrPinTaken when someone else has that PIN.
 func (s *Service) SetPIN(ctx context.Context, personID int64, pin string) error {
 	if !ValidPIN(pin) {
 		return ErrInvalidPIN
+	}
+	if err := s.pinFree(ctx, personID, pin); err != nil {
+		return err
 	}
 	hash, err := HashPIN(pin, s.cfg.Params)
 	if err != nil {
 		return err
 	}
 	return s.storePinHash(ctx, personID, &hash)
+}
+
+// pinFree is ErrPinTaken when anyone but personID already has the PIN,
+// active or not: someone made inactive keeps their PIN for when they are back.
+func (s *Service) pinFree(ctx context.Context, personID int64, pin string) error {
+	people, err := s.db.PeopleList(ctx, false)
+	if err != nil {
+		return fmt.Errorf("auth: check pin: %w", err)
+	}
+	for i := range people {
+		if people[i].ID == personID || people[i].PinHash == nil {
+			continue
+		}
+		same, err := VerifyPIN(pin, *people[i].PinHash)
+		if err != nil {
+			return fmt.Errorf("auth: stored pin for person %d: %w", people[i].ID, err)
+		}
+		if same {
+			return ErrPinTaken
+		}
+	}
+	return nil
 }
 
 // ClearPIN removes a person's PIN and signs them out everywhere.
@@ -52,7 +81,7 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 	if err := s.db.PinSessionEndForPerson(ctx, personID); err != nil {
 		return fmt.Errorf("auth: store pin: %w", err)
 	}
-	if err := s.db.PinThrottleClearForPerson(ctx, personID); err != nil {
+	if err := s.db.PinThrottleClear(ctx); err != nil {
 		return fmt.Errorf("auth: store pin: %w", err)
 	}
 	return nil
@@ -120,6 +149,11 @@ func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person
 	}
 	if !ValidPIN(pin) {
 		return store.Person{}, ErrInvalidPIN
+	}
+	// Checked before anyone is made, so a taken PIN does not leave a parent
+	// behind with no way in.
+	if err := s.pinFree(ctx, 0, pin); err != nil {
+		return store.Person{}, err
 	}
 	count, err := s.db.PeopleCount(ctx)
 	if err != nil {

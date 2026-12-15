@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -10,7 +11,7 @@ import (
 )
 
 const (
-	// pinTries is how many wrong PINs a person gets on a device before it
+	// pinTries is how many wrong PINs in a row a device takes before it
 	// locks.
 	pinTries = 5
 	// pinLockBase is the first lock; each further wrong PIN doubles it.
@@ -19,8 +20,7 @@ const (
 	pinLockMax = 60 * time.Minute
 )
 
-// PinError is a refused PIN: a wrong one, or a locked-out pair of person and
-// device. Message is the sentence for the screen.
+// PinError is a refused PIN: one that is nobody's, or a locked-out device. Message is the sentence for the screen.
 type PinError struct {
 	// Locked is true when the PIN was not even looked at, or when this try
 	// caused the lock.
@@ -69,28 +69,52 @@ func lockFor(failures int) time.Duration {
 	return d
 }
 
-// StartPIN checks a PIN for a person on a device and, when it is right, opens
-// a PIN session and returns its token. A wrong PIN, or a person with no PIN,
-// counts against the pair; five in a row lock it. The count, the lock and the
-// check happen in one transaction, so two guesses at once cannot both slip
-// under the limit.
-//
-// It returns store.ErrNotFound for an unknown person and a *PinError for a
-// wrong PIN or a lock.
-func (s *Service) StartPIN(ctx context.Context, deviceID, personID int64, pin string) (string, store.PinSession, error) {
-	person, err := s.db.PersonGet(ctx, personID)
-	if err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
-	}
+// ErrNotParent is returned by StartPIN when only a parent would do and the
+// PIN is someone else's. It does not count as a wrong PIN: it was a right one.
+var ErrNotParent = errors.New("auth: that is not a parent's PIN")
 
+// whose returns the active person a PIN belongs to. A PIN is unique in the
+// family (SetPIN sees to it), so it says who is there by itself. Every
+// stored PIN is checked whether or not an earlier one matched, so how long
+// the answer takes says nothing about whose it was.
+func (s *Service) whose(ctx context.Context, pin string) (*store.Person, error) {
+	people, err := s.db.PeopleList(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	var found *store.Person
+	for i := range people {
+		if people[i].PinHash == nil {
+			continue
+		}
+		right, err := VerifyPIN(pin, *people[i].PinHash)
+		if err != nil {
+			return nil, fmt.Errorf("auth: stored pin for person %d: %w", people[i].ID, err)
+		}
+		if right && found == nil {
+			found = &people[i]
+		}
+	}
+	return found, nil
+}
+
+// StartPIN finds whose PIN was tapped on a device and opens a PIN session
+// for them, returning its token. Nobody says who they are first: the PIN
+// does. A PIN that is nobody's counts against the device; five in a row lock
+// it for every PIN. The count, the lock and the check happen in one
+// transaction, so two guesses at once cannot both slip under the limit.
+//
+// With parentOnly a PIN that is right but not a parent's opens nothing and
+// is ErrNotParent. A wrong PIN or a lock is a *PinError.
+func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool) (string, store.PinSession, error) {
 	var (
 		token  string
 		sess   store.PinSession
 		pinErr *PinError
 	)
-	err = s.db.InTx(ctx, func(tx store.Tx) error {
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
 		now := s.clk.Now()
-		th, err := s.db.PinThrottleLockTx(ctx, tx, personID, deviceID)
+		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID)
 		if err != nil {
 			return err
 		}
@@ -100,14 +124,11 @@ func (s *Service) StartPIN(ctx context.Context, deviceID, personID int64, pin st
 			return nil
 		}
 
-		right := false
-		if person.Active && person.PinHash != nil {
-			right, err = VerifyPIN(pin, *person.PinHash)
-			if err != nil {
-				return fmt.Errorf("auth: stored pin for person %d: %w", personID, err)
-			}
+		person, err := s.whose(ctx, pin)
+		if err != nil {
+			return err
 		}
-		if !right {
+		if person == nil {
 			th.Failures++
 			th.LockedUntil = nil
 			pinErr = &PinError{TriesLeft: pinTries - th.Failures}
@@ -123,7 +144,10 @@ func (s *Service) StartPIN(ctx context.Context, deviceID, personID int64, pin st
 		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
 			return err
 		}
-		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
+		if parentOnly && person.Role != RoleParent {
+			return ErrNotParent
+		}
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
 		return err
 	})
 	if err != nil {

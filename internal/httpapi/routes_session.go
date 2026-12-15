@@ -31,11 +31,12 @@ func (s *Server) registerSession(api huma.API) {
 		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie.")),
 		s.enrollDevice)
 
-	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign a person in with their PIN",
+	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
 		"Session", auth.CapWall, kit.EvenLocked(),
-		kit.Describe("Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` "+
-			"cookie. Answers 401 for a wrong PIN and 429, with Retry-After, while the person is locked out on "+
-			"this device.")),
+		kit.Describe("Nobody says who they are first: no two people share a PIN, so the PIN says it. Only on an "+
+			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for "+
+			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
+			"429, with Retry-After, while the device is locked out after five wrong in a row.")),
 		s.startPinSession)
 
 	huma.Register(api, kit.Op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
@@ -148,7 +149,10 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		return nil, huma.Error403Forbidden("A PIN only works on an enrolled screen.")
 	}
 
-	token, sess, err := s.auth.StartPIN(ctx, id.Device.ID, in.Body.PersonID, in.Body.PIN)
+	token, sess, err := s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
+	if errors.Is(err, auth.ErrNotParent) {
+		return nil, huma.Error403Forbidden("That is not a parent's PIN.")
+	}
 	if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
 		if pinErr.Refused {
 			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))

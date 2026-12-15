@@ -273,7 +273,7 @@ func TestWhosePINRules(t *testing.T) {
 	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
 	wantStatus(t, do(t, admin, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
 	wall := ts.asDevice(t)
-	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: philip.ID, PIN: "1357"}), http.StatusOK)
+	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1357"}), http.StatusOK)
 	if s := getSession(t, wall); s.Kind != "pin" || s.CanAdmin || *s.Role != "kid" {
 		t.Fatalf("a kid with a PIN: %+v", s)
 	}

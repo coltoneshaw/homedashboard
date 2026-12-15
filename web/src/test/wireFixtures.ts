@@ -128,7 +128,7 @@ export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
 }
 
 export function startPinSession(overrides: Partial<StartPinSession> = {}): StartPinSession {
-  return { personId: 1, pin: '1234', ...overrides };
+  return { pin: '1234', ...overrides };
 }
 
 export function settings(overrides: Partial<Settings> = {}): Settings {

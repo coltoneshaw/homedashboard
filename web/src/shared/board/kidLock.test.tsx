@@ -101,9 +101,8 @@ function wallServer({ isLocked = false } = {}) {
 
 async function tapPin() {
   const gate = within(await screen.findByRole('dialog'));
-  // Only the grown-ups are offered.
-  await userEvent.click(await gate.findByRole('button', { name: /Colton/ }));
-  expect(gate.queryByText('Philip')).not.toBeInTheDocument();
+  // Nobody is asked who they are: the PIN says it.
+  expect(gate.queryByText('Colton')).not.toBeInTheDocument();
   for (const digit of '1234') {
     await userEvent.click(await gate.findByRole('button', { name: digit }));
   }

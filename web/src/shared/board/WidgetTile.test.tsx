@@ -57,9 +57,6 @@ describe('WidgetTile with a query', () => {
 
 describe('WidgetTile actions', () => {
   const wall = { authenticated: true, kind: 'device', canAdmin: false };
-  const people = {
-    people: [{ id: 1, name: 'Colton', color: '#9ec9ff', role: 'parent', hasPin: true }],
-  };
 
   it('draws one or two as buttons and more as a menu', async () => {
     const ran: string[] = [];
@@ -93,7 +90,6 @@ describe('WidgetTile actions', () => {
     const onRun = vi.fn();
     stubApi({
       'GET /api/v1/session': () => json(wall),
-      'GET /api/v1/people': () => json(people),
       'POST /api/v1/session/pin': () =>
         json({ ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
     });
@@ -109,7 +105,6 @@ describe('WidgetTile actions', () => {
     });
     expect(onRun).not.toHaveBeenCalled();
     const gate = within(screen.getByRole('dialog'));
-    await userEvent.click(await gate.findByRole('button', { name: /Colton/ }));
     for (const digit of '1234') {
       await userEvent.click(gate.getByRole('button', { name: digit }));
     }

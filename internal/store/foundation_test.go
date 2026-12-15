@@ -44,10 +44,8 @@ func foundationSeedCore(ctx context.Context, t *testing.T, db *store.DB) {
 		FROM devices d, people p
 		WHERE d.token_hash = 'hash-live' AND p.name = 'Round Trip Parent'`, at, at.Add(15*time.Minute))
 	foundationExec(ctx, t, db, `
-		INSERT INTO pin_throttle (person_id, device_id, failures, locked_until, updated_at)
-		SELECT p.id, d.id, 5, $2, $1
-		FROM devices d, people p
-		WHERE d.token_hash = 'hash-live' AND p.name = 'Round Trip Kid'`, at, at.Add(time.Minute))
+		INSERT INTO pin_throttle (device_id, failures, locked_until, updated_at)
+		SELECT d.id, 5, $2, $1 FROM devices d WHERE d.token_hash = 'hash-live'`, at, at.Add(time.Minute))
 	foundationExec(ctx, t, db, `
 		INSERT INTO api_tokens (name, token_hash, scope, last_used_at, created_at)
 		VALUES ('Home Assistant', 'token-hash', 'write', $1, $1)`, at)
@@ -124,9 +122,8 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 			[]any{at, at.Add(-time.Second)},
 		},
 		{
-			"a second throttle row for one person and device",
-			`INSERT INTO pin_throttle (person_id, device_id)
-			 SELECT person_id, device_id FROM pin_throttle`, nil,
+			"a second throttle row for one device",
+			`INSERT INTO pin_throttle (device_id) SELECT device_id FROM pin_throttle`, nil,
 		},
 		{
 			"an unknown token scope",

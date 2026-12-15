@@ -194,11 +194,11 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 	}
 
 	// The throttle row appears on first use, holds what is saved, and goes
-	// when the person's PIN is reset.
+	// when a PIN is set.
 	phone := foundationDevice(t, db, "Phone", "hash-phone")
 	until := clk.Now().Add(5 * time.Minute)
 	err = db.InTx(ctx, func(tx store.Tx) error {
-		th, err := db.PinThrottleLockTx(ctx, tx, colton.ID, phone.ID)
+		th, err := db.PinThrottleLockTx(ctx, tx, phone.ID)
 		if err != nil {
 			return err
 		}
@@ -216,7 +216,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		var th store.PinThrottle
 		err := db.InTx(ctx, func(tx store.Tx) error {
 			var err error
-			th, err = db.PinThrottleLockTx(ctx, tx, colton.ID, phone.ID)
+			th, err = db.PinThrottleLockTx(ctx, tx, phone.ID)
 			return err
 		})
 		if err != nil {
@@ -227,7 +227,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 	if th := read(); th.Failures != 5 || th.LockedUntil == nil || !th.LockedUntil.Equal(until) {
 		t.Fatalf("saved throttle: %+v", th)
 	}
-	if err := db.PinThrottleClearForPerson(ctx, colton.ID); err != nil {
+	if err := db.PinThrottleClear(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if th := read(); th.Failures != 0 || th.LockedUntil != nil {

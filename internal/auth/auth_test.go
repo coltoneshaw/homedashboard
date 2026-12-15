@@ -99,7 +99,7 @@ func (f *fixture) resolve(t *testing.T, r auth.Request) auth.Identity {
 // signIn starts a PIN session for Colton with the right PIN.
 func (f *fixture) signIn(t *testing.T) string {
 	t.Helper()
-	token, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	token, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
 	if err != nil {
 		t.Fatalf("StartPIN: %v", err)
 	}
@@ -320,7 +320,7 @@ func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
 // wrong tries a wrong PIN and returns the refusal.
 func (f *fixture) wrong(t *testing.T) *auth.PinError {
 	t.Helper()
-	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "0000")
+	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "0000", false)
 	pinErr, ok := errors.AsType[*auth.PinError](err)
 	if !ok {
 		t.Fatalf("a wrong PIN gave %v, want a *PinError", err)
@@ -360,7 +360,7 @@ func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
 	// While locked the right PIN is refused unread, and wrong ones do not
 	// extend the lock.
 	f.clk.Advance(2 * time.Minute)
-	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
 	e, ok := errors.AsType[*auth.PinError](err)
 	if !ok || !e.Locked || !e.Refused || e.RetryAfter != 3*time.Minute || e.Message() != "Too many tries. Try again in 3 minutes." {
 		t.Fatalf("right PIN while locked: %v", err)
@@ -394,26 +394,69 @@ func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
 	}
 }
 
-func TestPinThrottleIsPerPersonAndDevice(t *testing.T) {
+func TestPinThrottleIsPerDevice(t *testing.T) {
 	f := newFixture(t, start)
 	ctx := t.Context()
+	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
 	for range 5 {
 		f.wrong(t)
 	}
-	// Colton is locked on the wall, but not on his phone.
+	// The wall takes nobody's PIN now, since nobody said whose they were guessing.
+	_, _, err := f.svc.StartPIN(ctx, f.device.ID, "2468", false)
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Refused {
+		t.Fatalf("another person's PIN on a locked wall: %v", err)
+	}
+	// A phone is another device, and is not locked.
 	phone, _, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.StartPIN(ctx, phone.ID, f.colton.ID, "1234"); err != nil {
+	if _, _, err := f.svc.StartPIN(ctx, phone.ID, "1234", false); err != nil {
 		t.Fatalf("a lock on one device should not reach another: %v", err)
 	}
-	// And someone else is not locked on the wall.
+	// Setting a PIN is the way out: it forgets the wrong guesses everywhere.
+	if err := f.svc.SetPIN(ctx, f.philip.ID, "1357"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, "1234", false); err != nil {
+		t.Fatalf("after a PIN was set: %v", err)
+	}
+}
+
+func TestThePinSaysWhoItIs(t *testing.T) {
+	f := newFixture(t, start)
+	ctx := t.Context()
 	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.philip.ID, "2468"); err != nil {
-		t.Fatalf("a lock on one person should not reach another: %v", err)
+	for pin, want := range map[string]int64{"1234": f.colton.ID, "2468": f.philip.ID} {
+		_, sess, err := f.svc.StartPIN(ctx, f.device.ID, pin, false)
+		if err != nil || sess.PersonID != want {
+			t.Fatalf("PIN %s: person %d, %v; want %d", pin, sess.PersonID, err, want)
+		}
+	}
+	// Where only a parent will do, a child's PIN opens nothing and is not a
+	// wrong guess.
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, "2468", true); !errors.Is(err, auth.ErrNotParent) {
+		t.Fatalf("a child's PIN where a parent is needed: %v", err)
+	}
+	_, _, err := f.svc.StartPIN(ctx, f.device.ID, "0000", true)
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
+		t.Fatalf("the count after a child's PIN and one wrong one: %v", err)
+	}
+	if _, sess, err := f.svc.StartPIN(ctx, f.device.ID, "1234", true); err != nil || sess.PersonID != f.colton.ID {
+		t.Fatalf("a parent's PIN where a parent is needed: %v", err)
+	}
+
+	// Two people cannot have the same PIN, or it would say nothing.
+	if err := f.svc.SetPIN(ctx, f.philip.ID, "1234"); !errors.Is(err, auth.ErrPinTaken) {
+		t.Fatalf("taking a parent's PIN: %v", err)
+	}
+	// Keeping your own is fine.
+	if err := f.svc.SetPIN(ctx, f.colton.ID, "1234"); err != nil {
+		t.Fatalf("setting the PIN you already have: %v", err)
 	}
 }
 
@@ -421,14 +464,10 @@ func TestStartPINRefusals(t *testing.T) {
 	f := newFixture(t, start)
 	ctx := t.Context()
 
-	// Nobody there.
-	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, 999_999, "1234"); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("unknown person: %v", err)
-	}
-	// Someone with no PIN: the same answer as a wrong PIN, and it counts.
-	_, _, err := f.svc.StartPIN(ctx, f.device.ID, f.philip.ID, "1234")
+	// A PIN that is nobody's counts.
+	_, _, err := f.svc.StartPIN(ctx, f.device.ID, "9876", false)
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
-		t.Fatalf("a person with no PIN: %v", err)
+		t.Fatalf("nobody's PIN: %v", err)
 	}
 	// Someone inactive, even with the right PIN.
 	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
@@ -436,7 +475,7 @@ func TestStartPINRefusals(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "1234")
+	_, _, err = f.svc.StartPIN(ctx, f.device.ID, "1234", false)
 	if _, ok := errors.AsType[*auth.PinError](err); !ok {
 		t.Fatalf("an inactive person: %v", err)
 	}
@@ -517,7 +556,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 	lastYear := clock.System().Now().AddDate(-1, 0, 0).UTC().Truncate(time.Second)
 	f := newFixture(t, lastYear)
 
-	token, sess, err := f.svc.StartPIN(t.Context(), f.device.ID, f.colton.ID, "1234")
+	token, sess, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
 	if err != nil {
 		t.Fatalf("StartPIN a year ago: %v", err)
 	}
@@ -589,10 +628,10 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
 		t.Fatalf("after a new PIN: %+v", got)
 	}
-	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "1234"); err == nil {
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, "1234", false); err == nil {
 		t.Fatal("the old PIN still works")
 	}
-	token, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999")
+	token, _, err := f.svc.StartPIN(ctx, f.device.ID, "9999", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -613,7 +652,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	}
 
 	// Clearing the PIN signs out, and then no PIN is right.
-	token, _, err = f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999")
+	token, _, err = f.svc.StartPIN(ctx, f.device.ID, "9999", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,7 +662,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
 		t.Fatalf("after clearing the PIN: %+v", got)
 	}
-	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, f.colton.ID, "9999"); err == nil {
+	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, "9999", false); err == nil {
 		t.Fatal("a cleared PIN still works")
 	}
 
@@ -903,7 +942,14 @@ func TestParentAddAndPinReset(t *testing.T) {
 		t.Fatalf("a second parent should get the next colour and place: %+v then %+v", haley, colton)
 	}
 
-	if _, err := svc.ParentAdd(ctx, "Colton", "1234"); !errors.Is(err, store.ErrConflict) {
+	if _, err := svc.ParentAdd(ctx, "Colton", "9753"); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a taken name: %v", err)
+	}
+	// A taken PIN is refused before anyone is made.
+	if _, err := svc.ParentAdd(ctx, "Dana", "1234"); !errors.Is(err, auth.ErrPinTaken) {
+		t.Fatalf("a taken PIN: %v", err)
+	}
+	if _, err := db.PersonByName(ctx, "Dana"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a taken name: %v", err)
 	}
 	if _, err := svc.ParentAdd(ctx, "   ", "1234"); err == nil {
@@ -923,17 +969,17 @@ func TestParentAddAndPinReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 5 {
-		if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "0000"); err == nil {
+		if _, _, err := svc.StartPIN(ctx, device.ID, "0000", false); err == nil {
 			t.Fatal("a wrong PIN worked")
 		}
 	}
 	if _, err := svc.PinReset(ctx, "Colton", "2468"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "2468"); err != nil {
+	if _, _, err := svc.StartPIN(ctx, device.ID, "2468", false); err != nil {
 		t.Fatalf("the new PIN right after a reset, despite the earlier lock: %v", err)
 	}
-	if _, _, err := svc.StartPIN(ctx, device.ID, colton.ID, "1234"); err == nil {
+	if _, _, err := svc.StartPIN(ctx, device.ID, "1234", false); err == nil {
 		t.Fatal("the old PIN still works after a reset")
 	}
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiJson } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { PersonList, Session, StartPinSession } from '@/lib/wire';
+import type { Session, StartPinSession } from '@/lib/wire';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
@@ -18,20 +18,7 @@ export function useSession() {
 }
 
 /**
-The grown-ups who can unlock this screen: parents with a PIN. Asked for only
-while someone is being asked who they are.
-*/
-export function useParentsWithPin(isAsked: boolean) {
-  return useQuery({
-    queryKey: qk.people.list(),
-    queryFn: () => apiJson<PersonList>('GET', '/people'),
-    enabled: isAsked,
-    select: (list) => list.people.filter((person) => person.role === 'parent' && person.hasPin),
-  });
-}
-
-/**
-Signs a person in on this screen with their PIN. Everything this screen
+Signs in whoever the PIN belongs to on this screen. Everything this screen
 holds was fetched as someone else, so all of it is fetched again.
 */
 export function useStartPin() {

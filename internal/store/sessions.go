@@ -37,12 +37,11 @@ type PinSessionParams struct {
 	ExpiresAt time.Time
 }
 
-// PinThrottle counts wrong PINs for one person on one device.
+// PinThrottle counts wrong PINs tapped on one device.
 type PinThrottle struct {
-	PersonID int64
 	DeviceID int64
 	Failures int
-	// LockedUntil is set while the pair is locked out.
+	// LockedUntil is set while the device takes no PIN at all.
 	LockedUntil *time.Time
 }
 
@@ -127,45 +126,43 @@ func (db *DB) PinSessionTouch(ctx context.Context, id int64) error {
 	return nil
 }
 
-// PinThrottleLockTx returns the throttle row for a person on a device,
-// creating it when there is none, and holds it locked until the transaction
-// ends: two guesses at once are counted one after the other.
-func (db *DB) PinThrottleLockTx(ctx context.Context, tx Tx, personID, deviceID int64) (PinThrottle, error) {
+// PinThrottleLockTx returns the throttle row for a device, creating it when
+// there is none, and holds it locked until the transaction ends: two guesses
+// at once are counted one after the other.
+func (db *DB) PinThrottleLockTx(ctx context.Context, tx Tx, deviceID int64) (PinThrottle, error) {
 	_, err := tx.tx.Exec(ctx, `
-		INSERT INTO pin_throttle (person_id, device_id, failures, updated_at)
-		VALUES ($1, $2, 0, $3)
-		ON CONFLICT (person_id, device_id) DO NOTHING`, personID, deviceID, db.now())
+		INSERT INTO pin_throttle (device_id, failures, updated_at) VALUES ($1, 0, $2)
+		ON CONFLICT (device_id) DO NOTHING`, deviceID, db.now())
 	if err != nil {
 		return PinThrottle{}, fmt.Errorf("store: lock pin throttle: %w", pgErr(err))
 	}
-	th := PinThrottle{PersonID: personID, DeviceID: deviceID}
+	th := PinThrottle{DeviceID: deviceID}
 	err = tx.tx.QueryRow(ctx, `
-		SELECT failures, locked_until FROM pin_throttle
-		WHERE person_id = $1 AND device_id = $2
-		FOR UPDATE`, personID, deviceID).Scan(&th.Failures, &th.LockedUntil)
+		SELECT failures, locked_until FROM pin_throttle WHERE device_id = $1 FOR UPDATE`,
+		deviceID).Scan(&th.Failures, &th.LockedUntil)
 	if err != nil {
 		return PinThrottle{}, fmt.Errorf("store: lock pin throttle: %w", pgErr(err))
 	}
 	return th, nil
 }
 
-// PinThrottleSaveTx stores the count and the lock for a person on a device.
+// PinThrottleSaveTx stores the count and the lock for a device.
 func (db *DB) PinThrottleSaveTx(ctx context.Context, tx Tx, th PinThrottle) error {
 	_, err := tx.tx.Exec(ctx, `
-		UPDATE pin_throttle SET failures = $3, locked_until = $4, updated_at = $5
-		WHERE person_id = $1 AND device_id = $2`,
-		th.PersonID, th.DeviceID, th.Failures, th.LockedUntil, db.now())
+		UPDATE pin_throttle SET failures = $2, locked_until = $3, updated_at = $4 WHERE device_id = $1`,
+		th.DeviceID, th.Failures, th.LockedUntil, db.now())
 	if err != nil {
 		return fmt.Errorf("store: save pin throttle: %w", pgErr(err))
 	}
 	return nil
 }
 
-// PinThrottleClearForPerson forgets every wrong guess at a person's PIN, on
-// every device. Called when the PIN is reset.
-func (db *DB) PinThrottleClearForPerson(ctx context.Context, personID int64) error {
-	if _, err := db.pool.Exec(ctx, `DELETE FROM pin_throttle WHERE person_id = $1`, personID); err != nil {
-		return fmt.Errorf("store: clear pin throttle for person %d: %w", personID, pgErr(err))
+// PinThrottleClear forgets every wrong PIN on every device. Called when a
+// PIN is set, which only a parent or the command line can do: it is the way
+// out of a screen someone locked by guessing.
+func (db *DB) PinThrottleClear(ctx context.Context) error {
+	if _, err := db.pool.Exec(ctx, `DELETE FROM pin_throttle`); err != nil {
+		return fmt.Errorf("store: clear pin throttle: %w", pgErr(err))
 	}
 	return nil
 }

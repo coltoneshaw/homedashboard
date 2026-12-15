@@ -1341,10 +1341,8 @@
       "StartPinSession": {
         "additionalProperties": false,
         "properties": {
-          "personId": {
-            "format": "int64",
-            "minimum": 1,
-            "type": "integer"
+          "parentOnly": {
+            "type": "boolean"
           },
           "pin": {
             "pattern": "^[0-9]{4,8}$",
@@ -1352,7 +1350,6 @@
           }
         },
         "required": [
-          "personId",
           "pin"
         ],
         "type": "object"
@@ -3337,7 +3334,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nOnly on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for a wrong PIN and 429, with Retry-After, while the person is locked out on this device.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {
@@ -3389,7 +3386,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Sign a person in with their PIN",
+        "summary": "Sign in whoever the PIN belongs to",
         "tags": [
           "Session"
         ]

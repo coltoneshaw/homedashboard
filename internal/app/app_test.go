@@ -139,7 +139,7 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 	if len(people.People) != 1 || people.People[0].Name != "Dana" || !people.People[0].HasPin || people.People[0].Role != "parent" {
 		t.Fatalf("people: %+v", people.People)
 	}
-	if resp := b.do(http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: people.People[0].ID, PIN: "2468"}); resp.StatusCode != http.StatusOK {
+	if resp := b.do(http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}); resp.StatusCode != http.StatusOK {
 		t.Fatalf("the PIN: status %d", resp.StatusCode)
 	}
 
@@ -210,7 +210,7 @@ func TestPinResetFromTheHost(t *testing.T) {
 	}
 	phone, _, _ := a.Auth.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
 	for range 5 {
-		_, _, _ = a.Auth.StartPIN(ctx, phone.ID, dana.ID, "0000")
+		_, _, _ = a.Auth.StartPIN(ctx, phone.ID, "0000", false)
 	}
 
 	out, err := cli(t, a, "", "pin", "reset", "Dana", "--pin=1357")
@@ -222,10 +222,10 @@ func TestPinResetFromTheHost(t *testing.T) {
 	}
 	// The new PIN works at once, on the phone that was locked; the old one
 	// does not; the old session is over.
-	if _, _, err := a.Auth.StartPIN(ctx, phone.ID, dana.ID, "1357"); err != nil {
+	if _, _, err := a.Auth.StartPIN(ctx, phone.ID, "1357", false); err != nil {
 		t.Fatalf("the new PIN on the locked phone: %v", err)
 	}
-	if _, _, err := a.Auth.StartPIN(ctx, device.ID, dana.ID, "2468"); err == nil {
+	if _, _, err := a.Auth.StartPIN(ctx, device.ID, "2468", false); err == nil {
 		t.Fatal("the old PIN still works")
 	}
 	sess, err := a.DB.PinSessionByTokenHash(ctx, hashOf(token))

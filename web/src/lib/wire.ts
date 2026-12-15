@@ -443,8 +443,15 @@ export interface EnrollDevice {
  * StartPinSession is the request body for POST /api/v1/session/pin.
  */
 export interface StartPinSession {
-  personId: number /* int64 */;
+  /**
+   * PIN says who is there: no two people in the family share one.
+   */
   pin: string;
+  /**
+   * ParentOnly refuses a PIN that is right but not a parent's, without
+   * signing anyone in. For the things on the wall only a grown-up does.
+   */
+  parentOnly?: boolean;
 }
 /**
  * Settings is the household's settings.

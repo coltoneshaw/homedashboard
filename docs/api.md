@@ -49,6 +49,8 @@ Each operation names one capability:
 
 Reading what the wall shows is `CapWall`. Changing how the household is set up is `CapParent`. Something a child does at the wall (ticking a chore) is `CapWall`.
 
+A PIN is how a person says who they are at an enrolled screen, and it is all they say: `POST /api/v1/session/pin` takes `{ "pin": "1234" }` and signs in whoever it belongs to. So no two people may have the same PIN (setting one that is taken is a 409), and wrong PINs are counted for the screen, not for a person: five in a row and the screen takes no PIN for a while. `parentOnly` refuses a right PIN that is not a parent's without signing anyone in; it is what every "a parent's PIN" prompt sends.
+
 ### Kid lock
 
 A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`). The lock is the device's, is in the session answer as `isLocked`, survives a reload, and ends only when a parent unlocks it.

@@ -52,8 +52,11 @@ type EnrollDevice struct {
 
 // StartPinSession is the request body for POST /api/v1/session/pin.
 type StartPinSession struct {
-	PersonID int64  `json:"personId" minimum:"1"`
-	PIN      string `json:"pin" pattern:"^[0-9]{4,8}$"`
+	// PIN says who is there: no two people in the family share one.
+	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`
+	// ParentOnly refuses a PIN that is right but not a parent's, without
+	// signing anyone in. For the things on the wall only a grown-up does.
+	ParentOnly bool `json:"parentOnly,omitempty"`
 }
 
 // Settings is the household's settings.

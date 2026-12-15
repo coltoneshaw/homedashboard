@@ -129,17 +129,16 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	wall := ts.asDevice(t)
-	pin := func(c *testClient, personID int64, pin string) *http.Response {
-		return do(t, c, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: personID, PIN: pin})
+	pin := func(c *testClient, pin string) *http.Response {
+		return do(t, c, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: pin})
 	}
 
-	// Not a PIN at all, and nobody at all.
-	wantStatus(t, pin(wall, colton.ID, "12"), http.StatusUnprocessableEntity)
-	wantStatus(t, pin(wall, colton.ID, "abcd"), http.StatusUnprocessableEntity)
-	wantStatus(t, pin(wall, 999_999, "1234"), http.StatusNotFound)
+	// Not a PIN at all.
+	wantStatus(t, pin(wall, "12"), http.StatusUnprocessableEntity)
+	wantStatus(t, pin(wall, "abcd"), http.StatusUnprocessableEntity)
 
 	// Wrong.
-	resp := pin(wall, colton.ID, "0000")
+	resp := pin(wall, "0000")
 	if got := wantProblem(t, resp, http.StatusUnauthorized); got != "Wrong PIN. 4 tries left." {
 		t.Fatalf("detail %q", got)
 	}
@@ -148,7 +147,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 	}
 
 	// Right.
-	resp = pin(wall, colton.ID, "1234")
+	resp = pin(wall, "1234")
 	wantStatus(t, resp, http.StatusOK)
 	cookie := setCookie(resp, auth.PinCookieName)
 	if cookie == nil || cookie.Value == "" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode ||
@@ -181,7 +180,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
 
 	// A stolen PIN cookie on another device is just that device.
-	resp = pin(wall, colton.ID, "1234")
+	resp = pin(wall, "1234")
 	stolen := setCookie(resp, auth.PinCookieName).Value
 	other := ts.asDevice(t)
 	other.cookies[auth.PinCookieName] = stolen
@@ -196,7 +195,7 @@ func TestPinNeedsADeviceUnderIt(t *testing.T) {
 	if err := ts.Auth.SetPIN(t.Context(), colton.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
-	body := wire.StartPinSession{PersonID: colton.ID, PIN: "1234"}
+	body := wire.StartPinSession{PIN: "1234"}
 
 	// No device: nothing to try a PIN on.
 	wantStatus(t, do(t, ts.anonymous(), http.MethodPost, "/api/v1/session/pin", body), http.StatusUnauthorized)
@@ -223,7 +222,7 @@ func TestPinLockoutThroughTheAPI(t *testing.T) {
 	}
 	wall := ts.asDevice(t)
 	try := func(pin string) *http.Response {
-		return do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: colton.ID, PIN: pin})
+		return do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: pin})
 	}
 
 	for i, want := range []string{

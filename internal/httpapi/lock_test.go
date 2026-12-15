@@ -86,7 +86,7 @@ func TestKidLock(t *testing.T) {
 	if got := change(signedIn(colton.ID)); got != http.StatusOK {
 		t.Fatalf("a parent's change on a locked wall: %d", got)
 	}
-	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PersonID: philip.ID, PIN: "2468"}),
+	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}),
 		http.StatusOK)
 	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
 	// The lock is this screen's, not the house's.

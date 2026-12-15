@@ -245,6 +245,9 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 		if errors.Is(err, auth.ErrInvalidPIN) {
 			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
 		}
+		if errors.Is(err, auth.ErrPinTaken) {
+			return nil, huma.Error409Conflict("Someone else already has that PIN. Pick another.")
+		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
