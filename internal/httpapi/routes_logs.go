@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -117,7 +118,8 @@ func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wi
 		if m, ok := s.mods.Find(e.Module); ok {
 			entry.ModuleName = m.Name
 		} else if e.Module == platformModule {
-			entry.ModuleName = "Platform"
+			// The platform is where everything is; its callers need no prefix.
+			entry.ModuleName, entry.Caller = "Platform", e.Kind
 		}
 		switch {
 		case e.ActorPersonID != nil:
@@ -126,7 +128,19 @@ func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wi
 			entry.Actor.Name = screens[*e.ActorDeviceID]
 		}
 		for _, fact := range e.Facts {
-			entry.Fields[fact.Label] = fact.Value
+			switch {
+			case e.Source != kit.SourceAPI:
+				entry.Fields[fact.Label] = fact.Value
+			case fact.Label == "method":
+				entry.Method = fact.Value
+			case fact.Label == "path":
+				entry.Path = fact.Value
+			case fact.Label == "status":
+				// Written by the server as a number; one that is not reads as 0.
+				entry.Status, _ = strconv.Atoi(fact.Value)
+			default:
+				entry.Fields[fact.Label] = fact.Value
+			}
 		}
 		for _, step := range e.Steps {
 			entry.Calls = append(entry.Calls, wire.LogCall{

@@ -37,13 +37,16 @@ const everything = [
     module: 'platform',
     moduleName: 'Platform',
     kind: 'update-settings',
-    caller: 'platform.update-settings',
+    caller: 'update-settings',
     subject: '',
-    message: 'Change the settings',
+    message: 'Request refused',
+    method: 'PUT',
+    path: '/api/v1/settings',
+    status: 403,
     actor: logActor({ kind: 'device', name: 'Kitchen wall', deviceId: 7 }),
     ip: '192.168.1.20',
     requestId: 'abc123def456',
-    fields: { method: 'PUT', path: '/api/v1/settings', status: '403' },
+    fields: { operation: 'Change the settings' },
     calls: [],
   }),
   logEntry({
@@ -106,27 +109,48 @@ describe('LogsAdmin', () => {
       'Time',
       'Level',
       'Caller',
+      'Method',
+      'Endpoint',
+      'Status',
+      'Code',
       'Message',
       'Who',
       'IP',
       'Took',
     ]);
     const [failed, refused, worked] = screen.getAllByRole('row').slice(1);
-    expect(failed).toHaveTextContent('error');
-    expect(failed).toHaveTextContent('calendar.sync');
-    expect(failed).toHaveTextContent(
-      'Read Google Calendarupstream_refused: outside: GET www.googleapis.com answered 403: outside: refused',
+    const cells = (row: HTMLElement | undefined) =>
+      within(row ?? document.body)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(cells(failed)).toEqual([
+      expect.stringMatching(/^Dec 14 /),
+      'error',
+      'calendar.sync',
+      '',
+      '',
+      '',
+      'upstream_refused',
+      'system',
+      '',
+      '10.20 s',
+    ]);
+    expect(within(failed ?? document.body).getByRole('rowheader')).toHaveTextContent(
+      'Read Google Calendaroutside: GET www.googleapis.com answered 403: outside: refused',
     );
-    expect(failed).toHaveTextContent('system');
-    expect(failed).toHaveTextContent('10.20 s');
-    expect(refused).toHaveTextContent('warn');
-    expect(refused).toHaveTextContent('platform.update-settings');
-    expect(refused).toHaveTextContent('forbidden: Forbidden');
-    expect(refused).toHaveTextContent('Kitchen wall');
-    expect(refused).toHaveTextContent('192.168.1.20');
-    expect(worked).toHaveTextContent('money.sync');
-    expect(worked).toHaveTextContent('Haley');
-    expect(worked).toHaveTextContent('420 ms');
+    expect(cells(refused)).toEqual([
+      expect.stringMatching(/^Dec 14 /),
+      'warn',
+      'update-settings',
+      'PUT',
+      '/api/v1/settings',
+      '403',
+      'forbidden',
+      'Kitchen wall',
+      '192.168.1.20',
+      '420 ms',
+    ]);
+    expect(cells(worked).slice(1, 8)).toEqual(['info', 'money.sync', '', '', '', '', 'Haley']);
   });
 
   it('opens a line beside the list: its attributes, its calls and the record as JSON', async () => {
@@ -149,8 +173,8 @@ describe('LogsAdmin', () => {
     expect(panel.getByRole('separator', { name: 'Resize the panel' })).toBeVisible();
 
     // Another line takes its place; the cross closes it.
-    await userEvent.click(screen.getByRole('rowheader', { name: /Change the settings/ }));
-    const next = within(await screen.findByRole('dialog', { name: 'Change the settings' }));
+    await userEvent.click(screen.getByRole('rowheader', { name: /Request refused/ }));
+    const next = within(await screen.findByRole('dialog', { name: 'Request refused' }));
     await userEvent.click(next.getByRole('button', { name: 'Show everything from this request' }));
     expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('abc123def456');
     await userEvent.click(screen.getByRole('button', { name: 'Close the panel' }));
@@ -181,7 +205,7 @@ describe('LogsAdmin', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Source' }), 'API requests');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Module' }), 'Platform');
     await userEvent.click(await screen.findByRole('button', { name: 'Show older' }));
-    expect(await shown()).toEqual(['Change the settingsforbidden: Forbidden']);
+    expect(await shown()).toEqual(['Request refusedForbidden']);
     expect(asked).toContain('level=debug&code=forbidden&source=api&module=platform&limit=200');
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));

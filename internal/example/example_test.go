@@ -405,7 +405,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	audit := logs("source=api&level=debug").Entries
 	byKind := map[string]wire.LogEntry{}
 	for _, e := range audit {
-		if e.Fields["method"] == http.MethodGet {
+		if e.Method == http.MethodGet {
 			t.Fatalf("a read that worked is in the log: %+v", e)
 		}
 		if _, seen := byKind[e.Kind+" "+e.Level]; !seen {
@@ -413,10 +413,10 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		}
 	}
 	syncAsked, found := byKind["sync-integration info"]
-	if !found || syncAsked.Module != "platform" || syncAsked.ModuleName != "Platform" || syncAsked.Caller != "platform.sync-integration" ||
+	if !found || syncAsked.Module != "platform" || syncAsked.ModuleName != "Platform" || syncAsked.Caller != "sync-integration" || syncAsked.Message != "Request completed" || syncAsked.Method != http.MethodPost ||
 		syncAsked.Actor.Kind != "person" || syncAsked.Actor.PersonID == nil || syncAsked.Actor.DeviceID == nil || syncAsked.Actor.Name == "" ||
-		syncAsked.IP == "" || syncAsked.RequestID == "" || syncAsked.Fields["status"] != "200" ||
-		syncAsked.Fields["path"] != "/api/v1/integrations/"+example.Almanac+"/sync" || syncAsked.Code != "" {
+		syncAsked.IP == "" || syncAsked.RequestID == "" || syncAsked.Status != http.StatusOK ||
+		syncAsked.Path != "/api/v1/integrations/"+example.Almanac+"/sync" || syncAsked.Code != "" {
 		t.Fatalf("a parent asking for a read: %+v (of %d)", syncAsked, len(audit))
 	}
 	// The same request's id finds what it did and what was done for it.
@@ -427,7 +427,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	// screen nobody was signed in on, a moment ago.
 	refused := logs("source=api&code=forbidden&level=warn").Entries
 	if len(refused) == 0 || refused[0].Level != "warn" || refused[0].Actor.Kind != "device" || refused[0].Actor.DeviceID == nil ||
-		refused[0].Error == "" || refused[0].Fields["status"] != "403" {
+		refused[0].Error == "" || refused[0].Status != http.StatusForbidden || refused[0].Message != "Request refused" {
 		t.Fatalf("what was refused: %+v", refused)
 	}
 

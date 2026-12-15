@@ -276,10 +276,18 @@ export interface LogEntry {
   moduleName: string;
   /**
    * Kind is the caller inside the module: an operation's id, "sync".
-   * Caller is the two together, "calendar.sync".
+   * Caller is the two together, "calendar.sync"; the platform's own are
+   * the kind alone, "update-settings".
    */
   kind: string;
   caller: string;
+  /**
+   * Method, Path and Status are the request's, for an entry whose source
+   * is api: "POST", "/api/v1/settings", 403. "" and 0 for anything else.
+   */
+  method: string;
+  path: string;
+  status: number /* int */;
   /**
    * Subject is which thing it was about: an integration's key.
    */
@@ -305,8 +313,8 @@ export interface LogEntry {
    */
   durationMs: number /* int64 */;
   /**
-   * Fields are the few values kept with it: a request's method, path and
-   * status, what a read fetched.
+   * Fields are the few values kept with it: what a read fetched, the
+   * operation a request was.
    */
   fields: { [key: string]: string};
   /**

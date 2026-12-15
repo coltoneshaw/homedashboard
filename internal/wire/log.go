@@ -28,9 +28,15 @@ type LogEntry struct {
 	Module     string `json:"module"`
 	ModuleName string `json:"moduleName"`
 	// Kind is the caller inside the module: an operation's id, "sync".
-	// Caller is the two together, "calendar.sync".
+	// Caller is the two together, "calendar.sync"; the platform's own are
+	// the kind alone, "update-settings".
 	Kind   string `json:"kind"`
 	Caller string `json:"caller"`
+	// Method, Path and Status are the request's, for an entry whose source
+	// is api: "POST", "/api/v1/settings", 403. "" and 0 for anything else.
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Status int    `json:"status"`
 	// Subject is which thing it was about: an integration's key.
 	Subject string `json:"subject"`
 	// Actor is who did it.
@@ -43,8 +49,8 @@ type LogEntry struct {
 	RequestID string `json:"requestId"`
 	// DurationMs is how long it took, in milliseconds.
 	DurationMs int64 `json:"durationMs"`
-	// Fields are the few values kept with it: a request's method, path and
-	// status, what a read fetched.
+	// Fields are the few values kept with it: what a read fetched, the
+	// operation a request was.
 	Fields map[string]string `json:"fields"`
 	// Calls are the calls it made to an outside system, in order.
 	Calls []LogCall `json:"calls"`

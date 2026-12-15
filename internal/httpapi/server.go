@@ -20,7 +20,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -320,8 +319,7 @@ func (s *Server) recordRequest(ctx context.Context, req huma.Context, note *kit.
 	}
 	entry := kit.Entry{
 		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Started: started, Actor: &note.Who,
-		// As an access log says it: what was asked and how it was answered.
-		Title: method + " " + req.URL().Path + " " + strconv.Itoa(status),
+		Title: requestWords(status),
 		Code:  kit.CodeOfStatus(status), Refused: status < http.StatusInternalServerError,
 		Facts: []kit.Fact{
 			{Label: "method", Value: method},
@@ -359,6 +357,19 @@ func (a *auditedRequest) SetStatus(code int) {
 		a.record(code)
 	}
 	a.request.SetStatus(code)
+}
+
+// requestWords is a request's message in the log. What was asked and how it
+// was answered are the entry's method, path and status.
+func requestWords(status int) string {
+	switch {
+	case status >= http.StatusInternalServerError:
+		return "Request failed"
+	case status >= http.StatusBadRequest:
+		return "Request refused"
+	default:
+		return "Request completed"
+	}
 }
 
 // platformModule is the module the platform's own endpoints are logged

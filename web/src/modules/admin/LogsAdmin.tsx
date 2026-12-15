@@ -72,6 +72,9 @@ function Record({
     ['error', entry.error],
     ['detail', entry.detail],
     ['caller', entry.caller],
+    ['method', entry.method],
+    ['path', entry.path],
+    ['status', entry.status === 0 ? '' : String(entry.status)],
     ['source', entry.source],
     ['subject', entry.subject],
     ['actor', `${actorWords(entry)} (${entry.actor.kind})`],
@@ -290,7 +293,7 @@ export function LogsAdmin() {
               <DataTable<LogEntry>
                 rows={list.entries}
                 rowKey={(entry) => entry.id}
-                minWidth={980}
+                minWidth={1280}
                 isDense
                 isPlain
                 onOpen={(entry) => {
@@ -323,6 +326,38 @@ export function LogsAdmin() {
                     ),
                   },
                   {
+                    header: 'Method',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code">
+                        {entry.method}
+                      </Text>
+                    ),
+                  },
+                  {
+                    header: 'Endpoint',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code">
+                        {entry.path}
+                      </Text>
+                    ),
+                  },
+                  {
+                    header: 'Status',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code">
+                        {entry.status === 0 ? '' : entry.status}
+                      </Text>
+                    ),
+                  },
+                  {
+                    header: 'Code',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code" tone={toneOf(entry.level)}>
+                        {entry.code}
+                      </Text>
+                    ),
+                  },
+                  {
                     header: 'Message',
                     isRowHeader: true,
                     cell: (entry) => (
@@ -330,9 +365,9 @@ export function LogsAdmin() {
                         <Text size="sm" kind="strong">
                           {entry.message}
                         </Text>
-                        {entry.code === '' ? null : (
-                          <Text size="sm" kind="code" tone={toneOf(entry.level)}>
-                            {entry.code}: {entry.error}
+                        {entry.error === '' ? null : (
+                          <Text size="sm" tone={entry.level === 'error' ? 'urgent' : 'quiet'}>
+                            {entry.error}
                           </Text>
                         )}
                       </Stack>
