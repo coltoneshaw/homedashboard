@@ -43,4 +43,5 @@ export const qk = {
   today: keys('today'),
   dashboard: keys('dashboard'),
   modules: keys('modules'),
+  notices: keys('notices'),
 };

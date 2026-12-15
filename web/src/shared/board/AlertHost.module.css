@@ -1,0 +1,14 @@
+/* The strip the alerts sit in lets taps through to the screen; only the cards take them. */
+.host {
+  pointer-events: none;
+}
+
+.alert {
+  pointer-events: auto;
+  width: min(100%, calc(var(--mantine-spacing-xl) * 28));
+}
+
+/* The icon keeps its size when a long title wraps beside it. */
+.icon {
+  flex: none;
+}

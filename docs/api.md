@@ -93,6 +93,23 @@ s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}
 - `Type` is `thing.happened`.
 - `Topics` are query-key roots from `web/src/lib/queryKeys.ts`. Every screen refetches what it holds under those roots, so a topic is chosen by asking "which queries are now stale".
 - A refused write publishes nothing. The tests check both.
+- An event that should leave the house carries `Data`, and only then is it offered to webhooks. `notice.raised` does; `notice.updated` and `notice.cleared` do not, so a count ticking up does not buzz a phone twice.
+
+### Notices
+
+Anything that wants the family's attention is a notice, raised through one endpoint so the dock, the faces and the alerts all agree:
+
+```
+POST /api/v1/notices
+{ "type": "house.doorbell", "subject": "front", "kind": "event", "level": "attention",
+  "title": "Someone is at the front door", "expiresInSeconds": 120 }
+```
+
+- `type` is `module.name`; the module must be one in `internal/modules`.
+- `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
+- `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
+- `personId` makes it one person's. `count` is how many things it stands for.
+- The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
 ## 7. Adding an endpoint
 

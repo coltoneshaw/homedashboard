@@ -52,6 +52,7 @@ describe('qk', () => {
       'today',
       'dashboard',
       'modules',
+      'notices',
     ]);
   });
 });

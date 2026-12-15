@@ -18,6 +18,7 @@ import { ThemedMantine } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
+import { NoticesAdmin } from './NoticesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { WebhooksAdmin } from './WebhooksAdmin';
@@ -43,6 +44,12 @@ const last: readonly AdminSection[] = [
     label: 'Modules',
     about: 'Which parts of the dashboard this family has on.',
     Component: ModulesAdmin,
+  },
+  {
+    path: 'notices',
+    label: 'Notices',
+    about: 'What the dashboard is telling the family, and a test of each kind.',
+    Component: NoticesAdmin,
   },
   {
     path: 'themes',

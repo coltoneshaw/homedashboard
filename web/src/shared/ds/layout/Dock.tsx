@@ -1,4 +1,13 @@
-import { Button, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
+import {
+  Button,
+  Group,
+  Indicator,
+  Paper,
+  Stack,
+  Text,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconMicrophone, IconVolume } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router';
@@ -13,6 +22,10 @@ export interface DockItem {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  /**
+  How many things on that screen want a look. Drawn as a coral count on the icon.
+  */
+  count?: number;
 }
 
 interface DockPerson {
@@ -80,12 +93,22 @@ export function Dock({
               className={pick(classes, 'item')}
               aria-current={item.to === active ? 'page' : undefined}
             >
-              <Stack gap={0} align="center">
-                <item.icon className={pick(classes, 'icon')} aria-hidden />
-                <Text size="sm" fw={700} inherit={false}>
-                  {item.label}
-                </Text>
-              </Stack>
+              <Indicator
+                color="coral"
+                size="lg"
+                label={item.count ?? 0}
+                disabled={(item.count ?? 0) <= 0}
+              >
+                <Stack gap={0} align="center">
+                  <item.icon className={pick(classes, 'icon')} aria-hidden />
+                  <Text size="sm" fw={700} inherit={false}>
+                    {item.label}
+                  </Text>
+                </Stack>
+              </Indicator>
+              {(item.count ?? 0) > 0 ? (
+                <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
+              ) : null}
             </UnstyledButton>
           ))}
         </Group>

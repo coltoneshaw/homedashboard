@@ -177,6 +177,81 @@ export interface ModuleInput {
 }
 
 //////////
+// source: notices.go
+
+/**
+ * Notice is one thing the dashboard is telling the family.
+ */
+export interface Notice {
+  id: number /* int64 */;
+  /**
+   * Type is "module.name": the module before the dot owns it.
+   */
+  type: string;
+  /**
+   * Module is the part of Type before the dot.
+   */
+  module: string;
+  /**
+   * Subject says which thing of that type, when a type has more than one.
+   */
+  subject: string;
+  /**
+   * Kind is standing for a count that stays until it is dealt with, event
+   * for a moment that is drawn over whatever screen is showing.
+   */
+  kind: 'standing' | 'event';
+  /**
+   * Level is attention for something to get to, urgent for something that
+   * should not wait.
+   */
+  level: 'attention' | 'urgent';
+  /**
+   * PersonID is whose it is. Absent for the whole family's.
+   */
+  personId?: number /* int64 */;
+  title: string;
+  detail: string;
+  /**
+   * Count is how many things it stands for: 2 to buy.
+   */
+  count: number /* int */;
+  createdAt: string /* RFC3339 */;
+  expiresAt?: string /* RFC3339 */;
+}
+/**
+ * NoticeList is the response of GET /api/v1/notices: everything that is up,
+ * urgent first.
+ */
+export interface NoticeList {
+  notices: Notice[];
+}
+/**
+ * NoticeInput is the request body for POST /api/v1/notices.
+ */
+export interface NoticeInput {
+  type: string;
+  subject?: string;
+  kind: 'standing' | 'event';
+  level: 'attention' | 'urgent';
+  /**
+   * PersonID is whose it is. Leave out for the whole family's.
+   */
+  personId?: number /* int64 */;
+  title: string;
+  detail?: string;
+  /**
+   * Count is how many things it stands for. Left out, one.
+   */
+  count?: number /* int */;
+  /**
+   * ExpiresInSeconds takes it down by itself after that long. Left out, it
+   * stays until it is cleared.
+   */
+  expiresInSeconds?: number /* int */;
+}
+
+//////////
 // source: people.go
 
 /**

@@ -15,6 +15,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerTodos(api)
 	s.registerBoards(api)
 	s.registerModules(api)
+	s.registerNotices(api)
 
 	// Features.
 	s.registerChores(api)
