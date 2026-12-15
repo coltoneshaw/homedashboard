@@ -10,10 +10,14 @@ export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presets } from './theme/presets';
 
 // Layout: the frame of a screen.
+export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
 export { Tile } from './layout/Tile';
+export { tileSpan } from './layout/tileSize';
+export type { TileSize } from './layout/tileSize';
 export { TileGrid } from './layout/TileGrid';
 export { Dock } from './layout/Dock';
+export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
 export { PageBar } from './layout/PageBar';
 export { SchemeToggle } from './layout/SchemeToggle';
@@ -40,12 +44,12 @@ export { WeekStrip } from './calendar/WeekStrip';
 
 // Progress: one drawing per kind of goal.
 export { Countdown } from './progress/Countdown';
-export { GoalCard } from './progress/GoalCard';
+export { GoalCard, GoalCardContent } from './progress/GoalCard';
 export { GoalDrawing } from './progress/GoalDrawing';
 export { displaysFor, goalPercent, goalStanding } from './progress/goalProgress';
 export type { GoalDisplay, GoalProgress } from './progress/goalProgress';
 export { GoalSettings } from './progress/GoalSettings';
-export type { GoalSettingsChange, GoalSize } from './progress/GoalSettings';
+export type { GoalSettingsChange } from './progress/GoalSettings';
 export { GoalForm } from './progress/GoalForm';
 export { GoalSheet } from './progress/GoalSheet';
 export { GoalStatus } from './progress/GoalStatus';

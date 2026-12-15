@@ -24,8 +24,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 - **Values live in `theme/tokens.ts` only.** Components use theme keys
   (`md`, `sun`) and CSS variables. `yarn lint` fails on a raw colour, a raw
   length or a numeric size prop anywhere else.
-- **Parts take data, not queries.** No fetching and no feature imports here; a
-  feature fetches and passes props.
+- **Parts take data, not queries.** No fetching and no module imports here; a
+  module fetches and passes props.
 - **Colour means something.** Dark is the one most important thing on a
   screen, yellow is the whole family, a person's colour is that person, coral
   is "needs attention" and nothing else.
@@ -34,7 +34,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 
 1. Put it in the family folder, with a doc comment saying when to use it.
 2. Export it from `index.ts`.
-3. Add it to `/design` (`features/design`) with a usage snippet in `usage.txt`.
+3. Add it to `/design` (`modules/design`) with a usage snippet in `usage.txt`.
    The page's test fails if a part has no snippet.
 4. Test what a person sees, through `test/renderUi`.
 
@@ -50,4 +50,8 @@ A new kind is added in `goalProgress.ts`, `GoalDrawing.tsx` and the kinds list i
 
 ## Wall screens
 
-A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. For a screen of tiles that the family can resize, use `TileGrid rows="fixed"`: every row is one unit tall, a tile's `size` decides how many cells it takes, and what is inside scales to fit. `wallColumns` sets the column count on the wall itself, which is wider than the widest named breakpoint.
+A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules.
+
+A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. `wallColumns` sets the column count on the wall itself, which is wider than the widest named breakpoint.
+
+A board the family can arrange is not built from `Tile` directly: see `@/shared/board` and `docs/modules.md`.

@@ -23,7 +23,7 @@ function isGuardedSource(path) {
     path.startsWith('src/shared/ds/theme/') ||
     path.startsWith('src/test/') ||
     path.startsWith('src/lib/') ||
-    path.startsWith('src/features/system/') ||
+    path.startsWith('src/modules/system/') ||
     path.includes('Admin') ||
     path.includes('.test.') ||
     path.endsWith('Fixtures.ts')

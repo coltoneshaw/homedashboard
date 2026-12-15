@@ -9,6 +9,14 @@
   grid-auto-rows: calc(var(--mantine-spacing-xl) * 9.4);
 }
 
+/* The rows share the height left on the screen. On a phone the grid is one column and scrolls. */
+@media (min-width: 62em) {
+  .grid[data-rows='fit'] {
+    flex: 1;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+
 /* The wall is far wider than the widest named breakpoint, so it gets its own column count. */
 @media (min-width: 120em) {
   .grid[data-wall] {

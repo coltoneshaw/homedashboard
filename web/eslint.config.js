@@ -99,10 +99,10 @@ export default tseslint.config(
   // JSX accessibility.
   { ...jsxA11y.flatConfigs.recommended, files: ['**/*.tsx'] },
 
-  // Structure. lib and shared are the layers every feature builds on, so a
-  // dependency from either into a feature or the app shell inverts the stack.
-  // One feature composing another is fine as long as it stays acyclic
-  // (import-x/no-cycle above).
+  // Structure. lib and shared are the layers every module builds on, so a
+  // dependency from either into a module or the app shell inverts the stack.
+  // The design system and the board engine are each imported through their
+  // index, so what is behind it stays free to move.
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
@@ -112,25 +112,43 @@ export default tseslint.config(
           zones: [
             {
               target: './src/lib',
-              from: ['./src/features', './src/shared', './src/app'],
+              from: ['./src/modules', './src/shared', './src/app'],
               message: 'lib is the bottom layer; move the shared part into lib instead.',
             },
             {
               target: './src/shared',
-              from: ['./src/features', './src/app'],
+              from: ['./src/modules', './src/app'],
               message:
-                'shared/ is feature-agnostic; a component that needs a feature belongs in it.',
+                'shared/ knows no module; a component that needs one belongs in that module.',
             },
             {
-              target: ['./src/app', './src/features', './src/test', './src/shared/ui'],
+              target: [
+                './src/app',
+                './src/modules',
+                './src/test',
+                './src/shared/ui',
+                './src/shared/board',
+              ],
               from: './src/shared/ds',
               except: ['./index.ts'],
               message: "Import the design system from '@/shared/ds'; its folders are private.",
             },
             {
-              target: './src/features',
+              target: ['./src/app', './src/modules', './src/test'],
+              from: './src/shared/board',
+              except: ['./index.ts'],
+              message: "Import the board engine from '@/shared/board'; its files are private.",
+            },
+            {
+              target: './src/shared/ds',
+              from: './src/shared/board',
+              message: 'The design system is below the board engine and must not know it.',
+            },
+            {
+              target: './src/modules',
               from: './src/app',
-              message: 'a feature must not import the app shell; the shell composes features.',
+              message:
+                'a module must not import the app shell; the shell is built from the modules.',
             },
           ],
         },
@@ -140,7 +158,7 @@ export default tseslint.config(
 
   // Fetching. A component reads data; how that data is cached, keyed and
   // retried is a separate job with a name, so useQuery lives in a named hook in
-  // a .ts module (see features/notes/useNotes.ts). useMutation is exempt: a
+  // a .ts module (see modules/system/useHealth.ts). useMutation is exempt: a
   // mutation often drives local component state.
   {
     files: ['src/**/*.tsx'],

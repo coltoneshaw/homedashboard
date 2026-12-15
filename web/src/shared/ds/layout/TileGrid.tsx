@@ -11,9 +11,11 @@ interface TileGridProperties {
   columns?: SimpleGridProps['cols'];
   /**
   content: rows are as tall as what is in them. fixed: every row is one
-  unit tall, so a tile's size alone decides how big it is and its content scales to fit.
+  unit tall, so a tile's size alone decides how big it is and its content
+  scales to fit. fit: the rows share whatever height the screen has left, for
+  a screen that never scrolls.
   */
-  rows?: 'content' | 'fixed';
+  rows?: 'content' | 'fixed' | 'fit';
   /**
   How many cells across on the wall itself, when that is more than a wide laptop gets.
   */

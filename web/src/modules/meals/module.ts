@@ -1,0 +1,17 @@
+import { IconToolsKitchen2 } from '@tabler/icons-react';
+import { defineModule } from '@/shared/board';
+import { MealsPage } from './MealsPage';
+import { StockPage } from './StockPage';
+
+/**
+The week's dinners, groceries and what is in the house.
+*/
+export const mealsModule = defineModule({
+  id: 'meals',
+  name: 'Meals',
+  nav: { to: '/meals', label: 'Meals', icon: IconToolsKitchen2 },
+  routes: [
+    { path: '/meals', Component: MealsPage },
+    { path: '/stock', Component: StockPage },
+  ],
+});

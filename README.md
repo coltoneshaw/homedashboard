@@ -229,7 +229,8 @@ internal/wire/          JSON shapes on the wire (source of web/src/lib/wire.ts),
 internal/httpapi/       huma routes under /api/v1 (routes_<area>.go), /healthz, the embedded SPA
 internal/httpserver/    the http.Server and its timeouts
 web/src/app/            router, the wall and Admin layouts, live updates
-web/src/features/<x>/   one directory per feature: pages, named query hooks, routes.ts
+web/src/modules/<x>/    one directory per module: module.ts (its manifest), widgets, sheets, pages, named query hooks
+web/src/shared/board/   the board engine: Board, WidgetTile, Screen, the registry (see docs/modules.md)
 web/src/shared/wall/    the wall's component kit ("Blocks"), sized in design pixels
 web/src/shared/         layout, theme, session and PIN pad, read aloud, people, todos, time, Admin pieces
 web/src/lib/            API client, query keys, live stream, generated wire types
@@ -245,5 +246,5 @@ Rules the layout depends on (the linters enforce most of them; `CLAUDE.md` has t
 - The database never supplies the time: the store binds the clock's `now` into every write, so a fixed clock and stored rows always agree.
 - Every API operation is registered through `op()` with a capability (`public`, `wall` or `parent`); one middleware checks it.
 - A feature never imports another feature. What two features need goes through `internal/home` on the server and `web/src/shared` in the browser.
-- Frontend layering: `lib` < `shared` < `features` < `app`. A `.tsx` file never calls `useQuery` directly; queries live in named hooks in `.ts` files.
+- Frontend layering: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. A `.tsx` file never calls `useQuery` directly; queries live in named hooks in `.ts` files.
 - The wall is drawn at 2560 x 1440 and scaled to the screen; under 1900 px wide it stacks. Wall CSS is sized in `--u` (one design pixel) and coloured by the tokens in `web/src/shared/theme/tokens.css`. Admin is plain Mantine.

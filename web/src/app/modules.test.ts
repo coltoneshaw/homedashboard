@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { createRegistry } from '@/shared/board';
+import { modules } from './modules';
+
+describe('modules', () => {
+  it('fills the dock from the modules that have a screen, in order', () => {
+    expect(createRegistry(modules).nav.map((item) => item.label)).toEqual([
+      'Today',
+      'Calendar',
+      'Chores',
+      'Meals',
+      'Goals',
+      'House',
+      'Movies',
+      'Money',
+    ]);
+  });
+
+  it('names every widget and sheet after the module that owns it', () => {
+    for (const module of modules) {
+      for (const each of [...(module.widgets ?? []), ...(module.sheets ?? [])]) {
+        expect(each.id.startsWith(`${module.id}.`)).toBe(true);
+      }
+    }
+  });
+
+  it('gives every widget a first size it can start with', () => {
+    for (const widget of createRegistry(modules).widgets) {
+      expect(widget.sizes.length).toBeGreaterThan(0);
+    }
+  });
+});

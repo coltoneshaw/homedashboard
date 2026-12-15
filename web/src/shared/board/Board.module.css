@@ -1,0 +1,8 @@
+/* The offers are one tile in the grid; with nothing left to offer, the tile goes. */
+.offers {
+  display: contents;
+}
+
+.offers:not(:has(button)) {
+  display: none;
+}

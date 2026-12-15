@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { everyday } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
 import { Dock } from './Dock';
-import type { DockFaces } from './Dock';
+import type { DockFaces, DockItem } from './Dock';
 
 interface ScreenPerson {
   id: number;
@@ -18,6 +18,10 @@ interface WallScreenProperties {
   The path of this screen, to mark it in the dock.
   */
   active: string;
+  /**
+  The screens the dock leads to.
+  */
+  nav: readonly DockItem[];
   /**
   The faces in the dock, each with how many things they have left.
   */
@@ -38,7 +42,7 @@ The frame every wall screen sits in: the theme, the header, the screen's
 tiles, and the dock held at the bottom. A screen gives it a header and its
 content and nothing else.
 */
-export function WallScreen({ active, people, header, faces, children }: WallScreenProperties) {
+export function WallScreen({ active, nav, people, header, faces, children }: WallScreenProperties) {
   const [isReading, setIsReading] = useState(false);
   return (
     <ThemedMantine surface={everyday}>
@@ -56,6 +60,7 @@ export function WallScreen({ active, people, header, faces, children }: WallScre
         >
           <Dock
             active={active}
+            items={nav}
             people={people}
             isReading={isReading}
             onToggleReading={() => {

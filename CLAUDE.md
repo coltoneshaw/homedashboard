@@ -35,8 +35,11 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 ## Frontend
 
 - yarn via corepack (`corepack yarn ...`, or the `make ui-*` targets). Never npm.
-- Layering is lint-enforced: `lib` < `shared` < `features` < `app`. Something two features need moves down to `shared/` or `lib/`.
-- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `features/notes/useNotes.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `lib/api.ts`.
+- Layering is lint-enforced: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. Something two modules need moves down to `shared/` or `lib/`.
+- The wall is modules on boards (`docs/modules.md`). A module is `modules/<x>/module.ts`, listed once in `app/modules.ts`; the routes, the dock, the widgets and the sheets are read from that list, never named in the shell.
+- Anything on a board is a widget: `defineWidget` in the module, drawn inside a `WidgetTile`. A widget says who owns the tile and how much it matters, never a colour. Its settings come back through its own `parse`, which never throws.
+- A full-screen view another screen can open is a sheet: `defineSheet`, opened by id with `useOpenSheet`. Do not import another module to open its sheet.
+- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `modules/system/useHealth.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `lib/api.ts`.
 - Render query results through `shared/ui/QueryState` so loading, error and data are always handled in that order.
 - Components are PascalCase files, everything else camelCase. Mantine components and theme tokens before custom CSS.
 - Tests render through `test/renderUi.tsx` and stub the API with `stubApi`. Assert what a user sees (roles, labels, text), not implementation details.

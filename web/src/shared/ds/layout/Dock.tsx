@@ -1,31 +1,19 @@
 import { Button, Group, Paper, Stack, Text, UnstyledButton } from '@mantine/core';
-import {
-  IconCalendar,
-  IconCircleCheck,
-  IconHome,
-  IconLock,
-  IconMicrophone,
-  IconMovie,
-  IconSun,
-  IconTarget,
-  IconToolsKitchen2,
-  IconVolume,
-} from '@tabler/icons-react';
+import { IconMicrophone, IconVolume } from '@tabler/icons-react';
+import type { ComponentType } from 'react';
 import { Link } from 'react-router';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
 
-const items = [
-  { to: '/today', label: 'Today', icon: IconSun },
-  { to: '/calendar', label: 'Calendar', icon: IconCalendar },
-  { to: '/chores', label: 'Chores', icon: IconCircleCheck },
-  { to: '/meals', label: 'Meals', icon: IconToolsKitchen2 },
-  { to: '/goals', label: 'Goals', icon: IconTarget },
-  { to: '/house', label: 'House', icon: IconHome },
-  { to: '/movies', label: 'Movies', icon: IconMovie },
-  { to: '/money', label: 'Money', icon: IconLock },
-] as const;
+/**
+One place the dock leads to: a module's screen.
+*/
+export interface DockItem {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+}
 
 interface DockPerson {
   id: number;
@@ -51,6 +39,10 @@ interface DockProperties {
   The path of the screen being shown, to mark its item.
   */
   active: string;
+  /**
+  The screens, in order. They come from the modules that are switched on.
+  */
+  items: readonly DockItem[];
   people: readonly DockPerson[];
   isReading: boolean;
   onToggleReading: () => void;
@@ -69,6 +61,7 @@ buttons and the faces. It sits low so the kids can reach it [DEV-11].
 */
 export function Dock({
   active,
+  items,
   people,
   isReading,
   onToggleReading,

@@ -1,0 +1,41 @@
+import { createContext, use } from 'react';
+import type { ComponentProps } from 'react';
+import type { Tile, TileSize } from '@/shared/ds';
+import type { Placement } from './widget';
+
+/**
+What a board tells the tile it is drawing: its place, and what arranging can do to it.
+*/
+export interface Frame {
+  placement: Placement;
+  /**
+  The shapes the widget allows.
+  */
+  sizes: readonly TileSize[];
+  /**
+  The person the board is for, on a board that is one person's.
+  */
+  personId?: number;
+  isArranging: boolean;
+  /**
+  Move it one place earlier or later. Left out at either end.
+  */
+  onBack?: () => void;
+  onForward?: () => void;
+  onResize: (size: TileSize) => void;
+  /**
+  Takes it off the board. Left out on a board whose tiles follow its data.
+  */
+  onRemove?: () => void;
+  drag: NonNullable<ComponentProps<typeof Tile>['drag']>;
+}
+
+export const FrameContext = createContext<Frame | undefined>(undefined);
+
+/**
+The board's side of the tile being drawn, or undefined for a widget drawn
+outside a board (the design page, a test).
+*/
+export function useFrame(): Frame | undefined {
+  return use(FrameContext);
+}

@@ -4,6 +4,8 @@ import type { PaperProps } from '@mantine/core';
 import type { ComponentProps, ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import classes from './Tile.module.css';
+import { tileSpan } from './tileSize';
+import type { TileSize } from './tileSize';
 
 const variants = {
   plain: 'surface',
@@ -52,10 +54,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   countLabel?: string;
   /**
-  The tile's shape inside a TileGrid: square is one cell, wide and tall are
-  two, large is two by two, full is the whole row. Outside a TileGrid it does nothing.
+  The tile's shape inside a TileGrid, in cells across by cells down: "1x1"
+  is one cell, "2x2" is two by two, "6x1" is a whole row of the wall.
+  Outside a TileGrid it does nothing.
   */
-  size?: 'square' | 'wide' | 'tall' | 'large' | 'full';
+  size?: TileSize;
   /**
   Small controls at the end of the label row, such as a settings button.
   */
@@ -97,7 +100,15 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
-      {...(size ? { mod: { size } } : {})}
+      {...(size
+        ? {
+            mod: { sized: true },
+            __vars: {
+              '--tile-cols': String(tileSpan(size).cols),
+              '--tile-rows': String(tileSpan(size).rows),
+            },
+          }
+        : {})}
       {...drag}
     >
       <Paper
@@ -122,6 +133,7 @@ export function Tile({
                   <ActionIcon
                     variant="subtle"
                     color="gray"
+                    c="var(--mantine-color-text)"
                     my="calc(var(--mantine-spacing-sm) * -1)"
                     aria-label={`Open ${label} full screen`}
                     onClick={onOpen}

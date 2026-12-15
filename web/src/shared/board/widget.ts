@@ -1,0 +1,108 @@
+import { createElement } from 'react';
+import type { ComponentType, ReactNode } from 'react';
+import type { TileSize } from '@/shared/ds';
+
+/**
+One tile on a board: which widget, what shape, and the widget's own settings.
+*/
+export interface Placement {
+  /**
+  Names the tile on its board. A widget that can be placed once uses its
+  own id; one that can be placed many times uses the id of the choice.
+  */
+  id: string;
+  widget: string;
+  size: TileSize;
+  /**
+  Whatever the widget keeps for this tile. Read back through the widget's `parse`.
+  */
+  settings?: unknown;
+}
+
+/**
+One thing a parent can put on a board from a widget: a goal, a room, a person.
+*/
+export interface WidgetChoice {
+  /**
+  Becomes the placement's id, so the same choice cannot be placed twice.
+  */
+  id: string;
+  label: string;
+  settings?: unknown;
+  /**
+  The shape it starts with. Left out, the widget's first size.
+  */
+  size?: TileSize;
+}
+
+export interface WidgetProperties<Settings> {
+  settings: Settings;
+  /**
+  The shape the tile was given, for a widget that draws itself differently when small.
+  */
+  size: TileSize;
+}
+
+interface WidgetSpec<Settings> {
+  /**
+  "module.name": `goals.goal`.
+  */
+  id: string;
+  /**
+  What a parent sees when choosing what to add.
+  */
+  name: string;
+  /**
+  The shapes it can take. The first is the one it starts with.
+  */
+  sizes: readonly [TileSize, ...TileSize[]];
+  /**
+  Turns whatever was stored into settings that are safe to draw with. It
+  never throws: a stale or broken value comes back as the defaults.
+  */
+  parse: (raw: unknown) => Settings;
+  /**
+  For a widget that can be placed many times: everything it could show
+  right now. A placement whose choice has gone is left off the board. Leave
+  out for a widget that is placed once.
+  */
+  useChoices?: () => readonly WidgetChoice[];
+  /**
+  Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
+  */
+  Component: ComponentType<WidgetProperties<Settings>>;
+}
+
+/**
+A widget as the board sees it, with its settings type folded away.
+*/
+export interface Widget {
+  id: string;
+  name: string;
+  sizes: readonly [TileSize, ...TileSize[]];
+  useChoices: () => readonly WidgetChoice[];
+  render: (placement: Placement) => ReactNode;
+}
+
+/**
+Declares something a module can put in a tile.
+*/
+export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
+  const { Component, parse } = spec;
+  const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
+  return {
+    id: spec.id,
+    name: spec.name,
+    sizes: spec.sizes,
+    useChoices: spec.useChoices ?? (() => once),
+    render: (placement) =>
+      createElement(Component, { settings: parse(placement.settings), size: placement.size }),
+  };
+}
+
+/**
+For a widget with nothing to keep per tile.
+*/
+export function noSettings(): Record<string, never> {
+  return {};
+}

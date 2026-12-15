@@ -3,6 +3,8 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
+import { modules } from '@/app/modules';
+import { RegistryProvider } from '@/shared/board';
 import { everyday, ThemedMantine } from '@/shared/ds';
 
 /**
@@ -17,7 +19,9 @@ export function renderUi(
   return render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={surface === 'wall' ? everyday : 'admin'}>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        <RegistryProvider modules={modules}>
+          <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        </RegistryProvider>
       </ThemedMantine>
     </QueryClientProvider>,
   );

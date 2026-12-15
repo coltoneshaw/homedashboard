@@ -4,19 +4,11 @@
   min-width: 0;
 }
 
-/* Shapes inside a TileGrid. On a narrow screen the grid is one column, so every tile is one cell wide. */
-@media (min-width: 62em) {
-  .tile[data-size='wide'],
-  .tile[data-size='large'] {
-    grid-column: span 2;
-  }
-
-  .tile[data-size='full'] {
-    grid-column: 1 / -1;
-  }
-}
-
-.tile[data-size='tall'],
-.tile[data-size='large'] {
-  grid-row: span 2;
+/*
+Shapes inside a TileGrid. A tile never asks for more columns than the grid
+has, so on a phone, where the grid is one column, every tile is one cell wide.
+*/
+.tile[data-sized] {
+  grid-column: span min(var(--tile-cols), var(--sg-cols, 1));
+  grid-row: span var(--tile-rows);
 }

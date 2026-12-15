@@ -1,0 +1,120 @@
+import { Text } from '@mantine/core';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { Board } from './Board';
+import { resetBoards, useBoardLayout } from './boardStore';
+import { defineModule } from './module';
+import { RegistryProvider } from './RegistryProvider';
+import { defineWidget, noSettings } from './widget';
+import type { Placement } from './widget';
+import { WidgetTile } from './WidgetTile';
+
+const pets = ['Rex', 'Tom'];
+
+const clock = defineWidget({
+  id: 'sample.clock',
+  name: 'The clock',
+  sizes: ['1x1', '2x1'],
+  parse: noSettings,
+  Component: ({ size }) => (
+    <WidgetTile label="Clock">
+      <Text>{`Clock at ${size}`}</Text>
+    </WidgetTile>
+  ),
+});
+
+const pet = defineWidget({
+  id: 'sample.pet',
+  name: 'A pet',
+  sizes: ['1x1'],
+  parse: (raw) => ({ name: typeof raw === 'string' ? raw : 'nobody' }),
+  useChoices: () => pets.map((name) => ({ id: `sample.pet:${name}`, label: name, settings: name })),
+  Component: ({ settings }) => (
+    <WidgetTile label={settings.name}>
+      <Text>{`Feed ${settings.name}`}</Text>
+    </WidgetTile>
+  ),
+});
+
+const sample = defineModule({ id: 'sample', name: 'Sample', widgets: [clock, pet] });
+
+const defaults: readonly Placement[] = [
+  { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
+  { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+  { id: 'sample.pet:Gone', widget: 'sample.pet', size: '1x1', settings: 'Gone' },
+  { id: 'other.thing', widget: 'other.thing', size: '1x1' },
+];
+
+function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
+  const [isArranging, setIsArranging] = useState(false);
+  const layout = useBoardLayout('sample', { defaults, ...(follows && { follows }) });
+  return (
+    <RegistryProvider modules={[sample]}>
+      <button
+        type="button"
+        onClick={() => {
+          setIsArranging(true);
+        }}
+      >
+        Arrange
+      </button>
+      <Board layout={layout} isArranging={isArranging} />
+    </RegistryProvider>
+  );
+}
+
+const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
+
+describe('Board', () => {
+  beforeEach(() => {
+    resetBoards();
+  });
+
+  it('draws each tile with its widget, in the shape the layout gives it', () => {
+    renderUi(<SampleBoard />);
+    expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+  });
+
+  it('leaves off a tile whose choice has gone or whose module is not there', () => {
+    renderUi(<SampleBoard />);
+    expect(screen.queryByText('Feed Gone')).not.toBeInTheDocument();
+    expect(screen.queryByText('Feed nobody')).not.toBeInTheDocument();
+  });
+
+  it('shows no arranging controls until a parent arranges', () => {
+    renderUi(<SampleBoard />);
+    expect(screen.queryByRole('button', { name: 'Move Rex earlier' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Not on this page')).not.toBeInTheDocument();
+  });
+
+  it('moves, removes and puts back tiles while arranging', async () => {
+    renderUi(<SampleBoard />);
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
+    await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
+    expect(labels()).toEqual(['Feed Rex']);
+    await userEvent.click(screen.getByRole('button', { name: 'Put The clock on this page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Put Tom on this page' }));
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
+    expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
+  });
+
+  it('keeps exactly the tiles a following board is told to show', async () => {
+    const follows: readonly Placement[] = [
+      { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+      { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+    ];
+    renderUi(<SampleBoard follows={follows} />);
+    // Rex was already in the stored layout, so he keeps his place; Tom joins after.
+    expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    expect(
+      screen.queryByRole('button', { name: 'Take Rex off this page' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Not on this page')).not.toBeInTheDocument();
+  });
+});

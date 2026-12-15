@@ -1,3 +1,4 @@
+import { IconSun, IconTarget } from '@tabler/icons-react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,10 @@ function renderDock(isReading = false) {
   renderUi(
     <Dock
       active="/goals"
+      items={[
+        { to: '/today', label: 'Today', icon: IconSun },
+        { to: '/goals', label: 'Goals', icon: IconTarget },
+      ]}
       people={samplePeople}
       isReading={isReading}
       onToggleReading={onToggleReading}

@@ -1,0 +1,204 @@
+# Modules and boards: architecture and build plan
+
+Draft 1, 2026-12-14. How the dashboard becomes pluggable: what a module is, what a board is, what every tile gets from its container, and the order to build it in. It sits beside `plan.md`, which says what the product does; this says how the pieces fit.
+
+## 1. The system in one paragraph
+
+Every wall screen is a **board**. A board is an ordered list of **tiles**. Each tile hosts one **widget**, and a widget is contributed by a **module** (calendar, goals, meals, money). The **shell** supplies what no module owns: the theme, the session, the dock, notifications. Modules never import each other; they meet through typed contracts.
+
+## 2. Decided (interview, 2026-12-14)
+
+| Question | Answer |
+|---|---|
+| Baseline | Keep the Foundation backend and `shared/ds`; refactor both into modules |
+| Pluggable | In-repo modules, one registry, switchable in Admin, one binary. No runtime plugins |
+| Boards | The whole wall runs on the board engine |
+| Arranging | Parents, at the wall, behind the PIN, saved on the server and synced |
+| Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
+| New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign |
+| Notifications | Roll-up to dock and faces, urgency levels, interrupting alerts, push to phones |
+| Themes | One whole-system theme with light and dark. Each person keeps their own colour. No per-board presets, no module accents, no parent-chosen tile colours |
+
+Deferred: what "urgent" looks like, and which interrupting alert is built first.
+
+## 3. Vocabulary
+
+| Word | Meaning | Where it lives |
+|---|---|---|
+| Kit | Tokens, theme, `Tile`, `TileGrid`, `Sheet` and generic parts. Takes data, knows no domain | `web/src/shared/ds` |
+| Tile | The container. Owns the outside of every area on a board | `shared/ds/layout/Tile.tsx` |
+| Widget | One thing a module can put in a tile: a definition plus a component | `modules/<x>/widgets` |
+| Board | An ordered list of placed widgets, each with a size and settings | stored on the server |
+| Sheet | The full-screen version of a widget | `modules/<x>/sheets` |
+| Module | A manifest that bundles widgets, sheets, a board, admin pages and notification types | `modules/<x>/module.ts` |
+| Shell | Header, dock, theme, session, sheet host, notification host | `web/src/app` |
+| Contract | A typed seam one module offers and others use without importing it | `shared/board/contracts` |
+
+## 4. Layers
+
+```
+app/           the shell and the one list of modules
+modules/<x>/   manifest, widgets, sheets, hooks, domain UI
+shared/board/  the engine: Board, WidgetTile, Arrange mode, sheet host, notifications, contracts
+shared/ds/     the kit
+lib/           API client, query keys, generated wire types
+```
+
+A layer imports only from below it. A module never imports another module. Both rules are lint-enforced, as the current `lib < shared < features < app` rule is. `web/src/features` is renamed `modules`.
+
+Domain parts leave the kit: `DinnerBlock`, `MealWeek`, `GoalCard`, `GoalSheet`, `SpinWheel` and their like move into the module that owns them. What stays in `shared/ds` is what two modules could both use: `Tile`, `TickRow`, `Segments`, `Ring`, `Ladder`, `PaceBar`, `Countdown`, `PersonAvatar`, `Notice`.
+
+## 5. The container contract
+
+A widget supplies content and declarations. The container does everything else, identically on every tile.
+
+| Concern | The widget declares | The container does |
+|---|---|---|
+| Identity | A label and an optional hint | Draws the label row |
+| Size | The shapes it supports | Assigns one, tells the widget which, scales the contents |
+| Colour | Who owns it (a person, the family, nobody) and its emphasis (lead, normal, quiet) | Picks the tone from the theme. A widget never names a colour |
+| State | Its query | Loading, empty, error, not connected and locked-behind-PIN all draw the same `Notice` |
+| Notification | Which notification types are its own | The coral dot, with count and level |
+| Open | A sheet or a route | The expand button |
+| Actions | A list: label, icon, what it runs, whether it needs a parent | Buttons or a menu; asks for the PIN when needed |
+| Modes | Nothing | Arrange mode and Read to me replace taps |
+
+`Tile` stays a pure kit component with plain props. `WidgetTile` in `shared/board` is `Tile` bound to the engine: it reads the size and mode from the board, takes a query and renders its states, and maps owner and emphasis to a tone.
+
+```tsx
+export const dinnerTonight = defineWidget({
+  id: 'meals.dinnerTonight',
+  name: 'Dinner tonight',
+  sizes: ['2x1', '2x2', '1x1'], // width by height in cells; the first is the default
+  emphasis: 'lead',
+  notifications: ['meals.toBuy'],
+  open: { sheet: 'meals.recipe' },
+  settings: noSettings,
+  Component: ({ size }) => (
+    <WidgetTile label="Dinner tonight" query={useDinnerTonight()}>
+      {(dinner) => <DinnerBody dinner={dinner} size={size} />}
+    </WidgetTile>
+  ),
+});
+```
+
+**Settings.** A widget with settings gives a `parse(unknown)` that returns valid settings or its defaults, so a stale or hand-written blob can never crash a tile, and a panel the container shows in Arrange mode.
+
+**Entity tiles.** One widget type can be placed many times. `goals.goal` carries `{ goalId, display }`, which is how a goals board offers a ring, a ladder, a trend or a countdown from one definition. Creating a goal places its tile on the board it was made on.
+
+**Expand, not tap.** A tile keeps its explicit expand button. The whole tile is not a tap target, because tick rows and buttons live inside tiles.
+
+## 6. Sizes and layout
+
+- A size is width by height in grid cells. A widget lists the shapes it supports.
+- The wall grid is six columns. Rows either divide the screen (`fit`, for a screen that never scrolls) or use a fixed unit and scroll (`unit`).
+- Parents arrange once. Tiles keep their order; on a narrower screen the column count drops, spans clamp, and a phone is one column.
+- The approved Today layout maps onto six by three exactly: everyone's day 2x3, dinner 2x1, the week's dinners 1x1, up for grabs 1x1, four person cards 1x1 each, the week ahead 4x1.
+
+## 7. Boards
+
+- Stored as rows: `boards` (key, scope, grid) and `board_items` (position, widget id, width, height, settings). Sizes are `CHECK`ed in the schema.
+- A module ships a default layout in code. It is used until a parent changes the board.
+- Scope is the household or a person. Each person has their own layout, seeded from a kid or an adult template.
+- Arrange mode needs a parent. Saving publishes on the existing event bus, so every open screen redraws.
+- A placed widget whose module is switched off, or no longer exists, is skipped on the wall and shown as removable in Arrange mode.
+- A guided flow such as the Sunday reset is a locked board: it has a layout, but no Arrange mode.
+
+## 8. Notifications
+
+A module declares notification **types**; the platform routes them.
+
+| Kind | What it is | Where it shows |
+|---|---|---|
+| Standing | A count that stays until it is dealt with: 2 to buy, 3 jobs left | The tile's dot; summed onto the module's dock icon and the person's face |
+| Event | A moment: the doorbell, a timer, "leave in 10 minutes" | An alert the shell draws over any screen, using a view the module registers |
+
+- Each notification has a level (attention or urgent) and may belong to a person.
+- One server feed is the single source, so a tile, the dock and a face cannot disagree. This is the rule `home.ListTodos` already follows for to-dos.
+- Changes go out on the event bus. That bus already feeds webhooks, so phone push through ntfy or n8n is a subscriber, not new plumbing.
+- Admin gets one page to set the level and the channels of each type.
+- The existing rule holds: a dot is for something the tile does not already list.
+
+## 9. Themes
+
+A theme is a preset and a scheme (light or dark), resolved once by the shell: the preset from the server by date, the scheme from the device. `WallScreen` stops hardcoding the Everyday preset. Widgets say who owns a tile and how much it matters; the theme turns that into a tone. A person's colour is data on the person and follows ownership.
+
+## 10. Modules
+
+Frontend, one manifest each:
+
+```ts
+export const meals = defineModule({
+  id: 'meals',
+  name: 'Meals',
+  icon: IconToolsKitchen2,
+  board: mealsBoard, // its screen and dock item, with a default layout
+  widgets: [dinnerTonight, mealWeek, groceryList, stock],
+  sheets: [recipeSheet, dinnerPicker],
+  notifications: [toBuy],
+  admin: [mealsAdmin],
+});
+```
+
+`app/modules.ts` is the one list. The router, the dock, Admin's navigation, the tile picker, the sheet host and the `/design` gallery are all derived from it.
+
+Backend. The Go side keeps its layers, as `CLAUDE.md` requires: SQL in `internal/store`, wire types in `internal/wire`, routes in `internal/httpapi`. A backend module is a named slice across them plus one registration:
+
+```go
+type Module interface {
+    Key() string
+    Jobs() []worker.Job
+}
+```
+
+Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `MetricSource`, `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
+
+## 11. Contracts between modules
+
+| What a screen needs today | The contract that replaces the import |
+|---|---|
+| Today and the personal pages show other modules' tiles | The widget registry |
+| Today opens the calendar and the recipe full screen | Sheets opened by id through the shell |
+| A goal follows a savings pot or a budget category | `MetricSource`: a module publishes numbers others can follow |
+| One to-do list across chores, tasks, meals and goals | `TodoSource` (exists) |
+| Trips and goal dates on the calendar | `DateContributor` (exists) |
+| Money shows the parents-only goals | Money's board places `goals.goal` |
+| The Sunday reset's sections | A locked board with a tile from each module |
+
+## 12. How it is kept honest
+
+- Lint: no module-to-module imports; only `shared/ds` holds raw values (already true); only `shared/board` reads the registry.
+- Tests generated from the registry: every widget renders at every size it declares, in light and dark, from its fixtures; every default layout names real widgets; every settings parser accepts its own defaults.
+- `/design` shows every kit part and every registered widget.
+- `make check` stays the gate at every step.
+
+## 13. Build order
+
+Each step leaves `make check` green and the wall looking as it does now.
+
+### Step 1: the engine, and the kit split
+1. Add `shared/board`: `defineWidget`, `defineModule`, the registry type, `Board`, `WidgetTile`, the sheet host.
+2. Lift Arrange mode (move, drag, corner resize, settings popover) out of `GoalCard` and `GoalsPage` into the engine.
+3. Generalize sizes from five names to width by height.
+4. Rename `features` to `modules`; add the lint zones; update `CLAUDE.md` and `README.md`.
+5. Layouts live in the browser for now, as Goals does today.
+
+### Step 2: Goals, the first module
+It is already a board, so it proves entity tiles, settings and arranging with the least new code. `GoalCard`, `GoalSheet`, `GoalForm` and `GoalSettings` move from the kit into `modules/goals`.
+
+### Step 3: Today, then the personal pages
+Today becomes a six by three board of widgets from calendar, meals, tasks and people. This proves a mixed-module board and removes the cross-module imports. `/me/:person` follows as a person-scoped board.
+
+### Step 4: the backend platform
+The module registry; `boards`, `board_items` and `modules` with their endpoints; layouts move to the server; Admin gets a switch per module.
+
+### Step 5: notifications
+Types, the feed, roll-up to dock and faces, levels. Then alerts. Then phone push.
+
+### Step 6: the remaining modules
+Chores, meals, calendar, house, movies and money, one at a time, each wired to its real API as its backend lands.
+
+## 14. Open
+
+1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
+2. Whether a parent-made board is wanted soon enough to pull forward from "later".

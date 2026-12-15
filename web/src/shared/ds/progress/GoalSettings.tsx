@@ -1,19 +1,17 @@
 import { NativeSelect, SegmentedControl, Stack, Switch, Text } from '@mantine/core';
+import type { TileSize } from '../layout/tileSize';
 import { displayLabels } from './goalProgress';
 import type { GoalDisplay } from './goalProgress';
 import type { GoalLinkOption } from './goalTypes';
 
 const sizes = [
-  { value: 'square', label: 'Small' },
-  { value: 'wide', label: 'Wide' },
-  { value: 'tall', label: 'Tall' },
-  { value: 'large', label: 'Large' },
-] as const;
+  { value: '1x1', label: 'Small' },
+  { value: '2x1', label: 'Wide' },
+  { value: '1x2', label: 'Tall' },
+  { value: '2x2', label: 'Large' },
+] as const satisfies readonly { value: TileSize; label: string }[];
 
-/**
-The shapes a goal's tile can take.
-*/
-export type GoalSize = (typeof sizes)[number]['value'];
+type GoalSize = TileSize;
 
 /**
 One change made on the settings of a goal.
@@ -38,7 +36,10 @@ interface GoalSettingsProperties {
   The goal's name, to label the controls.
   */
   title: string;
-  size: GoalSize;
+  /**
+  The shape of the tile it is on. Leave out when it is on no tile, and the choice is hidden.
+  */
+  size?: GoalSize;
   display: GoalDisplay;
   /**
   The ways this goal can be drawn. One or none hides the choice.
@@ -79,18 +80,20 @@ export function GoalSettings({
 }: GoalSettingsProperties) {
   return (
     <Stack gap="md">
-      <Stack gap="xs">
-        <Text fw={700}>How big</Text>
-        <SegmentedControl
-          aria-label={`Size of ${title}`}
-          data={[...sizes]}
-          value={size}
-          onChange={(value) => {
-            const chosen = sizes.find((each) => each.value === value);
-            if (chosen) onChange({ size: chosen.value });
-          }}
-        />
-      </Stack>
+      {size ? (
+        <Stack gap="xs">
+          <Text fw={700}>How big</Text>
+          <SegmentedControl
+            aria-label={`Size of ${title}`}
+            data={[...sizes]}
+            value={size}
+            onChange={(value) => {
+              const chosen = sizes.find((each) => each.value === value);
+              if (chosen) onChange({ size: chosen.value });
+            }}
+          />
+        </Stack>
+      ) : null}
       {displays.length > 1 ? (
         <Stack gap="xs">
           <Text fw={700}>Show it as</Text>
