@@ -117,35 +117,35 @@ func New(deps home.Deps) *Registry {
 	return Of(deps, []Module{
 		{
 			ID: "today", Name: "Today", About: "The main page of the wall.", Core: true,
-			Services: []any{today.New(deps)},
+			Services: []any{today.New(deps.For("today"))},
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
-			Services: []any{calendar.New(deps), weather.New(deps)},
+			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
-			Services: []any{chores.New(deps), rewards.New(deps)},
+			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
-			Services: []any{meals.New(deps)},
+			Services: []any{meals.New(deps.For("meals"))},
 		},
 		{
 			ID: "goals", Name: "Goals", About: "The year's goals, the Sunday reset and the family's word.",
-			Services: []any{goals.New(deps), year.New(deps)},
+			Services: []any{goals.New(deps.For("goals")), year.New(deps.For("goals"))},
 		},
 		{ID: "house", Name: "House", About: "Lights, doors and the rest of the house."},
 		{ID: "movies", Name: "Movies", About: "What to watch on family night."},
 		{ID: "money", Name: "Money", About: "The parents' page, behind the PIN."},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
-			Services: []any{tasks.New(deps)},
+			Services: []any{tasks.New(deps.For("me"))},
 		},
 		{ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from."},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
-			Services: []any{themes.New(deps), webhook.New(deps)},
+			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
 		},
 	})
 }

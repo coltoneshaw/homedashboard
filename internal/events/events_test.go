@@ -23,6 +23,7 @@ func (s *recordingSink) Handle(_ context.Context, e Event) error {
 }
 
 func TestPublishFansOutToSinksAndSubscribers(t *testing.T) {
+	t.Parallel()
 	bus := NewBus(clock.Fixed(testAt), nil)
 	failing := &recordingSink{err: errors.New("queue is down")}
 	healthy := &recordingSink{}
@@ -59,6 +60,7 @@ func TestPublishFansOutToSinksAndSubscribers(t *testing.T) {
 }
 
 func TestPublishSetsAnIDOnlyWhenMissing(t *testing.T) {
+	t.Parallel()
 	bus := NewBus(clock.Fixed(testAt), nil)
 	sink := &recordingSink{}
 	bus.AddSink(sink)
@@ -80,6 +82,7 @@ func TestPublishSetsAnIDOnlyWhenMissing(t *testing.T) {
 }
 
 func TestASlowSubscriberIsDroppedAndTheRestCarryOn(t *testing.T) {
+	t.Parallel()
 	bus := NewBus(clock.Fixed(testAt), nil)
 	slow, cancelSlow := bus.Subscribe()
 	fast, cancelFast := bus.Subscribe()
@@ -119,6 +122,7 @@ func TestASlowSubscriberIsDroppedAndTheRestCarryOn(t *testing.T) {
 }
 
 func TestCancelStopsDelivery(t *testing.T) {
+	t.Parallel()
 	bus := NewBus(clock.Fixed(testAt), nil)
 	ch, cancel := bus.Subscribe()
 	cancel()

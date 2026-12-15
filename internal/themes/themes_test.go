@@ -16,6 +16,7 @@ var presetKey = regexp.MustCompile(`(?m)^  key: '([a-z][a-z0-9-]*)',$`)
 // one side knows is a theme a parent can pick and the wall cannot draw, or
 // one the wall can draw and nobody can pick.
 func TestTheKeysMatchTheDesignSystem(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile("../../web/src/shared/ds/theme/presets.ts")
 	if err != nil {
 		t.Fatal(err)
@@ -34,6 +35,7 @@ func TestTheKeysMatchTheDesignSystem(t *testing.T) {
 }
 
 func TestActive(t *testing.T) {
+	t.Parallel()
 	christmas := store.ThemeRun{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
 	gone := store.ThemeRun{Theme: "retired", FromMonth: 1, FromDay: 1, ToMonth: 12, ToDay: 31}
 	boxingDay := dates.New(2026, 12, 26)

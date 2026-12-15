@@ -8,6 +8,7 @@ import (
 )
 
 func TestEnvHelpers(t *testing.T) {
+	t.Parallel()
 	loc, err := time.LoadLocation("America/Chicago")
 	if err != nil {
 		t.Fatal(err)

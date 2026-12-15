@@ -56,6 +56,7 @@ END $$`
 // a Down that re-adds a constraint existing rows violate only fails with rows
 // present.
 func TestMigrationsRollAllTheWayDown(t *testing.T) {
+	t.Parallel()
 	db := storetest.OpenUnmigrated(t)
 	ctx := t.Context()
 

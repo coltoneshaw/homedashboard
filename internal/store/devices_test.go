@@ -22,6 +22,7 @@ func foundationDevice(t *testing.T, db *store.DB, name, tokenHash string) store.
 }
 
 func TestDeviceLifecycle(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
@@ -111,6 +112,7 @@ func TestDeviceLifecycle(t *testing.T) {
 }
 
 func TestPinSessionsAndThrottle(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
@@ -236,6 +238,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 }
 
 func TestAPITokens(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
@@ -292,6 +295,7 @@ func TestAPITokens(t *testing.T) {
 // A row that points at nothing is refused by its foreign key, and the store
 // says so in its own words: no Postgres code leaves the package.
 func TestAForeignKeyRefusalIsErrReferenced(t *testing.T) {
+	t.Parallel()
 	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
 	ctx := t.Context()
 	colton := foundationPerson(t, db, "Colton", "parent", 1)

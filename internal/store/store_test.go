@@ -29,6 +29,7 @@ var asksPostgresForTheTime = regexp.MustCompile(
 // that is never due), and would only show up on the day a test ran at the
 // wrong moment. It reads feature files too, as they land.
 func TestNoSQLAsksPostgresForTheTime(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
@@ -68,6 +69,7 @@ func TestNoSQLAsksPostgresForTheTime(t *testing.T) {
 
 // The scan must actually catch what it is there to catch.
 func TestTheTimeScanRecognisesEachForm(t *testing.T) {
+	t.Parallel()
 	for _, sql := range []string{
 		`UPDATE t SET updated_at = now()`,
 		`SELECT NOW ()`,
@@ -94,6 +96,7 @@ func TestTheTimeScanRecognisesEachForm(t *testing.T) {
 // A store opened on a fixed clock stamps its rows from that clock, however
 // far it is from the database's own.
 func TestWritesAreStampedFromTheStoreClock(t *testing.T) {
+	t.Parallel()
 	lastYear := time.Date(2025, time.December, 14, 16, 5, 0, 0, time.UTC)
 	clk := clock.Fixed(lastYear)
 	db := storetest.OpenAt(t, clk)
@@ -130,6 +133,7 @@ func TestWritesAreStampedFromTheStoreClock(t *testing.T) {
 }
 
 func TestInTxCommitsOrRollsBack(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	boom := errors.New("boom")
@@ -178,6 +182,7 @@ func TestInTxCommitsOrRollsBack(t *testing.T) {
 }
 
 func TestPing(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	if err := db.Ping(t.Context()); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -48,6 +50,7 @@ func operations(t *testing.T, ts *testServer) []operation {
 // Every operation says who may call it. One registered without kit.Op() would
 // be refused at run time; this makes it fail here first, by name.
 func TestEveryOperationHasACapability(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	ids := map[string]bool{}
 	for _, o := range operations(t, ts) {
@@ -98,15 +101,16 @@ func TestEveryOperationHasACapability(t *testing.T) {
 
 // An operation that slipped past kit.Op() is refused, whoever asks.
 func TestAnOperationWithoutACapabilityIsRefused(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	huma.Register(ts.Server.api, huma.Operation{
 		OperationID: "forgotten", Method: http.MethodGet, Path: "/forgotten",
 	}, func(context.Context, *struct{}) (*struct{}, error) { return nil, nil })
 
-	for name, c := range map[string]*testClient{
-		"nobody": ts.anonymous(), "a parent": ts.asParent(t), "an admin token": ts.asService(t, auth.ScopeAdmin),
+	for name, c := range map[string]*apitest.Client{
+		"nobody": ts.Anonymous(), "a parent": ts.AsParent(t), "an admin token": ts.AsService(t, auth.ScopeAdmin),
 	} {
-		resp := do(t, c, http.MethodGet, "/api/v1/forgotten", nil)
+		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/forgotten", nil)
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", name, resp.StatusCode)
 		}
@@ -125,29 +129,30 @@ func fill(path string) string {
 // Each capability, against each kind of caller: nobody is a 401, somebody
 // without the right is a 403, and somebody with it gets past the check.
 func TestEveryOperationEnforcesItsCapability(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	kid := ts.person(t, "Philip")
+	kid := ts.Person(t, "Philip")
 	// The signed-in callers are made afresh for each operation: one of the
 	// operations is signing out.
-	same := func(c *testClient) func() *testClient { return func() *testClient { return c } }
+	same := func(c *apitest.Client) func() *apitest.Client { return func() *apitest.Client { return c } }
 	callers := []struct {
 		name   string
-		client func() *testClient
+		client func() *apitest.Client
 		p      auth.Principal
 	}{
-		{"nobody", same(ts.anonymous()), auth.Principal{Kind: auth.KindNone}},
-		{"a device", same(ts.asDevice(t)), auth.Principal{Kind: auth.KindDevice}},
+		{"nobody", same(ts.Anonymous()), auth.Principal{Kind: auth.KindNone}},
+		{"a device", same(ts.AsDevice(t)), auth.Principal{Kind: auth.KindDevice}},
 		{
-			"a kid by PIN", func() *testClient { return ts.asPerson(t, kid.ID) },
+			"a kid by PIN", func() *apitest.Client { return ts.AsPerson(t, kid.ID) },
 			auth.Principal{Kind: auth.KindPIN, Role: auth.RoleKid},
 		},
 		{
-			"a parent by PIN", func() *testClient { return ts.asParent(t) },
+			"a parent by PIN", func() *apitest.Client { return ts.AsParent(t) },
 			auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent},
 		},
-		{"a read token", same(ts.asService(t, auth.ScopeRead)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}},
-		{"a write token", same(ts.asService(t, auth.ScopeWrite)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeWrite}},
-		{"an admin token", same(ts.asService(t, auth.ScopeAdmin)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}},
+		{"a read token", same(ts.AsService(t, auth.ScopeRead)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}},
+		{"a write token", same(ts.AsService(t, auth.ScopeWrite)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeWrite}},
+		{"an admin token", same(ts.AsService(t, auth.ScopeAdmin)), auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}},
 	}
 
 	seen := map[auth.Cap]map[int]bool{auth.CapPublic: {}, auth.CapWall: {}, auth.CapParent: {}}
@@ -166,7 +171,7 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 			if o.method != http.MethodGet && o.method != http.MethodDelete {
 				body = map[string]any{}
 			}
-			resp := do(t, caller.client(), o.method, fill(o.path), body)
+			resp := apitest.Do(t, caller.client(), o.method, fill(o.path), body)
 			got := resp.StatusCode
 
 			var want int
@@ -211,40 +216,42 @@ func forbiddenInHandler(operationID string, p auth.Principal) bool {
 }
 
 func TestRefusalsSayWhy(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	device := ts.asDevice(t)
+	device := ts.AsDevice(t)
 
-	if got := wantProblem(t, do(t, ts.anonymous(), http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized); got != "This screen is not set up." {
+	if got := apitest.WantProblem(t, apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized); got != "This screen is not set up." {
 		t.Errorf("nobody: %q", got)
 	}
-	if got := wantProblem(t, do(t, device, http.MethodGet, "/api/v1/devices", nil), http.StatusForbidden); got != "This needs a parent." {
+	if got := apitest.WantProblem(t, apitest.Do(t, device, http.MethodGet, "/api/v1/devices", nil), http.StatusForbidden); got != "This needs a parent." {
 		t.Errorf("a device on a parent operation: %q", got)
 	}
-	read := ts.asService(t, auth.ScopeRead)
-	if got := wantProblem(t, do(t, read, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusForbidden); got != "This token can only read." {
+	read := ts.AsService(t, auth.ScopeRead)
+	if got := apitest.WantProblem(t, apitest.Do(t, read, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusForbidden); got != "This token can only read." {
 		t.Errorf("a read token writing: %q", got)
 	}
 
 	// A bad bearer token is a 401 even with good cookies beside it, and even
 	// on an operation open to anyone: it never falls through.
-	bad := device.with("Authorization", "Bearer hds_not-a-real-token")
+	bad := device.With("Authorization", "Bearer hds_not-a-real-token")
 	for _, path := range []string{"/api/v1/people", "/api/v1/session", "/api/v1/health"} {
-		if got := wantProblem(t, do(t, bad, http.MethodGet, path, nil), http.StatusUnauthorized); got != "That token is not valid." {
+		if got := apitest.WantProblem(t, apitest.Do(t, bad, http.MethodGet, path, nil), http.StatusUnauthorized); got != "That token is not valid." {
 			t.Errorf("%s with a bad token: %q", path, got)
 		}
 	}
 
 	// The guard is on the API only.
 	for _, path := range []string{"/healthz", "/", "/admin/people"} {
-		if resp := do(t, ts.anonymous(), http.MethodGet, path, nil); resp.StatusCode != http.StatusOK {
+		if resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, path, nil); resp.StatusCode != http.StatusOK {
 			t.Errorf("%s: status %d for nobody, want 200", path, resp.StatusCode)
 		}
 	}
 }
 
 func TestOriginCheck(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
+	parent := ts.AsParent(t)
 	host := strings.TrimPrefix(ts.URL, "http://")
 	settings := map[string]any{"timezone": "America/Chicago", "resetWeekday": 7, "dinnerTime": "18:00", "idleSeconds": 90}
 
@@ -267,14 +274,14 @@ func TestOriginCheck(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			c := parent
 			if tt.origin != "" {
-				c = parent.with("Origin", tt.origin)
+				c = parent.With("Origin", tt.origin)
 			}
-			resp := do(t, c, http.MethodPut, "/api/v1/settings", settings)
+			resp := apitest.Do(t, c, http.MethodPut, "/api/v1/settings", settings)
 			if resp.StatusCode != tt.want {
 				t.Fatalf("status %d, want %d", resp.StatusCode, tt.want)
 			}
 			if tt.want == http.StatusForbidden {
-				if got := decode[problem](t, resp).Detail; got != "This request came from another site." {
+				if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != "This request came from another site." {
 					t.Fatalf("detail %q", got)
 				}
 			}
@@ -283,23 +290,24 @@ func TestOriginCheck(t *testing.T) {
 
 	// Reads are not writes: a foreign page can already issue a GET, and the
 	// SameSite cookies decide whether it carries anything.
-	foreign := parent.with("Origin", "https://evil.example")
-	if resp := do(t, foreign, http.MethodGet, "/api/v1/settings", nil); resp.StatusCode != http.StatusOK {
+	foreign := parent.With("Origin", "https://evil.example")
+	if resp := apitest.Do(t, foreign, http.MethodGet, "/api/v1/settings", nil); resp.StatusCode != http.StatusOK {
 		t.Fatalf("a GET with a foreign Origin: status %d", resp.StatusCode)
 	}
 	// The check comes before the capability: a foreign write learns nothing
 	// about who is signed in.
-	if resp := do(t, ts.anonymous().with("Origin", "https://evil.example"), http.MethodPut, "/api/v1/settings", settings); resp.StatusCode != http.StatusForbidden {
+	if resp := apitest.Do(t, ts.Anonymous().With("Origin", "https://evil.example"), http.MethodPut, "/api/v1/settings", settings); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("a foreign write from nobody: status %d, want 403", resp.StatusCode)
 	}
 	// Public writes are checked too: enrolling sets a cookie.
 	enrol := map[string]any{"token": strings.Repeat("x", 30)}
-	if resp := do(t, ts.anonymous().with("Origin", "https://evil.example"), http.MethodPost, "/api/v1/session/device", enrol); resp.StatusCode != http.StatusForbidden {
+	if resp := apitest.Do(t, ts.Anonymous().With("Origin", "https://evil.example"), http.MethodPost, "/api/v1/session/device", enrol); resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("a foreign enrol: status %d, want 403", resp.StatusCode)
 	}
 }
 
 func TestSameOriginUsesPublicURLHostAndPort(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t, func(cfg *auth.Config) { cfg.PublicURL = "https://home.example:8443/" })
 	u, _ := url.Parse(ts.URL)
 	for origin, want := range map[string]bool{
@@ -318,6 +326,7 @@ func TestSameOriginUsesPublicURLHostAndPort(t *testing.T) {
 // The sign-in proxy's headers through the whole stack: honoured from the
 // proxy with its secret, ignored otherwise.
 func TestSSOThroughTheAPI(t *testing.T) {
+	t.Parallel()
 	const secret = "0123456789abcdef0123456789abcdef"
 	sso := func(trusted string) func(*auth.Config) {
 		return func(cfg *auth.Config) {
@@ -330,25 +339,25 @@ func TestSSOThroughTheAPI(t *testing.T) {
 			cfg.SSOParentGroup = "dashboard-parents"
 		}
 	}
-	signedIn := func(ts *testServer) *testClient {
-		return ts.anonymous().
-			with("X-authentik-username", "haley").
-			with("X-authentik-groups", "family|dashboard-parents")
+	signedIn := func(ts *testServer) *apitest.Client {
+		return ts.Anonymous().
+			With("X-authentik-username", "haley").
+			With("X-authentik-groups", "family|dashboard-parents")
 	}
 
 	// The test client connects from 127.0.0.1.
 	ts := newTestServer(t, sso("127.0.0.0/8"))
-	resp := do(t, signedIn(ts).with("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
-	wantStatus(t, resp, http.StatusOK)
+	resp := apitest.Do(t, signedIn(ts).With("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
 	// From the trusted address without the secret, which is every request on
 	// the route that skips forward-auth: the headers are a browser's own.
-	resp = do(t, signedIn(ts), http.MethodGet, "/api/v1/people/details", nil)
-	wantStatus(t, resp, http.StatusUnauthorized)
-	resp = do(t, signedIn(ts).with("X-HD-Proxy-Secret", "wrong"), http.MethodGet, "/api/v1/people/details", nil)
-	wantStatus(t, resp, http.StatusUnauthorized)
+	resp = apitest.Do(t, signedIn(ts), http.MethodGet, "/api/v1/people/details", nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
+	resp = apitest.Do(t, signedIn(ts).With("X-HD-Proxy-Secret", "wrong"), http.MethodGet, "/api/v1/people/details", nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
 
 	// From an address that is not a trusted proxy, even with the secret.
 	untrusted := newTestServer(t, sso("10.42.0.0/16"))
-	resp = do(t, signedIn(untrusted).with("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
-	wantStatus(t, resp, http.StatusUnauthorized)
+	resp = apitest.Do(t, signedIn(untrusted).With("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
 }

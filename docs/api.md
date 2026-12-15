@@ -97,7 +97,9 @@ Every error is the same problem document (`application/problem+json`): `title`, 
 | 422 | the request itself is wrong: a field missing, too long, the wrong shape |
 | 500 | ours. The body says `internal error` and nothing else; the cause is in the log |
 
-A handler does not build these by hand. It returns `kit.Fail(ctx, log, err)`, the one mapping from a store or domain error to an answer. A rule the tags cannot express (the same tile twice on a board) returns `huma.Error422UnprocessableEntity` with a sentence.
+A handler does not build these by hand. It returns `kit.Fail(ctx, log, err)`, the one mapping from a store or domain error to an answer. A module says no with `kit.Refuse` (409), `kit.Invalid` (422, for a rule the tags cannot express) or `kit.When` (its own sentence for a store error); `docs/building-a-module.md` section 8 has the table.
+
+Every response carries `X-Request-Id`. The same id is on the request's log line and on the line written for a 500, so a failure a person reports can be found.
 
 ## 6. Events
 

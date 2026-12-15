@@ -6,22 +6,26 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func TestHealth(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/health", nil)
-	wantStatus(t, resp, http.StatusOK)
-	h := decode[wire.Health](t, resp)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/health", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	h := apitest.Decode[wire.Health](t, resp)
 	if h.Status != "ok" || h.Database != "ok" || h.Version != "test" {
 		t.Fatalf("unexpected health: %+v", h)
 	}
 }
 
 func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/nope", nil)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/nope", nil)
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("want 404, got %d", resp.StatusCode)
 	}
@@ -31,9 +35,10 @@ func TestUnknownAPIPathIsJSONNotTheShell(t *testing.T) {
 }
 
 func TestClientRoutesServeTheShell(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	for _, p := range []string{"/", "/chores", "/deep/client/route", "/enroll"} {
-		resp := do(t, ts.anonymous(), http.MethodGet, p, nil)
+		resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, p, nil)
 		body, _ := io.ReadAll(resp.Body)
 		if resp.StatusCode != http.StatusOK || !strings.Contains(string(body), "/assets/app.js") {
 			t.Errorf("%s: status %d, body %q", p, resp.StatusCode, body)
@@ -43,22 +48,24 @@ func TestClientRoutesServeTheShell(t *testing.T) {
 		}
 	}
 
-	resp := do(t, ts.anonymous(), http.MethodGet, "/assets/app.js", nil)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/assets/app.js", nil)
 	if cc := resp.Header.Get("Cache-Control"); !strings.Contains(cc, "immutable") {
 		t.Errorf("hashed asset Cache-Control = %q", cc)
 	}
 }
 
 func TestHealthz(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/healthz", nil)
-	wantStatus(t, resp, http.StatusOK)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/healthz", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
 }
 
 func TestSecurityHeaders(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	for _, path := range []string{"/", "/api/v1/health", "/assets/app.js"} {
-		resp := do(t, ts.anonymous(), http.MethodGet, path, nil)
+		resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, path, nil)
 		csp := resp.Header.Get("Content-Security-Policy")
 		for _, want := range []string{
 			"default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",

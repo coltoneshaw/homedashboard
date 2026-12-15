@@ -16,6 +16,7 @@ import (
 )
 
 func TestFailMapsErrorsToAnswers(t *testing.T) {
+	t.Parallel()
 	secret := errors.New("pq: password authentication failed for user homedashboard")
 	tests := []struct {
 		err    error
@@ -29,6 +30,9 @@ func TestFailMapsErrorsToAnswers(t *testing.T) {
 		{store.ErrReferenced, http.StatusConflict, "Still in use"},
 		{store.ErrInsufficientStars, http.StatusConflict, "Not enough stars yet"},
 		{huma.Error422UnprocessableEntity("date must be a date, as YYYY-MM-DD"), http.StatusUnprocessableEntity, "date must be a date, as YYYY-MM-DD"},
+		{kit.Refuse("The oven is on."), http.StatusConflict, "The oven is on."},
+		{kit.Invalid("The same tile is on the board twice."), http.StatusUnprocessableEntity, "The same tile is on the board twice."},
+		{kit.When(store.ErrConflict, store.ErrConflict, "That day already has a dinner."), http.StatusConflict, "That day already has a dinner."},
 		// Anything else is a 500 that says nothing about why.
 		{secret, http.StatusInternalServerError, "internal error"},
 		{fmt.Errorf("wrapped: %w", secret), http.StatusInternalServerError, "internal error"},

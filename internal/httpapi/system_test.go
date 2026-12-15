@@ -2,19 +2,22 @@ package httpapi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
-	"github.com/coltoneshaw/homedashboard/internal/kit"
-
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -26,7 +29,7 @@ type liveMessage struct {
 
 // stream opens the event stream at baseURL as c and returns its messages. The
 // channel closes when the stream ends.
-func stream(t *testing.T, c *testClient, baseURL string) <-chan liveMessage {
+func stream(t *testing.T, c *apitest.Client, baseURL string) <-chan liveMessage {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
@@ -34,18 +37,13 @@ func stream(t *testing.T, c *testClient, baseURL string) <-chan liveMessage {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for k, v := range c.headers {
-		req.Header.Set(k, v)
-	}
-	for name, value := range c.cookies {
-		req.AddCookie(&http.Cookie{Name: name, Value: value})
-	}
+	c.Sign(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = resp.Body.Close() })
-	wantStatus(t, resp, http.StatusOK)
+	apitest.WantStatus(t, resp, http.StatusOK)
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
 		t.Fatalf("Content-Type = %q, want text/event-stream", ct)
 	}
@@ -87,8 +85,9 @@ func next(t *testing.T, messages <-chan liveMessage) liveMessage {
 }
 
 func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	messages := stream(t, ts.asDevice(t), ts.URL)
+	messages := stream(t, ts.AsDevice(t), ts.URL)
 
 	hello := next(t, messages)
 	if hello.event != "hello" {
@@ -128,12 +127,13 @@ func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
 }
 
 func TestEventStreamPings(t *testing.T) {
+	t.Parallel()
 	old := pingEvery
 	pingEvery = 20 * time.Millisecond
 	t.Cleanup(func() { pingEvery = old })
 
 	ts := newTestServer(t)
-	messages := stream(t, ts.asDevice(t), ts.URL)
+	messages := stream(t, ts.AsDevice(t), ts.URL)
 	if msg := next(t, messages); msg.event != "hello" {
 		t.Fatalf("first message %q", msg.event)
 	}
@@ -148,14 +148,16 @@ func TestEventStreamPings(t *testing.T) {
 }
 
 func TestEventStreamNeedsADevice(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/events", nil)
-	wantStatus(t, resp, http.StatusUnauthorized)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/events", nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
 }
 
 // The real server has a write timeout, and the stream has to outlive it: a
 // wall that lost its stream after a minute would only ever update by polling.
 func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
+	// Not parallel: it runs against real 200ms timeouts, which a busy machine would trip.
 	ts := newTestServer(t)
 
 	var lc net.ListenConfig
@@ -177,7 +179,7 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 	}
 	_ = resp.Body.Close()
 
-	messages := stream(t, ts.asDevice(t), baseURL)
+	messages := stream(t, ts.AsDevice(t), baseURL)
 	if msg := next(t, messages); msg.event != "hello" {
 		t.Fatalf("first message %q", msg.event)
 	}
@@ -194,9 +196,10 @@ func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
 }
 
 func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	// A reader that never reads: connect, take hello, then stop reading.
-	messages := stream(t, ts.asDevice(t), ts.URL)
+	messages := stream(t, ts.AsDevice(t), ts.URL)
 	if msg := next(t, messages); msg.event != "hello" {
 		t.Fatalf("first message %q", msg.event)
 	}
@@ -231,9 +234,10 @@ func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
 }
 
 func TestIntegrationsAreTheSameForEveryone(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	device := decode[wire.IntegrationList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/integrations", nil))
-	parent := decode[wire.IntegrationList](t, do(t, ts.asParent(t), http.MethodGet, "/api/v1/integrations", nil))
+	device := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/integrations", nil))
+	parent := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/integrations", nil))
 	if len(device.Integrations) != 9 || !slices.Equal(device.Integrations, parent.Integrations) {
 		t.Fatalf("device sees %d, parent sees %d", len(device.Integrations), len(parent.Integrations))
 	}
@@ -251,29 +255,31 @@ func TestIntegrationsAreTheSameForEveryone(t *testing.T) {
 }
 
 func TestHealthIsDegradedWhenTheDatabaseIsGone(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	ts.DB.Close()
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/health", nil)
-	wantStatus(t, resp, http.StatusServiceUnavailable)
-	h := decode[wire.Health](t, resp)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/health", nil)
+	apitest.WantStatus(t, resp, http.StatusServiceUnavailable)
+	h := apitest.Decode[wire.Health](t, resp)
 	if h.Status != "degraded" || h.Database != "unreachable" || h.Version != "test" {
 		t.Fatalf("health: %+v", h)
 	}
 	// The liveness probe does not care: restarting the app does not bring a
 	// database back.
-	wantStatus(t, do(t, ts.anonymous(), http.MethodGet, "/healthz", nil), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous(), http.MethodGet, "/healthz", nil), http.StatusOK)
 	// And anything that needs the database is a 500 that says nothing.
-	resp = do(t, ts.anonymous(), http.MethodGet, "/api/v1/session", nil)
-	if got := wantProblem(t, resp, http.StatusInternalServerError); got != "internal error" {
+	resp = apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/session", nil)
+	if got := apitest.WantProblem(t, resp, http.StatusInternalServerError); got != "internal error" {
 		t.Fatalf("detail %q", got)
 	}
 }
 
 func TestOpenAPIDocumentIsServed(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/openapi.json", nil)
-	wantStatus(t, resp, http.StatusOK)
-	doc := decode[struct {
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/openapi.json", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	doc := apitest.Decode[struct {
 		Paths      map[string]any `json:"paths"`
 		Components struct {
 			SecuritySchemes map[string]any `json:"securitySchemes"`
@@ -286,5 +292,44 @@ func TestOpenAPIDocumentIsServed(t *testing.T) {
 		if doc.Components.SecuritySchemes[scheme] == nil {
 			t.Errorf("security scheme %q missing", scheme)
 		}
+	}
+}
+
+// syncBuffer is a log a test reads while the server is still writing it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
+	t.Parallel()
+	var out syncBuffer
+	env := apitest.Start(t, func(p apitest.Parts) http.Handler {
+		return New(Deps{Home: p.Home, Modules: p.Modules, Auth: p.Auth}).Handler()
+	}, apitest.WithLog(slog.New(slog.NewTextHandler(&out, nil))))
+	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	id := resp.Header.Get("X-Request-Id")
+	if len(id) != 12 {
+		t.Fatalf("X-Request-Id %q", id)
+	}
+	if line := out.String(); !strings.Contains(line, "request_id="+id) || !strings.Contains(line, "path=/api/v1/people") {
+		t.Fatalf("no request line with id %s in: %s", id, line)
+	}
+	other := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
+	if other.Header.Get("X-Request-Id") == id {
+		t.Fatal("two requests share an id")
 	}
 }

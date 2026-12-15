@@ -24,6 +24,7 @@ func foundationApply(ctx context.Context, db *store.DB, e store.StarEntry) (stor
 }
 
 func TestStarLedgerEarnUndoAndTheBank(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
@@ -78,6 +79,7 @@ func TestStarLedgerEarnUndoAndTheBank(t *testing.T) {
 }
 
 func TestStarsRecentEarnsAndAddedBetween(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
@@ -134,6 +136,7 @@ func TestStarsRecentEarnsAndAddedBetween(t *testing.T) {
 }
 
 func TestTheBankNeverGoesNegative(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
@@ -163,6 +166,7 @@ func TestTheBankNeverGoesNegative(t *testing.T) {
 // Two screens spending at the same moment must not both succeed on stars
 // only one of them can have.
 func TestConcurrentSpendsCannotOverdraw(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	if _, err := foundationApply(ctx, db, store.StarEntry{Kind: "adjust", Amount: 30}); err != nil {
@@ -213,6 +217,7 @@ func TestConcurrentSpendsCannotOverdraw(t *testing.T) {
 }
 
 func TestStarRules(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()

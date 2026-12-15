@@ -33,6 +33,7 @@ var moduleID = regexp.MustCompile(`(?m)^  id: '([a-z]+)',$`)
 // one the server does not know cannot be switched, and one the frontend does
 // not have is a switch that does nothing.
 func TestTheListMatchesTheFrontend(t *testing.T) {
+	t.Parallel()
 	manifests, err := filepath.Glob("../../web/src/modules/*/module.ts")
 	if err != nil || len(manifests) == 0 {
 		t.Fatalf("no module manifests found: %v", err)
@@ -80,6 +81,7 @@ func TestTheListMatchesTheFrontend(t *testing.T) {
 
 // What the shared screens read is found from what the services implement.
 func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
 	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
 	src := &home.Sources{}
@@ -146,6 +148,7 @@ func (p pets) Handle(context.Context, events.Event) error {
 
 // A service is found by what it implements: nothing else has to list it.
 func TestAServiceBringsWhatItImplements(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
 	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
 	var heard, seeded int
@@ -178,6 +181,7 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 }
 
 func TestEnabled(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	registry := modules.New(home.Deps{DB: db})
@@ -204,6 +208,7 @@ func TestEnabled(t *testing.T) {
 
 // A switched-off module's jobs rest, and pick up again when it is back on.
 func TestJobsRestWhileTheirModuleIsOff(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	runs := map[string]int{}
@@ -271,6 +276,7 @@ func (e engine) Stop(context.Context) error {
 // A module is started at boot when it is on, started and stopped as a parent
 // flips its switch, and stopped at shutdown, and the log says each.
 func TestModulesStartAndStopWithTheirSwitch(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	var said []string
@@ -343,6 +349,7 @@ func TestModulesStartAndStopWithTheirSwitch(t *testing.T) {
 // A module that will not start says why, stays switched on, and is not
 // counted as running.
 func TestAModuleThatWillNotStart(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	var said []string

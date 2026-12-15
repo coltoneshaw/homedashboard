@@ -11,6 +11,7 @@ import (
 )
 
 func TestDayRange(t *testing.T) {
+	t.Parallel()
 	today := dates.New(2026, 12, 14)
 	for _, c := range []struct {
 		name     string
@@ -42,6 +43,7 @@ func TestDayRange(t *testing.T) {
 }
 
 func TestForPerson(t *testing.T) {
+	t.Parallel()
 	if _, asked := (ForPerson{}).Person(); asked {
 		t.Error("nobody was asked for")
 	}

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -19,17 +21,18 @@ func personInput(name string) wire.PersonInput {
 }
 
 func TestPeopleLifecycle(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	events := ts.published(t)
+	parent := ts.AsParent(t)
+	events := ts.Published(t)
 
 	// Create.
 	in := personInput("Ada")
 	in.Birthday = kit.Ptr("2019-02-03")
 	in.SSOSubject = kit.Ptr("  ada@example.test  ")
-	resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
-	wantStatus(t, resp, http.StatusCreated)
-	ada := decode[wire.PersonDetail](t, resp)
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/people", in)
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	ada := apitest.Decode[wire.PersonDetail](t, resp)
 	if ada.ID == 0 || ada.Name != "Ada" || ada.Role != "kid" || ada.HasPin || !ada.Active || ada.SortOrder != 9 ||
 		ada.Birthday == nil || *ada.Birthday != "2019-02-03" || ada.SSOSubject == nil || *ada.SSOSubject != "ada@example.test" {
 		t.Fatalf("created: %+v", ada)
@@ -40,9 +43,9 @@ func TestPeopleLifecycle(t *testing.T) {
 
 	// Update: every field replaced, the optional ones cleared.
 	in = wire.PersonInput{Name: " Ada L ", Initial: "AL", Color: "#112233", Role: "kid", SortOrder: 3, Active: false}
-	resp = do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in)
-	wantStatus(t, resp, http.StatusOK)
-	updated := decode[wire.PersonDetail](t, resp)
+	resp = apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	updated := apitest.Decode[wire.PersonDetail](t, resp)
 	if updated.Name != "Ada L" || updated.Initial != "AL" || updated.Color != "#112233" || updated.SortOrder != 3 ||
 		updated.Active || updated.Birthday != nil || updated.SSOSubject != nil {
 		t.Fatalf("updated: %+v", updated)
@@ -53,11 +56,11 @@ func TestPeopleLifecycle(t *testing.T) {
 
 	// The two lists: Admin's has everyone; the wall's has the active, in
 	// sort order.
-	details := decode[wire.PersonDetailList](t, do(t, parent, http.MethodGet, "/api/v1/people/details", nil))
+	details := apitest.Decode[wire.PersonDetailList](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/people/details", nil))
 	if len(details.People) != 5 {
 		t.Fatalf("%d people in details, want 5", len(details.People))
 	}
-	wall := decode[wire.PersonList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/people", nil))
+	wall := apitest.Decode[wire.PersonList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/people", nil))
 	names := make([]string, 0, len(wall.People))
 	for _, p := range wall.People {
 		names = append(names, p.Name)
@@ -67,21 +70,22 @@ func TestPeopleLifecycle(t *testing.T) {
 	}
 
 	// Delete.
-	wantStatus(t, do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNoContent)
 	if got := events(); !slices.Equal(got, []string{"person.deleted: people"}) {
 		t.Fatalf("events after delete: %v", got)
 	}
-	wantStatus(t, do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNotFound)
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/people/"+itoa(ada.ID), nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ada.ID), in), http.StatusNotFound)
 	if got := events(); len(got) != 0 {
 		t.Fatalf("a refused write published %v", got)
 	}
 }
 
 func TestPeopleValidation(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	events := ts.published(t)
+	parent := ts.AsParent(t)
+	events := ts.Published(t)
 
 	bad := map[string]func(*wire.PersonInput){
 		"an empty name":          func(p *wire.PersonInput) { p.Name = "" },
@@ -103,23 +107,23 @@ func TestPeopleValidation(t *testing.T) {
 	for name, mutate := range bad {
 		in := personInput("Zed")
 		mutate(&in)
-		if resp := do(t, parent, http.MethodPost, "/api/v1/people", in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/people", in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("create with %s: status %d, want 422", name, resp.StatusCode)
 		}
-		if resp := do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.person(t, "Philip").ID), in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.Person(t, "Philip").ID), in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("update with %s: status %d, want 422", name, resp.StatusCode)
 		}
 	}
 	// A path id that is not a positive number.
 	for _, id := range []string{"0", "-4", "abc"} {
-		if resp := do(t, parent, http.MethodPut, "/api/v1/people/"+id, personInput("Zed")); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+id, personInput("Zed")); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("id %q: status %d, want 422", id, resp.StatusCode)
 		}
 	}
 
 	// A name someone already has.
-	resp := do(t, parent, http.MethodPost, "/api/v1/people", personInput("Philip"))
-	if got := wantProblem(t, resp, http.StatusConflict); got != "That name is already taken" {
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/people", personInput("Philip"))
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "That name is already taken" {
 		t.Fatalf("detail %q", got)
 	}
 	if got := events(); len(got) != 0 {
@@ -133,17 +137,18 @@ func TestPeopleValidation(t *testing.T) {
 // The column holds 1 to 120 characters or NULL, and is unique: two people
 // with an empty sign-in name must both be storable.
 func TestAnEmptySSOSubjectIsStoredAsNone(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
+	parent := ts.AsParent(t)
 
 	for _, name := range []string{"Ada", "Bea"} {
 		for _, subject := range []string{"", "   "} {
 			in := personInput(name + subject)
 			in.Name = name + itoa(int64(len(subject)))
 			in.SSOSubject = kit.Ptr(subject)
-			resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
-			wantStatus(t, resp, http.StatusCreated)
-			created := decode[wire.PersonDetail](t, resp)
+			resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/people", in)
+			apitest.WantStatus(t, resp, http.StatusCreated)
+			created := apitest.Decode[wire.PersonDetail](t, resp)
 			if created.SSOSubject != nil {
 				t.Fatalf("%q came back as %q, want none", subject, *created.SSOSubject)
 			}
@@ -158,30 +163,31 @@ func TestAnEmptySSOSubjectIsStoredAsNone(t *testing.T) {
 	}
 
 	// Clearing one that was set, on update.
-	philip := ts.person(t, "Philip")
+	philip := ts.Person(t, "Philip")
 	in := wire.PersonInput{Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 3, Active: true, SSOSubject: kit.Ptr("philip")}
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
 	in.SSOSubject = kit.Ptr("")
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
 	if stored, _ := ts.DB.PersonGet(t.Context(), philip.ID); stored.SSOSubject != nil {
 		t.Fatalf("an emptied sign-in name was stored as %q", *stored.SSOSubject)
 	}
 
 	// Two people cannot share one.
 	in.SSOSubject = kit.Ptr("shared")
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
 	winston := wire.PersonInput{Name: "Winston", Initial: "W", Color: "#cbb8ff", Role: "kid", SortOrder: 4, Active: true, SSOSubject: kit.Ptr("shared")}
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.person(t, "Winston").ID), winston), http.StatusConflict)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.Person(t, "Winston").ID), winston), http.StatusConflict)
 }
 
 // Whose PIN: a parent who has a PIN is the only one who can change what lets
 // someone be them. It is what keeps a private goal private between parents.
 func TestWhosePINRules(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	ctx := t.Context()
-	colton, haley, philip := ts.person(t, "Colton"), ts.person(t, "Haley"), ts.person(t, "Philip")
-	asColton := ts.asPerson(t, colton.ID)
-	admin := ts.asService(t, auth.ScopeAdmin)
+	colton, haley, philip := ts.Person(t, "Colton"), ts.Person(t, "Haley"), ts.Person(t, "Philip")
+	asColton := ts.AsPerson(t, colton.ID)
+	admin := ts.AsService(t, auth.ScopeAdmin)
 
 	pinPath := func(id int64) string { return "/api/v1/people/" + itoa(id) + "/pin" }
 	haleyInput := func() wire.PersonInput {
@@ -192,8 +198,8 @@ func TestWhosePINRules(t *testing.T) {
 	// and sign-in name.
 	in := haleyInput()
 	in.SSOSubject = kit.Ptr("haley")
-	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, haley.ID); !stored.HasPin() {
 		t.Fatal("the PIN was not stored")
 	}
@@ -202,7 +208,7 @@ func TestWhosePINRules(t *testing.T) {
 	const onlyHaley = "Only Haley can change this."
 	refusals := []struct {
 		name   string
-		client *testClient
+		client *apitest.Client
 		method string
 		path   string
 		body   any
@@ -231,12 +237,12 @@ func TestWhosePINRules(t *testing.T) {
 		}()},
 	}
 	for _, r := range refusals {
-		resp := do(t, r.client, r.method, r.path, r.body)
+		resp := apitest.Do(t, r.client, r.method, r.path, r.body)
 		if resp.StatusCode != http.StatusForbidden {
 			t.Errorf("%s: status %d, want 403", r.name, resp.StatusCode)
 			continue
 		}
-		if got := decode[problem](t, resp).Detail; got != onlyHaley {
+		if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != onlyHaley {
 			t.Errorf("%s: detail %q", r.name, got)
 		}
 	}
@@ -250,42 +256,42 @@ func TestWhosePINRules(t *testing.T) {
 	in.SSOSubject = kit.Ptr("haley")
 	in.Color = "#abcdef"
 	in.SortOrder = 5
-	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
 
 	// She can do all of it herself.
-	asHaley := ts.asPerson(t, haley.ID)
-	wantStatus(t, do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), haleyInput()), http.StatusOK)
-	wantStatus(t, do(t, asHaley, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
+	asHaley := ts.AsPerson(t, haley.ID)
+	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), haleyInput()), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
 	// A new PIN signs her out everywhere, this screen included.
 	if s := getSession(t, asHaley); s.Kind != "device" {
 		t.Fatalf("after changing her PIN she should be signed out: %+v", s)
 	}
-	asHaley = ts.asPerson(t, haley.ID)
-	wantStatus(t, do(t, asHaley, http.MethodDelete, pinPath(haley.ID), nil), http.StatusNoContent)
+	asHaley = ts.AsPerson(t, haley.ID)
+	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodDelete, pinPath(haley.ID), nil), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, haley.ID); stored.HasPin() {
 		t.Fatal("her PIN was not cleared")
 	}
 	// With no PIN she is once more any parent's to set up.
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
 
 	// A kid is any parent's to set up, PIN or no PIN, and a PIN makes them
 	// themselves and nothing more.
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
-	wantStatus(t, do(t, admin, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
-	wall := ts.asDevice(t)
-	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1357"}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, admin, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1357"}), http.StatusOK)
 	if s := getSession(t, wall); s.Kind != "pin" || s.CanAdmin || *s.Role != "kid" {
 		t.Fatalf("a kid with a PIN: %+v", s)
 	}
-	wantStatus(t, do(t, wall, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "0000"}), http.StatusForbidden)
-	wantStatus(t, do(t, asColton, http.MethodDelete, pinPath(philip.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "0000"}), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodDelete, pinPath(philip.ID), nil), http.StatusNoContent)
 
 	// Validation and unknown people.
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
-	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
-	wantStatus(t, do(t, asColton, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(philip.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
 }
 
 // leftSource is a to-do source with a fixed list, for the left counts.
@@ -300,8 +306,9 @@ func (leftSource) SetDone(context.Context, string, dates.Date, bool, auth.Princi
 }
 
 func TestPeopleCarryTheirLeftCount(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	colton, philip := ts.person(t, "Colton"), ts.person(t, "Philip")
+	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
 	ts.Src.Todos = []home.TodoSource{leftSource{todos: []home.Todo{
 		{Source: "chore", ID: "1", PersonID: philip.ID, Due: home.DueToday},
 		{Source: "chore", ID: "2", PersonID: philip.ID, Due: home.DueToday},
@@ -310,7 +317,7 @@ func TestPeopleCarryTheirLeftCount(t *testing.T) {
 		{Source: "chore", ID: "5", PersonID: colton.ID, Due: home.DueMonth},
 	}}}
 
-	list := decode[wire.PersonList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/people", nil))
+	list := apitest.Decode[wire.PersonList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/people", nil))
 	left := map[string]int{}
 	for _, p := range list.People {
 		left[p.Name] = p.LeftCount
@@ -321,8 +328,9 @@ func TestPeopleCarryTheirLeftCount(t *testing.T) {
 }
 
 func TestPillars(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	list := decode[wire.PillarList](t, do(t, ts.asDevice(t), http.MethodGet, "/api/v1/pillars", nil))
+	list := apitest.Decode[wire.PillarList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/pillars", nil))
 	keys := make([]string, 0, 3)
 	for _, p := range list.Pillars {
 		keys = append(keys, p.Key)

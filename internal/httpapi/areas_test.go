@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -19,6 +21,7 @@ import (
 // Every area names the platform or a module that exists, so no group of
 // endpoints is outside what a parent can see and switch.
 func TestEveryAreaNamesAModule(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	for i, a := range ts.Server.areas() {
 		if a.register == nil {
@@ -36,6 +39,7 @@ func TestEveryAreaNamesAModule(t *testing.T) {
 // A module's service with endpoints is served without being listed anywhere
 // else, under its module.
 func TestAModulesRouterIsAnArea(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	registry := modules.Of(ts.Modules.Deps(), []modules.Module{
 		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{probe{"films"}, "not a router"}},
@@ -60,6 +64,7 @@ func TestAModulesRouterIsAnArea(t *testing.T) {
 // Every operation is the platform's or a module's, and the document says
 // which with x-module.
 func TestEveryOperationSaysWhoseItIs(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	for _, o := range operations(t, ts) {
 		owner, marked := kit.ModuleOf(o.op)
@@ -104,9 +109,10 @@ var _ modules.Router = probe{}
 // another area registered on its behalf. The platform and a core module
 // always answer.
 func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	wall := ts.asDevice(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
 
 	mux := http.NewServeMux()
 	api := ts.Server.newAPI(mux)
@@ -122,13 +128,10 @@ func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	elsewhere := *ts
-	elsewhere.URL = srv.URL
-	probe := *wall
-	probe.ts = &elsewhere
+	probe := wall.At(srv.URL)
 	get := func(name string) *http.Response {
 		t.Helper()
-		return do(t, &probe, http.MethodGet, "/api/v1/probe/"+name, nil)
+		return apitest.Do(t, probe, http.MethodGet, "/api/v1/probe/"+name, nil)
 	}
 	readBody := func(resp *http.Response) string {
 		t.Helper()
@@ -140,10 +143,10 @@ func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
 	}
 
 	for _, name := range []string{"platform", "movies", "core", "lent"} {
-		wantStatus(t, get(name), http.StatusOK)
+		apitest.WantStatus(t, get(name), http.StatusOK)
 	}
 
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/movies", map[string]bool{"isEnabled": false}),
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", map[string]bool{"isEnabled": false}),
 		http.StatusOK)
 	for name, want := range map[string]int{
 		"platform": http.StatusOK,
@@ -160,16 +163,16 @@ func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
 		}
 	}
 	// Whoever is not let in is told that, not which modules are on.
-	wantStatus(t, do(t, elsewhere.anonymous(), http.MethodGet, "/api/v1/probe/movies", nil), http.StatusUnauthorized)
+	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous().At(srv.URL), http.MethodGet, "/api/v1/probe/movies", nil), http.StatusUnauthorized)
 
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/movies", map[string]bool{"isEnabled": true}),
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", map[string]bool{"isEnabled": true}),
 		http.StatusOK)
-	wantStatus(t, get("movies"), http.StatusOK)
+	apitest.WantStatus(t, get("movies"), http.StatusOK)
 
 	// The goal quick-log is registered with the to-dos and is the goals module's.
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/goals", map[string]bool{"isEnabled": false}),
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/goals", map[string]bool{"isEnabled": false}),
 		http.StatusOK)
-	resp := do(t, wall, http.MethodPost, "/api/v1/goals/1/quick-log", nil)
+	resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/1/quick-log", nil)
 	if resp.StatusCode != http.StatusNotFound || !strings.Contains(readBody(resp), "switched off") {
 		t.Errorf("quick-log with goals off: %d", resp.StatusCode)
 	}

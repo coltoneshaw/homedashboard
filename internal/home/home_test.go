@@ -99,6 +99,7 @@ func titles(todos []home.Todo) []string {
 }
 
 func TestListTodosAggregatesAndOrders(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	c, p := f.colton.ID, f.philip.ID
 	chores := &fakeSource{key: "chore", todos: []home.Todo{
@@ -172,6 +173,7 @@ func TestListTodosAggregatesAndOrders(t *testing.T) {
 }
 
 func TestListTodosEdges(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 
 	// No sources at all, and no Sources at all.
@@ -211,6 +213,7 @@ func TestListTodosEdges(t *testing.T) {
 }
 
 func TestSetTodoDoneGoesToItsSource(t *testing.T) {
+	t.Parallel()
 	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Stars: 1}}}
 	tasks := &fakeSource{key: "task"}
 	f := newFixture(t, chores, tasks)
@@ -237,6 +240,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 }
 
 func TestLeftCounts(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	c, p := f.colton.ID, f.philip.ID
 	f.deps.Src.Todos = []home.TodoSource{
@@ -268,6 +272,7 @@ func TestLeftCounts(t *testing.T) {
 }
 
 func TestLights(t *testing.T) {
+	t.Parallel()
 	earn := func(person int64, amount int) store.StarEntry {
 		e := store.StarEntry{Kind: "earn", Amount: amount}
 		if person != 0 {
@@ -337,6 +342,7 @@ func TestLights(t *testing.T) {
 }
 
 func TestBank(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	ctx := t.Context()
 	apply := func(e store.StarEntry) {
@@ -386,6 +392,7 @@ func TestBank(t *testing.T) {
 }
 
 func TestLocalNow(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	local, err := home.LocalNow(t.Context(), f.deps)
 	if err != nil {
@@ -405,6 +412,7 @@ func TestLocalNow(t *testing.T) {
 }
 
 func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t)
 	ctx := t.Context()
 	job := home.DayJob(f.deps)
@@ -484,6 +492,7 @@ func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
 }
 
 func TestIntegrations(t *testing.T) {
+	t.Parallel()
 	list := home.Integrations()
 	if len(list) != 9 {
 		t.Fatalf("%d integrations, want 9", len(list))
@@ -498,6 +507,7 @@ func TestIntegrations(t *testing.T) {
 }
 
 func TestRefusedIsItsSentence(t *testing.T) {
+	t.Parallel()
 	err := error(home.Refused{Msg: "Not enough stars yet"})
 	if err.Error() != "Not enough stars yet" {
 		t.Fatal(err)
@@ -510,6 +520,7 @@ func TestRefusedIsItsSentence(t *testing.T) {
 // A module a parent has switched off has nothing for anyone to do: its
 // to-dos leave the list and the left counts, and cannot be ticked.
 func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
+	t.Parallel()
 	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Due: home.DueToday}}}
 	tasks := &fakeSource{key: "task", todos: []home.Todo{{Source: "task", ID: "9", Title: "Call the dentist", Due: home.DueToday}}}
 	f := newFixture(t, chores, tasks)

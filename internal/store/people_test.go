@@ -22,6 +22,7 @@ func foundationPerson(t *testing.T, db *store.DB, name, role string, order int) 
 }
 
 func TestPeopleLifecycle(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
@@ -108,6 +109,7 @@ func TestPeopleLifecycle(t *testing.T) {
 }
 
 func TestPeopleErrors(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	colton := foundationPerson(t, db, "Colton", "parent", 1)
@@ -158,6 +160,7 @@ func TestPeopleErrors(t *testing.T) {
 }
 
 func TestSettingsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
@@ -202,6 +205,7 @@ func TestSettingsRoundTrip(t *testing.T) {
 }
 
 func TestPillars(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
@@ -236,6 +240,7 @@ func TestPillars(t *testing.T) {
 }
 
 func TestWorkerState(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	at := time.Date(2026, time.December, 14, 6, 0, 0, 0, time.UTC)

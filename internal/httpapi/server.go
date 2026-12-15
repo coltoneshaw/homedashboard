@@ -13,6 +13,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -21,8 +23,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coltoneshaw/homedashboard/internal/kit"
-
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
@@ -30,6 +30,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -55,6 +56,9 @@ type Deps struct {
 	Modules *modules.Registry
 	// Auth resolves requests to principals.
 	Auth *auth.Service
+	// UI is the built screens, in place of the bundle embedded in the
+	// binary. Tests set it; left nil, the embedded one is served.
+	UI fs.FS
 }
 
 // Server holds the handler's dependencies. Handlers in every routes_<area>.go
@@ -72,7 +76,7 @@ type Server struct {
 	auth *auth.Service
 	// api is set by Handler; tests walk its OpenAPI document.
 	api huma.API
-	// ui overrides the embedded bundle; tests set it.
+	// ui overrides the embedded bundle.
 	ui fs.FS
 }
 
@@ -91,6 +95,7 @@ func New(d Deps) *Server {
 		version: d.Home.Version,
 		mods:    d.Modules,
 		auth:    d.Auth,
+		ui:      d.UI,
 	}
 }
 
@@ -180,6 +185,14 @@ func (r *statusRecorder) WriteHeader(code int) {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// requestID is a new id for a request: short enough to read out, long
+// enough not to repeat in a household's logs.
+func requestID() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 // logRequests logs one line per request, except the container healthcheck,
 // which would otherwise be most of the log.
 func (s *Server) logRequests(next http.Handler) http.Handler {
@@ -188,10 +201,16 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// One id ties this line to anything a handler logs and to what the
+		// client was sent, so a person can report it and it can be found.
+		id := requestID()
+		w.Header().Set("X-Request-Id", id)
+		r = r.WithContext(kit.WithRequestID(r.Context(), id))
 		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		s.log.Info("request",
+			"request_id", id,
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,

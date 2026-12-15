@@ -73,6 +73,7 @@ func foundationSeedShared(ctx context.Context, t *testing.T, db *store.DB) {
 
 // The schema holds the invariants, whatever a handler forgets to validate.
 func TestFoundationSchemaRefusesBadRows(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	foundationSeedCore(ctx, t, db)
@@ -159,6 +160,7 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 
 // The rows a migration inserts are product, not sample data.
 func TestFoundationMigrationsInsertTheirRows(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 	// Each statement divides by zero unless the expected rows are there.

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
 )
 
 // openAPIFile is the committed copy of the document the server serves, from
@@ -18,9 +20,10 @@ const openAPIFile = "../../api/openapi.json"
 // serves, so a change to the API shows in review as a change to its
 // document. `make openapi` rewrites the file.
 func TestOpenAPIDocumentIsCommitted(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	resp := do(t, ts.anonymous(), http.MethodGet, "/api/v1/openapi.json", nil)
-	wantStatus(t, resp, http.StatusOK)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/openapi.json", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatal(err)

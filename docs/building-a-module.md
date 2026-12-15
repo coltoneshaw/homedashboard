@@ -165,17 +165,63 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 
 `useServerRows` follows the URL scheme: it reads the list, POSTs a new row to the collection, and PUTs and DELETEs `path/{id}`. `modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
 
-## 8. The order, and the gate
+## 8. Errors, logging and who is asking
+
+**Errors.** A handler never writes a status code. It returns what went wrong and ends in `kit.Fail(ctx, s.deps.Log, err)`:
+
+| The module returns | The client gets |
+|---|---|
+| a store error: `store.ErrNotFound`, `ErrConflict`, `ErrReferenced` | 404, 409, 409 with a general sentence |
+| `kit.When(err, store.ErrConflict, "There is already a job with that name.")` | 409 with the module's own sentence for that store error |
+| `kit.Refuse("You already spun this week.")` | 409: the house says no |
+| `kit.Invalid("The same tile is on the board twice.")` | 422: the request is wrong in a way the tags cannot say |
+| `home.ErrForbidden` | 403 |
+| anything else | 500 `internal error`; the cause goes to the log and never to the client |
+
+**Logging.** The logger a service is given (`s.deps.Log`) already names its module on every line. Inside a request, log through `kit.Log(ctx, s.deps.Log)`: it adds the request's id, who is asking and on which device. Every response carries that id as `X-Request-Id`, the request's own log line has it, and so does the line `kit.Fail` writes for a 500, so a failure someone reports can be found. An expected refusal (a 404, a 409) is not logged. A job's failure is logged by the worker with the job's name. Never log a PIN, a token, or what someone typed into a private field.
+
+**Who is asking.** The capability on `kit.Op` (`auth.CapWall`, `auth.CapParent`) is checked before the handler runs, and so is kid lock; a handler does neither. When what a handler answers depends on who asked, `auth.From(ctx)` is the principal: `.Parent()`, `.Is(personID)`, `.PersonID` (zero for a wall nobody has signed in on). A wall is usually nobody, so anything a child does there takes the person in the request rather than from the session. A job has no principal.
+
+## 9. Testing a module
+
+A module's backend test lives in its own package and drives the real server:
+
+```go
+func TestWatering(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+
+	resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/plants/Fern/watered", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+}
+```
+
+| What | How |
+|---|---|
+| A whole world for one test | `moduletest.New(t)`: the real server with every module wired, a database of its own, a stopped clock (`env.Clock.Advance`), its own bus |
+| Who is calling | `env.AsDevice(t)` (a wall), `env.AsPerson(t, id)`, `env.AsParent(t)`, `env.AsService(t, scope)`, `env.Anonymous()`; `env.People(t)` is the sample family |
+| Calling | `apitest.Do`, then `apitest.WantStatus`, `apitest.Decode[T]`, `apitest.WantProblem` for an error's sentence |
+| What was published | `events := env.Published(t)`, then `events()` |
+| The module's rows, directly | `env.DB`; or `storetest.Open(t)` for a test of the queries alone |
+| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))`, as `internal/example/example_test.go` does |
+| Reading the server's log | `apitest.WithLog(...)` |
+
+Every test starts with `t.Parallel()`. They share nothing: each world's database is a clone of one template that was migrated once, so a test costs the same however many migrations there are, and the suite uses every core. The two exceptions are a test that sets an environment variable and one that measures real time; each says why in a comment.
+
+Cover, through HTTP: the happy path, who is refused, each bad input, what was published, and what a job does when the clock moves.
+
+## 10. The order, and the gate
 
 1. Add the id to both lists (`modules.New`, `app/modules.ts`) with an empty service and a `module.ts`.
 2. Migration, store, wire, `Routes` on the service (section 3). `make migrate`, `make types`, `make openapi`.
 3. `Seed`, so `make seed` shows something.
 4. Hooks, widgets, the page. `make catalogue`.
 5. Notices, settings, jobs as the module needs them.
-6. One test through HTTP for the backend; tests through `renderUi` and `stubApi` for the tiles.
+6. Tests through HTTP for the backend (section 9); tests through `renderUi` and `stubApi` for the tiles.
 7. `make check`.
 
-## 9. Not to do
+## 11. Not to do
 
 - Import another module, or read its tables.
 - Put SQL outside `internal/store`, or a store type on the wire.

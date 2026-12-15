@@ -20,6 +20,7 @@ import (
 var snakeCase = regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 
 func TestEveryTableFollowsTheScheme(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	tables, problems := schemeProblems(t, db)
 	if tables < 10 {
@@ -34,6 +35,7 @@ func TestEveryTableFollowsTheScheme(t *testing.T) {
 // each to be named, so the test above cannot go quiet without anyone
 // noticing.
 func TestTheSchemeIsEnforced(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	err := db.ExecForTest(t.Context(), `
 		CREATE TABLE wrongs (
@@ -194,6 +196,7 @@ var rawCall = regexp.MustCompile(`\b(pool|tx\.tx)\.(Query|QueryRow|Exec|SendBatc
 var selectStar = regexp.MustCompile(`(?i)\b(SELECT|RETURNING)\s+(\w+\.)?\*`)
 
 func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

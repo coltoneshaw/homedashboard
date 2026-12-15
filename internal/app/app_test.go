@@ -94,6 +94,7 @@ func (b *browser) do(method, path string, body any) *http.Response {
 // The whole way in, from nothing: no sample data, no seed. Two commands on
 // the host, then a browser reaches Admin.
 func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
 	srv := httptest.NewServer(a.Handler())
 	t.Cleanup(srv.Close)
@@ -158,6 +159,7 @@ func TestAnEmptyDatabaseReachesAdminWithTwoCommands(t *testing.T) {
 }
 
 func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.Open(t), clock.System())
 	out, err := cli(t, a, "13579\n", "parent", "add", "Sam")
 	if err != nil {
@@ -192,6 +194,7 @@ func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
 }
 
 func TestPinResetFromTheHost(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.Open(t), clock.System())
 	ctx := t.Context()
 	if _, err := cli(t, a, "", "parent", "add", "Dana", "--pin", "2468"); err != nil {
@@ -242,6 +245,7 @@ func TestPinResetFromTheHost(t *testing.T) {
 }
 
 func TestDeviceAdd(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.Open(t), clock.System())
 	out, err := cli(t, a, "", "device", "add", "--kind", "wall", "Living room wall")
 	if err != nil {
@@ -271,6 +275,7 @@ func TestDeviceAdd(t *testing.T) {
 }
 
 func TestSeedCommand(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
 	out, err := cli(t, a, "", "seed")
 	if err != nil {
@@ -299,6 +304,7 @@ func TestSeedCommand(t *testing.T) {
 // seed --reset builds the schema itself, so it works on a database nobody
 // has migrated; every other command says to migrate first.
 func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.OpenUnmigrated(t), clock.System())
 	for _, args := range [][]string{
 		{"seed"}, {"parent", "add", "Dana", "--pin", "2468"}, {"device", "add", "Wall"}, {"pin", "reset", "Dana", "--pin", "2468"},
@@ -316,6 +322,7 @@ func TestCommandsOnAnUnmigratedDatabase(t *testing.T) {
 }
 
 func TestCommandLine(t *testing.T) {
+	t.Parallel()
 	for _, args := range [][]string{
 		{"seed"}, {"device", "add", "x"}, {"parent", "add", "x"}, {"pin", "reset", "x"}, {"seed", "--reset"},
 	} {
@@ -366,6 +373,7 @@ func TestCommandLine(t *testing.T) {
 }
 
 func TestEnsureSchema(t *testing.T) {
+	t.Parallel()
 	// Migrated: fine either way.
 	a := newApp(t, storetest.Open(t), clock.System())
 	if err := a.EnsureSchema(t.Context()); err != nil {
@@ -390,6 +398,7 @@ func TestEnsureSchema(t *testing.T) {
 // Run serves, runs the jobs, and stops cleanly when told to, even with an
 // event stream open.
 func TestRunServesAndShutsDown(t *testing.T) {
+	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
 	_, token, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
 	if err != nil {
@@ -460,6 +469,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 }
 
 func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
+	t.Parallel()
 	const password = "s3cret-pass"
 	_, err := New(t.Context(), config.Config{
 		DatabaseURL: "postgres://user:" + password + "@db:5432/%zz", ClockFixed: testNow,

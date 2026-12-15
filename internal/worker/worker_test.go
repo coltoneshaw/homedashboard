@@ -9,6 +9,7 @@ import (
 )
 
 func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	var steady, failing, panicking atomic.Int32
 	enough := make(chan struct{})
@@ -59,6 +60,7 @@ func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
 }
 
 func TestRunWithNoJobsReturns(t *testing.T) {
+	t.Parallel()
 	done := make(chan struct{})
 	go func() {
 		Run(t.Context(), nil, nil)

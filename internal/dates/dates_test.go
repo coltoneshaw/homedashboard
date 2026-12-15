@@ -7,6 +7,7 @@ import (
 )
 
 func TestParseAndString(t *testing.T) {
+	t.Parallel()
 	d, err := Parse("2026-12-14")
 	if err != nil {
 		t.Fatal(err)
@@ -25,6 +26,7 @@ func TestParseAndString(t *testing.T) {
 }
 
 func TestWeekAndMonthEdges(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		day      string
 		weekday  int
@@ -55,6 +57,7 @@ func TestWeekAndMonthEdges(t *testing.T) {
 }
 
 func TestArithmetic(t *testing.T) {
+	t.Parallel()
 	d := MustParse("2026-12-30")
 	if got := d.AddDays(3).String(); got != "2027-01-02" {
 		t.Errorf("AddDays across the year: %s", got)
@@ -85,6 +88,7 @@ func TestArithmetic(t *testing.T) {
 }
 
 func TestLocalTimes(t *testing.T) {
+	t.Parallel()
 	chicago, err := time.LoadLocation("America/Chicago")
 	if err != nil {
 		t.Fatal(err)
@@ -111,6 +115,7 @@ func TestLocalTimes(t *testing.T) {
 }
 
 func TestTimeOfDay(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		in, label, spoken string
 		minutes           int
@@ -138,6 +143,7 @@ func TestTimeOfDay(t *testing.T) {
 }
 
 func TestLabels(t *testing.T) {
+	t.Parallel()
 	d := MustParse("2026-12-13")
 	if d.Long() != "Sunday, December 13" || d.Short() != "Dec 13" {
 		t.Errorf("Long %q, Short %q", d.Long(), d.Short())
@@ -177,6 +183,7 @@ func TestLabels(t *testing.T) {
 }
 
 func TestDateIsAStringInJSON(t *testing.T) {
+	t.Parallel()
 	type payload struct {
 		On Date `json:"on"`
 	}

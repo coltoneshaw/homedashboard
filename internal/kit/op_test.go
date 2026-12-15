@@ -9,6 +9,7 @@ import (
 )
 
 func TestOpSaysWhoMayCallAndWhoseItIs(t *testing.T) {
+	t.Parallel()
 	o := kit.Op("list-things", http.MethodGet, "/things", "Things", "Things", auth.CapWall,
 		kit.Status(http.StatusCreated), kit.Describe("More."))
 	if need, ok := kit.CapOf(&o); !ok || need != auth.CapWall {

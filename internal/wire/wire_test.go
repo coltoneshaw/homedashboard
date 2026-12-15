@@ -26,6 +26,7 @@ var quotedWord = regexp.MustCompile(`'([^']*)'`)
 // A union may also allow the empty string, for a placeholder row whose enum
 // fields are blank.
 func TestEnumTagsAgree(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	pkgs, err := parser.ParseDir(fset, ".", nil, 0) //nolint:staticcheck // SA1019: one directory, no build tags; go/packages would be a new dependency
 	if err != nil {
@@ -91,6 +92,7 @@ func TestEnumTagsAgree(t *testing.T) {
 // malformed `pattern`), and until a handler registers the type nothing else
 // would run that code.
 func TestFoundationTypesHaveSchemas(t *testing.T) {
+	t.Parallel()
 	types := []any{
 		wire.Health{},
 		wire.LiveHello{},

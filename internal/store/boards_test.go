@@ -22,6 +22,7 @@ func init() {
 }
 
 func TestBoards(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 

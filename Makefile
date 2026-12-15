@@ -88,7 +88,7 @@ DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 DB_ADMIN := docker compose exec -T db
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue \
+        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-clean \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate dev-db-name-check \
@@ -176,6 +176,15 @@ types-check: ## Fail if the generated TypeScript is stale
 openapi: ## Rewrite api/openapi.json from the routes (needs `make db-up`); `make test` fails when it is stale
 	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
 	@echo "==> wrote api/openapi.json"
+
+migrations-lock: ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
+	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
+	@echo "==> wrote internal/store/migrations/migrations.lock"
+
+test-db-clean: ## Drop the tests' template databases and any scratch database a killed run left behind
+	@docker compose exec -T db psql -U $(APP) -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'hdtest_tmpl_%' OR datname LIKE 'test_%'" \
+		| while read -r name; do docker compose exec -T db psql -U $(APP) -d postgres -qc "DROP DATABASE IF EXISTS \"$$name\" WITH (FORCE)"; done
+	@echo "==> dropped the test databases"
 
 catalogue: ## Rewrite docs/catalogue.json from the modules; `make ui-test` fails when it is stale
 	@cd $(WEB_DIR) && $(YARN) vitest run src/app/catalogue.test.ts --update >/dev/null

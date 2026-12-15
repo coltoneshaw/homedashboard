@@ -5,32 +5,35 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func TestNotices(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	wall := ts.asDevice(t)
-	events := ts.published(t)
-	philip := ts.person(t, "Philip").ID
+	wall := ts.AsDevice(t)
+	events := ts.Published(t)
+	philip := ts.Person(t, "Philip").ID
 
 	list := func() []wire.Notice {
 		t.Helper()
-		return decode[wire.NoticeList](t, do(t, wall, http.MethodGet, "/api/v1/notices", nil)).Notices
+		return apitest.Decode[wire.NoticeList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/notices", nil)).Notices
 	}
 	if got := list(); len(got) != 0 {
 		t.Fatalf("before anything is raised: %+v", got)
 	}
 	// Nobody who is not let in reads or raises.
-	wantStatus(t, do(t, ts.anonymous(), http.MethodGet, "/api/v1/notices", nil), http.StatusUnauthorized)
+	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/notices", nil), http.StatusUnauthorized)
 
 	bell := wire.NoticeInput{
 		Type: "house.doorbell", Subject: "front", Kind: "event", Level: "attention",
 		Title: "Someone is at the front door", ExpiresInSeconds: 120,
 	}
-	resp := do(t, wall, http.MethodPost, "/api/v1/notices", bell)
-	wantStatus(t, resp, http.StatusOK)
-	rung := decode[wire.Notice](t, resp)
+	resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", bell)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	rung := apitest.Decode[wire.Notice](t, resp)
 	if rung.Module != "house" || rung.Count != 1 || rung.ExpiresAt == nil || rung.PersonID != nil {
 		t.Fatalf("raised: %+v", rung)
 	}
@@ -40,7 +43,7 @@ func TestNotices(t *testing.T) {
 
 	// The same thing again changes it, and does not buzz a phone twice.
 	bell.Level = "urgent"
-	again := decode[wire.Notice](t, do(t, wall, http.MethodPost, "/api/v1/notices", bell))
+	again := apitest.Decode[wire.Notice](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", bell))
 	if again.ID != rung.ID || again.Level != "urgent" {
 		t.Fatalf("raised again: %+v", again)
 	}
@@ -51,7 +54,7 @@ func TestNotices(t *testing.T) {
 	jobs := wire.NoticeInput{
 		Type: "chores.left", Kind: "standing", Level: "attention", PersonID: &philip, Title: "3 jobs left", Count: 3,
 	}
-	mine := decode[wire.Notice](t, do(t, wall, http.MethodPost, "/api/v1/notices", jobs))
+	mine := apitest.Decode[wire.Notice](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", jobs))
 	if mine.PersonID == nil || *mine.PersonID != philip || mine.Count != 3 || mine.Module != "chores" {
 		t.Fatalf("a person's notice: %+v", mine)
 	}
@@ -73,7 +76,7 @@ func TestNotices(t *testing.T) {
 		"a year until it goes":  {Type: "house.doorbell", Kind: "event", Level: "attention", Title: "x", ExpiresInSeconds: 40000000},
 	}
 	for name, in := range bad {
-		if resp := do(t, wall, http.MethodPost, "/api/v1/notices", in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
 		}
 	}
@@ -82,15 +85,15 @@ func TestNotices(t *testing.T) {
 	}
 
 	// Down by id, and down by what it is about.
-	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNoContent)
-	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNotFound)
-	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/notices?type=house.doorbell&subject=front", nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices/"+itoa(mine.ID), nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices?type=house.doorbell&subject=front", nil), http.StatusNoContent)
 	if got := events(); !slices.Equal(got, []string{"notice.cleared: notices", "notice.cleared: notices"}) {
 		t.Fatalf("events for clearing: %v", got)
 	}
 	// Nothing up is not an error, and tells nobody.
-	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/notices?type=house.doorbell&subject=front", nil), http.StatusNoContent)
-	wantStatus(t, do(t, wall, http.MethodDelete, "/api/v1/notices", nil), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices?type=house.doorbell&subject=front", nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/notices", nil), http.StatusUnprocessableEntity)
 	if got := events(); len(got) != 0 {
 		t.Fatalf("clearing nothing published %v", got)
 	}

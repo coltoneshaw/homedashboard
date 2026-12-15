@@ -27,6 +27,7 @@ func init() {
 }
 
 func TestModuleSettings(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
@@ -50,6 +51,7 @@ func TestModuleSettings(t *testing.T) {
 }
 
 func TestModuleSwitches(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 

@@ -5,6 +5,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 ## The gate
 
 - `make check` must pass before any commit or push. It is exactly what CI runs. Do not report work as done with it red.
+- Go tests start with `t.Parallel()`. Each gets its own world: `storetest.Open(t)` for a database, `moduletest.New(t)` for the whole server over one (`docs/building-a-module.md` section 9). A test that sets an environment variable or measures real time is the exception, and says so.
 - `make test` needs `make db-up`. Database tests fail rather than skip when Postgres is missing, on purpose. Do not add `t.Skip` for a missing dependency.
 - Never weaken a check to make it pass: no lowering lint levels, no `--max-warnings` above 0, no removing a linter, no `any`, no `@ts-expect-error`, no blanket `eslint-disable`. Fix the code.
 - When a linter is genuinely wrong for one line, suppress at that line with the specific rule and a reason: `//nolint:gosec // G704: target is our own listener` or `// eslint-disable-next-line rule-name -- why`. nolintlint and `reportUnusedDisableDirectives` reject anything less.
@@ -16,7 +17,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - Errors wrap with `%w` and a `pkg: what failed` prefix. `pgx.ErrNoRows` never leaves `internal/store`; return `store.ErrNotFound`.
 - SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types; store types never go on the wire.
 - Every outbound call and query takes a `context.Context` from the caller. No `context.Background()` on a request path.
-- A 500 never carries the underlying error to the client: log it, return `huma.Error500InternalServerError("internal error")`.
+- A handler ends in `kit.Fail(ctx, log, err)` and never writes a status code; a module says no with `kit.Refuse`, `kit.Invalid` or `kit.When`. A 500 never carries the underlying error to the client. Inside a request, log through `kit.Log(ctx, log)`.
 - Imports: stdlib, third party, then this module, enforced by goimports.
 
 ## API contract
@@ -31,7 +32,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 ## Database
 
 - Migrations are `internal/store/migrations/0000N_name.sql` with both `-- +goose Up` and a `-- +goose Down` that actually runs. `TestMigrationsRollAllTheWayDown` checks it with rows present.
-- Never edit a migration that has shipped; add a new one.
+- Never edit a migration that has shipped; add a new one. `migrations.lock` holds each one's hash and a test refuses a change; `make migrations-lock` records a new one.
 - Put invariants in the schema (`NOT NULL`, `CHECK`, foreign keys) as well as in huma validation.
 - `docs/sql.md` is the scheme for tables and queries. Every query is `queryOne`, `queryAll`, `execOne` or `exec` (`internal/store/query.go`) with named columns; two tests in `internal/store/scheme_test.go` read the schema and the source and refuse anything else.
 - The dev server never migrates on start. Apply with `make migrate`.

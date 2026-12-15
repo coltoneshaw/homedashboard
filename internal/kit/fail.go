@@ -7,14 +7,44 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// Fail is the one mapping from an error to an HTTP answer. A handler that
-// wants a different sentence checks the error first and returns its own huma
-// error; everything else goes through here, so a 500 never carries its cause.
+// Refuse is a "no" from the state of the house, with a sentence for the
+// person at the screen: "You already spun this week." Fail answers 409 with
+// it.
+func Refuse(sentence string) error { return home.Refused{Msg: sentence} }
+
+// Invalid is a "no" to the request itself, for a rule the validation tags
+// cannot express: "The same tile is on the board twice." Fail answers 422
+// with it.
+func Invalid(sentence string) error { return huma.Error422UnprocessableEntity(sentence) }
+
+// When gives one of the store's errors a sentence of the module's own. The
+// store only knows that a unique constraint refused; the module knows what
+// that means:
+//
+//	chore, err := s.deps.DB.ChoreCreate(ctx, p)
+//	err = kit.When(err, store.ErrConflict, "There is already a job with that name.")
+//
+// Any other error, and nil, pass through untouched.
+func When(err, target error, sentence string) error {
+	if err != nil && errors.Is(err, target) {
+		return home.Refused{Msg: sentence}
+	}
+	return err
+}
+
+// Fail is the one mapping from an error to an HTTP answer, and the last
+// line of every handler that can fail:
+//
+//	return nil, kit.Fail(ctx, s.deps.Log, err)
+//
+// A module returns its own errors (Refuse, Invalid, When, home.ErrForbidden)
+// or the store's, and never writes a status code. Anything Fail does not
+// know is a 500 that says "internal error" and nothing else: the cause goes
+// to the log with the request's id, and never to the client.
 func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	var refused home.Refused
 	var status huma.StatusError
@@ -35,7 +65,6 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	case errors.Is(err, store.ErrInsufficientStars):
 		return huma.Error409Conflict("Not enough stars yet")
 	}
-	p := auth.From(ctx)
-	log.Error("request failed", "error", err, "principal", string(p.Kind))
+	Log(ctx, log).Error("request failed", "error", err)
 	return huma.Error500InternalServerError("internal error")
 }

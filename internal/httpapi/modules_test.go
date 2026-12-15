@@ -7,14 +7,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func TestModules(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	wall := ts.asDevice(t)
-	events := ts.published(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
+	events := ts.Published(t)
 
 	find := func(list wire.ModuleList, id string) wire.Module {
 		t.Helper()
@@ -28,7 +31,7 @@ func TestModules(t *testing.T) {
 	}
 
 	// Everything starts on.
-	list := decode[wire.ModuleList](t, do(t, wall, http.MethodGet, "/api/v1/modules", nil))
+	list := apitest.Decode[wire.ModuleList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/modules", nil))
 	if len(list.Modules) < 5 || list.Modules[0].ID != "today" {
 		t.Fatalf("the list: %+v", list.Modules)
 	}
@@ -43,74 +46,75 @@ func TestModules(t *testing.T) {
 
 	off := wire.ModuleInput{IsEnabled: false}
 	// Only a parent switches.
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/modules/movies", off), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/modules/movies", off), http.StatusForbidden)
 	// Not a module, and not a key.
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/nope", off), http.StatusNotFound)
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/Not%20One", off), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/nope", off), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/Not%20One", off), http.StatusUnprocessableEntity)
 	// The wall itself stays.
-	if got := wantProblem(t, do(t, parent, http.MethodPut, "/api/v1/modules/today", off), http.StatusConflict); got != "Today cannot be switched off" {
+	if got := apitest.WantProblem(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/today", off), http.StatusConflict); got != "Today cannot be switched off" {
 		t.Fatalf("detail %q", got)
 	}
 	if got := events(); len(got) != 0 {
 		t.Fatalf("refused writes published %v", got)
 	}
 
-	resp := do(t, parent, http.MethodPut, "/api/v1/modules/movies", off)
-	wantStatus(t, resp, http.StatusOK)
-	if after := decode[wire.ModuleList](t, resp); find(after, "movies").IsEnabled || !find(after, "meals").IsEnabled {
+	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", off)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if after := apitest.Decode[wire.ModuleList](t, resp); find(after, "movies").IsEnabled || !find(after, "meals").IsEnabled {
 		t.Fatalf("after switching movies off: %+v", after.Modules)
 	}
 	if got := events(); !slices.Equal(got, []string{"module.updated: modules"}) {
 		t.Fatalf("events: %v", got)
 	}
 	// Every screen sees it.
-	list = decode[wire.ModuleList](t, do(t, wall, http.MethodGet, "/api/v1/modules", nil))
+	list = apitest.Decode[wire.ModuleList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/modules", nil))
 	if find(list, "movies").IsEnabled {
 		t.Fatal("the wall still has movies on")
 	}
 
 	// And back on. Switching a core module on is allowed and changes nothing.
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/movies", wire.ModuleInput{IsEnabled: true}), http.StatusOK)
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/modules/today", wire.ModuleInput{IsEnabled: true}), http.StatusOK)
-	list = decode[wire.ModuleList](t, do(t, wall, http.MethodGet, "/api/v1/modules", nil))
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", wire.ModuleInput{IsEnabled: true}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/today", wire.ModuleInput{IsEnabled: true}), http.StatusOK)
+	list = apitest.Decode[wire.ModuleList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/modules", nil))
 	if !find(list, "movies").IsEnabled || !find(list, "today").IsEnabled {
 		t.Fatalf("after switching back on: %+v", list.Modules)
 	}
 }
 
 func TestModuleSettings(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	wall := ts.asDevice(t)
-	events := ts.published(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
+	events := ts.Published(t)
 
 	read := func(id string) string {
 		t.Helper()
-		resp := do(t, wall, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
-		wantStatus(t, resp, http.StatusOK)
-		return compactJSON(t, decode[wire.ModuleSettings](t, resp).Settings)
+		resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings)
 	}
 	if got := read("meals"); got != "{}" {
 		t.Fatalf("before anything is set: %s", got)
 	}
 
-	set := func(c *testClient, id, settings string) *http.Response {
+	set := func(c *apitest.Client, id, settings string) *http.Response {
 		t.Helper()
-		return do(t, c, http.MethodPut, "/api/v1/modules/"+id+"/settings",
+		return apitest.Do(t, c, http.MethodPut, "/api/v1/modules/"+id+"/settings",
 			map[string]json.RawMessage{"settings": json.RawMessage(settings)})
 	}
 	// Only a parent sets them.
-	wantStatus(t, set(wall, "meals", `{"store":"Costco"}`), http.StatusForbidden)
+	apitest.WantStatus(t, set(wall, "meals", `{"store":"Costco"}`), http.StatusForbidden)
 	resp := set(parent, "meals", `{"store":"Costco","days":[1,4]}`)
-	wantStatus(t, resp, http.StatusOK)
-	if got := compactJSON(t, decode[wire.ModuleSettings](t, resp).Settings); got != `{"days":[1,4],"store":"Costco"}` {
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := compactJSON(t, apitest.Decode[wire.ModuleSettings](t, resp).Settings); got != `{"days":[1,4],"store":"Costco"}` {
 		t.Fatalf("what came back: %s", got)
 	}
 	if got := events(); !slices.Equal(got, []string{"module.settings.updated: modules"}) {
 		t.Fatalf("events: %v", got)
 	}
 	// The whole object is replaced, and each module keeps its own.
-	wantStatus(t, set(parent, "meals", `{"store":"Trader Joe's"}`), http.StatusOK)
+	apitest.WantStatus(t, set(parent, "meals", `{"store":"Trader Joe's"}`), http.StatusOK)
 	if got := read("meals"); got != `{"store":"Trader Joe's"}` {
 		t.Fatalf("after replacing: %s", got)
 	}
@@ -129,8 +133,8 @@ func TestModuleSettings(t *testing.T) {
 			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
 		}
 	}
-	wantStatus(t, set(parent, "garden", `{}`), http.StatusNotFound)
-	wantStatus(t, do(t, wall, http.MethodGet, "/api/v1/modules/garden/settings", nil), http.StatusNotFound)
+	apitest.WantStatus(t, set(parent, "garden", `{}`), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, "/api/v1/modules/garden/settings", nil), http.StatusNotFound)
 	if got := events(); len(got) != 0 {
 		t.Fatalf("refused settings published %v", got)
 	}

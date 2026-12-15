@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -65,8 +67,9 @@ func todoTitles(list wire.TodoList) []string {
 }
 
 func TestTodosAggregateEverySourceInOrder(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	colton, philip := ts.person(t, "Colton"), ts.person(t, "Philip")
+	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{
 		{
 			Source: "chore", ID: "7-2", Title: "Philip: bins", PersonID: philip.ID, HelperIDs: []int64{colton.ID},
@@ -85,11 +88,11 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 		{Source: "goal", ID: "12-2026-12-14", Title: "Philip: read", PersonID: philip.ID, Due: home.DueToday, DayPart: home.DayPartAnytime},
 	}}
 	ts.Src.Todos = []home.TodoSource{chores, tasks, meals, goals}
-	wall := ts.asDevice(t)
+	wall := ts.AsDevice(t)
 
-	resp := do(t, wall, http.MethodGet, "/api/v1/todos", nil)
-	wantStatus(t, resp, http.StatusOK)
-	list := decode[wire.TodoList](t, resp)
+	resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/todos", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	list := apitest.Decode[wire.TodoList](t, resp)
 	if list.Date != testToday {
 		t.Fatalf("date %q, want today, %s", list.Date, testToday)
 	}
@@ -123,43 +126,45 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 	}
 
 	// Narrowed.
-	list = decode[wire.TodoList](t, do(t, wall, http.MethodGet, "/api/v1/todos?personId="+itoa(philip.ID), nil))
+	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?personId="+itoa(philip.ID), nil))
 	if got := todoTitles(list); !slices.Equal(got, []string{"Philip: read", "Philip: room", "Philip: bins"}) {
 		t.Fatalf("for Philip: %q", got)
 	}
-	list = decode[wire.TodoList](t, do(t, wall, http.MethodGet, "/api/v1/todos?source=chore&personId="+itoa(colton.ID), nil))
+	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?source=chore&personId="+itoa(colton.ID), nil))
 	if got := todoTitles(list); !slices.Equal(got, []string{"Colton: mow"}) {
 		t.Fatalf("Colton's chores: %q", got)
 	}
 	// Any date can be read.
-	list = decode[wire.TodoList](t, do(t, wall, http.MethodGet, "/api/v1/todos?date=2026-12-25", nil))
+	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?date=2026-12-25", nil))
 	if list.Date != "2026-12-25" || chores.queries[len(chores.queries)-1].Date.String() != "2026-12-25" {
 		t.Fatalf("for another date: %q, source asked for %s", list.Date, chores.queries[len(chores.queries)-1].Date)
 	}
 
 	for _, query := range []string{"date=tomorrow", "date=2026-02-30", "personId=0", "personId=x", "source=pets"} {
-		if resp := do(t, wall, http.MethodGet, "/api/v1/todos?"+query, nil); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?"+query, nil); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("?%s: status %d, want 422", query, resp.StatusCode)
 		}
 	}
 }
 
 func TestTodosWithNoSourcesYet(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	// The real services, all stubs: an empty list, not an error and not null.
-	resp := do(t, ts.asDevice(t), http.MethodGet, "/api/v1/todos", nil)
-	wantStatus(t, resp, http.StatusOK)
-	raw := decode[map[string]any](t, resp)
+	resp := apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/todos", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	raw := apitest.Decode[map[string]any](t, resp)
 	if items, ok := raw["items"].([]any); !ok || len(items) != 0 || raw["date"] != testToday {
 		t.Fatalf("with only stubs: %v", raw)
 	}
 	// A todo no stub knows.
-	wantStatus(t, do(t, ts.asDevice(t), http.MethodPut, "/api/v1/todos/chore/1/done", nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodPut, "/api/v1/todos/chore/1/done", nil), http.StatusNotFound)
 }
 
 func TestTickingATodo(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	philip := ts.person(t, "Philip")
+	philip := ts.Person(t, "Philip")
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{
 		{Source: "chore", ID: "7-2", Title: "Bins", PersonID: philip.ID, Due: home.DueToday, Stars: 2},
 	}}
@@ -172,17 +177,17 @@ func TestTickingATodo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wall := ts.asDevice(t)
+	wall := ts.AsDevice(t)
 
-	resp := do(t, wall, http.MethodPut, "/api/v1/todos/chore/7-2/done", nil)
-	wantStatus(t, resp, http.StatusOK)
-	result := decode[wire.TodoResult](t, resp)
+	resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/chore/7-2/done", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	result := apitest.Decode[wire.TodoResult](t, resp)
 	if !result.Todo.Done || result.Todo.ID != "7-2" || result.StarsAdded != 2 || result.StarBalance != 11 {
 		t.Fatalf("ticked: %+v", result)
 	}
-	resp = do(t, wall, http.MethodDelete, "/api/v1/todos/chore/7-2/done", nil)
-	wantStatus(t, resp, http.StatusOK)
-	if result := decode[wire.TodoResult](t, resp); result.Todo.Done || result.StarsAdded != -2 {
+	resp = apitest.Do(t, wall, http.MethodDelete, "/api/v1/todos/chore/7-2/done", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if result := apitest.Decode[wire.TodoResult](t, resp); result.Todo.Done || result.StarsAdded != -2 {
 		t.Fatalf("un-ticked: %+v", result)
 	}
 	want := []fakeTick{{"7-2", testToday, true, auth.KindDevice}, {"7-2", testToday, false, auth.KindDevice}}
@@ -191,25 +196,25 @@ func TestTickingATodo(t *testing.T) {
 	}
 
 	// Unknown todo, unknown source, and ids that are not ids.
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/todos/chore/999/done", nil), http.StatusNotFound)
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/todos/task/1/done", nil), http.StatusNotFound)
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/todos/pets/1/done", nil), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/chore/999/done", nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/task/1/done", nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/pets/1/done", nil), http.StatusUnprocessableEntity)
 	for _, id := range []string{"abc", "7-", "-7", "7--2", "7_2", "1;drop"} {
-		if resp := do(t, wall, http.MethodPut, "/api/v1/todos/chore/"+id+"/done", nil); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/chore/"+id+"/done", nil); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("id %q: status %d, want 422", id, resp.StatusCode)
 		}
 	}
 
 	// The source says no: a 409 with its sentence.
 	chores.refuse = "Those stars are already spent."
-	resp = do(t, wall, http.MethodDelete, "/api/v1/todos/chore/7-2/done", nil)
-	if got := wantProblem(t, resp, http.StatusConflict); got != "Those stars are already spent." {
+	resp = apitest.Do(t, wall, http.MethodDelete, "/api/v1/todos/chore/7-2/done", nil)
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Those stars are already spent." {
 		t.Fatalf("detail %q", got)
 	}
 
 	// A read token cannot tick; a write token can.
-	wantStatus(t, do(t, ts.asService(t, auth.ScopeRead), http.MethodPut, "/api/v1/todos/chore/7-2/done", nil), http.StatusForbidden)
-	wantStatus(t, do(t, ts.asService(t, auth.ScopeWrite), http.MethodPut, "/api/v1/todos/chore/7-2/done", nil), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsService(t, auth.ScopeRead), http.MethodPut, "/api/v1/todos/chore/7-2/done", nil), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsService(t, auth.ScopeWrite), http.MethodPut, "/api/v1/todos/chore/7-2/done", nil), http.StatusOK)
 }
 
 // Completions are unique per period, so a browser that could tick for any
@@ -217,27 +222,28 @@ func TestTickingATodo(t *testing.T) {
 // time. Anyone ticks for today; only a parent for an earlier day; nobody for
 // a later one.
 func TestTickingForAnotherDate(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	philip := ts.person(t, "Philip")
+	philip := ts.Person(t, "Philip")
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{{Source: "chore", ID: "7", PersonID: philip.ID, Stars: 1}}}
 	ts.Src.Todos = []home.TodoSource{chores}
 
 	const yesterday, lastYear, tomorrow = "2026-12-13", "2025-12-14", "2026-12-15"
 	callers := []struct {
 		name   string
-		client *testClient
+		client *apitest.Client
 		parent bool
 	}{
-		{"the wall", ts.asDevice(t), false},
-		{"a kid by PIN", ts.asPerson(t, philip.ID), false},
-		{"a write token", ts.asService(t, auth.ScopeWrite), false},
-		{"a parent by PIN", ts.asParent(t), true},
-		{"an admin token", ts.asService(t, auth.ScopeAdmin), true},
+		{"the wall", ts.AsDevice(t), false},
+		{"a kid by PIN", ts.AsPerson(t, philip.ID), false},
+		{"a write token", ts.AsService(t, auth.ScopeWrite), false},
+		{"a parent by PIN", ts.AsParent(t), true},
+		{"an admin token", ts.AsService(t, auth.ScopeAdmin), true},
 	}
 	for _, caller := range callers {
 		for _, method := range []string{http.MethodPut, http.MethodDelete} {
 			tick := func(query string) int {
-				return do(t, caller.client, method, "/api/v1/todos/chore/7/done"+query, nil).StatusCode
+				return apitest.Do(t, caller.client, method, "/api/v1/todos/chore/7/done"+query, nil).StatusCode
 			}
 			label := caller.name + " " + method
 
@@ -281,15 +287,16 @@ func TestTickingForAnotherDate(t *testing.T) {
 	// "Today" is the household's, not UTC's: at 23:30 on Monday in Chicago
 	// it is already Tuesday in UTC, and Tuesday is still tomorrow.
 	ts.Clock.Set(time.Date(2026, time.December, 15, 5, 30, 0, 0, time.UTC))
-	wall := ts.asDevice(t)
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/todos/chore/7/done?date=2026-12-14", nil), http.StatusOK)
-	wantStatus(t, do(t, wall, http.MethodPut, "/api/v1/todos/chore/7/done?date=2026-12-15", nil), http.StatusUnprocessableEntity)
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/chore/7/done?date=2026-12-14", nil), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/chore/7/done?date=2026-12-15", nil), http.StatusUnprocessableEntity)
 }
 
 func TestStarBank(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
 	ctx := t.Context()
-	colton, philip := ts.person(t, "Colton"), ts.person(t, "Philip")
+	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
 	apply := func(e store.StarEntry) {
 		t.Helper()
 		err := ts.DB.InTx(ctx, func(tx store.Tx) error {
@@ -300,12 +307,12 @@ func TestStarBank(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	wall := ts.asDevice(t)
+	wall := ts.AsDevice(t)
 
 	// Empty: a list, not null.
-	resp := do(t, wall, http.MethodGet, "/api/v1/stars", nil)
-	wantStatus(t, resp, http.StatusOK)
-	raw := decode[map[string]any](t, resp)
+	resp := apitest.Do(t, wall, http.MethodGet, "/api/v1/stars", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	raw := apitest.Decode[map[string]any](t, resp)
 	if lights, ok := raw["lights"].([]any); !ok || len(lights) != 0 || raw["balance"] != float64(0) || raw["starsToSpin"] != float64(20) {
 		t.Fatalf("an empty bank: %v", raw)
 	}
@@ -314,7 +321,7 @@ func TestStarBank(t *testing.T) {
 	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &colton.ID, CreatedAt: testNow.Add(-2 * time.Hour)})
 	apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &philip.ID, CreatedAt: testNow.Add(-time.Hour)})
 
-	bank := decode[wire.StarBank](t, do(t, wall, http.MethodGet, "/api/v1/stars", nil))
+	bank := apitest.Decode[wire.StarBank](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/stars", nil))
 	if bank.Balance != 12 || bank.SpinCost != 20 || bank.StarsToSpin != 8 || bank.AddedThisWeek != 4 || len(bank.Lights) != 12 {
 		t.Fatalf("bank: %+v", bank)
 	}
@@ -338,26 +345,27 @@ func TestStarBank(t *testing.T) {
 }
 
 func TestQuickLogAnswers409UntilGoalsLand(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	wall := ts.asDevice(t)
-	resp := do(t, wall, http.MethodPost, "/api/v1/goals/4/quick-log", nil)
-	if got := wantProblem(t, resp, http.StatusConflict); got == "" {
+	wall := ts.AsDevice(t)
+	resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/4/quick-log", nil)
+	if got := apitest.WantProblem(t, resp, http.StatusConflict); got == "" {
 		t.Fatal("the stub's refusal has no sentence")
 	}
-	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/goals/0/quick-log", nil), http.StatusUnprocessableEntity)
-	wantStatus(t, do(t, ts.anonymous(), http.MethodPost, "/api/v1/goals/4/quick-log", nil), http.StatusUnauthorized)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/0/quick-log", nil), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous(), http.MethodPost, "/api/v1/goals/4/quick-log", nil), http.StatusUnauthorized)
 
 	// With a goal source that answers, the slice crosses the wire whole.
 	ts.Src.Goals = quickGoals{}
-	resp = do(t, wall, http.MethodPost, "/api/v1/goals/4/quick-log", nil)
-	wantStatus(t, resp, http.StatusOK)
-	slice := decode[wire.GoalSlice](t, resp)
+	resp = apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/4/quick-log", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	slice := apitest.Decode[wire.GoalSlice](t, resp)
 	if slice.GoalID != 4 || slice.Kind != "count_up" || slice.Title != "Read 20 books" || slice.Filled != 13 || slice.Segments != 20 ||
 		slice.ActionLabel != "I finished a book" || slice.Viz.Type != "boxes" || len(slice.Viz.Cells) != 1 || slice.Viz.Cells[0].State != "done" {
 		t.Fatalf("slice: %+v", slice)
 	}
 	// And one that says the viewer may not see the goal.
-	wantStatus(t, do(t, wall, http.MethodPost, "/api/v1/goals/5/quick-log", nil), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/5/quick-log", nil), http.StatusForbidden)
 }
 
 // quickGoals is a goal source whose goal 4 has a quick action and whose goal

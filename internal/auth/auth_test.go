@@ -107,6 +107,7 @@ func (f *fixture) signIn(t *testing.T) string {
 }
 
 func TestResolveEachCredential(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
 	subject := "colton@example.test"
@@ -235,6 +236,7 @@ func TestResolveEachCredential(t *testing.T) {
 }
 
 func TestResolveKeepsTheRowsItFound(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	pinToken := f.signIn(t)
 
@@ -254,6 +256,7 @@ func TestResolveKeepsTheRowsItFound(t *testing.T) {
 }
 
 func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
 	subject := "colton@example.test"
@@ -329,6 +332,7 @@ func (f *fixture) wrong(t *testing.T) *auth.PinError {
 }
 
 func TestPinThrottleFourWrongThenRight(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	for i, want := range []string{
 		"Wrong PIN. 4 tries left.", "Wrong PIN. 3 tries left.", "Wrong PIN. 2 tries left.", "Wrong PIN. 1 try left.",
@@ -346,6 +350,7 @@ func TestPinThrottleFourWrongThenRight(t *testing.T) {
 }
 
 func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	for range 4 {
 		f.wrong(t)
@@ -395,6 +400,7 @@ func TestPinThrottleLocksDoublesAndExpires(t *testing.T) {
 }
 
 func TestPinThrottleIsPerDevice(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
@@ -426,6 +432,7 @@ func TestPinThrottleIsPerDevice(t *testing.T) {
 }
 
 func TestThePinSaysWhoItIs(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
@@ -461,6 +468,7 @@ func TestThePinSaysWhoItIs(t *testing.T) {
 }
 
 func TestStartPINRefusals(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 
@@ -482,6 +490,7 @@ func TestStartPINRefusals(t *testing.T) {
 }
 
 func TestPinSessionAbsoluteExpiry(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	pinToken := f.signIn(t)
 	active := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken, Active: true}
@@ -505,6 +514,7 @@ func TestPinSessionAbsoluteExpiry(t *testing.T) {
 }
 
 func TestPinSessionIdleExpiryCountsOnlyRealInput(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	pinToken := f.signIn(t)
 	polling := auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken}
@@ -553,6 +563,7 @@ func TestPinSessionIdleExpiryCountsOnlyRealInput(t *testing.T) {
 // the database's differ by however long ago the screenshots were dated, and a
 // PIN session written with one and checked with the other would never work.
 func TestPinLoginWorksAYearInThePast(t *testing.T) {
+	t.Parallel()
 	lastYear := clock.System().Now().AddDate(-1, 0, 0).UTC().Truncate(time.Second)
 	f := newFixture(t, lastYear)
 
@@ -582,6 +593,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 }
 
 func TestOnePersonAtATimeOnADevice(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 	first := f.signIn(t)
@@ -616,6 +628,7 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 }
 
 func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
@@ -695,6 +708,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 }
 
 func TestRevokedServiceTokenStopsWorking(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
 	token, secret, err := f.svc.APITokenAdd(ctx, "Home Assistant", auth.ScopeWrite)
@@ -723,6 +737,7 @@ func TestRevokedServiceTokenStopsWorking(t *testing.T) {
 }
 
 func TestMayChangeCredentials(t *testing.T) {
+	t.Parallel()
 	pin := "$argon2id$..."
 	colton := auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent}
 	haleyWithPin := store.Person{ID: 2, Role: auth.RoleParent, PinHash: &pin}
@@ -753,6 +768,7 @@ func TestMayChangeCredentials(t *testing.T) {
 }
 
 func TestPrincipalCapabilities(t *testing.T) {
+	t.Parallel()
 	principals := map[string]auth.Principal{
 		"nobody":       {Kind: auth.KindNone},
 		"zero":         {},
@@ -811,6 +827,7 @@ func TestPrincipalCapabilities(t *testing.T) {
 }
 
 func TestContextCarriesTheIdentity(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	if got := auth.From(ctx); got.Authenticated() || got.Parent() {
 		t.Fatalf("outside a request there is nobody: %+v", got)
@@ -826,6 +843,7 @@ func TestContextCarriesTheIdentity(t *testing.T) {
 }
 
 func TestPinHashing(t *testing.T) {
+	t.Parallel()
 	hash, err := auth.HashPIN("1234", tiny)
 	if err != nil {
 		t.Fatal(err)
@@ -874,6 +892,7 @@ func TestPinHashing(t *testing.T) {
 }
 
 func TestTokens(t *testing.T) {
+	t.Parallel()
 	device, err := auth.NewDeviceToken()
 	if err != nil {
 		t.Fatal(err)
@@ -893,6 +912,7 @@ func TestTokens(t *testing.T) {
 }
 
 func TestCookies(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, start)
 	d := f.svc.DeviceCookie("hdd_x")
 	if d.Name != "hd_device" || d.Value != "hdd_x" || !d.HttpOnly || d.Secure || d.Path != "/" ||
@@ -921,6 +941,7 @@ func TestCookies(t *testing.T) {
 }
 
 func TestParentAddAndPinReset(t *testing.T) {
+	t.Parallel()
 	clk := clock.Fixed(start)
 	db := storetest.OpenAt(t, clk)
 	svc := auth.New(db, clk, nil, auth.Config{Params: tiny})

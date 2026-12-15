@@ -5,30 +5,33 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 func TestSettings(t *testing.T) {
+	t.Parallel()
 	ts := newTestServer(t)
-	parent := ts.asParent(t)
-	wall := ts.asDevice(t)
-	events := ts.published(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
+	events := ts.Published(t)
 
 	// The wall reads them.
-	got := decode[wire.Settings](t, do(t, wall, http.MethodGet, "/api/v1/settings", nil))
+	got := apitest.Decode[wire.Settings](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/settings", nil))
 	if got != (wire.Settings{Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90}) {
 		t.Fatalf("defaults: %+v", got)
 	}
 
 	// A parent changes them.
 	in := wire.SettingsInput{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
-	resp := do(t, parent, http.MethodPut, "/api/v1/settings", in)
-	wantStatus(t, resp, http.StatusOK)
+	resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in)
+	apitest.WantStatus(t, resp, http.StatusOK)
 	want := wire.Settings{Timezone: "Europe/London", ResetWeekday: 6, DinnerTime: "17:30", IdleSeconds: 120}
-	if got := decode[wire.Settings](t, resp); got != want {
+	if got := apitest.Decode[wire.Settings](t, resp); got != want {
 		t.Fatalf("updated: %+v", got)
 	}
-	if got := decode[wire.Settings](t, do(t, wall, http.MethodGet, "/api/v1/settings", nil)); got != want {
+	if got := apitest.Decode[wire.Settings](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/settings", nil)); got != want {
 		t.Fatalf("read back: %+v", got)
 	}
 	// The session carries the zone and the idle time, so it is refetched too.
@@ -42,8 +45,8 @@ func TestSettings(t *testing.T) {
 	// "Today" follows the zone at once: 16:05 UTC on Monday is still Monday
 	// in London, and already Tuesday in Auckland.
 	in.Timezone = "Pacific/Auckland"
-	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
-	if list := decode[wire.TodoList](t, do(t, wall, http.MethodGet, "/api/v1/todos", nil)); list.Date != "2026-12-15" {
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
+	if list := apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos", nil)); list.Date != "2026-12-15" {
 		t.Fatalf("today in Auckland is %s, want 2026-12-15", list.Date)
 	}
 	events()
@@ -65,7 +68,7 @@ func TestSettings(t *testing.T) {
 	for name, mutate := range bad {
 		in := valid
 		mutate(&in)
-		if resp := do(t, parent, http.MethodPut, "/api/v1/settings", in); resp.StatusCode != http.StatusUnprocessableEntity {
+		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
 		}
 	}

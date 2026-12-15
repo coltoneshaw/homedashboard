@@ -6,6 +6,7 @@ import (
 )
 
 func TestFixedStandsStillUntilMoved(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC)
 	c := Fixed(at)
 	first := c.Now()
@@ -23,6 +24,7 @@ func TestFixedStandsStillUntilMoved(t *testing.T) {
 }
 
 func TestIsFixed(t *testing.T) {
+	t.Parallel()
 	if IsFixed(System()) {
 		t.Error("the system clock is not fixed")
 	}
@@ -32,6 +34,7 @@ func TestIsFixed(t *testing.T) {
 }
 
 func TestSystemClockMoves(t *testing.T) {
+	t.Parallel()
 	before := time.Now()
 	got := System().Now()
 	if got.Before(before) {

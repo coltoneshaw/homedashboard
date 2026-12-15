@@ -42,6 +42,16 @@ type Deps struct {
 	Version string
 }
 
+// For returns the dependencies as one module is given them: the same
+// database, clock and bus, and a logger that names the module on every
+// line. modules.New builds each service from it.
+func (d Deps) For(module string) Deps {
+	if d.Log != nil {
+		d.Log = d.Log.With("module", module)
+	}
+	return d
+}
+
 // ErrForbidden means the viewer may not see or change this. Handlers answer
 // 403.
 var ErrForbidden = errors.New("home: forbidden")

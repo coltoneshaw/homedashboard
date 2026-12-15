@@ -1,4 +1,11 @@
-// Package storetest gives each test a migrated scratch database of its own.
+// Package storetest gives each test a migrated scratch database of its own,
+// so tests share nothing and may all run in parallel.
+//
+// The migrations run once: into a template database named for their
+// content, which every test then clones. A clone is a file copy, so a test's
+// database costs the same however many migrations there come to be. The
+// template is shared by every package's tests and every run, and is rebuilt
+// by whoever first notices the migrations changed.
 //
 // TEST_DATABASE_URL must point at a Postgres the tests may create databases
 // on. The Makefile sets it to the compose database (`make db-up`) and CI to its
@@ -10,8 +17,10 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"net/url"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -34,26 +43,117 @@ func Open(t *testing.T) *store.DB {
 // agree on what "now" is.
 func OpenAt(t *testing.T, clk clock.Clock) *store.DB {
 	t.Helper()
-	db := openScratch(t, clk)
-	if _, err := db.Migrate(t.Context(), nil); err != nil {
-		t.Fatalf("migrate scratch database: %v", err)
-	}
-	return db
+	return openScratch(t, clk, template(t))
 }
 
 // OpenUnmigrated is Open without the migration, for tests about migrating.
 func OpenUnmigrated(t *testing.T) *store.DB {
 	t.Helper()
-	return openScratch(t, clock.System())
+	return openScratch(t, clock.System(), "")
 }
 
-func openScratch(t *testing.T, clk clock.Clock) *store.DB {
+// adminURL is the Postgres the tests may create databases on.
+func adminURL(t *testing.T) string {
 	t.Helper()
 	admin := os.Getenv("TEST_DATABASE_URL")
 	if admin == "" {
 		t.Fatal("TEST_DATABASE_URL is not set: run `make db-up` and use `make test`, " +
 			"or export it to a Postgres the tests may create databases on")
 	}
+	return admin
+}
+
+// urlFor is the admin URL pointed at another database on the same server.
+func urlFor(t *testing.T, admin, database string) string {
+	t.Helper()
+	dsn, err := url.Parse(admin)
+	if err != nil {
+		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
+	}
+	dsn.Path = "/" + database
+	return dsn.String()
+}
+
+// TemplatePrefix starts the name of every template database. `make
+// test-db-clean` drops them by it.
+const TemplatePrefix = "hdtest_tmpl_"
+
+var (
+	templateOnce sync.Once
+	templateName string
+	errTemplate  error
+)
+
+// template returns the name of the migrated database tests clone, building
+// it when this is the first test anywhere to want these migrations.
+func template(t *testing.T) string {
+	t.Helper()
+	admin := adminURL(t)
+	templateOnce.Do(func() {
+		templateName = TemplatePrefix + store.MigrationsHash()[:16]
+		errTemplate = buildTemplate(admin, templateName, func(database string) string { return urlFor(t, admin, database) })
+	})
+	if errTemplate != nil {
+		t.Fatalf("build the template database: %v (is `make db-up` running?)", errTemplate)
+	}
+	return templateName
+}
+
+// buildTemplate makes the template unless it is there. Other packages' test
+// binaries ask at the same moment, so one advisory lock makes them take
+// turns, and the template only appears under its name once it is whole: it
+// is migrated under another name and renamed.
+func buildTemplate(admin, name string, urlOf func(string) string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		return fmt.Errorf("connect to TEST_DATABASE_URL: %w", err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+
+	// The lock is the session's: it goes when conn closes.
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtext($1))`, name); err != nil {
+		return fmt.Errorf("take the template lock: %w", err)
+	}
+	var exists bool
+	if err := conn.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)`, name).Scan(&exists); err != nil {
+		return fmt.Errorf("look for the template: %w", err)
+	}
+	if exists {
+		return nil
+	}
+
+	building := name + "_building"
+	// One left by a run that was killed half way.
+	if _, err := conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{building}.Sanitize()+" WITH (FORCE)"); err != nil {
+		return fmt.Errorf("drop a half-built template: %w", err)
+	}
+	if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{building}.Sanitize()); err != nil {
+		return fmt.Errorf("create the template: %w", err)
+	}
+	db, err := store.Open(ctx, urlOf(building), nil, clock.System())
+	if err != nil {
+		return fmt.Errorf("open the template: %w", err)
+	}
+	_, err = db.Migrate(ctx, nil)
+	// Nothing may be connected to a database while it is renamed or cloned.
+	db.Close()
+	if err != nil {
+		return fmt.Errorf("migrate the template: %w", err)
+	}
+	_, err = conn.Exec(ctx, "ALTER DATABASE "+pgx.Identifier{building}.Sanitize()+" RENAME TO "+pgx.Identifier{name}.Sanitize())
+	if err != nil {
+		return fmt.Errorf("name the template: %w", err)
+	}
+	return nil
+}
+
+// openScratch makes a database for one test and drops it when the test
+// ends: a clone of from, or an empty one when from is "".
+func openScratch(t *testing.T, clk clock.Clock, from string) *store.DB {
+	t.Helper()
+	admin := adminURL(t)
 
 	name := "test_" + randomSuffix(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -64,7 +164,11 @@ func openScratch(t *testing.T, clk clock.Clock) *store.DB {
 		t.Fatalf("connect to TEST_DATABASE_URL: %v (is `make db-up` running?)", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
+	create := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize()
+	if from != "" {
+		create += " TEMPLATE " + pgx.Identifier{from}.Sanitize()
+	}
+	if _, err := conn.Exec(ctx, create); err != nil {
 		t.Fatalf("create scratch database: %v", err)
 	}
 
@@ -83,12 +187,7 @@ func openScratch(t *testing.T, clk clock.Clock) *store.DB {
 		}
 	})
 
-	dsn, err := url.Parse(admin)
-	if err != nil {
-		t.Fatalf("parse TEST_DATABASE_URL: %v", err)
-	}
-	dsn.Path = "/" + name
-	db, err := store.Open(t.Context(), dsn.String(), nil, clk)
+	db, err := store.Open(t.Context(), urlFor(t, admin, name), nil, clk)
 	if err != nil {
 		t.Fatalf("open scratch database: %v", err)
 	}

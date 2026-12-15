@@ -133,6 +133,7 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 }
 
 func TestSeedRunsTwiceSafely(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, screenshotNow)
 
 	first, err := f.run(t, seed.Options{})
@@ -178,6 +179,7 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 // Any people at all stop the seed, not only its own: it must never be run
 // over a real household by mistake.
 func TestSeedRefusesAHouseholdThatIsNotItsOwn(t *testing.T) {
+	t.Parallel()
 	f := newFixture(t, screenshotNow)
 	if _, err := f.auth.ParentAdd(t.Context(), "Someone real", "2468"); err != nil {
 		t.Fatal(err)
@@ -194,6 +196,7 @@ func TestSeedRefusesAHouseholdThatIsNotItsOwn(t *testing.T) {
 // The seed is laid out around the Monday of the clock's week, wherever in the
 // week the clock is, and in the household's zone.
 func TestSeedIsLaidOutAroundTheClocksMonday(t *testing.T) {
+	t.Parallel()
 	// Saturday 2027-03-06, 20:00 in Chicago: already Sunday in UTC.
 	f := newFixture(t, time.Date(2027, time.March, 7, 2, 0, 0, 0, time.UTC))
 	result, err := f.run(t, seed.Options{})
@@ -210,6 +213,7 @@ func TestSeedIsLaidOutAroundTheClocksMonday(t *testing.T) {
 }
 
 func TestFamily(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	people, err := seed.Family(t.Context(), db)
 	if err != nil {

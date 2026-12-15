@@ -21,6 +21,7 @@ func init() {
 }
 
 func TestThemes(t *testing.T) {
+	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
 
