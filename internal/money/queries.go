@@ -1,0 +1,73 @@
+package money
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// category is one budget category in one month, as the budget app has it.
+// The amounts are milliunits and never leave this package as amounts.
+type category struct {
+	ID int64
+	// Ref is the budget app's own id for it.
+	Ref string
+	// Month is the first day of the month the numbers are for.
+	Month         dates.Date
+	Group, Name   string
+	Hidden        bool
+	BudgetedMilli int64
+	SpentMilli    int64
+	SortOrder     int
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// same reports whether the budget app's side of two rows agrees.
+func (c *category) same(o *category) bool {
+	return c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
+		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder
+}
+
+const categoryColumns = `id, outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order,
+	created_at, updated_at`
+
+func scanCategory(row store.Row) (category, error) {
+	var c category
+	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli, &c.SortOrder,
+		&c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+// listCategories returns a month's categories in the budget's own order.
+func listCategories(ctx context.Context, q store.Querier, month dates.Date) ([]category, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money categories of %s", month), scanCategory, `
+		SELECT `+categoryColumns+` FROM money_categories
+		WHERE month = $1
+		ORDER BY sort_order, id`, month)
+}
+
+// saveCategory writes a category for its month: a new row, or the one that
+// month already has for it with the new numbers.
+func saveCategory(ctx context.Context, q store.Querier, c *category, at time.Time) (category, error) {
+	return store.QueryOne(ctx, q, "save money category", scanCategory, `
+		INSERT INTO money_categories
+			(outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		ON CONFLICT (month, outside_ref) DO UPDATE
+		SET group_name = EXCLUDED.group_name, name = EXCLUDED.name, hidden = EXCLUDED.hidden,
+		    budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
+		    sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
+		RETURNING `+categoryColumns,
+		c.Ref, c.Month, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.SortOrder, at)
+}
+
+// deleteCategoriesExcept removes a month's categories the budget app no
+// longer has, and says how many that was.
+func deleteCategoriesExcept(ctx context.Context, q store.Querier, month dates.Date, refs []string) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("delete money categories gone from %s", month), `
+		DELETE FROM money_categories WHERE month = $1 AND outside_ref <> ALL($2::text[])`, month, refs)
+}

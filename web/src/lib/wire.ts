@@ -54,6 +54,99 @@ export interface BoardInput {
 }
 
 //////////
+// source: calendar.go
+
+/**
+ * CalendarEvent is one thing on the calendar, repeats already written out.
+ */
+export interface CalendarEvent {
+  /**
+   * ID names the event among the ones in the same answer.
+   */
+  id: string;
+  /**
+   * Title is what it is, or "Busy" for an event of a calendar that only
+   * shows its times.
+   */
+  title: string;
+  start: string /* RFC3339 */;
+  end: string /* RFC3339 */;
+  /**
+   * IsAllDay events run from midnight to midnight where the household
+   * lives.
+   */
+  isAllDay: boolean;
+  /**
+   * IsFamily is true for an event that is everyone's.
+   */
+  isFamily: boolean;
+  /**
+   * IsMasked is true when the words were left out.
+   */
+  isMasked: boolean;
+  /**
+   * PersonIDs are whose it is; empty for everyone's.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * Kind is event, travel, special_date or goal.
+   */
+  kind: 'event' | 'travel' | 'special_date' | 'goal';
+  /**
+   * TimeLabel is when, in words: "9:30 to 10:15", or "All day".
+   */
+  timeLabel: string;
+}
+/**
+ * CalendarEventList is the answer from GET /api/v1/calendar/events.
+ */
+export interface CalendarEventList {
+  events: CalendarEvent[];
+}
+/**
+ * CalendarFeed is one calendar the wall can be fed from, as a parent
+ * arranges it in Admin.
+ */
+export interface CalendarFeed {
+  id: number /* int64 */;
+  name: string;
+  /**
+   * PersonID is whose it is on the wall. Left out, everyone's.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Shows is everything, busy (its times without its words) or hidden
+   * (kept off the wall, and not read).
+   */
+  shows: 'everything' | 'busy' | 'hidden';
+  /**
+   * ReadAsPersonID is the parent whose connection it is read through.
+   * Left out when that parent has disconnected.
+   */
+  readAsPersonId?: number /* int64 */;
+  /**
+   * SyncedAt is when its events were last read.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
+/**
+ * CalendarFeedList is the answer from GET /api/v1/calendar/feeds.
+ */
+export interface CalendarFeedList {
+  feeds: CalendarFeed[];
+}
+/**
+ * CalendarFeedInput is what a parent sets for a calendar.
+ */
+export interface CalendarFeedInput {
+  /**
+   * PersonID is whose it is on the wall. Left out, everyone's.
+   */
+  personId?: number /* int64 */;
+  shows: 'everything' | 'busy' | 'hidden';
+}
+
+//////////
 // source: devices.go
 
 /**
@@ -690,10 +783,11 @@ export interface Integration {
   module: string;
   /**
    * State is planned (no module has built it), needs_setup (a secret or a
-   * required field is missing), ready (set up, not tried yet), connected
-   * or failing.
+   * required field is missing), needs_connecting (set up, and no parent
+   * has given it their permission), ready (set up, not tried yet),
+   * connected or failing.
    */
-  state: 'planned' | 'needs_setup' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
   /**
    * MissingEnv names the environment variables the server was not started
    * with. The names say what to set, never what it is.
@@ -719,6 +813,90 @@ export interface Integration {
    * Failure says why the last try failed, "" when it did not.
    */
   failure: string;
+  /**
+   * Failures is how many tries in a row have failed.
+   */
+  failures: number /* int */;
+  /**
+   * CanSync is true when it is read on a timer, and so can be read now.
+   */
+  canSync: boolean;
+  /**
+   * NextSyncAt is when the timer will next read it, when it is set up.
+   */
+  nextSyncAt?: string /* RFC3339 */;
+  /**
+   * IsPerPerson is true when each parent connects it for themselves.
+   */
+  isPerPerson: boolean;
+  /**
+   * Accounts are the people who have connected it, when it is per person.
+   */
+  accounts: IntegrationAccount[];
+}
+/**
+ * IntegrationAccount is one person's own connection to an outside system.
+ * It never carries what they authorized it with.
+ */
+export interface IntegrationAccount {
+  personId: number /* int64 */;
+  /**
+   * State is ready (connected, not tried yet), connected or failing.
+   */
+  state: 'ready' | 'connected' | 'failing';
+  authorizedAt: string /* RFC3339 */;
+  checkedAt?: string /* RFC3339 */;
+  okAt?: string /* RFC3339 */;
+  /**
+   * Failure says why the last try as this person failed, "" when it did
+   * not.
+   */
+  failure: string;
+}
+/**
+ * IntegrationRun is one attempt to reach an outside system, from the fetch
+ * log.
+ */
+export interface IntegrationRun {
+  id: number /* int64 */;
+  /**
+   * PersonID is whose connection it was, for a system each parent
+   * connects.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Cause is timer (it was due), manual (a parent asked, or something it
+   * reads just changed) or check (a parent asked whether it answers).
+   */
+  cause: 'timer' | 'manual' | 'check';
+  startedAt: string /* RFC3339 */;
+  finishedAt: string /* RFC3339 */;
+  isOk: boolean;
+  /**
+   * Failure says why it failed, "" when it did not.
+   */
+  failure: string;
+  /**
+   * Fetched is how many things the system sent.
+   */
+  fetched: number /* int */;
+  /**
+   * Changed is how many of those were new or different.
+   */
+  changed: number /* int */;
+}
+/**
+ * IntegrationRunList is the answer from GET /api/v1/integrations/{key}/runs.
+ */
+export interface IntegrationRunList {
+  runs: IntegrationRun[];
+}
+/**
+ * IntegrationAuthorize is where to send a parent so they can give an
+ * outside system's permission to the dashboard.
+ */
+export interface IntegrationAuthorize {
+  url: string;
 }
 /**
  * IntegrationField is one thing a parent sets for an integration.

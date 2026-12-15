@@ -1,0 +1,171 @@
+package kit
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
+)
+
+// Why an outside system was tried, as the fetch log names it.
+const (
+	// CauseTimer is the job, when it was due.
+	CauseTimer = "timer"
+	// CauseManual is a parent pressing "Sync now", or the platform syncing
+	// because something a sync depends on just changed.
+	CauseManual = "manual"
+	// CauseCheck is a parent pressing "Check now".
+	CauseCheck = "check"
+)
+
+const (
+	// syncTick is how often a sync job looks at whether it is due.
+	syncTick = time.Minute
+	// watchedFor is how long one look keeps a sync at its faster pace.
+	watchedFor = 5 * time.Minute
+)
+
+// Sync runs an integration's declared sync now and keeps its state in step.
+// It is what the job, "Sync now" and anything that just changed what a sync
+// reads all call.
+//
+// The work runs once for a system the household reaches with a token, and
+// once as each person for a system they authorize. Each run is written to
+// the fetch log. A failure puts one notice up for the parents, however many
+// times it repeats, and the next clean run takes it down. When a run changed
+// the module's rows, the module's open screens are told to read again.
+//
+// The error is outside.ErrNotConfigured when it is not set up (nothing was
+// tried; Admin already says what it needs), or the first failure, wrapped,
+// for the caller's log line.
+func Sync(ctx context.Context, d home.Deps, key, cause string) error {
+	integration, ok := IntegrationOf(d, key)
+	if !ok || integration.Sync == nil {
+		return fmt.Errorf("kit: sync %s: nothing declares a sync for it: %w", key, outside.ErrNotConfigured)
+	}
+	return attempt(ctx, d, &integration, cause, integration.Sync.Run)
+}
+
+// Check asks an outside system whether it is answering, with the Check its
+// integration declared, and records the answer as Sync does.
+func Check(ctx context.Context, d home.Deps, key string) error {
+	integration, ok := IntegrationOf(d, key)
+	if !ok || integration.Check == nil {
+		return fmt.Errorf("kit: check %s: it cannot be asked: %w", key, outside.ErrNotConfigured)
+	}
+	return attempt(ctx, d, &integration, CauseCheck, func(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+		return home.SyncReport{}, integration.Check(ctx, conn)
+	})
+}
+
+// Watching says someone is looking at what an integration brings, so its
+// sync keeps the faster pace it declared (Sync.WatchedEvery) for the next
+// few minutes. A module calls it from the read its own screen makes.
+func Watching(d home.Deps, key string) {
+	d.Outside.Watch(key, d.Clock.Now())
+}
+
+// SyncEvery is how long an integration's sync waits between runs just now:
+// its faster pace while someone is watching, its usual one otherwise.
+func SyncEvery(d home.Deps, i *home.Integration) time.Duration {
+	if i.Sync.WatchedEvery > 0 && d.Outside.Watched(i.Key, d.Clock.Now().Add(-watchedFor)) {
+		return i.Sync.WatchedEvery
+	}
+	return i.Sync.Every
+}
+
+// SyncJob is the background job for an integration that declares a Sync.
+// The registry makes one for each; a module does not. It wakes every minute
+// and runs the sync when it is due: never tried, or last tried longer ago
+// than its pace. When it was last tried is kept in the database, so a
+// restart does not sync everything again.
+func SyncJob(d home.Deps, i *home.Integration) worker.Job {
+	key := i.Key
+	return worker.Job{Name: key + ".sync", Every: min(syncTick, i.Sync.Every), Run: func(ctx context.Context) error {
+		integration, ok := IntegrationOf(d, key)
+		if !ok || integration.Sync == nil {
+			return nil
+		}
+		kept, err := d.DB.Integration(ctx, key)
+		if err != nil {
+			return fmt.Errorf("kit: sync %s: %w", key, err)
+		}
+		if kept.CheckedAt != nil && d.Clock.Now().Sub(*kept.CheckedAt) < SyncEvery(d, &integration) {
+			return nil
+		}
+		if err := Sync(ctx, d, key, CauseTimer); !errors.Is(err, outside.ErrNotConfigured) {
+			return err
+		}
+		return nil
+	}}
+}
+
+// attempt runs one piece of work against an outside system, as everyone who
+// can reach it, and records how it went.
+func attempt(
+	ctx context.Context, d home.Deps, integration *home.Integration, cause string,
+	work func(ctx context.Context, conn *outside.Conn) (home.SyncReport, error),
+) error {
+	key := integration.Key
+	conns, err := connections(ctx, d, key)
+	if err != nil {
+		return err
+	}
+	if !d.Outside.Begin(key) {
+		// A run already has it; its answer will do for this one too.
+		return nil
+	}
+	defer d.Outside.End(key)
+
+	var (
+		first   error
+		changed int
+	)
+	for _, conn := range conns {
+		started := d.Clock.Now()
+		report, runErr := work(ctx, conn)
+		changed += report.Changed
+		if runErr != nil && first == nil {
+			first = runErr
+		}
+		run := store.IntegrationRun{
+			Key: key, Cause: cause, StartedAt: started, Failure: failureSentence(runErr),
+			Fetched: report.Fetched, Changed: report.Changed,
+		}
+		if conn.AccountID != 0 {
+			run.AccountID = &conn.AccountID
+			if err := d.DB.IntegrationAccountChecked(ctx, conn.AccountID, run.Failure); err != nil {
+				return fmt.Errorf("kit: sync %s: %w", key, err)
+			}
+		}
+		if err := d.DB.IntegrationRunAdd(ctx, run); err != nil {
+			return fmt.Errorf("kit: sync %s: %w", key, err)
+		}
+	}
+	turned, err := d.DB.IntegrationChecked(ctx, key, failureSentence(first))
+	if err != nil {
+		return fmt.Errorf("kit: sync %s: %w", key, err)
+	}
+	if turned {
+		d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: []string{integrationsTopic}})
+	}
+	if changed > 0 && integration.Module != "" {
+		d.Bus.Publish(ctx, events.Event{Type: "integration.synced", Topics: []string{integration.Module}})
+	}
+	if first == nil {
+		return Clear(ctx, d, integrationNotice, key)
+	}
+	if _, err := Raise(ctx, d, store.NoticeParams{
+		Type: integrationNotice, Subject: key,
+		Title: integration.Name + " is not answering", Detail: failureSentence(first),
+	}); err != nil {
+		return err
+	}
+	return fmt.Errorf("kit: sync %s: %w", key, first)
+}

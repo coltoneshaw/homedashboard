@@ -1,0 +1,158 @@
+// Package money is the parents' budget: this month's categories, read from
+// the budget app (YNAB) into the module's own table.
+//
+// It is the data half only. The sync fetches and keeps; the Money screens
+// are still drawn from sample content and get their endpoints later. The
+// one rule those endpoints will inherit is already true here: an amount of
+// money is kept, to work out shares and limits from, and is never sent to a
+// screen.
+package money
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Budget is the key of the budget app's integration. YNAB is connected by
+// a parent from Admin with OAuth; the application's id and secret are the
+// environment's INTEGRATION_BUDGET_CLIENT_ID and
+// INTEGRATION_BUDGET_CLIENT_SECRET.
+const Budget = "budget"
+
+// syncEvery is how often the budget is read. It moves slowly, and YNAB
+// allows a connection two hundred calls an hour.
+const syncEvery = time.Hour
+
+// ynab is where YNAB answers.
+const ynab = "https://api.ynab.com/v1"
+
+// Service is the money module's backend.
+type Service struct {
+	deps home.Deps
+}
+
+// New builds the service.
+func New(deps home.Deps) *Service { return &Service{deps: deps} }
+
+// Integrations declares the budget app. The platform makes the hourly job,
+// "Sync now", the fetch log and the failure notice from it, and connects a
+// parent to it from Admin.
+func (s *Service) Integrations() []home.Integration {
+	return []home.Integration{{
+		Key:     Budget,
+		Name:    "Budget",
+		Detail:  "This month's categories from YNAB: how much of each is used, never an amount.",
+		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		//nolint:gosec // G101: these are YNAB's public addresses, not a credential
+		OAuth: &outside.OAuth{
+			AuthURL:  "https://app.ynab.com/oauth/authorize",
+			TokenURL: "https://app.ynab.com/oauth/token",
+			// Reading is all that is asked for. Nothing writes to the budget.
+			Scopes: []string{"read-only"},
+			// The budget is the household's: one parent's connection reads it.
+			Shared: true,
+		},
+		Fields: []home.Field{{
+			Key: "budget", Label: "Budget", Default: "last-used",
+			Help: "The budget's id, from its address in YNAB. Leave it as last-used for the one you opened last.",
+		}},
+		Check: s.check,
+		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
+	}}
+}
+
+// check asks YNAB who the connection belongs to: the cheapest call that
+// proves the permission still stands.
+func (s *Service) check(ctx context.Context, conn *outside.Conn) error {
+	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/user"}, nil); err != nil {
+		return fmt.Errorf("money: check budget: %w", err)
+	}
+	return nil
+}
+
+// monthAnswer is YNAB's answer for one month of one budget.
+type monthAnswer struct {
+	Data struct {
+		Month struct {
+			Categories []struct {
+				ID        string `json:"id"`
+				GroupName string `json:"category_group_name"`
+				Name      string `json:"name"`
+				Hidden    bool   `json:"hidden"`
+				Deleted   bool   `json:"deleted"`
+				// Budgeted is what was set aside and Activity what moved,
+				// in milliunits. Spending is negative activity.
+				Budgeted int64 `json:"budgeted"`
+				Activity int64 `json:"activity"`
+			} `json:"categories"`
+		} `json:"month"`
+	} `json:"data"`
+}
+
+// pull reads this month's categories and makes the table match: the month
+// is the household's, not the server's or YNAB's.
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+	}
+	month := local.Today.MonthStart()
+	var answer monthAnswer
+	address := ynab + "/budgets/" + url.PathEscape(conn.Setting("budget")) + "/months/" + month.String()
+	if err := conn.JSON(ctx, outside.Call{URL: address}, &answer); err != nil {
+		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+	}
+
+	report := home.SyncReport{}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		kept, err := listCategories(ctx, tx, month)
+		if err != nil {
+			return err
+		}
+		before := make(map[string]*category, len(kept))
+		for i := range kept {
+			before[kept[i].Ref] = &kept[i]
+		}
+		refs := []string{}
+		for order, got := range answer.Data.Month.Categories {
+			if got.Deleted || got.ID == "" || got.Name == "" {
+				continue
+			}
+			report.Fetched++
+			refs = append(refs, got.ID)
+			next := category{
+				Ref: got.ID, Month: month, Group: clip(got.GroupName), Name: clip(got.Name), Hidden: got.Hidden,
+				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order,
+			}
+			if was, ok := before[got.ID]; ok && was.same(&next) {
+				continue
+			}
+			if _, err := saveCategory(ctx, tx, &next, s.deps.Clock.Now()); err != nil {
+				return err
+			}
+			report.Changed++
+		}
+		gone, err := deleteCategoriesExcept(ctx, tx, month, refs)
+		report.Changed += gone
+		return err
+	})
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+	}
+	return report, nil
+}
+
+// clip keeps a name the budget app sent within what the table takes.
+func clip(name string) string {
+	runes := []rune(name)
+	if len(runes) > 120 {
+		return string(runes[:120])
+	}
+	return name
+}

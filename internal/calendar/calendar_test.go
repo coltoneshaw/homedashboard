@@ -1,0 +1,485 @@
+package calendar_test
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/calendar"
+	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+const (
+	clientID     = "google-client-id"
+	clientSecret = "google-client-secret"
+)
+
+// fakeGoogle is a Google this test runs: the token endpoint and the
+// calendar API. Each person's code buys a refresh token that lasts until it
+// is revoked, and access tokens that the API takes only while they are the
+// latest it gave that person.
+type fakeGoogle struct {
+	mu sync.Mutex
+	// status, when not 200, is what the API answers whatever is asked.
+	status  int
+	revoked map[string]bool
+	// access is each person's current access token.
+	access map[string]string
+	issued int
+	// refreshes counts the access tokens bought with a refresh token.
+	refreshes int
+	// calendars is each person's calendar list, and events and changes each
+	// calendar's events: whole, and since the last read.
+	calendars map[string]string
+	events    map[string]string
+	changes   map[string]string
+	// asked are the API calls, as "GET /path?updatedMin" when it read
+	// changes only.
+	asked []string
+	// wrote is set by any call to the API that is not a read.
+	wrote bool
+}
+
+func (f *fakeGoogle) set(change func(*fakeGoogle)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change(f)
+}
+
+func (f *fakeGoogle) calls() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.asked)
+}
+
+func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.URL.Path == "/token" {
+		_ = r.ParseForm()
+		if r.PostForm.Get("client_id") != clientID || r.PostForm.Get("client_secret") != clientSecret {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		var who string
+		switch r.PostForm.Get("grant_type") {
+		case "authorization_code":
+			who = strings.TrimPrefix(r.PostForm.Get("code"), "code-")
+			if r.PostForm.Get("redirect_uri") != apitest.PublicURL+"/api/v1/integrations/google_calendar/authorize/callback" {
+				who = ""
+			}
+		case "refresh_token":
+			who = strings.TrimPrefix(r.PostForm.Get("refresh_token"), "refresh-")
+			if f.revoked[who] {
+				who = ""
+			}
+			f.refreshes++
+		}
+		if _, known := f.calendars[who]; !known {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+			return
+		}
+		f.issued++
+		f.access[who] = fmt.Sprintf("access-%s-%d", who, f.issued)
+		refresh := ""
+		if r.PostForm.Get("grant_type") == "authorization_code" {
+			// Google gives the refresh token once, and keeps it after.
+			refresh = `"refresh_token":"refresh-` + who + `",`
+		}
+		_, _ = fmt.Fprintf(w, `{"access_token":%q,%s"expires_in":3600,"scope":"https://www.googleapis.com/auth/calendar.readonly"}`,
+			f.access[who], refresh)
+		return
+	}
+
+	if r.Method != http.MethodGet {
+		f.wrote = true
+	}
+	said := r.Method + " " + r.URL.Path
+	if r.URL.Query().Get("updatedMin") != "" {
+		said += "?updatedMin"
+	}
+	f.asked = append(f.asked, said)
+	who := ""
+	for person, token := range f.access {
+		if r.Header.Get("Authorization") == "Bearer "+token {
+			who = person
+		}
+	}
+	switch {
+	case f.status != http.StatusOK:
+		w.WriteHeader(f.status)
+	case who == "":
+		w.WriteHeader(http.StatusUnauthorized)
+	case r.URL.Path == "/calendar/v3/users/me/calendarList":
+		_, _ = io.WriteString(w, f.calendars[who])
+	case strings.HasPrefix(r.URL.Path, "/calendar/v3/calendars/") && strings.HasSuffix(r.URL.Path, "/events"):
+		q := r.URL.Query()
+		if q.Get("singleEvents") != "true" || q.Get("timeMin") == "" || q.Get("timeMax") == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/calendar/v3/calendars/"), "/events")
+		items := f.events[id]
+		if q.Get("updatedMin") != "" {
+			items = f.changes[id]
+		}
+		_, _ = io.WriteString(w, `{"items":[`+items+`]}`)
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+const (
+	soccer  = `{"id":"e-soccer","status":"confirmed","etag":"\"1\"","summary":"Soccer practice","start":{"dateTime":"2026-12-15T17:00:00-06:00"},"end":{"dateTime":"2026-12-15T18:00:00-06:00"}}`
+	grandma = `{"id":"e-grandma","status":"confirmed","etag":"\"1\"","summary":"Grandma visits","start":{"date":"2026-12-18"},"end":{"date":"2026-12-20"}}`
+	january = `{"id":"e-january","status":"confirmed","etag":"\"1\"","summary":"Next month","start":{"date":"2027-01-09"},"end":{"date":"2027-01-10"}}`
+	dentist = `{"id":"e-dentist","status":"confirmed","etag":"\"1\"","summary":"Dentist, about the crown","start":{"dateTime":"2026-12-16T15:30:00Z"},"end":{"dateTime":"2026-12-16T16:15:00Z"}}`
+	recital = `{"id":"e-recital","status":"confirmed","etag":"\"1\"","summary":"Recital","start":{"dateTime":"2026-12-17T19:00:00-06:00"},"end":{"dateTime":"2026-12-17T20:00:00-06:00"}}`
+)
+
+// Google Calendar, start to finish, against a Google this test runs: not
+// set up, set up, each parent connecting for themselves, picking what shows,
+// events on the wall, reading only what changed, an access token that runs
+// out and one that is refused early, failing, recovered, a permission taken
+// back, and a shared calendar changing hands. Nothing here reaches the
+// internet, and nothing is ever written to Google.
+func TestTheCalendarIsReadFromGoogle(t *testing.T) {
+	t.Parallel()
+	fake := &fakeGoogle{
+		status: http.StatusOK, revoked: map[string]bool{}, access: map[string]string{},
+		calendars: map[string]string{
+			"colton": `{"items":[
+				{"id":"colton@example.test","summary":"colton@example.test","summaryOverride":"Colton","accessRole":"owner","primary":true},
+				{"id":"family@group.example.test","summary":"Family","accessRole":"writer"}]}`,
+			"haley": `{"items":[
+				{"id":"haley@example.test","summary":"Haley","accessRole":"owner","primary":true},
+				{"id":"family@group.example.test","summary":"Family","accessRole":"reader"}]}`,
+		},
+		events: map[string]string{
+			"family@group.example.test": soccer + "," + grandma + "," + january,
+			"colton@example.test":       dentist,
+			"haley@example.test":        "",
+		},
+		changes: map[string]string{},
+	}
+	google := httptest.NewServer(fake)
+	t.Cleanup(google.Close)
+	secrets := apitest.WithSecrets(map[string]map[string]string{
+		calendar.Google: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+	})
+	options := []apitest.Option{
+		apitest.WithOutside("https://www.googleapis.com", google.URL),
+		apitest.WithOutside("https://oauth2.googleapis.com", google.URL),
+	}
+
+	find := func(t *testing.T, env *apitest.Env) wire.Integration {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		for _, i := range apitest.Decode[wire.IntegrationList](t, resp).Integrations {
+			if i.Key == calendar.Google {
+				return i
+			}
+		}
+		t.Fatal("google calendar is not among the integrations")
+		return wire.Integration{}
+	}
+	tick := func(t *testing.T, env *apitest.Env) error {
+		t.Helper()
+		for _, job := range env.Modules.Jobs() {
+			if job.Name == "google_calendar.sync" {
+				return job.Run(t.Context())
+			}
+		}
+		t.Fatal("the calendar's job is not among the registry's")
+		return nil
+	}
+
+	// Not set up: it names the variables and nobody can be sent to connect.
+	bare := moduletest.New(t, options...)
+	if got := find(t, bare); got.State != "needs_setup" || got.Module != "calendar" || !slices.Equal(got.MissingEnv,
+		[]string{"INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID", "INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET"}) {
+		t.Fatalf("with no client: %+v", got)
+	}
+	if err := tick(t, bare); err != nil || fake.calls() != 0 {
+		t.Fatalf("a sync that is not set up: %v", err)
+	}
+
+	env := moduletest.New(t, options[0], options[1], secrets)
+	coltonID, haleyID := env.Person(t, "Colton").ID, env.Person(t, "Haley").ID
+	feeds := func(t *testing.T) map[string]wire.CalendarFeed {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A calendar's own id is often someone's address. It stays here.
+		if strings.Contains(string(raw), "example.test") {
+			t.Fatalf("the feeds name a calendar's address: %s", raw)
+		}
+		out := map[string]wire.CalendarFeed{}
+		for _, f := range apitest.Decode[wire.CalendarFeedList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+			out[f.Name] = f
+		}
+		return out
+	}
+	week := func(t *testing.T) []wire.CalendarEvent {
+		t.Helper()
+		resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/events?from=2026-12-14&to=2026-12-20", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.CalendarEventList](t, resp).Events
+	}
+	titles := func(events []wire.CalendarEvent) []string {
+		out := make([]string, 0, len(events))
+		for _, e := range events {
+			out = append(out, e.Title)
+		}
+		return out
+	}
+
+	// Set up, waiting for a parent. The job asks Google nothing.
+	if got := find(t, env); got.State != "needs_connecting" || !got.IsPerPerson {
+		t.Fatalf("set up, nobody connected: %+v", got)
+	}
+	if err := tick(t, env); err != nil || fake.calls() != 0 {
+		t.Fatalf("a sync with nobody connected: %v", err)
+	}
+
+	// Colton connects. His calendars are found and start hidden: nothing
+	// reaches the wall, and no event is read, until a parent says so.
+	if to := apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-colton"); !strings.HasSuffix(to, "?connected=google_calendar") {
+		t.Fatalf("sent on to %q", to)
+	}
+	found := feeds(t)
+	if len(found) != 2 || found["Colton"].Shows != "hidden" || found["Family"].Shows != "hidden" ||
+		found["Colton"].PersonID == nil || *found["Colton"].PersonID != coltonID || found["Family"].PersonID != nil ||
+		*found["Family"].ReadAsPersonID != coltonID {
+		t.Fatalf("feeds after Colton connected: %+v", found)
+	}
+	if got := week(t); len(got) != 0 {
+		t.Fatalf("events while every calendar is hidden: %+v", got)
+	}
+	if slices.ContainsFunc(fake.asked, func(call string) bool { return strings.HasSuffix(call, "/events") }) {
+		t.Fatalf("a hidden calendar's events were read: %v", fake.asked)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/feeds", nil), http.StatusForbidden)
+
+	// A parent shows the family calendar to everyone and Colton's as busy
+	// time only. Showing one reads it at once and tells the screens.
+	published := env.Published(t)
+	set := func(t *testing.T, id int64, in wire.CalendarFeedInput) *http.Response {
+		t.Helper()
+		return apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", id), in)
+	}
+	apitest.WantStatus(t, set(t, found["Family"].ID, wire.CalendarFeedInput{Shows: "everything"}), http.StatusOK)
+	if got := published(); !slices.Contains(got, "calendar.feed_changed: calendar") || !slices.Contains(got, "integration.synced: calendar") {
+		t.Fatalf("published after showing a calendar: %v", got)
+	}
+	shownAs := set(t, found["Colton"].ID, wire.CalendarFeedInput{Shows: "busy", PersonID: &coltonID})
+	apitest.WantStatus(t, shownAs, http.StatusOK)
+	if got := apitest.Decode[wire.CalendarFeed](t, shownAs); got.Shows != "busy" || got.SyncedAt == nil {
+		t.Fatalf("after showing Colton's as busy: %+v", got)
+	}
+	apitest.WantStatus(t, set(t, found["Family"].ID, wire.CalendarFeedInput{Shows: "loud"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, set(t, 999999, wire.CalendarFeedInput{Shows: "busy"}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", found["Family"].ID),
+		wire.CalendarFeedInput{Shows: "hidden"}), http.StatusForbidden)
+
+	// The week on the wall, in the household's zone: a timed event, a busy
+	// one without its words, and an all-day one from midnight to midnight.
+	// Next month's is kept and is not in this week.
+	chicago, err := time.LoadLocation("America/Chicago")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := week(t)
+	if !slices.Equal(titles(events), []string{"Soccer practice", "Busy", "Grandma visits"}) {
+		t.Fatalf("the week: %+v", events)
+	}
+	practice, busy, visit := events[0], events[1], events[2]
+	if !practice.Start.Equal(time.Date(2026, 12, 15, 17, 0, 0, 0, chicago)) || practice.IsAllDay || !practice.IsFamily ||
+		practice.IsMasked || len(practice.PersonIDs) != 0 || practice.Kind != "event" || practice.TimeLabel == "" {
+		t.Fatalf("the practice: %+v", practice)
+	}
+	if !busy.IsMasked || busy.IsFamily || !slices.Equal(busy.PersonIDs, []int64{coltonID}) ||
+		!busy.Start.Equal(time.Date(2026, 12, 16, 15, 30, 0, 0, time.UTC)) {
+		t.Fatalf("the busy time: %+v", busy)
+	}
+	if !visit.IsAllDay || visit.TimeLabel != "All day" || !visit.Start.Equal(time.Date(2026, 12, 18, 0, 0, 0, 0, chicago)) ||
+		!visit.End.Equal(time.Date(2026, 12, 20, 0, 0, 0, 0, chicago)) {
+		t.Fatalf("the visit: %+v", visit)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/events?from=2026-12-20&to=2026-12-14", nil),
+		http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, env.Anonymous(), http.MethodGet, "/api/v1/calendar/events", nil), http.StatusUnauthorized)
+
+	// Haley connects her own account. Her calendar is added; the family
+	// calendar they share is still one feed, read through Colton's.
+	apitest.Authorize(t, env.AsPerson(t, haleyID), calendar.Google, "code-haley")
+	found = feeds(t)
+	if len(found) != 3 || *found["Haley"].PersonID != haleyID || *found["Haley"].ReadAsPersonID != haleyID ||
+		*found["Family"].ReadAsPersonID != coltonID || found["Family"].Shows != "everything" {
+		t.Fatalf("feeds after Haley connected: %+v", found)
+	}
+	if got := find(t, env); got.State != "connected" || len(got.Accounts) != 2 {
+		t.Fatalf("with both connected: %+v", got)
+	}
+
+	// While a screen is asking, it is read every minute, and only what
+	// changed: a practice is cancelled and a recital appears.
+	fake.set(func(f *fakeGoogle) {
+		f.changes["family@group.example.test"] = `{"id":"e-soccer","status":"cancelled"},` + recital
+		f.asked = nil
+	})
+	week(t)
+	env.Clock.Advance(time.Minute)
+	if err := tick(t, env); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(fake.asked, "GET /calendar/v3/calendars/family@group.example.test/events?updatedMin") {
+		t.Fatalf("a read a minute later was not of changes only: %v", fake.asked)
+	}
+	if got := titles(week(t)); !slices.Equal(got, []string{"Busy", "Recital", "Grandma visits"}) {
+		t.Fatalf("the week after the changes: %v", got)
+	}
+	// Once nobody has asked for a while it goes back to every fifteen.
+	env.Clock.Advance(6 * time.Minute)
+	before := fake.calls()
+	if err := tick(t, env); err != nil || fake.calls() != before {
+		t.Fatalf("a tick six minutes on with nobody looking: %v, %d calls", err, fake.calls()-before)
+	}
+	env.Clock.Advance(9 * time.Minute)
+	if err := tick(t, env); err != nil || fake.calls() == before {
+		t.Fatalf("a tick fifteen minutes on: %v, %d calls", err, fake.calls()-before)
+	}
+
+	// The access tokens run out after an hour: each account buys a new one
+	// with its refresh token. One that Google refuses early is bought again
+	// and the call made a second time.
+	env.Clock.Advance(2 * time.Hour)
+	if err := tick(t, env); err != nil || fake.refreshes != 2 {
+		t.Fatalf("after the access tokens ran out: %v, %d refreshes", err, fake.refreshes)
+	}
+	fake.set(func(f *fakeGoogle) { f.access["colton"] = "taken-back-early" })
+	env.Clock.Advance(16 * time.Minute)
+	if err := tick(t, env); err != nil || fake.refreshes != 3 {
+		t.Fatalf("after an access token was refused early: %v, %d refreshes", err, fake.refreshes)
+	}
+
+	// Failing: Admin says so in a sentence that names nothing, the parents
+	// get one notice however often it is tried, and the wall keeps what it
+	// had.
+	notices := func() []wire.Notice {
+		t.Helper()
+		return apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices
+	}
+	fake.set(func(f *fakeGoogle) { f.status = http.StatusBadGateway })
+	for range 2 {
+		env.Clock.Advance(16 * time.Minute)
+		if err := tick(t, env); err == nil {
+			t.Fatal("a sync against a dead Google did not fail")
+		}
+	}
+	failing := find(t, env)
+	if failing.State != "failing" || failing.Failure != "It did not answer." || failing.Failures != 2 {
+		t.Fatalf("while it is down: %+v", failing)
+	}
+	up := notices()
+	if len(up) != 1 || up[0].Type != "admin.integration" || up[0].Subject != calendar.Google ||
+		up[0].Title != "Google Calendar is not answering" {
+		t.Fatalf("notices while it is down: %+v", up)
+	}
+	if got := titles(week(t)); len(got) != 3 {
+		t.Fatalf("the week while Google is down: %v", got)
+	}
+
+	// Recovered: "Sync now" reads it and the notice comes down.
+	fake.set(func(f *fakeGoogle) { f.status = http.StatusOK })
+	synced := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/google_calendar/sync", nil)
+	apitest.WantStatus(t, synced, http.StatusOK)
+	if got := apitest.Decode[wire.Integration](t, synced); got.State != "connected" || got.Failures != 0 {
+		t.Fatalf("after it came back: %+v", got)
+	}
+	if len(notices()) != 0 {
+		t.Fatal("the notice stayed up after it came back")
+	}
+
+	// Haley takes her permission back in Google. Hers fails and says what
+	// to do; Colton's goes on working.
+	fake.set(func(f *fakeGoogle) { f.revoked["haley"] = true })
+	env.Clock.Advance(2 * time.Hour)
+	if err := tick(t, env); err == nil {
+		t.Fatal("a sync with a permission taken back did not fail")
+	}
+	revoked := find(t, env)
+	states := map[int64]wire.IntegrationAccount{}
+	for _, account := range revoked.Accounts {
+		states[account.PersonID] = account
+	}
+	if revoked.Failure != "It needs connecting again." || states[coltonID].State != "connected" ||
+		states[haleyID].State != "failing" || states[haleyID].Failure != "It needs connecting again." {
+		t.Fatalf("after Haley took her permission back: %+v", revoked)
+	}
+
+	// Nothing a screen was given names a secret, a token, a calendar's
+	// address or where Google is.
+	runs := apitest.Decode[wire.IntegrationRunList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/google_calendar/runs", nil)).Runs
+	said := make([]string, 0, len(runs)+5)
+	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
+	for _, run := range runs {
+		said = append(said, run.Failure)
+	}
+	for _, text := range said {
+		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", google.URL, "googleapis", "example.test"} {
+			if strings.Contains(text, secret) {
+				t.Fatalf("what a screen is told names %q: %q", secret, text)
+			}
+		}
+	}
+	if len(runs) < 10 || runs[0].PersonID == nil {
+		t.Fatalf("the fetch log: %d runs, newest %+v", len(runs), runs[0])
+	}
+
+	// She connects again, and it is whole.
+	fake.set(func(f *fakeGoogle) { f.revoked["haley"] = false })
+	apitest.Authorize(t, env.AsPerson(t, haleyID), calendar.Google, "code-haley")
+	if got := find(t, env); got.State != "connected" || len(notices()) != 0 {
+		t.Fatalf("after Haley connected again: %+v", got)
+	}
+
+	// Colton disconnects. The calendar they share stays on the wall as it
+	// was set, and Haley's next sync takes it over.
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/integrations/google_calendar/accounts/%d", coltonID), nil), http.StatusOK)
+	if found = feeds(t); found["Family"].ReadAsPersonID != nil || found["Family"].Shows != "everything" {
+		t.Fatalf("the family feed after Colton disconnected: %+v", found["Family"])
+	}
+	env.Clock.Advance(16 * time.Minute)
+	if err := tick(t, env); err != nil {
+		t.Fatal(err)
+	}
+	if found = feeds(t); found["Family"].ReadAsPersonID == nil || *found["Family"].ReadAsPersonID != haleyID ||
+		found["Family"].Shows != "everything" {
+		t.Fatalf("the family feed after Haley's sync: %+v", found["Family"])
+	}
+	if got := titles(week(t)); !slices.Contains(got, "Grandma visits") {
+		t.Fatalf("the week after the feed changed hands: %v", got)
+	}
+
+	// Read only: in all of that, nothing was written to anyone's calendar.
+	if fake.wrote {
+		t.Fatal("something was written to Google")
+	}
+}

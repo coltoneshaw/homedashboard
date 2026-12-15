@@ -132,7 +132,7 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 | Option | For | The handler |
 |---|---|---|
 | `kit.Tells(event, topics...)` | nearly every write | publishes nothing. The platform does, after success, and a refused write tells nobody |
-| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
+| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync`, `kit.Check` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
 | `kit.Quiet(why)` | a write that changes nothing another screen shows: signing in | publishes nothing, and says why |
 
 - The event is `thing.happened`. It is what a webhook subscribes to.
@@ -141,7 +141,7 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 - An event leaves the house as a webhook only when it has a body. A handler gives its operation's event one with `kit.Says(ctx, payload)`; most do not.
 - A job has no request, so it publishes on the bus itself: `s.deps.Bus.Publish(ctx, events.Event{Type: ..., Topics: ...})`.
 
-**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 7 marks where it goes.
+**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 9 marks where it goes.
 
 ### Whose an endpoint is
 
@@ -209,7 +209,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Start(ctx) error`, `Stop(ctx) error` | what it does when its module comes on and goes off: at boot, at shutdown, and the moment a parent flips the switch. The log names each (`starting module module=goals`) |
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
-| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect` (`docs/integrations.md`) |
+| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, fetch log and failure notice from the platform (`docs/integrations.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |

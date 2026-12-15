@@ -163,6 +163,165 @@
         ],
         "type": "object"
       },
+      "CalendarEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "isFamily": {
+            "type": "boolean"
+          },
+          "isMasked": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "event",
+              "travel",
+              "special_date",
+              "goal"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "timeLabel": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start",
+          "end",
+          "isAllDay",
+          "isFamily",
+          "isMasked",
+          "personIds",
+          "kind",
+          "timeLabel"
+        ],
+        "type": "object"
+      },
+      "CalendarEventList": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "CalendarFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readAsPersonId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shows": {
+            "enum": [
+              "everything",
+              "busy",
+              "hidden"
+            ],
+            "type": "string"
+          },
+          "syncedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "shows"
+        ],
+        "type": "object"
+      },
+      "CalendarFeedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "shows": {
+            "enum": [
+              "everything",
+              "busy",
+              "hidden"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "shows"
+        ],
+        "type": "object"
+      },
+      "CalendarFeedList": {
+        "additionalProperties": false,
+        "properties": {
+          "feeds": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarFeed"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "feeds"
+        ],
+        "type": "object"
+      },
       "Device": {
         "additionalProperties": false,
         "properties": {
@@ -536,7 +695,19 @@
       "Integration": {
         "additionalProperties": false,
         "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationAccount"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "canCheck": {
+            "type": "boolean"
+          },
+          "canSync": {
             "type": "boolean"
           },
           "checkedAt": {
@@ -549,6 +720,10 @@
           "failure": {
             "type": "string"
           },
+          "failures": {
+            "format": "int64",
+            "type": "integer"
+          },
           "fields": {
             "items": {
               "$ref": "#/components/schemas/IntegrationField"
@@ -557,6 +732,9 @@
               "array",
               "null"
             ]
+          },
+          "isPerPerson": {
+            "type": "boolean"
           },
           "key": {
             "type": "string"
@@ -576,6 +754,10 @@
           "name": {
             "type": "string"
           },
+          "nextSyncAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "okAt": {
             "format": "date-time",
             "type": "string"
@@ -584,6 +766,7 @@
             "enum": [
               "planned",
               "needs_setup",
+              "needs_connecting",
               "ready",
               "connected",
               "failing"
@@ -600,7 +783,62 @@
           "missingEnv",
           "fields",
           "canCheck",
+          "failure",
+          "failures",
+          "canSync",
+          "isPerPerson",
+          "accounts"
+        ],
+        "type": "object"
+      },
+      "IntegrationAccount": {
+        "additionalProperties": false,
+        "properties": {
+          "authorizedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "okAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "connected",
+              "failing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "state",
+          "authorizedAt",
           "failure"
+        ],
+        "type": "object"
+      },
+      "IntegrationAuthorize": {
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       },
@@ -663,6 +901,78 @@
         },
         "required": [
           "integrations"
+        ],
+        "type": "object"
+      },
+      "IntegrationRun": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "enum": [
+              "timer",
+              "manual",
+              "check"
+            ],
+            "type": "string"
+          },
+          "changed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "failure": {
+            "type": "string"
+          },
+          "fetched": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOk": {
+            "type": "boolean"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cause",
+          "startedAt",
+          "finishedAt",
+          "isOk",
+          "failure",
+          "fetched",
+          "changed"
+        ],
+        "type": "object"
+      },
+      "IntegrationRunList": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationRun"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "runs"
         ],
         "type": "object"
       },
@@ -1869,6 +2179,194 @@
         ]
       }
     },
+    "/calendar/events": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery event that touches the days asked for, earliest first. While a screen keeps asking, the calendars are read from Google every minute instead of every fifteen.",
+        "operationId": "list-calendar-events",
+        "parameters": [
+          {
+            "description": "The first day, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD. Left out, today.",
+              "examples": [
+                "2026-12-14"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, included. Left out, the same day as from.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, included. Left out, the same day as from.",
+              "examples": [
+                "2026-12-20"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEventList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The calendar for a range of days",
+        "tags": [
+          "Calendar"
+        ],
+        "x-module": "calendar"
+      }
+    },
+    "/calendar/feeds": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "list-calendar-feeds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeedList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The calendars the wall can be fed from",
+        "tags": [
+          "Calendar"
+        ],
+        "x-module": "calendar"
+      }
+    },
+    "/calendar/feeds/{id}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA calendar that is found starts hidden. Showing one reads its events at once.",
+        "operationId": "set-calendar-feed",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarFeedInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarFeed"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say whose a calendar is and what it shows",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.feed_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
+      }
+    },
     "/devices": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
@@ -2508,6 +3006,211 @@
         ]
       }
     },
+    "/integrations/{key}/accounts/{personId}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "disconnect-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Whose connection to forget.",
+            "in": "path",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose connection to forget.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Forget a parent's connection to an outside system",
+        "tags": [
+          "Integrations"
+        ],
+        "x-topics": [
+          "integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/authorize": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers with the address to send the signed-in parent to. The system sends them back to /integrations/{key}/authorize/callback, which keeps their permission. 409 for a system that is not set up or is not connected this way, or when nobody is signed in.",
+        "operationId": "authorize-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationAuthorize"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Begin connecting your own account to an outside system",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/authorize/callback": {
+      "get": {
+        "description": "Open to anyone.\n\nNot called by the app. The state it carries is what proves who was sent; it is good once, for ten minutes. Answers by sending the browser to Admin.",
+        "operationId": "finish-authorizing-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the parent was sent with.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "What the parent was sent with.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the system gave them to bring back.",
+            "explode": false,
+            "in": "query",
+            "name": "code",
+            "schema": {
+              "description": "What the system gave them to bring back.",
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why the system gave nothing, when the parent said no.",
+            "explode": false,
+            "in": "query",
+            "name": "error",
+            "schema": {
+              "description": "Why the system gave nothing, when the parent said no.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "See Other",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Where an outside system sends a parent back to",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/integrations/{key}/check": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers with the integration as it is afterwards: connected, or failing with why. 409 when it is not set up or cannot be asked.",
@@ -2559,6 +3262,121 @@
           }
         ],
         "summary": "Ask an outside system whether it is answering",
+        "tags": [
+          "Integrations"
+        ],
+        "x-topics": [
+          "integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/runs": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nIts latest attempts, newest first: when, why, how it went and how much it brought.",
+        "operationId": "list-integration-runs",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationRunList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The fetch log of an outside system",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/sync": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its sync without waiting for the timer and answers with the integration as it is afterwards. 409 when it is not set up or is not read on a timer.",
+        "operationId": "sync-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Read from an outside system now",
         "tags": [
           "Integrations"
         ],

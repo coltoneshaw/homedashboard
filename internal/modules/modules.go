@@ -7,6 +7,8 @@
 //
 //   - Router: its endpoints, served under the module and off when it is off.
 //   - Jobber: its background jobs, which rest while the module is off.
+//   - home.Integrator: the outside systems it uses. One that declares a
+//     Sync gets its job from here too.
 //   - Seeder: its sample rows.
 //   - Starter and Stopper: what it does when its module comes on and goes
 //     off, at boot, at shutdown and when a parent flips the switch.
@@ -34,7 +36,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
+	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -137,7 +141,10 @@ func New(deps home.Deps) *Registry {
 		},
 		{ID: "house", Name: "House", About: "Lights, doors and the rest of the house."},
 		{ID: "movies", Name: "Movies", About: "What to watch on family night."},
-		{ID: "money", Name: "Money", About: "The parents' page, behind the PIN."},
+		{
+			ID: "money", Name: "Money", About: "The parents' page, behind the PIN.",
+			Services: []any{money.New(deps.For("money"))},
+		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
 			Services: []any{tasks.New(deps.For("me"))},
@@ -199,9 +206,10 @@ func (r *Registry) connect() {
 				src.Year = v
 			}
 			if v, ok := svc.(home.Integrator); ok {
-				for _, integration := range v.Integrations() {
-					integration.Module = m.ID
-					src.Integrations = append(src.Integrations, integration)
+				declared := v.Integrations()
+				for i := range declared {
+					declared[i].Module = m.ID
+					src.Integrations = append(src.Integrations, declared[i])
 				}
 			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
@@ -371,6 +379,18 @@ func (r *Registry) Jobs() []worker.Job {
 				jobs = append(jobs, job)
 			}
 		}
+	}
+	// An integration that declares a Sync brings its own job.
+	for i := range r.deps.Src.Integrations {
+		integration := &r.deps.Src.Integrations[i]
+		if integration.Sync == nil {
+			continue
+		}
+		job := kit.SyncJob(r.deps, integration)
+		if m, ok := r.Find(integration.Module); ok && !m.Core {
+			job.Run = r.whileOn(m.ID, job.Run)
+		}
+		jobs = append(jobs, job)
 	}
 	return jobs
 }

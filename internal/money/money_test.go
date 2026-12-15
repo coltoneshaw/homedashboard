@@ -1,0 +1,303 @@
+package money_test
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/money"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+const (
+	clientID     = "ynab-client-id"
+	clientSecret = "ynab-client-secret"
+)
+
+// fakeYNAB is a YNAB this test runs: the token endpoint, which gives a new
+// refresh token every time one is used as YNAB does, and the API, which
+// takes only the access token that was given last.
+type fakeYNAB struct {
+	mu sync.Mutex
+	// status, when not 200, is what the API answers whatever is asked.
+	status int
+	// revoked makes the token endpoint refuse every refresh token.
+	revoked bool
+	issued  int
+	// tokenCalls are the grant types the token endpoint was asked for.
+	tokenCalls []string
+	apiCalls   int
+	month      string
+}
+
+func (f *fakeYNAB) set(change func(*fakeYNAB)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change(f)
+}
+
+func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if r.URL.Path == "/oauth/token" {
+		_ = r.ParseForm()
+		grant := r.PostForm.Get("grant_type")
+		f.tokenCalls = append(f.tokenCalls, grant)
+		good := r.PostForm.Get("client_id") == clientID && r.PostForm.Get("client_secret") == clientSecret
+		switch grant {
+		case "authorization_code":
+			good = good && r.PostForm.Get("code") == "a-code" &&
+				r.PostForm.Get("redirect_uri") == apitest.PublicURL+"/api/v1/integrations/budget/authorize/callback"
+		case "refresh_token":
+			good = good && !f.revoked && r.PostForm.Get("refresh_token") == fmt.Sprintf("refresh-%d", f.issued)
+		default:
+			good = false
+		}
+		if !good {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+			return
+		}
+		f.issued++
+		_, _ = fmt.Fprintf(w, `{"access_token":"access-%d","refresh_token":"refresh-%d","expires_in":7200,"scope":"read-only"}`,
+			f.issued, f.issued)
+		return
+	}
+	f.apiCalls++
+	switch {
+	case f.status != http.StatusOK:
+		w.WriteHeader(f.status)
+	case r.Header.Get("Authorization") != fmt.Sprintf("Bearer access-%d", f.issued):
+		w.WriteHeader(http.StatusUnauthorized)
+	case r.URL.Path == "/v1/user":
+		_, _ = w.Write([]byte(`{"data":{"user":{"id":"u"}}}`))
+	case r.URL.Path == "/v1/budgets/last-used/months/2026-12-01", r.URL.Path == "/v1/budgets/family/months/2026-12-01":
+		_, _ = w.Write([]byte(f.month))
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+// The budget, start to finish, against a YNAB this test runs: not set up,
+// set up, connected by a parent, an access token that runs out and is
+// renewed, failing, a permission taken back, and recovered. Nothing here
+// reaches the internet.
+func TestTheBudgetIsReadFromYNAB(t *testing.T) {
+	t.Parallel()
+	fake := &fakeYNAB{status: http.StatusOK, month: `{"data":{"month":{"month":"2026-12-01","categories":[
+		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
+		{"id":"c-eating","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
+		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0}]}}}`}
+	ynab := httptest.NewServer(fake)
+	t.Cleanup(ynab.Close)
+	api, app := apitest.WithOutside("https://api.ynab.com", ynab.URL), apitest.WithOutside("https://app.ynab.com", ynab.URL)
+
+	find := func(t *testing.T, env *apitest.Env) wire.Integration {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		for _, i := range apitest.Decode[wire.IntegrationList](t, resp).Integrations {
+			if i.Key == money.Budget {
+				return i
+			}
+		}
+		t.Fatal("the budget is not among the integrations")
+		return wire.Integration{}
+	}
+	tick := func(t *testing.T, env *apitest.Env) error {
+		t.Helper()
+		for _, job := range env.Modules.Jobs() {
+			if job.Name == "budget.sync" {
+				return job.Run(t.Context())
+			}
+		}
+		t.Fatal("the budget's job is not among the registry's")
+		return nil
+	}
+	month := dates.MustParse("2026-12-01")
+	kept := func(t *testing.T, env *apitest.Env) []money.Category {
+		t.Helper()
+		rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, month)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+
+	// Not set up: it names the variables, the job asks YNAB nothing, and
+	// nobody can be sent to connect.
+	bare := moduletest.New(t, api, app)
+	if got := find(t, bare); got.State != "needs_setup" || got.Module != "money" || !slices.Equal(got.MissingEnv,
+		[]string{"INTEGRATION_BUDGET_CLIENT_ID", "INTEGRATION_BUDGET_CLIENT_SECRET"}) {
+		t.Fatalf("with no client: %+v", got)
+	}
+	if err := tick(t, bare); err != nil || fake.apiCalls+len(fake.tokenCalls) != 0 {
+		t.Fatalf("a sync that is not set up: %v", err)
+	}
+	apitest.WantStatus(t, apitest.Do(t, bare.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/authorize", nil),
+		http.StatusConflict)
+
+	// Set up, and waiting for a parent to connect.
+	env := moduletest.New(t, api, app, apitest.WithSecrets(map[string]map[string]string{
+		money.Budget: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+	}))
+	colton := env.AsParent(t)
+	if got := find(t, env); got.State != "needs_connecting" || !got.IsPerPerson || len(got.Accounts) != 0 || got.NextSyncAt != nil {
+		t.Fatalf("set up, nobody connected: %+v", got)
+	}
+	if err := tick(t, env); err != nil || fake.apiCalls != 0 {
+		t.Fatalf("a sync with nobody connected: %v after %d calls", err, fake.apiCalls)
+	}
+	// Only a parent, as themselves, may begin; a state nobody was sent with
+	// connects nothing.
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/budget/authorize", nil),
+		http.StatusForbidden)
+	if to := apitest.Callback(t, env, money.Budget, "made-up", "a-code"); !strings.HasSuffix(to, "/admin/integrations?failed=budget") {
+		t.Fatalf("a made-up state was sent on to %q", to)
+	}
+
+	// Connected: the parent comes back with a code, it is traded, and the
+	// month is read into the module's table at once.
+	if to := apitest.Authorize(t, colton, money.Budget, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=budget" {
+		t.Fatalf("sent on to %q", to)
+	}
+	connected := find(t, env)
+	if connected.State != "connected" || len(connected.Accounts) != 1 || connected.Accounts[0].PersonID != colton.PersonID ||
+		connected.Accounts[0].State != "connected" || !connected.NextSyncAt.Equal(apitest.Now.Add(time.Hour)) {
+		t.Fatalf("after connecting: %+v", connected)
+	}
+	rows := kept(t, env)
+	if len(rows) != 2 || rows[0].Name != "Groceries" || rows[0].BudgetedMilli != 800000 || rows[0].SpentMilli != 412340 ||
+		rows[1].Name != "Eating out" || rows[1].Group != "Everyday" {
+		t.Fatalf("kept after the first sync: %+v", rows)
+	}
+
+	// It is hourly, and the access token it was given is used while it
+	// lasts: nothing is asked before it is due, and no token is bought.
+	before := fake.apiCalls
+	env.Clock.Advance(59 * time.Minute)
+	if err := tick(t, env); err != nil || fake.apiCalls != before {
+		t.Fatalf("a tick before it is due: %v, %d calls", err, fake.apiCalls-before)
+	}
+	env.Clock.Advance(2 * time.Minute)
+	if err := tick(t, env); err != nil || fake.apiCalls != before+1 || len(fake.tokenCalls) != 1 {
+		t.Fatalf("a tick when it is due: %v, %d calls, tokens %v", err, fake.apiCalls-before, fake.tokenCalls)
+	}
+
+	// The access token runs out after two hours. The next syncs buy a new
+	// one each time with the refresh token YNAB gave last, which is only
+	// good once: the new one was kept.
+	for range 2 {
+		env.Clock.Advance(3 * time.Hour)
+		if err := tick(t, env); err != nil {
+			t.Fatalf("a sync after the access token ran out: %v", err)
+		}
+	}
+	if !slices.Equal(fake.tokenCalls, []string{"authorization_code", "refresh_token", "refresh_token"}) {
+		t.Fatalf("token calls: %v", fake.tokenCalls)
+	}
+
+	// A parent picks another budget and the next sync follows it: spending
+	// moved, a category went away.
+	fake.set(func(f *fakeYNAB) {
+		f.month = `{"data":{"month":{"categories":[
+		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-500000}]}}}`
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/budget",
+		wire.IntegrationInput{Settings: map[string]string{"budget": "family"}}), http.StatusOK)
+	if err := tick(t, env); err != nil {
+		t.Fatal(err)
+	}
+	if rows = kept(t, env); len(rows) != 1 || rows[0].SpentMilli != 500000 {
+		t.Fatalf("kept after the month moved: %+v", rows)
+	}
+
+	// Failing: Admin says so in a sentence that names nothing, the parents
+	// get one notice however often it is tried, and what was kept stays.
+	notices := func() []wire.Notice {
+		t.Helper()
+		return apitest.Decode[wire.NoticeList](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/notices", nil)).Notices
+	}
+	fake.set(func(f *fakeYNAB) { f.status = http.StatusBadGateway })
+	for range 2 {
+		env.Clock.Advance(61 * time.Minute)
+		if err := tick(t, env); err == nil {
+			t.Fatal("a sync against a dead YNAB did not fail")
+		}
+	}
+	failing := find(t, env)
+	if failing.State != "failing" || failing.Failure != "It did not answer." || failing.Failures != 2 || failing.OKAt == nil ||
+		failing.Accounts[0].State != "failing" {
+		t.Fatalf("while it is down: %+v", failing)
+	}
+	up := notices()
+	if len(up) != 1 || up[0].Type != "admin.integration" || up[0].Subject != money.Budget || up[0].Title != "Budget is not answering" {
+		t.Fatalf("notices while it is down: %+v", up)
+	}
+	if len(kept(t, env)) != 1 {
+		t.Fatal("a failed sync threw away what was kept")
+	}
+
+	// The permission is taken back in YNAB: once the access token runs out
+	// no new one can be bought, and Admin says what to do about it.
+	fake.set(func(f *fakeYNAB) { f.status, f.revoked = http.StatusOK, true })
+	env.Clock.Advance(3 * time.Hour)
+	revoked := apitest.Decode[wire.Integration](t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/check", nil))
+	if revoked.State != "failing" || revoked.Failure != "It needs connecting again." {
+		t.Fatalf("after the permission was taken back: %+v", revoked)
+	}
+
+	// Nothing a screen is given names a secret, a token or where YNAB is,
+	// and the fetch log carries counts, never an amount.
+	runs := apitest.Decode[wire.IntegrationRunList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/runs", nil)).Runs
+	said := make([]string, 0, len(runs)+5)
+	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
+	for _, run := range runs {
+		said = append(said, run.Failure)
+	}
+	for _, text := range said {
+		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", ynab.URL, "ynab.com"} {
+			if strings.Contains(text, secret) {
+				t.Fatalf("what a screen is told names %q: %q", secret, text)
+			}
+		}
+	}
+	first := runs[len(runs)-1]
+	if runs[0].Cause != "check" || runs[0].IsOK || first.Cause != "manual" || first.Fetched != 2 || first.Changed != 2 ||
+		first.PersonID == nil || *first.PersonID != colton.PersonID {
+		t.Fatalf("the fetch log: %+v", runs)
+	}
+
+	// Recovered: the other parent connects. The budget is the household's,
+	// so hers replaces his; Admin says connected and the notice comes down.
+	fake.set(func(f *fakeYNAB) { f.revoked = false })
+	// (A session does not outlive the hours this test has skipped, so each
+	// later request signs in afresh.)
+	haley := env.AsPerson(t, env.Person(t, "Haley").ID)
+	apitest.Authorize(t, haley, money.Budget, "a-code")
+	back := find(t, env)
+	if back.State != "connected" || back.Failures != 0 || len(back.Accounts) != 1 || back.Accounts[0].PersonID != haley.PersonID {
+		t.Fatalf("after connecting again: %+v", back)
+	}
+	if up := notices(); len(up) != 0 {
+		t.Fatalf("notices after it came back: %+v", up)
+	}
+
+	// A parent can forget the connection, and only a parent may sync.
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil), http.StatusForbidden)
+	gone := apitest.Do(t, env.AsParent(t), http.MethodDelete, fmt.Sprintf("/api/v1/integrations/budget/accounts/%d", haley.PersonID), nil)
+	apitest.WantStatus(t, gone, http.StatusOK)
+	if got := apitest.Decode[wire.Integration](t, gone); got.State != "needs_connecting" || len(got.Accounts) != 0 {
+		t.Fatalf("after disconnecting: %+v", got)
+	}
+}

@@ -233,8 +233,10 @@ func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
 	}
 }
 
-// With no module using an outside system yet, Admin lists what the plan
-// names, each as planned. The list is the parents': a wall is refused.
+// Admin lists the outside systems the modules use, each waiting for the
+// secrets the server was not started with, then what the plan names and
+// nobody has built, each as planned. The list is the parents': a wall is
+// refused.
 func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
@@ -243,11 +245,17 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 	keys := make([]string, 0, 9)
 	for _, i := range list.Integrations {
 		keys = append(keys, i.Key)
+		if i.Key == "google_calendar" || i.Key == "budget" {
+			if i.State != "needs_setup" || i.Module == "" || len(i.MissingEnv) != 2 || !i.IsPerPerson || !i.CanSync {
+				t.Errorf("%s is built: %+v", i.Key, i)
+			}
+			continue
+		}
 		if i.State != "planned" || i.Module != "" || !strings.Contains(i.Detail, "Phase ") {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
-	want := []string{"home_assistant", "google_calendar", "gmail", "budget", "immich", "strava", "plex_seerr", "voice", "authentik"}
+	want := []string{"google_calendar", "budget", "home_assistant", "gmail", "immich", "strava", "plex_seerr", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}

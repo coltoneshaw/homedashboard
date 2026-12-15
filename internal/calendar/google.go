@@ -1,0 +1,342 @@
+package calendar
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Google is the key of the Google Calendar integration. Its client id and
+// secret are the environment's INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID and
+// INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET.
+const Google = "google_calendar"
+
+// google is where Google Calendar answers.
+const google = "https://www.googleapis.com/calendar/v3"
+
+// readOnly is all that is asked of a parent: to read their calendars. The
+// day the dashboard writes back, a wider scope goes here and Admin asks
+// each parent to connect again.
+const readOnly = "https://www.googleapis.com/auth/calendar.readonly"
+
+const (
+	// daysBack and daysAhead are the window that is kept. A repeating event
+	// has no end, so "all of it" has to stop somewhere ahead.
+	daysBack  = 365
+	daysAhead = 730
+	// refillEvery is how often a feed is read whole, which is what rolls the
+	// window forward and mends anything a read of changes missed.
+	refillEvery = 6 * time.Hour
+	// overlap is how far before the last read a read of changes reaches, so
+	// a change made while that read ran is not lost.
+	overlap = 5 * time.Minute
+	// maxPages bounds one read of one calendar.
+	maxPages = 40
+)
+
+// Integrations declares Google Calendar. The platform makes the job, the
+// "Sync now" button, the fetch log and the failure notice from it, and runs
+// the work once as each parent who has connected.
+func (s *Service) Integrations() []home.Integration {
+	return []home.Integration{{
+		Key:     Google,
+		Name:    "Google Calendar",
+		Detail:  "Each parent's calendars, read onto the wall. Pick which to show under Admin, Calendar.",
+		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+		//nolint:gosec // G101: these are Google's public addresses, not a credential
+		OAuth: &outside.OAuth{
+			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
+			TokenURL: "https://oauth2.googleapis.com/token",
+			Scopes:   []string{readOnly},
+			// Google gives a lasting permission only when asked for offline
+			// access, and only reliably when it asks the person again.
+			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
+		},
+		Check: s.check,
+		Sync:  &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
+	}}
+}
+
+// check asks Google for one calendar of the person's: the cheapest call
+// that proves their permission still stands.
+func (s *Service) check(ctx context.Context, conn *outside.Conn) error {
+	if err := conn.JSON(ctx, outside.Call{URL: google + "/users/me/calendarList?maxResults=1"}, nil); err != nil {
+		return fmt.Errorf("calendar: check google: %w", err)
+	}
+	return nil
+}
+
+// googleCalendars is one page of the calendars a person can see.
+type googleCalendars struct {
+	NextPageToken string `json:"nextPageToken"`
+	Items         []struct {
+		ID              string `json:"id"`
+		Summary         string `json:"summary"`
+		SummaryOverride string `json:"summaryOverride"`
+		AccessRole      string `json:"accessRole"`
+		Primary         bool   `json:"primary"`
+		Deleted         bool   `json:"deleted"`
+	} `json:"items"`
+}
+
+// googleWhen is the start or the end of an event: a day for an all-day
+// event, an instant otherwise.
+type googleWhen struct {
+	Date     string `json:"date"`
+	DateTime string `json:"dateTime"`
+}
+
+// googleEvents is one page of a calendar's events.
+type googleEvents struct {
+	NextPageToken string `json:"nextPageToken"`
+	Items         []struct {
+		ID      string     `json:"id"`
+		Status  string     `json:"status"`
+		Etag    string     `json:"etag"`
+		Summary string     `json:"summary"`
+		Start   googleWhen `json:"start"`
+		End     googleWhen `json:"end"`
+	} `json:"items"`
+}
+
+// pull makes the module's tables match what one parent's Google account
+// has: first the calendars it can see, then the events of each one that is
+// on the wall.
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	var report home.SyncReport
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return report, fmt.Errorf("calendar: pull: %w", err)
+	}
+	mine, err := s.pullFeeds(ctx, conn, &report)
+	if err != nil {
+		return report, fmt.Errorf("calendar: pull calendars: %w", err)
+	}
+	for i := range mine {
+		if mine[i].Shows == showsHidden {
+			continue
+		}
+		if err := s.pullEvents(ctx, conn, &mine[i], local, &report); err != nil {
+			return report, fmt.Errorf("calendar: pull events: %w", err)
+		}
+	}
+	return report, nil
+}
+
+// pullFeeds reads the calendars the account can see and returns the feeds
+// that are read through it. A calendar nobody had is added, hidden. One
+// that another parent's connection already reads is left to it: a shared
+// calendar is one feed. One whose reader has disconnected is taken over,
+// keeping whose it is and what it shows.
+func (s *Service) pullFeeds(ctx context.Context, conn *outside.Conn, report *home.SyncReport) ([]feed, error) {
+	type seen struct {
+		name     string
+		canWrite bool
+		primary  bool
+	}
+	listed := map[string]seen{}
+	refs := []string{}
+	token := ""
+	for range maxPages {
+		q := url.Values{"maxResults": {"250"}}
+		if token != "" {
+			q.Set("pageToken", token)
+		}
+		var page googleCalendars
+		if err := conn.JSON(ctx, outside.Call{URL: google + "/users/me/calendarList?" + q.Encode()}, &page); err != nil {
+			return nil, err
+		}
+		for _, item := range page.Items {
+			if item.ID == "" || item.Deleted {
+				continue
+			}
+			name := item.SummaryOverride
+			if name == "" {
+				name = item.Summary
+			}
+			if name == "" {
+				name = "Calendar"
+			}
+			listed[item.ID] = seen{
+				name: clip(name, 200), canWrite: item.AccessRole == "owner" || item.AccessRole == "writer", primary: item.Primary,
+			}
+			refs = append(refs, item.ID)
+		}
+		if token = page.NextPageToken; token == "" {
+			break
+		}
+	}
+
+	var mine []feed
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		mine = nil
+		now := s.deps.Clock.Now()
+		kept, err := listFeeds(ctx, tx)
+		if err != nil {
+			return err
+		}
+		have := map[string]*feed{}
+		for i := range kept {
+			have[kept[i].Ref] = &kept[i]
+		}
+		for _, ref := range refs {
+			got := listed[ref]
+			was, ok := have[ref]
+			switch {
+			case !ok:
+				added := feed{Ref: ref, AccountID: &conn.AccountID, Name: got.name, CanWrite: got.canWrite}
+				if got.primary {
+					// A person's own calendar starts as theirs.
+					added.PersonID = &conn.PersonID
+				}
+				made, err := createFeed(ctx, tx, &added, now)
+				if err != nil {
+					return err
+				}
+				mine = append(mine, made)
+				report.Changed++
+			case was.AccountID != nil && *was.AccountID != conn.AccountID:
+				// Another parent's connection reads it.
+			case was.AccountID == nil || was.Name != got.name || was.CanWrite != got.canWrite:
+				updated, err := updateFeedSeen(ctx, tx, was.ID, conn.AccountID, got.name, got.canWrite, now)
+				if err != nil {
+					return err
+				}
+				mine = append(mine, updated)
+				report.Changed++
+			default:
+				mine = append(mine, *was)
+			}
+		}
+		gone, err := deleteFeedsGone(ctx, tx, conn.AccountID, refs)
+		report.Changed += gone
+		return err
+	})
+	report.Fetched += len(refs)
+	return mine, err
+}
+
+// pullEvents reads one feed's events. Every so often, and the first time,
+// it reads the whole window and drops what was not in it. In between it
+// reads only what changed since the last read, which is what makes reading
+// every minute cheap.
+func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, local home.Local, report *home.SyncReport) error {
+	asOf := s.deps.Clock.Now()
+	whole := f.FilledAt == nil || f.PulledAt == nil || asOf.Sub(*f.FilledAt) >= refillEvery
+	q := url.Values{
+		"singleEvents": {"true"},
+		"maxResults":   {"2500"},
+		"timeMin":      {local.Today.AddDays(-daysBack).Start(local.Loc).Format(time.RFC3339)},
+		"timeMax":      {local.Today.AddDays(daysAhead).Start(local.Loc).Format(time.RFC3339)},
+	}
+	if !whole {
+		// Google includes what was deleted since then, as cancelled.
+		q.Set("updatedMin", f.PulledAt.Add(-overlap).UTC().Format(time.RFC3339))
+		q.Set("showDeleted", "true")
+	}
+	address := google + "/calendars/" + url.PathEscape(f.Ref) + "/events?"
+
+	var (
+		keep  []event
+		drop  []string
+		token string
+	)
+	for range maxPages {
+		if token != "" {
+			q.Set("pageToken", token)
+		}
+		var page googleEvents
+		if err := conn.JSON(ctx, outside.Call{URL: address + q.Encode()}, &page); err != nil {
+			return err
+		}
+		report.Fetched += len(page.Items)
+		for i := range page.Items {
+			item := &page.Items[i]
+			if item.ID == "" {
+				continue
+			}
+			starts, ends, allDay, ok := span(item.Start, item.End, local.Loc)
+			if item.Status == "cancelled" || !ok {
+				drop = append(drop, item.ID)
+				continue
+			}
+			keep = append(keep, event{
+				FeedID: f.ID, Ref: item.ID, Etag: clip(item.Etag, 200), Title: clip(item.Summary, 300),
+				StartsAt: starts, EndsAt: ends, AllDay: allDay,
+			})
+		}
+		if token = page.NextPageToken; token == "" {
+			break
+		}
+	}
+
+	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		refs := make([]string, 0, len(keep))
+		for i := range keep {
+			refs = append(refs, keep[i].Ref)
+			changed, err := saveEvent(ctx, tx, &keep[i], asOf)
+			if err != nil {
+				return err
+			}
+			if changed {
+				report.Changed++
+			}
+		}
+		if whole {
+			gone, err := deleteEventsExcept(ctx, tx, f.ID, refs)
+			if err != nil {
+				return err
+			}
+			report.Changed += gone
+		}
+		for _, ref := range drop {
+			gone, err := deleteEvent(ctx, tx, f.ID, ref)
+			if err != nil {
+				return err
+			}
+			if gone {
+				report.Changed++
+			}
+		}
+		return markFeedPulled(ctx, tx, f.ID, asOf, whole)
+	})
+}
+
+// span reads when an event is. An all-day event is given as days, the last
+// one not included, and runs from midnight to midnight where the household
+// lives.
+func span(start, end googleWhen, loc *time.Location) (starts, ends time.Time, allDay, ok bool) {
+	if start.Date != "" {
+		from, err := time.ParseInLocation(time.DateOnly, start.Date, loc)
+		if err != nil {
+			return starts, ends, false, false
+		}
+		to, err := time.ParseInLocation(time.DateOnly, end.Date, loc)
+		if err != nil || !to.After(from) {
+			to = from.AddDate(0, 0, 1)
+		}
+		return from, to, true, true
+	}
+	from, err := time.Parse(time.RFC3339, start.DateTime)
+	if err != nil {
+		return starts, ends, false, false
+	}
+	to, err := time.Parse(time.RFC3339, end.DateTime)
+	if err != nil || to.Before(from) {
+		to = from
+	}
+	return from, to, false, true
+}
+
+// clip keeps words Google sent within what the tables take.
+func clip(words string, most int) string {
+	if runes := []rune(words); len(runes) > most {
+		return string(runes[:most])
+	}
+	return words
+}

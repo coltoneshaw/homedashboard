@@ -46,6 +46,10 @@ type Config struct {
 	// Secrets are the tokens for outside systems: every INTEGRATION_<KEY>_<NAME>
 	// variable. They are read here and nowhere else.
 	Secrets outside.Secrets
+	// SealKey is INTEGRATIONS_SEAL_KEY: the key the permissions people give
+	// to outside systems are sealed with before they are kept. Empty means
+	// no such system can be connected.
+	SealKey string
 	// CookieSecure marks the session cookies Secure. Set it when the app is
 	// served over HTTPS.
 	CookieSecure bool
@@ -90,6 +94,10 @@ func FromEnv() (Config, error) {
 		SSOParentGroup:  getenv("AUTH_SSO_PARENT_GROUP", "dashboard-parents"),
 	}
 	cfg.Secrets = outside.SecretsFromEnv(os.Environ())
+	cfg.SealKey = os.Getenv(outside.SealKeyEnv)
+	if _, err := outside.NewRuntime("", cfg.SealKey); err != nil {
+		return Config{}, fmt.Errorf("config: %w", err)
+	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, ErrNoDatabaseURL
 	}

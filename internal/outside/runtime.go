@@ -1,0 +1,195 @@
+package outside
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"sync"
+	"time"
+)
+
+// SealKeyEnv is the environment variable that holds the key lasting
+// permissions are sealed with before they are kept: 32 random bytes in
+// base64, as `openssl rand -base64 32` writes them.
+const SealKeyEnv = "INTEGRATIONS_SEAL_KEY"
+
+// ErrSealKey means the seal key is not 32 bytes of base64.
+var ErrSealKey = errors.New("outside: " + SealKeyEnv + " must be 32 bytes in base64")
+
+// Runtime is what the process holds for outside systems between one call and
+// the next: the client, the key lasting permissions are sealed with, each
+// person's access token while it lasts, which systems someone is looking at,
+// and which are being synced this moment. There is one, shared by every
+// module through home.Deps. A nil Runtime works and holds nothing.
+type Runtime struct {
+	client *Client
+	seal   cipher.AEAD
+
+	mu      sync.Mutex
+	access  map[int64]held
+	watched map[string]time.Time
+	busy    map[string]bool
+}
+
+type held struct {
+	token Secret
+	until time.Time
+}
+
+// NewRuntime builds the runtime. version names the build to the systems it
+// calls. sealKey is the value of SealKeyEnv, and may be "": then nothing can
+// be sealed, and an integration that needs it says so in Admin.
+func NewRuntime(version, sealKey string) (*Runtime, error) {
+	r := &Runtime{
+		client: NewClient(version),
+		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{},
+	}
+	if sealKey == "" {
+		return r, nil
+	}
+	raw, err := base64.StdEncoding.DecodeString(sealKey)
+	if err != nil || len(raw) != 32 {
+		return nil, ErrSealKey
+	}
+	block, err := aes.NewCipher(raw)
+	if err != nil {
+		return nil, ErrSealKey
+	}
+	if r.seal, err = cipher.NewGCM(block); err != nil {
+		return nil, ErrSealKey
+	}
+	return r, nil
+}
+
+// Reroute sends every call whose address starts with from to a server a
+// test runs. It is for tests: nothing in the server calls it.
+func (r *Runtime) Reroute(from, to string) {
+	if r.client.routes == nil {
+		r.client.routes = map[string]string{}
+	}
+	r.client.routes[from] = to
+}
+
+// Client is the one HTTP client.
+func (r *Runtime) Client() *Client {
+	if r == nil {
+		return NewClient("dev")
+	}
+	return r.client
+}
+
+// CanSeal reports whether the server was started with a seal key.
+func (r *Runtime) CanSeal() bool { return r != nil && r.seal != nil }
+
+// Seal encrypts a secret so it can be kept in the database. whose binds it
+// to its owner (an integration and a person), so a sealed value copied to
+// another row does not open.
+func (r *Runtime) Seal(whose string, secret Secret) (string, error) {
+	if !r.CanSeal() {
+		return "", fmt.Errorf("outside: seal: no %s: %w", SealKeyEnv, ErrNotConfigured)
+	}
+	nonce := make([]byte, r.seal.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", fmt.Errorf("outside: seal: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(r.seal.Seal(nonce, nonce, []byte(secret.Reveal()), []byte(whose))), nil
+}
+
+// Open decrypts what Seal made. ErrRevoked when it does not open: the key
+// changed, or the value is not whose it says. Either way the person has to
+// connect again.
+func (r *Runtime) Open(whose, sealed string) (Secret, error) {
+	if !r.CanSeal() {
+		return Secret{}, fmt.Errorf("outside: open: no %s: %w", SealKeyEnv, ErrNotConfigured)
+	}
+	raw, err := base64.StdEncoding.DecodeString(sealed)
+	if err != nil || len(raw) < r.seal.NonceSize() {
+		return Secret{}, fmt.Errorf("outside: open: not a sealed value: %w", ErrRevoked)
+	}
+	plain, err := r.seal.Open(nil, raw[:r.seal.NonceSize()], raw[r.seal.NonceSize():], []byte(whose))
+	if err != nil {
+		return Secret{}, fmt.Errorf("outside: open: it does not open with this key: %w", ErrRevoked)
+	}
+	return NewSecret(string(plain)), nil
+}
+
+// Access returns an account's access token while it lasts.
+func (r *Runtime) Access(account int64, now time.Time) (Secret, bool) {
+	if r == nil {
+		return Secret{}, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	got, ok := r.access[account]
+	return got.token, ok && now.Before(got.until)
+}
+
+// HoldAccess keeps an account's access token until it runs out. It is held
+// in memory only: a restart asks for a new one.
+func (r *Runtime) HoldAccess(account int64, token Secret, until time.Time) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.access[account] = held{token: token, until: until}
+}
+
+// DropAccess forgets an account's access token.
+func (r *Runtime) DropAccess(account int64) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.access, account)
+}
+
+// Watch notes that someone is looking at what an integration brings.
+func (r *Runtime) Watch(key string, at time.Time) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.watched[key] = at
+}
+
+// Watched reports whether someone has looked since a time.
+func (r *Runtime) Watched(key string, since time.Time) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at, ok := r.watched[key]
+	return ok && !at.Before(since)
+}
+
+// Begin takes an integration for one run, and reports false when a run
+// already has it. End gives it back.
+func (r *Runtime) Begin(key string) bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.busy[key] {
+		return false
+	}
+	r.busy[key] = true
+	return true
+}
+
+// End gives back what Begin took.
+func (r *Runtime) End(key string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.busy, key)
+}

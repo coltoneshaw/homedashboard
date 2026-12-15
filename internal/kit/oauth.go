@@ -1,0 +1,182 @@
+package kit
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+)
+
+const (
+	// authorizeFor is how long a parent has to come back from the system
+	// they were sent to.
+	authorizeFor = 10 * time.Minute
+	// accessMargin is how long before an access token runs out it stops
+	// being used.
+	accessMargin = time.Minute
+)
+
+// AuthorizeCallback is the address an outside system sends a person back to
+// once they have answered. It is what is registered with the system as the
+// redirect address.
+func AuthorizeCallback(d home.Deps, key string) string {
+	return d.PublicURL + "/api/v1/integrations/" + key + "/authorize/callback"
+}
+
+// whose names the owner a sealed permission is bound to.
+func whose(key string, personID int64) string {
+	return key + ":" + strconv.FormatInt(personID, 10)
+}
+
+func stateHash(state string) string {
+	sum := sha256.Sum256([]byte(state))
+	return hex.EncodeToString(sum[:])
+}
+
+// Authorize begins connecting a person to an outside system that takes
+// OAuth, and returns the address to send them to. The state that will come
+// back with them is kept as a hash, for ten minutes, and is good once.
+// outside.ErrNotConfigured when the integration is not set up or does not
+// take OAuth.
+func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (string, error) {
+	integration, ok := IntegrationOf(d, key)
+	if !ok || integration.OAuth == nil {
+		return "", fmt.Errorf("kit: authorize %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
+	}
+	kept, err := d.DB.Integration(ctx, key)
+	if err != nil {
+		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	}
+	if env, fields := IntegrationMissing(d, &integration, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
+		return "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	}
+	state := base64.RawURLEncoding.EncodeToString(raw)
+	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), d.Clock.Now().Add(authorizeFor)); err != nil {
+		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	}
+	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
+	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), nil
+}
+
+// Authorized finishes what Authorize began: the person came back with a
+// state and a code. The code is traded for tokens, the lasting one is
+// sealed and kept as that person's connection, and Admin is told. The error
+// is store.ErrNotFound for a state nobody was sent with (or one that has
+// lapsed or been used), outside.ErrRevoked when the system gave no lasting
+// permission, or the failure to reach it.
+func Authorized(ctx context.Context, d home.Deps, key, state, code string) error {
+	integration, ok := IntegrationOf(d, key)
+	if !ok || integration.OAuth == nil {
+		return fmt.Errorf("kit: authorized %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
+	}
+	personID, err := d.DB.IntegrationAuthorizationTake(ctx, key, stateHash(state))
+	if err != nil {
+		return fmt.Errorf("kit: authorized %s: %w", key, err)
+	}
+	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
+	clientSecret, _ := d.Secrets.Get(key, "CLIENT_SECRET")
+	token, err := d.Outside.Client().Exchange(ctx, integration.OAuth, clientID, clientSecret, AuthorizeCallback(d, key), code)
+	if err != nil {
+		return fmt.Errorf("kit: authorized %s: %w", key, err)
+	}
+	if !token.Refresh.IsSet() {
+		return fmt.Errorf("kit: authorized %s: no lasting permission came back: %w", key, outside.ErrRevoked)
+	}
+	sealed, err := d.Outside.Seal(whose(key, personID), token.Refresh)
+	if err != nil {
+		return fmt.Errorf("kit: authorized %s: %w", key, err)
+	}
+	scopes := token.Scope
+	if scopes == "" {
+		scopes = integration.OAuth.Scope()
+	}
+	account, err := d.DB.IntegrationAccountSave(ctx, key, personID, sealed, scopes)
+	if err != nil {
+		return fmt.Errorf("kit: authorized %s: %w", key, err)
+	}
+	if integration.OAuth.Shared {
+		if err := d.DB.IntegrationAccountsDeleteOthers(ctx, key, personID); err != nil {
+			return fmt.Errorf("kit: authorized %s: %w", key, err)
+		}
+	}
+	d.Outside.HoldAccess(account.ID, token.Access, d.Clock.Now().Add(token.Lasts-accessMargin))
+	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: []string{integrationsTopic}})
+	return nil
+}
+
+// Disconnect forgets a person's connection to an outside system, and with
+// it the permission they gave. store.ErrNotFound when they had none.
+func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) error {
+	account, err := d.DB.IntegrationAccountDelete(ctx, key, personID)
+	if err != nil {
+		return fmt.Errorf("kit: disconnect %s: %w", key, err)
+	}
+	d.Outside.DropAccess(account.ID)
+	topics := []string{integrationsTopic}
+	if integration, ok := IntegrationOf(d, key); ok && integration.Module != "" {
+		// What the module shows from that person's account is stale.
+		topics = append(topics, integration.Module)
+	}
+	d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: topics})
+	return nil
+}
+
+// accessFor is how a connection gets one account's access token: the one in
+// hand while it lasts, otherwise a new one bought with the refresh token.
+// When the system hands back a new refresh token it replaces the old one.
+func accessFor(
+	d home.Deps, integration *home.Integration, base *outside.Conn, accountID int64,
+) func(ctx context.Context, fresh bool) (outside.Secret, error) {
+	key, oauth := integration.Key, integration.OAuth
+	return func(ctx context.Context, fresh bool) (outside.Secret, error) {
+		now := d.Clock.Now()
+		if !fresh {
+			if token, ok := d.Outside.Access(accountID, now); ok {
+				return token, nil
+			}
+		}
+		// Read the row again: another run may have rotated the token.
+		accounts, err := d.DB.IntegrationAccounts(ctx, key)
+		if err != nil {
+			return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+		}
+		for i := range accounts {
+			if accounts[i].ID != accountID {
+				continue
+			}
+			owner := whose(key, accounts[i].PersonID)
+			refresh, err := d.Outside.Open(owner, accounts[i].Sealed)
+			if err != nil {
+				return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+			}
+			token, err := base.HTTP.Refresh(ctx, oauth, base.Secret("CLIENT_ID"), base.Secret("CLIENT_SECRET"), refresh)
+			if err != nil {
+				return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+			}
+			if token.Refresh.IsSet() && token.Refresh.Reveal() != refresh.Reveal() {
+				sealed, err := d.Outside.Seal(owner, token.Refresh)
+				if err != nil {
+					return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+				}
+				if err := d.DB.IntegrationAccountRotate(ctx, accountID, sealed); err != nil {
+					return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+				}
+			}
+			d.Outside.HoldAccess(accountID, token.Access, now.Add(token.Lasts-accessMargin))
+			return token.Access, nil
+		}
+		return outside.Secret{}, fmt.Errorf("kit: token for %s: the connection is gone: %w", key, outside.ErrRevoked)
+	}
+}

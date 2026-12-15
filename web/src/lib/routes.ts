@@ -11,6 +11,10 @@ import type {
   ApiTokenList,
   Board,
   BoardInput,
+  CalendarEventList,
+  CalendarFeed,
+  CalendarFeedInput,
+  CalendarFeedList,
   Device,
   DeviceCreated,
   DeviceInput,
@@ -19,8 +23,10 @@ import type {
   GoalSlice,
   Health,
   Integration,
+  IntegrationAuthorize,
   IntegrationInput,
   IntegrationList,
+  IntegrationRunList,
   ModuleInput,
   ModuleList,
   ModuleSettings,
@@ -50,6 +56,9 @@ export interface Routes {
   'DELETE /boards/{key}': { path: { key: string }; response: void };
   'GET /boards/{key}': { path: { key: string }; response: Board };
   'PUT /boards/{key}': { path: { key: string }; body: BoardInput; response: Board };
+  'GET /calendar/events': { query?: { from?: string; to?: string }; response: CalendarEventList };
+  'GET /calendar/feeds': { response: CalendarFeedList };
+  'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
@@ -59,7 +68,12 @@ export interface Routes {
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
+  'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
+  'POST /integrations/{key}/authorize': { path: { key: string }; response: IntegrationAuthorize };
+  'GET /integrations/{key}/authorize/callback': { path: { key: string }; query?: { code?: string; error?: string; state?: string }; response: void };
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
+  'GET /integrations/{key}/runs': { path: { key: string }; response: IntegrationRunList };
+  'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
@@ -103,13 +117,16 @@ export interface Routes {
 export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {
   'DELETE /boards/{key}': ['dashboard'],
   'PUT /boards/{key}': ['dashboard'],
+  'PUT /calendar/feeds/{id}': ['calendar'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
   'POST /goals/{id}/quick-log': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
+  'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
+  'POST /integrations/{key}/sync': ['integrations'],
   'PUT /modules/{id}': ['modules'],
   'PUT /modules/{id}/settings': ['modules'],
   'DELETE /notices': ['notices'],

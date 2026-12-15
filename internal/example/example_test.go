@@ -213,7 +213,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	sync := func(t *testing.T, env *apitest.Env) error {
 		t.Helper()
 		for _, job := range env.Modules.Jobs() {
-			if job.Name == "example.almanac" {
+			if job.Name == example.Almanac+".sync" {
 				return job.Run(t.Context())
 			}
 		}
@@ -263,8 +263,13 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if plants.Tip != "Water in the morning." {
 		t.Fatalf("tip %q", plants.Tip)
 	}
-	if got := find(t, env); got.State != "connected" || got.OKAt == nil || got.Failure != "" {
+	if got := find(t, env); got.State != "connected" || got.OKAt == nil || got.Failure != "" || !got.CanSync || got.NextSyncAt == nil {
 		t.Fatalf("after a good sync: %+v", got)
+	}
+	// It is not due again until its pace has passed: the job asks nothing.
+	before := asked.Load()
+	if err := sync(t, env); err != nil || asked.Load() != before {
+		t.Fatalf("a sync that is not due: error %v, %d calls", err, asked.Load()-before)
 	}
 
 	// When it stops answering, the job fails, Admin says why in a sentence
@@ -277,6 +282,8 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	}
 	isDown.Store(true)
 	for range 2 {
+		// The job runs the sync when it is due, which the clock decides.
+		env.Clock.Advance(7 * time.Hour)
 		if err := sync(t, env); !errors.Is(err, outside.ErrUnreachable) {
 			t.Fatalf("a sync against a dead almanac: %v, want ErrUnreachable", err)
 		}
@@ -306,4 +313,25 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if up := notices(); len(up) != 0 {
 		t.Fatalf("notices after it came back: %+v", up)
 	}
+
+	// "Sync now" does not wait for the timer, and the fetch log has every
+	// attempt, newest first, saying why and how it went.
+	synced := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+	apitest.WantStatus(t, synced, http.StatusOK)
+	logged := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/"+example.Almanac+"/runs", nil)
+	apitest.WantStatus(t, logged, http.StatusOK)
+	runs := apitest.Decode[wire.IntegrationRunList](t, logged).Runs
+	causes := make([]string, 0, len(runs))
+	for _, run := range runs {
+		causes = append(causes, run.Cause)
+		if !run.IsOK && (run.Failure != "It did not answer." || strings.Contains(run.Failure, almanac.URL)) {
+			t.Fatalf("a failed run says %q", run.Failure)
+		}
+	}
+	if !slices.Equal(causes, []string{"manual", "check", "timer", "timer", "timer"}) || !runs[0].IsOK || runs[2].IsOK ||
+		runs[4].Fetched != 1 || runs[4].Changed != 1 {
+		t.Fatalf("the fetch log: %+v", runs)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/integrations/"+example.Almanac+"/runs", nil),
+		http.StatusForbidden)
 }

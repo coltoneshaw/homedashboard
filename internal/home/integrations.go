@@ -2,6 +2,7 @@ package home
 
 import (
 	"context"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 )
@@ -30,9 +31,40 @@ type Integration struct {
 	// kit.Sync records how each run went. Nil for a system that cannot be
 	// asked.
 	Check func(ctx context.Context, conn *outside.Conn) error
+	// OAuth is set for a system each parent gives their own permission to,
+	// from Admin: where they are sent and what is asked for. It needs the
+	// secrets CLIENT_ID and CLIENT_SECRET. The work and the check then run
+	// once for each person who has connected, as them.
+	OAuth *outside.OAuth
+	// Sync is how it is read on a timer. The platform makes the job, the
+	// "Sync now" button, the fetch log and the notice from it; nil for a
+	// system that is only reached when someone asks.
+	Sync *Sync
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string
+}
+
+// Sync is the work that keeps a module's rows in step with an outside
+// system, and how often it runs.
+type Sync struct {
+	// Every is how long between runs when nobody is looking.
+	Every time.Duration
+	// WatchedEvery is how long between runs while someone is looking at
+	// what it brings (kit.Watching). Zero means the same as Every.
+	WatchedEvery time.Duration
+	// Run pulls from the system into the module's own tables and says how
+	// much it read and how much of that was new. It is safe to call again.
+	Run func(ctx context.Context, conn *outside.Conn) (SyncReport, error)
+}
+
+// SyncReport is what one run brought, for the fetch log.
+type SyncReport struct {
+	// Fetched is how many things the system sent.
+	Fetched int
+	// Changed is how many of the module's rows that added, changed or took
+	// away. When it is not zero the module's open screens read again.
+	Changed int
 }
 
 // Field is one thing a parent sets for an integration.

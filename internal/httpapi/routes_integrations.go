@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -32,6 +34,29 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Describe("Answers with the integration as it is afterwards: connected, or failing with why. "+
 			"409 when it is not set up or cannot be asked."),
 		kit.Touches("integrations")), s.checkIntegration)
+	huma.Register(api, kit.Op("sync-integration", http.MethodPost, "/integrations/{key}/sync",
+		"Read from an outside system now", "Integrations", auth.CapParent,
+		kit.Describe("Runs its sync without waiting for the timer and answers with the integration as it is "+
+			"afterwards. 409 when it is not set up or is not read on a timer."),
+		kit.Touches("integrations")), s.syncIntegration)
+	huma.Register(api, kit.Op("list-integration-runs", http.MethodGet, "/integrations/{key}/runs",
+		"The fetch log of an outside system", "Integrations", auth.CapParent,
+		kit.Describe("Its latest attempts, newest first: when, why, how it went and how much it brought.")),
+		s.listIntegrationRuns)
+	huma.Register(api, kit.Op("authorize-integration", http.MethodPost, "/integrations/{key}/authorize",
+		"Begin connecting your own account to an outside system", "Integrations", auth.CapParent,
+		kit.Describe("Answers with the address to send the signed-in parent to. The system sends them back to "+
+			"/integrations/{key}/authorize/callback, which keeps their permission. 409 for a system that is not "+
+			"set up or is not connected this way, or when nobody is signed in."),
+		kit.Quiet("it only begins: nothing has changed until the parent comes back")), s.authorizeIntegration)
+	huma.Register(api, kit.Op("finish-authorizing-integration", http.MethodGet, "/integrations/{key}/authorize/callback",
+		"Where an outside system sends a parent back to", "Integrations", auth.CapPublic,
+		kit.Describe("Not called by the app. The state it carries is what proves who was sent; it is good once, "+
+			"for ten minutes. Answers by sending the browser to Admin."),
+		kit.Status(http.StatusSeeOther)), s.finishAuthorizing)
+	huma.Register(api, kit.Op("disconnect-integration", http.MethodDelete, "/integrations/{key}/accounts/{personId}",
+		"Forget a parent's connection to an outside system", "Integrations", auth.CapParent,
+		kit.Touches("integrations")), s.disconnectIntegration)
 }
 
 type integrationsOutput struct {
@@ -52,13 +77,15 @@ type setIntegrationInput struct {
 }
 
 // toWireIntegration is one declared integration with what is kept for it.
-func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration) wire.Integration {
+func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration, accounts []store.IntegrationAccount) wire.Integration {
 	settings := kit.IntegrationSettings(i, kept.Settings)
-	env, fields := kit.IntegrationMissing(s.home, i, settings)
+	env, _ := kit.IntegrationMissing(s.home, i, settings)
 	out := wire.Integration{
 		Key: i.Key, Name: i.Name, Detail: i.Detail, Module: i.Module,
 		MissingEnv: env, Fields: make([]wire.IntegrationField, 0, len(i.Fields)),
 		CanCheck: i.Check != nil, CheckedAt: kept.CheckedAt, OKAt: kept.OKAt, Failure: kept.Failure,
+		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
+		Accounts: []wire.IntegrationAccount{},
 	}
 	if out.MissingEnv == nil {
 		out.MissingEnv = []string{}
@@ -68,13 +95,39 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration)
 			Key: field.Key, Label: field.Label, Help: field.Help, Value: settings[field.Key], IsRequired: field.Required,
 		})
 	}
+	for n := range accounts {
+		if accounts[n].Key == i.Key {
+			out.Accounts = append(out.Accounts, toWireAccount(i, &accounts[n]))
+		}
+	}
+	out.State = kit.IntegrationState(s.home, i, kept, len(out.Accounts))
+	if i.Sync != nil && out.State != kit.IntegrationNeedsSetup && out.State != kit.IntegrationNeedsConnecting {
+		next := s.home.Clock.Now()
+		if kept.CheckedAt != nil {
+			next = kept.CheckedAt.Add(kit.SyncEvery(s.home, i))
+		}
+		out.NextSyncAt = &next
+	}
+	return out
+}
+
+// toWireAccount is one person's connection. One that was granted less than
+// the integration now asks for has to be connected again.
+func toWireAccount(i *home.Integration, a *store.IntegrationAccount) wire.IntegrationAccount {
+	out := wire.IntegrationAccount{
+		PersonID: a.PersonID, AuthorizedAt: a.AuthorizedAt, CheckedAt: a.CheckedAt, OKAt: a.OKAt, Failure: a.Failure,
+	}
+	granted := strings.Fields(a.Scopes)
+	for _, scope := range i.OAuth.Scopes {
+		if !slices.Contains(granted, scope) {
+			out.Failure = "It needs connecting again."
+		}
+	}
 	switch {
-	case len(env)+len(fields) > 0:
-		out.State = kit.IntegrationNeedsSetup
-	case kept.CheckedAt == nil:
-		out.State = kit.IntegrationReady
-	case kept.Failure != "":
+	case out.Failure != "":
 		out.State = kit.IntegrationFailing
+	case a.CheckedAt == nil:
+		out.State = kit.IntegrationReady
 	default:
 		out.State = kit.IntegrationConnected
 	}
@@ -83,6 +136,10 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration)
 
 func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integrationsOutput, error) {
 	kept, err := s.db.Integrations(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	accounts, err := s.db.IntegrationAccounts(ctx, "")
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -103,7 +160,7 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 		if !ok {
 			row = store.Integration{Key: declared[i].Key}
 		}
-		out.Body.Integrations = append(out.Body.Integrations, s.toWireIntegration(&declared[i], &row))
+		out.Body.Integrations = append(out.Body.Integrations, s.toWireIntegration(&declared[i], &row, accounts))
 	}
 	for _, p := range home.PlannedIntegrations() {
 		if built[p.Key] {
@@ -128,7 +185,11 @@ func (s *Server) integration(ctx context.Context, key string) (*integrationOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &integrationOutput{Body: s.toWireIntegration(&declared, &kept)}, nil
+	accounts, err := s.db.IntegrationAccounts(ctx, key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &integrationOutput{Body: s.toWireIntegration(&declared, &kept, accounts)}, nil
 }
 
 func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*integrationOutput, error) {
@@ -180,13 +241,137 @@ func (s *Server) checkIntegration(ctx context.Context, in *integrationKey) (*int
 	if declared.Check == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" cannot be asked; it shows as connected once it has synced."))
 	}
-	if _, err := kit.Connect(ctx, s.home, in.Key); err != nil {
-		return nil, kit.Fail(ctx, s.log, kit.When(err, outside.ErrNotConfigured, declared.Name+" is not set up yet."))
+	return s.tried(ctx, &declared, kit.Check(ctx, s.home, in.Key))
+}
+
+func (s *Server) syncIntegration(ctx context.Context, in *integrationKey) (*integrationOutput, error) {
+	declared, ok := kit.IntegrationOf(s.home, in.Key)
+	if !ok {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
 	}
-	// A failure is the answer, not an error: it is recorded, and the
-	// integration comes back saying why.
-	if err := kit.Sync(ctx, s.home, in.Key, declared.Check); err != nil {
-		kit.Log(ctx, s.log).Warn("integration check failed", "integration", in.Key, "error", err)
+	if declared.Sync == nil {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" is not read on a timer, so there is nothing to sync."))
+	}
+	return s.tried(ctx, &declared, kit.Sync(ctx, s.home, in.Key, kit.CauseManual))
+}
+
+// tried answers a check or a sync a parent asked for. Not being set up is a
+// refusal. A failure to reach the system is the answer, not an error: it
+// has been recorded, and the integration comes back saying why.
+func (s *Server) tried(ctx context.Context, declared *home.Integration, err error) (*integrationOutput, error) {
+	if errors.Is(err, outside.ErrNotConfigured) {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" is not set up yet."))
+	}
+	if err != nil {
+		kit.Log(ctx, s.log).Warn("integration did not answer", "integration", declared.Key, "error", err)
+	}
+	return s.integration(ctx, declared.Key)
+}
+
+type integrationRunsOutput struct {
+	Body wire.IntegrationRunList
+}
+
+func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationKey) (*integrationRunsOutput, error) {
+	if _, ok := kit.IntegrationOf(s.home, in.Key); !ok {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	}
+	runs, err := s.db.IntegrationRuns(ctx, in.Key, 50)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	accounts, err := s.db.IntegrationAccounts(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	personOf := map[int64]int64{}
+	for i := range accounts {
+		personOf[accounts[i].ID] = accounts[i].PersonID
+	}
+	out := &integrationRunsOutput{Body: wire.IntegrationRunList{Runs: make([]wire.IntegrationRun, 0, len(runs))}}
+	for i := range runs {
+		run := wire.IntegrationRun{
+			ID: runs[i].ID, Cause: runs[i].Cause, StartedAt: runs[i].StartedAt, FinishedAt: runs[i].FinishedAt,
+			IsOK: runs[i].Failure == "", Failure: runs[i].Failure, Fetched: runs[i].Fetched, Changed: runs[i].Changed,
+		}
+		if runs[i].AccountID != nil {
+			if person, ok := personOf[*runs[i].AccountID]; ok {
+				run.PersonID = &person
+			}
+		}
+		out.Body.Runs = append(out.Body.Runs, run)
+	}
+	return out, nil
+}
+
+type authorizeOutput struct {
+	Body wire.IntegrationAuthorize
+}
+
+func (s *Server) authorizeIntegration(ctx context.Context, in *integrationKey) (*authorizeOutput, error) {
+	declared, ok := kit.IntegrationOf(s.home, in.Key)
+	if !ok {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	}
+	personID, ok := kit.Actor(ctx)
+	if !ok {
+		// A permission is a person's own: a script or a bare wall has none
+		// to give.
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Sign in as yourself to connect your own account."))
+	}
+	address, err := kit.Authorize(ctx, s.home, in.Key, personID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, kit.When(err, outside.ErrNotConfigured, declared.Name+" is not set up to be connected yet."))
+	}
+	return &authorizeOutput{Body: wire.IntegrationAuthorize{URL: address}}, nil
+}
+
+type finishAuthorizingInput struct {
+	Key   string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	State string `query:"state" maxLength:"200" doc:"What the parent was sent with."`
+	Code  string `query:"code" maxLength:"2000" doc:"What the system gave them to bring back."`
+	Error string `query:"error" maxLength:"200" doc:"Why the system gave nothing, when the parent said no."`
+}
+
+type finishAuthorizingOutput struct {
+	Status   int
+	Location string `header:"Location"`
+}
+
+// finishAuthorizing is where the outside system sends the parent's browser.
+// It has no session to go by (the browser came from another site), so the
+// state is everything. Whatever happens the browser goes back to Admin,
+// which shows how the integration now stands; why it failed is in the log
+// and never in the address.
+func (s *Server) finishAuthorizing(ctx context.Context, in *finishAuthorizingInput) (*finishAuthorizingOutput, error) {
+	back := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?connected=" + in.Key}
+	failed := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?failed=" + in.Key}
+	if in.State == "" || in.Code == "" {
+		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "reason", in.Error)
+		return failed, nil
+	}
+	if err := kit.Authorized(ctx, s.home, in.Key, in.State, in.Code); err != nil {
+		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
+		return failed, nil
+	}
+	// Read it at once, so the parent comes back to something.
+	if err := kit.Sync(ctx, s.home, in.Key, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
+		kit.Log(ctx, s.log).Warn("first sync after authorizing failed", "integration", in.Key, "error", err)
+	}
+	return back, nil
+}
+
+type disconnectInput struct {
+	Key      string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	PersonID int64  `path:"personId" minimum:"1" doc:"Whose connection to forget."`
+}
+
+func (s *Server) disconnectIntegration(ctx context.Context, in *disconnectInput) (*integrationOutput, error) {
+	if _, ok := kit.IntegrationOf(s.home, in.Key); !ok {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	}
+	if err := kit.Disconnect(ctx, s.home, in.Key, in.PersonID); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return s.integration(ctx, in.Key)
 }

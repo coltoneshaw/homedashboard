@@ -124,15 +124,15 @@ Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, bec
 
 ### An outside system
 
-A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the job is `kit.Sync` around the work.
+A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the work that reads it on a timer is the integration's `Sync`.
 
 ```go
 func (s *Service) Integrations() []home.Integration { ... }     // what it is and what it needs
 
-kit.Sync(ctx, s.deps, "example_almanac", s.readAlmanac)        // a job: records how it went, raises one notice while failing
+Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform makes the job, the fetch log and the notice
 ```
 
-`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A module never reads `os.Getenv`, builds an HTTP client or keeps a token in the database.
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself.
 
 ## 7. The screens
 
