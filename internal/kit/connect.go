@@ -193,9 +193,13 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 // It is one of a few fixed sentences: the error itself may name an address
 // or quote an answer, and stays in the log.
 func failureSentence(err error) string {
+	var refused home.Refused
 	switch {
 	case err == nil:
 		return ""
+	case errors.As(err, &refused):
+		// The module said what is wrong in a sentence of its own.
+		return refused.Msg
 	case errors.Is(err, outside.ErrRevoked):
 		return "It needs connecting again."
 	case errors.Is(err, outside.ErrRefused):

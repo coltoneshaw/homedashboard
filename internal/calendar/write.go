@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -92,10 +94,8 @@ func (s *Service) keep(ctx context.Context, f *feed, got *googleEvent, local hom
 	if got.ID == "" || !ok {
 		return nil, fmt.Errorf("calendar: google answered with an event that cannot be read: %w", outside.ErrUnreachable)
 	}
-	if _, err := saveEvent(ctx, s.deps.DB, &event{
-		FeedID: f.ID, Ref: got.ID, Etag: outside.Clip(got.Etag, 200), Title: outside.Clip(got.Summary, 300),
-		StartsAt: starts, EndsAt: ends, AllDay: allDay, SeriesRef: got.RecurringEventID,
-	}, s.deps.Clock.Now()); err != nil {
+	kept := got.kept(f, starts, ends, allDay)
+	if _, err := saveEvent(ctx, s.deps.DB, &kept, s.deps.Clock.Now()); err != nil {
 		return nil, err
 	}
 	saved, err := getShownEventByRef(ctx, s.deps.DB, f.ID, got.ID)
@@ -134,6 +134,7 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err != nil {
 		return nil, err
 	}
+	body.Location, body.Description = details(&in.Body, &event{})
 	var got googleEvent
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
@@ -183,7 +184,11 @@ func (s *Service) editable(ctx context.Context, id int64) (event, feed, *outside
 	return e, f, conn, err
 }
 
-func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventOutput, error) {
+type eventDetailOutput struct {
+	Body wire.CalendarEventDetail
+}
+
+func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOutput, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -193,12 +198,33 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventOutput, e
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	shownAs := shown(&e, local)
-	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
+	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
+	if !shownAs.Masked {
+		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
+		for _, g := range e.Guests {
+			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
+		}
+	}
+	return &eventDetailOutput{Body: out}, nil
 }
 
 type setEventInput struct {
-	kit.IDPath
-	Body wire.CalendarEventInput
+	ID     int64 `path:"id" minimum:"1" doc:"The id of the event."`
+	Series bool  `query:"series" doc:"Change every occurrence of a repeating event, not just this one."`
+	Body   wire.CalendarEventInput
+}
+
+// details are where an event is and its notes as Google is to be sent
+// them: each only when it was given and is not what is kept already. One
+// that was left out stays as Google has it.
+func details(in *wire.CalendarEventInput, kept *event) (location, description *string) {
+	if in.Location != nil && *in.Location != kept.Location {
+		location = in.Location
+	}
+	if in.Notes != nil && *in.Notes != kept.Notes {
+		description = in.Notes
+	}
+	return location, description
 }
 
 func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput, error) {
@@ -210,15 +236,28 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID {
-		return nil, kit.Invalid("An event stays on its calendar.")
-	}
 	if in.Body.Repeats != "" {
 		return nil, kit.Invalid("How an event repeats is set when it is added.")
+	}
+	moving := in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID
+	if moving && e.SeriesRef != "" {
+		return nil, kit.Invalid("A repeating event stays on its calendar.")
+	}
+	if in.Series {
+		if e.SeriesRef == "" {
+			return nil, kit.Invalid("That event does not repeat.")
+		}
+		return s.setSeries(ctx, &e, &f, conn, &in.Body, local)
 	}
 	body, err := asGoogle(&in.Body, local.Loc)
 	if err != nil {
 		return nil, err
+	}
+	body.Location, body.Description = details(&in.Body, &e)
+	if moving {
+		if f, conn, e.Ref, err = s.move(ctx, &e, &f, conn, &in.Body, &body); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
 	}
 	var got googleEvent
 	call := outside.Call{Method: http.MethodPatch, URL: eventsAddress(&f) + "/" + url.PathEscape(e.Ref), Body: body}
@@ -230,6 +269,123 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
+}
+
+// move takes an event to another calendar and answers with that calendar,
+// the connection to it and what the event is called there. Google moves
+// it, guests and all, for an account that may write to both calendars,
+// which is always so for two of one parent's and is so for another
+// parent's that is shared with them. Only when Google will not is it added
+// to the one and then removed from the other, without its guests. Should
+// that removal fail it is on both, and the next read shows both.
+func (s *Service) move(
+	ctx context.Context, e *event, from *feed, conn *outside.Conn, in *wire.CalendarEventInput, body *googleWrite,
+) (feed, *outside.Conn, string, error) {
+	to, toConn, err := s.writer(ctx, in.FeedID)
+	if err != nil {
+		return to, nil, "", err
+	}
+	here := eventsAddress(from) + "/" + url.PathEscape(e.Ref)
+	var got googleEvent
+	call := outside.Call{Method: http.MethodPost, URL: here + "/move?destination=" + url.QueryEscape(to.Ref)}
+	if err := conn.JSON(ctx, call, &got); err != nil {
+		if *from.AccountID == *to.AccountID {
+			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: %w", err))
+		}
+		// Only an event that is still where it was is added elsewhere: a
+		// move that failed because it is gone, or that happened and was not
+		// heard, must not make a second one.
+		var still googleEvent
+		if errStill := conn.JSON(ctx, outside.Call{URL: here}, &still); errStill != nil || still.Status == "cancelled" {
+			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: %w", err))
+		}
+		whole := *body
+		whole.Location, whole.Description = cmp.Or(in.Location, &e.Location), cmp.Or(in.Notes, &e.Notes)
+		if err := toConn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&to), Body: whole}, &got); err != nil {
+			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: add it: %w", err))
+		}
+		if err := conn.JSON(ctx, outside.Call{Method: http.MethodDelete, URL: here}, nil); err != nil {
+			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: remove it: %w", err))
+		}
+	}
+	if got.ID == "" {
+		return to, nil, "", fmt.Errorf("calendar: google answered a move with nothing: %w", outside.ErrUnreachable)
+	}
+	if _, err := deleteEvent(ctx, s.deps.DB, from.ID, e.Ref); err != nil {
+		return to, nil, "", err
+	}
+	return to, toConn, got.ID, nil
+}
+
+// setSeries changes every occurrence of a repeating event, by changing the
+// event they are occurrences of. What is asked for is said of one
+// occurrence, so the series moves by as much as that one would: an hour
+// later for it is an hour later for all. An occurrence that was changed on
+// its own keeps what was changed.
+//
+// How far to move is worked out from the occurrence as Google has it now,
+// not as it is kept, so asking twice moves it once. It is counted in whole
+// days and minutes on the household's clock, so a move across a change of
+// clocks keeps its time of day. The start and end are sent only when they
+// move, and the series keeps the zone it repeats in.
+func (s *Service) setSeries(
+	ctx context.Context, e *event, f *feed, conn *outside.Conn, in *wire.CalendarEventInput, local home.Local,
+) (*eventOutput, error) {
+	if in.End.Before(in.Start) {
+		return nil, kit.Invalid("It cannot end before it starts.")
+	}
+	address := eventsAddress(f) + "/"
+	var series, one googleEvent
+	if err := conn.JSON(ctx, outside.Call{URL: address + url.PathEscape(e.SeriesRef)}, &series); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: read series: %w", err)))
+	}
+	if err := conn.JSON(ctx, outside.Call{URL: address + url.PathEscape(e.Ref)}, &one); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: read occurrence: %w", err)))
+	}
+	first, _, _, okSeries := span(series.Start, series.End, local.Loc)
+	was, wasEnd, wasAllDay, okOne := span(one.Start, one.End, local.Loc)
+	if !okSeries || !okOne {
+		return nil, kit.Fail(ctx, s.deps.Log,
+			fmt.Errorf("calendar: google answered with a series that cannot be read: %w", outside.ErrUnreachable))
+	}
+	body := googleSeriesWrite{Summary: in.Title}
+	body.Location, body.Description = details(in, e)
+
+	day := func(t time.Time) dates.Date { return dates.In(t, local.Loc) }
+	moved := in.IsAllDay != wasAllDay || !in.Start.Equal(was) || !in.End.Equal(wasEnd)
+	if in.IsAllDay && wasAllDay {
+		// An all-day event is kept to the midnight after its last day.
+		moved = day(in.Start) != day(was) || day(in.End) != day(wasEnd).AddDays(-1)
+	}
+	if moved {
+		from, asked, start := was.In(local.Loc), in.Start.In(local.Loc), first.In(local.Loc)
+		days := day(asked).Sub(day(from))
+		minutes := (asked.Hour()*60 + asked.Minute()) - (from.Hour()*60 + from.Minute())
+		whole := *in
+		whole.Start = time.Date(start.Year(), start.Month(), start.Day()+days, start.Hour(), start.Minute()+minutes, 0, 0, local.Loc)
+		whole.End = whole.Start.Add(in.End.Sub(in.Start))
+		if in.IsAllDay {
+			whole.End = whole.Start.AddDate(0, 0, day(in.End).Sub(day(in.Start)))
+		}
+		when, err := asGoogle(&whole, local.Loc)
+		if err != nil {
+			return nil, err
+		}
+		zone := cmp.Or(series.Start.TimeZone, local.Loc.String())
+		when.Start.TimeZone, when.End.TimeZone = zone, zone
+		body.Start, body.End = &when.Start, &when.End
+	}
+	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address + url.PathEscape(e.SeriesRef), Body: body}, nil); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change series: %w", err)))
+	}
+	if moved {
+		// Google names an occurrence by when it starts, so each comes back
+		// under a new name: the ones kept under the old are let go first.
+		if _, err := deleteSeries(ctx, s.deps.DB, f.ID, e.SeriesRef); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
+	}
+	return s.keepSeries(ctx, f, &googleEvent{ID: e.SeriesRef})
 }
 
 type removeEventInput struct {

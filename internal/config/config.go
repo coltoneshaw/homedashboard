@@ -37,6 +37,11 @@ type Config struct {
 	// on boot turns an unfinished migration into an applied one) and on in
 	// deployments.
 	MigrateOnStart bool
+	// WaitForMigrations makes a server that finds unapplied migrations wait
+	// for someone to apply them instead of stopping. For the development
+	// loop only: writing a migration restarts the server before it is
+	// applied, and a server that stopped then stays down.
+	WaitForMigrations bool
 	// ShutdownTimeout bounds how long in-flight requests get to finish.
 	ShutdownTimeout time.Duration
 
@@ -106,13 +111,16 @@ func FromEnv() (Config, error) {
 	}
 
 	var err error
-	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START", false); err != nil {
+	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START"); err != nil {
 		return Config{}, err
 	}
-	if cfg.CookieSecure, err = parseBool("COOKIE_SECURE", false); err != nil {
+	if cfg.WaitForMigrations, err = parseBool("WAIT_FOR_MIGRATIONS"); err != nil {
 		return Config{}, err
 	}
-	if cfg.SSOEnabled, err = parseBool("AUTH_SSO_ENABLED", false); err != nil {
+	if cfg.CookieSecure, err = parseBool("COOKIE_SECURE"); err != nil {
+		return Config{}, err
+	}
+	if cfg.SSOEnabled, err = parseBool("AUTH_SSO_ENABLED"); err != nil {
 		return Config{}, err
 	}
 	if cfg.PinIdleTimeout, err = parseDuration("PIN_IDLE_TIMEOUT", 5*time.Minute); err != nil {
@@ -153,13 +161,13 @@ func getenv(key, fallback string) string {
 	return fallback
 }
 
-// parseBool refuses a value it cannot read rather than treating it as false:
-// MIGRATE_ON_START=ture silently meaning "no" is how a deploy ships without its
-// schema.
-func parseBool(key string, fallback bool) (bool, error) {
+// parseBool reads a switch that is off unless set. It refuses a value it
+// cannot read rather than treating it as false: MIGRATE_ON_START=ture
+// silently meaning "no" is how a deploy ships without its schema.
+func parseBool(key string) (bool, error) {
 	raw, ok := os.LookupEnv(key)
 	if !ok || raw == "" {
-		return fallback, nil
+		return false, nil
 	}
 	v, err := strconv.ParseBool(raw)
 	if err != nil {

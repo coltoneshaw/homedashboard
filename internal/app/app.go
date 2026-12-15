@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
@@ -110,16 +111,32 @@ func (a *App) EnsureSchema(ctx context.Context) error {
 		_, err := a.DB.Migrate(ctx, a.Log)
 		return err
 	}
-	pending, err := a.DB.HasPending(ctx)
-	if err != nil {
-		return err
+	for told := false; ; {
+		pending, err := a.DB.HasPending(ctx)
+		if err != nil {
+			return err
+		}
+		if !pending {
+			return nil
+		}
+		if !a.Config.WaitForMigrations {
+			return errors.New("the database has unapplied migrations: run `make migrate` " +
+				"(or homedashboard-migrate up), or set MIGRATE_ON_START=true")
+		}
+		if !told {
+			a.Log.Warn("the database has unapplied migrations: waiting for `make migrate`")
+			told = true
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("app: waiting for migrations: %w", ctx.Err())
+		case <-time.After(migrationPoll):
+		}
 	}
-	if pending {
-		return errors.New("the database has unapplied migrations: run `make migrate` " +
-			"(or homedashboard-migrate up), or set MIGRATE_ON_START=true")
-	}
-	return nil
 }
+
+// migrationPoll is how often a waiting server looks again.
+const migrationPoll = 2 * time.Second
 
 // Run starts the modules that are switched on, serves on ln and runs the
 // background jobs until ctx ends, then shuts all three down, giving in-flight requests the configured time to finish.

@@ -113,6 +113,35 @@ export interface CalendarEvent {
   isRepeating: boolean;
 }
 /**
+ * CalendarEventDetail is one event with all its calendar says about it, the
+ * answer from GET /api/v1/calendar/events/{id}.
+ */
+export interface CalendarEventDetail {
+  event: CalendarEvent;
+  /**
+   * Location is where it is, Notes what its calendar says about it, as
+   * words alone, and Link its page in that calendar. All empty when the
+   * words were left out.
+   */
+  location: string;
+  notes: string;
+  link: string;
+  /**
+   * Guests are who is invited.
+   */
+  guests: CalendarGuest[];
+}
+/**
+ * CalendarGuest is someone invited to an event.
+ */
+export interface CalendarGuest {
+  name: string;
+  /**
+   * Response is what they answered.
+   */
+  response: 'yes' | 'no' | 'maybe' | 'waiting';
+}
+/**
  * CalendarEventInput is an event as someone writes it. It is written to
  * the calendar it belongs to, where it lives.
  */
@@ -140,6 +169,12 @@ export interface CalendarEventInput {
    * on.
    */
   repeatCount?: number /* int */;
+  /**
+   * Location is where it is and Notes what to say about it. Left out,
+   * each stays as it is; given empty, it is cleared.
+   */
+  location?: string;
+  notes?: string;
 }
 /**
  * CalendarEventList is the answer from GET /api/v1/calendar/events.

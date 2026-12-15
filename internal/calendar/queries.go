@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -109,6 +110,10 @@ type event struct {
 	StartsAt             time.Time
 	EndsAt               time.Time
 	AllDay               bool
+	// Location, Notes and Link are where it is, what its calendar says
+	// about it and its page there; Guests who is invited.
+	Location, Notes, Link string
+	Guests                []guest
 	// PersonID, Shows and CanWrite are its feed's, read with it for the
 	// wall.
 	PersonID *int64
@@ -116,14 +121,28 @@ type event struct {
 	CanWrite bool
 }
 
+// guest is someone invited to an event, and what they answered: yes, no,
+// maybe or waiting.
+type guest struct {
+	Name     string `json:"name"`
+	Response string `json:"response"`
+}
+
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL`
+	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
-	err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay, &e.PersonID, &e.Shows, &e.CanWrite)
-	return e, err
+	var guests []byte
+	if err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay,
+		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests); err != nil {
+		return e, err
+	}
+	if json.Unmarshal(guests, &e.Guests) != nil {
+		e.Guests = nil
+	}
+	return e, nil
 }
 
 // listShownEvents returns the events of feeds that are on the wall that
@@ -231,18 +250,26 @@ func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 // anything: one that is already kept just so is left alone, so a sync can
 // count what was new.
 func saveEvent(ctx context.Context, q store.Querier, e *event, at time.Time) (bool, error) {
+	guests, err := json.Marshal(append([]guest{}, e.Guests...))
+	if err != nil {
+		return false, fmt.Errorf("calendar: save event: %w", err)
+	}
 	n, err := store.ExecCount(ctx, q, "save calendar event", `
 		INSERT INTO calendar_events
-			(feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at, series_ref)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9)
+			(feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at, series_ref,
+			 location, notes, link, guests)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (feed_id, outside_ref) DO UPDATE
 		SET etag = EXCLUDED.etag, title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
-		    all_day = EXCLUDED.all_day, updated_at = EXCLUDED.updated_at, series_ref = EXCLUDED.series_ref
+		    all_day = EXCLUDED.all_day, updated_at = EXCLUDED.updated_at, series_ref = EXCLUDED.series_ref,
+		    location = EXCLUDED.location, notes = EXCLUDED.notes, link = EXCLUDED.link, guests = EXCLUDED.guests
 		WHERE (calendar_events.etag, calendar_events.title, calendar_events.starts_at, calendar_events.ends_at,
-		       calendar_events.all_day, calendar_events.series_ref)
+		       calendar_events.all_day, calendar_events.series_ref, calendar_events.location, calendar_events.notes,
+		       calendar_events.link, calendar_events.guests)
 		      IS DISTINCT FROM (EXCLUDED.etag, EXCLUDED.title, EXCLUDED.starts_at, EXCLUDED.ends_at, EXCLUDED.all_day,
-		                        EXCLUDED.series_ref)`,
-		e.FeedID, e.Ref, e.Etag, e.Title, e.StartsAt, e.EndsAt, e.AllDay, at, e.SeriesRef)
+		                        EXCLUDED.series_ref, EXCLUDED.location, EXCLUDED.notes, EXCLUDED.link, EXCLUDED.guests)`,
+		e.FeedID, e.Ref, e.Etag, e.Title, e.StartsAt, e.EndsAt, e.AllDay, at, e.SeriesRef,
+		e.Location, e.Notes, e.Link, guests)
 	return n > 0, err
 }
 

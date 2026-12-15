@@ -1,5 +1,6 @@
-// Package money is the parents' budget: this month's categories, read from
-// the budget app (YNAB) into the module's own table.
+// Package money is the parents' budget, read from the budget app (YNAB)
+// into the module's own tables: a year of months with each category, the
+// accounts, who is paid, the year's transactions and what is scheduled.
 //
 // It is the data half only. The sync fetches and keeps; the Money screens
 // are still drawn from sample content and get their endpoints later. The
@@ -14,9 +15,13 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -30,6 +35,10 @@ const Budget = "budget"
 // syncEvery is how often the budget is read. It moves slowly, and YNAB
 // allows a connection two hundred calls an hour.
 const syncEvery = time.Hour
+
+// monthsKept is how far back the budget is kept: this month and the year
+// before it.
+const monthsKept = 12
 
 // ynab is where YNAB answers.
 const ynab = "https://api.ynab.com/v1"
@@ -49,7 +58,7 @@ func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:     Budget,
 		Name:    "Budget",
-		Detail:  "This month's categories from YNAB: how much of each is used, never an amount.",
+		Detail:  "A year of the budget from YNAB. Never an amount on a screen.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
 		//nolint:gosec // G101: these are YNAB's public addresses, not a credential
 		OAuth: &outside.OAuth{
@@ -61,12 +70,12 @@ func (s *Service) Integrations() []home.Integration {
 			Shared: true,
 		},
 		Fields: []home.Field{{
-			Key: "budget", Label: "Budget", Default: lastUsed,
-			Help:    "Which of your YNAB budgets to read.",
+			Key: "budget", Label: "Budget",
+			Help:    "Which YNAB budget to read. With only one, it is that one.",
 			Choices: s.budgets,
 		}},
 		Check: s.check,
-		Holds: &home.Holdings{Label: "Budget", List: s.holds},
+		Holds: &home.Holdings{Label: "Budget", List: s.holds, Open: s.held},
 		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
 	}}
 }
@@ -80,9 +89,6 @@ func (s *Service) check(ctx context.Context, conn *outside.Conn) error {
 	return nil
 }
 
-// lastUsed is YNAB's own name for whichever budget was opened last.
-const lastUsed = "last-used"
-
 // budgets asks YNAB which budgets the connection can read, for a parent to
 // choose from.
 func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choice, error) {
@@ -91,17 +97,37 @@ func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choic
 			Budgets []struct {
 				ID   string `json:"id"`
 				Name string `json:"name"`
-			} `json:"budgets"`
+			} `json:"plans"`
 		} `json:"data"`
 	}
-	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/budgets"}, &answer); err != nil {
+	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/plans"}, &answer); err != nil {
 		return nil, fmt.Errorf("money: list budgets: %w", err)
 	}
-	choices := []home.Choice{{Value: lastUsed, Label: "Whichever was opened last"}}
+	choices := make([]home.Choice, 0, len(answer.Data.Budgets))
 	for _, budget := range answer.Data.Budgets {
 		choices = append(choices, home.Choice{Value: budget.ID, Label: outside.Clip(budget.Name, 120)})
 	}
 	return choices, nil
+}
+
+// budgetID is the id of the budget to read: the one a parent picked in
+// Admin, or the only one the connection has. With several and none picked
+// it reads nothing, and says so.
+func (s *Service) budgetID(ctx context.Context, conn *outside.Conn) (string, error) {
+	// "last-used" is what the setting once held for "whichever was opened
+	// last": it names no budget, so it is not a pick.
+	if picked := conn.Setting("budget"); picked != "" && picked != "last-used" {
+		return picked, nil
+	}
+	choices, err := s.budgets(ctx, conn)
+	if err != nil {
+		return "", err
+	}
+	if len(choices) != 1 {
+		return "", fmt.Errorf("money: %d budgets and none picked: %w", len(choices),
+			kit.Refuse("Pick which budget to read, under Admin, Integrations."))
+	}
+	return choices[0].Value, nil
 }
 
 // monthAnswer is YNAB's answer for one month of one budget.
@@ -124,52 +150,225 @@ type monthCategory struct {
 	// milliunits. Spending is negative activity.
 	Budgeted int64 `json:"budgeted"`
 	Activity int64 `json:"activity"`
+	// Balance is what is left in it. The target is left out for a
+	// category that has none.
+	Balance     int64   `json:"balance"`
+	GoalType    *string `json:"goal_type"`
+	GoalTarget  *int64  `json:"goal_target"`
+	GoalPercent *int    `json:"goal_percentage_complete"`
 }
 
-// holds says how much of this month's budget is kept. Never an amount.
+// The ids of what the budget holds.
+const (
+	heldMonths       = "months"
+	heldAccounts     = "accounts"
+	heldTransactions = "transactions"
+	heldScheduled    = "scheduled"
+	heldPayees       = "payees"
+)
+
+// heldTransactionsShown is how many of the latest transactions Admin lists.
+const heldTransactionsShown = 200
+
+// holds says how much of the budget is kept. Never an amount.
 func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
-	local, err := home.LocalNow(ctx, s.deps)
+	months, err := listMonths(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("money: holds: %w", err)
 	}
-	kept, err := listCategories(ctx, s.deps.DB, local.Today.MonthStart())
+	k, err := countKept(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("money: holds: %w", err)
 	}
-	if len(kept) == 0 {
-		return nil, nil
-	}
-	detail := fmt.Sprintf("%d categories", len(kept))
-	if len(kept) == 1 {
-		detail = "1 category"
-	}
-	return []home.Held{{ID: "month", Name: "This month", Detail: detail}}, nil
+	return []home.Held{
+		{ID: heldMonths, Name: "Months", Detail: strconv.Itoa(len(months))},
+		{ID: heldAccounts, Name: "Accounts", Detail: strconv.Itoa(k.Accounts)},
+		{ID: heldTransactions, Name: "Transactions", Detail: strconv.Itoa(k.Transactions)},
+		{ID: heldScheduled, Name: "Scheduled", Detail: strconv.Itoa(k.Scheduled)},
+		{ID: heldPayees, Name: "Payees", Detail: strconv.Itoa(k.Payees)},
+	}, nil
 }
 
-// pull reads this month's categories and makes the table match: the month
-// is the household's, not the server's or YNAB's.
+// held lists one of the things the budget holds, by name: which account,
+// who was paid and when. Never an amount.
+func (s *Service) held(ctx context.Context, id string) ([]home.Held, error) {
+	out := []home.Held{}
+	switch id {
+	case heldMonths:
+		months, err := listMonths(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held months: %w", err)
+		}
+		for _, m := range months {
+			out = append(out, home.Held{
+				ID: m.Month.String(), Name: monthWords(m.Month),
+				Detail: fmt.Sprintf("%d categories", m.Categories),
+			})
+		}
+	case heldAccounts:
+		accounts, err := listAccounts(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held accounts: %w", err)
+		}
+		for _, a := range accounts {
+			detail := a.Kind
+			if a.Closed {
+				detail += ", closed"
+			}
+			out = append(out, home.Held{ID: a.Ref, Name: a.Name, Detail: detail})
+		}
+	case heldTransactions:
+		rows, err := listTransactions(ctx, s.deps.DB, heldTransactionsShown)
+		if err != nil {
+			return nil, fmt.Errorf("money: held transactions: %w", err)
+		}
+		for i := range rows {
+			t := &rows[i]
+			out = append(out, home.Held{ID: t.Ref, Name: t.PayeeName, Detail: t.On.String() + ", " + t.CategoryName})
+		}
+	case heldPayees:
+		rows, err := listPayees(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held payees: %w", err)
+		}
+		slices.SortFunc(rows, func(a, b payee) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+		for i := range rows {
+			out = append(out, home.Held{ID: rows[i].Ref, Name: rows[i].Name})
+		}
+	case heldScheduled:
+		rows, err := listScheduled(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held scheduled: %w", err)
+		}
+		for i := range rows {
+			r := &rows[i]
+			if r.ParentRef != "" {
+				continue
+			}
+			out = append(out, home.Held{ID: r.Ref, Name: r.PayeeName, Detail: r.NextOn.String() + ", " + r.Frequency})
+		}
+	default:
+		return nil, store.ErrNotFound
+	}
+	return out, nil
+}
+
+// monthWords is a month as a person says it: "December 2026".
+func monthWords(month dates.Date) string {
+	return month.Month.String() + " " + strconv.Itoa(month.Year)
+}
+
+// monthsAnswer is YNAB's list of the months a budget has.
+type monthsAnswer struct {
+	Data struct {
+		Months []struct {
+			Month string `json:"month"`
+		} `json:"months"`
+	} `json:"data"`
+}
+
+// pull reads the budget month by month and makes the table match. This
+// month and the last are read every time, since last month's numbers still
+// settle; a month further back is read once, the first time it is found
+// missing, up to a year. The month is the household's, not the server's or
+// YNAB's.
 func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	report := home.SyncReport{}
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
-		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+		return report, fmt.Errorf("money: pull budget: %w", err)
 	}
-	month := local.Today.MonthStart()
-	var answer monthAnswer
-	address := ynab + "/budgets/" + url.PathEscape(conn.Setting("budget")) + "/months/" + month.String()
-	if err := conn.JSON(ctx, outside.Call{URL: address}, &answer); err != nil {
-		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+	this := local.Today.MonthStart()
+	oldest := this.AddMonths(-monthsKept)
+	// Which budget: the one a parent picked, or the only one there is. It
+	// is always named by its own id, never as "whichever was opened last",
+	// so what is kept is known to be one budget's.
+	id, err := s.budgetID(ctx, conn)
+	if err != nil {
+		return report, err
+	}
+	// YNAB calls a budget a plan.
+	budget := ynab + "/plans/" + url.PathEscape(id)
+	// What was read from another budget is not this one's.
+	reads, err := listReads(ctx, s.deps.DB)
+	if err != nil {
+		return report, fmt.Errorf("money: pull budget: %w", err)
+	}
+	for _, r := range reads {
+		if r.Budget != id {
+			if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error { return deleteEverything(ctx, tx) }); err != nil {
+				return report, fmt.Errorf("money: forget the other budget: %w", err)
+			}
+			reads = nil
+			break
+		}
 	}
 
-	// YNAB sends a month's categories in no steady order, so where one
+	// Once a day everything is read whole, the older months with it.
+	whole := isWholeDue(reads[readTransactions], s.deps.Clock.Now())
+	var has monthsAnswer
+	if err := conn.JSON(ctx, outside.Call{URL: budget + "/months"}, &has); err != nil {
+		return report, fmt.Errorf("money: pull months: %w", err)
+	}
+	kept, err := listMonths(ctx, s.deps.DB)
+	if err != nil {
+		return report, fmt.Errorf("money: pull budget: %w", err)
+	}
+	have := map[dates.Date]bool{}
+	for _, m := range kept {
+		have[m.Month] = true
+	}
+	for _, each := range has.Data.Months {
+		month, err := dates.Parse(each.Month)
+		if err != nil || month.Before(oldest) || month.After(this) {
+			continue
+		}
+		if have[month] && month.Before(this.AddMonths(-1)) && !whole {
+			// An older month that is already kept has all but stopped
+			// moving: it is read again once a day, with the rest.
+			continue
+		}
+		if err := s.pullMonth(ctx, conn, budget, month, this, &report); err != nil {
+			return report, fmt.Errorf("money: pull %s: %w", month, err)
+		}
+	}
+	gone, err := deleteMonthsBefore(ctx, s.deps.DB, oldest)
+	if err != nil {
+		return report, fmt.Errorf("money: pull budget: %w", err)
+	}
+	report.Changed += gone
+	if err := s.pullLedger(ctx, conn, budget, id, oldest, reads, &report); err != nil {
+		return report, err
+	}
+	return report, nil
+}
+
+// pullMonth reads one month's categories and makes its rows match.
+func (s *Service) pullMonth(
+	ctx context.Context, conn *outside.Conn, budget string, month, this dates.Date, report *home.SyncReport,
+) error {
+	var answer monthAnswer
+	if err := conn.JSON(ctx, outside.Call{URL: budget + "/months/" + month.String()}, &answer); err != nil {
+		return err
+	}
+	// YNAB sends a month's categories in no promised order, so where one
 	// comes in its answer says nothing: they are kept by group, then name.
 	got := answer.Data.Month.Categories
 	slices.SortStableFunc(got, func(a, b monthCategory) int {
 		return cmp.Or(cmp.Compare(a.GroupName, b.GroupName), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
 	})
+	// A change in an earlier month says which month.
+	in := func(group string) string {
+		if month == this {
+			return group
+		}
+		return monthWords(month) + ", " + group
+	}
 
-	report := home.SyncReport{}
-	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		report = home.SyncReport{}
+	var fetched, changed int
+	var changes []home.Change
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		fetched, changed, changes = 0, 0, nil
 		kept, err := listCategories(ctx, tx, month)
 		if err != nil {
 			return err
@@ -183,11 +382,13 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			if got.Deleted || got.ID == "" || got.Name == "" {
 				continue
 			}
-			report.Fetched++
+			fetched++
 			refs = append(refs, got.ID)
 			next := category{
 				Ref: got.ID, Month: month, Group: outside.Clip(got.GroupName, 120), Name: outside.Clip(got.Name, 120), Hidden: got.Hidden,
-				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order,
+				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order, BalanceMilli: got.Balance,
+				GoalType: outside.Clip(deref(got.GoalType), 20), GoalTargetMilli: deref(got.GoalTarget),
+				GoalPercent: min(max(deref(got.GoalPercent), 0), 100),
 			}
 			was, had := before[got.ID]
 			if had && was.same(&next) {
@@ -196,27 +397,36 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			if _, err := saveCategory(ctx, tx, &next, s.deps.Clock.Now()); err != nil {
 				return err
 			}
-			report.Changed++
+			changed++
 			// Which category, never how much.
 			if had {
-				change := home.Altered("category", next.Name, next.Group)
+				change := home.Altered("category", next.Name, in(next.Group))
 				change.How = was.differs(&next)
-				report.Changes = append(report.Changes, change)
+				changes = append(changes, change)
 			} else {
-				report.Changes = append(report.Changes, home.Added("category", next.Name, next.Group))
+				changes = append(changes, home.Added("category", next.Name, in(next.Group)))
 			}
 		}
 		for i := range kept {
 			if !slices.Contains(refs, kept[i].Ref) {
-				report.Changes = append(report.Changes, home.Removed("category", kept[i].Name, kept[i].Group))
+				changes = append(changes, home.Removed("category", kept[i].Name, in(kept[i].Group)))
 			}
 		}
 		gone, err := deleteCategoriesExcept(ctx, tx, month, refs)
-		report.Changed += gone
+		changed += gone
 		return err
 	})
-	if err != nil {
-		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
+	report.Fetched += fetched
+	report.Changed += changed
+	report.Changes = append(report.Changes, changes...)
+	return err
+}
+
+// deref is what a value YNAB may leave out points at, or its zero.
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
 	}
-	return report, nil
+	return *p
 }

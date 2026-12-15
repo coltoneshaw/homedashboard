@@ -123,6 +123,7 @@ Environment only, read in `internal/config`:
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
 | `LOG_FORMAT` | `text` (`json` in the image) | `text` or `json` |
 | `MIGRATE_ON_START` | `false` (`true` in `deploy/compose.yml`) | Apply pending migrations before serving |
+| `WAIT_FOR_MIGRATIONS` | `false` (`true` under `make dev`) | Wait for pending migrations to be applied instead of refusing to start |
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
 | `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
 | `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |

@@ -238,6 +238,40 @@
         ],
         "type": "object"
       },
+      "CalendarEventDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "guests": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarGuest"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "link": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "location",
+          "notes",
+          "link",
+          "guests"
+        ],
+        "type": "object"
+      },
       "CalendarEventInput": {
         "additionalProperties": false,
         "properties": {
@@ -252,6 +286,14 @@
           },
           "isAllDay": {
             "type": "boolean"
+          },
+          "location": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "notes": {
+            "maxLength": 4000,
+            "type": "string"
           },
           "repeatCount": {
             "format": "int64",
@@ -388,6 +430,28 @@
         },
         "required": [
           "feeds"
+        ],
+        "type": "object"
+      },
+      "CalendarGuest": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "response": {
+            "enum": [
+              "yes",
+              "no",
+              "maybe",
+              "waiting"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "response"
         ],
         "type": "object"
       },
@@ -2750,7 +2814,7 @@
         ]
       },
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAn event of a calendar that is on the wall, as it is kept, to change it from.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.",
         "operationId": "get-calendar-event",
         "parameters": [
           {
@@ -2771,7 +2835,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CalendarEvent"
+                  "$ref": "#/components/schemas/CalendarEventDetail"
                 }
               }
             },
@@ -2806,19 +2870,29 @@
         "x-module": "calendar"
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own, or every occurrence with series. Naming another calendar moves it there.",
         "operationId": "set-calendar-event",
         "parameters": [
           {
-            "description": "The id of the thing.",
+            "description": "The id of the event.",
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "description": "The id of the thing.",
+              "description": "The id of the event.",
               "format": "int64",
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Change every occurrence of a repeating event, not just this one.",
+            "explode": false,
+            "in": "query",
+            "name": "series",
+            "schema": {
+              "description": "Change every occurrence of a repeating event, not just this one.",
+              "type": "boolean"
             }
           }
         ],

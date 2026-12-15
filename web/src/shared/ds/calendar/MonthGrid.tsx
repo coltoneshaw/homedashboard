@@ -20,6 +20,10 @@ interface MonthGridProperties {
   */
   month: string;
   events: readonly MonthEvent[];
+  /**
+  Called with an event's id when it is pressed.
+  */
+  onPick?: (id: string) => void;
 }
 
 /**
@@ -27,7 +31,7 @@ A month at a glance, on Mantine's MonthView: every day the same size, weeks
 starting on Monday, today marked, and each event in its person's colour
 (yellow for the whole family).
 */
-export function MonthGrid({ month, events }: MonthGridProperties) {
+export function MonthGrid({ month, events, onPick }: MonthGridProperties) {
   const items: ScheduleEventData[] = events.map((event) => ({
     id: event.id,
     title: event.title,
@@ -36,5 +40,17 @@ export function MonthGrid({ month, events }: MonthGridProperties) {
     color: event.color ?? 'sun',
     variant: 'filled',
   }));
-  return <MonthView date={month} events={items} />;
+  return (
+    <MonthView
+      date={month}
+      events={items}
+      {...(onPick && {
+        // The wall's views are still pictures unless something can be pressed.
+        mode: 'default' as const,
+        onEventClick: (event) => {
+          onPick(String(event.id));
+        },
+      })}
+    />
+  );
 }

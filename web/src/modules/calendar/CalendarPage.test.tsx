@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { calendarEvent } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
 import { calendarModule } from './module';
 
 describe('CalendarPage', () => {
@@ -57,6 +58,34 @@ describe('CalendarPage', () => {
         '2026-12-01 to 2026-12-31',
       ]),
     );
+  });
+
+  it('shows what the calendar says about an event when it is pressed', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({
+          events: [calendarEvent({ id: 'feed-7', entryId: 7, title: 'Soccer practice' })],
+        }),
+        'GET /calendar/events/{id}': ({ path }) =>
+          calendarEventDetail({
+            event: calendarEvent({
+              id: 'feed-7',
+              entryId: Number(path['id']),
+              title: 'Soccer practice',
+            }),
+          }),
+      },
+    });
+    // The week writes it with when it starts.
+    const practice = await screen.findByRole('button', { name: 'Soccer practice 5:00' });
+    await userEvent.click(practice);
+    const details = within(await screen.findByRole('dialog', { name: 'Soccer practice' }));
+    expect(await details.findByText('Field 3')).toBeVisible();
+    expect(details.getByText('Bring water')).toBeVisible();
+    expect(details.getByText('Haley')).toBeVisible();
+    expect(details.getByText('Going')).toBeVisible();
+    expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toBeVisible();
   });
 
   it('says so when the calendar cannot be read', async () => {

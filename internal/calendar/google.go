@@ -1,11 +1,13 @@
 package calendar
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -166,6 +168,18 @@ type googleCalendars struct {
 type googleWhen struct {
 	Date     string `json:"date,omitempty"`
 	DateTime string `json:"dateTime,omitempty"`
+	// TimeZone is the zone a repeating event repeats in.
+	TimeZone string `json:"timeZone,omitempty"`
+}
+
+// googleSeriesWrite is a change to a repeating event as a whole. Its start
+// and end are sent only when they are meant to move.
+type googleSeriesWrite struct {
+	Summary     string         `json:"summary"`
+	Start       *googleWhenOut `json:"start,omitempty"`
+	End         *googleWhenOut `json:"end,omitempty"`
+	Location    *string        `json:"location,omitempty"`
+	Description *string        `json:"description,omitempty"`
 }
 
 // googleWrite is an event as Google is given it. A change is merged into
@@ -177,6 +191,11 @@ type googleWrite struct {
 	End     googleWhenOut `json:"end"`
 	// Recurrence makes it repeat: one RRULE. Only when it is added.
 	Recurrence []string `json:"recurrence,omitempty"`
+	// Location and Description are sent only when they are meant to
+	// change: what is kept of a long description is its beginning, and
+	// sending that back would cut Google's short.
+	Location    *string `json:"location,omitempty"`
+	Description *string `json:"description,omitempty"`
 }
 
 // googleWhenOut is a start or an end as it is written: a day or an instant,
@@ -205,6 +224,43 @@ type googleEvent struct {
 	Summary          string     `json:"summary"`
 	Start            googleWhen `json:"start"`
 	End              googleWhen `json:"end"`
+	Location         string     `json:"location,omitempty"`
+	Description      string     `json:"description,omitempty"`
+	HTMLLink         string     `json:"htmlLink,omitempty"`
+	Attendees        []struct {
+		DisplayName    string `json:"displayName"`
+		Email          string `json:"email"`
+		ResponseStatus string `json:"responseStatus"`
+		// Resource is true for a room or a thing, not a person.
+		Resource bool `json:"resource"`
+	} `json:"attendees,omitempty"`
+}
+
+// maxGuests is how many of an event's guests are kept.
+const maxGuests = 50
+
+// kept is an event of a feed as Google has it, as it is kept.
+func (g *googleEvent) kept(f *feed, starts, ends time.Time, allDay bool) event {
+	e := event{
+		FeedID: f.ID, Ref: g.ID, Etag: outside.Clip(g.Etag, 200), Title: outside.Clip(g.Summary, 300),
+		SeriesRef: g.RecurringEventID, StartsAt: starts, EndsAt: ends, AllDay: allDay,
+		Location: outside.Clip(g.Location, 500), Notes: outside.Clip(plain(g.Description), 4000),
+	}
+	if len(g.HTMLLink) <= 600 {
+		e.Link = g.HTMLLink
+	}
+	answers := map[string]string{"accepted": "yes", "declined": "no", "tentative": "maybe"}
+	for _, a := range g.Attendees {
+		// Someone Google has no name for is known by the front of their
+		// address; the address itself is not kept.
+		mailbox, _, _ := strings.Cut(a.Email, "@")
+		name := cmp.Or(a.DisplayName, mailbox)
+		if a.Resource || name == "" || len(e.Guests) == maxGuests {
+			continue
+		}
+		e.Guests = append(e.Guests, guest{Name: outside.Clip(name, 120), Response: cmp.Or(answers[a.ResponseStatus], "waiting")})
+	}
+	return e
 }
 
 // pull makes the module's tables match what one parent's Google account
@@ -382,11 +438,7 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 				drop = append(drop, item.ID)
 				continue
 			}
-			keep = append(keep, event{
-				FeedID: f.ID, Ref: item.ID, Etag: outside.Clip(item.Etag, 200), Title: outside.Clip(item.Summary, 300),
-				SeriesRef: item.RecurringEventID,
-				StartsAt:  starts, EndsAt: ends, AllDay: allDay,
-			})
+			keep = append(keep, item.kept(f, starts, ends, allDay))
 		}
 		if token = page.NextPageToken; token == "" {
 			break

@@ -37,6 +37,15 @@ type fakeYNAB struct {
 	tokenCalls []string
 	apiCalls   int
 	month      string
+	// olderCalls counts the reads of a month before this one.
+	olderCalls int
+	// ledgerCalls are the reads of the ledger: the kind, then how far the
+	// caller said it had read and from which day.
+	ledgerCalls []string
+	// plans, when set, is what YNAB answers for the list of budgets.
+	plans string
+	// later is what each kind has changed since its first read.
+	later map[string]string
 }
 
 func (f *fakeYNAB) set(change func(*fakeYNAB)) {
@@ -78,15 +87,76 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(f.status)
 	case r.Header.Get("Authorization") != fmt.Sprintf("Bearer access-%d", f.issued):
 		w.WriteHeader(http.StatusUnauthorized)
-	case r.URL.Path == "/v1/budgets":
-		_, _ = w.Write([]byte(`{"data":{"budgets":[{"id":"family","name":"Family"}]}}`))
+	case r.URL.Path == "/v1/plans":
+		if f.plans != "" {
+			_, _ = w.Write([]byte(f.plans))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"plans":[{"id":"family","name":"Family"}]}}`))
 	case r.URL.Path == "/v1/user":
 		_, _ = w.Write([]byte(`{"data":{"user":{"id":"u"}}}`))
-	case r.URL.Path == "/v1/budgets/last-used/months/2026-12-01", r.URL.Path == "/v1/budgets/family/months/2026-12-01":
+	case r.URL.Path == "/v1/plans/family/months":
+		// The budget began in October. A month before the year that is
+		// kept, and one that has not come, are YNAB's to list and not ours
+		// to read.
+		_, _ = w.Write([]byte(`{"data":{"months":[{"month":"2027-01-01"},{"month":"2026-12-01"},{"month":"2026-11-01"},
+			{"month":"2026-10-01"},{"month":"2025-11-01"}]}}`))
+	case r.URL.Path == "/v1/plans/family/months/2026-12-01":
 		_, _ = w.Write([]byte(f.month))
+	case strings.HasSuffix(r.URL.Path, "/months/2026-11-01"), strings.HasSuffix(r.URL.Path, "/months/2026-10-01"):
+		f.olderCalls++
+		_, _ = w.Write([]byte(`{"data":{"month":{"categories":[
+		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":700000,"activity":-650000,
+		 "balance":50000,"goal_type":"NEED","goal_target":700000,"goal_percentage_complete":100}]}}}`))
+	case strings.HasSuffix(r.URL.Path, "/accounts"), strings.HasSuffix(r.URL.Path, "/payees"),
+		strings.HasSuffix(r.URL.Path, "/transactions"), strings.HasSuffix(r.URL.Path, "/scheduled_transactions"):
+		f.ledger(w, r)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+// ledger answers for the accounts, payees, transactions and what is
+// scheduled. Asked from nothing it sends everything; asked from where the
+// last read stopped it sends only what changed since, which is `later`.
+func (f *fakeYNAB) ledger(w http.ResponseWriter, r *http.Request) {
+	kind := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+	known := r.URL.Query().Get("last_knowledge_of_server")
+	f.ledgerCalls = append(f.ledgerCalls, kind+"@"+known+r.URL.Query().Get("since_date"))
+	if known != "" && kind != "scheduled_transactions" {
+		_, _ = fmt.Fprintf(w, `{"data":{%q:[%s],"server_knowledge":20}}`, kind, f.later[kind])
+		return
+	}
+	_, _ = w.Write([]byte(map[string]string{
+		"accounts": `{"data":{"server_knowledge":10,"accounts":[
+			{"id":"a-check","name":"Checking","type":"checking","on_budget":true,"closed":false,"balance":2500000,
+			 "cleared_balance":2400000,"uncleared_balance":100000,"deleted":false},
+			{"id":"a-old","name":"Old card","type":"creditCard","on_budget":true,"closed":true,"balance":0,
+			 "cleared_balance":0,"uncleared_balance":0,"deleted":false}]}}`,
+		"payees": `{"data":{"server_knowledge":10,"payees":[
+			{"id":"p-market","name":"The market","transfer_account_id":null,"deleted":false},
+			{"id":"p-gone","name":"Gone","transfer_account_id":null,"deleted":true}]}}`,
+		"transactions": `{"data":{"server_knowledge":10,"transactions":[
+			{"id":"t-shop","date":"2026-12-10","amount":-93210,"memo":"weekly","cleared":"cleared","approved":true,
+			 "flag_color":null,"account_id":"a-check","payee_id":"p-market","payee_name":"The market",
+			 "category_id":"c-split","category_name":"Split","transfer_account_id":null,"deleted":false,
+			 "subtransactions":[
+			  {"id":"s-food","transaction_id":"t-shop","amount":-80000,"memo":"food","payee_id":null,"payee_name":null,
+			   "category_id":"c-groceries","category_name":"Groceries","transfer_account_id":null,"deleted":false},
+			  {"id":"s-soap","transaction_id":"t-shop","amount":-13210,"memo":null,"payee_id":null,"payee_name":null,
+			   "category_id":"c-home","category_name":"Household","transfer_account_id":null,"deleted":false}]},
+			{"id":"t-cafe","date":"2026-12-12","amount":-4500,"memo":null,"cleared":"uncleared","approved":false,
+			 "flag_color":"red","account_id":"a-check","payee_id":"p-cafe","payee_name":"Cafe",
+			 "category_id":"c-eating","category_name":"Eating out","transfer_account_id":null,"deleted":false,
+			 "subtransactions":[]}]}}`,
+		"scheduled_transactions": `{"data":{"server_knowledge":10,"scheduled_transactions":[
+			{"id":"sch-music","date_first":"2026-01-05","date_next":"2027-01-05","frequency":"monthly","amount":-15990,
+			 "memo":null,"account_id":"a-check","payee_name":"Music","category_name":"Split","deleted":false,"subtransactions":[
+			  {"id":"sch-music-a","scheduled_transaction_id":"sch-music","amount":-9990,"memo":null,"payee_name":null,
+			   "category_name":"Subscriptions","deleted":false},
+			  {"id":"sch-music-b","scheduled_transaction_id":"sch-music","amount":-6000,"memo":"family plan","payee_name":null,
+			   "category_name":"Kids","deleted":false}]}]}}`,
+	}[kind]))
 }
 
 // The budget, start to finish, against a YNAB this test runs: not set up,
@@ -206,8 +276,146 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("a tick before it is due: %v, %d calls", err, fake.apiCalls-before)
 	}
 	env.Clock.Advance(2 * time.Minute)
-	if err := tick(t, env); err != nil || fake.apiCalls != before+1 || len(fake.tokenCalls) != 1 {
-		t.Fatalf("a tick when it is due: %v, %d calls, tokens %v", err, fake.apiCalls-before, fake.tokenCalls)
+	// A read is the list of months, this month and the last (three reads so
+	// far, each asking for November), then the accounts, the payees, the
+	// transactions and what is scheduled. October was read once, when it
+	// was found missing, and is not asked for again.
+	if err := tick(t, env); err != nil || fake.apiCalls != before+8 || len(fake.tokenCalls) != 1 || fake.olderCalls != 4 {
+		t.Fatalf("a tick when it is due: %v, %d calls (%d of older months), tokens %v", err, fake.apiCalls-before,
+			fake.olderCalls, fake.tokenCalls)
+	}
+	// The year that is kept: the three months the budget has, with what is
+	// left and the target of each category, and nothing from before it.
+	for _, older := range []string{"2026-11-01", "2026-10-01"} {
+		rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, dates.MustParse(older))
+		if err != nil || len(rows) != 1 || rows[0].BalanceMilli != 50000 || rows[0].GoalType != "NEED" ||
+			rows[0].GoalTargetMilli != 700000 || rows[0].GoalPercent != 100 {
+			t.Fatalf("kept for %s: %+v, %v", older, rows, err)
+		}
+	}
+	if rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, dates.MustParse("2025-11-01")); err != nil || len(rows) != 0 {
+		t.Fatalf("a month before the year that is kept: %+v, %v", rows, err)
+	}
+	holds := find(t, env).Holds
+	held := make([]string, 0, len(holds))
+	for _, h := range holds {
+		held = append(held, h.Name+": "+h.Detail)
+	}
+	if !slices.Equal(held, []string{"Months: 3", "Accounts: 2", "Transactions: 2", "Scheduled: 1", "Payees: 1"}) {
+		t.Fatalf("what the budget holds: %v", held)
+	}
+	// The ledger. The first read asked for everything from a year back; the
+	// ones since say how far they had read, and are sent only what changed.
+	if !slices.Equal(fake.ledgerCalls[:4], []string{
+		"accounts@", "payees@", "transactions@2025-12-01",
+		"scheduled_transactions@",
+	}) || len(fake.ledgerCalls) < 7 || fake.ledgerCalls[6] != "transactions@102025-12-01" {
+		t.Fatalf("the reads of the ledger: %v", fake.ledgerCalls)
+	}
+	ledger := func(t *testing.T) (rows, lines []money.Transaction) {
+		t.Helper()
+		ctx := context.WithoutCancel(t.Context())
+		rows, err := money.ListTransactions(ctx, env.DB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, err = money.ListLines(ctx, env.DB, "t-shop")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows, lines
+	}
+	// A split is its transaction and a row for each line, which takes the
+	// day, the account and who was paid from it.
+	paid, lines := ledger(t)
+	if len(paid) != 2 || paid[0].Ref != "t-cafe" || paid[0].Flag != "red" || paid[0].Approved ||
+		paid[1].Ref != "t-shop" || paid[1].AmountMilli != -93210 || paid[1].Cleared != "cleared" || paid[1].Memo != "weekly" ||
+		len(lines) != 2 || lines[0].CategoryName != "Groceries" || lines[0].AmountMilli != -80000 ||
+		lines[0].PayeeName != "The market" || lines[0].On != paid[1].On || lines[0].AccountRef != "a-check" {
+		t.Fatalf("the transactions kept: %+v\nlines: %+v", paid, lines)
+	}
+	// Since then the cafe was given another category, the shop is no longer
+	// split, and a transaction was deleted in YNAB.
+	fake.set(func(f *fakeYNAB) {
+		f.later = map[string]string{"transactions": `
+			{"id":"t-cafe","date":"2026-12-12","amount":-4500,"memo":null,"cleared":"cleared","approved":true,
+			 "flag_color":null,"account_id":"a-check","payee_id":"p-cafe","payee_name":"Cafe",
+			 "category_id":"c-fun","category_name":"Fun","transfer_account_id":null,"deleted":false,"subtransactions":[]},
+			{"id":"t-shop","date":"2026-12-10","amount":-93210,"memo":"weekly","cleared":"reconciled","approved":true,
+			 "flag_color":null,"account_id":"a-check","payee_id":"p-market","payee_name":"The market",
+			 "category_id":"c-groceries","category_name":"Groceries","transfer_account_id":null,"deleted":false,
+			 "subtransactions":[]},
+			{"id":"t-never","date":"2026-12-01","amount":-1,"cleared":"cleared","approved":true,"account_id":"a-check",
+			 "deleted":true,"subtransactions":[]}`}
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusOK)
+	paid, lines = ledger(t)
+	if len(paid) != 2 || paid[0].CategoryName != "Fun" || !paid[0].Approved || paid[0].Flag != "" ||
+		paid[1].Cleared != "reconciled" || paid[1].CategoryName != "Groceries" || len(lines) != 0 {
+		t.Fatalf("the transactions after a change: %+v\nlines: %+v", paid, lines)
+	}
+	// YNAB keeps both halves of a matched pair and shows one. A read of
+	// changes brings the hidden half as if it were any transaction; a whole
+	// read does not. So a matched transaction that is not kept makes the
+	// transactions be read whole at once, and the table is made to match
+	// that: the hidden half is never kept, and the money is not counted
+	// twice.
+	fake.set(func(f *fakeYNAB) {
+		f.later = map[string]string{"transactions": `
+			{"id":"t-bank","date":"2026-12-12","amount":-4500,"memo":null,"cleared":"cleared","approved":false,
+			 "flag_color":null,"account_id":"a-check","payee_id":"p-cafe","payee_name":"Cafe","matched_transaction_id":"t-cafe",
+			 "category_id":null,"category_name":null,"transfer_account_id":null,"deleted":false,"subtransactions":[]}`}
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusOK)
+	paid, lines = ledger(t)
+	var reads []string
+	fake.set(func(f *fakeYNAB) { reads = f.ledgerCalls[len(f.ledgerCalls)-3:] })
+	if len(paid) != 2 || paid[0].Ref != "t-cafe" || paid[0].CategoryName != "Eating out" || len(lines) != 2 ||
+		!slices.Equal(reads, []string{"transactions@202025-12-01", "transactions@2025-12-01", "scheduled_transactions@"}) {
+		t.Fatalf("after a hidden half of a matched pair: %+v\nlines: %+v\nreads: %v", paid, lines, reads)
+	}
+	fake.set(func(f *fakeYNAB) { f.later = nil })
+	// The log says what really changed and what about it, never how much:
+	// the read of changes named the cafe's new category, and the whole
+	// read that followed wrote only the rows that differed, not the year.
+	lately := apitest.Decode[wire.LogList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/logs?source=sync&module=money&level=debug,info,warn,error&limit=2", nil)).Entries
+	var hows []string
+	for _, entry := range lately {
+		for _, change := range entry.Changes {
+			hows = append(hows, change.Did+" "+change.What+" "+change.Name+": "+change.How)
+		}
+	}
+	slices.Sort(hows)
+	if !slices.Equal(hows, []string{
+		"changed transaction Cafe: category, cleared, approved, flag",
+		"changed transaction Cafe: category, cleared, approved, flag",
+		"changed transaction The market: category, cleared, split",
+		"changed transaction The market: category, cleared, split",
+	}) {
+		t.Fatalf("what the log says changed: %q", hows)
+	}
+	// With two budgets and none picked it reads neither, and says what to
+	// do; picked, it reads that one.
+	fake.set(func(f *fakeYNAB) {
+		f.plans = `{"data":{"plans":[{"id":"family","name":"Family"},{"id":"work","name":"Work"}]}}`
+	})
+	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusConflict); got != "Pick which budget to read, under Admin, Integrations." {
+		t.Fatalf("two budgets and none picked: %q", got)
+	}
+	fake.set(func(f *fakeYNAB) { f.plans = "" })
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusOK)
+	// What a parent can look into names who was paid and when, never how
+	// much.
+	heldResp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/holds/transactions", nil)
+	apitest.WantStatus(t, heldResp, http.StatusOK)
+	shown := apitest.Decode[wire.IntegrationHeldList](t, heldResp).Items
+	if len(shown) != 2 || shown[0].Name != "Cafe" || shown[0].Detail != "2026-12-12, Eating out" {
+		t.Fatalf("the transactions a parent is shown: %+v", shown)
 	}
 
 	// The access token runs out after two hours. The next syncs buy a new
@@ -312,16 +520,24 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	first := runs[len(runs)-1]
 	facts := first.Fields
 	if runs[0].Kind != "check" || runs[0].Level != "error" || runs[0].Code != "upstream_revoked" || first.Kind != "sync" ||
-		facts["fetched"] != "2" || facts["changed"] != "2" ||
+		facts["fetched"] != "11" || facts["changed"] != "10" ||
 		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
-		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
+		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/plans/family/scheduled_transactions" {
 		t.Fatalf("the log: %+v", runs)
 	}
 	// What the first read changed is named, category by category, and never
 	// with a number.
-	if len(first.Changes) != 2 || first.Changes[0].Did != "added" || first.Changes[0].What != "category" ||
+	if len(first.Changes) != 10 || first.Changes[3].In != "October 2026, Everyday" || first.Changes[0].Did != "added" || first.Changes[0].What != "category" ||
 		first.Changes[0].Name == "" || strings.ContainsAny(first.Changes[0].Name+first.Changes[0].In, "0123456789") {
 		t.Fatalf("what the first read changed: %+v", first.Changes)
+	}
+
+	// Nothing in the log is an amount of money: not in what changed, not
+	// in a call's address.
+	for _, amount := range []string{"93210", "80000", "13210", "4500", "2500000", "15990", "412340"} {
+		if all := fmt.Sprintf("%+v", runs); strings.Contains(all, amount) {
+			t.Fatalf("the log carries the amount %s", amount)
+		}
 	}
 
 	// Recovered: the other parent connects. The budget is the household's,
