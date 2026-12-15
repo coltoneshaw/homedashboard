@@ -121,7 +121,18 @@ A module declares notification **types**; the platform routes them.
 
 ## 9. Themes
 
-A theme is a preset and a scheme (light or dark), resolved once by the shell: the preset from the server by date, the scheme from the device. `WallScreen` stops hardcoding the Everyday preset. Widgets say who owns a tile and how much it matters; the theme turns that into a tone. A person's colour is data on the person and follows ownership.
+A theme is a preset and a scheme (light or dark), resolved once by the shell. Widgets say who owns a tile and how much it matters; the theme turns that into a tone. A person's colour is data on the person and follows ownership. Built:
+
+| Part | Where | What it holds |
+|---|---|---|
+| What a theme looks like | `shared/ds/theme/presets.ts` | a `WallPreset`: ground, primary, accent, an optional banner, a decoration. Nothing else can change, so no theme can move a tile or recolour a person |
+| How that becomes a look | `createWallTheme`, `wallVariables` | the Mantine theme and the few `--wall-*` variables, for both schemes |
+| Which theme is on | `internal/themes`, `GET /api/v1/themes` | the one a parent is showing, else the one whose yearly run today is in, else Everyday. One answer for every screen |
+| Drawing with it | `useWallPreset` in `shared/board`, used by `Screen` | every wall screen; it follows a parent's pick and midnight without a reload, and opens in the theme it last drew |
+| Changing it | Admin, Themes | show one now, follow the dates, set a theme's run |
+| The scheme | the device | light, dark or the device's own, from the toggle in the header |
+
+Adding a theme is one `WallPreset` in `presets.ts` and its key in `themes.Keys`. Two tests keep it honest: the server's keys must equal the design system's, and every preset must have whole colour tuples and keep text legible (4.5:1) on everything it changes.
 
 ## 10. Modules
 
@@ -211,6 +222,7 @@ Done, on `worktree-dashboard`:
 - The Go side is one list too. `internal/modules` holds every module with its services; a service brings endpoints, jobs, sample rows, a bus sink and what it offers the shared screens by implementing them, and the registry finds each by type assertion. `services.Set`, the route list, the seed list and the hand-wired `home.Sources` are gone. `internal/kit` is what every endpoint is built from (`kit.Op`, `kit.Fail`). A module that is off answers 404 on its endpoints, its to-do sources leave the list and its background jobs rest until it is back on, and its services are stopped and started with the switch (`Start` and `Stop`, each named in the log); the OpenAPI document marks each operation with `x-module`.
 - The tile container is complete. `WidgetTile` takes a `query` and draws loading, failed (with Try again) and empty the same on every tile; `actions` are declared as data and one marked `isForParents` asks for a PIN on the wall first (`useAskParent`); a widget with a `Settings` panel on its definition gets a settings control while arranging, and the board keeps what it gives with the tile.
 - A module's backend has a pattern to copy: `internal/example`, a service with one of everything (routes, a job, start and stop, seed, settings, a notice, an event), driven end to end by a test and walked through in `docs/building-a-module.md`. `kit.Raise`, `kit.Clear` and `kit.Settings` are what it asks the platform for.
+- The theme engine (section 9): the server decides which theme is on (a parent's pick, a yearly run, or Everyday), every wall screen draws with it and follows a change live, and Admin's Themes section is real.
 - From the kit (section 14): a settings object per module. `module_settings`, `GET` and `PUT /api/v1/modules/{id}/settings` (a parent sets them), and `useModuleSettings(id, parse)` with `useSaveModuleSettings`. No module keeps a setting in it yet, so the hooks are not yet exported from `shared/board`: the first module that needs one adds that line.
 - From Step 5: notices. One table and one feed (`GET /api/v1/notices`); a source raises one by type, subject and person (`POST`), and raising it again changes it in place; it comes down by id, by type and subject, or by running out. `Screen` reads the feed once: a count on the module's dock icon, a count added to the person's face, and `AlertHost` drawing every moment and every urgent notice over whatever screen is showing until someone taps Got it. A new notice goes to webhooks as `notice.raised`, which is the road to a phone. Admin has a Notices page with what is up and a test of each level. A widget names the notice types that are its own (`notices: ['house.doorbell']`) and what is up of them is added to its tile's count; on one person's board only theirs and the family's. A module that is switched off says nothing.
 - Every wall screen is a board: Today, each person's page, Goals, Chores, Meals, Calendar, House, Movies and Money. Each module's screen state lives in its store, so its tiles can go on any board.

@@ -46,4 +46,16 @@ const christmas: WallPreset = {
   decoration: 'lights',
 };
 
+/**
+Every theme the wall can be drawn with, Everyday first. The server names
+them by key (internal/themes), and a test there holds the two lists equal.
+*/
 export const presets: readonly WallPreset[] = [everyday, christmas];
+
+/**
+The preset for a key. A key this build cannot draw, or none, is Everyday:
+the wall always has a theme.
+*/
+export function presetOf(key: string | undefined): WallPreset {
+  return presets.find((preset) => preset.key === key) ?? everyday;
+}

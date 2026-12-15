@@ -1,13 +1,39 @@
 // Package themes decides which wall theme is on: the default, one that runs
 // by date, or one a parent is showing now.
 //
-// This is Foundation's stub, so the server builds before the feature lands;
-// the themes package replaces the contents of this file.
+// What a theme looks like is the design system's
+// (web/src/shared/ds/theme/presets.ts). The server knows the themes by key
+// only, and a test holds Keys to the keys there.
 package themes
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
+
+// Everyday is the theme that shows when nothing else does.
+const Everyday = "everyday"
+
+// Keys are the themes the wall can draw, Everyday first.
+var Keys = []string{Everyday, "christmas"}
+
+// topic is what an open screen refetches when the theme changes. The day
+// job publishes it too, so a run begins and ends at midnight by itself.
+const topic = "themes"
 
 // Service is the themes feature.
 type Service struct {
@@ -16,3 +42,196 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
+
+// Routes are the themes' endpoints.
+func (s *Service) Routes(api huma.API) {
+	huma.Register(api, kit.Op("get-themes", http.MethodGet, "/themes", "Which theme the wall is drawn with",
+		"Themes", auth.CapWall), s.get)
+	huma.Register(api, kit.Op("show-theme", http.MethodPut, "/themes/shown", "Show a theme now, whatever the date",
+		"Themes", auth.CapParent), s.show)
+	huma.Register(api, kit.Op("follow-theme-dates", http.MethodDelete, "/themes/shown", "Let the dates pick the theme again",
+		"Themes", auth.CapParent, kit.Status(http.StatusNoContent)), s.follow)
+	huma.Register(api, kit.Op("put-theme-run", http.MethodPut, "/themes/{key}/run", "Say when a theme runs by itself",
+		"Themes", auth.CapParent,
+		kit.Describe("Every year, both days included. A run from December to January crosses the new year.")), s.setRun)
+	huma.Register(api, kit.Op("delete-theme-run", http.MethodDelete, "/themes/{key}/run", "Stop a theme running by itself",
+		"Themes", auth.CapParent, kit.Status(http.StatusNoContent)), s.deleteRun)
+}
+
+// Seed gives Christmas its run. The seed command's --theme is shown over
+// the dates, so screenshots match whatever day they are taken on.
+func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
+	run := store.ThemeRun{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
+	if err := env.DB.ThemeRunSet(ctx, run); err != nil {
+		return fmt.Errorf("themes: seed: %w", err)
+	}
+	if !slices.Contains(Keys, env.ForceTheme) {
+		return nil
+	}
+	if err := env.DB.ThemeShow(ctx, env.ForceTheme); err != nil {
+		return fmt.Errorf("themes: seed: %w", err)
+	}
+	return nil
+}
+
+// contains reports whether a day of the year is in a run, both ends
+// included. A run whose start is after its end crosses the new year.
+func contains(r *store.ThemeRun, day dates.Date) bool {
+	at := int(day.Month)*100 + day.Day
+	from, to := r.FromMonth*100+r.FromDay, r.ToMonth*100+r.ToDay
+	if from <= to {
+		return from <= at && at <= to
+	}
+	return at >= from || at <= to
+}
+
+// active is the theme to draw with on a day: the one a parent is showing,
+// or the first whose run the day is in, or Everyday. A key this build does
+// not know, left by an older one, is passed over.
+func active(day dates.Date, shown string, runs []store.ThemeRun) string {
+	if slices.Contains(Keys, shown) {
+		return shown
+	}
+	for i := range runs {
+		if slices.Contains(Keys, runs[i].Theme) && contains(&runs[i], day) {
+			return runs[i].Theme
+		}
+	}
+	return Everyday
+}
+
+type themesOutput struct {
+	Body wire.Themes
+}
+
+func (s *Service) state(ctx context.Context) (*themesOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("themes: %w", err)
+	}
+	shown, err := s.deps.DB.ThemeShown(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("themes: %w", err)
+	}
+	runs, err := s.deps.DB.ThemeRuns(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("themes: %w", err)
+	}
+	out := wire.Themes{Active: active(local.Today, shown, runs), Themes: make([]wire.Theme, 0, len(Keys))}
+	if slices.Contains(Keys, shown) {
+		out.Shown = shown
+	}
+	for _, key := range Keys {
+		theme := wire.Theme{Key: key}
+		for i := range runs {
+			if runs[i].Theme == key {
+				theme.Run = &wire.ThemeRun{
+					From: wire.MonthDay{Month: runs[i].FromMonth, Day: runs[i].FromDay},
+					To:   wire.MonthDay{Month: runs[i].ToMonth, Day: runs[i].ToDay},
+				}
+			}
+		}
+		out.Themes = append(out.Themes, theme)
+	}
+	return &themesOutput{Body: out}, nil
+}
+
+// changed tells every open screen to read the theme again, and answers with
+// what it now is.
+func (s *Service) changed(ctx context.Context) (*themesOutput, error) {
+	s.deps.Bus.Publish(ctx, events.Event{Type: "theme.changed", Topics: []string{topic}})
+	out, err := s.state(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+func (s *Service) get(ctx context.Context, _ *struct{}) (*themesOutput, error) {
+	out, err := s.state(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+// known is a 404 for a theme this build cannot draw.
+func known(key string) error {
+	if !slices.Contains(Keys, key) {
+		return fmt.Errorf("themes: %q: %w", key, store.ErrNotFound)
+	}
+	return nil
+}
+
+type showInput struct {
+	Body wire.ThemeShownInput
+}
+
+func (s *Service) show(ctx context.Context, in *showInput) (*themesOutput, error) {
+	if !slices.Contains(Keys, in.Body.Theme) {
+		return nil, huma.Error422UnprocessableEntity("there is no theme called " + in.Body.Theme)
+	}
+	if err := s.deps.DB.ThemeShow(ctx, in.Body.Theme); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return s.changed(ctx)
+}
+
+func (s *Service) follow(ctx context.Context, _ *struct{}) (*struct{}, error) {
+	if err := s.deps.DB.ThemeShow(ctx, ""); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if _, err := s.changed(ctx); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}
+
+type runInput struct {
+	Key  string `path:"key" maxLength:"40" doc:"The theme's key."`
+	Body wire.ThemeRun
+}
+
+// isDay reports whether a month has that day in some year: February 29 is
+// one, February 30 is not.
+func isDay(d wire.MonthDay) bool {
+	return d.Day <= dates.New(2024, time.Month(d.Month), 1).DaysInMonth()
+}
+
+func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, error) {
+	if err := known(in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if in.Key == Everyday {
+		return nil, kit.Fail(ctx, s.deps.Log, home.Refused{Msg: "Everyday is what shows when nothing else does."})
+	}
+	if !isDay(in.Body.From) || !isDay(in.Body.To) {
+		return nil, huma.Error422UnprocessableEntity("that month does not have that day")
+	}
+	err := s.deps.DB.ThemeRunSet(ctx, store.ThemeRun{
+		Theme:     in.Key,
+		FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
+		ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return s.changed(ctx)
+}
+
+type runKey struct {
+	Key string `path:"key" maxLength:"40" doc:"The theme's key."`
+}
+
+func (s *Service) deleteRun(ctx context.Context, in *runKey) (*struct{}, error) {
+	if err := known(in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if err := s.deps.DB.ThemeRunDelete(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if _, err := s.changed(ctx); err != nil {
+		return nil, err
+	}
+	return nil, nil
+}

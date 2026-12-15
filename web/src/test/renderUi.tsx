@@ -28,15 +28,17 @@ export function renderUi(
 }
 
 /**
-Stubs fetch with a handler keyed by "METHOD /path".
+Stubs fetch with a handler keyed by "METHOD /path". A handler is given the
+JSON body that was sent, when there was one.
 */
-export function stubApi(routes: Record<string, () => Response>) {
+export function stubApi(routes: Record<string, (body: unknown) => Response>) {
   const fetchStub = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
     const key = `${init?.method ?? 'GET'} ${url.pathname}`;
     const handler = routes[key];
     if (!handler) throw new Error(`unexpected request: ${key}`);
-    return Promise.resolve(handler());
+    const sent: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    return Promise.resolve(handler(sent));
   };
   vi.stubGlobal('fetch', fetchStub);
 }

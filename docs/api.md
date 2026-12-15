@@ -138,6 +138,23 @@ POST /api/v1/notices
 - A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
+### Themes
+
+Which theme the wall is drawn with is the server's answer, so every screen agrees:
+
+```
+GET /api/v1/themes
+{ "active": "christmas", "shown": "",
+  "themes": [ { "key": "everyday" },
+              { "key": "christmas", "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } } ] }
+```
+
+- `active` is the one a parent is showing (`shown`), else the first whose run today is in, else `everyday`.
+- A run is the same days every year, both included, and may cross the new year. `PUT` and `DELETE /themes/{key}/run` set and stop it; Everyday has none.
+- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back. All four changes need a parent.
+- A change publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
+- The keys are `themes.Keys`, held equal to the design system's presets by a test. What a theme looks like is never on the wire.
+
 ## 7. What a module's service can bring
 
 A module's backend is one or more services, listed under the module in `modules.New`. A service says what it brings by what it implements; nothing else lists it.

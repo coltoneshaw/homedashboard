@@ -6,6 +6,7 @@ import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
 import { useNotices } from './useNotices';
 import { useOpenSheet } from './useOpenSheet';
+import { useWallPreset } from './useThemes';
 
 type Counts = Readonly<Record<number, number>>;
 type Asking = Module & { useAttention: NonNullable<Module['useAttention']> };
@@ -67,7 +68,7 @@ function RollUp({ modules, counts, children }: RollUpProperties) {
   );
 }
 
-type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people'> & {
+type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people' | 'preset'> & {
   /**
   The faces in the dock. Left out, the family as the server keeps it, each
   with what they have left today; with no server, the sample family.
@@ -79,13 +80,14 @@ type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people'> & {
 A wall screen as the shell draws it: the frame from the design system, the
 dock filled from the modules that are switched on, each face with what the
 modules and the notices say that person has left, each dock icon with what
-the notices say about its module, every module's sheets ready to open, and
-the alerts over all of it.
+the notices say about its module, every module's sheets ready to open, the
+alerts over all of it, and all of it in the theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
   const { nav, modules } = useRegistry();
   const notices = useNotices();
   const family = useFamily();
+  const preset = useWallPreset();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
   // What the feed says, by who it is for and by which module's screen it is about.
@@ -106,6 +108,7 @@ export function Screen({ children, people, ...frame }: Frame) {
   const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
     <WallScreen
       nav={dock}
+      preset={preset}
       people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
       {...frame}
     >

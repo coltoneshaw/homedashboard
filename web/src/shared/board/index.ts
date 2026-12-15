@@ -23,6 +23,7 @@ export { useFamily } from './useFamily';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
+export { useThemes, useWallPreset } from './useThemes';
 export { defineWidget, noSettings } from './widget';
 export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';

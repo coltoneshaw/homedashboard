@@ -2,6 +2,7 @@ import { Box, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { everyday } from '../theme/presets';
+import type { WallPreset } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
 import { pick } from '../internal/pick';
 import { Dock } from './Dock';
@@ -36,6 +37,10 @@ interface WallScreenProperties {
   Where the dock's faces lead on this screen. Left out, each opens that person's dashboard.
   */
   faces?: DockFaces;
+  /**
+  The theme to draw with. Left out, Everyday.
+  */
+  preset?: WallPreset;
   children: ReactNode;
 }
 
@@ -44,10 +49,18 @@ The frame every wall screen sits in: the theme, the header, the screen's
 tiles, and the dock held at the bottom. A screen gives it a header and its
 content and nothing else.
 */
-export function WallScreen({ active, nav, people, header, faces, children }: WallScreenProperties) {
+export function WallScreen({
+  active,
+  nav,
+  people,
+  header,
+  faces,
+  preset = everyday,
+  children,
+}: WallScreenProperties) {
   const [isReading, setIsReading] = useState(false);
   return (
-    <ThemedMantine surface={everyday}>
+    <ThemedMantine surface={preset}>
       <Stack p="xl" pt="lg" pb={0} gap="md" mih="100vh" className={pick(classes, 'screen')}>
         {header}
         {children}

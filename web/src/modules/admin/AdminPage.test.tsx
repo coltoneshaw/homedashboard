@@ -60,18 +60,6 @@ describe('AdminPage', () => {
     expect(screen.getByText(/as percentages and words/)).toBeVisible();
   });
 
-  it('switches the theme that is showing', async () => {
-    renderAdmin('/admin/themes');
-    expect(screen.getByText('The wall is showing Everyday')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Christmas colours' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Show Christmas now' }));
-    expect(screen.getByText('The wall is showing Christmas')).toBeVisible();
-    expect(
-      within(screen.getByRole('row', { name: /Christmas/ })).getByText('Showing now'),
-    ).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Show Everyday now' })).toBeVisible();
-  });
-
   it('says so when the address is not a section', () => {
     renderAdmin('/admin/nowhere');
     expect(screen.getByText('There is no Admin page here.')).toBeVisible();

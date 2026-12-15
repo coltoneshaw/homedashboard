@@ -146,7 +146,7 @@ function PlantsTile() {
 
 - `query`: pass the query and draw only the data. `shared/board/WidgetTile.test.tsx` shows each state.
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
-- `owner` and `emphasis` (`lead`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme.
+- `owner` and `emphasis` (`lead`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.

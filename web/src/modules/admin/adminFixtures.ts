@@ -32,7 +32,6 @@ Everything these sections keep while the app is open.
 export interface AdminState {
   devices: readonly DeviceRow[];
   webhooks: readonly WebhookRow[];
-  activeTheme: string;
 }
 
 export const startingAdmin: AdminState = {
@@ -70,7 +69,6 @@ export const startingAdmin: AdminState = {
       isOn: false,
     },
   ],
-  activeTheme: 'everyday',
 };
 
 export const roles = ['Adult', 'Kid'] as const;
@@ -81,14 +79,6 @@ export const webhookEvents = [
   'Dinner needs a head start',
   'A goal is logged',
 ] as const;
-
-/**
-When each theme preset runs, by preset key.
-*/
-export const themeRuns: Readonly<Record<string, string>> = {
-  everyday: 'All year',
-  christmas: 'December 1 to January 1',
-};
 
 /**
 Outside services the dashboard will read from. None is connected in this build.

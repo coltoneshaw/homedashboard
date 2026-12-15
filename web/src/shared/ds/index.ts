@@ -7,7 +7,8 @@ with when to use it, on the /design page.
 
 // Theme: one provider, one set of tokens, the seasonal presets.
 export { ThemedMantine } from './theme/ThemedMantine';
-export { everyday, presets } from './theme/presets';
+export { everyday, presetOf, presets } from './theme/presets';
+export type { WallPreset } from './theme/presets';
 
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';

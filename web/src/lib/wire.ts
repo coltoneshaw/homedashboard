@@ -672,3 +672,63 @@ export interface Integration {
 export interface IntegrationList {
   integrations: Integration[];
 }
+
+//////////
+// source: themes.go
+
+/**
+ * MonthDay is a day of every year: December 1.
+ */
+export interface MonthDay {
+  month: number /* int */;
+  day: number /* int */;
+}
+/**
+ * ThemeRun is the stretch of every year a theme shows by itself, both days
+ * included. From after To crosses the new year.
+ */
+export interface ThemeRun {
+  from: MonthDay;
+  to: MonthDay;
+}
+/**
+ * Theme is one of the looks the wall can be drawn with. What it looks like
+ * is the design system's; the server keeps only when it runs.
+ */
+export interface Theme {
+  /**
+   * Key names the theme: "christmas".
+   */
+  key: string;
+  /**
+   * Run is when it shows by itself. Left out for one that shows only when
+   * picked, and for Everyday, which shows when nothing else does.
+   */
+  run?: ThemeRun;
+}
+/**
+ * Themes is the response of GET /api/v1/themes: which theme the wall is
+ * drawn with now, and why.
+ */
+export interface Themes {
+  /**
+   * Active is the theme to draw with: the one a parent is showing, or the
+   * one whose run today is in, or Everyday.
+   */
+  active: string;
+  /**
+   * Shown is the theme a parent picked over the dates, or "" when the
+   * dates decide.
+   */
+  shown: string;
+  /**
+   * Themes is every theme, Everyday first.
+   */
+  themes: Theme[];
+}
+/**
+ * ThemeShownInput is the request body for PUT /api/v1/themes/shown.
+ */
+export interface ThemeShownInput {
+  theme: string;
+}
