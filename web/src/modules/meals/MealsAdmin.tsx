@@ -1,9 +1,9 @@
 import { ActionIcon, Group, Stack, Table, Text, Title } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
-import { useStock } from '@/modules/meals/stockStore';
-import type { RecipeRow } from './adminFixtures';
-import { personChoices, rowActions, useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
+import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
+import { useRecipeRows } from './recipesStore';
+import type { RecipeRow } from './recipesStore';
+import { useStock } from './stockStore';
 
 const blank: RecipeRow = { id: '', title: '', personId: '', time: '', ahead: '' };
 
@@ -11,8 +11,8 @@ const blank: RecipeRow = { id: '', title: '', personId: '', time: '', ahead: '' 
 Admin, Meals: the dinners the family makes, and what is in the house.
 */
 export function MealsAdmin() {
-  const [recipes, setRecipes] = useAdmin('recipes');
-  const [people] = useAdmin('people');
+  const [recipes, setRecipes] = useRecipeRows();
+  const [people] = useAdminPeople();
   const { stock, take, more } = useStock();
   return (
     <CrudAdmin

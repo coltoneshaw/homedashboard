@@ -1,14 +1,14 @@
 import { Badge } from '@mantine/core';
-import type { TaskRow } from './adminFixtures';
-import { personChoices, rowActions, useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
+import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
+import { useTaskRows } from './tasksStore';
+import type { TaskRow } from './tasksStore';
 
 /**
 Admin, Tasks: one-off to-dos and who they belong to.
 */
 export function TasksAdmin() {
-  const [tasks, setTasks] = useAdmin('tasks');
-  const [people] = useAdmin('people');
+  const [tasks, setTasks] = useTaskRows();
+  const [people] = useAdminPeople();
   const blank: TaskRow = { id: '', title: '', personId: '', due: '', isDone: false };
   return (
     <CrudAdmin

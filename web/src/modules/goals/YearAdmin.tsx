@@ -11,7 +11,7 @@ import {
 } from '@mantine/core';
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
-import { useAdmin } from './adminStore';
+import { useYearWords } from './yearStore';
 
 const pillarLabels = ['First pillar', 'Second pillar', 'Third pillar'] as const;
 
@@ -19,7 +19,7 @@ const pillarLabels = ['First pillar', 'Second pillar', 'Third pillar'] as const;
 Admin, Our year: the year's word, statement, guiding question and three pillars.
 */
 export function YearAdmin() {
-  const [year, setYear] = useAdmin('year');
+  const [year, setYear] = useYearWords();
   const [draft, setDraft] = useState(year);
   const [hasTried, setHasTried] = useState(false);
   const [isSaved, setIsSaved] = useState(false);

@@ -10,7 +10,7 @@ export { resetBoards, useBoardLayout } from './boardStore';
 export { useFrame } from './frame';
 export type { Metric } from './metric';
 export { defineModule } from './module';
-export type { Module } from './module';
+export type { AdminSection, Module } from './module';
 export { OffBoard } from './OffBoard';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';

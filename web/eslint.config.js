@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -7,6 +8,22 @@ import importX from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import tseslint from 'typescript-eslint';
+
+/**
+ * One zone per module: a module may not import any other module. What two
+ * modules need goes down to shared/ or lib/, or across by id through the
+ * registry (a widget, a sheet, a metric). Read from disk so a new module is
+ * covered the day its folder appears.
+ */
+const moduleZones = readdirSync(new URL('src/modules', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => ({
+    target: `./src/modules/${entry.name}`,
+    from: './src/modules',
+    except: [`./${entry.name}`],
+    message:
+      'A module never imports another module. Name its widget or sheet by id, or move what both need into shared/.',
+  }));
 
 /**
  * Lint policy. Carried from factoryd, the strictest of the projects this
@@ -128,6 +145,8 @@ export default tseslint.config(
                 './src/test',
                 './src/shared/ui',
                 './src/shared/board',
+                './src/shared/admin',
+                './src/shared/sample',
               ],
               from: './src/shared/ds',
               except: ['./index.ts'],
@@ -140,9 +159,15 @@ export default tseslint.config(
               message: "Import the board engine from '@/shared/board'; its files are private.",
             },
             {
+              target: ['./src/app', './src/modules', './src/test'],
+              from: './src/shared/admin',
+              except: ['./index.ts'],
+              message: "Import the Admin kit from '@/shared/admin'; its files are private.",
+            },
+            {
               target: './src/shared/ds',
-              from: './src/shared/board',
-              message: 'The design system is below the board engine and must not know it.',
+              from: ['./src/shared/board', './src/shared/admin', './src/shared/sample'],
+              message: 'The design system is the bottom of shared/ and knows nothing above it.',
             },
             {
               target: './src/modules',
@@ -150,6 +175,7 @@ export default tseslint.config(
               message:
                 'a module must not import the app shell; the shell is built from the modules.',
             },
+            ...moduleZones,
           ],
         },
       ],

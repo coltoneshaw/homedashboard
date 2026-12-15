@@ -3,6 +3,7 @@ import { defineModule } from '@/shared/board';
 import { MealsPage } from './MealsPage';
 import { StockPage } from './StockPage';
 import { dinnerSheet, tonightWidget, weekWidget } from './widgets';
+import { MealsAdmin } from './MealsAdmin';
 
 /**
 The week's dinners, groceries and what is in the house.
@@ -17,4 +18,12 @@ export const mealsModule = defineModule({
   ],
   widgets: [tonightWidget, weekWidget],
   sheets: [dinnerSheet],
+  admin: [
+    {
+      path: 'meals',
+      label: 'Meals',
+      about: 'Recipes, who cooks, and what is in the house.',
+      Component: MealsAdmin,
+    },
+  ],
 });

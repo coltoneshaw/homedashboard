@@ -1,7 +1,7 @@
 import { Badge } from '@mantine/core';
-import type { RewardRow } from './adminFixtures';
-import { rowActions, useAdmin } from './adminStore';
-import { CrudAdmin } from './CrudAdmin';
+import { CrudAdmin, rowActions } from '@/shared/admin';
+import { useRewardRows } from './choresAdminStore';
+import type { RewardRow } from './choresAdminStore';
 
 const blank: RewardRow = { id: '', title: '', detail: '', cost: 5, isOnWheel: false };
 
@@ -9,7 +9,7 @@ const blank: RewardRow = { id: '', title: '', detail: '', cost: 5, isOnWheel: fa
 Admin, Rewards: what stars buy, what each costs, and what is on the spin wheel.
 */
 export function RewardsAdmin() {
-  const [rewards, setRewards] = useAdmin('rewards');
+  const [rewards, setRewards] = useRewardRows();
   return (
     <CrudAdmin
       title="Rewards"

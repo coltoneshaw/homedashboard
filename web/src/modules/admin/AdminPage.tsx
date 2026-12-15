@@ -12,37 +12,68 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
+import { useRegistry } from '@/shared/board';
+import type { AdminSection } from '@/shared/board';
 import { ThemedMantine } from '@/shared/ds';
-import { adminSections } from './adminSections';
-import { CalendarAdmin } from './CalendarAdmin';
-import { ChoresAdmin } from './ChoresAdmin';
 import { DevicesAdmin } from './DevicesAdmin';
-import { GoalsAdmin } from './GoalsAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
-import { MealsAdmin } from './MealsAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
-import { RewardsAdmin } from './RewardsAdmin';
-import { TasksAdmin } from './TasksAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { WebhooksAdmin } from './WebhooksAdmin';
-import { YearAdmin } from './YearAdmin';
 
-const pages = {
-  people: <PeopleAdmin />,
-  chores: <ChoresAdmin />,
-  tasks: <TasksAdmin />,
-  rewards: <RewardsAdmin />,
-  goals: <GoalsAdmin />,
-  year: <YearAdmin />,
-  meals: <MealsAdmin />,
-  calendar: <CalendarAdmin />,
-  themes: <ThemesAdmin />,
-  devices: <DevicesAdmin />,
-  webhooks: <WebhooksAdmin />,
-  integrations: <IntegrationsAdmin />,
-} as const;
+/**
+The family comes first: every other section asks "who".
+*/
+const first: readonly AdminSection[] = [
+  {
+    path: 'people',
+    label: 'People',
+    about: 'Names, colours, who is a grown-up, and PINs.',
+    Component: PeopleAdmin,
+  },
+];
+
+/**
+What belongs to the dashboard itself and to no module, after the modules' own.
+*/
+const last: readonly AdminSection[] = [
+  {
+    path: 'themes',
+    label: 'Themes',
+    about: 'The look of the wall, and which one is showing.',
+    Component: ThemesAdmin,
+  },
+  {
+    path: 'devices',
+    label: 'Devices and tokens',
+    about: 'Screens that are let in, and revoking one.',
+    Component: DevicesAdmin,
+  },
+  {
+    path: 'webhooks',
+    label: 'Webhooks',
+    about: 'Messages sent out when something happens.',
+    Component: WebhooksAdmin,
+  },
+  {
+    path: 'integrations',
+    label: 'Integrations',
+    about: 'Outside services and what each will feed.',
+    Component: IntegrationsAdmin,
+  },
+];
+
+/**
+Every Admin section: the family, then what each module that is switched on
+brings, then the dashboard's own.
+*/
+function useAdminSections(): readonly AdminSection[] {
+  const { modules } = useRegistry();
+  return [...first, ...modules.flatMap((module) => module.admin ?? []), ...last];
+}
 
 function Overview() {
+  const adminSections = useAdminSections();
   return (
     <Stack gap="md">
       <Stack gap={0}>
@@ -64,12 +95,14 @@ function Overview() {
 }
 
 /**
-The admin area: plain forms and tables for a laptop or phone, one section
-per thing the wall shows, all on sample data for now.
+The admin area: plain forms and tables for a laptop or phone. Its sections
+are the family, whatever each module brings, and the dashboard's own, all
+on sample data for now.
 */
 export function AdminPage() {
   const [isMenuOpen, menu] = useDisclosure(false);
   const { pathname } = useLocation();
+  const adminSections = useAdminSections();
   return (
     <ThemedMantine surface="admin">
       <AppShell
@@ -116,7 +149,7 @@ export function AdminPage() {
           <Routes>
             <Route index element={<Overview />} />
             {adminSections.map((section) => (
-              <Route key={section.path} path={section.path} element={pages[section.path]} />
+              <Route key={section.path} path={section.path} element={<section.Component />} />
             ))}
             <Route path="*" element={<Text>There is no Admin page here.</Text>} />
           </Routes>

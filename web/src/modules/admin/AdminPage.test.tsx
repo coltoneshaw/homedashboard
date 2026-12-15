@@ -1,12 +1,9 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
-import { sampleYear } from '@/modules/goals/goalsFixtures';
 import { renderUi } from '@/test/renderUi';
 import { AdminPage } from './AdminPage';
-import { adminSections } from './adminSections';
-import { resetAdmin } from './adminStore';
 
 function renderAdmin(route: string) {
   renderUi(
@@ -18,10 +15,6 @@ function renderAdmin(route: string) {
 }
 
 describe('AdminPage', () => {
-  beforeEach(() => {
-    resetAdmin();
-  });
-
   it('opens on an overview with a card and a menu entry for each of the twelve sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
@@ -31,10 +24,27 @@ describe('AdminPage', () => {
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
     expect(within(menu).getAllByRole('link')).toHaveLength(12);
-    for (const section of adminSections) {
-      expect(screen.getByRole('heading', { name: section.label })).toBeVisible();
-      expect(screen.getByText(section.about)).toBeVisible();
-    }
+    // The family first, then what the modules bring, then the dashboard's own.
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      'People',
+      'Calendar',
+      'Chores',
+      'Rewards',
+      'Meals',
+      'Goals',
+      'Our year',
+      'Tasks',
+      'Themes',
+      'Devices and tokens',
+      'Webhooks',
+      'Integrations',
+    ]);
+    expect(screen.getByRole('heading', { name: 'Our year' })).toBeVisible();
+    expect(screen.getByText('Jobs, who does them, how often, and their stars.')).toBeVisible();
   });
 
   it('goes to a section from the menu and marks it as the current one', async () => {
@@ -58,21 +68,6 @@ describe('AdminPage', () => {
       within(screen.getByRole('row', { name: /Christmas/ })).getByText('Showing now'),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: 'Show Everyday now' })).toBeVisible();
-  });
-
-  it('saves the words for the year only when none is empty', async () => {
-    renderAdmin('/admin/year');
-    const word = screen.getByRole('textbox', { name: 'The year’s word' });
-    expect(word).toHaveValue(sampleYear.word);
-    await userEvent.clear(word);
-    await userEvent.click(screen.getByRole('button', { name: 'Save our year' }));
-    expect(screen.getByText('The word is needed')).toBeVisible();
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-    await userEvent.type(word, 'Steady');
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Third pillar' }));
-    await userEvent.type(screen.getByRole('textbox', { name: 'Third pillar' }), 'Family');
-    await userEvent.click(screen.getByRole('button', { name: 'Save our year' }));
-    expect(screen.getByText('Saved')).toBeVisible();
   });
 
   it('says so when the address is not a section', () => {

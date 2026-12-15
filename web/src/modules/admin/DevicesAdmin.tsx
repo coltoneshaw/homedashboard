@@ -1,9 +1,9 @@
 import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
+import { CrudAdmin, rowActions } from '@/shared/admin';
 import { deviceKinds } from './adminFixtures';
 import type { DeviceRow } from './adminFixtures';
-import { rowActions, useAdmin } from './adminStore';
-import { CrudAdmin } from './CrudAdmin';
+import { useAdmin } from './adminStore';
 
 const blank: DeviceRow = { id: '', name: '', kind: 'Wall', lastSeen: 'Never', isRevoked: false };
 

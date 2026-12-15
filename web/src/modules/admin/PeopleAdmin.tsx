@@ -1,9 +1,8 @@
 import { Badge } from '@mantine/core';
 import { samplePeople } from '@/shared/ds';
+import { CrudAdmin, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
+import type { PersonRow } from '@/shared/admin';
 import { roles } from './adminFixtures';
-import type { PersonRow } from './adminFixtures';
-import { rowActions, useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
 
 const blank: PersonRow = {
   id: '',
@@ -18,7 +17,7 @@ const blank: PersonRow = {
 Admin, People: profiles, colours, roles and PINs.
 */
 export function PeopleAdmin() {
-  const [people, setPeople] = useAdmin('people');
+  const [people, setPeople] = useAdminPeople();
   return (
     <CrudAdmin
       title="People"

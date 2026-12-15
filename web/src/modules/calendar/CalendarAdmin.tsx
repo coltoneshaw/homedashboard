@@ -1,7 +1,6 @@
-import { calendarShows } from './adminFixtures';
-import type { CalendarRow } from './adminFixtures';
-import { personChoices, rowActions, useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
+import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
+import { calendarShows, useCalendarRows } from './calendarsStore';
+import type { CalendarRow } from './calendarsStore';
 
 const blank: CalendarRow = { id: '', name: '', personId: '', shows: 'Everything' };
 
@@ -9,8 +8,8 @@ const blank: CalendarRow = { id: '', name: '', personId: '', shows: 'Everything'
 Admin, Calendar: which calendars feed the wall, whose each one is, and what it shows.
 */
 export function CalendarAdmin() {
-  const [calendars, setCalendars] = useAdmin('calendars');
-  const [people] = useAdmin('people');
+  const [calendars, setCalendars] = useCalendarRows();
+  const [people] = useAdminPeople();
   return (
     <CrudAdmin
       title="Calendar"

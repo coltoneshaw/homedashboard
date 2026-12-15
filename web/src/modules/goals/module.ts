@@ -11,6 +11,8 @@ import {
   yearWidget,
 } from './widgets';
 import { YearPage } from './YearPage';
+import { GoalsAdmin } from './GoalsAdmin';
+import { YearAdmin } from './YearAdmin';
 
 /**
 The family's goals: the year's word, each goal as a tile that can go on any
@@ -27,4 +29,18 @@ export const goalsModule = defineModule({
   ],
   widgets: [yearWidget, goalWidget, keptWidget, myGoalsWidget, moneyGoalsWidget],
   sheets: [goalSheet],
+  admin: [
+    {
+      path: 'goals',
+      label: 'Goals',
+      about: 'Every goal on the wall, its pillar and its owner.',
+      Component: GoalsAdmin,
+    },
+    {
+      path: 'year',
+      label: 'Our year',
+      about: 'The year’s word, statement, question and pillars.',
+      Component: YearAdmin,
+    },
+  ],
 });

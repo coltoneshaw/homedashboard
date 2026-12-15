@@ -1,14 +1,13 @@
-import { cadences } from './adminFixtures';
-import type { ChoreRow } from './adminFixtures';
-import { personChoices, rowActions, useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
+import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
+import { cadences, useChoreRows } from './choresAdminStore';
+import type { ChoreRow } from './choresAdminStore';
 
 /**
 Admin, Chores: the job list, who does each one, how often, and its stars.
 */
 export function ChoresAdmin() {
-  const [chores, setChores] = useAdmin('chores');
-  const [people] = useAdmin('people');
+  const [chores, setChores] = useChoreRows();
+  const [people] = useAdminPeople();
   const blank: ChoreRow = {
     id: '',
     title: '',

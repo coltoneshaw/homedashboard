@@ -13,6 +13,22 @@ export interface ModuleRoute {
 }
 
 /**
+One section of Admin a module brings: the forms for what it keeps.
+*/
+export interface AdminSection {
+  /**
+  Its address under /admin: "chores".
+  */
+  path: string;
+  label: string;
+  /**
+  One line on the Admin overview saying what is set up there.
+  */
+  about: string;
+  Component: ComponentType;
+}
+
+/**
 Everything one area of the dashboard brings: its place in the dock, its
 pages, the widgets it can put on a board and the sheets it can open. The
 shell is built from the list of these and knows nothing else about a module.
@@ -27,6 +43,10 @@ export interface Module {
   routes?: readonly ModuleRoute[];
   widgets?: readonly Widget[];
   sheets?: readonly Sheet[];
+  /**
+  Its sections in Admin.
+  */
+  admin?: readonly AdminSection[];
   /**
   Numbers it keeps that a goal can follow.
   */

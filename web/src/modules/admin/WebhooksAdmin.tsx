@@ -1,8 +1,8 @@
 import { Badge, Code } from '@mantine/core';
+import { CrudAdmin, rowActions } from '@/shared/admin';
 import { webhookEvents } from './adminFixtures';
 import type { WebhookRow } from './adminFixtures';
-import { rowActions, useAdmin } from './adminStore';
-import { CrudAdmin } from './CrudAdmin';
+import { useAdmin } from './adminStore';
 
 const blank: WebhookRow = { id: '', name: '', event: webhookEvents[0], url: '', isOn: true };
 

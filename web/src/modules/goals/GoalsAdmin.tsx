@@ -1,11 +1,11 @@
 import { Badge, Group } from '@mantine/core';
-import type { Goal } from '@/modules/goals/goalsFixtures';
-import { useGoals } from '@/modules/goals/goalsStore';
-import { startingProgress } from '@/modules/goals/newGoal';
+import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { samplePeople } from '@/shared/ds';
 import type { GoalStatusName } from '@/shared/ds';
-import { useAdmin } from './adminStore';
-import { CrudAdmin, PersonCell } from './CrudAdmin';
+import type { Goal } from './goalsFixtures';
+import { useGoals } from './goalsStore';
+import { startingProgress } from './newGoal';
+import { useYearWords } from './yearStore';
 
 interface GoalRow {
   id: string;
@@ -59,7 +59,7 @@ Admin, Goals: every goal on the wall. It edits the same goals the wall shows.
 */
 export function GoalsAdmin() {
   const { goals, add, update, remove } = useGoals();
-  const [year] = useAdmin('year');
+  const [year] = useYearWords();
   const rows = goals.map((goal) => toRow(goal));
 
   // Whoever already shares a goal stays a choice, so editing never drops an owner.
