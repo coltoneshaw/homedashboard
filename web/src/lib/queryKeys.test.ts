@@ -51,6 +51,7 @@ describe('qk', () => {
       'reset',
       'today',
       'dashboard',
+      'modules',
     ]);
   });
 });

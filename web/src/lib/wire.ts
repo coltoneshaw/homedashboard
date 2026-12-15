@@ -138,6 +138,45 @@ export interface ApiTokenCreated {
 }
 
 //////////
+// source: modules.go
+
+/**
+ * Module is one part of the dashboard and whether this family has it on.
+ */
+export interface Module {
+  /**
+   * ID is the module's key: "meals".
+   */
+  id: string;
+  name: string;
+  /**
+   * About is one line on what the module is.
+   */
+  about: string;
+  /**
+   * IsEnabled is false for a module a parent switched off: it leaves the
+   * dock, its pages do not open and its tiles are not drawn.
+   */
+  isEnabled: boolean;
+  /**
+   * IsCore marks a module that cannot be switched off.
+   */
+  isCore: boolean;
+}
+/**
+ * ModuleList is the response of GET /api/v1/modules, in dock order.
+ */
+export interface ModuleList {
+  modules: Module[];
+}
+/**
+ * ModuleInput is the request body for PUT /api/v1/modules/{id}.
+ */
+export interface ModuleInput {
+  isEnabled: boolean;
+}
+
+//////////
 // source: people.go
 
 /**

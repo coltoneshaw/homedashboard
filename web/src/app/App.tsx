@@ -2,7 +2,7 @@ import { AppShell, Group, Title } from '@mantine/core';
 import { Route, Routes } from 'react-router';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { RegistryProvider } from '@/shared/board';
+import { RegistryProvider, useRegistry } from '@/shared/board';
 import { ThemedMantine } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
@@ -30,19 +30,27 @@ function AdminShell() {
 
 /**
 The shell. Every page comes from a module in `modules.ts`; nothing here
-names one. An address no module answers gets the plain status page.
+names one. An address no module answers, or one whose module is switched
+off, gets the plain status page.
 */
+function ModuleRoutes() {
+  const registry = useRegistry();
+  return (
+    <Routes>
+      {registry.modules.flatMap((module) =>
+        (module.routes ?? []).map((route) => (
+          <Route key={route.path} path={route.path} element={<route.Component />} />
+        )),
+      )}
+      <Route path="*" element={<AdminShell />} />
+    </Routes>
+  );
+}
+
 export function App() {
   return (
     <RegistryProvider modules={modules}>
-      <Routes>
-        {modules.flatMap((module) =>
-          (module.routes ?? []).map((route) => (
-            <Route key={route.path} path={route.path} element={<route.Component />} />
-          )),
-        )}
-        <Route path="*" element={<AdminShell />} />
-      </Routes>
+      <ModuleRoutes />
     </RegistryProvider>
   );
 }

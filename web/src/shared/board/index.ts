@@ -17,6 +17,7 @@ export { RegistryProvider } from './RegistryProvider';
 export { Screen } from './Screen';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
+export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useOpenSheet } from './useOpenSheet';
 export { defineWidget, noSettings } from './widget';
 export type { Placement, WidgetProperties } from './widget';

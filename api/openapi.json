@@ -622,6 +622,64 @@
         ],
         "type": "object"
       },
+      "Module": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isCore": {
+            "type": "boolean"
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "about",
+          "isEnabled",
+          "isCore"
+        ],
+        "type": "object"
+      },
+      "ModuleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "isEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isEnabled"
+        ],
+        "type": "object"
+      },
+      "ModuleList": {
+        "additionalProperties": false,
+        "properties": {
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/Module"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "modules"
+        ],
+        "type": "object"
+      },
       "Person": {
         "additionalProperties": false,
         "properties": {
@@ -1993,6 +2051,115 @@
         "summary": "Outside systems and whether each is connected",
         "tags": [
           "System"
+        ]
+      }
+    },
+    "/modules": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.",
+        "operationId": "list-modules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The parts of the dashboard, on or off",
+        "tags": [
+          "Modules"
+        ]
+      }
+    },
+    "/modules/{id}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA module that is off leaves the dock, its pages do not open and its tiles are not drawn. Its data is kept. Today, People and Admin cannot be switched off.",
+        "operationId": "update-module",
+        "parameters": [
+          {
+            "description": "The module, such as meals",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module, such as meals",
+              "pattern": "^[a-z][a-z0-9]{0,29}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Switch a module on or off",
+        "tags": [
+          "Modules"
         ]
       }
     },

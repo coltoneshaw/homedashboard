@@ -42,4 +42,5 @@ export const qk = {
   reset: keys('reset'),
   today: keys('today'),
   dashboard: keys('dashboard'),
+  modules: keys('modules'),
 };

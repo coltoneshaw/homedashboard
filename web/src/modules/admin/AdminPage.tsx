@@ -17,6 +17,7 @@ import type { AdminSection } from '@/shared/board';
 import { ThemedMantine } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
+import { ModulesAdmin } from './ModulesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { WebhooksAdmin } from './WebhooksAdmin';
@@ -37,6 +38,12 @@ const first: readonly AdminSection[] = [
 What belongs to the dashboard itself and to no module, after the modules' own.
 */
 const last: readonly AdminSection[] = [
+  {
+    path: 'modules',
+    label: 'Modules',
+    about: 'Which parts of the dashboard this family has on.',
+    Component: ModulesAdmin,
+  },
   {
     path: 'themes',
     label: 'Themes',

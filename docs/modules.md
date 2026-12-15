@@ -206,11 +206,12 @@ Done, on `worktree-dashboard`:
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test.
+- From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
 
 Not done:
 
-- From Step 4: the `modules` table and the Admin switch per module; the Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`.
+- The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
 - The Arrange button is not yet behind the parent PIN on the wall, so on an enrolled wall a save is refused until a parent has unlocked it.
 - A change made on one screen reaches another when that screen next asks; the frontend does not yet listen to the event stream that the server already publishes `board.updated` on.
 - Step 4b (section 14), then Steps 5 and 6.
