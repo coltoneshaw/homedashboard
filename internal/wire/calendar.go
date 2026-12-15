@@ -24,6 +24,26 @@ type CalendarEvent struct {
 	Kind string `json:"kind" enum:"event,travel,special_date,goal" tstype:"'event' | 'travel' | 'special_date' | 'goal'"`
 	// TimeLabel is when, in words: "9:30 to 10:15", or "All day".
 	TimeLabel string `json:"timeLabel"`
+	// EntryID is what to change or remove it by. Left out for a date
+	// another feature contributes.
+	EntryID int64 `json:"entryId,omitempty"`
+	// IsEditable is true for an event of a calendar the dashboard may
+	// write to.
+	IsEditable bool `json:"isEditable"`
+}
+
+// CalendarEventInput is an event as someone writes it. It is written to
+// the calendar it belongs to, where it lives.
+type CalendarEventInput struct {
+	// FeedID is the calendar to add it to. Needed to add one; an event
+	// stays on its calendar when it is changed.
+	FeedID int64  `json:"feedId,omitempty" minimum:"1"`
+	Title  string `json:"title" minLength:"1" maxLength:"300"`
+	// Start and End are when. For an all-day event only their days count,
+	// where the household lives, and End is the last day it covers.
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	IsAllDay bool      `json:"isAllDay"`
 }
 
 // CalendarEventList is the answer from GET /api/v1/calendar/events.
@@ -36,6 +56,9 @@ type CalendarEventList struct {
 type CalendarFeed struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	// CanWrite is true for a calendar events can be added to: one the
+	// connected parent may change.
+	CanWrite bool `json:"canWrite"`
 	// PersonID is whose it is on the wall. Left out, everyone's.
 	PersonID *int64 `json:"personId,omitempty"`
 	// Shows is everything, busy (its times without its words) or hidden

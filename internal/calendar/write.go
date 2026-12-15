@@ -1,0 +1,195 @@
+package calendar
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// The calendar is Google's: an event is written there first, as the parent
+// whose connection reads its calendar, and kept here only once Google has
+// answered with it. Nothing is written to a calendar that is hidden, that
+// shows only its times, or that its reader may not change.
+
+// writer returns a feed that may be written to and the connection to write
+// it through.
+func (s *Service) writer(ctx context.Context, feedID int64) (feed, *outside.Conn, error) {
+	f, err := getFeed(ctx, s.deps.DB, feedID)
+	if errors.Is(err, store.ErrNotFound) {
+		return f, nil, kit.Refuse("There is no such calendar.")
+	}
+	if err != nil {
+		return f, nil, err
+	}
+	switch {
+	case f.Shows != showsEverything:
+		return f, nil, kit.Refuse("That calendar is not shown on the wall, so nothing is written to it.")
+	case !f.CanWrite:
+		return f, nil, kit.Refuse("That calendar can only be read.")
+	case f.AccountID == nil:
+		return f, nil, kit.Refuse("Nobody is connected to that calendar. Connect it under Admin, Integrations.")
+	}
+	readers, err := s.readers(ctx)
+	if err != nil {
+		return f, nil, err
+	}
+	conn, err := kit.ConnectAs(ctx, s.deps, Google, readers[*f.AccountID])
+	if err != nil {
+		return f, nil, kit.When(err, outside.ErrNotConfigured,
+			"Nobody is connected to that calendar. Connect it under Admin, Integrations.")
+	}
+	return f, conn, nil
+}
+
+// refusedWords turns Google's no into something a parent can act on. A
+// connection made before the dashboard wrote anything may only read.
+func refusedWords(err error) error {
+	err = kit.When(err, outside.ErrRefused,
+		"Google would not allow it. Connect Google Calendar again under Admin, Integrations, to let the dashboard write.")
+	return kit.When(err, outside.ErrRevoked, "Google Calendar needs connecting again, under Admin, Integrations.")
+}
+
+// asGoogle is an event as Google is given it. An all-day event is days,
+// the last one not included.
+func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleEvent, error) {
+	out := googleEvent{Summary: in.Title}
+	if in.End.Before(in.Start) {
+		return out, kit.Invalid("It cannot end before it starts.")
+	}
+	if in.IsAllDay {
+		first, last := in.Start.In(loc), in.End.In(loc)
+		out.Start.Date = first.Format(time.DateOnly)
+		out.End.Date = last.AddDate(0, 0, 1).Format(time.DateOnly)
+		return out, nil
+	}
+	out.Start.DateTime = in.Start.Format(time.RFC3339)
+	out.End.DateTime = in.End.Format(time.RFC3339)
+	return out, nil
+}
+
+// keep saves what Google answered with and returns it as the wall shows it.
+func (s *Service) keep(ctx context.Context, f *feed, got *googleEvent, local home.Local) (*eventOutput, error) {
+	starts, ends, allDay, ok := span(got.Start, got.End, local.Loc)
+	if got.ID == "" || !ok {
+		return nil, fmt.Errorf("calendar: google answered with an event that cannot be read: %w", outside.ErrUnreachable)
+	}
+	if _, err := saveEvent(ctx, s.deps.DB, &event{
+		FeedID: f.ID, Ref: got.ID, Etag: outside.Clip(got.Etag, 200), Title: outside.Clip(got.Summary, 300),
+		StartsAt: starts, EndsAt: ends, AllDay: allDay,
+	}, s.deps.Clock.Now()); err != nil {
+		return nil, err
+	}
+	saved, err := getShownEventByRef(ctx, s.deps.DB, f.ID, got.ID)
+	if err != nil {
+		return nil, err
+	}
+	shownAs := shown(&saved, local)
+	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
+}
+
+func eventsAddress(f *feed) string {
+	return google + "/calendars/" + url.PathEscape(f.Ref) + "/events"
+}
+
+type eventOutput struct {
+	Body wire.CalendarEvent
+}
+
+type addEventInput struct {
+	Body wire.CalendarEventInput
+}
+
+func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput, error) {
+	if in.Body.FeedID == 0 {
+		return nil, kit.Invalid("Say which calendar to add it to.")
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	f, conn, err := s.writer(ctx, in.Body.FeedID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	body, err := asGoogle(&in.Body, local.Loc)
+	if err != nil {
+		return nil, err
+	}
+	var got googleEvent
+	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
+	}
+	out, err := s.keep(ctx, &f, &got, local)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+// editable returns a kept event that may be changed, its feed and the
+// connection to change it through.
+func (s *Service) editable(ctx context.Context, id int64) (event, feed, *outside.Conn, error) {
+	e, err := getShownEvent(ctx, s.deps.DB, id)
+	if err != nil {
+		return e, feed{}, nil, err
+	}
+	f, conn, err := s.writer(ctx, e.FeedID)
+	return e, f, conn, err
+}
+
+type setEventInput struct {
+	kit.IDPath
+	Body wire.CalendarEventInput
+}
+
+func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	e, f, conn, err := s.editable(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID {
+		return nil, kit.Invalid("An event stays on its calendar.")
+	}
+	body, err := asGoogle(&in.Body, local.Loc)
+	if err != nil {
+		return nil, err
+	}
+	var got googleEvent
+	call := outside.Call{Method: http.MethodPatch, URL: eventsAddress(&f) + "/" + url.PathEscape(e.Ref), Body: body}
+	if err := conn.JSON(ctx, call, &got); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change event: %w", err)))
+	}
+	out, err := s.keep(ctx, &f, &got, local)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+func (s *Service) removeEvent(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
+	e, f, conn, err := s.editable(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	call := outside.Call{Method: http.MethodDelete, URL: eventsAddress(&f) + "/" + url.PathEscape(e.Ref)}
+	if err := conn.JSON(ctx, call, nil); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: remove event: %w", err)))
+	}
+	if _, err := deleteEvent(ctx, s.deps.DB, f.ID, e.Ref); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
+}

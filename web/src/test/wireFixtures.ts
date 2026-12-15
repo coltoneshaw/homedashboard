@@ -211,6 +211,7 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     personIds: [],
     kind: 'event',
     timeLabel: '5:00 to 6:00',
+    isEditable: false,
     ...overrides,
   };
 }
@@ -218,6 +219,7 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
 export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFeed {
   return {
     id: 1,
+    canWrite: true,
     name: 'Family',
     shows: 'everything',
     readAsPersonId: 1,

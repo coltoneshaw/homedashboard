@@ -32,6 +32,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -299,14 +300,18 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 func (s *Server) audit(ctx huma.Context, next func(huma.Context)) {
 	started := s.home.Clock.Now()
 	with, note := kit.WithAudit(ctx.Context())
+	// Any call a handler makes to an outside system is kept with its line.
+	with, calls := kit.Traced(with)
 	// It is written as the status is set, before the answer goes out: by
 	// the time someone hears back, what they did is in the log.
 	next(&auditedRequest{request: huma.WithContext(ctx, with), record: func(status int) {
-		s.recordRequest(with, ctx, note, started, status)
+		s.recordRequest(with, ctx, note, calls, started, status)
 	}})
 }
 
-func (s *Server) recordRequest(ctx context.Context, req huma.Context, note *kit.Audit, started time.Time, status int) {
+func (s *Server) recordRequest(
+	ctx context.Context, req huma.Context, note *kit.Audit, calls *outside.Trace, started time.Time, status int,
+) {
 	op, method := req.Operation(), req.Method()
 	_, changes := kit.ToldBy(op)
 	read := method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
@@ -318,7 +323,7 @@ func (s *Server) recordRequest(ctx context.Context, req huma.Context, note *kit.
 		module = platformModule
 	}
 	entry := kit.Entry{
-		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Started: started, Actor: &note.Who,
+		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Started: started, Actor: &note.Who, Calls: calls,
 		Title: requestWords(status),
 		Code:  kit.CodeOfStatus(status), Refused: status < http.StatusInternalServerError,
 		Facts: []kit.Fact{

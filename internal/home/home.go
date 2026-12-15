@@ -170,7 +170,9 @@ type Event struct {
 	Title                              string
 	Start, End                         time.Time
 	AllDay, Family, Masked, ShowInWeek bool
-	PersonIDs                          []int64
+	// Editable is true for a stored entry that may be changed or removed.
+	Editable  bool
+	PersonIDs []int64
 	// Display is "normal" or "background".
 	Display string
 	// Kind is "event", "travel", "special_date" or "goal".

@@ -2,10 +2,11 @@
 // from, their events, what each one shows, and the dates other features
 // contribute.
 //
-// Events come from Google Calendar, which each parent connects for
+// Events live in Google Calendar, which each parent connects for
 // themselves in Admin. They are read into the module's own tables on a
 // timer (google.go) and served from there, so the wall never waits on
-// Google. Nothing here writes to anyone's calendar.
+// Google. An event added, changed or removed here is written to Google
+// first (write.go) and kept only once Google has it.
 package calendar
 
 import (
@@ -74,6 +75,7 @@ func shown(e *event, local home.Local) home.Event {
 		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
 		Family: e.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "event",
+		Editable:  e.CanWrite && e.Shows == showsEverything,
 		PersonIDs: []int64{},
 	}
 	if e.PersonID != nil {
@@ -105,6 +107,19 @@ func (s *Service) Routes(api huma.API) {
 		"Say whose a calendar is and what it shows", "Calendar", auth.CapParent,
 		kit.Describe("A calendar that is found starts hidden. Showing one reads its events at once."),
 		kit.Tells("calendar.feed_changed", ID)), s.setFeed)
+	huma.Register(api, kit.Op("add-calendar-event", http.MethodPost, "/calendar/events",
+		"Add an event to a calendar", "Calendar", auth.CapParent,
+		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. 409 "+
+			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
+		kit.Tells("calendar.event_changed", ID)), s.addEvent)
+	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
+		"Change an event", "Calendar", auth.CapParent,
+		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own."),
+		kit.Tells("calendar.event_changed", ID)), s.setEvent)
+	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
+		"Remove an event", "Calendar", auth.CapParent,
+		kit.Describe("Removes it in Google. One occurrence of a repeating event is removed on its own."),
+		kit.Tells("calendar.event_changed", ID)), s.removeEvent)
 }
 
 type listEventsInput struct {
@@ -133,16 +148,21 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 	out := &eventsOutput{Body: wire.CalendarEventList{Events: make([]wire.CalendarEvent, 0, len(events))}}
 	for i := range events {
 		e := &events[i]
-		people := e.PersonIDs
-		if people == nil {
-			people = []int64{}
-		}
-		out.Body.Events = append(out.Body.Events, wire.CalendarEvent{
-			ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
-			IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
-		})
+		out.Body.Events = append(out.Body.Events, toWireEvent(e))
 	}
 	return out, nil
+}
+
+func toWireEvent(e *home.Event) wire.CalendarEvent {
+	people := e.PersonIDs
+	if people == nil {
+		people = []int64{}
+	}
+	return wire.CalendarEvent{
+		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
+		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
+		EntryID: e.EntryID, IsEditable: e.Editable,
+	}
 }
 
 type feedsOutput struct {
@@ -167,7 +187,10 @@ func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
 }
 
 func toWireFeed(f *feed, readers map[int64]int64) wire.CalendarFeed {
-	out := wire.CalendarFeed{ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, SyncedAt: f.PulledAt}
+	out := wire.CalendarFeed{
+		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, SyncedAt: f.PulledAt,
+		CanWrite: f.CanWrite && f.AccountID != nil,
+	}
 	if f.AccountID != nil {
 		if person, ok := readers[*f.AccountID]; ok {
 			out.ReadAsPersonID = &person

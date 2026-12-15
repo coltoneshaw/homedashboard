@@ -19,10 +19,13 @@ const Google = "google_calendar"
 // google is where Google Calendar answers.
 const google = "https://www.googleapis.com/calendar/v3"
 
-// readOnly is all that is asked of a parent: to read their calendars. The
-// day the dashboard writes back, a wider scope goes here and Admin asks
-// each parent to connect again.
-const readOnly = "https://www.googleapis.com/auth/calendar.readonly"
+// What is asked of a parent: to read which calendars they have, and to read
+// and write the events on them. Never to make, remove or share a calendar.
+// A parent who connected when less was asked is told to connect again.
+const (
+	scopeCalendars = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+	scopeEvents    = "https://www.googleapis.com/auth/calendar.events"
+)
 
 const (
 	// daysBack and daysAhead are the window that is kept. A repeating event
@@ -46,13 +49,13 @@ func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:     Google,
 		Name:    "Google Calendar",
-		Detail:  "Each parent's calendars, read onto the wall. Pick which to show under Admin, Calendar.",
+		Detail:  "Each parent's calendars on the wall, both ways: read from Google, and what is added or changed here is written back. Pick which to show under Admin, Calendar.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
 		//nolint:gosec // G101: these are Google's public addresses, not a credential
 		OAuth: &outside.OAuth{
 			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 			TokenURL: "https://oauth2.googleapis.com/token",
-			Scopes:   []string{readOnly},
+			Scopes:   []string{scopeCalendars, scopeEvents},
 			// Google gives a lasting permission only when asked for offline
 			// access, and only reliably when it asks the person again.
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
@@ -87,21 +90,24 @@ type googleCalendars struct {
 // googleWhen is the start or the end of an event: a day for an all-day
 // event, an instant otherwise.
 type googleWhen struct {
-	Date     string `json:"date"`
-	DateTime string `json:"dateTime"`
+	Date     string `json:"date,omitempty"`
+	DateTime string `json:"dateTime,omitempty"`
 }
 
 // googleEvents is one page of a calendar's events.
 type googleEvents struct {
-	NextPageToken string `json:"nextPageToken"`
-	Items         []struct {
-		ID      string     `json:"id"`
-		Status  string     `json:"status"`
-		Etag    string     `json:"etag"`
-		Summary string     `json:"summary"`
-		Start   googleWhen `json:"start"`
-		End     googleWhen `json:"end"`
-	} `json:"items"`
+	NextPageToken string        `json:"nextPageToken"`
+	Items         []googleEvent `json:"items"`
+}
+
+// googleEvent is one event as Google gives it, and as it is given one.
+type googleEvent struct {
+	ID      string     `json:"id,omitempty"`
+	Status  string     `json:"status,omitempty"`
+	Etag    string     `json:"etag,omitempty"`
+	Summary string     `json:"summary"`
+	Start   googleWhen `json:"start"`
+	End     googleWhen `json:"end"`
 }
 
 // pull makes the module's tables match what one parent's Google account

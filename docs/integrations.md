@@ -129,7 +129,7 @@ Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
 OAuth: &outside.OAuth{
 	AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 	TokenURL: "https://oauth2.googleapis.com/token",
-	Scopes:   []string{"https://www.googleapis.com/auth/calendar.readonly"},
+	Scopes:   []string{"https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.events"},
 	Params:   map[string]string{"access_type": "offline", "prompt": "consent"},
 },
 ```
@@ -161,7 +161,7 @@ A system whose address a parent sets (the example's almanac) is pointed at the f
 | Key | Module | Reads | Pace |
 |---|---|---|---|
 | `budget` | money | YNAB, OAuth, read-only, one connection for the household: this month's categories with what was set aside and spent, into `money_categories`. Amounts are kept and never sent to a screen | hourly |
-| `google_calendar` | calendar | Google Calendar, OAuth, read-only, each parent's own account: the calendars they can see into `calendar_feeds` (hidden until a parent shows one), and the events of the shown ones for a year back and two ahead into `calendar_events` | 15 minutes; 1 while a calendar screen is open |
+| `google_calendar` | calendar | Google Calendar, OAuth, both ways (it reads which calendars there are, and reads and writes their events; an event added, changed or removed on the dashboard is written to Google first, as the parent whose connection reads that calendar, and never to one that is hidden, read-only or shows only its times), each parent's own account: the calendars they can see into `calendar_feeds` (hidden until a parent shows one), and the events of the shown ones for a year back and two ahead into `calendar_events` | 15 minutes; 1 while a calendar screen is open |
 
 A calendar two parents can both see is one feed, read through one of them; if that parent disconnects, the other's next sync takes it over with its settings. Between whole reads of the window (every six hours) only what changed is read.
 

@@ -170,10 +170,17 @@
             "format": "date-time",
             "type": "string"
           },
+          "entryId": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           },
           "isAllDay": {
+            "type": "boolean"
+          },
+          "isEditable": {
             "type": "boolean"
           },
           "isFamily": {
@@ -222,7 +229,41 @@
           "isMasked",
           "personIds",
           "kind",
-          "timeLabel"
+          "timeLabel",
+          "isEditable"
+        ],
+        "type": "object"
+      },
+      "CalendarEventInput": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end",
+          "isAllDay"
         ],
         "type": "object"
       },
@@ -247,6 +288,9 @@
       "CalendarFeed": {
         "additionalProperties": false,
         "properties": {
+          "canWrite": {
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -278,6 +322,7 @@
         "required": [
           "id",
           "name",
+          "canWrite",
           "shows"
         ],
         "type": "object"
@@ -2454,6 +2499,187 @@
           "Calendar"
         ],
         "x-module": "calendar"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWritten to the calendar in Google as the parent whose connection reads it, then kept. 409 for a calendar that is hidden or cannot be written to, or when that parent has to connect again.",
+        "operationId": "add-calendar-event",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEvent"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add an event to a calendar",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.event_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
+      }
+    },
+    "/calendar/events/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves it in Google. One occurrence of a repeating event is removed on its own.",
+        "operationId": "remove-calendar-event",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove an event",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.event_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own.",
+        "operationId": "set-calendar-event",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEvent"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change an event",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.event_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
       }
     },
     "/calendar/feeds": {

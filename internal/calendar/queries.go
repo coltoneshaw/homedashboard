@@ -107,18 +107,20 @@ type event struct {
 	StartsAt  time.Time
 	EndsAt    time.Time
 	AllDay    bool
-	// PersonID and Shows are its feed's, read with it for the wall.
+	// PersonID, Shows and CanWrite are its feed's, read with it for the
+	// wall.
 	PersonID *int64
 	Shows    string
+	CanWrite bool
 }
 
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows`
+	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
-	err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay, &e.PersonID, &e.Shows)
+	err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay, &e.PersonID, &e.Shows, &e.CanWrite)
 	return e, err
 }
 
@@ -130,6 +132,29 @@ func listShownEvents(ctx context.Context, q store.Querier, from, to time.Time) (
 		FROM calendar_events e JOIN calendar_feeds f ON f.id = e.feed_id
 		WHERE f.shows <> 'hidden' AND e.starts_at < $2 AND (e.ends_at > $1 OR e.starts_at >= $1)
 		ORDER BY e.starts_at, e.id`, from, to)
+}
+
+// getShownEvent returns one event of a feed that is on the wall.
+func getShownEvent(ctx context.Context, q store.Querier, id int64) (event, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar event %d", id), scanShownEvent, `
+		SELECT `+shownEventColumns+`
+		FROM calendar_events e JOIN calendar_feeds f ON f.id = e.feed_id
+		WHERE e.id = $1 AND f.shows <> 'hidden'`, id)
+}
+
+// getShownEventByRef returns the event of a feed that the outside system
+// knows by ref.
+func getShownEventByRef(ctx context.Context, q store.Querier, feedID int64, ref string) (event, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get an event of calendar feed %d", feedID), scanShownEvent, `
+		SELECT `+shownEventColumns+`
+		FROM calendar_events e JOIN calendar_feeds f ON f.id = e.feed_id
+		WHERE e.feed_id = $1 AND e.outside_ref = $2`, feedID, ref)
+}
+
+// getFeed returns one feed.
+func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar feed %d", id), scanFeed,
+		`SELECT `+feedColumns+` FROM calendar_feeds WHERE id = $1`, id)
 }
 
 // saveEvent writes an event of a feed, and says whether that changed

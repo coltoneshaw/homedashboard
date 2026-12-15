@@ -11,6 +11,8 @@ import type {
   ApiTokenList,
   Board,
   BoardInput,
+  CalendarEvent,
+  CalendarEventInput,
   CalendarEventList,
   CalendarFeed,
   CalendarFeedInput,
@@ -59,6 +61,9 @@ export interface Routes {
   'GET /boards/{key}': { path: { key: string }; response: Board };
   'PUT /boards/{key}': { path: { key: string }; body: BoardInput; response: Board };
   'GET /calendar/events': { query?: { from?: string; to?: string }; response: CalendarEventList };
+  'POST /calendar/events': { body: CalendarEventInput; response: CalendarEvent };
+  'DELETE /calendar/events/{id}': { path: { id: number }; response: void };
+  'PUT /calendar/events/{id}': { path: { id: number }; body: CalendarEventInput; response: CalendarEvent };
   'GET /calendar/feeds': { response: CalendarFeedList };
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
   'GET /devices': { response: DeviceList };
@@ -120,6 +125,9 @@ export interface Routes {
 export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {
   'DELETE /boards/{key}': ['dashboard'],
   'PUT /boards/{key}': ['dashboard'],
+  'POST /calendar/events': ['calendar'],
+  'DELETE /calendar/events/{id}': ['calendar'],
+  'PUT /calendar/events/{id}': ['calendar'],
   'PUT /calendar/feeds/{id}': ['calendar'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],

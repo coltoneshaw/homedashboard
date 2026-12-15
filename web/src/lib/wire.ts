@@ -96,6 +96,35 @@ export interface CalendarEvent {
    * TimeLabel is when, in words: "9:30 to 10:15", or "All day".
    */
   timeLabel: string;
+  /**
+   * EntryID is what to change or remove it by. Left out for a date
+   * another feature contributes.
+   */
+  entryId?: number /* int64 */;
+  /**
+   * IsEditable is true for an event of a calendar the dashboard may
+   * write to.
+   */
+  isEditable: boolean;
+}
+/**
+ * CalendarEventInput is an event as someone writes it. It is written to
+ * the calendar it belongs to, where it lives.
+ */
+export interface CalendarEventInput {
+  /**
+   * FeedID is the calendar to add it to. Needed to add one; an event
+   * stays on its calendar when it is changed.
+   */
+  feedId?: number /* int64 */;
+  title: string;
+  /**
+   * Start and End are when. For an all-day event only their days count,
+   * where the household lives, and End is the last day it covers.
+   */
+  start: string /* RFC3339 */;
+  end: string /* RFC3339 */;
+  isAllDay: boolean;
 }
 /**
  * CalendarEventList is the answer from GET /api/v1/calendar/events.
@@ -110,6 +139,11 @@ export interface CalendarEventList {
 export interface CalendarFeed {
   id: number /* int64 */;
   name: string;
+  /**
+   * CanWrite is true for a calendar events can be added to: one the
+   * connected parent may change.
+   */
+  canWrite: boolean;
   /**
    * PersonID is whose it is on the wall. Left out, everyone's.
    */

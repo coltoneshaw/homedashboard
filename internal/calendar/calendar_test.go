@@ -1,6 +1,7 @@
 package calendar_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -44,8 +45,42 @@ type fakeGoogle struct {
 	// asked are the API calls, as "GET /path?updatedMin" when it read
 	// changes only.
 	asked []string
-	// wrote is set by any call to the API that is not a read.
-	wrote bool
+	// wrote is set by any call to the API that is not a read, and writes
+	// are those calls: "POST /path {body}".
+	wrote  bool
+	writes []string
+	// scope is what a token is granted; everything asked for when empty.
+	scope string
+}
+
+const everyScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
+
+// write answers a call that changes a calendar's events, the way Google
+// does: the event as it now is, or nothing for one that was removed.
+func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
+	raw, _ := io.ReadAll(r.Body)
+	f.writes = append(f.writes, r.Method+" "+r.URL.Path+" "+string(raw))
+	rest := strings.TrimPrefix(r.URL.Path, "/calendar/v3/calendars/")
+	calendarID, eventID, _ := strings.Cut(rest, "/events")
+	eventID = strings.TrimPrefix(eventID, "/")
+	if !strings.Contains(f.calendars[who], `"id":"`+calendarID+`"`) {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	if r.Method == http.MethodDelete {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var body map[string]any
+	if json.Unmarshal(raw, &body) != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if eventID == "" {
+		eventID = fmt.Sprintf("made-%d", len(f.writes))
+	}
+	body["id"], body["status"], body["etag"] = eventID, "confirmed", fmt.Sprintf(`"w%d"`, len(f.writes))
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func (f *fakeGoogle) set(change func(*fakeGoogle)) {
@@ -95,8 +130,11 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// Google gives the refresh token once, and keeps it after.
 			refresh = `"refresh_token":"refresh-` + who + `",`
 		}
-		_, _ = fmt.Fprintf(w, `{"access_token":%q,%s"expires_in":3600,"scope":"https://www.googleapis.com/auth/calendar.readonly"}`,
-			f.access[who], refresh)
+		scope := f.scope
+		if scope == "" {
+			scope = everyScope
+		}
+		_, _ = fmt.Fprintf(w, `{"access_token":%q,%s"expires_in":3600,"scope":%q}`, f.access[who], refresh, scope)
 		return
 	}
 
@@ -119,6 +157,8 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(f.status)
 	case who == "":
 		w.WriteHeader(http.StatusUnauthorized)
+	case r.Method != http.MethodGet:
+		f.write(w, r, who)
 	case r.URL.Path == "/calendar/v3/users/me/calendarList":
 		_, _ = io.WriteString(w, f.calendars[who])
 	case strings.HasPrefix(r.URL.Path, "/calendar/v3/calendars/") && strings.HasSuffix(r.URL.Path, "/events"):
@@ -151,7 +191,7 @@ const (
 // events on the wall, reading only what changed, an access token that runs
 // out and one that is refused early, failing, recovered, a permission taken
 // back, and a shared calendar changing hands. Nothing here reaches the
-// internet, and nothing is ever written to Google.
+// internet, and reading never writes to Google.
 func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	t.Parallel()
 	fake := &fakeGoogle{
@@ -493,8 +533,154 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 		t.Fatalf("the week after the feed changed hands: %v", got)
 	}
 
-	// Read only: in all of that, nothing was written to anyone's calendar.
+	// In all of that reading, nothing was written to anyone's calendar.
 	if fake.wrote {
 		t.Fatal("something was written to Google")
+	}
+}
+
+// Events go the other way too: one added, changed or removed on the
+// dashboard is written to Google as the parent whose connection reads the
+// calendar, kept only once Google has it, and never written to a calendar
+// that is hidden, read-only or only shows its times.
+func TestEventsAreWrittenToGoogle(t *testing.T) {
+	t.Parallel()
+	fake := &fakeGoogle{
+		status: http.StatusOK, revoked: map[string]bool{}, access: map[string]string{},
+		calendars: map[string]string{
+			"colton": `{"items":[
+				{"id":"colton@example.test","summary":"Colton","accessRole":"owner","primary":true},
+				{"id":"family@group.example.test","summary":"Family","accessRole":"writer"},
+				{"id":"holidays@example.test","summary":"Holidays","accessRole":"reader"}]}`,
+		},
+		events: map[string]string{
+			"family@group.example.test": soccer, "colton@example.test": "", "holidays@example.test": "",
+		},
+		changes: map[string]string{},
+	}
+	google := httptest.NewServer(fake)
+	t.Cleanup(google.Close)
+	env := moduletest.New(t,
+		apitest.WithOutside("https://www.googleapis.com", google.URL),
+		apitest.WithOutside("https://oauth2.googleapis.com", google.URL),
+		apitest.WithSecrets(map[string]map[string]string{
+			calendar.Google: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+		}))
+	apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-colton")
+	feeds := map[string]wire.CalendarFeed{}
+	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+		feeds[f.Name] = f
+	}
+	if !feeds["Family"].CanWrite || feeds["Holidays"].CanWrite {
+		t.Fatalf("which calendars can be written to: %+v", feeds)
+	}
+	show := func(name, shows string) {
+		t.Helper()
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut,
+			fmt.Sprintf("/api/v1/calendar/feeds/%d", feeds[name].ID), wire.CalendarFeedInput{Shows: shows}), http.StatusOK)
+	}
+	add := func(feed string, in wire.CalendarEventInput) *http.Response {
+		t.Helper()
+		in.FeedID = feeds[feed].ID
+		return apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/calendar/events", in)
+	}
+	refused := func(resp *http.Response, sentence string) {
+		t.Helper()
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != sentence {
+			t.Fatalf("refused with %q, want %q", got, sentence)
+		}
+	}
+	central := time.FixedZone("CST", -6*60*60)
+	picnic := wire.CalendarEventInput{
+		Title: "Picnic", Start: time.Date(2026, 12, 19, 12, 0, 0, 0, central), End: time.Date(2026, 12, 19, 14, 0, 0, 0, central),
+	}
+
+	// Not to a hidden calendar, one that shows only its times, or one that
+	// can only be read; and nothing reached Google for any of them.
+	refused(add("Family", picnic), "That calendar is not shown on the wall, so nothing is written to it.")
+	show("Family", "busy")
+	refused(add("Family", picnic), "That calendar is not shown on the wall, so nothing is written to it.")
+	show("Holidays", "everything")
+	refused(add("Holidays", picnic), "That calendar can only be read.")
+	if fake.wrote {
+		t.Fatalf("a refused write reached Google: %v", fake.writes)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/calendar/events", picnic), http.StatusForbidden)
+
+	// Added: Google is given it, and it is on the wall at once.
+	show("Family", "everything")
+	resp := add("Family", picnic)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	made := apitest.Decode[wire.CalendarEvent](t, resp)
+	if made.Title != "Picnic" || made.EntryID == 0 || !made.IsEditable || made.IsAllDay || !made.Start.Equal(picnic.Start) ||
+		made.TimeLabel == "" {
+		t.Fatalf("the event that was added: %+v", made)
+	}
+	want := `POST /calendar/v3/calendars/family@group.example.test/events ` +
+		`{"summary":"Picnic","start":{"dateTime":"2026-12-19T12:00:00-06:00"},"end":{"dateTime":"2026-12-19T14:00:00-06:00"}}`
+	if len(fake.writes) != 1 || fake.writes[0] != want {
+		t.Fatalf("what Google was given:\n%v\nwant\n%s", fake.writes, want)
+	}
+	week := func() map[string]wire.CalendarEvent {
+		t.Helper()
+		out := map[string]wire.CalendarEvent{}
+		for _, e := range apitest.Decode[wire.CalendarEventList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet,
+			"/api/v1/calendar/events?from=2026-12-14&to=2026-12-27", nil)).Events {
+			out[e.Title] = e
+		}
+		return out
+	}
+	if got := week(); got["Picnic"].EntryID != made.EntryID || !got["Soccer practice"].IsEditable {
+		t.Fatalf("the wall after adding: %+v", got)
+	}
+
+	// Changed, to two whole days: Google is given days, the last not
+	// included, and the wall has the new words.
+	change := fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID)
+	resp = apitest.Do(t, env.AsParent(t), http.MethodPut, change, wire.CalendarEventInput{
+		Title: "Picnic weekend", IsAllDay: true,
+		Start: time.Date(2026, 12, 19, 9, 0, 0, 0, central), End: time.Date(2026, 12, 20, 9, 0, 0, 0, central),
+	})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.CalendarEvent](t, resp); got.Title != "Picnic weekend" || !got.IsAllDay || got.EntryID != made.EntryID {
+		t.Fatalf("the event that was changed: %+v", got)
+	}
+	want = `PATCH /calendar/v3/calendars/family@group.example.test/events/made-1 ` +
+		`{"summary":"Picnic weekend","start":{"date":"2026-12-19"},"end":{"date":"2026-12-21"}}`
+	if fake.writes[len(fake.writes)-1] != want {
+		t.Fatalf("what Google was given:\n%s\nwant\n%s", fake.writes[len(fake.writes)-1], want)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, change, wire.CalendarEventInput{
+		Title: "Backwards", Start: picnic.End, End: picnic.Start,
+	}), http.StatusUnprocessableEntity)
+
+	// What Google refuses is not kept, and says what to do.
+	fake.set(func(f *fakeGoogle) { f.status = http.StatusForbidden })
+	refused(add("Family", picnic), "Google would not allow it. Connect Google Calendar again under Admin, Integrations, to let the dashboard write.")
+	fake.set(func(f *fakeGoogle) { f.status = http.StatusOK })
+	if got := week(); len(got) != 2 {
+		t.Fatalf("the wall after a refused write: %+v", got)
+	}
+
+	// Removed: gone from Google and from the wall. An event Google had all
+	// along can be removed the same way.
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete, change, nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/calendar/events/%d", week()["Soccer practice"].EntryID), nil), http.StatusNoContent)
+	if last := fake.writes[len(fake.writes)-1]; last != "DELETE /calendar/v3/calendars/family@group.example.test/events/e-soccer " {
+		t.Fatalf("what Google was given: %s", last)
+	}
+	if got := week(); len(got) != 0 {
+		t.Fatalf("the wall after removing: %+v", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete, change, nil), http.StatusNotFound)
+
+	// Each write is in the log with who made it and the call to Google.
+	logged := apitest.Decode[wire.LogList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/logs?module=calendar&kind=add-calendar-event&level=info", nil)).Entries
+	if len(logged) != 1 || logged[0].Actor.Kind != "person" || len(logged[0].Calls) != 1 ||
+		logged[0].Calls[0].Request != "POST www.googleapis.com/calendar/v3/calendars/family@group.example.test/events" {
+		t.Fatalf("the write in the log: %+v", logged)
 	}
 }
