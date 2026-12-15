@@ -65,7 +65,7 @@ export interface Routes {
   'POST /calendar/events': { body: CalendarEventInput; response: CalendarEvent };
   'DELETE /calendar/events/{id}': { path: { id: number }; query?: { series?: boolean }; response: void };
   'GET /calendar/events/{id}': { path: { id: number }; response: CalendarEvent };
-  'PUT /calendar/events/{id}': { path: { id: number }; body: CalendarEventInput; response: CalendarEvent };
+  'PUT /calendar/events/{id}': { path: { id: number }; query?: { series?: boolean }; body: CalendarEventInput; response: CalendarEvent };
   'GET /calendar/feeds': { response: CalendarFeedList };
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
   'GET /devices': { response: DeviceList };

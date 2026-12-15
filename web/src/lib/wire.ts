@@ -111,6 +111,28 @@ export interface CalendarEvent {
    * Changing or removing it leaves the others alone.
    */
   isRepeating: boolean;
+  /**
+   * Location is where it is, Notes what its calendar says about it and
+   * Link its page in that calendar. All empty when the words were left
+   * out.
+   */
+  location: string;
+  notes: string;
+  link: string;
+  /**
+   * Guests are who is invited.
+   */
+  guests: CalendarGuest[];
+}
+/**
+ * CalendarGuest is someone invited to an event.
+ */
+export interface CalendarGuest {
+  name: string;
+  /**
+   * Response is what they answered.
+   */
+  response: 'yes' | 'no' | 'maybe' | 'waiting';
 }
 /**
  * CalendarEventInput is an event as someone writes it. It is written to
@@ -140,6 +162,11 @@ export interface CalendarEventInput {
    * on.
    */
   repeatCount?: number /* int */;
+  /**
+   * Location is where it is and Notes what to say about it.
+   */
+  location?: string;
+  notes?: string;
 }
 /**
  * CalendarEventList is the answer from GET /api/v1/calendar/events.

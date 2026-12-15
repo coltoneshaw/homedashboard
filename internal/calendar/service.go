@@ -84,6 +84,11 @@ func shown(e *event, local home.Local) home.Event {
 	}
 	if e.Shows == showsBusy {
 		out.Title, out.Masked = "Busy", true
+	} else {
+		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
+		for _, g := range e.Guests {
+			out.Guests = append(out.Guests, home.Guest{Name: g.Name, Response: g.Response})
+		}
 	}
 	if out.Title == "" {
 		out.Title = "No title"
@@ -119,7 +124,8 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("An event of a calendar that is on the wall, as it is kept, to change it from.")), s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
-		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own."),
+		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own, or every "+
+			"occurrence with series. Naming another calendar moves it there."),
 		kit.Tells("calendar.event_changed", ID)), s.setEvent)
 	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
 		"Remove an event", "Calendar", auth.CapParent,
@@ -164,10 +170,15 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	if people == nil {
 		people = []int64{}
 	}
+	guests := make([]wire.CalendarGuest, 0, len(e.Guests))
+	for _, g := range e.Guests {
+		guests = append(guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
+	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
+		Location: e.Location, Notes: e.Notes, Link: e.Link, Guests: guests,
 	}
 }
 

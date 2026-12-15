@@ -33,6 +33,21 @@ type CalendarEvent struct {
 	// IsRepeating is true for one occurrence of an event that repeats.
 	// Changing or removing it leaves the others alone.
 	IsRepeating bool `json:"isRepeating"`
+	// Location is where it is, Notes what its calendar says about it and
+	// Link its page in that calendar. All empty when the words were left
+	// out.
+	Location string `json:"location"`
+	Notes    string `json:"notes"`
+	Link     string `json:"link"`
+	// Guests are who is invited.
+	Guests []CalendarGuest `json:"guests"`
+}
+
+// CalendarGuest is someone invited to an event.
+type CalendarGuest struct {
+	Name string `json:"name"`
+	// Response is what they answered.
+	Response string `json:"response" enum:"yes,no,maybe,waiting" tstype:"'yes' | 'no' | 'maybe' | 'waiting'"`
 }
 
 // CalendarEventInput is an event as someone writes it. It is written to
@@ -53,6 +68,9 @@ type CalendarEventInput struct {
 	// RepeatCount is how many times it happens in all. Left out, it goes
 	// on.
 	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
+	// Location is where it is and Notes what to say about it.
+	Location string `json:"location,omitempty" maxLength:"500"`
+	Notes    string `json:"notes,omitempty" maxLength:"4000"`
 }
 
 // CalendarEventList is the answer from GET /api/v1/calendar/events.

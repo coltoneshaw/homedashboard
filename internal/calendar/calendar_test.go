@@ -51,6 +51,10 @@ type fakeGoogle struct {
 	writes []string
 	// scope is what a token is granted; everything asked for when empty.
 	scope string
+	// series are the repeating events that were added, whole, by id.
+	series map[string]string
+	// made is every event that was written, as it stands.
+	made map[string]map[string]any
 }
 
 const everyScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events"
@@ -71,6 +75,10 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if moved, isMove := strings.CutSuffix(eventID, "/move"); isMove {
+		_, _ = fmt.Fprintf(w, `{"id":%q}`, moved)
+		return
+	}
 	var body map[string]any
 	if json.Unmarshal(raw, &body) != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -79,6 +87,16 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 	if eventID == "" {
 		eventID = fmt.Sprintf("made-%d", len(f.writes))
 	}
+	// A change is merged into what Google has, as Google does.
+	if f.made == nil {
+		f.made = map[string]map[string]any{}
+	}
+	for key, value := range f.made[eventID] {
+		if _, sent := body[key]; !sent {
+			body[key] = value
+		}
+	}
+	f.made[eventID] = body
 	body["id"], body["status"], body["etag"] = eventID, "confirmed", fmt.Sprintf(`"w%d"`, len(f.writes))
 	if _, repeats := body["recurrence"]; repeats {
 		// Google writes a repeating event out as its occurrences: two here,
@@ -94,6 +112,11 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 				`"start":{"dateTime":%q},"end":{"dateTime":%q}}`, eventID, n+1, fmt.Sprint(body["summary"]), eventID,
 				from.Add(shift).Format(time.RFC3339), to.Add(shift).Format(time.RFC3339))
 		}
+		if f.series == nil {
+			f.series = map[string]string{}
+		}
+		whole, _ := json.Marshal(body)
+		f.series[eventID] = string(whole)
 		f.events[calendarID] = strings.TrimPrefix(f.events[calendarID]+items, ",")
 		f.changes[calendarID] = strings.TrimPrefix(items, ",")
 	}
@@ -190,6 +213,8 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			items = f.changes[id]
 		}
 		_, _ = io.WriteString(w, `{"items":[`+items+`]}`)
+	case strings.Contains(r.URL.Path, "/events/") && f.series[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]] != "":
+		_, _ = io.WriteString(w, f.series[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]])
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -799,5 +824,112 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	fake.set(func(f *fakeGoogle) { rule = f.writes[len(f.writes)-1] })
 	if strings.Contains(rule, "_") || !strings.HasPrefix(rule, "DELETE ") || len(lessons()) != 0 {
 		t.Fatalf("after removing the series: %s, %+v", rule, lessons())
+	}
+
+	// Where it is and its notes are written with it. A change that leaves
+	// them as they are does not send them again: what is kept of a long
+	// note is its beginning, and sending that back would cut Google's.
+	last := func() string {
+		t.Helper()
+		var said string
+		fake.set(func(f *fakeGoogle) { said = f.writes[len(f.writes)-1] })
+		return said
+	}
+	fake.set(func(f *fakeGoogle) {
+		f.events["family@group.example.test"], f.changes["family@group.example.test"] = "", ""
+	})
+	show("Colton", "everything")
+	party := picnic
+	party.Title, party.Location, party.Notes = "Party", "The park", "Bring a cake"
+	resp = add("Colton", party)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	thrown := apitest.Decode[wire.CalendarEvent](t, resp)
+	if thrown.Location != "The park" || thrown.Notes != "Bring a cake" ||
+		!strings.Contains(last(), `"location":"The park"`) || !strings.Contains(last(), `"description":"Bring a cake"`) {
+		t.Fatalf("an event with a place: %+v, %s", thrown, last())
+	}
+	set := func(id int64, query string, in wire.CalendarEventInput) *http.Response {
+		t.Helper()
+		return apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/events/%d%s", id, query), in)
+	}
+	party.Title = "Birthday party"
+	apitest.WantStatus(t, set(thrown.EntryID, "", party), http.StatusOK)
+	if strings.Contains(last(), "location") || strings.Contains(last(), "description") {
+		t.Fatalf("a change that left the place alone sent it: %s", last())
+	}
+
+	// To another calendar of the same account: Google moves it, and it is
+	// on the wall once, on the calendar it went to.
+	party.FeedID = feeds["Family"].ID
+	resp = set(thrown.EntryID, "", party)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	moved := apitest.Decode[wire.CalendarEvent](t, resp)
+	var moves []string
+	fake.set(func(f *fakeGoogle) { moves = f.writes[len(f.writes)-2:] })
+	if !strings.HasPrefix(moves[0], "POST /calendar/v3/calendars/colton@example.test/events/") ||
+		!strings.Contains(moves[0], "/move ") ||
+		!strings.HasPrefix(moves[1], "PATCH /calendar/v3/calendars/family@group.example.test/events/") ||
+		moved.Title != "Birthday party" || !moved.IsFamily || len(lessons()) != 1 {
+		t.Fatalf("a move: %v, %+v, on the wall %+v", moves, moved, lessons())
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/calendar/events/%d", moved.EntryID), nil), http.StatusNoContent)
+
+	// Every occurrence at once: the event they are occurrences of is what
+	// changes, by as much as the one that was named would. An hour later
+	// for the second is an hour later for the first.
+	fake.set(func(f *fakeGoogle) {
+		f.events["family@group.example.test"], f.changes["family@group.example.test"] = "", ""
+	})
+	apitest.WantStatus(t, add("Family", weekly), http.StatusOK)
+	both = lessons()
+	later := weekly
+	later.Repeats, later.RepeatCount, later.Title = "", 0, "Swim squad"
+	later.Start, later.End = both[1].Start.Add(time.Hour), both[1].End.Add(time.Hour)
+	if got := apitest.WantProblem(t, set(thrown.EntryID, "?series=true", later), http.StatusNotFound); got == "" {
+		t.Fatal("a series change to an event that is gone said nothing")
+	}
+	apitest.WantStatus(t, set(both[1].EntryID, "?series=true", later), http.StatusOK)
+	if said := last(); !strings.HasPrefix(said, "PATCH ") || strings.Contains(said, "_2 ") ||
+		!strings.Contains(said, `"summary":"Swim squad"`) || !strings.Contains(said, `"dateTime":"2026-12-19T13:00:00-06:00"`) ||
+		!strings.Contains(said, `"timeZone":"America/Chicago"`) {
+		t.Fatalf("what Google was given for the whole series: %s", said)
+	}
+	party.FeedID = feeds["Colton"].ID
+	if got := apitest.WantProblem(t, set(both[1].EntryID, "", party), http.StatusUnprocessableEntity); got != "A repeating event stays on its calendar." {
+		t.Fatalf("moving one occurrence: %q", got)
+	}
+
+	// What Google says about an event is read with it: where, the notes,
+	// its page, and who is invited. Not for a calendar that shows only its
+	// times.
+	fake.set(func(f *fakeGoogle) {
+		f.changes["family@group.example.test"] = `{"id":"e-dinner","status":"confirmed","etag":"\"1\"","summary":"Dinner",
+			"location":"Luigi's","description":"Table for six","htmlLink":"https://calendar.example.test/e-dinner",
+			"start":{"dateTime":"2026-12-20T18:00:00-06:00"},"end":{"dateTime":"2026-12-20T20:00:00-06:00"},
+			"attendees":[{"displayName":"Haley","email":"haley@example.test","responseStatus":"accepted"},
+				{"email":"sam@example.test","responseStatus":"needsAction"},
+				{"displayName":"Back room","resource":true,"responseStatus":"accepted"}]}`
+		f.events["family@group.example.test"] = f.changes["family@group.example.test"]
+	})
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/google_calendar/sync", nil),
+		http.StatusOK)
+	dinner := func() wire.CalendarEvent {
+		t.Helper()
+		for _, e := range lessons() {
+			if e.Start.Day() == 20 || e.Start.Day() == 21 {
+				return e
+			}
+		}
+		t.Fatalf("dinner is not on the wall: %+v", lessons())
+		return wire.CalendarEvent{}
+	}
+	if got := dinner(); got.Location != "Luigi's" || got.Notes != "Table for six" || got.Link == "" ||
+		!slices.Equal(got.Guests, []wire.CalendarGuest{{Name: "Haley", Response: "yes"}, {Name: "sam@example.test", Response: "waiting"}}) {
+		t.Fatalf("what is read about an event: %+v", got)
+	}
+	show("Family", "busy")
+	if got := dinner(); got.Location+got.Notes+got.Link != "" || len(got.Guests) != 0 || got.Title != "Busy" {
+		t.Fatalf("a calendar that shows only its times said more: %+v", got)
 	}
 }
