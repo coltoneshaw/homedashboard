@@ -219,7 +219,7 @@ Done, on `worktree-dashboard`:
 
 Not done:
 
-- The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
+- The Go side is one step short of a single `Module` value. Done: `routes.go` is one table of areas, each with the module that owns it; a module that is off answers 404 on its endpoints and its to-do sources leave the list; the OpenAPI document marks each operation with `x-module`. Not done: `services.Set`, the seeders and `home.Sources` are still three fixed lists, because every feature stub is built against them and another agent is filling those stubs in on main. Folding them into the module list is mechanical once that work has landed here. A switched-off module's background jobs still run.
 - Step 5 is not finished. No module raises a notice of its own yet (they do when their real data lands in Step 6), there is no setting per type for level or channel, and nothing has been sent to a real phone: the event is there for a webhook to ntfy or n8n to pick up.
 - The urgent look is a first guess for the family to react to: the same card as any alert, filled coral, with a warning mark. It makes no sound and does not take over the screen.
 - The rest of the kit in section 14: the helper for a plain list a parent edits in Admin, and one set of list parameters. Then Step 6.

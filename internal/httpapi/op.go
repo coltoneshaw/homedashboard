@@ -63,6 +63,19 @@ func status(code int) func(*huma.Operation) {
 	return func(o *huma.Operation) { o.DefaultStatus = code }
 }
 
+// ownedBy says an operation belongs to a module other than its area's: the
+// quick-log on a goal is registered with the to-dos and is the goals
+// module's. A module that is switched off does not answer its operations.
+func ownedBy(module string) func(*huma.Operation) {
+	return func(o *huma.Operation) {
+		o.Metadata[moduleKey] = module
+		if o.Extensions == nil {
+			o.Extensions = map[string]any{}
+		}
+		o.Extensions[moduleExtension] = module
+	}
+}
+
 // describe adds a paragraph to the operation's description.
 func describe(text string) func(*huma.Operation) {
 	return func(o *huma.Operation) {

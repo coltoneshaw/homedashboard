@@ -9,7 +9,7 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | Tables | `internal/store/migrations/0000N_name.sql`, Up and a Down that runs |
 | SQL and stored types | `internal/store/<area>.go`, and nowhere else |
 | Request and response bodies | `internal/wire/<area>.go` |
-| Routes and handlers | `internal/httpapi/routes_<area>.go`, registered in `routes.go` |
+| Routes and handlers | `internal/httpapi/routes_<area>.go`, listed once in `areas()` in `routes.go` with the module that owns it |
 | Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
 | The OpenAPI document | `api/openapi.json` (`make openapi`) |
 
@@ -95,6 +95,14 @@ s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}
 - A refused write publishes nothing. The tests check both.
 - An event that should leave the house carries `Data`, and only then is it offered to webhooks. `notice.raised` does; `notice.updated` and `notice.cleared` do not, so a count ticking up does not buzz a phone twice.
 
+### Whose an endpoint is
+
+Every operation is the platform's or one module's. `areas()` in `routes.go` says which for a whole area; `ownedBy("goals")` on one operation says it for an operation that lives in another area's file. The OpenAPI document carries it as `x-module`.
+
+- A module a parent has switched off answers `404` with "That part of the dashboard is switched off." on every one of its operations. Who may call is checked first, so someone who is not let in learns nothing about what is on.
+- Its to-do sources (`TodoSources` in `internal/modules`) leave everyone's list and the left counts, and cannot be ticked.
+- What the module holds is kept. Core modules (Today, People, Admin) and the platform always answer.
+
 ### A module's settings
 
 Configuration that does not deserve a table goes in the module's settings object, not in a new endpoint:
@@ -127,7 +135,7 @@ POST /api/v1/notices
 1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
 2. **Store.** Types and functions in `internal/store/<area>.go`. Errors wrap with `store: what failed: %w` through `pgErr`. A round-trip seeder in the test file, so the migration test has rows in the new tables.
 3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
-4. **Routes.** `routes_<area>.go` with a `register<Area>` called from `routes.go`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
+4. **Routes.** `routes_<area>.go` with a `register<Area>`, listed in `areas()` in `routes.go` beside its module's id (empty for the platform). A new module is also a line in `internal/modules`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
 5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.
 6. **Generate.** `make types` and `make openapi`. Commit `wire.ts` and `api/openapi.json` with the change.
 7. **Frontend.** A key under a root in `queryKeys.ts`, a named hook in a `.ts` file using `lib/api.ts`, drawn through `QueryState`.

@@ -506,3 +506,48 @@ func TestRefusedIsItsSentence(t *testing.T) {
 		t.Fatalf("got %+v", r)
 	}
 }
+
+// A module a parent has switched off has nothing for anyone to do: its
+// to-dos leave the list and the left counts, and cannot be ticked.
+func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
+	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Due: home.DueToday}}}
+	tasks := &fakeSource{key: "task", todos: []home.Todo{{Source: "task", ID: "9", Title: "Call the dentist", Due: home.DueToday}}}
+	f := newFixture(t, chores, tasks)
+	for _, todos := range [][]home.Todo{chores.todos, tasks.todos} {
+		todos[0].PersonID = f.colton.ID
+	}
+	ctx := t.Context()
+	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.colton.ID, Role: "parent"}
+	on := dates.MustParse("2026-12-14")
+	q := home.TodoQuery{Date: on, Viewer: by}
+
+	if err := f.db.ModuleSwitch(ctx, "chores", false); err != nil {
+		t.Fatal(err)
+	}
+	got, err := home.ListTodos(ctx, f.deps, q, "")
+	if err != nil || !slices.Equal(titles(got), []string{"Call the dentist"}) {
+		t.Fatalf("with chores off: %v, %v", titles(got), err)
+	}
+	if len(chores.queries) != 0 {
+		t.Fatalf("a switched-off source was asked: %+v", chores.queries)
+	}
+	left, err := home.LeftCounts(ctx, f.deps, on, by)
+	if err != nil || left[f.colton.ID] != 1 {
+		t.Fatalf("left with chores off: %v, %v", left, err)
+	}
+	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("ticking a switched-off module's todo: %v, want ErrNotFound", err)
+	}
+
+	// People is core: switching it off in the table changes nothing.
+	if err := f.db.ModuleSwitch(ctx, "me", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.ModuleSwitch(ctx, "chores", true); err != nil {
+		t.Fatal(err)
+	}
+	got, err = home.ListTodos(ctx, f.deps, q, "")
+	if err != nil || len(got) != 2 {
+		t.Fatalf("with chores back on: %v, %v", titles(got), err)
+	}
+}

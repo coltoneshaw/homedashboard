@@ -1,6 +1,7 @@
 package modules_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -57,5 +58,47 @@ func TestTheListMatchesTheFrontend(t *testing.T) {
 	}
 	if _, ok := modules.Find("nope"); ok {
 		t.Fatal("Find found a module that is not there")
+	}
+}
+
+type switches map[string]bool
+
+func (s switches) ModuleSwitches(context.Context) (map[string]bool, error) { return s, nil }
+
+func TestEnabledAndOff(t *testing.T) {
+	ctx := t.Context()
+	set := switches{"movies": false, "meals": true, "today": false, "garden": false}
+	for id, want := range map[string]bool{
+		"movies": false, // switched off
+		"meals":  true,  // switched on
+		"chores": true,  // never switched
+		"today":  true,  // core, whatever the table says
+		"garden": false, // not a module
+	} {
+		if got, err := modules.Enabled(ctx, set, id); err != nil || got != want {
+			t.Errorf("Enabled(%q) = %v, %v; want %v", id, got, err, want)
+		}
+	}
+	off, err := modules.Off(ctx, set)
+	if err != nil || len(off) != 1 || !off["movies"] {
+		t.Fatalf("Off = %v, %v; want only movies", off, err)
+	}
+}
+
+// Each to-do source belongs to exactly one module.
+func TestTodoSourcesHaveOneModule(t *testing.T) {
+	for source, want := range map[string]string{"chore": "chores", "task": "me", "mealPrep": "meals", "goal": "goals", "pets": ""} {
+		if got := modules.OfTodoSource(source); got != want {
+			t.Errorf("OfTodoSource(%q) = %q, want %q", source, got, want)
+		}
+	}
+	seen := map[string]string{}
+	for _, m := range modules.All() {
+		for _, source := range m.TodoSources {
+			if other, dup := seen[source]; dup {
+				t.Errorf("%q is claimed by %s and %s", source, other, m.ID)
+			}
+			seen[source] = m.ID
+		}
 	}
 }

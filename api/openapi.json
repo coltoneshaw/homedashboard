@@ -2131,7 +2131,8 @@
         "summary": "Add one to a goal from a dashboard",
         "tags": [
           "Goals"
-        ]
+        ],
+        "x-module": "goals"
       }
     },
     "/health": {

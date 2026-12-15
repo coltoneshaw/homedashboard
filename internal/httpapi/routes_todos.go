@@ -31,7 +31,7 @@ func (s *Server) registerTodos(api huma.API) {
 
 	huma.Register(api, op("quick-log-goal", http.MethodPost, "/goals/{id}/quick-log", "Add one to a goal from a dashboard",
 		"Goals", auth.CapWall, describe("The button on a goal slice, such as \"I finished a book\". Answers 403 "+
-			"when the viewer may not see the goal and 409 when the goal has no quick action.")),
+			"when the viewer may not see the goal and 409 when the goal has no quick action."), ownedBy("goals")),
 		s.quickLogGoal)
 }
 

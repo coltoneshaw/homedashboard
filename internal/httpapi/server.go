@@ -90,10 +90,9 @@ func New(d Deps) *Server {
 	}
 }
 
-// Handler returns the complete HTTP handler.
-func (s *Server) Handler() http.Handler {
-	mux := http.NewServeMux()
-
+// newAPI builds the typed API on a mux: the document's settings, then who
+// may call (authenticate), then whether the module is on (moduleGate).
+func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	cfg := huma.DefaultConfig("homedashboard", s.version)
 	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
 	// No $schema field injected into every response body: it would appear in
@@ -106,6 +105,15 @@ func (s *Server) Handler() http.Handler {
 	cfg.Components.SecuritySchemes = securitySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
 	api.UseMiddleware(s.authenticate(api))
+	api.UseMiddleware(s.moduleGate(api))
+	return api
+}
+
+// Handler returns the complete HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	api := s.newAPI(mux)
 	s.registerAPI(api)
 	s.api = api
 

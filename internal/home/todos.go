@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -32,8 +33,12 @@ func ListTodos(ctx context.Context, d Deps, q TodoQuery, source string) ([]Todo,
 		personOrder[people[i].ID] = i
 	}
 
+	live, err := liveSources(ctx, d)
+	if err != nil {
+		return nil, fmt.Errorf("home: list todos: %w", err)
+	}
 	var out []Todo
-	for _, src := range sources(d) {
+	for _, src := range live {
 		if source != "" && src.Key() != source {
 			continue
 		}
@@ -75,12 +80,37 @@ func sources(d Deps) []TodoSource {
 	return d.Src.Todos
 }
 
+// liveSources is the to-do sources whose module is switched on. A module a
+// parent has switched off has nothing for anyone to do, and nothing of its
+// can be ticked.
+func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
+	all := sources(d)
+	if len(all) == 0 {
+		return nil, nil
+	}
+	off, err := modules.Off(ctx, d.DB)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]TodoSource, 0, len(all))
+	for _, src := range all {
+		if !off[modules.OfTodoSource(src.Key())] {
+			out = append(out, src)
+		}
+	}
+	return out, nil
+}
+
 // SetTodoDone ticks or un-ticks one todo through the source that owns it. An
 // unknown source is store.ErrNotFound.
 func SetTodoDone(
 	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, by auth.Principal,
 ) (TodoChange, error) {
-	for _, src := range sources(d) {
+	live, err := liveSources(ctx, d)
+	if err != nil {
+		return TodoChange{}, fmt.Errorf("home: set todo done: %w", err)
+	}
+	for _, src := range live {
 		if src.Key() == source {
 			return src.SetDone(ctx, id, on, done, by)
 		}
