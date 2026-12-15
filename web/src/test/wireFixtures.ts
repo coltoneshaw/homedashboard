@@ -24,11 +24,16 @@ import type {
   Integration,
   IntegrationAccount,
   IntegrationAuthorize,
+  IntegrationAuthorizeInput,
+  IntegrationChoice,
+  IntegrationChoiceList,
   IntegrationField,
   IntegrationInput,
   IntegrationList,
-  IntegrationRun,
-  IntegrationRunList,
+  LogEntry,
+  LogFact,
+  LogList,
+  LogStep,
   LiveChange,
   LiveHello,
   LivePing,
@@ -95,6 +100,7 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     failures: 0,
     canSync: false,
     isPerPerson: false,
+    isShared: false,
     accounts: [],
     ...overrides,
   };
@@ -110,31 +116,65 @@ export function integrationAccount(
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    label: '',
     ...overrides,
   };
 }
 
-export function integrationRun(overrides: Partial<IntegrationRun> = {}): IntegrationRun {
+export function integrationAuthorizeInput(
+  overrides: Partial<IntegrationAuthorizeInput> = {},
+): IntegrationAuthorizeInput {
+  return { personId: 1, ...overrides };
+}
+
+export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
+  return { value: 'family', label: 'Family', ...overrides };
+}
+
+export function integrationChoiceList(
+  overrides: Partial<IntegrationChoiceList> = {},
+): IntegrationChoiceList {
+  return { choices: [integrationChoice()], ...overrides };
+}
+
+// ── The log ─────────────────────────────────────────
+
+export function logFact(overrides: Partial<LogFact> = {}): LogFact {
+  return { label: 'Fetched', value: '12', ...overrides };
+}
+
+export function logStep(overrides: Partial<LogStep> = {}): LogStep {
+  return {
+    label: 'GET ha.local/api/states',
+    result: '200',
+    isOk: true,
+    tookMs: 120,
+    note: '',
+    ...overrides,
+  };
+}
+
+export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
   return {
     id: 1,
-    key: 'home_assistant',
-    name: 'Home Assistant',
-    cause: 'timer',
-    startedAt: NOW,
-    finishedAt: NOW,
-    tookMs: 420,
+    module: 'house',
+    moduleName: 'House',
+    kind: 'sync',
+    subject: 'home_assistant',
+    title: 'Read Home Assistant',
     isOk: true,
-    failure: '',
-    fetched: 12,
-    changed: 2,
+    isQuiet: false,
+    detail: '',
+    startedAt: NOW,
+    tookMs: 420,
+    facts: [logFact(), logFact({ label: 'Changed', value: '2' })],
+    steps: [logStep()],
     ...overrides,
   };
 }
 
-export function integrationRunList(
-  overrides: Partial<IntegrationRunList> = {},
-): IntegrationRunList {
-  return { runs: [integrationRun()], hasMore: false, ...overrides };
+export function logList(overrides: Partial<LogList> = {}): LogList {
+  return { entries: [logEntry()], hasMore: false, ...overrides };
 }
 
 export function integrationAuthorize(
@@ -179,6 +219,7 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     help: 'Where Home Assistant answers.',
     value: 'http://ha.local:8123',
     isRequired: true,
+    kind: 'text',
     ...overrides,
   };
 }
@@ -204,6 +245,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     failures: 0,
     canSync: false,
     isPerPerson: false,
+    isShared: false,
     accounts: [],
     ...overrides,
   };

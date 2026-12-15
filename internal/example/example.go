@@ -152,7 +152,7 @@ func (s *Service) Jobs() []worker.Job {
 // environment and which fields a parent fills in, and makes it reachable
 // with kit.Connect. Its Sync is the work that reads it on a timer: the
 // platform makes the job from it, does nothing until the integration is set
-// up, writes each run to the fetch log for Admin, and raises one notice
+// up, writes each run to the log for Admin, and raises one notice
 // while it is failing. The module never reads the environment or builds an
 // HTTP client.
 func (s *Service) Integrations() []home.Integration {
@@ -195,15 +195,23 @@ func (s *Service) readAlmanac(ctx context.Context, conn *outside.Conn) (home.Syn
 // Check raises a notice for every plant that has gone dry. Raising the same
 // notice again changes it in place, so the job keeps no record of what it
 // has already said.
+//
+// It ends by saying what it did with kit.Record, which is how anything a
+// module does on its own gets into Admin's Logs: what it was, how it went,
+// and a fact or two worth reading. A run that found nothing is marked quiet,
+// so the log is not a page of "nothing happened".
 func (s *Service) Check(ctx context.Context) error {
+	started := s.deps.Clock.Now()
 	plants, err := s.plants(ctx)
 	if err != nil {
 		return err
 	}
+	dry := 0
 	for _, p := range plants {
 		if !p.IsDry {
 			continue
 		}
+		dry++
 		_, err := kit.Raise(ctx, s.deps, store.NoticeParams{
 			Type:    noticeThirsty,
 			Subject: p.Name,
@@ -214,7 +222,10 @@ func (s *Service) Check(ctx context.Context) error {
 			return fmt.Errorf("example: check: %w", err)
 		}
 	}
-	return nil
+	return kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: "check", Title: "Looked over the plants", Started: started, Quiet: dry == 0,
+		Facts: []kit.Fact{kit.Count("Plants", len(plants)), kit.Count("Dry", dry)},
+	})
 }
 
 // Routes are the module's endpoints. The server serves them under the

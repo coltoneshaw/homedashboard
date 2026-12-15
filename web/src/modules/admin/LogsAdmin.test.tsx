@@ -1,100 +1,138 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { integration, integrationRun, personList } from '@/test/wireFixtures';
+import { logEntry, logFact, logStep, personList } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 const everything = [
-  integrationRun({
-    id: 3,
-    key: 'google_calendar',
-    name: 'Google Calendar',
+  logEntry({
+    id: 4,
+    module: 'calendar',
+    moduleName: 'Calendar',
+    subject: 'google_calendar',
+    title: 'Read Google Calendar',
     isOk: false,
-    failure: 'It did not answer.',
-    fetched: 0,
-    changed: 0,
+    detail: 'It answered and would not allow it.',
     personId: 2,
     tookMs: 10_200,
+    facts: [logFact({ label: 'Why', value: 'It was due' })],
+    steps: [
+      logStep({
+        label: 'GET www.googleapis.com/calendar/v3/users/me/calendarList',
+        result: '403',
+        isOk: false,
+        note: 'PERMISSION_DENIED Google Calendar API has not been used in this project.',
+      }),
+    ],
   }),
-  integrationRun({
+  logEntry({
+    id: 3,
+    module: 'money',
+    moduleName: 'Money',
+    subject: 'budget',
+    title: 'Read Budget',
+    facts: [logFact({ value: '208' }), logFact({ label: 'Changed', value: '4' })],
+    steps: [logStep({ label: 'GET api.ynab.com/v1/budgets/last-used/months/2026-12-01' })],
+  }),
+  logEntry({
     id: 2,
-    key: 'budget',
-    name: 'Budget',
-    cause: 'manual',
-    fetched: 208,
-    changed: 4,
+    module: 'money',
+    moduleName: 'Money',
+    subject: 'budget',
+    title: 'Read Budget',
+    isQuiet: true,
+    startedAt: '2026-12-13T16:05:00Z',
+    facts: [logFact({ value: '208' }), logFact({ label: 'Changed', value: '0' })],
   }),
-  integrationRun({ id: 1, key: 'budget', name: 'Budget', cause: 'check', fetched: 0, changed: 0 }),
 ];
 
-function stubLogs(asked: string[]) {
+function stubLogs(asked: string[] = []) {
   stubApi({
     'GET /modules': () => ({ modules: [] }),
     'GET /people': () => personList(),
-    'GET /integrations': () => ({
-      integrations: [
-        integration({ key: 'google_calendar', name: 'Google Calendar' }),
-        integration({ key: 'budget', name: 'Budget' }),
-      ],
-    }),
-    'GET /integration-runs': ({ query }) => {
+    'GET /logs': ({ query }) => {
       asked.push(query.toString());
-      const key = query.get('key');
+      const from = query.get('module');
+      const about = query.get('subject');
       const result = query.get('result');
-      const limit = Number(query.get('limit'));
-      const runs = everything.filter(
-        (run) =>
-          (key === null || run.key === key) && (result === null || run.isOk === (result === 'ok')),
+      const entries = everything.filter(
+        (entry) =>
+          (from === null || entry.module === from) &&
+          (about === null || entry.subject === about) &&
+          (result === null || (result === 'ok' ? entry.isOk : !entry.isOk)) &&
+          (query.get('routine') === 'true' || !entry.isQuiet),
       );
       // Pretend there is always an older page until 100 are asked for.
-      return { runs, hasMore: limit < 100 };
+      return { entries, hasMore: Number(query.get('limit')) < 100 };
     },
   });
 }
 
 describe('LogsAdmin', () => {
-  it('lists every fetch, newest first, with how each went', async () => {
-    stubLogs([]);
+  it('says what was done and how it went, and leaves routine runs out', async () => {
+    stubLogs();
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    const rows = await screen.findAllByRole('row');
-    expect(rows).toHaveLength(4);
-    expect(rows[1]).toHaveTextContent('Google Calendar');
-    expect(rows[1]).toHaveTextContent('On its timer');
-    expect(rows[1]).toHaveTextContent('Haley');
-    expect(rows[1]).toHaveTextContent('Failed');
-    expect(rows[1]).toHaveTextContent('It did not answer.');
-    expect(rows[1]).toHaveTextContent('10.2 s');
-    expect(rows[2]).toHaveTextContent('Budget');
-    expect(rows[2]).toHaveTextContent('Asked for');
-    expect(rows[2]).toHaveTextContent('Worked');
-    expect(rows[2]).toHaveTextContent('208');
-    expect(rows[2]).toHaveTextContent('420 ms');
-    expect(rows[3]).toHaveTextContent('A check');
+    const today = within(await screen.findByRole('region', { name: 'Today' }));
+    const failed = today.getByRole('button', { name: /Read Google Calendar as Haley/ });
+    expect(failed).toHaveTextContent('Failed');
+    expect(failed).toHaveTextContent('It answered and would not allow it. · 1 call · 10.2 s');
+    const worked = today.getByRole('button', { name: /Read Budget/ });
+    expect(worked).toHaveTextContent('Worked');
+    expect(worked).toHaveTextContent('Fetched 208 · Changed 4 · 1 call · 420 ms');
+    // Yesterday's run changed nothing, so it is not here yet.
+    expect(screen.queryByRole('region', { name: 'Yesterday' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('switch', { name: /Show routine runs/ }));
+    const yesterday = within(await screen.findByRole('region', { name: 'Yesterday' }));
+    expect(yesterday.getByRole('button', { name: /Read Budget/ })).toHaveTextContent('Changed 0');
   });
 
-  it('narrows to a service and a result, asks for older ones, and widens again', async () => {
+  it('opens an entry to the calls it made and what the service said', async () => {
+    stubLogs();
+    renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Read Google Calendar as Haley/ }),
+    );
+    const call = await screen.findByRole('rowheader', {
+      name: 'GET www.googleapis.com/calendar/v3/users/me/calendarList',
+    });
+    const row = call.closest('tr');
+    expect(row).toHaveTextContent('403');
+    expect(row).toHaveTextContent('Google Calendar API has not been used in this project.');
+    const said = within(screen.getAllByRole('list', { name: 'What it said' })[0] ?? document.body);
+    expect(said.getByText('It was due')).toBeVisible();
+    expect(said.getByText('Calendar')).toBeVisible();
+  });
+
+  it('narrows to a part and a result, asks for older ones, and widens again', async () => {
     const asked: string[] = [];
     stubLogs(asked);
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    await screen.findAllByRole('row');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Service' }), 'Budget');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Result' }), 'Failed');
-    expect(await screen.findByText('Nothing matches.')).toBeVisible();
+    await screen.findByRole('button', { name: /Read Budget/ });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'From' }), 'Money');
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Result' }),
+      'Only what failed',
+    );
+    expect(await screen.findByText(/Nothing to show\./)).toBeVisible();
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Result' }), 'Worked');
-    expect(await screen.findAllByText('Budget', { selector: 'td' })).toHaveLength(2);
-    expect(screen.queryByText('Google Calendar', { selector: 'td' })).toBeNull();
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Result' }),
+      'Only what worked',
+    );
+    expect(await screen.findByRole('button', { name: /Read Budget/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Read Google Calendar/ })).toBeNull();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show older' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Show everything' }));
-    expect(await screen.findByText('Google Calendar', { selector: 'td' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: /Read Google Calendar/ })).toBeVisible();
     expect(asked).toEqual(
       expect.arrayContaining([
         'limit=50',
-        'limit=50&key=budget&result=failed',
-        'limit=50&key=budget&result=ok',
-        'limit=100&key=budget&result=ok',
+        'limit=50&module=money&result=failed',
+        'limit=50&module=money&result=ok',
+        'limit=100&module=money&result=ok',
       ]),
     );
   });
@@ -102,10 +140,12 @@ describe('LogsAdmin', () => {
   it('opens already narrowed from a link', async () => {
     const asked: string[] = [];
     stubLogs(asked);
-    renderUi(<AdminPage />, { route: '/logs?integration=google_calendar', surface: 'admin' });
-    const rows = await screen.findAllByRole('row');
-    expect(rows).toHaveLength(2);
-    expect(asked).toEqual(['limit=50&key=google_calendar']);
-    expect(screen.getByRole('combobox', { name: 'Service' })).toHaveValue('google_calendar');
+    renderUi(<AdminPage />, { route: '/logs?about=google_calendar', surface: 'admin' });
+    expect(await screen.findByRole('button', { name: /Read Google Calendar/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Read Budget/ })).toBeNull();
+    expect(asked).toEqual(['limit=50&subject=google_calendar']);
+    expect(
+      screen.getByRole('button', { name: 'Showing only google_calendar. Show everything' }),
+    ).toBeVisible();
   });
 });

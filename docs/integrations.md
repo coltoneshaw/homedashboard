@@ -37,6 +37,7 @@ func (s *Service) Integrations() []home.Integration {
 - `Key` is lower-case words joined by underscores. It names the integration in the environment, the database and the URL.
 - `Secrets` are names, never values. Each must be in the environment before the integration counts as set up.
 - `Fields` are what Admin asks a parent for. Every field is text; `Default` is what it is until someone sets it, and `Required` means there is no default worth having.
+- A field with `Choices` is a choice from a list the system itself gives (which budget). Admin asks for the list when a parent opens the settings, so nothing is typed from an address bar.
 - `Check` asks the system something cheap. Admin's "Check now" runs it. Leave it nil for a system that cannot be asked.
 - `Sync` is the work that reads it on a timer, and how often (section 4). Leave it nil for a system that is only reached when someone asks.
 - `OAuth` is set for a system a parent gives their own permission to (section 6).
@@ -83,7 +84,7 @@ From that one declaration:
 | makes the job | `<key>.sync`, in the registry's jobs. It wakes every minute and runs the work when it is due. When it last ran is in the database, so a restart does not read everything again. A module writes no job for it |
 | picks the pace | `Every` normally; `WatchedEvery` for five minutes after the module calls `kit.Watching(deps, key)`, which it does from the read its own screen makes. The calendar is read every fifteen minutes, and every minute while a calendar screen is open |
 | does nothing until it is set up | Admin already says what it needs |
-| keeps the fetch log | every run: when, why (`timer`, `manual`, `check`), as whom, how it went, how many things were fetched and how many rows changed. Two weeks are kept |
+| writes the log | every run is an entry in Admin's Logs: when, why, as whom, how it went, how many things were fetched and how many rows changed, and each call it made (method, host and path, the status, how long, and the system's own reason when it said no). A run that worked and changed nothing is marked routine. Two weeks are kept |
 | keeps its health | when it last answered, how many runs in a row have failed, when it is read next |
 | raises one notice while it fails | `admin.integration`, for the parents, the same notice however often it repeats; the next clean run takes it down |
 | tells the screens | Admin when the state turns; the module's own topic when a run changed rows (`integration.synced`), so the module publishes nothing |
@@ -110,7 +111,8 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `PUT /integrations/{key}` | sets its fields |
 | `POST /integrations/{key}/check` | runs its `Check` now and answers with the integration as it is afterwards |
 | `POST /integrations/{key}/sync` | runs its `Sync` now, the same |
-| `GET /integration-runs` | the fetch log of every integration, newest first; narrowed with `key`, `cause`, `result` and `limit`. Admin, Logs is this |
+| `GET /integrations/{key}/fields/{field}/choices` | what a choice field can be set to, asked of the system |
+| `GET /logs?subject={key}` | its entries in the log (`docs/api.md`, the log) |
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
 
@@ -132,7 +134,7 @@ OAuth: &outside.OAuth{
 },
 ```
 
-- **Each parent connects for themselves**, from Admin, Integrations, signed in as themselves. Their connection is a row in `integration_accounts`. `Check` and `Sync.Run` then run once per connected person, with `conn.PersonID` and `conn.AccountID` saying whose turn it is. `Shared: true` is for a system one connection serves the household for (the budget): connecting as someone else replaces it.
+- **An account is connected for a profile.** A parent starts it from Admin, Integrations and says whose it is (any of the family: a kid's school calendar is a kid's); whoever signs in at the system is the one giving the permission. It is a row in `integration_accounts`. `Check` and `Sync.Run` then run once per connected person, with `conn.PersonID` and `conn.AccountID` saying whose turn it is. A run that returns `SyncReport.Account` (an email address) names the connection, so a parent can tell which account is on which profile. `Shared: true` is for a system one connection serves the household for (the budget): connecting again replaces it.
 - **The flow.** `POST /integrations/{key}/authorize` answers with the address to send the browser to, carrying a random `state` that is kept only as a hash, for ten minutes, good once. The system sends the browser back to `GET /integrations/{key}/authorize/callback`. That request has no session (it came from another site), so the state is what proves who was sent. The code is traded, the refresh token is sealed and kept, the integration is read once, and the browser goes back to Admin.
 - **The redirect address** to register with the system is `PUBLIC_URL` + `/api/v1/integrations/<key>/authorize/callback`. Google only accepts `https` or `localhost` there.
 - **The refresh token** is sealed with AES-256-GCM under `INTEGRATIONS_SEAL_KEY` (32 random bytes in base64: `openssl rand -base64 32`) and bound to its integration and person, so a sealed value copied to another row does not open. An OAuth integration lists the variable as missing until the server has it. Change the key and every connection reads "It needs connecting again."
@@ -152,7 +154,7 @@ env := moduletest.New(t,
 apitest.Authorize(t, env.AsParent(t), "budget", "a-code") // a parent connecting, as a browser would
 ```
 
-A system whose address a parent sets (the example's almanac) is pointed at the fake through its field instead. Run the job from `env.Modules.Jobs()` and move `env.Clock` to make it due; assert on `GET /integrations`, the fetch log and the notices. Make the fake answer 502 to see `failing`, refuse a refresh token to see "It needs connecting again.", and assert that no sentence a screen gets contains a secret, a token or the address. `internal/money/money_test.go` and `internal/calendar/calendar_test.go` are the worked ones.
+A system whose address a parent sets (the example's almanac) is pointed at the fake through its field instead. Run the job from `env.Modules.Jobs()` and move `env.Clock` to make it due; assert on `GET /integrations`, the log and the notices. Make the fake answer 502 to see `failing`, refuse a refresh token to see "It needs connecting again.", and assert that no sentence a screen gets contains a secret, a token or the address, and that no call in the log carries a secret or a query. `internal/money/money_test.go` and `internal/calendar/calendar_test.go` are the worked ones.
 
 ## 8. The integrations there are
 
@@ -170,7 +172,8 @@ These are not built. Each has a place to go, so a module that needs one extends 
 | Need | Where it goes |
 |---|---|
 | Writing to a system (an event onto a calendar) | the module's own endpoint, through `kit.ConnectAs(ctx, deps, key, personID)` and `conn.JSON` with a `Method` and a `Body`. Widen `OAuth.Scopes`; Admin then asks each parent to connect again. `calendar_feeds.can_write` and `calendar_events.etag` are already kept for it |
-| A field that is not text (a choice, a switch) | a `Kind` on `home.Field`, drawn by Admin with the `Form` base's field kinds |
+| A field that is a switch or a number | a kind on `home.Field` beside `Choices`, drawn by Admin with the `Form` base's field kinds |
+| More than one account for one profile | `integration_accounts` is unique on the integration and the person; drop that and key a connection by the account's own name |
 | Retries and backoff | inside `outside.Client`, once, with the retry count in `Call`. A job already runs again on its timer, so nothing needs it yet |
 | A system that pushes to us (a webhook in) | an endpoint the module registers, authenticated with a secret declared in `Secrets`, that ends in the same store calls the sync uses |
 | Pushing live state to screens (a light changing many times a minute) | a second message type on the event stream that carries the data, for the module's own screens to write into their cache. `docs/api.md` section 6 says when |

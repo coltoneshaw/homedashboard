@@ -126,6 +126,14 @@ func TestTheExampleModuleWorksEndToEnd(t *testing.T) {
 		t.Fatalf("%d notices went out as new, want 3: a second check must not raise them again", raised)
 	}
 
+	// The log: each check said what it did, with what it found.
+	looked := apitest.Do(t, parent(), http.MethodGet, "/api/v1/logs?module="+example.ID, nil)
+	apitest.WantStatus(t, looked, http.StatusOK)
+	if got := apitest.Decode[wire.LogList](t, looked).Entries; len(got) != 2 || got[0].Title != "Looked over the plants" ||
+		got[0].ModuleName != "Plants" || !got[0].IsOK || len(got[0].Facts) != 2 || got[0].Facts[1] != (wire.LogFact{Label: "Dry", Value: "3"}) {
+		t.Fatalf("the log after two checks: %+v", got)
+	}
+
 	// Routes, events and clearing: watering one takes its notice down and
 	// tells the screens.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/plants/Fern/watered", nil), http.StatusOK)
@@ -314,47 +322,79 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		t.Fatalf("notices after it came back: %+v", up)
 	}
 
-	// "Sync now" does not wait for the timer, and the fetch log has every
-	// attempt, newest first, saying why and how it went.
+	// "Sync now" does not wait for the timer, and the log has every attempt,
+	// newest first, saying why, how it went and which calls it made.
 	synced := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
 	apitest.WantStatus(t, synced, http.StatusOK)
-	logged := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key="+example.Almanac, nil)
-	apitest.WantStatus(t, logged, http.StatusOK)
-	runs := apitest.Decode[wire.IntegrationRunList](t, logged).Runs
-	causes := make([]string, 0, len(runs))
-	for _, run := range runs {
-		causes = append(causes, run.Cause)
-		if !run.IsOK && (run.Failure != "It did not answer." || strings.Contains(run.Failure, almanac.URL)) {
-			t.Fatalf("a failed run says %q", run.Failure)
+	logs := func(query string) wire.LogList {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?"+query, nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.LogList](t, resp)
+	}
+	fact := func(e wire.LogEntry, label string) string {
+		for _, f := range e.Facts {
+			if f.Label == label {
+				return f.Value
+			}
+		}
+		return ""
+	}
+	all := logs("routine=true&subject=" + example.Almanac).Entries
+	said := make([]string, 0, len(all))
+	for _, e := range all {
+		said = append(said, e.Kind+" "+fact(e, "Why"))
+		if !e.IsOK && e.Detail != "It did not answer." {
+			t.Fatalf("a failed run says %q", e.Detail)
+		}
+		// A sentence names nothing; a call names where it went and never
+		// what it carried.
+		if strings.Contains(e.Detail, almanac.URL) || strings.Contains(e.Title, almanac.URL) {
+			t.Fatalf("an entry's words name the address: %+v", e)
+		}
+		for _, step := range e.Steps {
+			if strings.Contains(step.Label+step.Note, "sesame") || strings.Contains(step.Label, "?") {
+				t.Fatalf("a call in the log carries a secret or a query: %+v", step)
+			}
 		}
 	}
-	if !slices.Equal(causes, []string{"manual", "check", "timer", "timer", "timer"}) || !runs[0].IsOK || runs[2].IsOK ||
-		runs[4].Fetched != 1 || runs[4].Changed != 1 {
-		t.Fatalf("the fetch log: %+v", runs)
+	if !slices.Equal(said, []string{
+		"sync Someone asked", "check Someone asked", "sync It was due", "sync It was due", "sync It was due",
+	}) {
+		t.Fatalf("the log: %v", said)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/integration-runs?key="+example.Almanac, nil),
-		http.StatusForbidden)
-	// The log narrows: to what failed, to one cause, and to so many.
-	narrowed := func(query string) wire.IntegrationRunList {
-		t.Helper()
-		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?"+query, nil)
-		apitest.WantStatus(t, resp, http.StatusOK)
-		return apitest.Decode[wire.IntegrationRunList](t, resp)
+	oldest, failed := all[4], all[2]
+	if !oldest.IsOK || fact(oldest, "Fetched") != "1" || fact(oldest, "Changed") != "1" || oldest.IsQuiet ||
+		len(oldest.Steps) != 1 || oldest.Steps[0].Result != "200" || !strings.HasPrefix(oldest.Steps[0].Label, "GET 127.0.0.1") ||
+		oldest.ModuleName != "Plants" || oldest.Title != "Read Almanac" {
+		t.Fatalf("the first read: %+v", oldest)
 	}
-	if got := narrowed("result=failed"); len(got.Runs) != 2 || got.Runs[0].IsOK || got.Runs[0].Name != "Almanac" || got.HasMore {
-		t.Fatalf("the failed runs: %+v", got)
+	if failed.IsOK || len(failed.Steps) != 1 || failed.Steps[0].IsOK || failed.Steps[0].Result != "502" {
+		t.Fatalf("a failed read: %+v", failed)
 	}
-	if got := narrowed("cause=check&result=ok"); len(got.Runs) != 1 || got.Runs[0].Cause != "check" {
+	// The read a parent asked for changed nothing: it is routine, and left
+	// out until asked for. A check someone asked for is always worth seeing.
+	if !all[0].IsQuiet || all[1].IsQuiet {
+		t.Fatalf("which are routine: %+v", all[:2])
+	}
+	if got := logs("subject=" + example.Almanac).Entries; len(got) != 4 {
+		t.Fatalf("without the routine ones: %d entries", len(got))
+	}
+	if got := logs("result=failed&subject=" + example.Almanac); len(got.Entries) != 2 || got.HasMore {
+		t.Fatalf("what failed: %+v", got)
+	}
+	if got := logs("kind=check&result=ok"); len(got.Entries) != 1 || got.Entries[0].Title != "Checked Almanac" {
 		t.Fatalf("the checks that worked: %+v", got)
 	}
-	if got := narrowed("limit=2"); len(got.Runs) != 2 || !got.HasMore || got.Runs[0].Cause != "manual" {
+	if got := logs("routine=true&limit=2"); len(got.Entries) != 2 || !got.HasMore {
 		t.Fatalf("the newest two: %+v", got)
 	}
-	if got := narrowed("key=nothing_by_this_name"); len(got.Runs) != 0 || got.Runs == nil {
-		t.Fatalf("an integration nobody declares: %+v", got)
+	if got := logs("subject=nothing_by_this_name"); len(got.Entries) != 0 || got.Entries == nil {
+		t.Fatalf("about something nobody declares: %+v", got)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?result=maybe", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?result=maybe", nil),
 		http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/logs", nil), http.StatusForbidden)
 
 	// Switched off while it is failing: the notice comes down, Admin no
 	// longer lists it, nothing about it answers and its job asks nothing.

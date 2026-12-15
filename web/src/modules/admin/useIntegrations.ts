@@ -16,29 +16,17 @@ export function useIntegrations() {
 }
 
 /**
-What narrows the fetch log; a part left out does not narrow.
+What a choice field of one system can be set to, asked of the system itself
+while its settings are open.
 */
-export interface FetchLogFilter {
-  key?: string;
-  cause?: 'timer' | 'manual' | 'check';
-  result?: 'ok' | 'failed';
-  limit: number;
-}
-
-/**
-How often an open log asks again, so a run that just finished turns up.
-*/
-const ASK_EVERY = 30_000;
-
-/**
-The fetch log: every attempt to reach an outside system, newest first.
-*/
-export function useFetchLog(filter: FetchLogFilter) {
+export function useIntegrationChoices(key: string, field: string | undefined) {
   return useQuery({
-    queryKey: qk.integrations.sub('runs', { ...filter }),
-    queryFn: () => api('GET /integration-runs', { query: { ...filter } }),
-    placeholderData: (before) => before,
-    refetchInterval: ASK_EVERY,
+    queryKey: qk.integrations.sub('choices', { key, field: field ?? '' }),
+    queryFn: () =>
+      api('GET /integrations/{key}/fields/{field}/choices', {
+        path: { key, field: field ?? '' },
+      }),
+    enabled: field !== undefined,
     retry: false,
   });
 }
@@ -72,15 +60,21 @@ export function useSyncIntegration() {
 }
 
 /**
-Begins connecting the signed-in parent's own account: the answer is where
-to send them.
+Begins connecting an account for one of the family: the answer is where to
+send the browser. Whoever signs in there is the one giving the permission.
 */
 export function useAuthorizeIntegration() {
-  return useChange('POST /integrations/{key}/authorize', (key: string) => ({ path: { key } }));
+  return useChange(
+    'POST /integrations/{key}/authorize',
+    ({ key, personId }: { key: string; personId: number }) => ({
+      path: { key },
+      body: { personId },
+    }),
+  );
 }
 
 /**
-Forgets a parent's connection, and the permission they gave with it.
+Forgets a person's connection, and the permission they gave with it.
 */
 export function useDisconnectIntegration() {
   return useChange(

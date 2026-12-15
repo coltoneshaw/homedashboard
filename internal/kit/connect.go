@@ -129,6 +129,31 @@ func ConnectAs(ctx context.Context, d home.Deps, key string, personID int64) (*o
 	return nil, fmt.Errorf("kit: connect %s: person %d has not connected: %w", key, personID, outside.ErrNotConfigured)
 }
 
+// Choices asks an outside system what one of its choice fields can be set
+// to. store.ErrNotFound for a field that is not a choice;
+// outside.ErrNotConfigured until the system can be reached.
+func Choices(ctx context.Context, d home.Deps, key, field string) ([]home.Choice, error) {
+	integration, ok := IntegrationOf(d, key)
+	if !ok {
+		return nil, fmt.Errorf("kit: choices of %s: %w", key, store.ErrNotFound)
+	}
+	for i := range integration.Fields {
+		if integration.Fields[i].Key != field || integration.Fields[i].Choices == nil {
+			continue
+		}
+		conn, err := Connect(ctx, d, key)
+		if err != nil {
+			return nil, err
+		}
+		choices, err := integration.Fields[i].Choices(ctx, conn)
+		if err != nil {
+			return nil, fmt.Errorf("kit: choices of %s.%s: %w", key, field, err)
+		}
+		return choices, nil
+	}
+	return nil, fmt.Errorf("kit: choices of %s.%s: %w", key, field, store.ErrNotFound)
+}
+
 // connections is every way an outside system can be called now: one for a
 // system the household reaches with a token, one per person for a system
 // they each authorize. Never empty without an error.

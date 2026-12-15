@@ -14,7 +14,7 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
 | What a handler reads and writes with | `internal/kit`: `kit.IDPath`, `kit.DayRange` (`from`, `to`) and `kit.ForPerson` (`personId`) as inputs; `kit.ParseDate`, `kit.Date`, `kit.DatePtr`, `kit.Ptr` |
 | How a table and a query are written | `docs/sql.md` |
-| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Settings` (the module's settings) |
+| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Record` (the log), `kit.Settings` (the module's settings) |
 | A whole module's service to copy | `internal/example`, walked through in `docs/building-a-module.md` |
 | The list of modules | `internal/modules` |
 | Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
@@ -178,6 +178,7 @@ POST /api/v1/notices
 - `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
 - `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
 - `personId` makes it one person's. `count` is how many things it stands for.
+- **The log** is the record beside the notices: `GET /logs` (parents) is what the dashboard did on its own, newest first, narrowed with `module`, `kind`, `subject`, `result`, `routine` and `limit`. A module writes to it with `kit.Record`; there is no endpoint that writes. A notice asks for attention, a log entry keeps a record.
 - A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
@@ -209,7 +210,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Start(ctx) error`, `Stop(ctx) error` | what it does when its module comes on and goes off: at boot, at shutdown, and the moment a parent flips the switch. The log names each (`starting module module=goals`) |
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
-| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, fetch log and failure notice from the platform (`docs/integrations.md`) |
+| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, log and failure notice from the platform (`docs/integrations.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |

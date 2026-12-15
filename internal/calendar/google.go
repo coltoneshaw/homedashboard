@@ -40,7 +40,7 @@ const (
 )
 
 // Integrations declares Google Calendar. The platform makes the job, the
-// "Sync now" button, the fetch log and the failure notice from it, and runs
+// "Sync now" button, the log and the failure notice from it, and runs
 // the work once as each parent who has connected.
 func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
@@ -117,14 +117,17 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return report, fmt.Errorf("calendar: pull calendars: %w", err)
 	}
+	shown := 0
 	for i := range mine {
 		if mine[i].Shows == showsHidden {
 			continue
 		}
+		shown++
 		if err := s.pullEvents(ctx, conn, &mine[i], local, &report); err != nil {
 			return report, fmt.Errorf("calendar: pull events: %w", err)
 		}
 	}
+	report.Summary = fmt.Sprintf("%d of the %d calendars read through this account are on the wall.", shown, len(mine))
 	return report, nil
 }
 
@@ -166,6 +169,10 @@ func (s *Service) pullFeeds(ctx context.Context, conn *outside.Conn, report *hom
 				name: outside.Clip(name, 200), canWrite: item.AccessRole == "owner" || item.AccessRole == "writer", primary: item.Primary,
 			}
 			refs = append(refs, item.ID)
+			if item.Primary {
+				// A person's own calendar is named by their address.
+				report.Account = outside.Clip(item.ID, 200)
+			}
 		}
 		if token = page.NextPageToken; token == "" {
 			break

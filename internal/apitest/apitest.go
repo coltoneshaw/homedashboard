@@ -352,7 +352,7 @@ func Do(t *testing.T, c *Client, method, path string, body any) *http.Response {
 func Authorize(t *testing.T, c *Client, key, code string) string {
 	t.Helper()
 	//nolint:bodyclose // Do closes the body when the test ends
-	begun := Do(t, c, http.MethodPost, "/api/v1/integrations/"+key+"/authorize", nil)
+	begun := Do(t, c, http.MethodPost, "/api/v1/integrations/"+key+"/authorize", struct{}{})
 	WantStatus(t, begun, http.StatusOK)
 	sent, err := url.Parse(Decode[struct {
 		URL string `json:"url"`

@@ -434,12 +434,12 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 
 	// Nothing a screen was given names a secret, a token, a calendar's
 	// address or where Google is.
-	runs := apitest.Decode[wire.IntegrationRunList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key=google_calendar", nil)).Runs
-	said := make([]string, 0, len(runs)+5)
+	runs := apitest.Decode[wire.LogList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?routine=true&subject=google_calendar", nil)).Entries
+	said := make([]string, 0, len(runs)*2+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {
-		said = append(said, run.Failure)
+		said = append(said, run.Title, run.Detail)
 	}
 	for _, text := range said {
 		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", google.URL, "googleapis", "example.test"} {
@@ -448,8 +448,18 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 			}
 		}
 	}
-	if len(runs) < 10 || runs[0].PersonID == nil {
-		t.Fatalf("the fetch log: %d runs, newest %+v", len(runs), runs[0])
+	// The calls in the log say where each went, and never what it carried.
+	for _, run := range runs {
+		for _, step := range run.Steps {
+			for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", "?"} {
+				if strings.Contains(step.Label+step.Note, secret) {
+					t.Fatalf("a call in the log carries %q: %+v", secret, step)
+				}
+			}
+		}
+	}
+	if len(runs) < 10 || runs[0].PersonID == nil || len(runs[len(runs)-1].Steps) == 0 {
+		t.Fatalf("the log: %d entries, newest %+v", len(runs), runs[0])
 	}
 
 	// She connects again, and it is whole.

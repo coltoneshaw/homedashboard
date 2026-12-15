@@ -141,6 +141,12 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		req.Header.Set("Authorization", "Bearer "+call.Bearer.Reveal())
 	}
 
+	began := time.Now()
+	made := Made{Method: got.method, Host: target.Host, Path: target.Path}
+	defer func() {
+		made.Took = time.Since(began)
+		record(ctx, made)
+	}()
 	res, err := c.http.Do(req)
 	if err != nil {
 		// The transport's error can quote the URL, and a URL can carry a
@@ -148,8 +154,11 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		return got, fmt.Errorf("outside: %s %s did not answer: %w", got.method, got.host, ErrUnreachable)
 	}
 	defer func() { _ = res.Body.Close() }()
-	got.status = res.StatusCode
+	got.status, made.Status = res.StatusCode, res.StatusCode
 	got.raw, err = io.ReadAll(io.LimitReader(res.Body, maxBody+1))
+	if got.status > 299 && err == nil {
+		made.Note = reasonIn(got.raw, call.Bearer)
+	}
 	if err != nil || len(got.raw) > maxBody {
 		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", got.method, got.host, ErrUnreachable)
 	}

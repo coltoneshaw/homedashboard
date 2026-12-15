@@ -37,7 +37,7 @@ type Integration struct {
 	// once for each person who has connected, as them.
 	OAuth *outside.OAuth
 	// Sync is how it is read on a timer. The platform makes the job, the
-	// "Sync now" button, the fetch log and the notice from it; nil for a
+	// "Sync now" button, the log and the notice from it; nil for a
 	// system that is only reached when someone asks.
 	Sync *Sync
 	// Module is the id of the module that declared it. The registry fills
@@ -58,13 +58,19 @@ type Sync struct {
 	Run func(ctx context.Context, conn *outside.Conn) (SyncReport, error)
 }
 
-// SyncReport is what one run brought, for the fetch log.
+// SyncReport is what one run brought, for the log.
 type SyncReport struct {
 	// Fetched is how many things the system sent.
 	Fetched int
 	// Changed is how many of the module's rows that added, changed or took
 	// away. When it is not zero the module's open screens read again.
 	Changed int
+	// Summary says what the run found, in a sentence for the log, when
+	// there is more to say than the two counts: "3 of 11 calendars shown."
+	Summary string
+	// Account names whose account the connection turned out to be, as the
+	// system knows it: an email address. Admin shows it beside the person.
+	Account string
 }
 
 // Field is one thing a parent sets for an integration.
@@ -79,6 +85,17 @@ type Field struct {
 	Default string
 	// Required means the integration is not set up until it has a value.
 	Required bool
+	// Choices makes it a choice from a list the system itself gives: which
+	// budget, which calendar. Admin asks for the list when a parent opens
+	// the settings, so it needs the integration connected first. Nil for a
+	// field that is typed.
+	Choices func(ctx context.Context, conn *outside.Conn) ([]Choice, error)
+}
+
+// Choice is one thing a Field can be set to.
+type Choice struct {
+	// Value is what is kept; Label is what a parent reads.
+	Value, Label string
 }
 
 // Integrator is a service that uses outside systems.

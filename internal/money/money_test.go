@@ -78,6 +78,8 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(f.status)
 	case r.Header.Get("Authorization") != fmt.Sprintf("Bearer access-%d", f.issued):
 		w.WriteHeader(http.StatusUnauthorized)
+	case r.URL.Path == "/v1/budgets":
+		_, _ = w.Write([]byte(`{"data":{"budgets":[{"id":"family","name":"Family"}]}}`))
 	case r.URL.Path == "/v1/user":
 		_, _ = w.Write([]byte(`{"data":{"user":{"id":"u"}}}`))
 	case r.URL.Path == "/v1/budgets/last-used/months/2026-12-01", r.URL.Path == "/v1/budgets/family/months/2026-12-01":
@@ -257,13 +259,13 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}
 
 	// Nothing a screen is given names a secret, a token or where YNAB is,
-	// and the fetch log carries counts, never an amount.
-	runs := apitest.Decode[wire.IntegrationRunList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key=budget", nil)).Runs
-	said := make([]string, 0, len(runs)+5)
+	// and the log carries counts, never an amount.
+	runs := apitest.Decode[wire.LogList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?routine=true&subject=budget", nil)).Entries
+	said := make([]string, 0, len(runs)*2+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {
-		said = append(said, run.Failure)
+		said = append(said, run.Title, run.Detail)
 	}
 	for _, text := range said {
 		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", ynab.URL, "ynab.com"} {
@@ -272,10 +274,27 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 			}
 		}
 	}
+	// The calls in the log say where each went, and never what it carried.
+	calls := 0
+	for _, run := range runs {
+		for _, step := range run.Steps {
+			calls++
+			for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", "?"} {
+				if strings.Contains(step.Label+step.Note, secret) {
+					t.Fatalf("a call in the log carries %q: %+v", secret, step)
+				}
+			}
+		}
+	}
 	first := runs[len(runs)-1]
-	if runs[0].Cause != "check" || runs[0].IsOK || first.Cause != "manual" || first.Fetched != 2 || first.Changed != 2 ||
-		first.PersonID == nil || *first.PersonID != colton.PersonID {
-		t.Fatalf("the fetch log: %+v", runs)
+	facts := map[string]string{}
+	for _, f := range first.Facts {
+		facts[f.Label] = f.Value
+	}
+	if runs[0].Kind != "check" || runs[0].IsOK || first.Kind != "sync" || facts["Fetched"] != "2" || facts["Changed"] != "2" ||
+		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
+		first.Steps[len(first.Steps)-1].Label != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
+		t.Fatalf("the log: %+v", runs)
 	}
 
 	// Recovered: the other parent connects. The budget is the household's,

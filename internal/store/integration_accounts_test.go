@@ -23,11 +23,12 @@ func init() {
 			INSERT INTO integration_authorizations (integration_key, person_id, state_hash, valid_until, created_at)
 			SELECT 'google_calendar', p.id, 'hash', $1, $1 FROM people p WHERE p.name = 'Round Trip Parent'`, foundationAt)
 	})
-	registerRoundTrip("12_integration_runs", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("15_log_entries", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO integration_runs (integration_key, account_id, cause, started_at, finished_at, failure, fetched, changed)
-			SELECT 'google_calendar', a.id, 'timer', $1, $1, '', 3, 1 FROM integration_accounts a`, foundationAt)
+			INSERT INTO log_entries (module, kind, subject, title, is_ok, is_quiet, detail, person_id, started_at, took_ms, facts, steps)
+			SELECT 'calendar', 'sync', 'google_calendar', 'Read Google Calendar', true, false, '', p.id, $1, 40, '[]', '[]'
+			FROM people p WHERE p.name = 'Round Trip Parent'`, foundationAt)
 	})
 }
 
@@ -68,10 +69,10 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.IntegrationAccountChecked(ctx, first.ID, "It did not answer."); err != nil {
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "It did not answer.", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.IntegrationAccountChecked(ctx, first.ID, "It did not answer."); err != nil {
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "It did not answer.", ""); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.IntegrationAccounts(ctx, "google_calendar")
@@ -86,15 +87,20 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The log is newest first, counts failures in a row on the integration,
-	// and outlives the connection it was made with.
+	// A run that says whose account it is names it, and one that does not
+	// leaves the name alone.
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "", "colton@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Label != "colton@example.test" || got[0].Failures != 0 {
+		t.Fatalf("after it was named: %+v, %v", got, err)
+	}
+
+	// Failures in a row are counted on the integration.
 	for _, failure := range []string{"", "It did not answer.", "It did not answer."} {
-		clk.Advance(time.Minute)
-		if err := db.IntegrationRunAdd(ctx, store.IntegrationRun{
-			Key: "google_calendar", AccountID: &first.ID, Cause: "timer", StartedAt: clk.Now(), Failure: failure, Fetched: 4, Changed: 1,
-		}); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := db.IntegrationChecked(ctx, "google_calendar", failure); err != nil {
 			t.Fatal(err)
 		}
@@ -109,18 +115,72 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if _, err := db.IntegrationAccountDelete(ctx, "google_calendar", parent.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("deleted twice: %v", err)
 	}
-	runs, err := db.IntegrationRuns(ctx, store.IntegrationRunFilter{Key: "google_calendar", Limit: 2})
-	if err != nil || len(runs) != 2 || runs[0].Failure == "" || runs[0].AccountID != nil || !runs[0].StartedAt.After(runs[1].StartedAt) {
-		t.Fatalf("runs: %+v, %v", runs, err)
-	}
+}
 
-	// Old runs are pruned as new ones are written.
-	clk.Advance(15 * 24 * time.Hour)
-	if err := db.IntegrationRunAdd(ctx, store.IntegrationRun{Key: "google_calendar", Cause: "manual", StartedAt: clk.Now()}); err != nil {
+func TestTheLog(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
+	db := storetest.OpenAt(t, clk)
+	ctx := t.Context()
+	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if runs, err = db.IntegrationRuns(ctx, store.IntegrationRunFilter{Key: "google_calendar", Limit: 50}); err != nil || len(runs) != 1 || runs[0].Cause != "manual" {
-		t.Fatalf("after pruning: %+v, %v", runs, err)
+	add := func(e store.LogEntry) {
+		t.Helper()
+		clk.Advance(time.Minute)
+		e.StartedAt = clk.Now()
+		if err := db.LogAdd(ctx, &e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(store.LogEntry{
+		Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar", IsOK: true, PersonID: &parent.ID,
+		Facts: []store.LogFact{{Label: "Fetched", Value: "4"}},
+		Steps: []store.LogStep{{Label: "GET www.googleapis.com/calendar/v3/users/me/calendarList", Result: "200", IsOK: true, TookMs: 80}},
+	})
+	add(store.LogEntry{Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar", IsOK: true, IsQuiet: true})
+	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget", Detail: "It did not answer."})
+
+	list := func(f store.LogFilter) []store.LogEntry {
+		t.Helper()
+		f.Limit = 50
+		got, err := db.LogEntries(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	// Newest first, and the routine one stays out until it is asked for.
+	notable := list(store.LogFilter{})
+	if len(notable) != 2 || notable[0].Module != "money" || notable[0].IsOK || notable[0].Facts == nil || notable[0].Steps == nil {
+		t.Fatalf("what is worth reading: %+v", notable)
+	}
+	if first := notable[1]; len(first.Facts) != 1 || first.Facts[0].Value != "4" || len(first.Steps) != 1 ||
+		first.Steps[0].Result != "200" || first.PersonID == nil || *first.PersonID != parent.ID {
+		t.Fatalf("an entry with its parts: %+v", first)
+	}
+	if all := list(store.LogFilter{Routine: true}); len(all) != 3 {
+		t.Fatalf("with the routine ones: %+v", all)
+	}
+	if got := list(store.LogFilter{Result: "failed"}); len(got) != 1 || got[0].Subject != "budget" {
+		t.Fatalf("what failed: %+v", got)
+	}
+	if got := list(store.LogFilter{Module: "calendar", Kind: "sync", Subject: "google_calendar", Result: "ok", Routine: true}); len(got) != 2 {
+		t.Fatalf("narrowed every way: %+v", got)
+	}
+	// It outlives the person it was for.
+	if err := db.PersonDelete(ctx, parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(store.LogFilter{Module: "calendar"}); len(got) != 1 || got[0].PersonID != nil {
+		t.Fatalf("after the person is gone: %+v", got)
+	}
+	// Old entries are pruned as new ones are written.
+	clk.Advance(15 * 24 * time.Hour)
+	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget", IsOK: true})
+	if got := list(store.LogFilter{Routine: true}); len(got) != 1 || !got[0].IsOK {
+		t.Fatalf("after pruning: %+v", got)
 	}
 }
 

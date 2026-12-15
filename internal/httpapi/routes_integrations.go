@@ -39,11 +39,10 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Describe("Runs its sync without waiting for the timer and answers with the integration as it is "+
 			"afterwards. 409 when it is not set up or is not read on a timer."),
 		kit.Touches("integrations")), s.syncIntegration)
-	huma.Register(api, kit.Op("list-integration-runs", http.MethodGet, "/integration-runs",
-		"The fetch log of the outside systems", "Integrations", auth.CapParent,
-		kit.Describe("Every attempt to reach an outside system, newest first: when, why, as whom, how it went and how "+
-			"much it brought. Narrow it to one integration, one cause or one result. Two weeks are kept.")),
-		s.listIntegrationRuns)
+	huma.Register(api, kit.Op("list-integration-choices", http.MethodGet, "/integrations/{key}/fields/{field}/choices",
+		"What a choice field can be set to", "Integrations", auth.CapParent,
+		kit.Describe("Asks the outside system for the list: which budgets, which calendars. 409 until it is connected.")),
+		s.listIntegrationChoices)
 	huma.Register(api, kit.Op("authorize-integration", http.MethodPost, "/integrations/{key}/authorize",
 		"Begin connecting your own account to an outside system", "Integrations", auth.CapParent,
 		kit.Describe("Answers with the address to send the signed-in parent to. The system sends them back to "+
@@ -88,12 +87,18 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration,
 		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
 		Accounts: []wire.IntegrationAccount{},
 	}
+	out.IsShared = i.OAuth != nil && i.OAuth.Shared
 	if out.MissingEnv == nil {
 		out.MissingEnv = []string{}
 	}
 	for _, field := range i.Fields {
+		kind := "text"
+		if field.Choices != nil {
+			kind = "choice"
+		}
 		out.Fields = append(out.Fields, wire.IntegrationField{
 			Key: field.Key, Label: field.Label, Help: field.Help, Value: settings[field.Key], IsRequired: field.Required,
+			Kind: kind,
 		})
 	}
 	for n := range accounts {
@@ -117,6 +122,7 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration,
 func toWireAccount(i *home.Integration, a *store.IntegrationAccount) wire.IntegrationAccount {
 	out := wire.IntegrationAccount{
 		PersonID: a.PersonID, AuthorizedAt: a.AuthorizedAt, CheckedAt: a.CheckedAt, OKAt: a.OKAt, Failure: a.Failure,
+		Label: a.Label,
 	}
 	granted := strings.Fields(a.Scopes)
 	for _, scope := range i.OAuth.Scopes {
@@ -287,55 +293,34 @@ func (s *Server) tried(ctx context.Context, declared *home.Integration, err erro
 	return s.integration(ctx, declared.Key)
 }
 
-type integrationRunsOutput struct {
-	Body wire.IntegrationRunList
+type integrationChoicesInput struct {
+	Key   string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	Field string `path:"field" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The field's key."`
 }
 
-type integrationRunsInput struct {
-	Key    string `query:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"Only this integration's."`
-	Cause  string `query:"cause" enum:"timer,manual,check" doc:"Only attempts made for this reason."`
-	Result string `query:"result" enum:"ok,failed" doc:"Only attempts that went this way."`
-	Limit  int    `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"The most to return."`
+type integrationChoicesOutput struct {
+	Body wire.IntegrationChoiceList
 }
 
-func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationRunsInput) (*integrationRunsOutput, error) {
-	// One more than asked for says whether there are older ones.
-	runs, err := s.db.IntegrationRuns(ctx, store.IntegrationRunFilter{
-		Key: in.Key, Cause: in.Cause, Result: in.Result, Limit: in.Limit + 1,
-	})
+func (s *Server) listIntegrationChoices(ctx context.Context, in *integrationChoicesInput) (*integrationChoicesOutput, error) {
+	declared, err := s.declared(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	accounts, err := s.db.IntegrationAccounts(ctx, "")
+	choices, err := kit.Choices(ctx, s.home, in.Key, in.Field)
 	if err != nil {
+		if errors.Is(err, outside.ErrNotConfigured) {
+			return nil, kit.Fail(ctx, s.log, kit.Refuse("Connect "+declared.Name+" first, then choose."))
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			kit.Log(ctx, s.log).Warn("integration gave no choices", "integration", in.Key, "field", in.Field, "error", err)
+			return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" did not answer with the list. Try again in a moment."))
+		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	personOf := map[int64]int64{}
-	for i := range accounts {
-		personOf[accounts[i].ID] = accounts[i].PersonID
-	}
-	out := &integrationRunsOutput{Body: wire.IntegrationRunList{Runs: make([]wire.IntegrationRun, 0, len(runs))}}
-	if len(runs) > in.Limit {
-		runs, out.Body.HasMore = runs[:in.Limit], true
-	}
-	for i := range runs {
-		run := wire.IntegrationRun{
-			ID: runs[i].ID, Key: runs[i].Key, Name: runs[i].Key, Cause: runs[i].Cause,
-			StartedAt: runs[i].StartedAt, FinishedAt: runs[i].FinishedAt,
-			IsOK: runs[i].Failure == "", Failure: runs[i].Failure, Fetched: runs[i].Fetched, Changed: runs[i].Changed,
-			TookMs: runs[i].FinishedAt.Sub(runs[i].StartedAt).Milliseconds(),
-		}
-		// The log outlives a module being switched off, so the name comes
-		// from what is declared, not from what Admin lists.
-		if declared, ok := kit.IntegrationOf(s.home, runs[i].Key); ok {
-			run.Name = declared.Name
-		}
-		if runs[i].AccountID != nil {
-			if person, ok := personOf[*runs[i].AccountID]; ok {
-				run.PersonID = &person
-			}
-		}
-		out.Body.Runs = append(out.Body.Runs, run)
+	out := &integrationChoicesOutput{Body: wire.IntegrationChoiceList{Choices: make([]wire.IntegrationChoice, 0, len(choices))}}
+	for _, choice := range choices {
+		out.Body.Choices = append(out.Body.Choices, wire.IntegrationChoice{Value: choice.Value, Label: choice.Label})
 	}
 	return out, nil
 }
@@ -344,16 +329,30 @@ type authorizeOutput struct {
 	Body wire.IntegrationAuthorize
 }
 
-func (s *Server) authorizeIntegration(ctx context.Context, in *integrationKey) (*authorizeOutput, error) {
+type authorizeInput struct {
+	Key string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	// Body may be left out: the account is then the asking parent's own.
+	Body *wire.IntegrationAuthorizeInput `required:"false"`
+}
+
+func (s *Server) authorizeIntegration(ctx context.Context, in *authorizeInput) (*authorizeOutput, error) {
 	declared, err := s.declared(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	personID, ok := kit.Actor(ctx)
-	if !ok {
-		// A permission is a person's own: a script or a bare wall has none
-		// to give.
-		return nil, kit.Fail(ctx, s.log, kit.Refuse("Sign in as yourself to connect your own account."))
+	// A parent connects an account for any profile: whoever signs in at the
+	// outside system is the one giving the permission.
+	var personID int64
+	if in.Body != nil && in.Body.PersonID != nil {
+		person, err := s.db.PersonGet(ctx, *in.Body.PersonID)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		personID = person.ID
+	} else if actor, ok := kit.Actor(ctx); ok {
+		personID = actor
+	} else {
+		return nil, kit.Fail(ctx, s.log, kit.Refuse("Say whose account this is."))
 	}
 	address, err := kit.Authorize(ctx, s.home, in.Key, personID)
 	if err != nil {

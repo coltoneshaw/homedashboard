@@ -24,9 +24,11 @@ import type {
   Health,
   Integration,
   IntegrationAuthorize,
+  IntegrationAuthorizeInput,
+  IntegrationChoiceList,
   IntegrationInput,
   IntegrationList,
-  IntegrationRunList,
+  LogList,
   ModuleInput,
   ModuleList,
   ModuleSettings,
@@ -66,14 +68,15 @@ export interface Routes {
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
   'GET /health': { response: Health };
-  'GET /integration-runs': { query?: { cause?: 'timer' | 'manual' | 'check'; key?: string; limit?: number; result?: 'ok' | 'failed' }; response: IntegrationRunList };
   'GET /integrations': { response: IntegrationList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
-  'POST /integrations/{key}/authorize': { path: { key: string }; response: IntegrationAuthorize };
+  'POST /integrations/{key}/authorize': { path: { key: string }; body: IntegrationAuthorizeInput; response: IntegrationAuthorize };
   'GET /integrations/{key}/authorize/callback': { path: { key: string }; query?: { code?: string; error?: string; state?: string }; response: void };
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
+  'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
+  'GET /logs': { query?: { kind?: string; limit?: number; module?: string; result?: 'ok' | 'failed'; routine?: boolean; subject?: string }; response: LogList };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };

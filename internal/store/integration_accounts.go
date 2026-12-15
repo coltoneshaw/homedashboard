@@ -23,15 +23,18 @@ type IntegrationAccount struct {
 	// Failure says why the last try failed, "" when it did not.
 	Failure  string
 	Failures int
+	// Label is which account it is, as the system names it: an email
+	// address. "" until a run has learnt it.
+	Label string
 }
 
 const integrationAccountColumns = `id, integration_key, person_id, refresh_token_sealed, scopes, authorized_at,
-	checked_at, ok_at, failure, failures`
+	checked_at, ok_at, failure, failures, label`
 
 func scanIntegrationAccount(row Row) (IntegrationAccount, error) {
 	var a IntegrationAccount
 	err := row.Scan(&a.ID, &a.Key, &a.PersonID, &a.Sealed, &a.Scopes, &a.AuthorizedAt,
-		&a.CheckedAt, &a.OKAt, &a.Failure, &a.Failures)
+		&a.CheckedAt, &a.OKAt, &a.Failure, &a.Failures, &a.Label)
 	return a, err
 }
 
@@ -68,16 +71,21 @@ func (db *DB) IntegrationAccountRotate(ctx context.Context, id int64, sealed str
 }
 
 // IntegrationAccountChecked records an attempt to reach an outside system as
-// one person: failure is "" when it answered.
-func (db *DB) IntegrationAccountChecked(ctx context.Context, id int64, failure string) error {
+// one person: failure is "" when it answered, and label is whose account it
+// turned out to be, "" when the run did not say.
+func (db *DB) IntegrationAccountChecked(ctx context.Context, id int64, failure, label string) error {
+	if len(label) > 200 {
+		label = label[:200]
+	}
 	if len(failure) > 300 {
 		failure = failure[:300]
 	}
 	return ExecOne(ctx, db, fmt.Sprintf("record check of integration account %d", id), `
 		UPDATE integration_accounts
 		SET checked_at = $2, ok_at = CASE WHEN $3 = '' THEN $2::timestamptz ELSE ok_at END, failure = $3,
-		    failures = CASE WHEN $3 = '' THEN 0 ELSE failures + 1 END, updated_at = $2
-		WHERE id = $1`, id, db.Now(), failure)
+		    failures = CASE WHEN $3 = '' THEN 0 ELSE failures + 1 END,
+		    label = CASE WHEN $4 = '' THEN label ELSE $4 END, updated_at = $2
+		WHERE id = $1`, id, db.Now(), failure, label)
 }
 
 // IntegrationAccountDelete forgets a person's connection, and with it the

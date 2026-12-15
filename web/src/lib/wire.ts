@@ -231,6 +231,95 @@ export interface ApiTokenCreated {
 }
 
 //////////
+// source: log.go
+
+/**
+ * LogEntry is one thing the dashboard did on its own: a read of an outside
+ * system, a job that sent something.
+ */
+export interface LogEntry {
+  id: number /* int64 */;
+  /**
+   * Module wrote it, and ModuleName is what a parent knows the module as.
+   */
+  module: string;
+  moduleName: string;
+  /**
+   * Kind is the module's word for what sort of thing it was, and Subject
+   * which of them: an integration's key.
+   */
+  kind: string;
+  subject: string;
+  /**
+   * Title says what was done.
+   */
+  title: string;
+  isOk: boolean;
+  /**
+   * IsQuiet marks routine: it worked and nothing came of it.
+   */
+  isQuiet: boolean;
+  /**
+   * Detail says how it went, in a sentence; "" when there is no more to
+   * say than the facts.
+   */
+  detail: string;
+  /**
+   * PersonID is whose it was, when it was one person's.
+   */
+  personId?: number /* int64 */;
+  startedAt: string /* RFC3339 */;
+  /**
+   * TookMs is how long it took, in milliseconds.
+   */
+  tookMs: number /* int64 */;
+  /**
+   * Facts are the few values worth reading at a glance, in order.
+   */
+  facts: LogFact[];
+  /**
+   * Steps are what it did on the way, in order: the calls it made.
+   */
+  steps: LogStep[];
+}
+/**
+ * LogFact is one labelled value of a log entry.
+ */
+export interface LogFact {
+  label: string;
+  value: string;
+}
+/**
+ * LogStep is one thing a log entry did on the way.
+ */
+export interface LogStep {
+  /**
+   * Label says what: a call's method, host and path. Never a query.
+   */
+  label: string;
+  /**
+   * Result is how it was answered, in a word or a number.
+   */
+  result: string;
+  isOk: boolean;
+  tookMs: number /* int64 */;
+  /**
+   * Note is the outside system's own reason, when it said no.
+   */
+  note: string;
+}
+/**
+ * LogList is the answer from GET /api/v1/logs.
+ */
+export interface LogList {
+  entries: LogEntry[];
+  /**
+   * HasMore says there are older ones than these: ask with a higher limit.
+   */
+  hasMore: boolean;
+}
+
+//////////
 // source: modules.go
 
 /**
@@ -830,6 +919,11 @@ export interface Integration {
    */
   isPerPerson: boolean;
   /**
+   * IsShared means one connection serves the household: connecting
+   * another replaces it.
+   */
+  isShared: boolean;
+  /**
    * Accounts are the people who have connected it, when it is per person.
    */
   accounts: IntegrationAccount[];
@@ -852,57 +946,35 @@ export interface IntegrationAccount {
    * not.
    */
   failure: string;
+  /**
+   * Label is which account it is, as the outside system names it: an
+   * email address. "" until it has been read once.
+   */
+  label: string;
 }
 /**
- * IntegrationRun is one attempt to reach an outside system, from the fetch
- * log.
+ * IntegrationAuthorizeInput says whose account is being connected.
  */
-export interface IntegrationRun {
-  id: number /* int64 */;
+export interface IntegrationAuthorizeInput {
   /**
-   * Key is the integration's, and Name what a parent knows it as.
-   */
-  key: string;
-  name: string;
-  /**
-   * PersonID is whose connection it was, for a system each parent
-   * connects.
+   * PersonID is the profile the account will belong to. Left out, it is
+   * the parent who is asking.
    */
   personId?: number /* int64 */;
-  /**
-   * Cause is timer (it was due), manual (a parent asked, or something it
-   * reads just changed) or check (a parent asked whether it answers).
-   */
-  cause: 'timer' | 'manual' | 'check';
-  startedAt: string /* RFC3339 */;
-  finishedAt: string /* RFC3339 */;
-  isOk: boolean;
-  /**
-   * Failure says why it failed, "" when it did not.
-   */
-  failure: string;
-  /**
-   * Fetched is how many things the system sent.
-   */
-  fetched: number /* int */;
-  /**
-   * Changed is how many of those were new or different.
-   */
-  changed: number /* int */;
-  /**
-   * TookMs is how long it took, in milliseconds.
-   */
-  tookMs: number /* int64 */;
 }
 /**
- * IntegrationRunList is the answer from GET /api/v1/integration-runs.
+ * IntegrationChoice is one thing a choice field can be set to.
  */
-export interface IntegrationRunList {
-  runs: IntegrationRun[];
-  /**
-   * HasMore says there are older ones than these: ask with a higher limit.
-   */
-  hasMore: boolean;
+export interface IntegrationChoice {
+  value: string;
+  label: string;
+}
+/**
+ * IntegrationChoiceList is the answer from
+ * GET /api/v1/integrations/{key}/fields/{field}/choices.
+ */
+export interface IntegrationChoiceList {
+  choices: IntegrationChoice[];
 }
 /**
  * IntegrationAuthorize is where to send a parent so they can give an
@@ -929,6 +1001,11 @@ export interface IntegrationField {
    * IsRequired means the integration is not set up without it.
    */
   isRequired: boolean;
+  /**
+   * Kind is text for something typed, or choice for one of a list the
+   * outside system gives, asked for when the settings are opened.
+   */
+  kind: 'text' | 'choice';
 }
 /**
  * IntegrationInput is what a parent sets for an integration: a value for

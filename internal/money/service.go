@@ -41,7 +41,7 @@ type Service struct {
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
 
 // Integrations declares the budget app. The platform makes the hourly job,
-// "Sync now", the fetch log and the failure notice from it, and connects a
+// "Sync now", the log and the failure notice from it, and connects a
 // parent to it from Admin.
 func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
@@ -59,8 +59,9 @@ func (s *Service) Integrations() []home.Integration {
 			Shared: true,
 		},
 		Fields: []home.Field{{
-			Key: "budget", Label: "Budget", Default: "last-used",
-			Help: "The budget's id, from its address in YNAB. Leave it as last-used for the one you opened last.",
+			Key: "budget", Label: "Budget", Default: lastUsed,
+			Help:    "Which of your YNAB budgets to read.",
+			Choices: s.budgets,
 		}},
 		Check: s.check,
 		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
@@ -74,6 +75,30 @@ func (s *Service) check(ctx context.Context, conn *outside.Conn) error {
 		return fmt.Errorf("money: check budget: %w", err)
 	}
 	return nil
+}
+
+// lastUsed is YNAB's own name for whichever budget was opened last.
+const lastUsed = "last-used"
+
+// budgets asks YNAB which budgets the connection can read, for a parent to
+// choose from.
+func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choice, error) {
+	var answer struct {
+		Data struct {
+			Budgets []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"budgets"`
+		} `json:"data"`
+	}
+	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/budgets"}, &answer); err != nil {
+		return nil, fmt.Errorf("money: list budgets: %w", err)
+	}
+	choices := []home.Choice{{Value: lastUsed, Label: "Whichever was opened last"}}
+	for _, budget := range answer.Data.Budgets {
+		choices = append(choices, home.Choice{Value: budget.ID, Label: outside.Clip(budget.Name, 120)})
+	}
+	return choices, nil
 }
 
 // monthAnswer is YNAB's answer for one month of one budget.

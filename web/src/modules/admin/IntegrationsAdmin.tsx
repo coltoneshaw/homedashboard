@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { whenWords } from '@/lib/dates';
 import type { Integration, IntegrationAccount } from '@/lib/wire';
 import { useAdminPeople } from '@/shared/admin';
-import { useNow, useSession } from '@/shared/board';
+import { useFamily, useNow, useSession } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -17,6 +17,7 @@ import {
   Text,
   TextLink,
   Title,
+  WhoDialog,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -25,6 +26,7 @@ import {
   useAuthorizeIntegration,
   useCheckIntegration,
   useDisconnectIntegration,
+  useIntegrationChoices,
   useIntegrations,
   useSetIntegration,
   useSyncIntegration,
@@ -59,10 +61,16 @@ function Health({ integration }: { integration: Integration }) {
 }
 
 /**
-The parents who have connected their own account, each with how theirs is
-doing and a way to forget it.
+The family's accounts that are connected: whose profile each is, which
+account it turned out to be, how it is doing, and a way to forget it.
 */
-function Accounts({ integration }: { integration: Integration }) {
+function Accounts({
+  integration,
+  onConnect,
+}: {
+  integration: Integration;
+  onConnect: (personId: number) => void;
+}) {
   const people = useAdminPeople();
   const disconnect = useDisconnectIntegration();
   const [leaving, setLeaving] = useState<IntegrationAccount>();
@@ -71,13 +79,14 @@ function Accounts({ integration }: { integration: Integration }) {
     people.find((person) => person.id === String(personId))?.name ?? 'Someone';
   return (
     <Stack gap="xs">
-      <Text kind="label">Connected as</Text>
+      <Text kind="label">Connected accounts</Text>
       <Stack gap="xs" role="list" aria-label={`Connected to ${integration.name}`}>
         {integration.accounts.map((account) => (
           <Group key={account.personId} justify="space-between" wrap="nowrap" role="listitem">
             <Stack gap={0}>
               <Group gap="xs">
                 <Text kind="strong">{nameOf(account.personId)}</Text>
+                {account.label ? <Text tone="quiet">{account.label}</Text> : null}
                 <Badge tone={stateWords[account.state].tone} size="sm">
                   {stateWords[account.state].words}
                 </Badge>
@@ -88,15 +97,30 @@ function Accounts({ integration }: { integration: Integration }) {
                 </Text>
               ) : null}
             </Stack>
-            <Button
-              kind="soft-danger"
-              size="compact-sm"
-              onClick={() => {
-                setLeaving(account);
-              }}
-            >
-              Disconnect
-            </Button>
+            <Group gap="xs" wrap="nowrap">
+              {account.state === 'failing' ? (
+                <Button
+                  kind="soft"
+                  size="compact-sm"
+                  aria-label={`Connect ${nameOf(account.personId)} again`}
+                  onClick={() => {
+                    onConnect(account.personId);
+                  }}
+                >
+                  Connect again
+                </Button>
+              ) : null}
+              <Button
+                kind="soft-danger"
+                size="compact-sm"
+                aria-label={`Disconnect ${nameOf(account.personId)}`}
+                onClick={() => {
+                  setLeaving(account);
+                }}
+              >
+                Disconnect
+              </Button>
+            </Group>
           </Group>
         ))}
       </Stack>
@@ -111,7 +135,7 @@ function Accounts({ integration }: { integration: Integration }) {
           if (leaving) disconnect.mutate({ key: integration.key, personId: leaving.personId });
         }}
       >
-        {integration.name} stops being read as them. They can connect again at any time.
+        {integration.name} stops being read as them. They can be connected again at any time.
       </ConfirmDialog>
     </Stack>
   );
@@ -119,7 +143,8 @@ function Accounts({ integration }: { integration: Integration }) {
 
 /**
 The fields a parent sets for one integration, in a dialog of their own so
-the list stays a list.
+the list stays a list. A field that is a choice asks the service for its
+list while the dialog is open; until that answers it offers what is set now.
 */
 function Settings({
   integration,
@@ -131,15 +156,26 @@ function Settings({
   onClose: () => void;
 }) {
   const set = useSetIntegration();
+  const chosen = integration.fields.find((field) => field.kind === 'choice');
+  const choices = useIntegrationChoices(integration.key, isOpen ? chosen?.key : undefined);
   const kept = Object.fromEntries(integration.fields.map((field) => [field.key, field.value]));
   const [draft = kept, setDraft] = useState<Record<string, string>>();
-  const fields: readonly FormField<Record<string, string>>[] = integration.fields.map((field) => ({
-    kind: 'text',
-    key: field.key,
-    label: field.label,
-    description: field.help,
-    isRequired: field.isRequired,
-  }));
+  const fields: readonly FormField<Record<string, string>>[] = integration.fields.map((field) =>
+    field.kind === 'choice'
+      ? {
+          kind: 'select',
+          key: field.key,
+          label: field.label,
+          options: choices.data?.choices ?? [{ value: field.value, label: field.value }],
+        }
+      : {
+          kind: 'text',
+          key: field.key,
+          label: field.label,
+          description: field.help,
+          isRequired: field.isRequired,
+        },
+  );
   const close = () => {
     setDraft(undefined);
     onClose();
@@ -151,47 +187,65 @@ function Settings({
         value={draft}
         onChange={setDraft}
         onCancel={close}
-        error={set.error?.message}
+        error={set.error?.message ?? choices.error?.message}
         isBusy={set.isPending}
         onSubmit={(settings) => {
           set.mutate({ key: integration.key, settings }, { onSuccess: close });
         }}
-      />
+      >
+        {chosen ? (
+          <Text size="sm" tone="quiet">
+            {chosen.help}
+          </Text>
+        ) : null}
+      </Form>
     </Dialog>
   );
 }
 
 /**
 What a parent can do with one integration. One button is the main thing to
-do next: connect, set it up, or read it now.
+do next: connect an account, set it up, or read it now.
 */
-function Actions({ integration }: { integration: Integration }) {
+function Actions({
+  integration,
+  onConnect,
+  error,
+}: {
+  integration: Integration;
+  onConnect: (personId?: number) => void;
+  error: string | undefined;
+}) {
   const check = useCheckIntegration();
   const sync = useSyncIntegration();
-  const authorize = useAuthorizeIntegration();
-  const session = useSession();
+  const family = useFamily();
   const [isSetting, setIsSetting] = useState(false);
-  const mine = integration.accounts.find((account) => account.personId === session.data?.personId);
   const isSetUp = integration.state !== 'needs_setup';
   const canAsk = isSetUp && integration.state !== 'needs_connecting';
-  const shouldConnect = integration.isPerPerson && (mine === undefined || mine.state === 'failing');
+  const isUnconnected = integration.accounts.length === 0;
+  // The household's one connection is made once. A system each person
+  // connects can always take another, until everyone has one.
+  const canAdd =
+    integration.isPerPerson &&
+    (integration.isShared
+      ? isUnconnected
+      : family.people.some((person) =>
+          integration.accounts.every((account) => account.personId !== person.id),
+        ));
   const shouldSet = integration.fields.some((field) => field.isRequired && field.value === '');
-  const error = check.error ?? sync.error ?? authorize.error;
+  const said = error ?? check.error?.message ?? sync.error?.message;
   return (
     <Stack gap="xs" align="flex-end">
       <Group gap="sm" justify="flex-end">
-        {shouldConnect ? (
+        {canAdd ? (
           <Button
-            disabled={!isSetUp || authorize.isPending}
+            kind={isUnconnected ? 'primary' : 'quiet'}
+            disabled={!isSetUp}
             onClick={() => {
-              authorize.mutate(integration.key, {
-                onSuccess: (answer) => {
-                  leaveFor(answer.url);
-                },
-              });
+              onConnect();
             }}
           >
-            {mine === undefined ? 'Connect my account' : 'Connect my account again'}
+            {isUnconnected ? 'Connect an account' : 'Connect another account'}
           </Button>
         ) : null}
         {integration.fields.length > 0 ? (
@@ -206,7 +260,7 @@ function Actions({ integration }: { integration: Integration }) {
         ) : null}
         {integration.canSync ? (
           <Button
-            kind={shouldConnect || shouldSet ? 'quiet' : 'primary'}
+            kind={isUnconnected || shouldSet ? 'quiet' : 'primary'}
             disabled={!canAsk}
             loading={sync.isPending}
             onClick={() => {
@@ -228,13 +282,13 @@ function Actions({ integration }: { integration: Integration }) {
             Check now
           </Button>
         ) : null}
-        <TextLink component={Link} to={`/admin/logs?integration=${integration.key}`} size="sm">
+        <TextLink component={Link} to={`/admin/logs?about=${integration.key}`} size="sm">
           Logs
         </TextLink>
       </Group>
-      {error ? (
+      {said ? (
         <Text size="sm" tone="attention" role="alert">
-          {error.message}
+          {said}
         </Text>
       ) : null}
       <Settings
@@ -250,10 +304,36 @@ function Actions({ integration }: { integration: Integration }) {
 
 /**
 One outside system a module has built: what it brings, how it is doing,
-what it still needs, who has connected, and what to do next.
+what it still needs, whose accounts are connected, and what to do next.
+Connecting asks whose profile the account is for, then sends the browser to
+the service, where that person signs in.
 */
 function IntegrationRow({ integration }: { integration: Integration }) {
   const state = stateWords[integration.state];
+  const authorize = useAuthorizeIntegration();
+  const session = useSession();
+  const family = useFamily();
+  const [isAsking, setIsAsking] = useState(false);
+  const connect = (personId: number) => {
+    authorize.mutate(
+      { key: integration.key, personId },
+      {
+        onSuccess: (answer) => {
+          leaveFor(answer.url);
+        },
+      },
+    );
+  };
+  const begin = (personId?: number) => {
+    // The household's connection is made by whoever is asking; a person's
+    // own is made for whoever is picked.
+    const whose = personId ?? (integration.isShared ? session.data?.personId : undefined);
+    if (whose === undefined) setIsAsking(true);
+    else connect(whose);
+  };
+  const unconnected = family.people.filter((person) =>
+    integration.accounts.every((account) => account.personId !== person.id),
+  );
   return (
     <Panel kind="outlined" p="lg" role="listitem" aria-label={integration.name}>
       <Stack gap="md">
@@ -268,7 +348,7 @@ function IntegrationRow({ integration }: { integration: Integration }) {
             <Text tone="quiet">{integration.detail}</Text>
             <Health integration={integration} />
           </Stack>
-          <Actions integration={integration} />
+          <Actions integration={integration} onConnect={begin} error={authorize.error?.message} />
         </Group>
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
@@ -287,8 +367,17 @@ function IntegrationRow({ integration }: { integration: Integration }) {
             </Stack>
           </Callout>
         ) : null}
-        <Accounts integration={integration} />
+        <Accounts integration={integration} onConnect={begin} />
       </Stack>
+      <WhoDialog
+        opened={isAsking}
+        title={`Whose ${integration.name} account is it?`}
+        people={unconnected}
+        onPick={connect}
+        onClose={() => {
+          setIsAsking(false);
+        }}
+      />
     </Panel>
   );
 }
@@ -303,7 +392,7 @@ function CameBack({ integrations }: { integrations: readonly Integration[] }) {
   if (connected !== undefined) {
     return (
       <Callout kind="success" title={`${connected} is connected`}>
-        Your account is connected, and it has been read once.
+        The account is connected, and it has been read once.
       </Callout>
     );
   }

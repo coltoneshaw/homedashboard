@@ -736,6 +736,9 @@
           "isPerPerson": {
             "type": "boolean"
           },
+          "isShared": {
+            "type": "boolean"
+          },
           "key": {
             "type": "string"
           },
@@ -787,6 +790,7 @@
           "failures",
           "canSync",
           "isPerPerson",
+          "isShared",
           "accounts"
         ],
         "type": "object"
@@ -803,6 +807,9 @@
             "type": "string"
           },
           "failure": {
+            "type": "string"
+          },
+          "label": {
             "type": "string"
           },
           "okAt": {
@@ -826,7 +833,8 @@
           "personId",
           "state",
           "authorizedAt",
-          "failure"
+          "failure",
+          "label"
         ],
         "type": "object"
       },
@@ -842,6 +850,51 @@
         ],
         "type": "object"
       },
+      "IntegrationAuthorizeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "IntegrationChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "type": "object"
+      },
+      "IntegrationChoiceList": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "choices"
+        ],
+        "type": "object"
+      },
       "IntegrationField": {
         "additionalProperties": false,
         "properties": {
@@ -852,6 +905,13 @@
             "type": "boolean"
           },
           "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "text",
+              "choice"
+            ],
             "type": "string"
           },
           "label": {
@@ -866,7 +926,8 @@
           "label",
           "help",
           "value",
-          "isRequired"
+          "isRequired",
+          "kind"
         ],
         "type": "object"
       },
@@ -901,95 +962,6 @@
         },
         "required": [
           "integrations"
-        ],
-        "type": "object"
-      },
-      "IntegrationRun": {
-        "additionalProperties": false,
-        "properties": {
-          "cause": {
-            "enum": [
-              "timer",
-              "manual",
-              "check"
-            ],
-            "type": "string"
-          },
-          "changed": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "failure": {
-            "type": "string"
-          },
-          "fetched": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "finishedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "isOk": {
-            "type": "boolean"
-          },
-          "key": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "personId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "startedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "tookMs": {
-            "format": "int64",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "key",
-          "name",
-          "cause",
-          "startedAt",
-          "finishedAt",
-          "isOk",
-          "failure",
-          "fetched",
-          "changed",
-          "tookMs"
-        ],
-        "type": "object"
-      },
-      "IntegrationRunList": {
-        "additionalProperties": false,
-        "properties": {
-          "hasMore": {
-            "type": "boolean"
-          },
-          "runs": {
-            "items": {
-              "$ref": "#/components/schemas/IntegrationRun"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "runs",
-          "hasMore"
         ],
         "type": "object"
       },
@@ -1037,6 +1009,152 @@
         },
         "required": [
           "at"
+        ],
+        "type": "object"
+      },
+      "LogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/LogFact"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOk": {
+            "type": "boolean"
+          },
+          "isQuiet": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LogStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tookMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "module",
+          "moduleName",
+          "kind",
+          "subject",
+          "title",
+          "isOk",
+          "isQuiet",
+          "detail",
+          "startedAt",
+          "tookMs",
+          "facts",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "LogFact": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "type": "object"
+      },
+      "LogList": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LogEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "hasMore"
+        ],
+        "type": "object"
+      },
+      "LogStep": {
+        "additionalProperties": false,
+        "properties": {
+          "isOk": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "tookMs": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "result",
+          "isOk",
+          "tookMs",
+          "note"
         ],
         "type": "object"
       },
@@ -2910,105 +3028,6 @@
         ]
       }
     },
-    "/integration-runs": {
-      "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery attempt to reach an outside system, newest first: when, why, as whom, how it went and how much it brought. Narrow it to one integration, one cause or one result. Two weeks are kept.",
-        "operationId": "list-integration-runs",
-        "parameters": [
-          {
-            "description": "Only this integration's.",
-            "explode": false,
-            "in": "query",
-            "name": "key",
-            "schema": {
-              "description": "Only this integration's.",
-              "pattern": "^[a-z][a-z0-9_]{0,39}$",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only attempts made for this reason.",
-            "explode": false,
-            "in": "query",
-            "name": "cause",
-            "schema": {
-              "description": "Only attempts made for this reason.",
-              "enum": [
-                "timer",
-                "manual",
-                "check"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "Only attempts that went this way.",
-            "explode": false,
-            "in": "query",
-            "name": "result",
-            "schema": {
-              "description": "Only attempts that went this way.",
-              "enum": [
-                "ok",
-                "failed"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "The most to return.",
-            "explode": false,
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 50,
-              "description": "The most to return.",
-              "format": "int64",
-              "maximum": 500,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IntegrationRunList"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "device": []
-          },
-          {
-            "sso": []
-          },
-          {
-            "serviceToken": []
-          }
-        ],
-        "summary": "The fetch log of the outside systems",
-        "tags": [
-          "Integrations"
-        ]
-      }
-    },
     "/integrations": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
@@ -3210,6 +3229,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationAuthorizeInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -3386,6 +3414,73 @@
         ]
       }
     },
+    "/integrations/{key}/fields/{field}/choices": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks the outside system for the list: which budgets, which calendars. 409 until it is connected.",
+        "operationId": "list-integration-choices",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The field's key.",
+            "in": "path",
+            "name": "field",
+            "required": true,
+            "schema": {
+              "description": "The field's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationChoiceList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a choice field can be set to",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/integrations/{key}/sync": {
       "post": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its sync without waiting for the timer and answers with the integration as it is afterwards. 409 when it is not set up or is not read on a timer.",
@@ -3442,6 +3537,122 @@
         ],
         "x-topics": [
           "integrations"
+        ]
+      }
+    },
+    "/logs": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first: each read of an outside system and anything else a module recorded, with how it went, what it brought and the calls it made. Routine entries (it worked and nothing came of it) are left out unless asked for. Two weeks are kept.",
+        "operationId": "list-logs",
+        "parameters": [
+          {
+            "description": "Only this module's.",
+            "explode": false,
+            "in": "query",
+            "name": "module",
+            "schema": {
+              "description": "Only this module's.",
+              "pattern": "^[a-z][a-z0-9]{0,29}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this kind of thing, in the module's word.",
+            "explode": false,
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "description": "Only this kind of thing, in the module's word.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only about this: an integration's key.",
+            "explode": false,
+            "in": "query",
+            "name": "subject",
+            "schema": {
+              "description": "Only about this: an integration's key.",
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what went this way.",
+            "explode": false,
+            "in": "query",
+            "name": "result",
+            "schema": {
+              "description": "Only what went this way.",
+              "enum": [
+                "ok",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Include what worked and changed nothing.",
+            "explode": false,
+            "in": "query",
+            "name": "routine",
+            "schema": {
+              "description": "Include what worked and changed nothing.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "The most to return.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "The most to return.",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What the dashboard did on its own",
+        "tags": [
+          "Logs"
         ]
       }
     },

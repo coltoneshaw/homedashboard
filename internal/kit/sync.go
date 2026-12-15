@@ -13,7 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
-// Why an outside system was tried, as the fetch log names it.
+// Why an outside system was tried.
 const (
 	// CauseTimer is the job, when it was due.
 	CauseTimer = "timer"
@@ -23,6 +23,17 @@ const (
 	// CauseCheck is a parent pressing "Check now".
 	CauseCheck = "check"
 )
+
+// The kinds of log entry reading an outside system writes.
+const (
+	kindSync  = "sync"
+	kindCheck = "check"
+)
+
+// causeWords is why an outside system was tried, as the log says it.
+var causeWords = map[string]string{
+	CauseTimer: "It was due", CauseManual: "Someone asked", CauseCheck: "Someone asked",
+}
 
 const (
 	// syncTick is how often a sync job looks at whether it is due.
@@ -37,7 +48,7 @@ const (
 //
 // The work runs once for a system the household reaches with a token, and
 // once as each person for a system they authorize. Each run is written to
-// the fetch log. A failure puts one notice up for the parents, however many
+// the log. A failure puts one notice up for the parents, however many
 // times it repeats, and the next clean run takes it down. When a run changed
 // the module's rows, the module's open screens are told to read again.
 //
@@ -129,22 +140,32 @@ func attempt(
 	)
 	for _, conn := range conns {
 		started := d.Clock.Now()
-		report, runErr := work(ctx, conn)
+		traced, calls := Traced(ctx)
+		report, runErr := work(traced, conn)
 		changed += report.Changed
 		if runErr != nil && first == nil {
 			first = runErr
 		}
-		run := store.IntegrationRun{
-			Key: key, Cause: cause, StartedAt: started, Failure: failureSentence(runErr),
-			Fetched: report.Fetched, Changed: report.Changed,
-		}
 		if conn.AccountID != 0 {
-			run.AccountID = &conn.AccountID
-			if err := d.DB.IntegrationAccountChecked(ctx, conn.AccountID, run.Failure); err != nil {
+			if err := d.DB.IntegrationAccountChecked(ctx, conn.AccountID, failureSentence(runErr), report.Account); err != nil {
 				return fmt.Errorf("kit: sync %s: %w", key, err)
 			}
 		}
-		if err := d.DB.IntegrationRunAdd(ctx, run); err != nil {
+		entry := Entry{
+			Module: integration.Module, Kind: kindSync, Subject: key, Title: "Read " + integration.Name,
+			Err: runErr, Detail: failureSentence(runErr), Quiet: report.Changed == 0,
+			PersonID: conn.PersonID, Started: started, Calls: calls,
+			Facts: []Fact{{"Why", causeWords[cause]}, Count("Fetched", report.Fetched), Count("Changed", report.Changed)},
+		}
+		if cause == CauseCheck {
+			entry.Kind, entry.Title, entry.Facts = kindCheck, "Checked "+integration.Name, entry.Facts[:1]
+			// Someone asked: the answer is worth seeing either way.
+			entry.Quiet = false
+		}
+		if runErr == nil {
+			entry.Detail = report.Summary
+		}
+		if err := Record(ctx, d, entry); err != nil {
 			return fmt.Errorf("kit: sync %s: %w", key, err)
 		}
 	}

@@ -69,6 +69,9 @@ type Integration struct {
 	NextSyncAt *time.Time `json:"nextSyncAt,omitempty"`
 	// IsPerPerson is true when each parent connects it for themselves.
 	IsPerPerson bool `json:"isPerPerson"`
+	// IsShared means one connection serves the household: connecting
+	// another replaces it.
+	IsShared bool `json:"isShared"`
 	// Accounts are the people who have connected it, when it is per person.
 	Accounts []IntegrationAccount `json:"accounts"`
 }
@@ -85,39 +88,28 @@ type IntegrationAccount struct {
 	// Failure says why the last try as this person failed, "" when it did
 	// not.
 	Failure string `json:"failure"`
+	// Label is which account it is, as the outside system names it: an
+	// email address. "" until it has been read once.
+	Label string `json:"label"`
 }
 
-// IntegrationRun is one attempt to reach an outside system, from the fetch
-// log.
-type IntegrationRun struct {
-	ID int64 `json:"id"`
-	// Key is the integration's, and Name what a parent knows it as.
-	Key  string `json:"key"`
-	Name string `json:"name"`
-	// PersonID is whose connection it was, for a system each parent
-	// connects.
-	PersonID *int64 `json:"personId,omitempty"`
-	// Cause is timer (it was due), manual (a parent asked, or something it
-	// reads just changed) or check (a parent asked whether it answers).
-	Cause      string    `json:"cause" enum:"timer,manual,check" tstype:"'timer' | 'manual' | 'check'"`
-	StartedAt  time.Time `json:"startedAt"`
-	FinishedAt time.Time `json:"finishedAt"`
-	IsOK       bool      `json:"isOk"`
-	// Failure says why it failed, "" when it did not.
-	Failure string `json:"failure"`
-	// Fetched is how many things the system sent.
-	Fetched int `json:"fetched"`
-	// Changed is how many of those were new or different.
-	Changed int `json:"changed"`
-	// TookMs is how long it took, in milliseconds.
-	TookMs int64 `json:"tookMs"`
+// IntegrationAuthorizeInput says whose account is being connected.
+type IntegrationAuthorizeInput struct {
+	// PersonID is the profile the account will belong to. Left out, it is
+	// the parent who is asking.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
 }
 
-// IntegrationRunList is the answer from GET /api/v1/integration-runs.
-type IntegrationRunList struct {
-	Runs []IntegrationRun `json:"runs"`
-	// HasMore says there are older ones than these: ask with a higher limit.
-	HasMore bool `json:"hasMore"`
+// IntegrationChoice is one thing a choice field can be set to.
+type IntegrationChoice struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// IntegrationChoiceList is the answer from
+// GET /api/v1/integrations/{key}/fields/{field}/choices.
+type IntegrationChoiceList struct {
+	Choices []IntegrationChoice `json:"choices"`
 }
 
 // IntegrationAuthorize is where to send a parent so they can give an
@@ -136,6 +128,9 @@ type IntegrationField struct {
 	Value string `json:"value"`
 	// IsRequired means the integration is not set up without it.
 	IsRequired bool `json:"isRequired"`
+	// Kind is text for something typed, or choice for one of a list the
+	// outside system gives, asked for when the settings are opened.
+	Kind string `json:"kind" enum:"text,choice" tstype:"'text' | 'choice'"`
 }
 
 // IntegrationInput is what a parent sets for an integration: a value for

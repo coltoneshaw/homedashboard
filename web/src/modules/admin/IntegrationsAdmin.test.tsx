@@ -5,6 +5,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import {
   integration,
   integrationAccount,
+  integrationField,
   personList,
   plannedIntegration,
   session,
@@ -73,7 +74,7 @@ describe('IntegrationsAdmin', () => {
     expect(screen.getByText('It did not answer.')).toBeVisible();
   });
 
-  it('lets a parent connect their own account, and forget one', async () => {
+  it('connects an account for whichever profile is picked, and forgets one', async () => {
     const asked: string[] = [];
     let google = integration({
       key: 'google_calendar',
@@ -84,6 +85,7 @@ describe('IntegrationsAdmin', () => {
       accounts: [
         integrationAccount({
           personId: 2,
+          label: 'haley@example.test',
           state: 'failing',
           failure: 'It needs connecting again.',
         }),
@@ -93,10 +95,10 @@ describe('IntegrationsAdmin', () => {
       'GET /modules': () => ({ modules: [] }),
       'GET /people': () => personList(),
       'GET /integrations': () => ({ integrations: [google] }),
-      'POST /integrations/{key}/authorize': ({ path }) => {
-        asked.push(path['key'] ?? '');
+      'POST /integrations/{key}/authorize': ({ path, body }) => {
+        asked.push(`${path['key'] ?? ''} for ${String(body.personId)}`);
         // The browser leaves for Google with this; the test stays put.
-        return { url: '#sent-to-google' };
+        return { url: `#sent-to-google-${String(body.personId)}` };
       },
       'DELETE /integrations/{key}/accounts/{personId}': ({ path }) => {
         asked.push(`forget ${path['personId'] ?? ''}`);
@@ -108,36 +110,111 @@ describe('IntegrationsAdmin', () => {
     const accounts = within(
       await screen.findByRole('list', { name: 'Connected to Google Calendar' }),
     );
+    // Whose profile, and which account it turned out to be.
     expect(accounts.getByText('Haley')).toBeVisible();
+    expect(accounts.getByText('haley@example.test')).toBeVisible();
     expect(accounts.getByText('It needs connecting again.')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Connect my account' }));
+    // Another account is for whoever is picked, and only those without one
+    // are offered.
+    await userEvent.click(screen.getByRole('button', { name: 'Connect another account' }));
+    const who = within(
+      await screen.findByRole('dialog', { name: 'Whose Google Calendar account is it?' }),
+    );
+    expect(who.queryByRole('button', { name: /Haley/ })).toBeNull();
+    await userEvent.click(who.getByRole('button', { name: /Winston/ }));
     await waitFor(() => {
-      expect(location.hash).toBe('#sent-to-google');
+      expect(location.hash).toBe('#sent-to-google-4');
     });
 
-    await userEvent.click(accounts.getByRole('button', { name: 'Disconnect' }));
+    // One that is failing is connected again as the same profile.
+    await userEvent.click(accounts.getByRole('button', { name: 'Connect Haley again' }));
+    await waitFor(() => {
+      expect(location.hash).toBe('#sent-to-google-2');
+    });
+
+    await userEvent.click(accounts.getByRole('button', { name: 'Disconnect Haley' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disconnect' }),
     );
     expect(await screen.findByText('Needs connecting')).toBeVisible();
     // Nothing to read until someone has connected.
     expect(screen.getByRole('button', { name: 'Sync now' })).toBeDisabled();
-    expect(asked).toEqual(['google_calendar', 'forget 2']);
+    expect(screen.getByRole('button', { name: 'Connect an account' })).toBeEnabled();
+    expect(asked).toEqual(['google_calendar for 4', 'google_calendar for 2', 'forget 2']);
   });
 
-  it('offers one thing to do: nothing more to connect once my account is', async () => {
+  it("connects the household's one account as whoever is asking, and picks from its list", async () => {
+    const asked: unknown[] = [];
+    let budget = integration({
+      key: 'budget',
+      name: 'Budget',
+      state: 'needs_connecting',
+      isPerPerson: true,
+      isShared: true,
+      canSync: true,
+      fields: [
+        integrationField({
+          key: 'budget',
+          label: 'Budget',
+          help: 'Which of your YNAB budgets to read.',
+          value: 'last-used',
+          isRequired: false,
+          kind: 'choice',
+        }),
+      ],
+    });
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /people': () => personList(),
       'GET /session': () => session({ personId: 1 }),
+      'GET /integrations': () => ({ integrations: [budget] }),
+      'POST /integrations/{key}/authorize': ({ body }) => {
+        asked.push(body.personId);
+        budget = { ...budget, state: 'connected', accounts: [integrationAccount()] };
+        return { url: '#sent-to-ynab' };
+      },
+      'GET /integrations/{key}/fields/{field}/choices': () => ({
+        choices: [
+          { value: 'last-used', label: 'Whichever was opened last' },
+          { value: 'b-1', label: 'Family' },
+        ],
+      }),
+      'PUT /integrations/{key}': ({ body }) => {
+        asked.push(body.settings);
+        return budget;
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    // Nobody is asked whose it is: it is the household's.
+    await userEvent.click(await screen.findByRole('button', { name: 'Connect an account' }));
+    await waitFor(() => {
+      expect(location.hash).toBe('#sent-to-ynab');
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Budget settings' }));
+    await dialog.findByRole('option', { name: 'Family' });
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Budget' }), 'Family');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(asked).toEqual([1, { budget: 'b-1' }]);
+    });
+  });
+
+  it('offers one thing to do next, and a way to its logs', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
       'GET /integrations': () => ({
         integrations: [
           integration({
-            key: 'google_calendar',
-            name: 'Google Calendar',
+            key: 'budget',
+            name: 'Budget',
             fields: [],
             isPerPerson: true,
+            isShared: true,
             canSync: true,
             accounts: [integrationAccount({ personId: 1 })],
           }),
@@ -145,16 +222,15 @@ describe('IntegrationsAdmin', () => {
       }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    const card = within(await screen.findByRole('listitem', { name: 'Google Calendar' }));
+    const card = within(await screen.findByRole('listitem', { name: 'Budget' }));
     expect(card.getByRole('button', { name: 'Sync now' })).toBeEnabled();
-    await waitFor(() => {
-      expect(card.queryByRole('button', { name: /Connect my account/ })).toBeNull();
-    });
+    // The household's account is connected: there is no second one to add.
+    expect(card.queryByRole('button', { name: /Connect an/ })).toBeNull();
     // A sync asks the same thing a check would, so there is one button.
     expect(card.queryByRole('button', { name: 'Check now' })).toBeNull();
     expect(card.getByRole('link', { name: 'Logs' })).toHaveAttribute(
       'href',
-      '/admin/logs?integration=google_calendar',
+      '/admin/logs?about=budget',
     );
   });
 
