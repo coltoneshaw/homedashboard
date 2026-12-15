@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/netip"
@@ -11,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/home"
-	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // operation is one entry of the OpenAPI document.
@@ -46,16 +45,16 @@ func operations(t *testing.T, ts *testServer) []operation {
 	return out
 }
 
-// Every operation says who may call it. One registered without op() would
+// Every operation says who may call it. One registered without kit.Op() would
 // be refused at run time; this makes it fail here first, by name.
 func TestEveryOperationHasACapability(t *testing.T) {
 	ts := newTestServer(t)
 	ids := map[string]bool{}
 	for _, o := range operations(t, ts) {
 		id := o.op.OperationID
-		need, ok := o.op.Metadata[capKey].(auth.Cap)
+		need, ok := kit.CapOf(o.op)
 		if !ok || (need != auth.CapPublic && need != auth.CapWall && need != auth.CapParent) {
-			t.Errorf("%s %s (%s) has no capability: build it with op()", o.method, o.path, id)
+			t.Errorf("%s %s (%s) has no capability: build it with kit.Op()", o.method, o.path, id)
 			continue
 		}
 		if id == "" || o.op.Summary == "" || len(o.op.Tags) != 1 {
@@ -88,7 +87,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 	}
 	got := map[string]auth.Cap{}
 	for _, o := range operations(t, ts) {
-		got[o.op.OperationID], _ = o.op.Metadata[capKey].(auth.Cap)
+		got[o.op.OperationID], _ = kit.CapOf(o.op)
 	}
 	for id, need := range want {
 		if got[id] != need {
@@ -97,7 +96,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 	}
 }
 
-// An operation that slipped past op() is refused, whoever asks.
+// An operation that slipped past kit.Op() is refused, whoever asks.
 func TestAnOperationWithoutACapabilityIsRefused(t *testing.T) {
 	ts := newTestServer(t)
 	huma.Register(ts.Server.api, huma.Operation{
@@ -158,7 +157,7 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 			// own test.
 			continue
 		}
-		need, _ := o.op.Metadata[capKey].(auth.Cap)
+		need, _ := kit.CapOf(o.op)
 		for _, caller := range callers {
 			// An empty body: enough to be refused by the capability check,
 			// which runs before validation, and a 422 (not a 401 or 403)
@@ -352,39 +351,4 @@ func TestSSOThroughTheAPI(t *testing.T) {
 	untrusted := newTestServer(t, sso("10.42.0.0/16"))
 	resp = do(t, signedIn(untrusted).with("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
 	wantStatus(t, resp, http.StatusUnauthorized)
-}
-
-func TestFailMapsErrorsToAnswers(t *testing.T) {
-	ts := newTestServer(t)
-	secret := errors.New("pq: password authentication failed for user homedashboard")
-	tests := []struct {
-		err    error
-		status int
-		detail string
-	}{
-		{home.Refused{Msg: "You already spun this week."}, http.StatusConflict, "You already spun this week."},
-		{fmt.Errorf("goals: %w", home.ErrForbidden), http.StatusForbidden, "You cannot see or change this."},
-		{fmt.Errorf("store: get person: %w", store.ErrNotFound), http.StatusNotFound, "Not found"},
-		{store.ErrConflict, http.StatusConflict, "That name is already taken"},
-		{store.ErrReferenced, http.StatusConflict, "Still in use"},
-		{store.ErrInsufficientStars, http.StatusConflict, "Not enough stars yet"},
-		{huma.Error422UnprocessableEntity("date must be a date, as YYYY-MM-DD"), http.StatusUnprocessableEntity, "date must be a date, as YYYY-MM-DD"},
-		// Anything else is a 500 that says nothing about why.
-		{secret, http.StatusInternalServerError, "internal error"},
-		{fmt.Errorf("wrapped: %w", secret), http.StatusInternalServerError, "internal error"},
-	}
-	for _, tt := range tests {
-		got := ts.Server.fail(t.Context(), tt.err)
-		status, ok := errors.AsType[huma.StatusError](got)
-		if !ok {
-			t.Errorf("%v: fail returned %T", tt.err, got)
-			continue
-		}
-		if status.GetStatus() != tt.status || !strings.Contains(got.Error(), tt.detail) {
-			t.Errorf("%v: got %d %q, want %d %q", tt.err, status.GetStatus(), got.Error(), tt.status, tt.detail)
-		}
-		if strings.Contains(got.Error(), "password") {
-			t.Errorf("the cause leaked: %q", got.Error())
-		}
-	}
 }

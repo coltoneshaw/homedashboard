@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -15,23 +17,23 @@ import (
 
 // registerDevices wires the enrolled screens and the service tokens.
 func (s *Server) registerDevices(api huma.API) {
-	huma.Register(api, op("list-devices", http.MethodGet, "/devices", "The enrolled screens", "Devices",
+	huma.Register(api, kit.Op("list-devices", http.MethodGet, "/devices", "The enrolled screens", "Devices",
 		auth.CapParent), s.listDevices)
-	huma.Register(api, op("create-device", http.MethodPost, "/devices", "Add a screen", "Devices", auth.CapParent,
-		status(http.StatusCreated), describe("The token and the enrol link are shown once.")), s.createDevice)
-	huma.Register(api, op("update-device", http.MethodPut, "/devices/{id}", "Change a screen", "Devices",
+	huma.Register(api, kit.Op("create-device", http.MethodPost, "/devices", "Add a screen", "Devices", auth.CapParent,
+		kit.Status(http.StatusCreated), kit.Describe("The token and the enrol link are shown once.")), s.createDevice)
+	huma.Register(api, kit.Op("update-device", http.MethodPut, "/devices/{id}", "Change a screen", "Devices",
 		auth.CapParent), s.updateDevice)
-	huma.Register(api, op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",
-		"Devices", auth.CapParent, describe("The old token stops working at once. The new one is shown once.")),
+	huma.Register(api, kit.Op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",
+		"Devices", auth.CapParent, kit.Describe("The old token stops working at once. The new one is shown once.")),
 		s.rotateDeviceToken)
-	huma.Register(api, op("revoke-device", http.MethodDelete, "/devices/{id}", "Remove a screen", "Devices",
+	huma.Register(api, kit.Op("revoke-device", http.MethodDelete, "/devices/{id}", "Remove a screen", "Devices",
 		auth.CapParent), s.revokeDevice)
 
-	huma.Register(api, op("list-api-tokens", http.MethodGet, "/tokens", "The service tokens", "Devices",
+	huma.Register(api, kit.Op("list-api-tokens", http.MethodGet, "/tokens", "The service tokens", "Devices",
 		auth.CapParent), s.listAPITokens)
-	huma.Register(api, op("create-api-token", http.MethodPost, "/tokens", "Make a service token", "Devices",
-		auth.CapParent, status(http.StatusCreated), describe("The secret is shown once.")), s.createAPIToken)
-	huma.Register(api, op("revoke-api-token", http.MethodDelete, "/tokens/{id}", "Revoke a service token", "Devices",
+	huma.Register(api, kit.Op("create-api-token", http.MethodPost, "/tokens", "Make a service token", "Devices",
+		auth.CapParent, kit.Status(http.StatusCreated), kit.Describe("The secret is shown once.")), s.createAPIToken)
+	huma.Register(api, kit.Op("revoke-api-token", http.MethodDelete, "/tokens/{id}", "Revoke a service token", "Devices",
 		auth.CapParent), s.revokeAPIToken)
 }
 
@@ -59,7 +61,7 @@ type devicesOutput struct {
 func (s *Server) listDevices(ctx context.Context, _ *struct{}) (*devicesOutput, error) {
 	devices, err := s.db.DeviceList(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &devicesOutput{Body: wire.DeviceList{Devices: make([]wire.Device, 0, len(devices))}}
 	for _, d := range devices {
@@ -89,7 +91,7 @@ func (s *Server) createDevice(ctx context.Context, in *deviceInput) (*deviceCrea
 	}
 	device, token, err := s.auth.DeviceAdd(ctx, params)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "device.created", Topics: []string{"devices"}})
 	return s.deviceCreated(device, token), nil
@@ -111,7 +113,7 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 	}
 	device, err := s.db.DeviceUpdate(ctx, in.ID, params)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// "session" too: the device's own idle time, layout and scheme ride in it.
 	s.publish(ctx, events.Event{Type: "device.updated", Topics: []string{"devices", "session"}})
@@ -121,7 +123,7 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 func (s *Server) rotateDeviceToken(ctx context.Context, in *idPath) (*deviceCreatedOutput, error) {
 	device, token, err := s.auth.DeviceRotate(ctx, in.ID)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "device.updated", Topics: []string{"devices"}})
 	return s.deviceCreated(device, token), nil
@@ -129,7 +131,7 @@ func (s *Server) rotateDeviceToken(ctx context.Context, in *idPath) (*deviceCrea
 
 func (s *Server) revokeDevice(ctx context.Context, in *idPath) (*struct{}, error) {
 	if err := s.db.DeviceRevoke(ctx, in.ID); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "device.revoked", Topics: []string{"devices", "session"}})
 	return nil, nil
@@ -146,7 +148,7 @@ type apiTokensOutput struct {
 func (s *Server) listAPITokens(ctx context.Context, _ *struct{}) (*apiTokensOutput, error) {
 	tokens, err := s.db.APITokenList(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &apiTokensOutput{Body: wire.ApiTokenList{Tokens: make([]wire.ApiToken, 0, len(tokens))}}
 	for _, t := range tokens {
@@ -170,7 +172,7 @@ func (s *Server) createAPIToken(ctx context.Context, in *createAPITokenInput) (*
 	}
 	token, secret, err := s.auth.APITokenAdd(ctx, name, in.Body.Scope)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "token.created", Topics: []string{"tokens"}})
 	return &apiTokenCreatedOutput{Body: wire.ApiTokenCreated{Token: toWireAPIToken(token), Secret: secret}}, nil
@@ -178,7 +180,7 @@ func (s *Server) createAPIToken(ctx context.Context, in *createAPITokenInput) (*
 
 func (s *Server) revokeAPIToken(ctx context.Context, in *idPath) (*struct{}, error) {
 	if err := s.db.APITokenRevoke(ctx, in.ID); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "token.revoked", Topics: []string{"tokens"}})
 	return nil, nil

@@ -2,10 +2,12 @@
 // (registered through huma, which validates requests and writes the OpenAPI
 // document), the plain health probe, and the embedded single-page app.
 //
-// One file per area: routes_<area>.go holds that area's register function,
-// its handlers, their input and output structs and the converters from store
-// and domain types to wire types. routes.go is the fixed list that calls
-// them. Handlers are thin: they check who is asking, call the area's domain
+// The platform's own endpoints are here, one file per area: routes_<area>.go
+// holds that area's register function, its handlers, their input and output
+// structs and the converters from store and domain types to wire types. A
+// module's endpoints live with the module and are found through the
+// registry; routes.go puts the two together and marks whose each operation
+// is. Handlers are thin: they check who is asking, call the area's domain
 // package or the store, convert, and publish one event after a write.
 package httpapi
 
@@ -19,6 +21,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
@@ -26,7 +30,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
-	"github.com/coltoneshaw/homedashboard/internal/services"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -44,11 +48,11 @@ const contentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inli
 // Deps is everything the HTTP layer is built from.
 type Deps struct {
 	// Home carries the store, the clock, the bus, the logger, the shared
-	// sources and the build version. It is the same value the services were
+	// sources and the build version. It is the same value the modules were
 	// built from, with Src filled in.
 	Home home.Deps
-	// Services is every feature service.
-	Services *services.Set
+	// Modules is the registry: every module and its services.
+	Modules *modules.Registry
 	// Auth resolves requests to principals.
 	Auth *auth.Service
 }
@@ -63,8 +67,8 @@ type Server struct {
 	bus     *events.Bus
 	log     *slog.Logger
 	version string
-	// svc is every feature service; an area's handlers call their own.
-	svc  *services.Set
+	// mods is every module: what is served, and what is switched on.
+	mods *modules.Registry
 	auth *auth.Service
 	// api is set by Handler; tests walk its OpenAPI document.
 	api huma.API
@@ -85,7 +89,7 @@ func New(d Deps) *Server {
 		bus:     d.Home.Bus,
 		log:     log,
 		version: d.Home.Version,
-		svc:     d.Services,
+		mods:    d.Modules,
 		auth:    d.Auth,
 	}
 }
@@ -102,7 +106,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	// content security policy refuses. The OpenAPI document itself is still
 	// served, at /api/v1/openapi.json.
 	cfg.DocsPath = ""
-	cfg.Components.SecuritySchemes = securitySchemes()
+	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
@@ -114,7 +118,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
 	api := s.newAPI(mux)
-	s.registerAPI(api)
+	registerAreas(api, s.areas())
 	s.api = api
 
 	// The container healthcheck. Plain text, outside huma, and it does not
@@ -202,9 +206,9 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 // for the handler.
 func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
-		need, ok := ctx.Operation().Metadata[capKey].(auth.Cap)
+		need, ok := kit.CapOf(ctx.Operation())
 		if !ok {
-			// op() is the only way to build an operation, so this is a
+			// kit.Op() is the only way to build an operation, so this is a
 			// programming error; refuse rather than serve something nobody
 			// decided was open.
 			s.log.Error("operation registered without a capability", "operation", ctx.Operation().OperationID)
@@ -285,32 +289,4 @@ func (s *Server) sameOrigin(origin, host string) bool {
 // it after the store call has committed.
 func (s *Server) publish(ctx context.Context, e events.Event) {
 	s.bus.Publish(ctx, e)
-}
-
-// fail is the one mapping from an error to an HTTP answer. A handler that
-// wants a different sentence checks the error first and returns its own huma
-// error; everything else goes through here, so a 500 never carries its cause.
-func (s *Server) fail(ctx context.Context, err error) error {
-	var refused home.Refused
-	var status huma.StatusError
-	switch {
-	case errors.As(err, &refused):
-		return huma.Error409Conflict(refused.Msg)
-	case errors.As(err, &status):
-		// Already an HTTP answer, from a helper such as parseDate.
-		return err
-	case errors.Is(err, home.ErrForbidden):
-		return huma.Error403Forbidden("You cannot see or change this.")
-	case errors.Is(err, store.ErrNotFound):
-		return huma.Error404NotFound("Not found")
-	case errors.Is(err, store.ErrConflict):
-		return huma.Error409Conflict("That name is already taken")
-	case errors.Is(err, store.ErrReferenced):
-		return huma.Error409Conflict("Still in use")
-	case errors.Is(err, store.ErrInsufficientStars):
-		return huma.Error409Conflict("Not enough stars yet")
-	}
-	p := auth.From(ctx)
-	s.log.Error("request failed", "error", err, "principal", string(p.Kind))
-	return huma.Error500InternalServerError("internal error")
 }

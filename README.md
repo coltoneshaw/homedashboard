@@ -212,21 +212,24 @@ Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on,
 cmd/homedashboard/            serve | healthcheck | version | seed | device add | parent add | pin reset
 cmd/homedashboard-migrate/    up | down | down-to N | status
 internal/config/        environment parsing, the complete list of settings
-internal/app/           wires config, store, services, the HTTP server and the workers; the host commands
+internal/app/           wires config, store, the modules, the HTTP server and the workers; the host commands
 internal/clock/         the only place time.Now is called; a fixed clock for tests and screenshots
 internal/dates/         local dates and times of day in the household's timezone
 internal/auth/          principals (device, PIN, SSO, service token), PIN hashing and lockout, capabilities
 internal/events/        the in-process event bus behind live updates and webhooks
 internal/worker/        periodic jobs
-internal/home/          the seams between features: todos, events, dinners, goals, as interfaces
-internal/services/      the fixed list that builds every feature's service
-internal/<feature>/     one domain package per feature: rules, service, jobs (chores, tasks, rewards,
-                        themes, calendar, weather, webhook, meals, goals, year, today)
+internal/home/          the seams between modules: todos, events, dinners, goals, as interfaces
+internal/modules/       the one list of modules and their services; routes, jobs, seeds and what each
+                        offers the shared screens are read from what a service implements
+internal/kit/           what every module's API is built from: kit.Op, kit.Fail, who owns an operation
+internal/<feature>/     one domain package per service: rules, endpoints, jobs, sample rows (chores,
+                        tasks, rewards, themes, calendar, weather, webhook, meals, goals, year, today)
 internal/store/         pgx pool, goose migrator, every SQL query, one file per area
 internal/storetest/     a migrated scratch database per test
-internal/seed/          the sample family, one file per feature
+internal/seed/          the sample family and the platform's rows; each module's service seeds its own
 internal/wire/          JSON shapes on the wire (source of web/src/lib/wire.ts), one file per area
-internal/httpapi/       huma routes under /api/v1 (routes_<area>.go), /healthz, the embedded SPA
+internal/httpapi/       the server: the platform's routes under /api/v1 (routes_<area>.go), the modules'
+                        routes, who may call, which modules are on, /healthz, the embedded SPA
 internal/httpserver/    the http.Server and its timeouts
 web/src/app/            router, the wall and Admin layouts, live updates
 web/src/modules/<x>/    one directory per module: module.ts (its manifest), widgets, sheets, pages, named query hooks
@@ -244,7 +247,7 @@ Rules the layout depends on (the linters enforce most of them; `CLAUDE.md` has t
 
 - SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types.
 - The database never supplies the time: the store binds the clock's `now` into every write, so a fixed clock and stored rows always agree.
-- Every API operation is registered through `op()` with a capability (`public`, `wall` or `parent`); one middleware checks it.
+- Every API operation is built with `kit.Op()` with a capability (`public`, `wall` or `parent`); one middleware checks it.
 - A feature never imports another feature. What two features need goes through `internal/home` on the server and `web/src/shared` in the browser.
 - Frontend layering: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. A `.tsx` file never calls `useQuery` directly; queries live in named hooks in `.ts` files.
 - The wall is drawn at 2560 x 1440 and scaled to the screen; under 1900 px wide it stacks. Wall CSS is sized in `--u` (one design pixel) and coloured by the tokens in `web/src/shared/theme/tokens.css`. Admin is plain Mantine.

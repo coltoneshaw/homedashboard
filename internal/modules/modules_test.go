@@ -2,13 +2,27 @@ package modules_test
 
 import (
 	"context"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 var moduleID = regexp.MustCompile(`(?m)^  id: '([a-z]+)',$`)
@@ -36,9 +50,10 @@ func TestTheListMatchesTheFrontend(t *testing.T) {
 		}
 		frontend = append(frontend, string(m[1]))
 	}
-	server := make([]string, 0, len(modules.All()))
+	registry := modules.New(home.Deps{})
+	server := make([]string, 0, len(registry.All()))
 	seen := map[string]bool{}
-	for _, m := range modules.All() {
+	for _, m := range registry.All() {
 		if seen[m.ID] {
 			t.Errorf("%q is listed twice", m.ID)
 		}
@@ -53,21 +68,125 @@ func TestTheListMatchesTheFrontend(t *testing.T) {
 	if !slices.Equal(frontend, server) {
 		t.Fatalf("frontend has %v, server has %v", frontend, server)
 	}
-	if _, ok := modules.Find("today"); !ok {
+	if _, ok := registry.Find("today"); !ok {
 		t.Fatal("Find did not find today")
 	}
-	if _, ok := modules.Find("nope"); ok {
+	if _, ok := registry.Find("nope"); ok {
 		t.Fatal("Find found a module that is not there")
 	}
 }
 
-type switches map[string]bool
+// What the shared screens read is found from what the services implement.
+func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
+	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
+	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
+	src := &home.Sources{}
+	registry := modules.New(home.Deps{Bus: bus, Clock: clk, Src: src})
 
-func (s switches) ModuleSwitches(context.Context) (map[string]bool, error) { return s, nil }
+	keys := make([]string, 0, len(src.Todos))
+	for _, source := range src.Todos {
+		keys = append(keys, source.Key())
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"chore", "goal", "mealPrep", "task"}) {
+		t.Errorf("to-do sources: %v", keys)
+	}
+	// People is core, so its tasks cannot be switched away.
+	want := map[string]string{"chore": "chores", "goal": "goals", "mealPrep": "meals"}
+	if !maps.Equal(src.TodoModule, want) {
+		t.Errorf("which module each source is: %v, want %v", src.TodoModule, want)
+	}
+	// Chores (travel), goals (plans), year (protected dates), in that order.
+	if len(src.Contributors) != 3 {
+		t.Errorf("date contributors: %d, want 3", len(src.Contributors))
+	}
+	for name, got := range map[string]any{
+		"events": src.Events, "weather": src.Weather, "dinners": src.Dinners,
+		"goals": src.Goals, "chores": src.Chores, "year": src.Year,
+	} {
+		if got == nil {
+			t.Errorf("nobody offers %s", name)
+		}
+	}
+	if registry.Deps().Src != src {
+		t.Error("the registry does not share the sources it was given")
+	}
+	// The platform's own job is always there.
+	if jobs := registry.Jobs(); len(jobs) < 1 {
+		t.Errorf("jobs: %d", len(jobs))
+	}
+}
 
-func TestEnabledAndOff(t *testing.T) {
+// pets is a service that brings one of everything a service can.
+type pets struct{ heard, seeded *int }
+
+func (pets) Key() string { return "pet" }
+
+func (pets) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
+
+func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+	return home.TodoChange{}, nil
+}
+
+func (pets) Routes(huma.API) {}
+
+func (pets) Jobs() []worker.Job { return []worker.Job{{Name: "feed the pets"}} }
+
+func (p pets) Seed(context.Context, *seed.Env) error {
+	*p.seeded++
+	return nil
+}
+
+func (p pets) Handle(context.Context, events.Event) error {
+	*p.heard++
+	return nil
+}
+
+// A service is found by what it implements: nothing else has to list it.
+func TestAServiceBringsWhatItImplements(t *testing.T) {
+	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
+	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
+	var heard, seeded int
+	registry := modules.Of(home.Deps{Bus: bus, Clock: clk}, []modules.Module{
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{pets{&heard, &seeded}}},
+		{ID: "quiet", Name: "Quiet", About: "Only screens."},
+	})
+
+	src := registry.Deps().Src
+	if len(src.Todos) != 1 || src.Todos[0].Key() != "pet" || src.TodoModule["pet"] != "pets" {
+		t.Errorf("to-do sources: %+v, %v", src.Todos, src.TodoModule)
+	}
+	if jobs := registry.Jobs(); len(jobs) != 2 || jobs[1].Name != "feed the pets" {
+		t.Errorf("jobs: %+v", jobs)
+	}
+	steps := registry.SeedSteps()
+	if len(steps) != 1 || !strings.HasPrefix(steps[0].Name, "pets") {
+		t.Fatalf("seed steps: %+v", steps)
+	}
+	if err := steps[0].Seed(t.Context(), nil); err != nil || seeded != 1 {
+		t.Errorf("seeding: %v, ran %d times", err, seeded)
+	}
+	bus.Publish(t.Context(), events.Event{Type: "pet.fed"})
+	if heard != 1 {
+		t.Errorf("the sink heard %d events", heard)
+	}
+	if _, ok := registry.All()[0].Services[0].(modules.Router); !ok {
+		t.Error("the service is not found as a Router")
+	}
+}
+
+func TestEnabled(t *testing.T) {
+	db := storetest.Open(t)
 	ctx := t.Context()
-	set := switches{"movies": false, "meals": true, "today": false, "garden": false}
+	registry := modules.New(home.Deps{DB: db})
+	for _, id := range []string{"movies", "today"} {
+		if err := db.ModuleSwitch(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.ModuleSwitch(ctx, "meals", true); err != nil {
+		t.Fatal(err)
+	}
 	for id, want := range map[string]bool{
 		"movies": false, // switched off
 		"meals":  true,  // switched on
@@ -75,30 +194,8 @@ func TestEnabledAndOff(t *testing.T) {
 		"today":  true,  // core, whatever the table says
 		"garden": false, // not a module
 	} {
-		if got, err := modules.Enabled(ctx, set, id); err != nil || got != want {
+		if got, err := registry.Enabled(ctx, id); err != nil || got != want {
 			t.Errorf("Enabled(%q) = %v, %v; want %v", id, got, err, want)
-		}
-	}
-	off, err := modules.Off(ctx, set)
-	if err != nil || len(off) != 1 || !off["movies"] {
-		t.Fatalf("Off = %v, %v; want only movies", off, err)
-	}
-}
-
-// Each to-do source belongs to exactly one module.
-func TestTodoSourcesHaveOneModule(t *testing.T) {
-	for source, want := range map[string]string{"chore": "chores", "task": "me", "mealPrep": "meals", "goal": "goals", "pets": ""} {
-		if got := modules.OfTodoSource(source); got != want {
-			t.Errorf("OfTodoSource(%q) = %q, want %q", source, got, want)
-		}
-	}
-	seen := map[string]string{}
-	for _, m := range modules.All() {
-		for _, source := range m.TodoSources {
-			if other, dup := seen[source]; dup {
-				t.Errorf("%q is claimed by %s and %s", source, other, m.ID)
-			}
-			seen[source] = m.ID
 		}
 	}
 }

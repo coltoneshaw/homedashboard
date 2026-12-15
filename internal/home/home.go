@@ -31,7 +31,7 @@ type Deps struct {
 	Clock clock.Clock
 	Bus   *events.Bus
 	Log   *slog.Logger
-	// Src is one shared pointer: services.New fills it in after building
+	// Src is one shared pointer: modules.New fills it in after building
 	// every service, so a service may hold it from the start and read the
 	// others through it once the server is serving.
 	Src *Sources
@@ -53,10 +53,16 @@ type Refused struct{ Msg string } //nolint:errname // the build contract fixes t
 // Error is the sentence.
 func (r Refused) Error() string { return r.Msg }
 
-// Sources is every feature as the shared screens see it.
+// Sources is every module as the shared screens see it. modules.New fills
+// it from what each module's services implement.
 type Sources struct {
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
+	// TodoModule says which module a to-do source belongs to, by the
+	// source's key, for the modules a parent can switch off. Switched off,
+	// the module's to-dos leave everyone's list. A source that is not here
+	// is always listed.
+	TodoModule map[string]string
 	// Events is the calendar.
 	Events EventSource
 	// Contributors add dates to the calendar from other features, in this

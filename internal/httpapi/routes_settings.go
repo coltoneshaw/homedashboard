@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -16,9 +18,9 @@ import (
 
 // registerSettings wires the household settings.
 func (s *Server) registerSettings(api huma.API) {
-	huma.Register(api, op("get-settings", http.MethodGet, "/settings", "The household settings", "Settings",
+	huma.Register(api, kit.Op("get-settings", http.MethodGet, "/settings", "The household settings", "Settings",
 		auth.CapWall), s.getSettings)
-	huma.Register(api, op("update-settings", http.MethodPut, "/settings", "Change the household settings", "Settings",
+	huma.Register(api, kit.Op("update-settings", http.MethodPut, "/settings", "Change the household settings", "Settings",
 		auth.CapParent), s.updateSettings)
 }
 
@@ -38,7 +40,7 @@ func toWireSettings(st store.Settings) wire.Settings {
 func (s *Server) getSettings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
 	st, err := s.db.SettingsGet(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &settingsOutput{Body: toWireSettings(st)}, nil
 }
@@ -65,7 +67,7 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		IdleSeconds:  in.Body.IdleSeconds,
 	})
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "settings.updated", Topics: []string{"settings", "session"}})
 	return &settingsOutput{Body: toWireSettings(st)}, nil

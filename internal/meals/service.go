@@ -14,7 +14,6 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
-	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // Service is the meals feature. It is a to-do source ("mealPrep") and the
@@ -25,9 +24,6 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
-
-// Jobs returns the feature's background jobs.
-func (s *Service) Jobs() []worker.Job { return nil }
 
 // Key names the to-do source.
 func (s *Service) Key() string { return "mealPrep" }

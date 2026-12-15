@@ -172,7 +172,7 @@ func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {
 	result, err := seed.Run(ctx, a.DB, a.Clock, a.Auth, a.Log, seed.Options{
 		Reset: flagSet(flags, "reset"),
 		Theme: flags["theme"],
-	})
+	}, a.Modules.SeedSteps())
 	if err != nil {
 		return err
 	}

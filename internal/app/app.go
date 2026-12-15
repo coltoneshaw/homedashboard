@@ -21,20 +21,20 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
-	"github.com/coltoneshaw/homedashboard/internal/services"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // App is the assembled process, before anything is listening.
 type App struct {
-	Config   config.Config
-	Log      *slog.Logger
-	Clock    clock.Clock
-	DB       *store.DB
-	Bus      *events.Bus
-	Auth     *auth.Service
-	Services *services.Set
+	Config  config.Config
+	Log     *slog.Logger
+	Clock   clock.Clock
+	DB      *store.DB
+	Bus     *events.Bus
+	Auth    *auth.Service
+	Modules *modules.Registry
 }
 
 // New connects to the database and builds every service. It does not migrate
@@ -56,12 +56,12 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 	return assemble(cfg, db, clk, version, log), nil
 }
 
-// assemble builds every service over an open database. The order is fixed:
-// the bus, then the services (which fill in the shared sources and hang the
-// webhook queue on the bus), then auth.
+// assemble builds everything over an open database. The order is fixed: the
+// bus, then the modules (which fill in the shared sources and hang their
+// sinks on the bus), then auth.
 func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, log *slog.Logger) *App {
 	bus := events.NewBus(clk, log)
-	set := services.New(home.Deps{
+	registry := modules.New(home.Deps{
 		DB:        db,
 		Clock:     clk,
 		Bus:       bus,
@@ -83,7 +83,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Services: set}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry}
 }
 
 // Close releases the database connections.
@@ -91,7 +91,7 @@ func (a *App) Close() { a.DB.Close() }
 
 // Handler returns the complete HTTP handler: the API and the embedded UI.
 func (a *App) Handler() http.Handler {
-	return httpapi.New(httpapi.Deps{Home: a.Services.Deps(), Services: a.Services, Auth: a.Auth}).Handler()
+	return httpapi.New(httpapi.Deps{Home: a.Modules.Deps(), Modules: a.Modules, Auth: a.Auth}).Handler()
 }
 
 // EnsureSchema applies pending migrations when the configuration says to, and
@@ -127,7 +127,7 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		worker.Run(ctx, a.Services.Jobs(), a.Log)
+		worker.Run(ctx, a.Modules.Jobs(), a.Log)
 	}()
 
 	errc := make(chan error, 1)

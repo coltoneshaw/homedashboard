@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/sse"
 
@@ -20,16 +22,16 @@ var pingEvery = 20 * time.Second
 // registerSystem wires health, the live event stream and the integrations
 // list.
 func (s *Server) registerSystem(api huma.API) {
-	huma.Register(api, op("get-health", http.MethodGet, "/health", "Service health", "System", auth.CapPublic,
-		describe("The build version and whether the database answers. Answers 503 with the same body when a "+
+	huma.Register(api, kit.Op("get-health", http.MethodGet, "/health", "Service health", "System", auth.CapPublic,
+		kit.Describe("The build version and whether the database answers. Answers 503 with the same body when a "+
 			"dependency is down, so a monitor can read the reason.")),
 		s.getHealth)
 
 	// Three distinct Go types on purpose: huma names an event by the Go type
 	// of its data, so two events sharing a type would both go out under
 	// whichever name the map happened to yield.
-	sse.Register(api, op("stream-events", http.MethodGet, "/events", "Live changes", "System", auth.CapWall,
-		describe("A server-sent event stream: `hello` on connect, `change` when something changed (the query "+
+	sse.Register(api, kit.Op("stream-events", http.MethodGet, "/events", "Live changes", "System", auth.CapWall,
+		kit.Describe("A server-sent event stream: `hello` on connect, `change` when something changed (the query "+
 			"keys to refetch, never the data itself), `ping` every 20 seconds.")),
 		map[string]any{
 			"hello":  wire.LiveHello{},
@@ -37,7 +39,7 @@ func (s *Server) registerSystem(api huma.API) {
 			"ping":   wire.LivePing{},
 		}, s.streamEvents)
 
-	huma.Register(api, op("list-integrations", http.MethodGet, "/integrations", "Outside systems and whether each is connected",
+	huma.Register(api, kit.Op("list-integrations", http.MethodGet, "/integrations", "Outside systems and whether each is connected",
 		"System", auth.CapWall), s.listIntegrations)
 }
 

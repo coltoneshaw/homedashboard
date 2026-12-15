@@ -8,7 +8,6 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
-	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -85,16 +84,17 @@ func sources(d Deps) []TodoSource {
 // can be ticked.
 func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
 	all := sources(d)
-	if len(all) == 0 {
-		return nil, nil
+	if len(all) == 0 || len(d.Src.TodoModule) == 0 {
+		return all, nil
 	}
-	off, err := modules.Off(ctx, d.DB)
+	switches, err := d.DB.ModuleSwitches(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("home: read module switches: %w", err)
 	}
 	out := make([]TodoSource, 0, len(all))
 	for _, src := range all {
-		if !off[modules.OfTodoSource(src.Key())] {
+		on, switched := switches[d.Src.TodoModule[src.Key()]]
+		if !switched || on {
 			out = append(out, src)
 		}
 	}

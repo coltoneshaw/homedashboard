@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -16,22 +18,22 @@ import (
 // star bank, and the quick-log button on a goal slice. Each reads through
 // internal/home, so none of them knows which feature answers.
 func (s *Server) registerTodos(api huma.API) {
-	huma.Register(api, op("list-todos", http.MethodGet, "/todos", "Everything there is to do on a day", "Todos",
-		auth.CapWall, describe("Every source's todos for the date, in the order the wall shows them.")),
+	huma.Register(api, kit.Op("list-todos", http.MethodGet, "/todos", "Everything there is to do on a day", "Todos",
+		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them.")),
 		s.listTodos)
-	huma.Register(api, op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, describe("For today, unless a parent asks for an earlier day (422 otherwise).")),
+	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise).")),
 		s.completeTodo)
-	huma.Register(api, op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
-		auth.CapWall, describe("Answers 409 when the source refuses, such as stars that are already spent.")),
+	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
+		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent.")),
 		s.reopenTodo)
 
-	huma.Register(api, op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
+	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
 		auth.CapWall), s.getStarBank)
 
-	huma.Register(api, op("quick-log-goal", http.MethodPost, "/goals/{id}/quick-log", "Add one to a goal from a dashboard",
-		"Goals", auth.CapWall, describe("The button on a goal slice, such as \"I finished a book\". Answers 403 "+
-			"when the viewer may not see the goal and 409 when the goal has no quick action."), ownedBy("goals")),
+	huma.Register(api, kit.Op("quick-log-goal", http.MethodPost, "/goals/{id}/quick-log", "Add one to a goal from a dashboard",
+		"Goals", auth.CapWall, kit.Describe("The button on a goal slice, such as \"I finished a book\". Answers 403 "+
+			"when the viewer may not see the goal and 409 when the goal has no quick action."), kit.OwnedBy("goals")),
 		s.quickLogGoal)
 }
 
@@ -103,7 +105,7 @@ type todosOutput struct {
 func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutput, error) {
 	local, err := home.LocalNow(ctx, s.home)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	date := local.Today
 	if in.Date != "" {
@@ -114,7 +116,7 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	todos, err := home.ListTodos(ctx, s.home,
 		home.TodoQuery{Date: date, PersonID: in.PersonID, Viewer: auth.From(ctx)}, in.Source)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &todosOutput{Body: wire.TodoList{Date: fmtDate(date), Items: make([]wire.Todo, 0, len(todos))}}
 	for i := range todos {
@@ -161,7 +163,7 @@ func todoDate(requested string, today dates.Date, by auth.Principal) (dates.Date
 func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) (*todoResultOutput, error) {
 	local, err := home.LocalNow(ctx, s.home)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	by := auth.From(ctx)
 	date, err := todoDate(in.Date, local.Today, by)
@@ -170,11 +172,11 @@ func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) 
 	}
 	change, err := home.SetTodoDone(ctx, s.home, in.Source, in.ID, date, done, by)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	balance, err := s.db.StarsBalance(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &todoResultOutput{Body: wire.TodoResult{
 		Todo: toWireTodo(&change.Todo), StarsAdded: change.StarsAdded, StarBalance: balance,
@@ -196,7 +198,7 @@ type starBankOutput struct {
 func (s *Server) getStarBank(ctx context.Context, _ *struct{}) (*starBankOutput, error) {
 	bank, err := home.Bank(ctx, s.home)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &starBankOutput{Body: toWireStarBank(bank)}, nil
 }
@@ -208,7 +210,7 @@ type goalSliceOutput struct {
 func (s *Server) quickLogGoal(ctx context.Context, in *idPath) (*goalSliceOutput, error) {
 	slice, err := s.home.Src.Goals.QuickLog(ctx, in.ID, auth.From(ctx))
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &goalSliceOutput{Body: toWireGoalSlice(slice)}, nil
 }

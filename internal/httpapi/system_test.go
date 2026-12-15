@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -280,7 +282,7 @@ func TestOpenAPIDocumentIsServed(t *testing.T) {
 	if doc.Paths["/people"] == nil || doc.Paths["/todos/{source}/{id}/done"] == nil {
 		t.Fatalf("paths missing from the document: %d paths", len(doc.Paths))
 	}
-	for _, scheme := range []string{schemeDevice, schemeSSO, schemeService} {
+	for scheme := range kit.SecuritySchemes() {
 		if doc.Components.SecuritySchemes[scheme] == nil {
 			t.Errorf("security scheme %q missing", scheme)
 		}

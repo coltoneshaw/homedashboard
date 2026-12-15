@@ -7,7 +7,6 @@ package rewards
 
 import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
-	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
 // Service is the rewards feature.
@@ -17,6 +16,3 @@ type Service struct {
 
 // New builds the service.
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
-
-// Jobs returns the feature's background jobs.
-func (s *Service) Jobs() []worker.Job { return nil }

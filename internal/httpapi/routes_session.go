@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -18,25 +20,25 @@ import (
 
 // registerSession wires who-am-I, device enrolment and the PIN session.
 func (s *Server) registerSession(api huma.API) {
-	huma.Register(api, op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
+	huma.Register(api, kit.Op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
 		"Session", auth.CapPublic,
-		describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
+		kit.Describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
 		s.getSession)
 
-	huma.Register(api, op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
+	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
 		"Session", auth.CapPublic,
-		describe("Takes the token from an enrol link and sets the `hd_device` cookie.")),
+		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie.")),
 		s.enrollDevice)
 
-	huma.Register(api, op("start-pin-session", http.MethodPost, "/session/pin", "Sign a person in with their PIN",
+	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign a person in with their PIN",
 		"Session", auth.CapWall,
-		describe("Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` "+
+		kit.Describe("Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` "+
 			"cookie. Answers 401 for a wrong PIN and 429, with Retry-After, while the person is locked out on "+
 			"this device.")),
 		s.startPinSession)
 
-	huma.Register(api, op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
-		auth.CapWall, describe("Clears the `hd_pin` cookie. The device stays enrolled.")),
+	huma.Register(api, kit.Op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
+		auth.CapWall, kit.Describe("Clears the `hd_pin` cookie. The device stays enrolled.")),
 		s.endPinSession)
 }
 
@@ -57,7 +59,7 @@ func (s *Server) getSession(ctx context.Context, in *getSessionInput) (*sessionO
 	id := auth.IdentityFrom(ctx)
 	body, err := s.toWireSession(ctx, id)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &sessionOutput{Body: body}
 	if id.Device != nil && in.DeviceToken != "" {
@@ -121,7 +123,7 @@ func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cook
 		return nil, huma.Error401Unauthorized("That link does not work any more. Ask a parent for a new one.")
 	}
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(in.Body.Token).String()}}, nil
 }
@@ -150,7 +152,7 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		return nil, huma.Error401Unauthorized(pinErr.Message())
 	}
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 
 	signedIn := auth.Identity{
@@ -162,7 +164,7 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 	}
 	body, err := s.toWireSession(ctx, signedIn)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &sessionOutput{SetCookie: []string{s.auth.PinCookie(token).String()}, Body: body}, nil
 }
@@ -170,7 +172,7 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 func (s *Server) endPinSession(ctx context.Context, _ *struct{}) (*cookieOutput, error) {
 	if sess := auth.IdentityFrom(ctx).PinSession; sess != nil {
 		if err := s.auth.EndPinSession(ctx, sess.ID); err != nil {
-			return nil, s.fail(ctx, err)
+			return nil, kit.Fail(ctx, s.log, err)
 		}
 	}
 	// Cleared even when there was no session: the cookie may be a stale one.

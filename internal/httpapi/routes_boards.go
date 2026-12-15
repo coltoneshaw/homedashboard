@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -20,14 +22,14 @@ const maxBoardSettings = 2048
 
 // registerBoards wires the arrangement of each dashboard.
 func (s *Server) registerBoards(api huma.API) {
-	huma.Register(api, op("get-board", http.MethodGet, "/boards/{key}", "How a dashboard is arranged", "Boards",
-		auth.CapWall, describe("A board nobody has arranged answers with isArranged false and no items.")),
+	huma.Register(api, kit.Op("get-board", http.MethodGet, "/boards/{key}", "How a dashboard is arranged", "Boards",
+		auth.CapWall, kit.Describe("A board nobody has arranged answers with isArranged false and no items.")),
 		s.getBoard)
-	huma.Register(api, op("put-board", http.MethodPut, "/boards/{key}", "Arrange a dashboard", "Boards",
-		auth.CapParent, describe("Replaces the whole arrangement, in the order given.")),
+	huma.Register(api, kit.Op("put-board", http.MethodPut, "/boards/{key}", "Arrange a dashboard", "Boards",
+		auth.CapParent, kit.Describe("Replaces the whole arrangement, in the order given.")),
 		s.putBoard)
-	huma.Register(api, op("delete-board", http.MethodDelete, "/boards/{key}",
-		"Put a dashboard back to how it starts", "Boards", auth.CapParent, status(http.StatusNoContent)),
+	huma.Register(api, kit.Op("delete-board", http.MethodDelete, "/boards/{key}",
+		"Put a dashboard back to how it starts", "Boards", auth.CapParent, kit.Status(http.StatusNoContent)),
 		s.deleteBoard)
 }
 
@@ -58,7 +60,7 @@ func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, erro
 		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}}}, nil
 	}
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &boardOutput{Body: toWireBoard(b)}, nil
 }
@@ -98,7 +100,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	}
 	b, err := s.db.BoardPut(ctx, in.Key, items)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
 	return &boardOutput{Body: toWireBoard(b)}, nil
@@ -106,7 +108,7 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
 	if err := s.db.BoardDelete(ctx, in.Key); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
 	return nil, nil

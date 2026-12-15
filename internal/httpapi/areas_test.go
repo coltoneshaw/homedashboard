@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -17,16 +19,41 @@ import (
 // Every area names the platform or a module that exists, so no group of
 // endpoints is outside what a parent can see and switch.
 func TestEveryAreaNamesAModule(t *testing.T) {
-	for i, a := range areas() {
+	ts := newTestServer(t)
+	for i, a := range ts.Server.areas() {
 		if a.register == nil {
 			t.Errorf("area %d has nothing to register", i)
 		}
 		if a.module == "" {
 			continue
 		}
-		if _, ok := modules.Find(a.module); !ok {
+		if _, ok := ts.Modules.Find(a.module); !ok {
 			t.Errorf("area %d names %q, which is not a module", i, a.module)
 		}
+	}
+}
+
+// A module's service with endpoints is served without being listed anywhere
+// else, under its module.
+func TestAModulesRouterIsAnArea(t *testing.T) {
+	ts := newTestServer(t)
+	registry := modules.Of(ts.Modules.Deps(), []modules.Module{
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{probe{"films"}, "not a router"}},
+	})
+	s := New(Deps{Home: registry.Deps(), Modules: registry, Auth: ts.Auth})
+	list := s.areas()
+	last := list[len(list)-1]
+	if last.module != "movies" {
+		t.Fatalf("the last area is %q's, want movies", last.module)
+	}
+	owned := 0
+	for _, a := range list {
+		if a.module != "" {
+			owned++
+		}
+	}
+	if owned != 1 {
+		t.Fatalf("%d areas belong to a module, want only the router's", owned)
 	}
 }
 
@@ -35,17 +62,17 @@ func TestEveryAreaNamesAModule(t *testing.T) {
 func TestEveryOperationSaysWhoseItIs(t *testing.T) {
 	ts := newTestServer(t)
 	for _, o := range operations(t, ts) {
-		owner, marked := o.op.Metadata[moduleKey].(string)
+		owner, marked := kit.ModuleOf(o.op)
 		if !marked {
 			t.Errorf("%s %s: not marked as the platform's or a module's", o.method, o.path)
 			continue
 		}
-		ext, _ := o.op.Extensions[moduleExtension].(string)
+		ext, _ := o.op.Extensions["x-module"].(string)
 		if ext != owner {
 			t.Errorf("%s %s: metadata says %q, the document says %q", o.method, o.path, owner, ext)
 		}
 		if owner != "" {
-			if _, ok := modules.Find(owner); !ok {
+			if _, ok := ts.Modules.Find(owner); !ok {
 				t.Errorf("%s %s: owned by %q, which is not a module", o.method, o.path, owner)
 			}
 		}
@@ -58,17 +85,20 @@ type probeOutput struct {
 	}
 }
 
-// probeArea is an area with one operation, which says where it answered from.
-func probeArea(module, name string) area {
-	return area{module, func(_ *Server, api huma.API) {
-		huma.Register(api, op("probe-"+name, http.MethodGet, "/probe/"+name, "A probe", "Probe", auth.CapWall),
-			func(context.Context, *struct{}) (*probeOutput, error) {
-				out := &probeOutput{}
-				out.Body.From = name
-				return out, nil
-			})
-	}}
+// probe is a module service with one endpoint, which says where it answered
+// from. It is found the way a real one is: by being a modules.Router.
+type probe struct{ name string }
+
+func (p probe) Routes(api huma.API) {
+	huma.Register(api, kit.Op("probe-"+p.name, http.MethodGet, "/probe/"+p.name, "A probe", "Probe", auth.CapWall),
+		func(context.Context, *struct{}) (*probeOutput, error) {
+			out := &probeOutput{}
+			out.Body.From = p.name
+			return out, nil
+		})
 }
+
+var _ modules.Router = probe{}
 
 // A module that is switched off does not answer: its areas, and an operation
 // another area registered on its behalf. The platform and a core module
@@ -80,13 +110,13 @@ func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
 
 	mux := http.NewServeMux()
 	api := ts.Server.newAPI(mux)
-	ts.Server.registerAreas(api, []area{
-		probeArea("", "platform"),
-		probeArea("movies", "movies"),
-		probeArea("today", "core"),
-		{"", func(_ *Server, api huma.API) {
-			huma.Register(api, op("probe-lent", http.MethodGet, "/probe/lent", "A probe", "Probe", auth.CapWall,
-				ownedBy("movies")),
+	registerAreas(api, []area{
+		{"", probe{"platform"}.Routes},
+		{"movies", probe{"movies"}.Routes},
+		{"today", probe{"core"}.Routes},
+		{"", func(api huma.API) {
+			huma.Register(api, kit.Op("probe-lent", http.MethodGet, "/probe/lent", "A probe", "Probe", auth.CapWall,
+				kit.OwnedBy("movies")),
 				func(context.Context, *struct{}) (*probeOutput, error) { return &probeOutput{}, nil })
 		}},
 	})

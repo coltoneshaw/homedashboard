@@ -9,7 +9,10 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | Tables | `internal/store/migrations/0000N_name.sql`, Up and a Down that runs |
 | SQL and stored types | `internal/store/<area>.go`, and nowhere else |
 | Request and response bodies | `internal/wire/<area>.go` |
-| Routes and handlers | `internal/httpapi/routes_<area>.go`, listed once in `areas()` in `routes.go` with the module that owns it |
+| A module's routes and handlers | in the module's own package (`internal/<feature>/`), as a `Routes(api huma.API)` method on its service |
+| The platform's routes | `internal/httpapi/routes_<area>.go`, listed in `areas()` in `routes.go` |
+| The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
+| The list of modules | `internal/modules` |
 | Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
 | The OpenAPI document | `api/openapi.json` (`make openapi`) |
 
@@ -21,7 +24,7 @@ An area's types are its own. A handler turns store types into wire types; a stor
 - Something that belongs to one thing nests one level: `/people/{id}/pin`. No deeper.
 - An action that is not a plain write is a noun under the thing: `/todos/{source}/{id}/done`.
 - The operation id is `verb-noun` in kebab case, and reads as the generated client's function name: `list-people`, `create-person`, `update-person`, `delete-person`, `get-board`, `put-board`.
-- Every operation is built with `op(id, method, path, summary, tag, capability, ...)`. There is no other way to register one, so none exists without a summary, a tag and a capability. The tag is the area's name and groups it in the document.
+- Every operation is built with `kit.Op(id, method, path, summary, tag, capability, ...)`. There is no other way to register one, so none exists without a summary, a tag and a capability. The tag is the area's name and groups it in the document.
 
 | Verb | Means | Answers |
 |---|---|---|
@@ -80,7 +83,7 @@ Every error is the same problem document (`application/problem+json`): `title`, 
 | 422 | the request itself is wrong: a field missing, too long, the wrong shape |
 | 500 | ours. The body says `internal error` and nothing else; the cause is in the log |
 
-A handler does not build these by hand. It returns `s.fail(ctx, err)`, the one mapping from a store or domain error to an answer. A rule the tags cannot express (the same tile twice on a board) returns `huma.Error422UnprocessableEntity` with a sentence.
+A handler does not build these by hand. It returns `kit.Fail(ctx, log, err)`, the one mapping from a store or domain error to an answer. A rule the tags cannot express (the same tile twice on a board) returns `huma.Error422UnprocessableEntity` with a sentence.
 
 ## 6. Events
 
@@ -97,10 +100,10 @@ s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}
 
 ### Whose an endpoint is
 
-Every operation is the platform's or one module's. `areas()` in `routes.go` says which for a whole area; `ownedBy("goals")` on one operation says it for an operation that lives in another area's file. The OpenAPI document carries it as `x-module`.
+Every operation is the platform's or one module's. The endpoints a module's service registers are that module's; the ones in `internal/httpapi` are the platform's; `kit.OwnedBy("goals")` on one operation says it for an operation that is registered somewhere else. The OpenAPI document carries it as `x-module`.
 
 - A module a parent has switched off answers `404` with "That part of the dashboard is switched off." on every one of its operations. Who may call is checked first, so someone who is not let in learns nothing about what is on.
-- Its to-do sources (`TodoSources` in `internal/modules`) leave everyone's list and the left counts, and cannot be ticked.
+- Its to-do sources leave everyone's list and the left counts, and cannot be ticked.
 - What the module holds is kept. Core modules (Today, People, Admin) and the platform always answer.
 
 ### A module's settings
@@ -130,18 +133,34 @@ POST /api/v1/notices
 - `personId` makes it one person's. `count` is how many things it stands for.
 - The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
-## 7. Adding an endpoint
+## 7. What a module's service can bring
+
+A module's backend is one or more services, listed under the module in `modules.New`. A service says what it brings by what it implements; nothing else lists it.
+
+| Implement | To bring |
+|---|---|
+| `Routes(api huma.API)` | endpoints, served under the module and off when it is off |
+| `Jobs() []worker.Job` | background jobs |
+| `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
+| `Handle(ctx, events.Event) error` | every event, before the screens hear it |
+| `home.TodoSource` | things for people to do, in the shared list and the left counts |
+| `home.DateContributor` | dates on the calendar |
+| `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
+
+A service is built from `home.Deps` (the store, the clock, the bus, the logger) and reads other modules only through `deps.Src`, never by importing them.
+
+## 8. Adding an endpoint
 
 1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
 2. **Store.** Types and functions in `internal/store/<area>.go`. Errors wrap with `store: what failed: %w` through `pgErr`. A round-trip seeder in the test file, so the migration test has rows in the new tables.
 3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
-4. **Routes.** `routes_<area>.go` with a `register<Area>`, listed in `areas()` in `routes.go` beside its module's id (empty for the platform). A new module is also a line in `internal/modules`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
+4. **Routes.** For a module: a `Routes(api huma.API)` method on its service, in its own package, registering with `kit.Op`. That is all; the server finds it. For the platform: `routes_<area>.go` with a `register<Area>`, added to `areas()` in `routes.go`. A new module is one entry in `modules.New`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
 5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.
 6. **Generate.** `make types` and `make openapi`. Commit `wire.ts` and `api/openapi.json` with the change.
 7. **Frontend.** A key under a root in `queryKeys.ts`, a named hook in a `.ts` file using `lib/api.ts`, drawn through `QueryState`.
 8. `make check`.
 
-## 8. Changing an endpoint
+## 9. Changing an endpoint
 
 - Adding an optional field, an endpoint or an enum value the client can ignore is free.
 - Removing or renaming a field, tightening validation, or changing what a status means breaks every screen that has not reloaded. The wall is one binary serving its own frontend, so it is allowed, in one change that moves both sides, with the diff of `api/openapi.json` in review saying exactly what moved.

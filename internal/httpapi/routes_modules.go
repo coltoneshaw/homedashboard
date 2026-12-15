@@ -5,30 +5,31 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
-	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // registerModules wires which parts of the dashboard this family has on.
 func (s *Server) registerModules(api huma.API) {
-	huma.Register(api, op("list-modules", http.MethodGet, "/modules", "The parts of the dashboard, on or off",
+	huma.Register(api, kit.Op("list-modules", http.MethodGet, "/modules", "The parts of the dashboard, on or off",
 		"Modules", auth.CapWall), s.listModules)
-	huma.Register(api, op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
+	huma.Register(api, kit.Op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
 		"Modules", auth.CapParent,
-		describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
+		kit.Describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
 			"Its data is kept. Today, People and Admin cannot be switched off.")), s.updateModule)
-	huma.Register(api, op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
+	huma.Register(api, kit.Op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
 		"What a parent has set for a module", "Modules", auth.CapWall,
-		describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
+		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
 		s.getModuleSettings)
-	huma.Register(api, op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
+	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
-		describe("Replaces the whole object. It is for configuration that does not deserve a table of its own.")),
+		kit.Describe("Replaces the whole object. It is for configuration that does not deserve a table of its own.")),
 		s.updateModuleSettings)
 }
 
@@ -41,7 +42,7 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	if err != nil {
 		return wire.ModuleList{}, err
 	}
-	all := modules.All()
+	all := s.mods.All()
 	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
 	for _, m := range all {
 		enabled, switched := switches[m.ID]
@@ -59,7 +60,7 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 func (s *Server) listModules(ctx context.Context, _ *struct{}) (*moduleListOutput, error) {
 	list, err := s.moduleList(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &moduleListOutput{Body: list}, nil
 }
@@ -70,20 +71,20 @@ type updateModuleInput struct {
 }
 
 func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*moduleListOutput, error) {
-	m, ok := modules.Find(in.ID)
+	m, ok := s.mods.Find(in.ID)
 	if !ok {
 		return nil, huma.Error404NotFound("Not found")
 	}
 	if m.Core && !in.Body.IsEnabled {
-		return nil, s.fail(ctx, home.Refused{Msg: m.Name + " cannot be switched off"})
+		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: m.Name + " cannot be switched off"})
 	}
 	if err := s.db.ModuleSwitch(ctx, m.ID, in.Body.IsEnabled); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "module.updated", Topics: []string{"modules"}})
 	list, err := s.moduleList(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &moduleListOutput{Body: list}, nil
 }
@@ -101,13 +102,13 @@ type moduleSettingsOutput struct {
 }
 
 func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput) (*moduleSettingsOutput, error) {
-	m, ok := modules.Find(in.ID)
+	m, ok := s.mods.Find(in.ID)
 	if !ok {
 		return nil, huma.Error404NotFound("Not found")
 	}
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
 }
@@ -120,7 +121,7 @@ type updateModuleSettingsInput struct {
 func (s *Server) updateModuleSettings(
 	ctx context.Context, in *updateModuleSettingsInput,
 ) (*moduleSettingsOutput, error) {
-	m, ok := modules.Find(in.ID)
+	m, ok := s.mods.Find(in.ID)
 	if !ok {
 		return nil, huma.Error404NotFound("Not found")
 	}
@@ -132,12 +133,12 @@ func (s *Server) updateModuleSettings(
 		return nil, huma.Error422UnprocessableEntity("settings must be a JSON object")
 	}
 	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "module.settings.updated", Topics: []string{"modules"}})
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
 }

@@ -513,6 +513,8 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Due: home.DueToday}}}
 	tasks := &fakeSource{key: "task", todos: []home.Todo{{Source: "task", ID: "9", Title: "Call the dentist", Due: home.DueToday}}}
 	f := newFixture(t, chores, tasks)
+	// Chores can be switched off; People is core, so its tasks are not in the map.
+	f.deps.Src.TodoModule = map[string]string{"chore": "chores"}
 	for _, todos := range [][]home.Todo{chores.todos, tasks.todos} {
 		todos[0].PersonID = f.colton.ID
 	}
@@ -539,10 +541,6 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 		t.Fatalf("ticking a switched-off module's todo: %v, want ErrNotFound", err)
 	}
 
-	// People is core: switching it off in the table changes nothing.
-	if err := f.db.ModuleSwitch(ctx, "me", false); err != nil {
-		t.Fatal(err)
-	}
 	if err := f.db.ModuleSwitch(ctx, "chores", true); err != nil {
 		t.Fatal(err)
 	}

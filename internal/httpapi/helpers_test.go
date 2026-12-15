@@ -18,8 +18,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
-	"github.com/coltoneshaw/homedashboard/internal/services"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
@@ -42,17 +42,17 @@ var testParams = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 16, SaltLen
 // shared by the store, the services and the handlers. Move the clock with
 // ts.Clock.Advance.
 //
-// It is built the way the real one is, from services.New, so a feature's
+// It is built the way the real one is, from modules.New, so a feature's
 // test sees its own service wired to every other feature's (stubs, until
 // they land).
 type testServer struct {
 	// URL is the server's root, such as http://127.0.0.1:54321.
-	URL      string
-	DB       *store.DB
-	Clock    *clock.Manual
-	Bus      *events.Bus
-	Auth     *auth.Service
-	Services *services.Set
+	URL     string
+	DB      *store.DB
+	Clock   *clock.Manual
+	Bus     *events.Bus
+	Auth    *auth.Service
+	Modules *modules.Registry
 	// Src is the shared sources; a test may swap one for a fake.
 	Src *home.Sources
 	// Server is the handler's owner, for tests that reach inside.
@@ -73,7 +73,7 @@ func newTestServer(t *testing.T, opts ...func(*auth.Config)) *testServer {
 	log := slog.New(slog.DiscardHandler)
 	bus := events.NewBus(clk, log)
 	src := &home.Sources{}
-	set := services.New(home.Deps{
+	set := modules.New(home.Deps{
 		DB: db, Clock: clk, Bus: bus, Log: log, Src: src, PublicURL: testPublicURL, Version: "test",
 	})
 	cfg := auth.Config{PublicURL: testPublicURL, Params: testParams}
@@ -82,7 +82,7 @@ func newTestServer(t *testing.T, opts ...func(*auth.Config)) *testServer {
 	}
 	authSvc := auth.New(db, clk, log, cfg)
 
-	s := New(Deps{Home: set.Deps(), Services: set, Auth: authSvc})
+	s := New(Deps{Home: set.Deps(), Modules: set, Auth: authSvc})
 	s.ui = fstest.MapFS{
 		"index.html":    {Data: []byte(`<html><script src="/assets/app.js"></script></html>`)},
 		"assets/app.js": {Data: []byte("console.log(1)")},
@@ -91,7 +91,7 @@ func newTestServer(t *testing.T, opts ...func(*auth.Config)) *testServer {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	return &testServer{
-		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Services: set, Src: src, Server: s,
+		URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src, Server: s,
 		Handler: handler,
 	}
 }

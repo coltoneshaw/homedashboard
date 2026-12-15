@@ -6,9 +6,9 @@
 // params, never from the wall clock. Run under CLOCK_FIXED and the result is
 // the same every time.
 //
-// seed.go is the scaffold and Foundation's own rows. Each feature fills its
-// own file (chores.go, goals.go, ...) with store methods only, no SQL; the
-// list of them in Run is fixed.
+// This package is the scaffold and the platform's own rows. A module's rows
+// are written by its own service (a Seed method, store methods only, no
+// SQL), and Run is handed them as steps.
 package seed
 
 import (
@@ -54,7 +54,7 @@ type SamplePIN struct {
 	Name, PIN string
 }
 
-// Env is what every feature's seed function works from.
+// Env is what every module's Seed works from.
 type Env struct {
 	DB    *store.DB
 	Clock clock.Clock
@@ -127,9 +127,20 @@ func Family(ctx context.Context, db *store.DB) ([]store.Person, error) {
 	return people, nil
 }
 
-// Run seeds the database: Foundation's rows, then each feature's in a fixed
-// order. It refuses when there are already people, unless opts.Reset.
-func Run(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, log *slog.Logger, opts Options) (Result, error) {
+// Step is one module service's sample rows. modules.Registry.SeedSteps
+// collects them.
+type Step struct {
+	// Name says whose rows they are, for the error when they fail.
+	Name string
+	Seed func(context.Context, *Env) error
+}
+
+// Run seeds the database: the platform's rows, then each step's in the order
+// given. It refuses when there are already people, unless opts.Reset.
+func Run(
+	ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, log *slog.Logger, opts Options,
+	steps []Step,
+) (Result, error) {
 	if opts.Reset {
 		if err := db.MigrateDownTo(ctx, log, 0); err != nil {
 			return Result{}, fmt.Errorf("seed: reset: %w", err)
@@ -151,26 +162,9 @@ func Run(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Servi
 		return Result{}, err
 	}
 
-	// The fixed list. The order matters where one feature's rows point at
-	// another's, and for the star ledger, which reads oldest first.
-	features := []struct {
-		name string
-		fn   func(context.Context, *Env) error
-	}{
-		{"chores", seedChores},
-		{"tasks", seedTasks},
-		{"rewards", seedRewards},
-		{"themes", seedThemes},
-		{"calendar", seedCalendar},
-		{"weather", seedWeather},
-		{"webhooks", seedWebhooks},
-		{"meals", seedMeals},
-		{"goals", seedGoals},
-		{"year", seedYear},
-	}
-	for _, f := range features {
-		if err := f.fn(ctx, env); err != nil {
-			return Result{}, fmt.Errorf("seed: %s: %w", f.name, err)
+	for _, step := range steps {
+		if err := step.Seed(ctx, env); err != nil {
+			return Result{}, fmt.Errorf("seed: %s: %w", step.Name, err)
 		}
 	}
 	return result, nil

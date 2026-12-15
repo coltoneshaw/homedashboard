@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -17,27 +19,27 @@ import (
 
 // registerPeople wires the household's people, their PINs, and the pillars.
 func (s *Server) registerPeople(api huma.API) {
-	huma.Register(api, op("list-people", http.MethodGet, "/people", "The household, as every screen shows it",
-		"People", auth.CapWall, describe("Active people in sort order, each with how many of today's todos they "+
+	huma.Register(api, kit.Op("list-people", http.MethodGet, "/people", "The household, as every screen shows it",
+		"People", auth.CapWall, kit.Describe("Active people in sort order, each with how many of today's todos they "+
 			"have left.")), s.listPeople)
-	huma.Register(api, op("list-people-details", http.MethodGet, "/people/details", "The household, as Admin shows it",
+	huma.Register(api, kit.Op("list-people-details", http.MethodGet, "/people/details", "The household, as Admin shows it",
 		"People", auth.CapParent), s.listPeopleDetails)
-	huma.Register(api, op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
-		status(http.StatusCreated)), s.createPerson)
-	huma.Register(api, op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
-		describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403).")),
+	huma.Register(api, kit.Op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
+		kit.Status(http.StatusCreated)), s.createPerson)
+	huma.Register(api, kit.Op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
+		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403).")),
 		s.updatePerson)
-	huma.Register(api, op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
-		auth.CapParent, describe("Answers 409 when something still belongs to them; set them inactive instead.")),
+	huma.Register(api, kit.Op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
+		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead.")),
 		s.deletePerson)
-	huma.Register(api, op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
-		auth.CapParent, describe("A parent who already has a PIN is the only one who may change it (403).")),
+	huma.Register(api, kit.Op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
+		auth.CapParent, kit.Describe("A parent who already has a PIN is the only one who may change it (403).")),
 		s.setPersonPin)
-	huma.Register(api, op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
-		auth.CapParent, describe("A parent who has a PIN is the only one who may remove it (403).")),
+	huma.Register(api, kit.Op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
+		auth.CapParent, kit.Describe("A parent who has a PIN is the only one who may remove it (403).")),
 		s.clearPersonPin)
 
-	huma.Register(api, op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
+	huma.Register(api, kit.Op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
 		auth.CapWall), s.listPillars)
 }
 
@@ -63,15 +65,15 @@ type peopleOutput struct {
 func (s *Server) listPeople(ctx context.Context, _ *struct{}) (*peopleOutput, error) {
 	people, err := s.db.PeopleList(ctx, true)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	local, err := home.LocalNow(ctx, s.home)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	left, err := home.LeftCounts(ctx, s.home, local.Today, auth.From(ctx))
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &peopleOutput{Body: wire.PersonList{People: make([]wire.Person, 0, len(people))}}
 	for i := range people {
@@ -87,7 +89,7 @@ type peopleDetailsOutput struct {
 func (s *Server) listPeopleDetails(ctx context.Context, _ *struct{}) (*peopleDetailsOutput, error) {
 	people, err := s.db.PeopleList(ctx, false)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &peopleDetailsOutput{Body: wire.PersonDetailList{People: make([]wire.PersonDetail, 0, len(people))}}
 	for i := range people {
@@ -159,7 +161,7 @@ func (s *Server) createPerson(ctx context.Context, in *createPersonInput) (*pers
 	}
 	person, err := s.db.PersonCreate(ctx, params)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, personEvent("person.created", person))
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
@@ -189,7 +191,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	}
 	current, err := s.db.PersonGet(ctx, in.ID)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// A role or a sign-in name is a way to become someone, like a PIN.
 	changesIdentity := params.Role != current.Role || !sameSubject(params.SSOSubject, current.SSOSubject)
@@ -198,7 +200,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	}
 	person, err := s.db.PersonUpdate(ctx, in.ID, params)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, personEvent("person.updated", person))
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
@@ -210,7 +212,7 @@ func (s *Server) deletePerson(ctx context.Context, in *idPath) (*struct{}, error
 		return nil, huma.Error409Conflict("Something still belongs to them. Set them inactive instead.")
 	}
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "person.deleted", Topics: []string{"people"}})
 	return nil, nil
@@ -226,7 +228,7 @@ type setPersonPinInput struct {
 func (s *Server) pinTarget(ctx context.Context, id int64) (store.Person, error) {
 	target, err := s.db.PersonGet(ctx, id)
 	if err != nil {
-		return store.Person{}, s.fail(ctx, err)
+		return store.Person{}, kit.Fail(ctx, s.log, err)
 	}
 	if !auth.MayChangeCredentials(auth.From(ctx), target) {
 		return store.Person{}, onlyThem(target)
@@ -243,7 +245,7 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 		if errors.Is(err, auth.ErrInvalidPIN) {
 			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
 		}
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
 }
@@ -254,7 +256,7 @@ func (s *Server) clearPersonPin(ctx context.Context, in *idPath) (*struct{}, err
 		return nil, err
 	}
 	if err := s.auth.ClearPIN(ctx, target.ID); err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
 }
@@ -266,7 +268,7 @@ type pillarsOutput struct {
 func (s *Server) listPillars(ctx context.Context, _ *struct{}) (*pillarsOutput, error) {
 	pillars, err := s.db.PillarList(ctx)
 	if err != nil {
-		return nil, s.fail(ctx, err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := &pillarsOutput{Body: wire.PillarList{Pillars: make([]wire.Pillar, 0, len(pillars))}}
 	for _, p := range pillars {

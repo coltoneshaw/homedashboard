@@ -19,9 +19,11 @@ var screenshotNow = time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC)
 var tiny = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 16, SaltLen: 8}
 
 type fixture struct {
-	db   *store.DB
-	clk  *clock.Manual
-	auth *auth.Service
+	// steps are what the modules would add; a test sets them.
+	steps []seed.Step
+	db    *store.DB
+	clk   *clock.Manual
+	auth  *auth.Service
 }
 
 func newFixture(t *testing.T, at time.Time) *fixture {
@@ -33,7 +35,7 @@ func newFixture(t *testing.T, at time.Time) *fixture {
 
 func (f *fixture) run(t *testing.T, opts seed.Options) (seed.Result, error) {
 	t.Helper()
-	return seed.Run(t.Context(), f.db, f.clk, f.auth, nil, opts)
+	return seed.Run(t.Context(), f.db, f.clk, f.auth, nil, opts, f.steps)
 }
 
 // check asserts the database holds exactly one copy of Foundation's seed.
