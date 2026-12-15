@@ -37,7 +37,7 @@ func (s *Server) registerIntegrations(api huma.API) {
 	huma.Register(api, kit.Op("sync-integration", http.MethodPost, "/integrations/{key}/sync",
 		"Read from an outside system now", "Integrations", auth.CapParent,
 		kit.Describe("Runs its sync without waiting for the timer and answers with the integration as it is "+
-			"afterwards. 409 when it is not set up or is not read on a timer."),
+			"afterwards. 409 when it is not set up or is not read on a timer, 502 when the system did not answer."),
 		kit.Touches("integrations")), s.syncIntegration)
 	huma.Register(api, kit.Op("list-integration-choices", http.MethodGet, "/integrations/{key}/fields/{field}/choices",
 		"What a choice field can be set to", "Integrations", auth.CapParent,
@@ -339,14 +339,14 @@ func (s *Server) syncIntegration(ctx context.Context, in *integrationKey) (*inte
 }
 
 // tried answers a check or a sync a parent asked for. Not being set up is a
-// refusal. A failure to reach the system is the answer, not an error: it
-// has been recorded, and the integration comes back saying why.
+// refusal, and a system that did not answer is a 502: it has been recorded
+// either way, and the list says why when it is read again.
 func (s *Server) tried(ctx context.Context, declared *home.Integration, err error) (*integrationOutput, error) {
 	if errors.Is(err, outside.ErrNotConfigured) {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" is not set up yet."))
 	}
 	if err != nil {
-		kit.Log(ctx, s.log).Warn("integration did not answer", "integration", declared.Key, "error", err)
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return s.integration(ctx, declared.Key)
 }

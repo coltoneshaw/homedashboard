@@ -122,6 +122,9 @@ type Change struct {
 	// Name is which one; In is what it belongs to, when that helps: the
 	// calendar an event is on.
 	Name, In string
+	// How says what about it changed, in a word or two, when a module can
+	// tell: "renamed", "spent". Never the values themselves.
+	How string
 }
 
 // Added is a Change for something new.

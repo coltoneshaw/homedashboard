@@ -135,7 +135,10 @@ function Record({
             isPlain
             isDense
             columns={[
-              { header: 'Did', cell: (change) => change.did },
+              {
+                header: 'Did',
+                cell: (change) => (change.how === '' ? change.did : `${change.did}: ${change.how}`),
+              },
               { header: 'What', cell: (change) => change.what },
               { header: 'Name', cell: (change) => change.name, isRowHeader: true },
               { header: 'In', cell: (change) => change.in },

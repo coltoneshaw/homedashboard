@@ -69,6 +69,9 @@ type LogChange struct {
 	// Name is which one, and In what it belongs to: the calendar.
 	Name string `json:"name"`
 	In   string `json:"in"`
+	// How says what about it changed, in a word or two: "renamed". ""
+	// when that is not known.
+	How string `json:"how"`
 }
 
 // LogActor is who did something in the log.

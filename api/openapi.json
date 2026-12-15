@@ -1194,6 +1194,9 @@
             ],
             "type": "string"
           },
+          "how": {
+            "type": "string"
+          },
           "in": {
             "type": "string"
           },
@@ -1208,7 +1211,8 @@
           "did",
           "what",
           "name",
-          "in"
+          "in",
+          "how"
         ],
         "type": "object"
       },
@@ -4008,7 +4012,7 @@
     },
     "/integrations/{key}/sync": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its sync without waiting for the timer and answers with the integration as it is afterwards. 409 when it is not set up or is not read on a timer.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its sync without waiting for the timer and answers with the integration as it is afterwards. 409 when it is not set up or is not read on a timer, 502 when the system did not answer.",
         "operationId": "sync-integration",
         "parameters": [
           {

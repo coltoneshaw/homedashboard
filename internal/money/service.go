@@ -199,7 +199,9 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			report.Changed++
 			// Which category, never how much.
 			if had {
-				report.Changes = append(report.Changes, home.Altered("category", next.Name, next.Group))
+				change := home.Altered("category", next.Name, next.Group)
+				change.How = was.differs(&next)
+				report.Changes = append(report.Changes, change)
 			} else {
 				report.Changes = append(report.Changes, home.Added("category", next.Name, next.Group))
 			}

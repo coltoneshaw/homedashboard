@@ -184,6 +184,7 @@ func Record(ctx context.Context, d home.Deps, e Entry) error {
 		}
 		row.Changes = append(row.Changes, store.LogChange{
 			Did: change.Did, What: outside.Clip(change.What, 40), Name: outside.Clip(change.Name, 120), In: outside.Clip(change.In, 80),
+			How: outside.Clip(change.How, 80),
 		})
 	}
 	if err := d.DB.LogAdd(ctx, &row); err != nil {

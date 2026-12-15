@@ -171,7 +171,14 @@ export function logCall(overrides: Partial<LogCall> = {}): LogCall {
 }
 
 export function logChange(overrides: Partial<LogChange> = {}): LogChange {
-  return { did: 'added', what: 'event', name: 'Soccer practice', in: 'Family', ...overrides };
+  return {
+    did: 'added',
+    what: 'event',
+    name: 'Soccer practice',
+    in: 'Family',
+    how: '',
+    ...overrides,
+  };
 }
 
 export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {

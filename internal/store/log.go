@@ -47,6 +47,8 @@ type LogChange struct {
 	// Name is which one; In is what it belongs to, when that helps.
 	Name string `json:"name"`
 	In   string `json:"in,omitempty"`
+	// How says what about it changed, when that was known.
+	How string `json:"how,omitempty"`
 }
 
 // LogEntry is one thing the dashboard did: a change made through the API, a

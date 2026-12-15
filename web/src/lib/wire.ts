@@ -383,6 +383,11 @@ export interface LogChange {
    */
   name: string;
   in: string;
+  /**
+   * How says what about it changed, in a word or two: "renamed". ""
+   * when that is not known.
+   */
+  how: string;
 }
 /**
  * LogActor is who did something in the log.

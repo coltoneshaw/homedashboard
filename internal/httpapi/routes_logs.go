@@ -149,7 +149,7 @@ func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wi
 			})
 		}
 		for _, c := range e.Changes {
-			entry.Changes = append(entry.Changes, wire.LogChange{Did: c.Did, What: c.What, Name: c.Name, In: c.In})
+			entry.Changes = append(entry.Changes, wire.LogChange{Did: c.Did, What: c.What, Name: c.Name, In: c.In, How: c.How})
 		}
 		out = append(out, entry)
 	}

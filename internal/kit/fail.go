@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -41,8 +42,9 @@ func When(err, target error, sentence string) error {
 //
 //	return nil, kit.Fail(ctx, s.deps.Log, err)
 //
-// A module returns its own errors (Refuse, Invalid, When, home.ErrForbidden)
-// or the store's, and never writes a status code. Anything Fail does not
+// A module returns its own errors (Refuse, Invalid, When, home.ErrForbidden),
+// the store's, or what a call to an outside system failed with (502), and
+// never writes a status code. Anything Fail does not
 // know is a 500 that says "internal error" and nothing else: the cause goes
 // to the log with the request's id, and never to the client.
 func Fail(ctx context.Context, log *slog.Logger, err error) error {
@@ -68,6 +70,16 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 		return huma.Error409Conflict("Still in use")
 	case errors.Is(err, store.ErrInsufficientStars):
 		return huma.Error409Conflict("Not enough stars yet")
+	case errors.Is(err, outside.ErrNotConfigured):
+		return huma.Error409Conflict("It is not set up yet. Set it up under Admin, Integrations.")
+	case errors.Is(err, outside.ErrRevoked):
+		// An outside system said no or said nothing: 502, in a sentence
+		// that names no host and carries nothing it sent.
+		return huma.Error502BadGateway("It needs connecting again, under Admin, Integrations.")
+	case errors.Is(err, outside.ErrRefused):
+		return huma.Error502BadGateway("The outside service refused. Check its connection under Admin, Integrations.")
+	case errors.Is(err, outside.ErrUnreachable):
+		return huma.Error502BadGateway("The outside service did not answer. Try again in a moment.")
 	}
 	Log(ctx, log).Error("request failed", "error", err)
 	return huma.Error500InternalServerError("internal error")

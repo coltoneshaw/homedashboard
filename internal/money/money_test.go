@@ -268,7 +268,10 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// no new one can be bought, and Admin says what to do about it.
 	fake.set(func(f *fakeYNAB) { f.status, f.revoked = http.StatusOK, true })
 	env.Clock.Advance(3 * time.Hour)
-	revoked := apitest.Decode[wire.Integration](t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/check", nil))
+	// Asking says so at once, as a 502, and the list says the same after.
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/check", nil),
+		http.StatusBadGateway)
+	revoked := find(t, env)
 	if revoked.State != "failing" || revoked.Failure != "It needs connecting again." {
 		t.Fatalf("after the permission was taken back: %+v", revoked)
 	}

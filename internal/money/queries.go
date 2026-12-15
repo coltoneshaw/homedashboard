@@ -3,6 +3,7 @@ package money
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -30,6 +31,28 @@ type category struct {
 func (c *category) same(o *category) bool {
 	return c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
 		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder
+}
+
+// differs says what about the budget app's side of two rows is not the
+// same, in words and never in numbers.
+func (c *category) differs(o *category) string {
+	var how []string
+	for _, each := range []struct {
+		is   bool
+		what string
+	}{
+		{c.Name != o.Name, "renamed"},
+		{c.Group != o.Group, "moved group"},
+		{c.Hidden != o.Hidden, "hidden or shown"},
+		{c.BudgetedMilli != o.BudgetedMilli, "set aside"},
+		{c.SpentMilli != o.SpentMilli, "spent"},
+		{c.SortOrder != o.SortOrder, "order"},
+	} {
+		if each.is {
+			how = append(how, each.what)
+		}
+	}
+	return strings.Join(how, ", ")
 }
 
 const categoryColumns = `id, outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order,
