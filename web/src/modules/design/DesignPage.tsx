@@ -9,6 +9,7 @@ import {
   ComingUp,
   Countdown,
   DataTable,
+  Expander,
   Filters,
   SidePanel,
   DaySchedule,
@@ -800,6 +801,15 @@ export function DesignPage() {
                   setNarrowedTo({ ...narrowedTo, [key]: value });
                 }}
               />
+            </Specimen>
+            <Specimen
+              name="Expander"
+              use="A heading that folds away the list under it, with how many there are: worth having to hand, not worth the room until someone wants it."
+            >
+              <Expander label="Calendars" count={2}>
+                <Text>Family</Text>
+                <Text>Work</Text>
+              </Expander>
             </Specimen>
             <Specimen
               name="SidePanel"

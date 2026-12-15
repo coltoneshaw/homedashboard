@@ -40,23 +40,35 @@ type Integration struct {
 	// "Sync now" button, the log and the notice from it; nil for a
 	// system that is only reached when someone asks.
 	Sync *Sync
-	// Holds says what it has brought in so far, for Admin to show beside
-	// it: each calendar, this month's categories. Read from the module's
-	// own tables, never from the outside system. Nil when there is nothing
-	// to list.
-	Holds func(ctx context.Context) ([]Held, error)
+	// Holds is what it has brought in so far, for Admin to list beside it.
+	// Nil when there is nothing to list.
+	Holds *Holdings
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string
 }
 
-// Held is one thing an integration has brought in: a calendar, a month of
-// categories.
+// Holdings is what an integration has brought in, read from the module's
+// own tables and never from the outside system.
+type Holdings struct {
+	// Label names them: "Calendars".
+	Label string
+	// List returns each of them.
+	List func(ctx context.Context) ([]Held, error)
+	// Open returns what is inside one, by its ID: a calendar's events. Nil
+	// when there is nothing to look into. store.ErrNotFound for an ID it
+	// does not have.
+	Open func(ctx context.Context, id string) ([]Held, error)
+}
+
+// Held is one thing an integration has brought in: a calendar, or an event
+// inside one.
 type Held struct {
+	// ID is what Open is asked for it by.
+	ID string
 	// Name is what it is called: "Family".
 	Name string
-	// Detail says how much of it is kept and what is done with it, in a
-	// few words: "On the wall · 88 events".
+	// Detail is how much of it is kept, or when it is: "88 events".
 	Detail string
 	// SyncedAt is when it was last read; nil when it has not been.
 	SyncedAt *time.Time

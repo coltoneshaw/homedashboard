@@ -279,7 +279,7 @@ describe('IntegrationsAdmin', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Budget was not connected');
   });
 
-  it('lists what an integration has brought in, with how much and when', async () => {
+  it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /people': () => personList(),
@@ -289,19 +289,36 @@ describe('IntegrationsAdmin', () => {
           integration({
             key: 'google_calendar',
             name: 'Google Calendar',
+            holdsLabel: 'Calendars',
+            canOpenHolds: true,
             holds: [
-              integrationHeld({ name: 'Family', detail: 'On the wall · 88 events' }),
-              { name: 'Work', detail: 'Hidden, not read' },
+              integrationHeld({ id: '6', name: 'Family', detail: '88 events' }),
+              { id: '7', name: 'Work', detail: 'Hidden' },
             ],
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/holds/{id}': ({ path }) => ({
+        items: [
+          integrationHeld({
+            id: `in-${path['id'] ?? ''}`,
+            name: 'Soccer practice',
+            detail: 'Tuesday, December 15, 5:00 to 6:00',
           }),
         ],
       }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const heading = await screen.findByRole('button', { name: /Calendars\s*2/ });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(heading);
     const family = await screen.findByRole('row', { name: /Family/ });
-    expect(family).toHaveTextContent('On the wall · 88 events');
-    const work = screen.getByRole('row', { name: /Work/ });
-    expect(work).toHaveTextContent('Hidden, not read');
-    expect(work).toHaveTextContent('Not yet');
+    expect(family).toHaveTextContent('88 events');
+    expect(screen.getByRole('row', { name: /Work/ })).toHaveTextContent('Hidden');
+    await userEvent.click(within(family).getByText('Family'));
+    const panel = within(await screen.findByRole('dialog', { name: 'Family' }));
+    expect(await panel.findByRole('row', { name: /Soccer practice/ })).toHaveTextContent(
+      'Tuesday, December 15, 5:00 to 6:00',
+    );
   });
 });

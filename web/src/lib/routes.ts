@@ -28,6 +28,7 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoiceList,
+  IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
   LogList,
@@ -80,6 +81,7 @@ export interface Routes {
   'GET /integrations/{key}/authorize/callback': { path: { key: string }; query?: { code?: string; error?: string; state?: string }; response: void };
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
+  'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /modules': { response: ModuleList };

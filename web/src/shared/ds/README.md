@@ -55,6 +55,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                          | `Modal`                             |
 | `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                          | `Drawer`                            |
 | `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                           | selects and checkboxes in a row     |
+| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                     | a caret and a collapse by hand      |
 | `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand |
 
 The rule holds inside the design system too: every part outside `base/` and

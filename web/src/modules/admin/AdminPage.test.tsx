@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
-import { stubApi } from '@/test/stubApi';
-import { session } from '@/test/wireFixtures';
+import { refuse, stubApi } from '@/test/stubApi';
+import { personList, session } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -88,5 +88,21 @@ describe('AdminPage', () => {
     }
     expect(await screen.findByRole('heading', { name: 'Admin' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Admin needs a parent' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the PIN again when a parent sign-in has run out under an open page', async () => {
+    let isParent = true;
+    stubApi({
+      'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
+      'GET /people': () => personList(),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => {
+        // The server is the first to know.
+        isParent = false;
+        return refuse(403, 'This needs a parent.');
+      },
+    });
+    renderAdmin('/admin/integrations');
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
   });
 });

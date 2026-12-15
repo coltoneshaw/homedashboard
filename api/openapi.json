@@ -757,6 +757,9 @@
           "canCheck": {
             "type": "boolean"
           },
+          "canOpenHolds": {
+            "type": "boolean"
+          },
           "canSync": {
             "type": "boolean"
           },
@@ -791,6 +794,9 @@
               "array",
               "null"
             ]
+          },
+          "holdsLabel": {
+            "type": "string"
           },
           "isPerPerson": {
             "type": "boolean"
@@ -850,7 +856,9 @@
           "canSync",
           "isPerPerson",
           "isShared",
+          "holdsLabel",
           "holds",
+          "canOpenHolds",
           "accounts"
         ],
         "type": "object"
@@ -997,6 +1005,9 @@
           "detail": {
             "type": "string"
           },
+          "id": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -1006,8 +1017,27 @@
           }
         },
         "required": [
+          "id",
           "name",
           "detail"
+        ],
+        "type": "object"
+      },
+      "IntegrationHeldList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationHeld"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -3807,6 +3837,74 @@
           }
         ],
         "summary": "What a choice field can be set to",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/holds/{id}": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA calendar's events, from what is kept. Nothing is asked of the outside system.",
+        "operationId": "open-integration-held",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The id of what it holds.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of what it holds.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationHeldList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What is inside one thing an integration has brought in",
         "tags": [
           "Integrations"
         ]

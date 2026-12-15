@@ -1,7 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { PinPad, Text, Title } from '@/shared/ds';
-import { useSession, useStartPin } from './useSession';
+import { useSession, useSessionFollowsRefusals, useStartPin } from './useSession';
 
 interface ParentOnlyProperties {
   /**
@@ -13,7 +13,7 @@ interface ParentOnlyProperties {
 
 /**
 A place only a grown-up goes. On an enrolled screen no parent is signed in
-at, or one whose PIN has run out, it asks for a parent's PIN in place of
+at, or one whose PIN has run out (the server's first refusal says so), it asks for a parent's PIN in place of
 what it holds, and shows that once one is accepted. A screen a parent is
 on, one with no server and one that was never enrolled see what it holds:
 the server is what refuses anyone else.
@@ -21,6 +21,7 @@ the server is what refuses anyone else.
 export function ParentOnly({ name, children }: ParentOnlyProperties) {
   const session = useSession();
   const start = useStartPin();
+  useSessionFollowsRefusals();
   if (session.data?.authenticated !== true || session.data.canAdmin) return children;
   return (
     <Stack gap="lg" align="center" py="xl">

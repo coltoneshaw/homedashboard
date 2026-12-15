@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { useEffect } from 'react';
+import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { StartPinSession } from '@/lib/wire';
 
@@ -30,4 +31,32 @@ export function useStartPin() {
       void client.invalidateQueries();
     },
   });
+}
+
+const FORBIDDEN = 403;
+
+/**
+Asks the server who this screen is again whenever it refuses something as
+not a parent's to do: a parent's PIN runs out when nobody touches the
+screen, and the first the app hears of it is that refusal.
+*/
+export function useSessionFollowsRefusals() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const check = (error: unknown) => {
+      if (error instanceof ApiError && error.status === FORBIDDEN) {
+        void client.invalidateQueries({ queryKey: qk.session.all() });
+      }
+    };
+    const stopQueries = client.getQueryCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
+    });
+    const stopChanges = client.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.action.type === 'error') check(event.action.error);
+    });
+    return () => {
+      stopQueries();
+      stopChanges();
+    };
+  }, [client]);
 }

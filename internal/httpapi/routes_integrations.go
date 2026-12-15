@@ -43,6 +43,10 @@ func (s *Server) registerIntegrations(api huma.API) {
 		"What a choice field can be set to", "Integrations", auth.CapParent,
 		kit.Describe("Asks the outside system for the list: which budgets, which calendars. 409 until it is connected.")),
 		s.listIntegrationChoices)
+	huma.Register(api, kit.Op("open-integration-held", http.MethodGet, "/integrations/{key}/holds/{id}",
+		"What is inside one thing an integration has brought in", "Integrations", auth.CapParent,
+		kit.Describe("A calendar's events, from what is kept. Nothing is asked of the outside system.")),
+		s.openIntegrationHeld)
 	huma.Register(api, kit.Op("authorize-integration", http.MethodPost, "/integrations/{key}/authorize",
 		"Begin connecting your own account to an outside system", "Integrations", auth.CapParent,
 		kit.Describe("Answers with the address to send the signed-in parent to. The system sends them back to "+
@@ -89,6 +93,9 @@ func (s *Server) toWireIntegration(
 		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
 		Accounts: []wire.IntegrationAccount{}, Holds: s.holds(ctx, i),
 	}
+	if i.Holds != nil {
+		out.HoldsLabel, out.CanOpenHolds = i.Holds.Label, i.Holds.Open != nil
+	}
 	out.IsShared = i.OAuth != nil && i.OAuth.Shared
 	if out.MissingEnv == nil {
 		out.MissingEnv = []string{}
@@ -119,22 +126,52 @@ func (s *Server) toWireIntegration(
 	return out
 }
 
+func toWireHeld(held []home.Held) []wire.IntegrationHeld {
+	out := make([]wire.IntegrationHeld, 0, len(held))
+	for n := range held {
+		out = append(out, wire.IntegrationHeld{
+			ID: held[n].ID, Name: held[n].Name, Detail: held[n].Detail, SyncedAt: held[n].SyncedAt,
+		})
+	}
+	return out
+}
+
 // holds is what an integration says it has brought in. Admin still opens
 // when that cannot be read: it is logged and left out.
 func (s *Server) holds(ctx context.Context, i *home.Integration) []wire.IntegrationHeld {
-	out := []wire.IntegrationHeld{}
 	if i.Holds == nil {
-		return out
+		return []wire.IntegrationHeld{}
 	}
-	held, err := i.Holds(ctx)
+	held, err := i.Holds.List(ctx)
 	if err != nil {
 		kit.Log(ctx, s.log).Warn("what an integration holds could not be read", "integration", i.Key, "error", err)
-		return out
+		return []wire.IntegrationHeld{}
 	}
-	for n := range held {
-		out = append(out, wire.IntegrationHeld{Name: held[n].Name, Detail: held[n].Detail, SyncedAt: held[n].SyncedAt})
+	return toWireHeld(held)
+}
+
+type heldInput struct {
+	Key string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	ID  string `path:"id" minLength:"1" maxLength:"100" doc:"The id of what it holds."`
+}
+
+type heldOutput struct {
+	Body wire.IntegrationHeldList
+}
+
+func (s *Server) openIntegrationHeld(ctx context.Context, in *heldInput) (*heldOutput, error) {
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return out
+	if declared.Holds == nil || declared.Holds.Open == nil {
+		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	}
+	items, err := declared.Holds.Open(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &heldOutput{Body: wire.IntegrationHeldList{Items: toWireHeld(items)}}, nil
 }
 
 // toWireAccount is one person's connection. One that was granted less than

@@ -220,6 +220,11 @@ const fields: FilterField[] = [
 ];
 <Filters fields={fields} value={narrowedTo} onChange={narrow} onClear={isNarrowed ? clear : undefined} />
 
+### Expander
+<Expander label="Calendars" count={calendars.length}>
+  <DataTable … />
+</Expander>
+
 ### SidePanel
 <DataTable
   name="stock"

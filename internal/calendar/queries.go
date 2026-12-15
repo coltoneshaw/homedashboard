@@ -171,6 +171,16 @@ func countEvents(ctx context.Context, q store.Querier) (map[int64]int, error) {
 	return out, err
 }
 
+// listFeedEvents returns the events of one feed that end after a moment,
+// earliest first, up to limit.
+func listFeedEvents(ctx context.Context, q store.Querier, feedID int64, from time.Time, limit int) ([]event, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list events of calendar feed %d", feedID), scanShownEvent, `
+		SELECT `+shownEventColumns+`
+		FROM calendar_events e JOIN calendar_feeds f ON f.id = e.feed_id
+		WHERE e.feed_id = $1 AND e.ends_at >= $2
+		ORDER BY e.starts_at, e.id LIMIT $3`, feedID, from, limit)
+}
+
 // getFeed returns one feed.
 func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar feed %d", id), scanFeed,

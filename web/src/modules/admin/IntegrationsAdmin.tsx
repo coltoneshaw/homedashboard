@@ -12,8 +12,10 @@ import {
   ConfirmDialog,
   DataTable,
   Dialog,
+  Expander,
   Form,
   Panel,
+  SidePanel,
   Text,
   TextLink,
   Title,
@@ -27,6 +29,7 @@ import {
   useCheckIntegration,
   useDisconnectIntegration,
   useIntegrationChoices,
+  useIntegrationHeld,
   useIntegrations,
   useSetIntegration,
   useSyncIntegration,
@@ -61,32 +64,74 @@ function Health({ integration }: { integration: Integration }) {
 }
 
 /**
-What an integration has brought in so far: each calendar, this month's
-categories, with how much of it is kept and when it was last read.
+What is inside one thing an integration has brought in, beside the page: a
+calendar's events.
+*/
+function Held({
+  integration,
+  held,
+  onClose,
+}: {
+  integration: Integration;
+  held: IntegrationHeld | undefined;
+  onClose: () => void;
+}) {
+  const inside = useIntegrationHeld(integration.key, held?.id);
+  return (
+    <SidePanel opened={held !== undefined} onClose={onClose} title={held?.name ?? ''} name="held">
+      <QueryState query={inside} errorTitle="Could not load it">
+        {(list) => (
+          <DataTable<IntegrationHeld>
+            rows={list.items}
+            rowKey={(item) => item.id}
+            isDense
+            minWidth={320}
+            empty="Nothing from today on."
+            columns={[
+              { header: 'What', cell: (item) => item.name, isRowHeader: true },
+              { header: 'When', cell: (item) => item.detail },
+            ]}
+          />
+        )}
+      </QueryState>
+    </SidePanel>
+  );
+}
+
+/**
+What an integration has brought in, folded away under its name: each
+calendar with how much of it is kept and when it was last read. A row opens
+what is inside it.
 */
 function Holds({ integration }: { integration: Integration }) {
   const { timezone } = useNow();
+  const [opened, setOpened] = useState<IntegrationHeld>();
   if (integration.holds.length === 0) return null;
   return (
-    <Stack gap="xs">
-      <Text kind="label">What it has</Text>
+    <Expander label={integration.holdsLabel} count={integration.holds.length}>
       <DataTable<IntegrationHeld>
         rows={integration.holds}
-        rowKey={(held) => held.name}
+        rowKey={(held) => held.id}
         isDense
-        isPlain
         minWidth={420}
+        {...(integration.canOpenHolds && { onOpen: setOpened, openKey: opened?.id })}
         columns={[
           { header: 'Name', cell: (held) => held.name, isRowHeader: true },
           { header: 'Kept', cell: (held) => held.detail },
           {
             header: 'Last read',
-            cell: (held) =>
-              held.syncedAt === undefined ? 'Not yet' : whenWords(held.syncedAt, timezone),
+            cell: (held) => (held.syncedAt === undefined ? '' : whenWords(held.syncedAt, timezone)),
           },
         ]}
       />
-    </Stack>
+      <Held
+        integration={integration}
+        held={opened}
+        onClose={() => {
+          setOpened(undefined);
+        }}
+      />
+    </Expander>
   );
 }
 
@@ -448,15 +493,10 @@ export function IntegrationsAdmin() {
   const integrations = useIntegrations();
   return (
     <Stack gap="md">
-      <Group justify="space-between" align="flex-end">
-        <Stack gap={0}>
-          <Title order={2}>Integrations</Title>
-          <Text tone="quiet">Outside services the dashboard reads from.</Text>
-        </Stack>
-        <TextLink component={Link} to="/admin/logs">
-          See everything that was fetched
-        </TextLink>
-      </Group>
+      <Stack gap={0}>
+        <Title order={2}>Integrations</Title>
+        <Text tone="quiet">Outside services the dashboard reads from.</Text>
+      </Stack>
       <QueryState query={integrations} errorTitle="Could not load the integrations">
         {(list) => {
           const built = list.integrations.filter((each) => each.state !== 'planned');

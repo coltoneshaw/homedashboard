@@ -1016,10 +1016,16 @@ export interface Integration {
    */
   isShared: boolean;
   /**
-   * Holds is what it has brought in so far: each calendar, this month's
-   * categories. Empty when it has nothing to list.
+   * HoldsLabel names what it has brought in: "Calendars". "" when it
+   * lists nothing.
+   */
+  holdsLabel: string;
+  /**
+   * Holds is each of them. CanOpenHolds is true when one can be looked
+   * into, with GET /integrations/{key}/holds/{id}.
    */
   holds: IntegrationHeld[];
+  canOpenHolds: boolean;
   /**
    * Accounts are the people who have connected it, when it is per person.
    */
@@ -1053,18 +1059,26 @@ export interface IntegrationAccount {
  * IntegrationHeld is one thing an integration has brought in.
  */
 export interface IntegrationHeld {
+  id: string;
   /**
    * Name is what it is called: "Family".
    */
   name: string;
   /**
-   * Detail says how much of it is kept, in a few words.
+   * Detail is how much of it is kept, or when it is.
    */
   detail: string;
   /**
    * SyncedAt is when it was last read. Left out when it has not been.
    */
   syncedAt?: string /* RFC3339 */;
+}
+/**
+ * IntegrationHeldList is what is inside one thing an integration has
+ * brought in: the answer from GET /api/v1/integrations/{key}/holds/{id}.
+ */
+export interface IntegrationHeldList {
+  items: IntegrationHeld[];
 }
 /**
  * IntegrationAuthorizeInput says whose account is being connected.

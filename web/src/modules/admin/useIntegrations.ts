@@ -32,6 +32,19 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
 }
 
 /**
+What is inside one thing a system has brought in: a calendar's events.
+Asked for while it is open.
+*/
+export function useIntegrationHeld(key: string, id: string | undefined) {
+  return useQuery({
+    queryKey: qk.integrations.sub('held', { key, id: id ?? '' }),
+    queryFn: () => api('GET /integrations/{key}/holds/{id}', { path: { key, id: id ?? '' } }),
+    enabled: id !== undefined,
+    retry: false,
+  });
+}
+
+/**
 Sets one up: a value for each of its fields. Its secrets are not set here;
 the server is started with them.
 */

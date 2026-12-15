@@ -64,7 +64,7 @@ func (s *Service) Integrations() []home.Integration {
 			Choices: s.budgets,
 		}},
 		Check: s.check,
-		Holds: s.holds,
+		Holds: &home.Holdings{Label: "Budget", List: s.holds},
 		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
 	}}
 }
@@ -138,7 +138,7 @@ func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
 	if len(kept) == 1 {
 		detail = "1 category"
 	}
-	return []home.Held{{Name: "This month's budget", Detail: detail}}, nil
+	return []home.Held{{ID: "month", Name: "This month", Detail: detail}}, nil
 }
 
 // pull reads this month's categories and makes the table match: the month

@@ -72,9 +72,13 @@ type Integration struct {
 	// IsShared means one connection serves the household: connecting
 	// another replaces it.
 	IsShared bool `json:"isShared"`
-	// Holds is what it has brought in so far: each calendar, this month's
-	// categories. Empty when it has nothing to list.
-	Holds []IntegrationHeld `json:"holds"`
+	// HoldsLabel names what it has brought in: "Calendars". "" when it
+	// lists nothing.
+	HoldsLabel string `json:"holdsLabel"`
+	// Holds is each of them. CanOpenHolds is true when one can be looked
+	// into, with GET /integrations/{key}/holds/{id}.
+	Holds        []IntegrationHeld `json:"holds"`
+	CanOpenHolds bool              `json:"canOpenHolds"`
 	// Accounts are the people who have connected it, when it is per person.
 	Accounts []IntegrationAccount `json:"accounts"`
 }
@@ -98,12 +102,19 @@ type IntegrationAccount struct {
 
 // IntegrationHeld is one thing an integration has brought in.
 type IntegrationHeld struct {
+	ID string `json:"id"`
 	// Name is what it is called: "Family".
 	Name string `json:"name"`
-	// Detail says how much of it is kept, in a few words.
+	// Detail is how much of it is kept, or when it is.
 	Detail string `json:"detail"`
 	// SyncedAt is when it was last read. Left out when it has not been.
 	SyncedAt *time.Time `json:"syncedAt,omitempty"`
+}
+
+// IntegrationHeldList is what is inside one thing an integration has
+// brought in: the answer from GET /api/v1/integrations/{key}/holds/{id}.
+type IntegrationHeldList struct {
+	Items []IntegrationHeld `json:"items"`
 }
 
 // IntegrationAuthorizeInput says whose account is being connected.

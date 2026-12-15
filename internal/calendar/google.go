@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -61,7 +62,7 @@ func (s *Service) Integrations() []home.Integration {
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
 		},
 		Check: s.check,
-		Holds: s.holds,
+		Holds: &home.Holdings{Label: "Calendars", List: s.holds, Open: s.heldEvents},
 		Sync:  &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
 	}}
 }
@@ -84,19 +85,42 @@ func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
 			if (f.Shows != showsHidden) != wanted {
 				continue
 			}
-			held := home.Held{Name: f.Name, Detail: "Hidden, not read", SyncedAt: f.PulledAt}
+			held := home.Held{ID: strconv.FormatInt(f.ID, 10), Name: f.Name, Detail: "Hidden", SyncedAt: f.PulledAt}
 			if wanted {
-				held.Detail = "On the wall"
-				if f.Shows == showsBusy {
-					held.Detail = "On the wall as busy"
-				}
-				held.Detail += " · " + plural(counts[f.ID], "event")
-				if !f.CanWrite {
-					held.Detail += " · read only"
-				}
+				held.Detail = plural(counts[f.ID], "event")
 			}
 			out = append(out, held)
 		}
+	}
+	return out, nil
+}
+
+// heldEventsMost is the most events of one calendar Admin is shown.
+const heldEventsMost = 200
+
+// heldEvents lists what is kept of one calendar from today on, as the
+// wall would show it: a calendar that shows only its times keeps its words
+// here too.
+func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error) {
+	feedID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return nil, store.ErrNotFound
+	}
+	if _, err := getFeed(ctx, s.deps.DB, feedID); err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
+	kept, err := listFeedEvents(ctx, s.deps.DB, feedID, local.Today.Start(local.Loc), heldEventsMost)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: held events: %w", err)
+	}
+	out := make([]home.Held, 0, len(kept))
+	for i := range kept {
+		e := shown(&kept[i], local)
+		out = append(out, home.Held{ID: e.ID, Name: e.Title, Detail: e.DayLabel + ", " + e.TimeLabel})
 	}
 	return out, nil
 }
@@ -136,6 +160,22 @@ type googleCalendars struct {
 type googleWhen struct {
 	Date     string `json:"date,omitempty"`
 	DateTime string `json:"dateTime,omitempty"`
+}
+
+// googleWrite is an event as Google is given it. A change is merged into
+// what Google has, so the half of each end that is not meant is sent as
+// null: an event with times that becomes all-day must lose its times.
+type googleWrite struct {
+	Summary string        `json:"summary"`
+	Start   googleWhenOut `json:"start"`
+	End     googleWhenOut `json:"end"`
+}
+
+// googleWhenOut is a start or an end as it is written: a day or an instant,
+// and null for the other.
+type googleWhenOut struct {
+	Date     *string `json:"date"`
+	DateTime *string `json:"dateTime"`
 }
 
 // googleEvents is one page of a calendar's events.

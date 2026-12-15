@@ -29,6 +29,7 @@ import type {
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
+  IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
   LogEntry,
@@ -102,14 +103,22 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    holdsLabel: '',
     holds: [],
+    canOpenHolds: false,
     accounts: [],
     ...overrides,
   };
 }
 
 export function integrationHeld(overrides: Partial<IntegrationHeld> = {}): IntegrationHeld {
-  return { name: 'Family', detail: 'On the wall · 88 events', syncedAt: NOW, ...overrides };
+  return { id: '1', name: 'Family', detail: '88 events', syncedAt: NOW, ...overrides };
+}
+
+export function integrationHeldList(
+  overrides: Partial<IntegrationHeldList> = {},
+): IntegrationHeldList {
+  return { items: [integrationHeld()], ...overrides };
 }
 
 export function integrationAccount(
@@ -269,7 +278,9 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     canSync: false,
     isPerPerson: false,
     isShared: false,
+    holdsLabel: '',
     holds: [],
+    canOpenHolds: false,
     accounts: [],
     ...overrides,
   };

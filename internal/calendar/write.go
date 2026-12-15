@@ -60,19 +60,19 @@ func refusedWords(err error) error {
 
 // asGoogle is an event as Google is given it. An all-day event is days,
 // the last one not included.
-func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleEvent, error) {
-	out := googleEvent{Summary: in.Title}
+func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, error) {
+	out := googleWrite{Summary: in.Title}
 	if in.End.Before(in.Start) {
 		return out, kit.Invalid("It cannot end before it starts.")
 	}
 	if in.IsAllDay {
-		first, last := in.Start.In(loc), in.End.In(loc)
-		out.Start.Date = first.Format(time.DateOnly)
-		out.End.Date = last.AddDate(0, 0, 1).Format(time.DateOnly)
+		first := in.Start.In(loc).Format(time.DateOnly)
+		after := in.End.In(loc).AddDate(0, 0, 1).Format(time.DateOnly)
+		out.Start.Date, out.End.Date = &first, &after
 		return out, nil
 	}
-	out.Start.DateTime = in.Start.Format(time.RFC3339)
-	out.End.DateTime = in.End.Format(time.RFC3339)
+	starts, ends := in.Start.Format(time.RFC3339), in.End.Format(time.RFC3339)
+	out.Start.DateTime, out.End.DateTime = &starts, &ends
 	return out, nil
 }
 

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import { Button } from './Button';
 import { Callout } from './Callout';
 import { DataTable } from './DataTable';
 import { ConfirmDialog } from './Dialog';
+import { Expander } from './Expander';
 import { Filters } from './Filters';
 import { Form } from './Form';
 import type { FormField } from './Form';
@@ -276,5 +277,20 @@ describe('the bases', () => {
     await userEvent.click(screen.getByRole('button', { name: /Winston/ }));
     expect(onPick).toHaveBeenCalledWith(4);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('folds a list away under its heading until it is asked for', async () => {
+    renderUi(
+      <Expander label="Calendars" count={2}>
+        <p>Family</p>
+      </Expander>,
+    );
+    const heading = screen.getByRole('button', { name: /Calendars\s*2/ });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(screen.getByText('Family')).toBeVisible();
+    });
   });
 });

@@ -618,7 +618,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		t.Fatalf("the event that was added: %+v", made)
 	}
 	want := `POST /calendar/v3/calendars/family@group.example.test/events ` +
-		`{"summary":"Picnic","start":{"dateTime":"2026-12-19T12:00:00-06:00"},"end":{"dateTime":"2026-12-19T14:00:00-06:00"}}`
+		`{"summary":"Picnic","start":{"date":null,"dateTime":"2026-12-19T12:00:00-06:00"},"end":{"date":null,"dateTime":"2026-12-19T14:00:00-06:00"}}`
 	if len(fake.writes) != 1 || fake.writes[0] != want {
 		t.Fatalf("what Google was given:\n%v\nwant\n%s", fake.writes, want)
 	}
@@ -646,10 +646,19 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		for _, held := range i.Holds {
 			said = append(said, held.Name+": "+held.Detail)
 		}
-		want := []string{"Family: On the wall · 2 events", "Holidays: On the wall · 0 events · read only", "Colton: Hidden, not read"}
-		if !slices.Equal(said, want) || i.Holds[0].SyncedAt == nil {
+		want := []string{"Family: 2 events", "Holidays: 0 events", "Colton: Hidden"}
+		if !slices.Equal(said, want) || i.Holds[0].SyncedAt == nil || i.HoldsLabel != "Calendars" || !i.CanOpenHolds {
 			t.Fatalf("what the integration holds: %v", said)
 		}
+		// A calendar opens onto its events, from today on.
+		inside := apitest.Decode[wire.IntegrationHeldList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+			"/api/v1/integrations/google_calendar/holds/"+i.Holds[0].ID, nil)).Items
+		if len(inside) != 2 || inside[0].Name != "Soccer practice" || inside[1].Name != "Picnic" ||
+			inside[1].Detail != "Saturday, December 19, 12:00 to 2:00" {
+			t.Fatalf("inside the family calendar: %+v", inside)
+		}
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+			"/api/v1/integrations/google_calendar/holds/999", nil), http.StatusNotFound)
 	}
 	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
 		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
@@ -670,7 +679,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		t.Fatalf("the event that was changed: %+v", got)
 	}
 	want = `PATCH /calendar/v3/calendars/family@group.example.test/events/made-1 ` +
-		`{"summary":"Picnic weekend","start":{"date":"2026-12-19"},"end":{"date":"2026-12-21"}}`
+		`{"summary":"Picnic weekend","start":{"date":"2026-12-19","dateTime":null},"end":{"date":"2026-12-21","dateTime":null}}`
 	if fake.writes[len(fake.writes)-1] != want {
 		t.Fatalf("what Google was given:\n%s\nwant\n%s", fake.writes[len(fake.writes)-1], want)
 	}
