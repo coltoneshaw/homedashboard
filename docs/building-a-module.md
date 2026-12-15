@@ -47,7 +47,7 @@ The example holds its plants in memory so that it adds no table. A real module k
 | Step | Rule | Notices did it in |
 |---|---|---|
 | Table | a new numbered migration, constraints for every invariant, a Down that runs with rows present | `internal/store/migrations/00005_notices.sql` |
-| SQL | only in `internal/store`; errors wrap as `store: what failed: %w`; `pgx.ErrNoRows` becomes `store.ErrNotFound` | `internal/store/notices.go` |
+| SQL | only in `internal/store`, through its four query helpers, in the shape `docs/sql.md` lays out; tests refuse a table or a query that departs from it | `internal/store/notices.go` |
 | Bodies | types in `internal/wire` with validation tags; then `make types` | `internal/wire/notices.go` |
 | Handlers | turn store types into wire types; a store type never goes on the wire | `internal/httpapi/routes_notices.go` (a module's are in its own package) |
 | Test | through HTTP: the happy path, who is refused, each bad input, what was published | `internal/httpapi/notices_test.go` |

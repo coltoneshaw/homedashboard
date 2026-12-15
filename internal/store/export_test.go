@@ -15,3 +15,26 @@ func (db *DB) ExecForTest(ctx context.Context, sql string, args ...any) error {
 	}
 	return nil
 }
+
+// RowsForTest runs a query whose columns are all text and returns its rows.
+// It exists for the schema test, which reads Postgres's own catalogue.
+func (db *DB) RowsForTest(ctx context.Context, sql string, args ...any) ([][]string, error) {
+	rows, err := db.pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("store: rows for test: %w", err)
+	}
+	defer rows.Close()
+	var out [][]string
+	for rows.Next() {
+		values, err := rows.Values()
+		if err != nil {
+			return nil, fmt.Errorf("store: rows for test: %w", err)
+		}
+		row := make([]string, len(values))
+		for i, v := range values {
+			row[i], _ = v.(string)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}

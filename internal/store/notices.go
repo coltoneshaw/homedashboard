@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -61,15 +60,23 @@ func (db *DB) NoticeRaise(ctx context.Context, p NoticeParams) (Notice, bool, er
 	var isNew bool
 	now := db.now()
 	err := db.InTx(ctx, func(tx Tx) error {
-		_, err := tx.tx.Exec(ctx, `
+		err := exec(ctx, tx.tx, "retire expired notice", `
 			UPDATE notices SET cleared_at = $4
 			WHERE cleared_at IS NULL AND expires_at <= $4
 			  AND type = $1 AND subject = $2 AND COALESCE(person_id, 0) = COALESCE($3::bigint, 0)`,
 			p.Type, p.Subject, p.PersonID, now)
 		if err != nil {
-			return fmt.Errorf("store: retire expired notice: %w", pgErr(err))
+			return err
 		}
-		row := tx.tx.QueryRow(ctx, `
+		// xmax is zero on a row this statement inserted and not on one it
+		// changed, which is how one statement says which it did.
+		scan := func(row pgx.Row) (Notice, error) {
+			var n Notice
+			err := row.Scan(&n.ID, &n.Type, &n.Subject, &n.Kind, &n.Level, &n.PersonID, &n.Title, &n.Detail,
+				&n.Count, &n.CreatedAt, &n.UpdatedAt, &n.ExpiresAt, &isNew)
+			return n, err
+		}
+		n, err = queryOne(ctx, tx.tx, "raise notice", scan, `
 			INSERT INTO notices (type, subject, kind, level, person_id, title, detail, count,
 				created_at, updated_at, expires_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10)
@@ -79,12 +86,7 @@ func (db *DB) NoticeRaise(ctx context.Context, p NoticeParams) (Notice, bool, er
 				expires_at = EXCLUDED.expires_at
 			RETURNING `+noticeColumns+`, (xmax = 0)`,
 			p.Type, p.Subject, p.Kind, p.Level, p.PersonID, p.Title, p.Detail, p.Count, now, p.ExpiresAt)
-		err = row.Scan(&n.ID, &n.Type, &n.Subject, &n.Kind, &n.Level, &n.PersonID, &n.Title, &n.Detail,
-			&n.Count, &n.CreatedAt, &n.UpdatedAt, &n.ExpiresAt, &isNew)
-		if err != nil {
-			return fmt.Errorf("store: raise notice: %w", pgErr(err))
-		}
-		return nil
+		return err
 	})
 	if err != nil {
 		return Notice{}, false, err
@@ -95,50 +97,23 @@ func (db *DB) NoticeRaise(ctx context.Context, p NoticeParams) (Notice, bool, er
 // NoticeList returns every notice that is up: not cleared and not expired.
 // Urgent ones first, then the newest.
 func (db *DB) NoticeList(ctx context.Context) ([]Notice, error) {
-	rows, err := db.pool.Query(ctx, `
+	return queryAll(ctx, db.pool, "list notices", scanNotice, `
 		SELECT `+noticeColumns+` FROM notices
 		WHERE cleared_at IS NULL AND (expires_at IS NULL OR expires_at > $1)
 		ORDER BY (level = 'urgent') DESC, created_at DESC, id DESC`, db.now())
-	if err != nil {
-		return nil, fmt.Errorf("store: list notices: %w", pgErr(err))
-	}
-	defer rows.Close()
-	out := []Notice{}
-	for rows.Next() {
-		n, err := scanNotice(rows)
-		if err != nil {
-			return nil, fmt.Errorf("store: scan notice: %w", pgErr(err))
-		}
-		out = append(out, n)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("store: list notices: %w", pgErr(err))
-	}
-	return out, nil
 }
 
 // NoticeClear takes one notice down. ErrNotFound when it is not up.
 func (db *DB) NoticeClear(ctx context.Context, id int64) error {
-	tag, err := db.pool.Exec(ctx,
+	return execOne(ctx, db.pool, "clear notice",
 		`UPDATE notices SET cleared_at = $2 WHERE id = $1 AND cleared_at IS NULL`, id, db.now())
-	if err != nil {
-		return fmt.Errorf("store: clear notice: %w", pgErr(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("store: clear notice: %w", ErrNotFound)
-	}
-	return nil
 }
 
 // NoticeClearSubject takes down whatever is up for a type and subject, for
 // every person, and says how many that was. A source that raised "the garage
 // is open" clears it the same way, without having kept an id.
 func (db *DB) NoticeClearSubject(ctx context.Context, noticeType, subject string) (int, error) {
-	tag, err := db.pool.Exec(ctx, `
+	return execCount(ctx, db.pool, "clear notices", `
 		UPDATE notices SET cleared_at = $3
 		WHERE type = $1 AND subject = $2 AND cleared_at IS NULL`, noticeType, subject, db.now())
-	if err != nil {
-		return 0, fmt.Errorf("store: clear notices: %w", pgErr(err))
-	}
-	return int(tag.RowsAffected()), nil
 }

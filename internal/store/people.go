@@ -63,108 +63,65 @@ func scanPerson(row pgx.Row) (Person, error) {
 // PeopleList returns the household in sort order. With activeOnly, people who
 // have been set inactive are left out.
 func (db *DB) PeopleList(ctx context.Context, activeOnly bool) ([]Person, error) {
-	rows, err := db.pool.Query(ctx, `
+	return queryAll(ctx, db.pool, "list people", scanPerson, `
 		SELECT `+personColumns+` FROM people
 		WHERE active OR NOT $1
 		ORDER BY sort_order, id`, activeOnly)
-	if err != nil {
-		return nil, fmt.Errorf("store: list people: %w", pgErr(err))
-	}
-	people, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Person, error) { return scanPerson(row) })
-	if err != nil {
-		return nil, fmt.Errorf("store: list people: %w", pgErr(err))
-	}
-	return people, nil
 }
 
 // PeopleCount returns how many people there are, active or not.
 func (db *DB) PeopleCount(ctx context.Context) (int, error) {
-	var n int
-	if err := db.pool.QueryRow(ctx, `SELECT count(*) FROM people`).Scan(&n); err != nil {
-		return 0, fmt.Errorf("store: count people: %w", pgErr(err))
-	}
-	return n, nil
+	return queryOne(ctx, db.pool, "count people", scanValue[int], `SELECT count(*) FROM people`)
 }
 
 // PersonGet returns one person, active or not.
 func (db *DB) PersonGet(ctx context.Context, id int64) (Person, error) {
-	p, err := scanPerson(db.pool.QueryRow(ctx, `SELECT `+personColumns+` FROM people WHERE id = $1`, id))
-	if err != nil {
-		return Person{}, fmt.Errorf("store: get person %d: %w", id, pgErr(err))
-	}
-	return p, nil
+	return queryOne(ctx, db.pool, fmt.Sprintf("get person %d", id), scanPerson,
+		`SELECT `+personColumns+` FROM people WHERE id = $1`, id)
 }
 
 // PersonByName returns the person with exactly this name.
 func (db *DB) PersonByName(ctx context.Context, name string) (Person, error) {
-	p, err := scanPerson(db.pool.QueryRow(ctx, `SELECT `+personColumns+` FROM people WHERE name = $1`, name))
-	if err != nil {
-		return Person{}, fmt.Errorf("store: get person by name: %w", pgErr(err))
-	}
-	return p, nil
+	return queryOne(ctx, db.pool, "get person by name", scanPerson,
+		`SELECT `+personColumns+` FROM people WHERE name = $1`, name)
 }
 
 // PersonBySSOSubject returns the active person linked to a sign-in name.
 func (db *DB) PersonBySSOSubject(ctx context.Context, subject string) (Person, error) {
-	p, err := scanPerson(db.pool.QueryRow(ctx,
-		`SELECT `+personColumns+` FROM people WHERE sso_subject = $1 AND active`, subject))
-	if err != nil {
-		return Person{}, fmt.Errorf("store: get person by sso subject: %w", pgErr(err))
-	}
-	return p, nil
+	return queryOne(ctx, db.pool, "get person by sso subject", scanPerson,
+		`SELECT `+personColumns+` FROM people WHERE sso_subject = $1 AND active`, subject)
 }
 
 // PersonCreate adds a person. ErrConflict when the name or the SSO subject is
 // taken.
 func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) {
 	at := db.timeOr(p.CreatedAt)
-	person, err := scanPerson(db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, "create person", scanPerson, `
 		INSERT INTO people (name, initial, color, role, birthday, sso_subject, sort_order, active, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
 		RETURNING `+personColumns,
-		p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, at))
-	if err != nil {
-		return Person{}, fmt.Errorf("store: create person: %w", pgErr(err))
-	}
-	return person, nil
+		p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, at)
 }
 
 // PersonUpdate replaces a person's details, leaving the PIN alone.
 func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Person, error) {
-	person, err := scanPerson(db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, fmt.Sprintf("update person %d", id), scanPerson, `
 		UPDATE people
 		SET name = $2, initial = $3, color = $4, role = $5, birthday = $6, sso_subject = $7,
 		    sort_order = $8, active = $9, updated_at = $10
 		WHERE id = $1
 		RETURNING `+personColumns,
-		id, p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, db.now()))
-	if err != nil {
-		return Person{}, fmt.Errorf("store: update person %d: %w", id, pgErr(err))
-	}
-	return person, nil
+		id, p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, db.now())
 }
 
 // PersonSetPinHash stores a new PIN hash, or clears the PIN when hash is nil.
 func (db *DB) PersonSetPinHash(ctx context.Context, id int64, hash *string) error {
-	tag, err := db.pool.Exec(ctx, `UPDATE people SET pin_hash = $2, updated_at = $3 WHERE id = $1`, id, hash, db.now())
-	if err != nil {
-		return fmt.Errorf("store: set pin for person %d: %w", id, pgErr(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("store: set pin for person %d: %w", id, ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, db.pool, fmt.Sprintf("set pin for person %d", id),
+		`UPDATE people SET pin_hash = $2, updated_at = $3 WHERE id = $1`, id, hash, db.now())
 }
 
 // PersonDelete removes a person. ErrReferenced when something that must keep
 // its owner (a chore, a task, a goal) still points at them.
 func (db *DB) PersonDelete(ctx context.Context, id int64) error {
-	tag, err := db.pool.Exec(ctx, `DELETE FROM people WHERE id = $1`, id)
-	if err != nil {
-		return fmt.Errorf("store: delete person %d: %w", id, pgErr(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("store: delete person %d: %w", id, ErrNotFound)
-	}
-	return nil
+	return execOne(ctx, db.pool, fmt.Sprintf("delete person %d", id), `DELETE FROM people WHERE id = $1`, id)
 }

@@ -33,6 +33,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - Migrations are `internal/store/migrations/0000N_name.sql` with both `-- +goose Up` and a `-- +goose Down` that actually runs. `TestMigrationsRollAllTheWayDown` checks it with rows present.
 - Never edit a migration that has shipped; add a new one.
 - Put invariants in the schema (`NOT NULL`, `CHECK`, foreign keys) as well as in huma validation.
+- `docs/sql.md` is the scheme for tables and queries. Every query is `queryOne`, `queryAll`, `execOne` or `exec` (`internal/store/query.go`) with named columns; two tests in `internal/store/scheme_test.go` read the schema and the source and refuse anything else.
 - The dev server never migrates on start. Apply with `make migrate`.
 
 ## Frontend

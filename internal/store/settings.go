@@ -2,8 +2,9 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 )
@@ -43,30 +44,25 @@ type SettingsParams struct {
 
 const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, updated_at`
 
+func scanSettings(row pgx.Row) (Settings, error) {
+	var s Settings
+	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &s.UpdatedAt)
+	return s, err
+}
+
 // SettingsGet returns the household settings. The row always exists: the
 // migration inserts it.
 func (db *DB) SettingsGet(ctx context.Context) (Settings, error) {
-	var s Settings
-	err := db.pool.QueryRow(ctx, `SELECT `+settingsColumns+` FROM household_settings WHERE id = 1`).
-		Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &s.UpdatedAt)
-	if err != nil {
-		return Settings{}, fmt.Errorf("store: get settings: %w", pgErr(err))
-	}
-	return s, nil
+	return queryOne(ctx, db.pool, "get settings", scanSettings,
+		`SELECT `+settingsColumns+` FROM household_settings WHERE id = 1`)
 }
 
 // SettingsUpdate replaces the household settings.
 func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, error) {
-	var s Settings
-	err := db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, "update settings", scanSettings, `
 		UPDATE household_settings
 		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, updated_at = $5
 		WHERE id = 1
 		RETURNING `+settingsColumns,
-		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, db.now()).
-		Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &s.UpdatedAt)
-	if err != nil {
-		return Settings{}, fmt.Errorf("store: update settings: %w", pgErr(err))
-	}
-	return s, nil
+		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, db.now())
 }

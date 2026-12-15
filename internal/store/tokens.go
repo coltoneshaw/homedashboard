@@ -39,58 +39,33 @@ func scanAPIToken(row pgx.Row) (APIToken, error) {
 
 // APITokenList returns the live service tokens by name.
 func (db *DB) APITokenList(ctx context.Context) ([]APIToken, error) {
-	rows, err := db.pool.Query(ctx, `
+	return queryAll(ctx, db.pool, "list api tokens", scanAPIToken, `
 		SELECT `+apiTokenColumns+` FROM api_tokens WHERE revoked_at IS NULL ORDER BY name, id`)
-	if err != nil {
-		return nil, fmt.Errorf("store: list api tokens: %w", pgErr(err))
-	}
-	tokens, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (APIToken, error) { return scanAPIToken(row) })
-	if err != nil {
-		return nil, fmt.Errorf("store: list api tokens: %w", pgErr(err))
-	}
-	return tokens, nil
 }
 
 // APITokenByHash returns the live service token with this hash.
 func (db *DB) APITokenByHash(ctx context.Context, tokenHash string) (APIToken, error) {
-	t, err := scanAPIToken(db.pool.QueryRow(ctx, `
-		SELECT `+apiTokenColumns+` FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash))
-	if err != nil {
-		return APIToken{}, fmt.Errorf("store: get api token: %w", pgErr(err))
-	}
-	return t, nil
+	return queryOne(ctx, db.pool, "get api token", scanAPIToken, `
+		SELECT `+apiTokenColumns+` FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
 }
 
 // APITokenCreate adds a service token. ErrConflict when a live token has the
 // name.
 func (db *DB) APITokenCreate(ctx context.Context, p APITokenParams) (APIToken, error) {
-	t, err := scanAPIToken(db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, "create api token", scanAPIToken, `
 		INSERT INTO api_tokens (name, token_hash, scope, created_at)
 		VALUES ($1, $2, $3, $4)
-		RETURNING `+apiTokenColumns, p.Name, p.TokenHash, p.Scope, db.timeOr(p.CreatedAt)))
-	if err != nil {
-		return APIToken{}, fmt.Errorf("store: create api token: %w", pgErr(err))
-	}
-	return t, nil
+		RETURNING `+apiTokenColumns, p.Name, p.TokenHash, p.Scope, db.timeOr(p.CreatedAt))
 }
 
 // APITokenRevoke retires a service token.
 func (db *DB) APITokenRevoke(ctx context.Context, id int64) error {
-	tag, err := db.pool.Exec(ctx,
+	return execOne(ctx, db.pool, fmt.Sprintf("revoke api token %d", id),
 		`UPDATE api_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, db.now())
-	if err != nil {
-		return fmt.Errorf("store: revoke api token %d: %w", id, pgErr(err))
-	}
-	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("store: revoke api token %d: %w", id, ErrNotFound)
-	}
-	return nil
 }
 
 // APITokenTouch records that a service token was just used.
 func (db *DB) APITokenTouch(ctx context.Context, id int64) error {
-	if _, err := db.pool.Exec(ctx, `UPDATE api_tokens SET last_used_at = $2 WHERE id = $1`, id, db.now()); err != nil {
-		return fmt.Errorf("store: touch api token %d: %w", id, pgErr(err))
-	}
-	return nil
+	return exec(ctx, db.pool, fmt.Sprintf("touch api token %d", id),
+		`UPDATE api_tokens SET last_used_at = $2 WHERE id = $1`, id, db.now())
 }

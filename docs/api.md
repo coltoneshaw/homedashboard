@@ -13,6 +13,7 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | The platform's routes | `internal/httpapi/routes_<area>.go`, listed in `areas()` in `routes.go` |
 | The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
 | What a handler reads and writes with | `internal/kit`: `kit.IDPath`, `kit.DayRange` (`from`, `to`) and `kit.ForPerson` (`personId`) as inputs; `kit.ParseDate`, `kit.Date`, `kit.DatePtr`, `kit.Ptr` |
+| How a table and a query are written | `docs/sql.md` |
 | What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Settings` (the module's settings) |
 | A whole module's service to copy | `internal/example`, walked through in `docs/building-a-module.md` |
 | The list of modules | `internal/modules` |

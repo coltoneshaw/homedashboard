@@ -35,34 +35,20 @@ func scanPillar(row pgx.Row) (Pillar, error) {
 
 // PillarList returns the pillars in sort order.
 func (db *DB) PillarList(ctx context.Context) ([]Pillar, error) {
-	rows, err := db.pool.Query(ctx, `SELECT `+pillarColumns+` FROM pillars ORDER BY sort_order, id`)
-	if err != nil {
-		return nil, fmt.Errorf("store: list pillars: %w", pgErr(err))
-	}
-	pillars, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Pillar, error) { return scanPillar(row) })
-	if err != nil {
-		return nil, fmt.Errorf("store: list pillars: %w", pgErr(err))
-	}
-	return pillars, nil
+	return queryAll(ctx, db.pool, "list pillars", scanPillar,
+		`SELECT `+pillarColumns+` FROM pillars ORDER BY sort_order, id`)
 }
 
 // PillarGet returns one pillar.
 func (db *DB) PillarGet(ctx context.Context, id int64) (Pillar, error) {
-	p, err := scanPillar(db.pool.QueryRow(ctx, `SELECT `+pillarColumns+` FROM pillars WHERE id = $1`, id))
-	if err != nil {
-		return Pillar{}, fmt.Errorf("store: get pillar %d: %w", id, pgErr(err))
-	}
-	return p, nil
+	return queryOne(ctx, db.pool, fmt.Sprintf("get pillar %d", id), scanPillar,
+		`SELECT `+pillarColumns+` FROM pillars WHERE id = $1`, id)
 }
 
 // PillarUpdate rewords a pillar. Its key and order never change.
 func (db *DB) PillarUpdate(ctx context.Context, id int64, p PillarParams) (Pillar, error) {
-	pillar, err := scanPillar(db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, fmt.Sprintf("update pillar %d", id), scanPillar, `
 		UPDATE pillars SET name = $2, long_name = $3, description = $4
 		WHERE id = $1
-		RETURNING `+pillarColumns, id, p.Name, p.LongName, p.Description))
-	if err != nil {
-		return Pillar{}, fmt.Errorf("store: update pillar %d: %w", id, pgErr(err))
-	}
-	return pillar, nil
+		RETURNING `+pillarColumns, id, p.Name, p.LongName, p.Description)
 }

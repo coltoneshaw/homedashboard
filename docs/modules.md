@@ -234,6 +234,7 @@ Done, on `worktree-dashboard`:
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
+- SQL has one scheme, `docs/sql.md`: how a table is shaped and how a query is written. Every query in the store goes through four helpers (`queryOne`, `queryAll`, `execOne`, `exec`), and two tests read the schema and the source and refuse a table or query that departs from it.
 
 Not done:
 
@@ -241,7 +242,7 @@ Not done:
 - Step 5 is not finished. No module raises a notice of its own yet (they do when their real data lands in Step 6), there is no setting per type for level or channel, and nothing has been sent to a real phone: the event is there for a webhook to ntfy or n8n to pick up.
 - The urgent look is a first guess for the family to react to: the same card as any alert, filled coral, with a warning mark. It makes no sound and does not take over the screen.
 - Step 6 itself: each module's own tables, endpoints and screens wired to them. The shared layer it builds on is finished; `docs/building-a-module.md` is the way in.
-- Two things section 14 named were left out on purpose. There is no generic Go helper for a plain list's SQL: each module writes its own few queries in `internal/store`, as People does, and the shared part is the screen's half (`useServerRows`). Reordering a list by hand is not built; a list is ordered by the server.
+- Reordering a list by hand is not built; a list is ordered by the server.
 
 ## 14. Data, and the backend every module builds on
 

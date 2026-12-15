@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -47,11 +46,12 @@ func scanStarEntry(row pgx.Row) (StarEntry, error) {
 	return e, err
 }
 
-func collectStarEntries(rows pgx.Rows, err error) ([]StarEntry, error) {
-	if err != nil {
-		return nil, err
-	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (StarEntry, error) { return scanStarEntry(row) })
+const starRulesColumns = `stars_per_weekly_job, stars_per_monthly_job, spin_cost, updated_at`
+
+func scanStarRules(row pgx.Row) (StarRules, error) {
+	var r StarRules
+	err := row.Scan(&r.StarsPerWeeklyJob, &r.StarsPerMonthlyJob, &r.SpinCost, &r.UpdatedAt)
+	return r, err
 }
 
 // StarsApplyTx inserts a ledger entry and moves star_bank in the same
@@ -61,94 +61,62 @@ func collectStarEntries(rows pgx.Rows, err error) ([]StarEntry, error) {
 func (db *DB) StarsApplyTx(ctx context.Context, tx Tx, e StarEntry) (StarEntry, error) {
 	// The bank first: its row lock is what makes two spends at once take
 	// turns, and the second one then meets the CHECK instead of a stale sum.
-	if _, err := tx.tx.Exec(ctx, `UPDATE star_bank SET balance = balance + $1 WHERE id = 1`, e.Amount); err != nil {
-		return StarEntry{}, fmt.Errorf("store: apply stars: %w", pgErr(err))
+	err := exec(ctx, tx.tx, "apply stars", `UPDATE star_bank SET balance = balance + $1 WHERE id = 1`, e.Amount)
+	if err != nil {
+		return StarEntry{}, err
 	}
-	entry, err := scanStarEntry(tx.tx.QueryRow(ctx, `
+	return queryOne(ctx, tx.tx, "apply stars", scanStarEntry, `
 		INSERT INTO star_ledger (kind, amount, person_id, source, source_ref, note, reverses_id, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING `+starEntryColumns,
-		e.Kind, e.Amount, e.PersonID, e.Source, e.SourceRef, e.Note, e.ReversesID, db.timeOr(e.CreatedAt)))
-	if err != nil {
-		return StarEntry{}, fmt.Errorf("store: apply stars: %w", pgErr(err))
-	}
-	return entry, nil
+		e.Kind, e.Amount, e.PersonID, e.Source, e.SourceRef, e.Note, e.ReversesID, db.timeOr(e.CreatedAt))
 }
 
 // StarsBalance returns how many stars are in the bank.
 func (db *DB) StarsBalance(ctx context.Context) (int, error) {
-	var n int
-	if err := db.pool.QueryRow(ctx, `SELECT balance FROM star_bank WHERE id = 1`).Scan(&n); err != nil {
-		return 0, fmt.Errorf("store: star balance: %w", pgErr(err))
-	}
-	return n, nil
+	return queryOne(ctx, db.pool, "star balance", scanValue[int], `SELECT balance FROM star_bank WHERE id = 1`)
 }
 
 // StarsRules returns the star rules. The row always exists: the migration
 // inserts it.
 func (db *DB) StarsRules(ctx context.Context) (StarRules, error) {
-	var r StarRules
-	err := db.pool.QueryRow(ctx, `
-		SELECT stars_per_weekly_job, stars_per_monthly_job, spin_cost, updated_at FROM star_rules WHERE id = 1`).
-		Scan(&r.StarsPerWeeklyJob, &r.StarsPerMonthlyJob, &r.SpinCost, &r.UpdatedAt)
-	if err != nil {
-		return StarRules{}, fmt.Errorf("store: star rules: %w", pgErr(err))
-	}
-	return r, nil
+	return queryOne(ctx, db.pool, "star rules", scanStarRules,
+		`SELECT `+starRulesColumns+` FROM star_rules WHERE id = 1`)
 }
 
 // StarsRulesUpdate replaces the star rules.
 func (db *DB) StarsRulesUpdate(ctx context.Context, r StarRules) (StarRules, error) {
-	var out StarRules
-	err := db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, "update star rules", scanStarRules, `
 		UPDATE star_rules
 		SET stars_per_weekly_job = $1, stars_per_monthly_job = $2, spin_cost = $3, updated_at = $4
 		WHERE id = 1
-		RETURNING stars_per_weekly_job, stars_per_monthly_job, spin_cost, updated_at`,
-		r.StarsPerWeeklyJob, r.StarsPerMonthlyJob, r.SpinCost, db.now()).
-		Scan(&out.StarsPerWeeklyJob, &out.StarsPerMonthlyJob, &out.SpinCost, &out.UpdatedAt)
-	if err != nil {
-		return StarRules{}, fmt.Errorf("store: update star rules: %w", pgErr(err))
-	}
-	return out, nil
+		RETURNING `+starRulesColumns,
+		r.StarsPerWeeklyJob, r.StarsPerMonthlyJob, r.SpinCost, db.now())
 }
 
 // StarsLedgerList returns the newest ledger entries, newest first.
 func (db *DB) StarsLedgerList(ctx context.Context, limit int) ([]StarEntry, error) {
-	entries, err := collectStarEntries(db.pool.Query(ctx, `
+	return queryAll(ctx, db.pool, "list star ledger", scanStarEntry, `
 		SELECT `+starEntryColumns+` FROM star_ledger
 		ORDER BY created_at DESC, id DESC
-		LIMIT $1`, limit))
-	if err != nil {
-		return nil, fmt.Errorf("store: list star ledger: %w", pgErr(err))
-	}
-	return entries, nil
+		LIMIT $1`, limit)
 }
 
 // StarsRecentEarns returns the newest earn entries that have not been undone,
 // newest first. The star bank's lights are drawn from them.
 func (db *DB) StarsRecentEarns(ctx context.Context, limit int) ([]StarEntry, error) {
-	entries, err := collectStarEntries(db.pool.Query(ctx, `
+	return queryAll(ctx, db.pool, "recent star earns", scanStarEntry, `
 		SELECT `+starEntryColumns+` FROM star_ledger e
 		WHERE e.kind = 'earn'
 		  AND NOT EXISTS (SELECT 1 FROM star_ledger u WHERE u.reverses_id = e.id)
 		ORDER BY e.created_at DESC, e.id DESC
-		LIMIT $1`, limit))
-	if err != nil {
-		return nil, fmt.Errorf("store: recent star earns: %w", pgErr(err))
-	}
-	return entries, nil
+		LIMIT $1`, limit)
 }
 
 // StarsAddedBetween returns the stars jobs added from one instant up to, but
 // not including, another: the sum of earn and undo entries.
 func (db *DB) StarsAddedBetween(ctx context.Context, from, to time.Time) (int, error) {
-	var n int
-	err := db.pool.QueryRow(ctx, `
+	return queryOne(ctx, db.pool, "stars added", scanValue[int], `
 		SELECT COALESCE(sum(amount), 0) FROM star_ledger
-		WHERE kind IN ('earn', 'undo') AND created_at >= $1 AND created_at < $2`, from, to).Scan(&n)
-	if err != nil {
-		return 0, fmt.Errorf("store: stars added: %w", pgErr(err))
-	}
-	return n, nil
+		WHERE kind IN ('earn', 'undo') AND created_at >= $1 AND created_at < $2`, from, to)
 }
