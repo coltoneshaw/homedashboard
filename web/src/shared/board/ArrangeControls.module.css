@@ -26,3 +26,14 @@
   cursor: grab;
   touch-action: none;
 }
+
+/* The handle floats in the middle of its tile: clear of the tile's own label and buttons, of the tiles around it, and of the page header. */
+.handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding-inline: var(--mantine-spacing-xs);
+  cursor: default;
+}

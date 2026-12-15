@@ -30,7 +30,8 @@ export interface TileFrame {
       'data-dragging'?: true;
     };
     /**
-    The move and remove buttons, named after the tile.
+    The move and remove buttons, named after the tile. They place
+    themselves over the tile, so it keeps its layout while being arranged.
     */
     controls: (name: string) => ReactNode;
     /**

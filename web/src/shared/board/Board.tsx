@@ -1,10 +1,8 @@
-import { Box, Button, Group, Text } from '@mantine/core';
 import type { ComponentProps } from 'react';
-import { Notice, pick, Tile, TileFrameContext, TileGrid } from '@/shared/ds';
+import { TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
-import classes from './Board.module.css';
 import { FrameContext } from './frame';
 import type { Frame } from './frame';
 import { useRegistry } from './registry';
@@ -17,18 +15,14 @@ interface BoardProperties {
   */
   layout: BoardLayout;
   /**
-  A parent is arranging: tiles show their move, resize and remove controls
-  and can be dragged, and what is not on the board is offered.
+  A parent is arranging: tiles show their handle and resize corner over
+  themselves and can be dragged. Nothing on the board moves to make room.
   */
   isArranging?: boolean;
   /**
   The person the board is for, passed to every widget on it.
   */
   personId?: number;
-  /**
-  The widgets a parent may add here, by id. Left out, every widget there is.
-  */
-  palette?: readonly string[];
   /**
   fit: the rows share the height of the screen, for a board that never
   scrolls. unit: every row is one unit tall and the board scrolls.
@@ -69,34 +63,6 @@ function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Dra
 }
 
 /**
-What one widget could still put on the board, as buttons.
-*/
-function Offers({ widget, layout }: { widget: Widget; layout: BoardLayout }) {
-  const [first] = widget.sizes;
-  return widget
-    .useChoices()
-    .filter((choice) => !layout.has(choice.id))
-    .map((choice) => (
-      <Button
-        key={choice.id}
-        variant="default"
-        size="compact-sm"
-        aria-label={`Put ${choice.label} on this page`}
-        onClick={() => {
-          layout.add({
-            id: choice.id,
-            widget: widget.id,
-            size: choice.size ?? first,
-            ...(choice.settings !== undefined && { settings: choice.settings }),
-          });
-        }}
-      >
-        {choice.label}
-      </Button>
-    ));
-}
-
-/**
 A dashboard: the tiles of a layout on one even grid. Each tile is drawn by
 the widget it names, in the shape the layout gives it. The board knows
 nothing about what is inside a tile, and a widget knows nothing about the
@@ -106,18 +72,12 @@ export function Board({
   layout,
   isArranging = false,
   personId,
-  palette,
   rows = 'unit',
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
 }: BoardProperties) {
   const registry = useRegistry();
   const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
-  const offered = registry.widgets.filter(
-    (widget) =>
-      (!palette || palette.includes(widget.id)) && (!widget.isPersonal || personId !== undefined),
-  );
-
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -149,45 +109,19 @@ export function Board({
   };
 
   return (
-    <>
-      {isArranging ? (
-        <Text fw={700}>
-          Drag a tile to a new place (with a finger, by its grip), drag its corner to resize it, or
-          use the arrows. The sliders button changes how it is drawn.
-        </Text>
-      ) : null}
-      {isArranging && layout.saveError !== undefined ? (
-        <Notice
-          kind="error"
-          title="This arrangement is only on this screen"
-          detail={`It could not be saved for the others: ${layout.saveError}`}
-        />
-      ) : null}
-      <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
-        {items.map((placement, index) => {
-          const widget = registry.widget(placement.widget);
-          // A tile from a module that is switched off is skipped, and kept in the layout.
-          return widget ? (
-            <Slot
-              key={placement.id}
-              widget={widget}
-              frame={frameOf(placement, index, widget)}
-              drag={dragOf(placement.id)}
-            />
-          ) : null;
-        })}
-        {isArranging && !layout.isFollowing ? (
-          <Box className={pick(classes, 'offers')}>
-            <Tile tone="empty" label="Not on this page" hint="Tap to put one back" size="2x1">
-              <Group gap="xs">
-                {offered.map((widget) => (
-                  <Offers key={widget.id} widget={widget} layout={layout} />
-                ))}
-              </Group>
-            </Tile>
-          </Box>
-        ) : null}
-      </TileGrid>
-    </>
+    <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
+      {items.map((placement, index) => {
+        const widget = registry.widget(placement.widget);
+        // A tile from a module that is switched off is skipped, and kept in the layout.
+        return widget ? (
+          <Slot
+            key={placement.id}
+            widget={widget}
+            frame={frameOf(placement, index, widget)}
+            drag={dragOf(placement.id)}
+          />
+        ) : null;
+      })}
+    </TileGrid>
   );
 }

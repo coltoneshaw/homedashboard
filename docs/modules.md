@@ -204,7 +204,7 @@ Done, on `worktree-dashboard`:
 
 - Steps 1 to 3. The engine is `shared/board`. Goals, Today and each person's page are boards. No module imports another, and lint refuses one that tries.
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
-- Arranging is drag and drop by mouse or finger, with arrows for the keyboard.
+- Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
 
 Not done:
@@ -212,10 +212,71 @@ Not done:
 - From Step 4: the `modules` table and the Admin switch per module; the Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`.
 - The Arrange button is not yet behind the parent PIN on the wall, so on an enrolled wall a save is refused until a parent has unlocked it.
 - A change made on one screen reaches another when that screen next asks; the frontend does not yet listen to the event stream that the server already publishes `board.updated` on.
-- Steps 5 and 6.
+- Step 4b (section 14), then Steps 5 and 6.
 - The drafted screens that are not boards yet (Chores, Meals, Calendar, House, Movies, Money) still lay themselves out by hand.
 
-## 14. Open
+## 14. Data, and the backend every module builds on
+
+Asked for on 2026-12-14: each module has its own data types with a few shared ones; one shared backend kit for storing, typing and querying; a written API scheme that says how to extend it; and the spec of the whole system kept in the repository.
+
+### Whose types are whose
+
+A module owns its data from the table to the tile:
+
+| Layer | Where a module's own types live |
+|---|---|
+| Tables | its own migration files, tables named for the module |
+| Domain | `internal/<module>/` |
+| Storage | `internal/store/<module>.go` (SQL stays in `store`) |
+| Wire | `internal/wire/<module>.go`, generated into `web/src/lib/wire.ts` |
+| Screen | `web/src/modules/<module>/` |
+
+A module never reads another module's tables or imports its types. What crosses does so through a small named interface on the Go side, as it does by id on the frontend: a to-do source, a metric, a count of things needing attention, a notification.
+
+The shared types are a short, closed list in `internal/wire/shared.go`. Adding one is a decision, not a convenience:
+
+- `PersonRef`: who something belongs to.
+- `Day` and instants: one spelling for a date and one for a time.
+- `Money`: whole cents and a currency, never a float.
+- `Ref`: a pointer to a thing in another module (`kind`, `id`), which the owner resolves.
+- `Progress` and `Metric`: a number against a target, which goals and tiles read.
+- `Notice`: one notification, with its level (Step 5).
+- `Page`: the envelope every list answers in.
+- `Problem`: the one error shape.
+
+### The kit
+
+One package of parts so a module's backend is mostly its own nouns:
+
+- **Storing.** Transactions, the store clock, and the error set (`ErrNotFound`, `ErrConflict`, `ErrReferenced`) as now. Added: a helper for the plain list a parent edits in Admin (list, create, update, delete, reorder), and a small per-module settings row for configuration that does not deserve a table.
+- **Typing.** Wire structs with validation tags, the enum and `tstype` pairing the wire test already checks, and `make types`. Opaque JSON a module keeps for someone else is `json.RawMessage` on the wire and `unknown` in TypeScript.
+- **Querying.** One set of list parameters (person, day range, page, order) and the `Page` envelope, so every list is asked for and answered the same way.
+- **Routes.** `op`, the capability on each operation, `fail` for the one mapping from error to answer, and `publish` with topics that are the frontend's query-key roots.
+- **The module itself.** A Go `Module` value: its id, its routes, its seeders, and the interfaces it offers. Listed once in `internal/app`, as the frontend lists its half once in `app/modules.ts`. A test checks the two lists name the same modules. This replaces the hand-kept `services.Set`, `routes.go` and `home.Sources`.
+
+### The API scheme: `docs/api.md`
+
+One document a person or an agent can follow to add to the API without reading the rest:
+
+- The shape of a URL (`/api/v1/<module>/<things>/{id}`), of an operation id, and which verb means what.
+- Status codes and the `Problem` payload; what a 409 and a 422 are for.
+- Lists: parameters, order, the `Page` envelope.
+- Dates, ids, money, and references to another module's things.
+- Who may call: wall, parent, public.
+- Events: when to publish, and how a topic maps to a query key.
+- A worked example of each payload, and a checklist for a new endpoint from migration to generated types.
+
+### The spec, kept
+
+- **The API.** `make openapi` writes the OpenAPI document huma already serves to `api/openapi.json`, committed. `make check` fails when it has drifted, the same way it guards `wire.ts`.
+- **The components.** A generated catalogue of the system as a whole: every module, its widgets with their sizes and settings, its sheets, its metrics and its Admin sections. It is written from the registry to `docs/catalogue.json`, guarded for drift, and drawn on the `/design` page.
+
+### Order
+
+This goes in as Step 4b, before any more modules get real endpoints: the kit and `docs/api.md` first, then the committed spec and catalogue, then boards (already built) moved onto the kit as its first user.
+
+## 15. Open
 
 1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
 2. Whether a parent-made board is wanted soon enough to pull forward from "later".
+3. "Openspec" is read here as the OpenAPI document plus the component catalogue. If the OpenSpec change-proposal workflow was meant, it sits alongside this and changes nothing above.

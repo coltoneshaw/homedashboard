@@ -77,10 +77,11 @@ describe('GoalsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
     expect(titles().slice(0, 2)).toEqual(['Physical health', 'Financial health']);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This arrangement is only on this screen',
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only on this screen');
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Put Read 20 books on this page' }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Put Read 20 books on this page' }));
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));
     await userEvent.click(

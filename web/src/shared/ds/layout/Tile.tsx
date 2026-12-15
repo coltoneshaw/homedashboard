@@ -144,19 +144,20 @@ export function Tile({
         {/* What is inside a tile is not in the board's place; only the tile is. */}
         <TileFrameContext value={undefined}>
           <Stack gap="md" h="100%">
-            {label || arranging ? (
+            {label ? (
               <Group justify="space-between" wrap="nowrap">
                 <Text variant="label">{label}</Text>
                 <Group gap="sm" wrap="nowrap">
-                  {hint && !arranging ? (
+                  {hint ? (
                     <Text size="sm" c="dimmed">
                       {hint}
                     </Text>
                   ) : null}
-                  {arranging?.controls(name)}
                   {actions}
-                  {onOpen && !arranging ? (
+                  {onOpen ? (
+                    // Kept, and switched off, while arranging: a tile is the same size either way.
                     <ActionIcon
+                      disabled={arranging !== undefined}
                       variant="subtle"
                       color="gray"
                       c="var(--mantine-color-text)"
@@ -179,6 +180,7 @@ export function Tile({
             ) : (
               children
             )}
+            {arranging?.controls(name)}
             {arranging?.corner(name)}
           </Stack>
         </TileFrameContext>

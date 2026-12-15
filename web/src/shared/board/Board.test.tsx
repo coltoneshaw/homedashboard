@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { json, renderUi, stubApi } from '@/test/renderUi';
+import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { defineModule } from './module';
@@ -53,14 +54,7 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
   const layout = useBoardLayout('sample', { defaults, ...(follows && { follows }) });
   return (
     <RegistryProvider modules={[sample]}>
-      <button
-        type="button"
-        onClick={() => {
-          setIsArranging(true);
-        }}
-      >
-        Arrange
-      </button>
+      <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
       <Board layout={layout} isArranging={isArranging} />
     </RegistryProvider>
   );
@@ -87,7 +81,7 @@ describe('Board', () => {
   it('shows no arranging controls until a parent arranges', () => {
     renderUi(<SampleBoard />);
     expect(screen.queryByRole('button', { name: 'Move Rex earlier' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Not on this page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add a tile' })).not.toBeInTheDocument();
   });
 
   it('moves, removes and puts back tiles while arranging', async () => {
@@ -97,10 +91,14 @@ describe('Board', () => {
     expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
     await userEvent.click(screen.getByRole('button', { name: 'Take Clock off this page' }));
     expect(labels()).toEqual(['Feed Rex']);
-    await userEvent.click(screen.getByRole('button', { name: 'Put The clock on this page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Put The clock on this page' }),
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Put Tom on this page' }));
     expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
     expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
+    expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
   });
 
   it('keeps exactly the tiles a following board is told to show', async () => {
@@ -115,7 +113,8 @@ describe('Board', () => {
     expect(
       screen.queryByRole('button', { name: 'Take Rex off this page' }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText('Not on this page')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    expect(await screen.findByText(/nothing can be added by hand/)).toBeVisible();
   });
 
   it('shows the arrangement the server keeps, and saves a change to it', async () => {

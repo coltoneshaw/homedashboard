@@ -40,7 +40,7 @@ export function TodayPage() {
           pills={[]}
           aside={
             <>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} />
+              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
               <SchemeToggle />
             </>
           }

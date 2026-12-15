@@ -1,0 +1,4 @@
+/* With something left to offer, the line that says there is nothing goes. */
+.offers:has(button) .none {
+  display: none;
+}

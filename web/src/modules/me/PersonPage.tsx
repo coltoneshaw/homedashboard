@@ -73,7 +73,12 @@ function PersonBoard({ person }: { person: Person }) {
                   </Group>
                   {person.isKid ? null : (
                     <>
-                      <ArrangeButton isArranging={isArranging} onChange={setIsArranging} />
+                      <ArrangeButton
+                        isArranging={isArranging}
+                        onChange={setIsArranging}
+                        layout={layout}
+                        personId={person.id}
+                      />
                       <Button component={Link} to="/admin" variant="default">
                         Admin
                       </Button>

@@ -62,7 +62,12 @@ export function GoalsPage() {
               <Badge variant="default" size="lg" visibleFrom="md">
                 Draft until the retreat
               </Badge>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} />
+              <ArrangeButton
+                isArranging={isArranging}
+                onChange={setIsArranging}
+                layout={layout}
+                {...(person ? { personId: person.id } : {})}
+              />
               <Button
                 variant="default"
                 onClick={() => {

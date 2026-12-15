@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Group } from '@mantine/core';
+import { ActionIcon, Box, Group, Paper } from '@mantine/core';
 import {
   IconArrowLeft,
   IconArrowRight,
@@ -13,58 +13,56 @@ import classes from './ArrangeControls.module.css';
 import type { Frame } from './frame';
 
 /**
-The buttons a tile shows while its board is being arranged: one place
-earlier, one place later, and off the board.
+The handle a tile wears while its board is being arranged: a grip to drag
+it by, one place earlier, one place later, and off the board. It floats
+in the middle of the tile, over what is in it, so nothing moves to make room.
 */
 export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
   return (
-    <Group
-      gap={0}
-      wrap="nowrap"
-      my="calc(var(--mantine-spacing-sm) * -1)"
-      className={pick(classes, 'above')}
-    >
-      <Box
-        className={pick(classes, 'grip')}
-        role="img"
-        aria-label={`Drag to move ${name}`}
-        data-own-drag
-        onPointerDown={frame.onGrab}
-      >
-        <IconGripVertical aria-hidden />
-      </Box>
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        c="var(--mantine-color-text)"
-        aria-label={`Move ${name} earlier`}
-        disabled={!frame.onBack}
-        onClick={frame.onBack}
-      >
-        <IconArrowLeft aria-hidden />
-      </ActionIcon>
-      <ActionIcon
-        variant="subtle"
-        color="gray"
-        c="var(--mantine-color-text)"
-        aria-label={`Move ${name} later`}
-        disabled={!frame.onForward}
-        onClick={frame.onForward}
-      >
-        <IconArrowRight aria-hidden />
-      </ActionIcon>
-      {frame.onRemove ? (
+    <Paper className={pick(classes, 'handle')} radius="xl" shadow="sm" data-own-drag>
+      <Group gap={0} wrap="nowrap">
+        <Box
+          className={pick(classes, 'grip')}
+          role="img"
+          aria-label={`Drag to move ${name}`}
+          data-own-drag
+          onPointerDown={frame.onGrab}
+        >
+          <IconGripVertical aria-hidden />
+        </Box>
         <ActionIcon
           variant="subtle"
           color="gray"
           c="var(--mantine-color-text)"
-          aria-label={`Take ${name} off this page`}
-          onClick={frame.onRemove}
+          aria-label={`Move ${name} earlier`}
+          disabled={!frame.onBack}
+          onClick={frame.onBack}
         >
-          <IconX aria-hidden />
+          <IconArrowLeft aria-hidden />
         </ActionIcon>
-      ) : null}
-    </Group>
+        <ActionIcon
+          variant="subtle"
+          color="gray"
+          c="var(--mantine-color-text)"
+          aria-label={`Move ${name} later`}
+          disabled={!frame.onForward}
+          onClick={frame.onForward}
+        >
+          <IconArrowRight aria-hidden />
+        </ActionIcon>
+        {frame.onRemove ? (
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            c="var(--mantine-color-text)"
+            aria-label={`Take ${name} off this page`}
+            onClick={frame.onRemove}
+          >
+            <IconX aria-hidden />
+          </ActionIcon>
+        ) : null}
+      </Group>
+    </Paper>
   );
 }
 
