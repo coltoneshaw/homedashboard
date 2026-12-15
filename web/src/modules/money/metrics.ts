@@ -1,18 +1,6 @@
-import { sampleCategories, sampleFunds, sampleMonth } from '@/modules/money/moneyFixtures';
-import type { GoalLinkOption, GoalProgress, GoalStatusName, TrendPoint } from '@/shared/ds';
-
-/**
-What a goal reads from the thing it follows.
-*/
-interface Reading {
-  progress: GoalProgress;
-  status: GoalStatusName;
-  history?: readonly TrendPoint[];
-}
-
-interface GoalLink extends GoalLinkOption {
-  read: () => Reading;
-}
+import type { Metric } from '@/shared/board';
+import type { GoalStatusName, TrendPoint } from '@/shared/ds';
+import { sampleCategories, sampleFunds, sampleMonth } from './moneyFixtures';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -41,13 +29,12 @@ function limitStatus(used: number): GoalStatusName {
 }
 
 /**
-Everything on the dashboard a goal can follow instead of being kept up by
-hand. Today that is Money: a savings pot for a money goal, a budget
-category for a limit. Each is read as a share, never an amount. The
-calendar and the chores can join this list the same way.
+What Money lets a goal follow instead of being kept up by hand: a savings
+pot for a money goal, a budget category for a limit. Each is read as a
+share, never an amount.
 */
-export const goalLinks: readonly GoalLink[] = [
-  ...sampleFunds.map((fund): GoalLink => ({
+export const moneyMetrics: readonly Metric[] = [
+  ...sampleFunds.map((fund): Metric => ({
     id: fund.id,
     name: fund.name,
     place: 'Money',
@@ -65,7 +52,7 @@ export const goalLinks: readonly GoalLink[] = [
       history: monthly(fund.byMonth),
     }),
   })),
-  ...sampleCategories.map((category): GoalLink => ({
+  ...sampleCategories.map((category): Metric => ({
     id: category.id,
     name: `${category.name} budget`,
     place: 'Money',
@@ -76,10 +63,3 @@ export const goalLinks: readonly GoalLink[] = [
     }),
   })),
 ];
-
-/**
-The link a goal follows, when it follows one that still exists.
-*/
-export function linkOf(linkId: string | undefined): GoalLink | undefined {
-  return linkId === undefined ? undefined : goalLinks.find((link) => link.id === linkId);
-}

@@ -11,6 +11,7 @@ import { GoalSheetView } from './GoalSheetView';
 import { useGoals } from './goalsStore';
 import { GoalTile } from './GoalTile';
 import { KeptTile } from './KeptTile';
+import { MoneyGoalsTile } from './MoneyGoalsTile';
 import { MyGoalsTile } from './MyGoalsTile';
 import { YearTile } from './YearTile';
 
@@ -67,6 +68,14 @@ export const myGoalsWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   Component: MyGoalsTile,
+});
+
+export const moneyGoalsWidget = defineWidget({
+  id: 'goals.money',
+  name: 'Money goals',
+  sizes: ['2x2', '2x1', '1x2', '2x3'],
+  parse: noSettings,
+  Component: MoneyGoalsTile,
 });
 
 export const goalSheet = defineSheet({ id: GOAL_SHEET, Component: GoalSheetView });

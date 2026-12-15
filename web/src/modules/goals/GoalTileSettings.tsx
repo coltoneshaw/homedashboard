@@ -1,7 +1,6 @@
 import { useFrame } from '@/shared/board';
 import { displaysFor, GoalSettings, goalTypeOf } from '@/shared/ds';
 import { displayOf, hasHistory } from './goalDisplay';
-import { goalLinks } from './goalLinks';
 import { goalPlacement, useGoalsHome } from './goalsBoard';
 import type { Goal } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -13,7 +12,7 @@ layout, and the rest belongs to the goal. The same panel in a tile's
 settings and in the opened goal.
 */
 export function GoalTileSettings({ goal }: { goal: Goal }) {
-  const { goals, configure } = useGoals();
+  const { goals, links, configure } = useGoals();
   const frame = useFrame();
   const home = useGoalsHome();
   const placement = goalPlacement(goal);
@@ -32,7 +31,7 @@ export function GoalTileSettings({ goal }: { goal: Goal }) {
       isParentsOnly={goal.isParentsOnly === true}
       {...(goal.progress.kind === 'group' ? {} : { groups })}
       {...(goal.parentId ? { groupId: goal.parentId } : {})}
-      links={goalLinks.filter((link) => link.type === goalTypeOf(goal.progress))}
+      links={links.filter((link) => link.type === goalTypeOf(goal.progress))}
       {...(goal.linkId ? { linkId: goal.linkId } : {})}
       onChange={(change) => {
         const { size: shape, isOnHome } = change;

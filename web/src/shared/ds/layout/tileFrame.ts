@@ -10,6 +10,11 @@ first Tile drawn in the place takes it; anything inside that tile does not.
 export interface TileFrame {
   size: TileSize;
   /**
+  The tile is drawn inside another tile: only what is in it shows, with no
+  surface, label or controls of its own.
+  */
+  isEmbedded?: boolean;
+  /**
   Present while the board is being arranged.
   */
   arranging?: {

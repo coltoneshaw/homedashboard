@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Screen } from '@/shared/board';
 import { GoalForm, Notice, PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
-import { goalLinks } from './goalLinks';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
 import { pillars, sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -20,7 +19,7 @@ back. Goals last only while the app is open until the Goals endpoints exist.
 export function GoalsPage() {
   const navigate = useNavigate();
   const { personId } = useParams();
-  const { goals, add } = useGoals();
+  const { goals, links, add } = useGoals();
   const [isAdding, setIsAdding] = useState(false);
   const [isArranging, setIsArranging] = useState(false);
 
@@ -113,7 +112,7 @@ export function GoalsPage() {
         }}
         people={samplePeople}
         pillars={pillars}
-        links={goalLinks}
+        links={links}
         {...(person ? { startOwnerIds: [person.id] } : {})}
         onSave={(values) => {
           const { title, pillar, ownerIds, due, why, linkId } = values;

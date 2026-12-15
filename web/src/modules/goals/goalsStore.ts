@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { useRegistry } from '@/shared/board';
+import type { Metric } from '@/shared/board';
 import { goalPercent } from '@/shared/ds';
 import type { GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
-import { linkOf } from './goalLinks';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
 
@@ -176,9 +177,9 @@ function relinked(goal: Goal, linkId: string): Goal {
 /**
 Gives each goal that follows something its number, status and history from there.
 */
-function withLinks(goals: readonly Goal[]): readonly Goal[] {
+function withLinks(goals: readonly Goal[], metrics: readonly Metric[]): readonly Goal[] {
   return goals.map((goal) => {
-    const link = linkOf(goal.linkId);
+    const link = metrics.find((metric) => metric.id === goal.linkId);
     return link ? { ...goal, ...link.read() } : goal;
   });
 }
@@ -218,8 +219,7 @@ function log(id: string) {
     state.goals.map((goal) => {
       if (goal.id !== id) return goal;
       const label = logLabel(goal.progress);
-      // A goal that follows something has nothing to log by hand.
-      if (label === undefined || linkOf(goal.linkId)) return goal;
+      if (label === undefined) return goal;
       return {
         ...goal,
         progress: logged(goal.progress),
@@ -243,5 +243,23 @@ exist: they last while the app is open and start again on reload.
 */
 export function useGoals() {
   const stored = useSyncExternalStore(subscribe, () => state.goals);
-  return { goals: withGroups(withLinks(stored)), add, update, remove, configure, moveBefore, log };
+  const { metrics } = useRegistry();
+  const linkOf = (linkId: string | undefined) => metrics.find((metric) => metric.id === linkId);
+  return {
+    goals: withGroups(withLinks(stored, metrics)),
+    /**
+    Everything on the dashboard a goal can follow, from whichever modules are switched on.
+    */
+    links: metrics,
+    linkOf,
+    add,
+    update,
+    remove,
+    configure,
+    moveBefore,
+    log: (id: string) => {
+      // A goal that follows something has nothing to log by hand.
+      if (!linkOf(stored.find((goal) => goal.id === id)?.linkId)) log(id);
+    },
+  };
 }

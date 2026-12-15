@@ -1,4 +1,4 @@
-import { Badge, Box, Button, SimpleGrid, Group, Progress, Stack, Text, Title } from '@mantine/core';
+import { Badge, Box, Button, SimpleGrid, Group, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -10,15 +10,14 @@ import {
   SchemeToggle,
   Tile,
 } from '@/shared/ds';
-import { Screen } from '@/shared/board';
-import { sampleChores, sampleChoresDone } from '@/modules/chores/choresFixtures';
+import { Screen, WidgetSlot } from '@/shared/board';
 import { sampleNextWeek } from './resetFixtures';
 import { logLabel, useGoals } from './goalsStore';
 
 /**
 The Sunday reset: fifteen minutes, all together. Look back at the week,
 check in on each shared goal, and set up the week to come. Drafted on
-sample data: the jobs come from the Chores sample, the goals are the live
+sample data: the jobs are the Chores module's own tile, the goals are the live
 ones, and "Start the week" only lasts while the app is open.
 */
 export function ResetPage() {
@@ -26,20 +25,6 @@ export function ResetPage() {
   const { goals, log } = useGoals();
   const [set, setSet] = useState<Readonly<Record<string, boolean>>>({});
   const [isStarted, setIsStarted] = useState(false);
-
-  const people = sampleChores.map((person) => {
-    const jobs = [...person.weekly, ...person.monthly];
-    const done = jobs.filter((job) => sampleChoresDone[job.id] === true);
-    return {
-      ...person,
-      total: jobs.length,
-      done: done.length,
-      stars: done.reduce((sum, job) => sum + job.stars, 0),
-    };
-  });
-  const total = people.reduce((sum, person) => sum + person.total, 0);
-  const done = people.reduce((sum, person) => sum + person.done, 0);
-  const stars = people.reduce((sum, person) => sum + person.stars, 0);
 
   const shared = goals.filter(
     (goal) =>
@@ -72,31 +57,7 @@ export function ResetPage() {
     >
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1}>
         <Tile label="1 · How did last week go?" isRaised h="100%">
-          <Group align="baseline" gap="sm">
-            <Title order={1}>{`${done} of ${total}`}</Title>
-            <Text size="lg" fw={700}>
-              jobs done
-            </Text>
-          </Group>
-          <Badge color="sun" size="lg">{`${stars} stars added to the bank`}</Badge>
-          <Stack gap="md" mt="md">
-            {people.map((person) => (
-              <Group key={person.id} wrap="nowrap" gap="md">
-                <PersonAvatar name={person.name} color={person.color} size="md" />
-                <Text fw={700} w="6em">
-                  {person.name}
-                </Text>
-                <Progress
-                  flex={1}
-                  size="xl"
-                  value={(person.done / person.total) * 100}
-                  color={person.color}
-                  aria-label={`${person.name}: ${person.done} of ${person.total} jobs done`}
-                />
-                <Text fw={700}>{`${person.done}/${person.total}`}</Text>
-              </Group>
-            ))}
-          </Stack>
+          <WidgetSlot widget="chores.week" isEmbedded />
           <Text mt="auto" fw={700}>
             {sampleNextWeek.streak}
           </Text>

@@ -1,5 +1,6 @@
 import { IconLock } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
+import { moneyMetrics } from './metrics';
 import { MoneyPage } from './MoneyPage';
 
 /**
@@ -10,4 +11,5 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconLock },
   routes: [{ path: '/money', Component: MoneyPage }],
+  metrics: moneyMetrics,
 });

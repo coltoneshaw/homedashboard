@@ -1,5 +1,6 @@
 import { createContext, use } from 'react';
 import type { DockItem } from '@/shared/ds';
+import type { Metric } from './metric';
 import type { Module } from './module';
 import type { Sheet } from './sheet';
 import type { Widget } from './widget';
@@ -12,6 +13,7 @@ export interface Registry {
   nav: readonly DockItem[];
   widgets: readonly Widget[];
   sheets: readonly Sheet[];
+  metrics: readonly Metric[];
   widget: (id: string) => Widget | undefined;
 }
 
@@ -37,6 +39,7 @@ export function createRegistry(modules: readonly Module[]): Registry {
     nav: modules.flatMap((module) => (module.nav ? [module.nav] : [])),
     widgets,
     sheets,
+    metrics: modules.flatMap((module) => module.metrics ?? []),
     widget: (id) => byId.get(id),
   };
 }

@@ -4,7 +4,6 @@ import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { GoalForm, GoalSheet, GoalStatus, goalStanding, samplePeople } from '@/shared/ds';
 import { displayOf } from './goalDisplay';
-import { goalLinks, linkOf } from './goalLinks';
 import { GOAL_SHEET } from './goalsBoard';
 import { pillars } from './goalsFixtures';
 import { logLabel, useGoals } from './goalsStore';
@@ -16,7 +15,7 @@ logging, its settings, and editing or removing it. An overarching goal
 lists the goals under it, each a tap away.
 */
 export function GoalSheetView({ subject, onClose }: SheetProperties) {
-  const { goals, update, remove, log } = useGoals();
+  const { goals, links, linkOf, update, remove, log } = useGoals();
   const { open: openSheet } = useOpenSheet();
   const [isEditing, setIsEditing] = useState(false);
   const open = goals.find((goal) => goal.id === subject);
@@ -101,7 +100,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
         }}
         people={samplePeople}
         pillars={pillars}
-        links={goalLinks}
+        links={links}
         {...(open ? { editing: open } : {})}
         onSave={({ title, pillar, ownerIds, status, due, why }) => {
           if (open) {

@@ -1,6 +1,7 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { GrabsSheet, GrabsTile } from './GrabsTiles';
 import { MyJobsTile, MyStarsTile } from './MineTiles';
+import { WeekTile } from './WeekTile';
 
 const GRABS = 'chores.grabs';
 
@@ -30,4 +31,12 @@ export const myStarsWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   Component: MyStarsTile,
+});
+
+export const weekWidget = defineWidget({
+  id: 'chores.week',
+  name: 'Jobs this week',
+  sizes: ['2x2', '2x3', '2x1'],
+  parse: noSettings,
+  Component: WeekTile,
 });

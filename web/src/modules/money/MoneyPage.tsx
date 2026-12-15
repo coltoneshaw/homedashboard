@@ -13,8 +13,6 @@ import {
 import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
 import {
-  GoalDrawing,
-  goalStanding,
   MarkRow,
   Notice,
   PaceBar,
@@ -25,8 +23,7 @@ import {
   SchemeToggle,
   Tile,
 } from '@/shared/ds';
-import { Screen } from '@/shared/board';
-import { useGoals } from '@/modules/goals/goalsStore';
+import { Screen, WidgetSlot } from '@/shared/board';
 import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
 import {
   sampleApprovals,
@@ -67,7 +64,6 @@ counts and words only. Answers last only on this screen until the budget is
 connected.
 */
 export function MoneyPage() {
-  const { goals } = useGoals();
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [waiting, setWaiting] = useState<readonly Approval[]>(sampleApprovals);
   const [decided, setDecided] = useState<readonly Decision[]>(sampleDecided);
@@ -80,9 +76,6 @@ export function MoneyPage() {
 
   const categories = byAttention(sampleCategories);
   const over = categories.filter((category) => isOverLimit(category)).length;
-  const moneyGoals = goals.filter(
-    (goal) => goal.pillar === 'Financial' && goal.progress.kind !== 'group',
-  );
   const monthsUnder = sampleEatingOutYear.filter((mark) => mark.state === 'done').length;
 
   return (
@@ -253,25 +246,7 @@ export function MoneyPage() {
           <Grid.Col span={{ base: 24, lg: 7 }}>
             <Stack gap="md" h="100%">
               <Box flex={1}>
-                <Tile label="Money goals" hint="How far, never how much">
-                  {moneyGoals.length === 0 ? (
-                    <Notice kind="empty" title="No money goals yet" />
-                  ) : (
-                    <Stack gap="sm" flex={1} justify="space-between">
-                      {moneyGoals.map((goal) => (
-                        <Stack key={goal.id} gap={0}>
-                          <Group justify="space-between" wrap="nowrap">
-                            <Text fw={700}>{goal.title}</Text>
-                            <Text size="sm" c="dimmed">
-                              {goalStanding(goal.progress)}
-                            </Text>
-                          </Group>
-                          <GoalDrawing progress={goal.progress} label={goal.title} size="lg" />
-                        </Stack>
-                      ))}
-                    </Stack>
-                  )}
-                </Tile>
+                <WidgetSlot widget="goals.money" />
               </Box>
               <Notice
                 kind="not-connected"

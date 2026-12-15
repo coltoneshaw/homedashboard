@@ -104,6 +104,15 @@ export function Tile({
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  if (frame?.isEmbedded) {
+    return (
+      <TileFrameContext value={undefined}>
+        <Stack gap="md" flex={1}>
+          {children}
+        </Stack>
+      </TileFrameContext>
+    );
+  }
   const arranging = frame?.arranging;
   const size = frame?.size ?? ownSize;
   const drag = arranging?.drag ?? ownDrag;

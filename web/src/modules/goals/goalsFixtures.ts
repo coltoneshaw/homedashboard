@@ -91,7 +91,7 @@ export interface Goal {
   */
   history?: readonly { label: string; value: number }[];
   /**
-  Something on the dashboard this goal follows (see goalLinks). A goal that
+  Something on the dashboard this goal follows (a metric some module offers). A goal that
   follows takes its number, its status and its history from there, so the
   ones written here are only where it starts if the link is taken away.
   */
