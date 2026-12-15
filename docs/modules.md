@@ -205,7 +205,7 @@ Done, on `worktree-dashboard`:
 - Steps 1 to 3. The engine is `shared/board`. Goals, Today and each person's page are boards. No module imports another, and lint refuses one that tries.
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
-- From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test.
+- From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test. `docs/catalogue.json`, written by `make catalogue` from the module list and held current the same way, and drawn at the foot of `/design`.
 - On an enrolled wall, Arrange asks which parent is there and for their PIN (`ParentGate`). A screen with no server, or never enrolled, arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed there yet.
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.

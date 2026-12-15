@@ -64,6 +64,7 @@ import {
   sampleSpans,
 } from '@/shared/sample/sampleWeek';
 import fajitas from '@/shared/sample/pictures/fajitas.svg';
+import { CataloguePanel } from './CataloguePanel';
 import { Specimen } from './Specimen';
 
 const toBuySample = 2;
@@ -675,6 +676,10 @@ export function DesignPage() {
             onTalk={() => undefined}
           />
         </Specimen>
+
+        <Tile>
+          <CataloguePanel />
+        </Tile>
       </Stack>
     </ThemedMantine>
   );

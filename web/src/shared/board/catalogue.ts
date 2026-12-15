@@ -1,0 +1,57 @@
+import type { Module } from './module';
+
+/**
+One module as plain data: everything it brings, by name and id.
+*/
+export interface CatalogueEntry {
+  id: string;
+  name: string;
+  /**
+  Its dock entry's address, when it has a place in the dock.
+  */
+  dock?: string;
+  pages: readonly string[];
+  widgets: readonly {
+    id: string;
+    name: string;
+    /**
+    The shapes it can take, across by down. The first is the one it starts in.
+    */
+    sizes: readonly string[];
+    /**
+    True for a widget that only goes on one person's board.
+    */
+    isPersonal: boolean;
+  }[];
+  sheets: readonly string[];
+  metrics: readonly { id: string; name: string }[];
+  admin: readonly { path: string; label: string }[];
+  /**
+  True when it tells the dock how much each person has left.
+  */
+  hasAttention: boolean;
+}
+
+/**
+The whole dashboard as plain data: what each module puts on the wall. It is
+kept in `docs/catalogue.json`, where a change to it shows in review, and
+drawn on the design page.
+*/
+export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry[] {
+  return modules.map((module) => ({
+    id: module.id,
+    name: module.name,
+    ...(module.nav && { dock: module.nav.to }),
+    pages: (module.routes ?? []).map((route) => route.path),
+    widgets: (module.widgets ?? []).map((widget) => ({
+      id: widget.id,
+      name: widget.name,
+      sizes: widget.sizes,
+      isPersonal: widget.isPersonal,
+    })),
+    sheets: (module.sheets ?? []).map((sheet) => sheet.id),
+    metrics: (module.metrics ?? []).map((metric) => ({ id: metric.id, name: metric.name })),
+    admin: (module.admin ?? []).map((section) => ({ path: section.path, label: section.label })),
+    hasAttention: module.useAttention !== undefined,
+  }));
+}
