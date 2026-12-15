@@ -115,3 +115,30 @@ export function daySpan(from: Day, to: Day): string {
   const end = write(to, isOneMonth ? { day: 'numeric' } : { month: 'long', day: 'numeric' });
   return `${start} to ${end}`;
 }
+
+/**
+The day an instant the API sent falls on, in a zone.
+*/
+export function dayOf(instant: string, timeZone: string): Day {
+  return dayIn(new Date(instant), timeZone);
+}
+
+/**
+Minutes since midnight at an instant the API sent, in a zone.
+*/
+export function minutesOf(instant: string, timeZone: string): number {
+  return minutesIn(new Date(instant), timeZone);
+}
+
+/**
+An instant the API sent, in words, in a zone: "Dec 14, 10:05 AM".
+*/
+export function whenWords(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(instant));
+}

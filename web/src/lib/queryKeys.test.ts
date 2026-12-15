@@ -29,8 +29,9 @@ describe('query keys', () => {
   });
 
   it('has a root for every topic a platform write names', () => {
-    // A module's topics are its own id; these are the ones shared screens hold.
-    const shared = new Set(['todos', 'stars', 'goals']);
+    // A module's topics are its own id, and its keys its own (keysFor): these
+    // are the ones shared screens hold, and the modules a platform write tells.
+    const shared = new Set(['todos', 'stars', 'goals', 'calendar']);
     const named = new Set(Object.values(routeTopics).flat());
     for (const topic of named) {
       if (shared.has(topic)) continue;

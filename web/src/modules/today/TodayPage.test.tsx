@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
-import { renderUi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { calendarEvent, personList } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
 
 describe('TodayPage', () => {
@@ -10,14 +11,29 @@ describe('TodayPage', () => {
     resetBoards();
   });
 
-  it('shows the day, dinner, each person and the days ahead', () => {
+  it('shows the day, dinner, each person and the days ahead', async () => {
+    // The calendar's tiles are real: the rest of Today is still a draft.
+    stubApi({
+      'GET /calendar/events': () => ({
+        events: [
+          calendarEvent({
+            title: 'Colton away',
+            isAllDay: true,
+            isFamily: false,
+            personIds: [1],
+            start: '2026-12-16T06:00:00Z',
+            end: '2026-12-18T06:00:00Z',
+            timeLabel: 'All day',
+          }),
+        ],
+      }),
+      'GET /people': () => personList(),
+    });
     renderUi(<TodayPage />, { route: '/today' });
+    expect(await screen.findByText('Colton away')).toBeVisible();
     expect(screen.getByRole('heading', { name: '10:05' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
     expect(screen.getByText('Dinners this week')).toBeVisible();
-    expect(screen.getByText('Colton away')).toBeVisible();
-    expect(screen.getByText('Snow after 4')).toBeVisible();
-    expect(screen.getByText('Start crock pot 9:00')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
     expect(screen.getByText("Everyone's day")).toBeVisible();
     expect(screen.getAllByText('2 left').length).toBeGreaterThan(0);

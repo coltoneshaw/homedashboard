@@ -19,10 +19,16 @@ import type {
   GoalStatus,
   GoalViz,
   Health,
+  CalendarEvent,
+  CalendarFeed,
   Integration,
+  IntegrationAccount,
+  IntegrationAuthorize,
   IntegrationField,
   IntegrationInput,
   IntegrationList,
+  IntegrationRun,
+  IntegrationRunList,
   LiveChange,
   LiveHello,
   LivePing,
@@ -86,6 +92,79 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failures: 0,
+    canSync: false,
+    isPerPerson: false,
+    accounts: [],
+    ...overrides,
+  };
+}
+
+export function integrationAccount(
+  overrides: Partial<IntegrationAccount> = {},
+): IntegrationAccount {
+  return {
+    personId: 1,
+    state: 'connected',
+    authorizedAt: NOW,
+    checkedAt: NOW,
+    okAt: NOW,
+    failure: '',
+    ...overrides,
+  };
+}
+
+export function integrationRun(overrides: Partial<IntegrationRun> = {}): IntegrationRun {
+  return {
+    id: 1,
+    cause: 'timer',
+    startedAt: NOW,
+    finishedAt: NOW,
+    isOk: true,
+    failure: '',
+    fetched: 12,
+    changed: 2,
+    ...overrides,
+  };
+}
+
+export function integrationRunList(
+  overrides: Partial<IntegrationRunList> = {},
+): IntegrationRunList {
+  return { runs: [integrationRun()], ...overrides };
+}
+
+export function integrationAuthorize(
+  overrides: Partial<IntegrationAuthorize> = {},
+): IntegrationAuthorize {
+  return { url: 'https://accounts.example.test/authorize?state=abc', ...overrides };
+}
+
+// ── Calendar ────────────────────────────────────────
+
+export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
+  return {
+    id: 'feed-1',
+    title: 'Soccer practice',
+    start: '2026-12-14T23:00:00Z',
+    end: '2026-12-15T00:00:00Z',
+    isAllDay: false,
+    isFamily: true,
+    isMasked: false,
+    personIds: [],
+    kind: 'event',
+    timeLabel: '5:00 to 6:00',
+    ...overrides,
+  };
+}
+
+export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFeed {
+  return {
+    id: 1,
+    name: 'Family',
+    shows: 'everything',
+    readAsPersonId: 1,
+    syncedAt: NOW,
     ...overrides,
   };
 }
@@ -119,6 +198,10 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failures: 0,
+    canSync: false,
+    isPerPerson: false,
+    accounts: [],
     ...overrides,
   };
 }
