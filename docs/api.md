@@ -49,6 +49,14 @@ Each operation names one capability:
 
 Reading what the wall shows is `CapWall`. Changing how the household is set up is `CapParent`. Something a child does at the wall (ticking a chore) is `CapWall`.
 
+### Kid lock
+
+A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`). The lock is the device's, is in the session answer as `isLocked`, survives a reload, and ends only when a parent unlocks it.
+
+- A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
+- The two writes it still takes from anyone are signing in with a PIN and signing out, marked `kit.EvenLocked()`. Nothing else should be.
+- The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
+
 ## 4. Payloads
 
 - JSON, camelCase keys.

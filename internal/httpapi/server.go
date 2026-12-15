@@ -253,6 +253,13 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
 			return
 		}
+		// Kid lock: a locked screen shows everything and changes nothing
+		// until a parent taps their PIN. 423 is what the app listens for to
+		// ask for one.
+		if d := id.Device; write && d != nil && d.LockedAt != nil && !id.Principal.Parent() && !kit.WorksLocked(ctx.Operation()) {
+			_ = huma.WriteErr(api, ctx, http.StatusLocked, "This screen is locked. It needs a parent's PIN.")
+			return
+		}
 		next(huma.WithContext(ctx, auth.With(ctx.Context(), id)))
 	}
 }

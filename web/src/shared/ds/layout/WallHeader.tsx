@@ -1,5 +1,6 @@
 import { Badge, Group, Stack, Text, Title, useMantineTheme } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { useHeaderTools } from './headerTools';
 import { Lights } from './Lights';
 
 interface HeaderPill {
@@ -38,6 +39,7 @@ greeting and decoration here and nowhere else.
 */
 export function WallHeader({ time, date, pills, aside }: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
+  const tools = useHeaderTools();
   return (
     <Stack gap="sm">
       {preset?.decoration === 'lights' ? <Lights /> : null}
@@ -67,6 +69,7 @@ export function WallHeader({ time, date, pills, aside }: WallHeaderProperties) {
             </Badge>
           ))}
           {aside}
+          {tools}
         </Group>
       </Group>
     </Stack>

@@ -20,6 +20,7 @@ import (
 // in the OpenAPI document.
 const (
 	capKey          = "cap"
+	lockedKey       = "evenLocked"
 	moduleKey       = "module"
 	moduleExtension = "x-module"
 )
@@ -98,6 +99,20 @@ func Op(id, method, path, summary, tag string, need auth.Cap, opts ...func(*huma
 		opt(&o)
 	}
 	return o
+}
+
+// EvenLocked marks a write that a locked screen still takes from anyone:
+// signing in with a PIN and signing out again. Every other write on a locked
+// screen needs a parent, which is the whole of kid lock, so this is for the
+// way in and nothing else.
+func EvenLocked() func(*huma.Operation) {
+	return func(o *huma.Operation) { o.Metadata[lockedKey] = true }
+}
+
+// WorksLocked reports whether an operation was marked EvenLocked.
+func WorksLocked(o *huma.Operation) bool {
+	marked, _ := o.Metadata[lockedKey].(bool)
+	return marked
 }
 
 // Status sets the status of a successful answer, such as 201 for a create.

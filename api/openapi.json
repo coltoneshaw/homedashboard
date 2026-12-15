@@ -1097,6 +1097,18 @@
         ],
         "type": "object"
       },
+      "ScreenLock": {
+        "additionalProperties": false,
+        "properties": {
+          "isLocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isLocked"
+        ],
+        "type": "object"
+      },
       "Session": {
         "additionalProperties": false,
         "properties": {
@@ -1134,6 +1146,9 @@
           "idleSeconds": {
             "format": "int64",
             "type": "integer"
+          },
+          "isLocked": {
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -1189,6 +1204,7 @@
         "required": [
           "authenticated",
           "kind",
+          "isLocked",
           "canAdmin",
           "serverTime",
           "clockFrozen",
@@ -3220,6 +3236,59 @@
           }
         },
         "summary": "Enrol this browser as a device",
+        "tags": [
+          "Session"
+        ]
+      }
+    },
+    "/session/lock": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nKid lock. A locked screen shows everything, and answers 423 to any change that does not come from a parent. It is kept against the device, so it survives a reload, and it never ends by itself.",
+        "operationId": "put-screen-lock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreenLock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Lock this screen, or unlock it",
         "tags": [
           "Session"
         ]

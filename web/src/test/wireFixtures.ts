@@ -37,6 +37,7 @@ import type {
   SettingsInput,
   StarBank,
   StarLight,
+  ScreenLock,
   StartPinSession,
   Todo,
   TodoList,
@@ -103,6 +104,7 @@ export function session(overrides: Partial<Session> = {}): Session {
     deviceId: 1,
     deviceName: 'Living room wall',
     deviceKind: 'wall',
+    isLocked: false,
     canAdmin: false,
     serverTime: NOW,
     clockFrozen: true,
@@ -119,6 +121,10 @@ export function session(overrides: Partial<Session> = {}): Session {
 
 export function enrollDevice(overrides: Partial<EnrollDevice> = {}): EnrollDevice {
   return { token: 'hdd_0123456789abcdefghijklmnopqrstuv', ...overrides };
+}
+
+export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
+  return { isLocked: true, ...overrides };
 }
 
 export function startPinSession(overrides: Partial<StartPinSession> = {}): StartPinSession {

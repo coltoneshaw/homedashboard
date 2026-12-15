@@ -4,7 +4,14 @@ error handling has one shape: a non-2xx answer becomes an ApiError carrying
 the status and the server's own explanation.
 */
 
+import { throughLock } from './lock';
+
 export const API_PREFIX = '/api/v1';
+
+/**
+What the server answers a change with on a screen that is locked.
+*/
+const LOCKED = 423;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -55,7 +62,13 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
   }
-  const response = await fetch(`${API_PREFIX}${path}`, init);
+  const attempt = () => fetch(`${API_PREFIX}${path}`, init);
+  let response = await attempt();
+  if (response.status === LOCKED) {
+    // Kid lock: ask for a parent's PIN and make the change again with it.
+    const again = await throughLock(attempt);
+    if (again.isOpen) response = again.value;
+  }
   if (!response.ok) {
     throw new ApiError(response.status, await problemMessage(response));
   }

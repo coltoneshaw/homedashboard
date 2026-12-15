@@ -31,6 +31,7 @@ export function useAskParent(purpose: string): {
           setWaiting(undefined);
         }}
         onUnlocked={() => {
+          setWaiting(undefined);
           waiting?.run();
         }}
       />

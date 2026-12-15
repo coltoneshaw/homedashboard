@@ -20,7 +20,10 @@ type Device struct {
 	LayoutMode  string
 	ColorScheme string
 	LastSeenAt  *time.Time
-	CreatedAt   time.Time
+	// LockedAt is when a parent locked the screen, or nil when it is not
+	// locked. A locked screen takes no change without a parent.
+	LockedAt  *time.Time
+	CreatedAt time.Time
 }
 
 // DeviceParams is what creating or updating a device takes.
@@ -37,11 +40,12 @@ type DeviceParams struct {
 	CreatedAt time.Time
 }
 
-const deviceColumns = `id, name, kind, idle_seconds, layout_mode, color_scheme, last_seen_at, created_at`
+const deviceColumns = `id, name, kind, idle_seconds, layout_mode, color_scheme, last_seen_at, locked_at, created_at`
 
 func scanDevice(row pgx.Row) (Device, error) {
 	var d Device
-	err := row.Scan(&d.ID, &d.Name, &d.Kind, &d.IdleSeconds, &d.LayoutMode, &d.ColorScheme, &d.LastSeenAt, &d.CreatedAt)
+	err := row.Scan(&d.ID, &d.Name, &d.Kind, &d.IdleSeconds, &d.LayoutMode, &d.ColorScheme, &d.LastSeenAt, &d.LockedAt,
+		&d.CreatedAt)
 	return d, err
 }
 
@@ -138,6 +142,24 @@ func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {
 		}
 		return db.PinSessionEndForDeviceTx(ctx, tx, id)
 	})
+}
+
+// DeviceSetLocked locks a screen or unlocks it, and returns it as it now is.
+// Locking one that is locked keeps when it was first locked.
+func (db *DB) DeviceSetLocked(ctx context.Context, id int64, locked bool) (Device, error) {
+	var at *time.Time
+	if locked {
+		now := db.now()
+		at = &now
+	}
+	d, err := scanDevice(db.pool.QueryRow(ctx, `
+		UPDATE devices SET locked_at = CASE WHEN $2::timestamptz IS NULL THEN NULL ELSE COALESCE(locked_at, $2) END
+		WHERE id = $1 AND revoked_at IS NULL
+		RETURNING `+deviceColumns, id, at))
+	if err != nil {
+		return Device{}, fmt.Errorf("store: lock device %d: %w", id, pgErr(err))
+	}
+	return d, nil
 }
 
 // DeviceTouch records that a device was just seen.

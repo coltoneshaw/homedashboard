@@ -10,9 +10,12 @@ interface ParentGateProperties {
   */
   purpose: string;
   isOpen: boolean;
+  /**
+  Called when it is dismissed without a PIN being accepted.
+  */
   onClose: () => void;
   /**
-  Called once a parent's PIN has been accepted.
+  Called once a parent's PIN has been accepted, in place of onClose.
   */
   onUnlocked: () => void;
 }
@@ -26,9 +29,12 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
   const [personId, setPersonId] = useState<number>();
   const parents = useParentsWithPin(isOpen);
   const start = useStartPin();
-  const close = () => {
+  const forget = () => {
     setPersonId(undefined);
     start.reset();
+  };
+  const close = () => {
+    forget();
     onClose();
   };
   return (
@@ -65,7 +71,7 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
                     { personId: person.id, pin },
                     {
                       onSuccess: () => {
-                        close();
+                        forget();
                         onUnlocked();
                       },
                     },

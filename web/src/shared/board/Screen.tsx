@@ -1,6 +1,8 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
+import { LockButton } from './LockButton';
+import { LockHost } from './LockHost';
 import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
@@ -68,7 +70,7 @@ function RollUp({ modules, counts, children }: RollUpProperties) {
   );
 }
 
-type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people' | 'preset'> & {
+type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people' | 'preset' | 'tools'> & {
   /**
   The faces in the dock. Left out, the family as the server keeps it, each
   with what they have left today; with no server, the sample family.
@@ -81,7 +83,8 @@ A wall screen as the shell draws it: the frame from the design system, the
 dock filled from the modules that are switched on, each face with what the
 modules and the notices say that person has left, each dock icon with what
 the notices say about its module, every module's sheets ready to open, the
-alerts over all of it, and all of it in the theme the server says is on.
+alerts over all of it, kid lock at the top and behind every change, and all
+of it in the theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
   const { nav, modules } = useRegistry();
@@ -109,22 +112,29 @@ export function Screen({ children, people, ...frame }: Frame) {
     <WallScreen
       nav={dock}
       preset={preset}
+      tools={<LockButton />}
       people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
       {...frame}
     >
       {children}
       <SheetHost />
       <AlertHost />
+      <LockHost />
     </WallScreen>
   );
   if (people) return draw(people);
-  // The server's family comes with what each person really has left. The
-  // sample family gets what the modules' sample data says.
-  if (!family.isSample) return draw(family.people);
+  // The server's family comes with what each person really has left; the
+  // sample family gets what the modules' sample data says. Either way the
+  // screen is drawn at the same place in the tree, so nothing on it is
+  // thrown away and started again when the family arrives.
   return (
     <RollUp modules={asking} counts={{}}>
       {(counts) =>
-        draw(family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 })))
+        draw(
+          family.isSample
+            ? family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 }))
+            : family.people,
+        )
       }
     </RollUp>
   );

@@ -17,6 +17,9 @@ type Session struct {
 	// PersonID and Role are set when a person is signed in (PIN or SSO).
 	PersonID *int64  `json:"personId,omitempty"`
 	Role     *string `json:"role,omitempty" enum:"parent,kid" tstype:"'parent' | 'kid'"`
+	// IsLocked is true on a screen a parent has locked: it shows everything
+	// and takes no change without a parent's PIN.
+	IsLocked bool `json:"isLocked"`
 	// CanAdmin is true for a parent, however they signed in, and for a
 	// service token with the admin scope.
 	CanAdmin bool `json:"canAdmin"`
@@ -72,4 +75,10 @@ type SettingsInput struct {
 	ResetWeekday int    `json:"resetWeekday" minimum:"1" maximum:"7"`
 	DinnerTime   string `json:"dinnerTime" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	IdleSeconds  int    `json:"idleSeconds" minimum:"15" maximum:"3600"`
+}
+
+// ScreenLock is the request body for PUT /api/v1/session/lock.
+type ScreenLock struct {
+	// IsLocked locks this screen, or unlocks it.
+	IsLocked bool `json:"isLocked"`
 }

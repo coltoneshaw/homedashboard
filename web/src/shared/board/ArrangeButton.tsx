@@ -5,6 +5,7 @@ import classes from './ArrangeButton.module.css';
 import type { BoardLayout } from './boardStore';
 import { useRegistry } from './registry';
 import { useAskParent } from './useAskParent';
+import { useLeave, useScreenLock } from './useScreenLock';
 import type { Widget } from './widget';
 
 interface ArrangeButtonProperties {
@@ -78,6 +79,8 @@ export function ArrangeButton({
   // screen with no server, or one that was never enrolled, has nothing to
   // unlock: it arranges for itself, and the board says it was not saved.
   const parent = useAskParent('arrange this page');
+  const { isLocked } = useScreenLock();
+  const leave = useLeave();
   const offered = registry.widgets.filter(
     (widget) =>
       (!palette || palette.includes(widget.id)) &&
@@ -133,8 +136,11 @@ export function ArrangeButton({
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
         leftSection={<IconLayoutDashboard aria-hidden />}
         onClick={() => {
-          if (isArranging) onChange(false);
-          else {
+          if (isArranging) {
+            onChange(false);
+            // On a locked screen the PIN was for arranging and nothing after it.
+            if (isLocked) void leave();
+          } else {
             parent.ask(() => {
               onChange(true);
             });

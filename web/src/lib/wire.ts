@@ -387,6 +387,11 @@ export interface Session {
   personId?: number /* int64 */;
   role?: 'parent' | 'kid';
   /**
+   * IsLocked is true on a screen a parent has locked: it shows everything
+   * and takes no change without a parent's PIN.
+   */
+  isLocked: boolean;
+  /**
    * CanAdmin is true for a parent, however they signed in, and for a
    * service token with the admin scope.
    */
@@ -467,6 +472,15 @@ export interface SettingsInput {
   resetWeekday: number /* int */;
   dinnerTime: string;
   idleSeconds: number /* int */;
+}
+/**
+ * ScreenLock is the request body for PUT /api/v1/session/lock.
+ */
+export interface ScreenLock {
+  /**
+   * IsLocked locks this screen, or unlocks it.
+   */
+  isLocked: boolean;
 }
 
 //////////

@@ -1,6 +1,7 @@
 import { ActionIcon, Group, Title } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { useHeaderTools } from './headerTools';
 
 interface PageBarProperties {
   title: string;
@@ -18,6 +19,7 @@ interface PageBarProperties {
 The top of an inner screen: where you are, the way back, and what you can do here.
 */
 export function PageBar({ title, onBack, actions }: PageBarProperties) {
+  const tools = useHeaderTools();
   return (
     <Group justify="space-between" align="center" gap="lg">
       <Group gap="md" wrap="nowrap">
@@ -28,7 +30,12 @@ export function PageBar({ title, onBack, actions }: PageBarProperties) {
         ) : null}
         <Title order={2}>{title}</Title>
       </Group>
-      {actions ? <Group gap="sm">{actions}</Group> : null}
+      {actions || tools ? (
+        <Group gap="sm">
+          {actions}
+          {tools}
+        </Group>
+      ) : null}
     </Group>
   );
 }

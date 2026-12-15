@@ -6,6 +6,7 @@ import type { WallPreset } from '../theme/presets';
 import { ThemedMantine } from '../theme/ThemedMantine';
 import { pick } from '../internal/pick';
 import { Dock } from './Dock';
+import { HeaderTools } from './headerTools';
 import classes from './WallScreen.module.css';
 import type { DockFaces, DockItem } from './Dock';
 
@@ -38,6 +39,10 @@ interface WallScreenProperties {
   */
   faces?: DockFaces;
   /**
+  Controls for the far end of the header, whichever header the screen uses.
+  */
+  tools?: ReactNode;
+  /**
   The theme to draw with. Left out, Everyday.
   */
   preset?: WallPreset;
@@ -55,6 +60,7 @@ export function WallScreen({
   people,
   header,
   faces,
+  tools,
   preset = everyday,
   children,
 }: WallScreenProperties) {
@@ -62,7 +68,7 @@ export function WallScreen({
   return (
     <ThemedMantine surface={preset}>
       <Stack p="xl" pt="lg" pb={0} gap="md" mih="100vh" className={pick(classes, 'screen')}>
-        {header}
+        <HeaderTools value={tools}>{header}</HeaderTools>
         {children}
         <Box
           pos={{ base: 'static', sm: 'sticky' }}
