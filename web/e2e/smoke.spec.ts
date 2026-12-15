@@ -37,11 +37,12 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
   await page.getByRole('link', { name: 'See everything that was fetched' }).click();
   await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
-  await expect(page.getByText(/Nothing to show\./)).toBeVisible();
-  const routine = page.getByRole('switch', { name: /Show routine runs/ });
-  await routine.click();
-  await expect(routine).toBeChecked();
-  await expect(page.getByText('Nothing has been recorded yet.')).toBeVisible();
+  // Signing in as a parent was a change made through the API: it is here.
+  await expect(
+    page.getByRole('list', { name: 'Log entries' }).getByRole('listitem').first(),
+  ).toBeVisible();
+  await page.getByRole('combobox', { name: 'Level' }).selectOption('error');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
   await expect(page.getByText('No calendars yet.')).toBeVisible();
 });

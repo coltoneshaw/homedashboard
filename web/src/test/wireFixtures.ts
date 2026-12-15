@@ -31,9 +31,9 @@ import type {
   IntegrationInput,
   IntegrationList,
   LogEntry,
-  LogFact,
+  LogActor,
+  LogCall,
   LogList,
-  LogStep,
   LiveChange,
   LiveHello,
   LivePing,
@@ -139,16 +139,16 @@ export function integrationChoiceList(
 
 // ── The log ─────────────────────────────────────────
 
-export function logFact(overrides: Partial<LogFact> = {}): LogFact {
-  return { label: 'Fetched', value: '12', ...overrides };
+export function logActor(overrides: Partial<LogActor> = {}): LogActor {
+  return { kind: 'system', name: '', ...overrides };
 }
 
-export function logStep(overrides: Partial<LogStep> = {}): LogStep {
+export function logCall(overrides: Partial<LogCall> = {}): LogCall {
   return {
-    label: 'GET ha.local/api/states',
-    result: '200',
+    request: 'GET ha.local/api/states',
+    status: '200',
     isOk: true,
-    tookMs: 120,
+    durationMs: 120,
     note: '',
     ...overrides,
   };
@@ -157,24 +157,35 @@ export function logStep(overrides: Partial<LogStep> = {}): LogStep {
 export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
   return {
     id: 1,
+    time: NOW,
+    level: 'info',
+    message: 'Read Home Assistant',
+    code: '',
+    error: '',
+    detail: '',
+    source: 'sync',
     module: 'house',
     moduleName: 'House',
     kind: 'sync',
+    caller: 'house.sync',
     subject: 'home_assistant',
-    title: 'Read Home Assistant',
-    isOk: true,
-    isQuiet: false,
-    detail: '',
-    startedAt: NOW,
-    tookMs: 420,
-    facts: [logFact(), logFact({ label: 'Changed', value: '2' })],
-    steps: [logStep()],
+    actor: logActor(),
+    ip: '',
+    requestId: '',
+    durationMs: 420,
+    fields: { why: 'timer', fetched: '12', changed: '2' },
+    calls: [logCall()],
     ...overrides,
   };
 }
 
 export function logList(overrides: Partial<LogList> = {}): LogList {
-  return { entries: [logEntry()], hasMore: false, ...overrides };
+  return {
+    entries: [logEntry()],
+    hasMore: false,
+    codes: ['forbidden', 'upstream_refused', 'upstream_unreachable', 'internal'],
+    ...overrides,
+  };
 }
 
 export function integrationAuthorize(

@@ -30,11 +30,6 @@ const (
 	kindCheck = "check"
 )
 
-// causeWords is why an outside system was tried, as the log says it.
-var causeWords = map[string]string{
-	CauseTimer: "It was due", CauseManual: "Someone asked", CauseCheck: "Someone asked",
-}
-
 const (
 	// syncTick is how often a sync job looks at whether it is due.
 	syncTick = time.Minute
@@ -152,10 +147,10 @@ func attempt(
 			}
 		}
 		entry := Entry{
-			Module: integration.Module, Kind: kindSync, Subject: key, Title: "Read " + integration.Name,
+			Source: SourceSync, Module: integration.Module, Kind: kindSync, Subject: key, Title: "Read " + integration.Name,
 			Err: runErr, Detail: failureSentence(runErr), Quiet: report.Changed == 0,
 			PersonID: conn.PersonID, Started: started, Calls: calls,
-			Facts: []Fact{{"Why", causeWords[cause]}, Count("Fetched", report.Fetched), Count("Changed", report.Changed)},
+			Facts: []Fact{{"why", cause}, Count("fetched", report.Fetched), Count("changed", report.Changed)},
 		}
 		if cause == CauseCheck {
 			entry.Kind, entry.Title, entry.Facts = kindCheck, "Checked "+integration.Name, entry.Facts[:1]

@@ -234,75 +234,117 @@ export interface ApiTokenCreated {
 // source: log.go
 
 /**
- * LogEntry is one thing the dashboard did on its own: a read of an outside
- * system, a job that sent something.
+ * LogEntry is one thing the dashboard did, as the log keeps it: a change
+ * made through the API, a read of an outside system, a module's own work.
+ * It is the same record on the screen and in the export.
  */
 export interface LogEntry {
   id: number /* int64 */;
+  time: string /* RFC3339 */;
+  /**
+   * Level is debug for what worked and changed nothing, info for what
+   * worked, warn for what was refused and error for what failed.
+   */
+  level: 'debug' | 'info' | 'warn' | 'error';
+  /**
+   * Message says what was done.
+   */
+  message: string;
+  /**
+   * Code is why it did not work, in one word from a fixed list
+   * (docs/api.md): forbidden, upstream_unreachable. "" when it worked.
+   */
+  code: string;
+  /**
+   * Error is the error as it was, "" when it worked.
+   */
+  error: string;
+  /**
+   * Detail says how it went, in a sentence; "" when there is no more to
+   * say.
+   */
+  detail: string;
+  /**
+   * Source is api for a request, sync for a read of an outside system and
+   * service for a module's own work.
+   */
+  source: 'api' | 'sync' | 'service';
   /**
    * Module wrote it, and ModuleName is what a parent knows the module as.
    */
   module: string;
   moduleName: string;
   /**
-   * Kind is the module's word for what sort of thing it was, and Subject
-   * which of them: an integration's key.
+   * Kind is the caller inside the module: an operation's id, "sync".
+   * Caller is the two together, "calendar.sync".
    */
   kind: string;
+  caller: string;
+  /**
+   * Subject is which thing it was about: an integration's key.
+   */
   subject: string;
   /**
-   * Title says what was done.
+   * Actor is who did it.
    */
-  title: string;
-  isOk: boolean;
+  actor: LogActor;
   /**
-   * IsQuiet marks routine: it worked and nothing came of it.
-   */
-  isQuiet: boolean;
-  /**
-   * Detail says how it went, in a sentence; "" when there is no more to
-   * say than the facts.
-   */
-  detail: string;
-  /**
-   * PersonID is whose it was, when it was one person's.
+   * PersonID is whose thing it was about, when it was one person's.
    */
   personId?: number /* int64 */;
-  startedAt: string /* RFC3339 */;
   /**
-   * TookMs is how long it took, in milliseconds.
+   * IP is the address the request came from, "" outside one.
    */
-  tookMs: number /* int64 */;
+  ip: string;
   /**
-   * Facts are the few values worth reading at a glance, in order.
+   * RequestID is the X-Request-Id of the request it was part of.
    */
-  facts: LogFact[];
+  requestId: string;
   /**
-   * Steps are what it did on the way, in order: the calls it made.
+   * DurationMs is how long it took, in milliseconds.
    */
-  steps: LogStep[];
+  durationMs: number /* int64 */;
+  /**
+   * Fields are the few values kept with it: a request's method, path and
+   * status, what a read fetched.
+   */
+  fields: { [key: string]: string};
+  /**
+   * Calls are the calls it made to an outside system, in order.
+   */
+  calls: LogCall[];
 }
 /**
- * LogFact is one labelled value of a log entry.
+ * LogActor is who did something in the log.
  */
-export interface LogFact {
-  label: string;
-  value: string;
+export interface LogActor {
+  /**
+   * Kind is system for the dashboard on its own, person for someone
+   * signed in, device for a screen nobody is signed in on, token for a
+   * service token and anonymous for a request that proved nothing.
+   */
+  kind: 'system' | 'person' | 'device' | 'token' | 'anonymous';
+  /**
+   * Name is the person's or the screen's, "" when there is none.
+   */
+  name: string;
+  personId?: number /* int64 */;
+  deviceId?: number /* int64 */;
 }
 /**
- * LogStep is one thing a log entry did on the way.
+ * LogCall is one call a log entry made to an outside system.
  */
-export interface LogStep {
+export interface LogCall {
   /**
-   * Label says what: a call's method, host and path. Never a query.
+   * Request is its method, host and path. Never a query.
    */
-  label: string;
+  request: string;
   /**
-   * Result is how it was answered, in a word or a number.
+   * Status is how it was answered: a status code, or "no answer".
    */
-  result: string;
+  status: string;
   isOk: boolean;
-  tookMs: number /* int64 */;
+  durationMs: number /* int64 */;
   /**
    * Note is the outside system's own reason, when it said no.
    */
@@ -317,6 +359,10 @@ export interface LogList {
    * HasMore says there are older ones than these: ask with a higher limit.
    */
   hasMore: boolean;
+  /**
+   * Codes is every code an entry can carry, for a filter.
+   */
+  codes: string[];
 }
 
 //////////

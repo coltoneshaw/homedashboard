@@ -26,8 +26,11 @@ func init() {
 	registerRoundTrip("15_log_entries", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO log_entries (module, kind, subject, title, is_ok, is_quiet, detail, person_id, started_at, took_ms, facts, steps)
-			SELECT 'calendar', 'sync', 'google_calendar', 'Read Google Calendar', true, false, '', p.id, $1, 40, '[]', '[]'
+			INSERT INTO log_entries
+				(level, code, source, actor, actor_person_id, module, kind, subject, title, detail, person_id, started_at, took_ms,
+				 facts, steps)
+			SELECT 'warn', 'forbidden', 'api', 'person', p.id, 'calendar', 'sync', 'google_calendar', 'Read Google Calendar', '', p.id,
+				$1, 40, '[]', '[]'
 			FROM people p WHERE p.name = 'Round Trip Parent'`, foundationAt)
 	})
 }
@@ -126,21 +129,39 @@ func TestTheLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	device, err := db.DeviceCreate(ctx, store.DeviceParams{Name: "Kitchen", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: "hash-kitchen"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	add := func(e store.LogEntry) {
 		t.Helper()
 		clk.Advance(time.Minute)
 		e.StartedAt = clk.Now()
+		if e.Level == "" {
+			e.Level = store.LogInfo
+		}
+		if e.Source == "" {
+			e.Source, e.Actor = "sync", "system"
+		}
 		if err := db.LogAdd(ctx, &e); err != nil {
 			t.Fatal(err)
 		}
 	}
 	add(store.LogEntry{
-		Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar", IsOK: true, PersonID: &parent.ID,
-		Facts: []store.LogFact{{Label: "Fetched", Value: "4"}},
+		Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar", PersonID: &parent.ID,
+		Facts: []store.LogFact{{Label: "fetched", Value: "4"}},
 		Steps: []store.LogStep{{Label: "GET www.googleapis.com/calendar/v3/users/me/calendarList", Result: "200", IsOK: true, TookMs: 80}},
 	})
-	add(store.LogEntry{Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar", IsOK: true, IsQuiet: true})
-	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget", Detail: "It did not answer."})
+	add(store.LogEntry{Level: store.LogDebug, Module: "calendar", Kind: "sync", Subject: "google_calendar", Title: "Read Google Calendar"})
+	add(store.LogEntry{
+		Level: store.LogError, Code: "upstream_unreachable", Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget",
+		Detail: "It did not answer.", Error: "outside: GET api.ynab.com answered 502, 100% of the time",
+	})
+	add(store.LogEntry{
+		Level: store.LogWarn, Code: "forbidden", Source: "api", Module: "platform", Kind: "update-settings", Title: "Change the settings",
+		Actor: "person", ActorPersonID: &parent.ID, ActorDeviceID: &device.ID, IP: "192.168.1.20", RequestID: "abc123def456",
+		Facts: []store.LogFact{{Label: "status", Value: "403"}},
+	})
 
 	list := func(f store.LogFilter) []store.LogEntry {
 		t.Helper()
@@ -151,23 +172,65 @@ func TestTheLog(t *testing.T) {
 		}
 		return got
 	}
-	// Newest first, and the routine one stays out until it is asked for.
+	// Newest first, and the routine one stays out until debug is asked for.
 	notable := list(store.LogFilter{})
-	if len(notable) != 2 || notable[0].Module != "money" || notable[0].IsOK || notable[0].Facts == nil || notable[0].Steps == nil {
+	if len(notable) != 3 || notable[0].Kind != "update-settings" || notable[1].Level != store.LogError ||
+		notable[1].Code != "upstream_unreachable" || notable[1].IsOK() || notable[1].Facts == nil || notable[1].Steps == nil {
 		t.Fatalf("what is worth reading: %+v", notable)
 	}
-	if first := notable[1]; len(first.Facts) != 1 || first.Facts[0].Value != "4" || len(first.Steps) != 1 ||
-		first.Steps[0].Result != "200" || first.PersonID == nil || *first.PersonID != parent.ID {
+	if req := notable[0]; req.Actor != "person" || req.ActorPersonID == nil || *req.ActorPersonID != parent.ID ||
+		req.ActorDeviceID == nil || *req.ActorDeviceID != device.ID || req.IP != "192.168.1.20" || req.RequestID != "abc123def456" {
+		t.Fatalf("who did it and from where: %+v", req)
+	}
+	if first := notable[2]; len(first.Facts) != 1 || first.Facts[0].Value != "4" || len(first.Steps) != 1 ||
+		first.Steps[0].Result != "200" || first.PersonID == nil || *first.PersonID != parent.ID || !first.IsOK() ||
+		first.Actor != "system" || first.ActorPersonID != nil {
 		t.Fatalf("an entry with its parts: %+v", first)
 	}
-	if all := list(store.LogFilter{Routine: true}); len(all) != 3 {
+	if all := list(store.LogFilter{Level: store.LogDebug}); len(all) != 4 || all[2].Level != store.LogDebug {
 		t.Fatalf("with the routine ones: %+v", all)
 	}
-	if got := list(store.LogFilter{Result: "failed"}); len(got) != 1 || got[0].Subject != "budget" {
+	if got := list(store.LogFilter{Level: store.LogWarn}); len(got) != 2 {
+		t.Fatalf("warnings and up: %+v", got)
+	}
+	if got := list(store.LogFilter{Level: store.LogError}); len(got) != 1 || got[0].Subject != "budget" {
 		t.Fatalf("what failed: %+v", got)
 	}
-	if got := list(store.LogFilter{Module: "calendar", Kind: "sync", Subject: "google_calendar", Result: "ok", Routine: true}); len(got) != 2 {
+	if got := list(store.LogFilter{Code: "forbidden"}); len(got) != 1 || got[0].Source != "api" {
+		t.Fatalf("by code: %+v", got)
+	}
+	if got := list(store.LogFilter{Code: "locked"}); len(got) != 0 {
+		t.Fatalf("a code nothing has: %+v", got)
+	}
+	if got := list(store.LogFilter{Source: "sync", Level: store.LogDebug}); len(got) != 3 {
+		t.Fatalf("by source: %+v", got)
+	}
+	if got := list(store.LogFilter{Module: "calendar", Kind: "sync", Subject: "google_calendar", Level: store.LogDebug}); len(got) != 2 {
 		t.Fatalf("narrowed every way: %+v", got)
+	}
+	// Words are found wherever an entry says them, a request by its id,
+	// and a % finds itself.
+	if got := list(store.LogFilter{Search: "google"}); len(got) != 1 || got[0].Module != "calendar" {
+		t.Fatalf("found by words: %+v", got)
+	}
+	if got := list(store.LogFilter{Search: "answered 502"}); len(got) != 1 || got[0].Module != "money" {
+		t.Fatalf("found by its error: %+v", got)
+	}
+	if got := list(store.LogFilter{Search: "abc123def456"}); len(got) != 1 || got[0].Module != "platform" {
+		t.Fatalf("found by request id: %+v", got)
+	}
+	if got := list(store.LogFilter{Search: "100%"}); len(got) != 1 || got[0].Module != "money" {
+		t.Fatalf("found by words with a percent sign: %+v", got)
+	}
+	if got := list(store.LogFilter{Search: "0%"}); len(got) != 1 {
+		t.Fatalf("a percent sign was read as anything: %+v", got)
+	}
+	// A code goes with not working, and only with it.
+	if err := db.LogAdd(ctx, &store.LogEntry{
+		Level: store.LogInfo, Code: "internal", Source: "sync", Actor: "system", Module: "money", Kind: "sync", Title: "x",
+		StartedAt: clk.Now(),
+	}); err == nil {
+		t.Fatal("an entry that worked was given a code")
 	}
 	// It outlives the person it was for.
 	if err := db.PersonDelete(ctx, parent.ID); err != nil {
@@ -176,10 +239,13 @@ func TestTheLog(t *testing.T) {
 	if got := list(store.LogFilter{Module: "calendar"}); len(got) != 1 || got[0].PersonID != nil {
 		t.Fatalf("after the person is gone: %+v", got)
 	}
+	if got := list(store.LogFilter{Module: "platform"}); len(got) != 1 || got[0].ActorPersonID != nil || got[0].Actor != "person" {
+		t.Fatalf("what the person did, after they are gone: %+v", got)
+	}
 	// Old entries are pruned as new ones are written.
 	clk.Advance(15 * 24 * time.Hour)
-	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget", IsOK: true})
-	if got := list(store.LogFilter{Routine: true}); len(got) != 1 || !got[0].IsOK {
+	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget"})
+	if got := list(store.LogFilter{Level: store.LogDebug}); len(got) != 1 || !got[0].IsOK() {
 		t.Fatalf("after pruning: %+v", got)
 	}
 }

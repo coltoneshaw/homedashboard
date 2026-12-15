@@ -3,6 +3,7 @@ package example_test
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -127,10 +128,11 @@ func TestTheExampleModuleWorksEndToEnd(t *testing.T) {
 	}
 
 	// The log: each check said what it did, with what it found.
-	looked := apitest.Do(t, parent(), http.MethodGet, "/api/v1/logs?module="+example.ID, nil)
+	looked := apitest.Do(t, parent(), http.MethodGet, "/api/v1/logs?source=service&module="+example.ID, nil)
 	apitest.WantStatus(t, looked, http.StatusOK)
-	if got := apitest.Decode[wire.LogList](t, looked).Entries; len(got) != 2 || got[0].Title != "Looked over the plants" ||
-		got[0].ModuleName != "Plants" || !got[0].IsOK || len(got[0].Facts) != 2 || got[0].Facts[1] != (wire.LogFact{Label: "Dry", Value: "3"}) {
+	if got := apitest.Decode[wire.LogList](t, looked).Entries; len(got) != 2 || got[0].Message != "Looked over the plants" ||
+		got[0].ModuleName != "Plants" || got[0].Level != "info" || got[0].Caller != "example.check" || len(got[0].Fields) != 2 ||
+		got[0].Fields["dry"] != "3" || got[0].Actor.Kind != "system" || got[0].Source != "service" {
 		t.Fatalf("the log after two checks: %+v", got)
 	}
 
@@ -332,69 +334,141 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		return apitest.Decode[wire.LogList](t, resp)
 	}
-	fact := func(e wire.LogEntry, label string) string {
-		for _, f := range e.Facts {
-			if f.Label == label {
-				return f.Value
-			}
-		}
-		return ""
-	}
-	all := logs("routine=true&subject=" + example.Almanac).Entries
+	all := logs("level=debug&subject=" + example.Almanac).Entries
 	said := make([]string, 0, len(all))
 	for _, e := range all {
-		said = append(said, e.Kind+" "+fact(e, "Why"))
-		if !e.IsOK && e.Detail != "It did not answer." {
-			t.Fatalf("a failed run says %q", e.Detail)
+		said = append(said, e.Kind+" "+e.Fields["why"]+" "+e.Actor.Kind)
+		if e.Level == "error" && (e.Detail != "It did not answer." || e.Code != "upstream_unreachable" ||
+			!strings.Contains(e.Error, "answered 502")) {
+			t.Fatalf("a failed run says %+v", e)
 		}
 		// A sentence names nothing; a call names where it went and never
 		// what it carried.
-		if strings.Contains(e.Detail, almanac.URL) || strings.Contains(e.Title, almanac.URL) {
+		if strings.Contains(e.Detail, almanac.URL) || strings.Contains(e.Message, almanac.URL) {
 			t.Fatalf("an entry's words name the address: %+v", e)
 		}
-		for _, step := range e.Steps {
-			if strings.Contains(step.Label+step.Note, "sesame") || strings.Contains(step.Label, "?") {
-				t.Fatalf("a call in the log carries a secret or a query: %+v", step)
+		if strings.Contains(e.Error, "sesame") || strings.Contains(e.Error, "?") {
+			t.Fatalf("an entry's error carries a secret or a query: %+v", e)
+		}
+		for _, call := range e.Calls {
+			if strings.Contains(call.Request+call.Note, "sesame") || strings.Contains(call.Request, "?") {
+				t.Fatalf("a call in the log carries a secret or a query: %+v", call)
 			}
 		}
 	}
+	// A parent asked for the two newest, from a screen; the job made the rest.
 	if !slices.Equal(said, []string{
-		"sync Someone asked", "check Someone asked", "sync It was due", "sync It was due", "sync It was due",
+		"sync manual person", "check check person", "sync timer system", "sync timer system", "sync timer system",
 	}) {
 		t.Fatalf("the log: %v", said)
 	}
 	oldest, failed := all[4], all[2]
-	if !oldest.IsOK || fact(oldest, "Fetched") != "1" || fact(oldest, "Changed") != "1" || oldest.IsQuiet ||
-		len(oldest.Steps) != 1 || oldest.Steps[0].Result != "200" || !strings.HasPrefix(oldest.Steps[0].Label, "GET 127.0.0.1") ||
-		oldest.ModuleName != "Plants" || oldest.Title != "Read Almanac" {
+	if oldest.Level != "info" || oldest.Code != "" || oldest.Error != "" || oldest.Fields["fetched"] != "1" ||
+		oldest.Fields["changed"] != "1" || oldest.Caller != "example.sync" || oldest.Source != "sync" ||
+		oldest.IP != "" || oldest.RequestID != "" ||
+		len(oldest.Calls) != 1 || oldest.Calls[0].Status != "200" || !strings.HasPrefix(oldest.Calls[0].Request, "GET 127.0.0.1") ||
+		oldest.ModuleName != "Plants" || oldest.Message != "Read Almanac" {
 		t.Fatalf("the first read: %+v", oldest)
 	}
-	if failed.IsOK || len(failed.Steps) != 1 || failed.Steps[0].IsOK || failed.Steps[0].Result != "502" {
+	if failed.Level != "error" || len(failed.Calls) != 1 || failed.Calls[0].IsOK || failed.Calls[0].Status != "502" {
 		t.Fatalf("a failed read: %+v", failed)
 	}
-	// The read a parent asked for changed nothing: it is routine, and left
+	// The read a parent asked for changed nothing: it is debug, and left
 	// out until asked for. A check someone asked for is always worth seeing.
-	if !all[0].IsQuiet || all[1].IsQuiet {
+	if all[0].Level != "debug" || all[1].Level != "info" || all[0].RequestID == "" || all[0].IP == "" {
 		t.Fatalf("which are routine: %+v", all[:2])
 	}
 	if got := logs("subject=" + example.Almanac).Entries; len(got) != 4 {
 		t.Fatalf("without the routine ones: %d entries", len(got))
 	}
-	if got := logs("result=failed&subject=" + example.Almanac); len(got.Entries) != 2 || got.HasMore {
+	if got := logs("level=error&subject=" + example.Almanac); len(got.Entries) != 2 || got.HasMore {
 		t.Fatalf("what failed: %+v", got)
 	}
-	if got := logs("kind=check&result=ok"); len(got.Entries) != 1 || got.Entries[0].Title != "Checked Almanac" {
+	if got := logs("code=upstream_unreachable"); len(got.Entries) != 2 || !slices.Contains(got.Codes, "upstream_unreachable") {
+		t.Fatalf("by code: %+v", got)
+	}
+	if got := logs("source=sync&kind=check&q=almanac"); len(got.Entries) != 1 || got.Entries[0].Message != "Checked Almanac" {
 		t.Fatalf("the checks that worked: %+v", got)
 	}
-	if got := logs("routine=true&limit=2"); len(got.Entries) != 2 || !got.HasMore {
+	if got := logs("source=sync&level=debug&limit=2"); len(got.Entries) != 2 || !got.HasMore {
 		t.Fatalf("the newest two: %+v", got)
 	}
 	if got := logs("subject=nothing_by_this_name"); len(got.Entries) != 0 || got.Entries == nil {
 		t.Fatalf("about something nobody declares: %+v", got)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?result=maybe", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=loud", nil),
 		http.StatusUnprocessableEntity)
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/logs", nil), http.StatusForbidden)
+
+	// The audit: every change made through the API is in the log with who
+	// made it, from where and how it was answered; a read is not.
+	audit := logs("source=api&level=debug").Entries
+	byKind := map[string]wire.LogEntry{}
+	for _, e := range audit {
+		if e.Fields["method"] == http.MethodGet {
+			t.Fatalf("a read that worked is in the log: %+v", e)
+		}
+		if _, seen := byKind[e.Kind+" "+e.Level]; !seen {
+			byKind[e.Kind+" "+e.Level] = e
+		}
+	}
+	syncAsked, found := byKind["sync-integration info"]
+	if !found || syncAsked.Module != "platform" || syncAsked.ModuleName != "Platform" || syncAsked.Caller != "platform.sync-integration" ||
+		syncAsked.Actor.Kind != "person" || syncAsked.Actor.PersonID == nil || syncAsked.Actor.DeviceID == nil || syncAsked.Actor.Name == "" ||
+		syncAsked.IP == "" || syncAsked.RequestID == "" || syncAsked.Fields["status"] != "200" ||
+		syncAsked.Fields["path"] != "/api/v1/integrations/"+example.Almanac+"/sync" || syncAsked.Code != "" {
+		t.Fatalf("a parent asking for a read: %+v (of %d)", syncAsked, len(audit))
+	}
+	// The same request's id finds what it did and what was done for it.
+	if got := logs("level=debug&q=" + syncAsked.RequestID).Entries; len(got) != 2 || got[0].Source != "api" || got[1].Source != "sync" {
+		t.Fatalf("one request, followed by its id: %+v", got)
+	}
+	// What was refused is a warning with a code, and names who tried: the
+	// screen nobody was signed in on, a moment ago.
+	refused := logs("source=api&code=forbidden&level=warn").Entries
+	if len(refused) == 0 || refused[0].Level != "warn" || refused[0].Actor.Kind != "device" || refused[0].Actor.DeviceID == nil ||
+		refused[0].Error == "" || refused[0].Fields["status"] != "403" {
+		t.Fatalf("what was refused: %+v", refused)
+	}
+
+	// Exported, it is a file a log collector reads: one JSON object a
+	// line, oldest first, each the record the screen is given.
+	exported := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs/export?level=debug&subject="+example.Almanac, nil)
+	apitest.WantStatus(t, exported, http.StatusOK)
+	if got := exported.Header.Get("Content-Type"); got != "application/x-ndjson" {
+		t.Fatalf("the export is %q", got)
+	}
+	if got := exported.Header.Get("Content-Disposition"); !strings.HasPrefix(got, `attachment; filename="homedashboard-logs-`) {
+		t.Fatalf("the export is not a file to keep: %q", got)
+	}
+	raw, err := io.ReadAll(exported.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("%d lines exported, want 5:\n%s", len(lines), raw)
+	}
+	var oldestLine, failedLine wire.LogEntry
+	if err := json.Unmarshal([]byte(lines[0]), &oldestLine); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(lines[2]), &failedLine); err != nil {
+		t.Fatal(err)
+	}
+	if oldestLine.ID != oldest.ID || oldestLine.Level != "info" || oldestLine.Message != "Read Almanac" ||
+		oldestLine.Caller != "example.sync" || oldestLine.Time.IsZero() || oldestLine.Fields["fetched"] != "1" ||
+		len(oldestLine.Calls) != 1 || oldestLine.Actor.Kind != "system" {
+		t.Fatalf("the oldest line: %s", lines[0])
+	}
+	if failedLine.Level != "error" || failedLine.Code != "upstream_unreachable" || failedLine.Calls[0].Status != "502" ||
+		!strings.Contains(failedLine.Error, "answered 502") {
+		t.Fatalf("a failed line: %s", lines[2])
+	}
+	if strings.Contains(string(raw), "sesame") {
+		t.Fatal("the export carries the secret")
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/logs/export", nil), http.StatusForbidden)
 
 	// Switched off while it is failing: the notice comes down, Admin no
 	// longer lists it, nothing about it answers and its job asks nothing.

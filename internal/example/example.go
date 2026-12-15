@@ -224,7 +224,7 @@ func (s *Service) Check(ctx context.Context) error {
 	}
 	return kit.Record(ctx, s.deps, kit.Entry{
 		Module: ID, Kind: "check", Title: "Looked over the plants", Started: started, Quiet: dry == 0,
-		Facts: []kit.Fact{kit.Count("Plants", len(plants)), kit.Count("Dry", dry)},
+		Facts: []kit.Fact{kit.Count("plants", len(plants)), kit.Count("dry", dry)},
 	})
 }
 

@@ -1,36 +1,49 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
+import type { LogEntry } from '@/lib/wire';
 
 /**
 What narrows the log; a part left out does not narrow.
 */
 export interface LogFilter {
+  /**
+  The least level let in.
+  */
+  level: LogEntry['level'];
+  code?: string;
+  source?: LogEntry['source'];
   module?: string;
   subject?: string;
-  result?: 'ok' | 'failed';
   /**
-  Lets in what worked and changed nothing.
+  Words to find, or a request's id.
   */
-  routine?: true;
-  limit: number;
+  q?: string;
 }
 
 /**
-How often an open log asks again, for the routine entries nobody is told
-about as they are written.
+How often an open log asks again: a request's line is written without
+telling the screens.
 */
-const ASK_EVERY = 60_000;
+const ASK_EVERY = 30_000;
 
 /**
-The log: what the dashboard did on its own, newest first.
+The log: what the dashboard did, newest first.
 */
-export function useLogs(filter: LogFilter) {
+export function useLogs(filter: LogFilter, limit: number) {
   return useQuery({
-    queryKey: qk.logs.list({ ...filter, routine: filter.routine ? 1 : 0 }),
-    queryFn: () => api('GET /logs', { query: { ...filter } }),
+    queryKey: qk.logs.list({ ...filter, limit }),
+    queryFn: () => api('GET /logs', { query: { ...filter, limit } }),
     placeholderData: (before) => before,
     refetchInterval: ASK_EVERY,
     retry: false,
   });
+}
+
+/**
+Where the log, narrowed the same way, is downloaded from as a file.
+*/
+export function exportAddress(filter: LogFilter): string {
+  const query = new URLSearchParams({ ...filter });
+  return `/api/v1/logs/export?${query.toString()}`;
 }

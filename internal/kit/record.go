@@ -3,49 +3,74 @@ package kit
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// logTopic is what an open Logs screen refetches when something is
-// recorded.
+// logTopic is what a screen showing the log listens to.
 const logTopic = "logs"
 
-// Entry is one thing the dashboard did on its own, for Admin's Logs: a
-// sync, a job that sent something, a clean-up. It is what a module hands
-// kit.Record.
+// Where a log entry came from.
+const (
+	// SourceAPI is a request.
+	SourceAPI = "api"
+	// SourceSync is a read of an outside system.
+	SourceSync = "sync"
+	// SourceService is a module's own work: a job, a clean-up.
+	SourceService = "service"
+)
+
+// Entry is one thing the dashboard did, for the log: a change made through
+// the API, a read of an outside system, a job that sent something. It is
+// what a module hands kit.Record. Who did it, from where and under which
+// request are taken from the context, so nothing here names them.
 type Entry struct {
 	// Module is the id of the module it belongs to.
 	Module string
-	// Kind is the module's word for what sort of thing it was, lower-case:
-	// "sync", "reminder". Subject is which of them, when there are several.
+	// Kind is the caller inside the module, lower-case: "sync", "reminder".
+	// Subject is which thing it was about, when there are several.
 	Kind, Subject string
 	// Title says what was done, as a parent would: "Read Google Calendar".
 	Title string
-	// Err is why it failed, nil when it worked. Only Detail reaches a
-	// screen; the error stays in the server's log.
+	// Err is why it failed, nil when it worked. Its message is kept for the
+	// parents with any query cut from it, so it must never be built from a
+	// secret.
 	Err error
-	// Detail says how it went in a sentence. Left empty, a failure says so
-	// plainly.
+	// Code names why it did not work, from the kit's list (CodeInvalid and
+	// the rest). Left empty, it is CodeOf(Err).
+	Code string
+	// Refused makes a failure a warning: it was told no, and nothing is
+	// broken.
+	Refused bool
+	// Detail says how it went in a sentence fit for anyone.
 	Detail string
-	// Quiet marks routine: it worked and nothing came of it. Admin leaves
-	// those out until asked. A failure is never quiet.
+	// Quiet marks routine: it worked and nothing came of it. It is logged
+	// at debug, which Admin leaves out until asked. A failure is never
+	// quiet.
 	Quiet bool
-	// PersonID is whose it was, 0 for the household's.
+	// PersonID is whose thing it was about, 0 for the household's.
 	PersonID int64
 	// Started is when it began; it is taken to have ended now.
 	Started time.Time
-	// Facts are the few numbers or words worth reading at a glance, in
-	// order.
+	// Facts are the few numbers or words worth keeping with it, in order.
 	Facts []Fact
 	// Calls are the calls it made to an outside system, from kit.Traced.
 	Calls *outside.Trace
+	// Source is SourceService unless set.
+	Source string
+	// Actor is who did it, when the context does not already say: the
+	// server sets it for a request that was refused before anyone was
+	// known.
+	Actor *auth.Principal
 }
 
 // Fact is one labelled value of an entry: {"Fetched", "12"}.
@@ -64,31 +89,73 @@ func Traced(ctx context.Context) (context.Context, *outside.Trace) {
 	return outside.Traced(ctx)
 }
 
-// Record writes one entry into the log Admin shows. It is the one way
-// anything on the server says "this is what I did"; the platform's reading
-// of outside systems goes through it like any module.
+// Caller names what wrote a log entry: the module and the caller inside it,
+// "calendar.sync".
+func Caller(module, kind string) string {
+	return module + "." + kind
+}
+
+// queries finds the query of an address in an error's message. A query is
+// where a key travels, so it is never kept.
+var queries = regexp.MustCompile(`\?[^\s"']+`)
+
+// Record writes one entry into the log. It is the one way anything on the
+// server says "this is what was done": the server records every change made
+// through the API with it, the platform every read of an outside system,
+// and a module its own work.
 //
-// It never holds a secret: a call is recorded as its method, host and path,
-// with no query, header or body.
+// Every entry has a level, a code when it did not work, the module and the
+// caller inside it, who did it (the person, device or token of the request
+// in ctx, or the system outside one), the address it came from and the
+// request's id. The same line goes to the server's own log.
+//
+// It never holds a secret: a call is its method, host and path, and a query
+// is cut from an error's message.
 func Record(ctx context.Context, d home.Deps, e Entry) error {
 	now := d.Clock.Now()
 	if e.Started.IsZero() {
 		e.Started = now
 	}
 	row := store.LogEntry{
-		Module: e.Module, Kind: e.Kind, Subject: strings.TrimSpace(e.Subject),
+		Level: store.LogInfo, Source: e.Source, Module: e.Module, Kind: e.Kind, Subject: strings.TrimSpace(e.Subject),
 		Title: outside.Clip(strings.TrimSpace(e.Title), 160), Detail: outside.Clip(strings.TrimSpace(e.Detail), 300),
-		IsOK: e.Err == nil, IsQuiet: e.Quiet && e.Err == nil,
 		StartedAt: e.Started, TookMs: now.Sub(e.Started).Milliseconds(),
+		IP: ClientIP(ctx), RequestID: RequestID(ctx),
 	}
-	if e.Err != nil && row.Detail == "" {
-		row.Detail = "It failed. The server's log says why."
+	if row.Source == "" {
+		row.Source = SourceService
+	}
+	switch {
+	case e.Err != nil || e.Code != "":
+		row.Level, row.Code = store.LogError, e.Code
+		if e.Refused {
+			row.Level = store.LogWarn
+		}
+		if row.Code == "" {
+			row.Code = CodeOf(e.Err)
+		}
+		if e.Err != nil {
+			row.Error = outside.Clip(queries.ReplaceAllString(e.Err.Error(), "?..."), 600)
+		}
+	case e.Quiet:
+		row.Level = store.LogDebug
 	}
 	if e.PersonID != 0 {
 		row.PersonID = &e.PersonID
 	}
+	who := auth.From(ctx)
+	if e.Actor != nil {
+		who = *e.Actor
+	}
+	row.Actor = actorOf(who, row.RequestID != "")
+	if who.PersonID != 0 {
+		row.ActorPersonID = &who.PersonID
+	}
+	if who.DeviceID != 0 {
+		row.ActorDeviceID = &who.DeviceID
+	}
 	for _, fact := range e.Facts {
-		row.Facts = append(row.Facts, store.LogFact{Label: outside.Clip(fact.Label, 40), Value: outside.Clip(fact.Value, 120)})
+		row.Facts = append(row.Facts, store.LogFact{Label: outside.Clip(fact.Label, 40), Value: outside.Clip(fact.Value, 200)})
 	}
 	made, dropped := e.Calls.Made()
 	for _, call := range made {
@@ -106,10 +173,49 @@ func Record(ctx context.Context, d home.Deps, e Entry) error {
 		row.Steps = append(row.Steps, store.LogStep{Label: "and " + strconv.Itoa(dropped) + " more calls", IsOK: true})
 	}
 	if err := d.DB.LogAdd(ctx, &row); err != nil {
-		return fmt.Errorf("kit: record %s.%s: %w", e.Module, e.Kind, err)
+		return fmt.Errorf("kit: record %s: %w", Caller(e.Module, e.Kind), err)
 	}
-	if !row.IsQuiet {
+	// The same line goes to the server's own log, where a collector reads
+	// it. A request already has its line there.
+	if d.Log != nil && row.Source != SourceAPI {
+		attrs := []any{
+			"caller", Caller(row.Module, row.Kind), "source", row.Source, "subject", row.Subject, "actor", row.Actor,
+			"duration_ms", row.TookMs, "calls", len(made) + dropped,
+		}
+		if row.RequestID != "" {
+			attrs = append(attrs, "request_id", row.RequestID)
+		}
+		if row.Code != "" {
+			attrs = append(attrs, "code", row.Code, "error", row.Error)
+		}
+		d.Log.Log(ctx, slogLevels[row.Level], row.Title, attrs...)
+	}
+	// A request tells the screens what it changed itself; its line in the
+	// log is not news to them.
+	if row.Level != store.LogDebug && row.Source != SourceAPI {
 		d.Bus.Publish(ctx, events.Event{Type: "log.recorded", Topics: []string{logTopic}})
 	}
 	return nil
+}
+
+var slogLevels = map[string]slog.Level{
+	store.LogDebug: slog.LevelDebug, store.LogInfo: slog.LevelInfo, store.LogWarn: slog.LevelWarn, store.LogError: slog.LevelError,
+}
+
+// actorOf names who did something: the kind of principal a request came
+// from, or the system when there was no request.
+func actorOf(p auth.Principal, inRequest bool) string {
+	switch p.Kind {
+	case auth.KindPIN, auth.KindSSO:
+		return "person"
+	case auth.KindDevice:
+		return "device"
+	case auth.KindService:
+		return "token"
+	case auth.KindNone:
+	}
+	if inRequest {
+		return "anonymous"
+	}
+	return "system"
 }

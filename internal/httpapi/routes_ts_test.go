@@ -91,14 +91,15 @@ func routesTS(t *testing.T, doc map[string]any) string {
 				if !has {
 					continue
 				}
-				if _, stream := content["text/event-stream"]; stream {
+				if _, isObject := content["application/json"]; !isObject {
 					isJSON = false
 					continue
 				}
 				answer = named(route, content)
 			}
 			if !isJSON {
-				// A stream is read with EventSource, not called.
+				// A stream is read with EventSource and a file is followed
+				// as a link; neither is called.
 				continue
 			}
 			var pathParams, query []string

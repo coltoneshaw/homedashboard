@@ -2,50 +2,74 @@ package wire
 
 import "time"
 
-// LogEntry is one thing the dashboard did on its own: a read of an outside
-// system, a job that sent something.
+// LogEntry is one thing the dashboard did, as the log keeps it: a change
+// made through the API, a read of an outside system, a module's own work.
+// It is the same record on the screen and in the export.
 type LogEntry struct {
-	ID int64 `json:"id"`
+	ID   int64     `json:"id"`
+	Time time.Time `json:"time"`
+	// Level is debug for what worked and changed nothing, info for what
+	// worked, warn for what was refused and error for what failed.
+	Level string `json:"level" enum:"debug,info,warn,error" tstype:"'debug' | 'info' | 'warn' | 'error'"`
+	// Message says what was done.
+	Message string `json:"message"`
+	// Code is why it did not work, in one word from a fixed list
+	// (docs/api.md): forbidden, upstream_unreachable. "" when it worked.
+	Code string `json:"code"`
+	// Error is the error as it was, "" when it worked.
+	Error string `json:"error"`
+	// Detail says how it went, in a sentence; "" when there is no more to
+	// say.
+	Detail string `json:"detail"`
+	// Source is api for a request, sync for a read of an outside system and
+	// service for a module's own work.
+	Source string `json:"source" enum:"api,sync,service" tstype:"'api' | 'sync' | 'service'"`
 	// Module wrote it, and ModuleName is what a parent knows the module as.
 	Module     string `json:"module"`
 	ModuleName string `json:"moduleName"`
-	// Kind is the module's word for what sort of thing it was, and Subject
-	// which of them: an integration's key.
-	Kind    string `json:"kind"`
+	// Kind is the caller inside the module: an operation's id, "sync".
+	// Caller is the two together, "calendar.sync".
+	Kind   string `json:"kind"`
+	Caller string `json:"caller"`
+	// Subject is which thing it was about: an integration's key.
 	Subject string `json:"subject"`
-	// Title says what was done.
-	Title string `json:"title"`
-	IsOK  bool   `json:"isOk"`
-	// IsQuiet marks routine: it worked and nothing came of it.
-	IsQuiet bool `json:"isQuiet"`
-	// Detail says how it went, in a sentence; "" when there is no more to
-	// say than the facts.
-	Detail string `json:"detail"`
-	// PersonID is whose it was, when it was one person's.
-	PersonID  *int64    `json:"personId,omitempty"`
-	StartedAt time.Time `json:"startedAt"`
-	// TookMs is how long it took, in milliseconds.
-	TookMs int64 `json:"tookMs"`
-	// Facts are the few values worth reading at a glance, in order.
-	Facts []LogFact `json:"facts"`
-	// Steps are what it did on the way, in order: the calls it made.
-	Steps []LogStep `json:"steps"`
+	// Actor is who did it.
+	Actor LogActor `json:"actor"`
+	// PersonID is whose thing it was about, when it was one person's.
+	PersonID *int64 `json:"personId,omitempty"`
+	// IP is the address the request came from, "" outside one.
+	IP string `json:"ip"`
+	// RequestID is the X-Request-Id of the request it was part of.
+	RequestID string `json:"requestId"`
+	// DurationMs is how long it took, in milliseconds.
+	DurationMs int64 `json:"durationMs"`
+	// Fields are the few values kept with it: a request's method, path and
+	// status, what a read fetched.
+	Fields map[string]string `json:"fields"`
+	// Calls are the calls it made to an outside system, in order.
+	Calls []LogCall `json:"calls"`
 }
 
-// LogFact is one labelled value of a log entry.
-type LogFact struct {
-	Label string `json:"label"`
-	Value string `json:"value"`
+// LogActor is who did something in the log.
+type LogActor struct {
+	// Kind is system for the dashboard on its own, person for someone
+	// signed in, device for a screen nobody is signed in on, token for a
+	// service token and anonymous for a request that proved nothing.
+	Kind string `json:"kind" enum:"system,person,device,token,anonymous" tstype:"'system' | 'person' | 'device' | 'token' | 'anonymous'"`
+	// Name is the person's or the screen's, "" when there is none.
+	Name     string `json:"name"`
+	PersonID *int64 `json:"personId,omitempty"`
+	DeviceID *int64 `json:"deviceId,omitempty"`
 }
 
-// LogStep is one thing a log entry did on the way.
-type LogStep struct {
-	// Label says what: a call's method, host and path. Never a query.
-	Label string `json:"label"`
-	// Result is how it was answered, in a word or a number.
-	Result string `json:"result"`
-	IsOK   bool   `json:"isOk"`
-	TookMs int64  `json:"tookMs"`
+// LogCall is one call a log entry made to an outside system.
+type LogCall struct {
+	// Request is its method, host and path. Never a query.
+	Request string `json:"request"`
+	// Status is how it was answered: a status code, or "no answer".
+	Status     string `json:"status"`
+	IsOK       bool   `json:"isOk"`
+	DurationMs int64  `json:"durationMs"`
 	// Note is the outside system's own reason, when it said no.
 	Note string `json:"note"`
 }
@@ -55,4 +79,6 @@ type LogList struct {
 	Entries []LogEntry `json:"entries"`
 	// HasMore says there are older ones than these: ask with a higher limit.
 	HasMore bool `json:"hasMore"`
+	// Codes is every code an entry can carry, for a filter.
+	Codes []string `json:"codes"`
 }

@@ -81,17 +81,19 @@ kit.Clear(ctx, s.deps, "example.thirsty", plant.Name)
 
 ### Saying what it did: the log
 
-Anything a module does on its own (a job that sent something, a clean-up, a read of something) says so with `kit.Record`, and it shows in Admin under Logs beside everyone else's:
+Anything a module does on its own (a job that sent something, a clean-up, a read of something) says so with `kit.Record`, and it shows in Admin under Logs beside everyone else's. A module's endpoints need nothing: the server records every change made through the API, with who made it and from where.
 
 ```go
 kit.Record(ctx, s.deps, kit.Entry{
 	Module: ID, Kind: "check", Title: "Looked over the plants", Started: started, Quiet: dry == 0,
-	Facts: []kit.Fact{kit.Count("Plants", len(plants)), kit.Count("Dry", dry)},
+	Facts: []kit.Fact{kit.Count("plants", len(plants)), kit.Count("dry", dry)},
 })
 ```
 
-- `Title` is what was done, as a parent would say it. `Err` makes it a failure; only `Detail`, a sentence, reaches a screen.
-- `Facts` are the few values worth reading at a glance. `Quiet` marks a run that worked and found nothing, which Admin leaves out until asked.
+- `Kind` is the caller inside the module; with the module it is the entry's `caller`, `example.check`. `Title` is what was done, as a parent would say it.
+- `Err` makes it an error. Its code comes from `kit.CodeOf(err)`, or name one of the kit's with `Code`; never invent a string. `Refused` makes it a warning instead. The error's message is kept for the parents, so never build one from a secret.
+- Who did it, the address and the request's id are taken from `ctx`: inside a request it is whoever asked, in a job it is the system. Pass the context you were given.
+- `Facts` are the few values kept with it, under lower-case names. `Quiet` marks a run that worked and found nothing: it is logged at debug, which Admin leaves out until asked.
 - For calls to an outside system, run the work under `kit.Traced(ctx)` and hand the trace over as `Calls`: each call is listed with how it was answered. An integration's `Sync` gets all of this from the platform and records nothing itself.
 - A notice asks for attention; a log entry only keeps a record. Something that failed and needs a parent raises a notice as well.
 

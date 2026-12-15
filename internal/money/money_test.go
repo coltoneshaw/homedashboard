@@ -261,11 +261,11 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// Nothing a screen is given names a secret, a token or where YNAB is,
 	// and the log carries counts, never an amount.
 	runs := apitest.Decode[wire.LogList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?routine=true&subject=budget", nil)).Entries
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug&subject=budget", nil)).Entries
 	said := make([]string, 0, len(runs)*2+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {
-		said = append(said, run.Title, run.Detail)
+		said = append(said, run.Message, run.Detail)
 	}
 	for _, text := range said {
 		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", ynab.URL, "ynab.com"} {
@@ -277,23 +277,26 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// The calls in the log say where each went, and never what it carried.
 	calls := 0
 	for _, run := range runs {
-		for _, step := range run.Steps {
+		for _, secret := range []string{clientSecret, "access-", "refresh-", "?"} {
+			if strings.Contains(run.Error, secret) {
+				t.Fatalf("an error in the log carries %q: %q", secret, run.Error)
+			}
+		}
+		for _, step := range run.Calls {
 			calls++
 			for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", "?"} {
-				if strings.Contains(step.Label+step.Note, secret) {
+				if strings.Contains(step.Request+step.Note, secret) {
 					t.Fatalf("a call in the log carries %q: %+v", secret, step)
 				}
 			}
 		}
 	}
 	first := runs[len(runs)-1]
-	facts := map[string]string{}
-	for _, f := range first.Facts {
-		facts[f.Label] = f.Value
-	}
-	if runs[0].Kind != "check" || runs[0].IsOK || first.Kind != "sync" || facts["Fetched"] != "2" || facts["Changed"] != "2" ||
+	facts := first.Fields
+	if runs[0].Kind != "check" || runs[0].Level != "error" || runs[0].Code != "upstream_revoked" || first.Kind != "sync" ||
+		facts["fetched"] != "2" || facts["changed"] != "2" ||
 		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
-		first.Steps[len(first.Steps)-1].Label != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
+		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
 		t.Fatalf("the log: %+v", runs)
 	}
 

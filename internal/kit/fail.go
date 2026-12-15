@@ -46,6 +46,10 @@ func When(err, target error, sentence string) error {
 // know is a 500 that says "internal error" and nothing else: the cause goes
 // to the log with the request's id, and never to the client.
 func Fail(ctx context.Context, log *slog.Logger, err error) error {
+	if audit := AuditOf(ctx); audit != nil {
+		// The log keeps what really happened, whatever the client is told.
+		audit.Err = err
+	}
 	var refused home.Refused
 	var status huma.StatusError
 	switch {

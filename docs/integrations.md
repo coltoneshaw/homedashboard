@@ -112,7 +112,7 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `POST /integrations/{key}/check` | runs its `Check` now and answers with the integration as it is afterwards |
 | `POST /integrations/{key}/sync` | runs its `Sync` now, the same |
 | `GET /integrations/{key}/fields/{field}/choices` | what a choice field can be set to, asked of the system |
-| `GET /logs?subject={key}` | its entries in the log (`docs/api.md`, the log) |
+| `GET /logs?subject={key}&level=debug` | its entries in the log (`docs/api.md`, the log) |
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
 

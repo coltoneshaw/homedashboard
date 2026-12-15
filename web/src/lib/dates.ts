@@ -142,15 +142,3 @@ export function whenWords(instant: string, timeZone: string): string {
     minute: '2-digit',
   }).format(new Date(instant));
 }
-
-/**
-The time of an instant the API sent, in a zone, to the second: "10:05:12 AM".
-*/
-export function timeWords(instant: string, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
-    timeZone,
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(instant));
-}
