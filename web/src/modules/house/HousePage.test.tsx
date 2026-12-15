@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
 import { HousePage } from './HousePage';
 
 describe('HousePage', () => {
@@ -83,17 +83,16 @@ describe('HousePage', () => {
       level: 'attention',
       detail: '',
       createdAt: '2026-12-14T08:00:00Z',
-    };
+    } as const;
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () =>
-        json({
-          notices: [
-            { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },
-            { ...notice, id: 2, type: 'house.garage', module: 'house', title: 'Garage', count: 1 },
-            { ...notice, id: 3, type: 'garden.gnome', module: 'garden', title: 'Gnome', count: 9 },
-          ],
-        }),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({
+        notices: [
+          { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },
+          { ...notice, id: 2, type: 'house.garage', module: 'house', title: 'Garage', count: 1 },
+          { ...notice, id: 3, type: 'garden.gnome', module: 'garden', title: 'Gnome', count: 9 },
+        ],
+      }),
     });
     renderUi(<HousePage />, { route: '/house' });
     expect(await screen.findByText('2 to do')).toBeInTheDocument();

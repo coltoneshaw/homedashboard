@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createSampleStore } from '@/lib/sampleStore';
 import { Button, PageBar, Text } from '@/shared/ds';
-import { json, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { person, session } from '@/test/wireFixtures';
 import { Screen } from './Screen';
 import { useRaiseNotice } from './useNotices';
 
@@ -56,43 +56,50 @@ function wallServer({ isLocked = false } = {}) {
       ...(wall.isParent && { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
     });
   stubApi({
-    'GET /api/v1/session': () => json(who()),
-    'GET /api/v1/themes': () => json({ active: 'everyday', shown: '', themes: [] }),
-    'GET /api/v1/modules': () => json({ modules: [] }),
-    'GET /api/v1/notices': () => json({ notices: [] }),
-    'GET /api/v1/people': () =>
-      json({
-        people: [
-          { id: 1, name: 'Colton', color: '#9ec9ff', role: 'parent', hasPin: true, leftCount: 0 },
-          { id: 3, name: 'Philip', color: '#9be7b8', role: 'kid', hasPin: true, leftCount: 0 },
-        ],
-      }),
-    'POST /api/v1/session/pin': () => {
+    'GET /session': () => who(),
+    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /modules': () => ({ modules: [] }),
+    'GET /notices': () => ({ notices: [] }),
+    'GET /people': () => ({
+      people: [
+        person({ id: 1, name: 'Colton', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
+        person({ id: 3, name: 'Philip', color: '#9be7b8', role: 'kid', leftCount: 0 }),
+      ],
+    }),
+    'POST /session/pin': () => {
       wall.isParent = true;
       log.push('pin');
-      return json(who());
+      return who();
     },
-    'DELETE /api/v1/session/pin': () => {
+    'DELETE /session/pin': () => {
       wall.isParent = false;
       log.push('left');
       return new Response(null, { status: 204 });
     },
-    'PUT /api/v1/session/lock': (body) => {
-      if (!wall.isParent) return json({ title: 'Forbidden', detail: 'This needs a parent.' }, 403);
-      wall.isLocked = (body as { isLocked: boolean }).isLocked;
+    'PUT /session/lock': ({ body }) => {
+      if (!wall.isParent) return refuse(403, 'This needs a parent.');
+      wall.isLocked = body.isLocked;
       log.push(wall.isLocked ? 'locked' : 'unlocked');
-      return json(who());
+      return who();
     },
-    'POST /api/v1/notices': () => {
+    'POST /notices': () => {
       if (wall.isLocked && !wall.isParent) {
         log.push('refused');
-        return json(
-          { title: 'Locked', detail: "This screen is locked. It needs a parent's PIN." },
-          423,
-        );
+        return refuse(423, "This screen is locked. It needs a parent's PIN.");
       }
       log.push('raised');
-      return json({ id: 1 });
+      return {
+        id: 1,
+        type: 'sample.cookie',
+        module: 'sample',
+        subject: '',
+        kind: 'event',
+        level: 'attention',
+        title: 'A cookie was taken',
+        detail: '',
+        count: 1,
+        createdAt: '2026-12-14T08:00:00Z',
+      };
     },
   });
   return { wall, log };

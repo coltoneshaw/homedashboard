@@ -1,10 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import type { Notice } from '@/lib/wire';
 import { AdminPage } from './AdminPage';
 
-const garage = {
+const garage: Notice = {
   id: 7,
   type: 'house.garage',
   module: 'house',
@@ -21,9 +22,9 @@ describe('NoticesAdmin', () => {
   it('lists what is up, takes one down, and says when nothing is', async () => {
     let up = [garage];
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () => json({ notices: up }),
-      'DELETE /api/v1/notices/7': () => {
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: up }),
+      'DELETE /notices/{id}': () => {
         up = [];
         return new Response(null, { status: 204 });
       },
@@ -40,11 +41,11 @@ describe('NoticesAdmin', () => {
   it('sends a test of each level', async () => {
     const sent: string[] = [];
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () => json({ notices: [] }),
-      'POST /api/v1/notices': () => {
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: [] }),
+      'POST /notices': () => {
         sent.push('test');
-        return json({ ...garage, id: 8 + sent.length });
+        return { ...garage, id: 8 + sent.length };
       },
     });
     renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });

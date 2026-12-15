@@ -1,22 +1,48 @@
 import { defineConfig } from '@playwright/test';
 
 /**
-End-to-end tests against a RUNNING app (`make dev` or `make docker-run`).
+Browser tests: the real binary, the real bundle and a real database, driven
+through a real browser. `make ui-e2e` builds the binary, makes an empty
+scratch database, and runs this; this file starts the server on it (which
+migrates as it starts), `e2e/seed.ts` fills it with the sample family, and
+the database is dropped afterwards. Nothing here touches the dev database.
 
-Unit tests render components in jsdom; these load the real bundle in a real
-browser, which is the only place a lazy chunk that fails to load, a wrong
-vite base, or a broken proxy shows up.
+They are not part of `make check`. `docs/testing.md` says what belongs here
+and what belongs in a component test.
 
-  E2E_BASE_URL=http://127.0.0.1:8080 make ui-e2e
+To run against a server that is already up instead, set E2E_BASE_URL.
 */
+const address = process.env['E2E_ADDR'] ?? '127.0.0.1:8180';
+const baseURL = process.env['E2E_BASE_URL'] ?? `http://${address}`;
+const binary = process.env['E2E_BIN'];
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
   retries: 0,
+  // One server and one database: the tests share them, so they take turns.
+  workers: 1,
   reporter: [['list']],
+  globalSetup: './e2e/seed.ts',
   use: {
-    baseURL: process.env['E2E_BASE_URL'] ?? 'http://127.0.0.1:8080',
+    baseURL,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
+  ...(binary &&
+    !process.env['E2E_BASE_URL'] && {
+      webServer: {
+        command: `${binary} serve`,
+        url: `${baseURL}/api/v1/health`,
+        reuseExistingServer: false,
+        stdout: process.env['E2E_VERBOSE'] ? ('pipe' as const) : ('ignore' as const),
+        stderr: process.env['E2E_VERBOSE'] ? ('pipe' as const) : ('ignore' as const),
+        env: {
+          DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
+          LISTEN_ADDR: address,
+          PUBLIC_URL: baseURL,
+          MIGRATE_ON_START: 'true',
+        },
+      },
+    }),
 });

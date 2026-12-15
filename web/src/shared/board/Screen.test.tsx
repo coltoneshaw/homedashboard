@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import type { Notice } from '@/lib/wire';
 import { Screen } from './Screen';
 
 const notice = {
@@ -11,11 +12,11 @@ const notice = {
   detail: '',
   count: 1,
   createdAt: '2026-12-14T08:00:00Z',
-};
+} as const;
 
 describe('Screen and the notices', () => {
   it('puts a count on the dock and on a face, and draws only moments over the screen', async () => {
-    let up = [
+    let up: Notice[] = [
       { ...notice, id: 1, type: 'meals.toBuy', module: 'meals', title: '2 to buy', count: 2 },
       {
         ...notice,
@@ -37,9 +38,9 @@ describe('Screen and the notices', () => {
       },
     ];
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () => json({ notices: up }),
-      'DELETE /api/v1/notices/3': () => {
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: up }),
+      'DELETE /notices/{id}': () => {
         up = up.filter((each) => each.id !== 3);
         return new Response(null, { status: 204 });
       },
@@ -69,20 +70,19 @@ describe('Screen and the notices', () => {
 
   it('draws an urgent notice as an alert, whatever kind it is', async () => {
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () =>
-        json({
-          notices: [
-            {
-              ...notice,
-              id: 4,
-              type: 'house.garage',
-              module: 'house',
-              level: 'urgent',
-              title: 'The garage is open',
-            },
-          ],
-        }),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({
+        notices: [
+          {
+            ...notice,
+            id: 4,
+            type: 'house.garage',
+            module: 'house',
+            level: 'urgent',
+            title: 'The garage is open',
+          },
+        ],
+      }),
     });
     renderUi(
       <Screen active="/today" header={<h1>Today</h1>}>
@@ -105,29 +105,27 @@ describe('Screen and the notices', () => {
   });
 
   it('shows the family the server keeps, each with what they have left', async () => {
-    const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false };
+    const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false } as const;
     stubApi({
-      'GET /api/v1/modules': () => json({ modules: [] }),
-      'GET /api/v1/notices': () =>
-        json({
-          notices: [
-            {
-              ...notice,
-              id: 5,
-              type: 'chores.left',
-              module: 'chores',
-              title: 'Jobs',
-              personId: 12,
-            },
-          ],
-        }),
-      'GET /api/v1/people': () =>
-        json({
-          people: [
-            { ...person, id: 11, name: 'Ada', color: '#9ec9ff', role: 'parent', leftCount: 0 },
-            { ...person, id: 12, name: 'Bo', color: '#9be7b8', leftCount: 2 },
-          ],
-        }),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({
+        notices: [
+          {
+            ...notice,
+            id: 5,
+            type: 'chores.left',
+            module: 'chores',
+            title: 'Jobs',
+            personId: 12,
+          },
+        ],
+      }),
+      'GET /people': () => ({
+        people: [
+          { ...person, id: 11, name: 'Ada', color: '#9ec9ff', role: 'parent', leftCount: 0 },
+          { ...person, id: 12, name: 'Bo', color: '#9be7b8', leftCount: 2 },
+        ],
+      }),
     });
     renderUi(
       <Screen active="/today" header={<h1>Today</h1>}>

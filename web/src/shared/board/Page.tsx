@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { Box, Group } from '@mantine/core';
+import type { ComponentProps, ReactNode } from 'react';
 import { matchPath, useLocation, useNavigate } from 'react-router';
-import { PageBar, SchemeToggle } from '@/shared/ds';
+import { PageBar } from '@/shared/ds';
 import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
 import { Screen } from './Screen';
@@ -23,12 +24,23 @@ const nameOf = (place: Place) => place.route.title ?? place.module.name;
 // A trail longer than this is a mistake in a manifest (a page that is its own parent).
 const DEEPEST = 6;
 
-interface PageProperties {
+type Frame = ComponentProps<typeof Screen>;
+
+interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   /**
   What the page is called, when that depends on what it shows ("Winnie's
-  day"). Left out, the title its route declares.
+  day", "Meals · December 14 to 20"). Left out, the title its route declares.
   */
   title?: string;
+  /**
+  The page this one is under, when that depends on what it shows: one
+  person's goals are under everyone's. Left out, the parent its route declares.
+  */
+  parent?: string;
+  /**
+  Something before the title that says whose page it is: a face.
+  */
+  lead?: ReactNode;
   /**
   A word or two about the page as a whole, as badges: "Draft until the
   retreat".
@@ -38,61 +50,92 @@ interface PageProperties {
   Buttons for what can be done here. One main action at most.
   */
   actions?: ReactNode;
+  /**
+  A whole header of the page's own, in place of the title bar: the wall's
+  clock on Today. The trail and the way back are not drawn with it.
+  */
+  header?: ReactNode;
   children: ReactNode;
 }
 
 /**
-A page of a module that is not a board: a step, a plan, a list to work
-through. The body is the page's own, built from the design system. The frame
-is not: the shell reads the route's `title` and `parent` from the module's
-manifest and draws where this is, the trail of pages above it, the way back,
-the module's place lit in the dock and the controls every screen has. A page
-never navigates back by hand or names its own place in the dock.
+A page of a module: its first one, usually a board, and any under it (a
+step, a plan, a list to work through). The body is the page's own, built
+from the design system. The frame is not: the shell reads the route's
+`title` and `parent` from the module's manifest and draws where this is, the
+trail of pages above it, the way back, the module's place lit in the dock
+and the controls every screen has. A page never navigates back by hand,
+names its own place in the dock or adds the shell's controls itself.
 */
-export function Page({ title, status, actions, children }: PageProperties) {
+export function Page({
+  title,
+  parent: givenParent,
+  lead,
+  status,
+  actions,
+  header,
+  children,
+  ...frame
+}: PageProperties) {
   const { modules } = useRegistry();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const here = placeOf(modules, pathname);
+  const back = givenParent ?? here?.route.parent;
 
   const above: { label: string; to: string }[] = [];
-  let parent = here?.route.parent;
+  let parent = back;
   while (parent !== undefined && above.length < DEEPEST) {
     const place = placeOf(modules, parent);
     if (!place) break;
     above.unshift({ label: nameOf(place), to: parent });
     parent = place.route.parent;
   }
-  const back = here?.route.parent;
+
+  const bar = (
+    <PageBar
+      title={title ?? (here ? nameOf(here) : '')}
+      crumbs={above.map((crumb) => ({
+        label: crumb.label,
+        onOpen: () => {
+          void navigate(crumb.to);
+        },
+      }))}
+      {...(back === undefined
+        ? {}
+        : {
+            onBack: () => {
+              void navigate(back);
+            },
+          })}
+      actions={
+        status || actions ? (
+          <>
+            {status}
+            {actions}
+          </>
+        ) : undefined
+      }
+    />
+  );
 
   return (
     <Screen
       active={here?.module.nav?.to ?? ''}
       header={
-        <PageBar
-          title={title ?? (here ? nameOf(here) : '')}
-          crumbs={above.map((crumb) => ({
-            label: crumb.label,
-            onOpen: () => {
-              void navigate(crumb.to);
-            },
-          }))}
-          {...(back === undefined
-            ? {}
-            : {
-                onBack: () => {
-                  void navigate(back);
-                },
-              })}
-          actions={
-            <>
-              {status}
-              {actions}
-              <SchemeToggle />
-            </>
-          }
-        />
+        header ??
+        (lead ? (
+          <Group gap="md" wrap="nowrap" align="center">
+            {lead}
+            <Box flex={1} miw={0}>
+              {bar}
+            </Box>
+          </Group>
+        ) : (
+          bar
+        ))
       }
+      {...frame}
     >
       {children}
     </Screen>

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { describe, expect, it } from 'vitest';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 
 interface MealSettings {
@@ -38,18 +38,19 @@ describe('useModuleSettings', () => {
     renderUi(<Probe />);
     expect(screen.getByText('Shops at Costco')).toBeVisible();
 
-    stubApi({ 'GET /api/v1/modules/meals/settings': () => json({ settings: { store: 7 } }) });
+    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { store: 7 } }) });
     renderUi(<Probe />);
     expect(await screen.findAllByText('Shops at Costco')).toHaveLength(2);
   });
 
   it('reads what is stored, and shows what was saved at once', async () => {
     let sent: unknown;
-    vi.stubGlobal('fetch', (_: RequestInfo | URL, init?: RequestInit) => {
-      if (init?.method !== 'PUT')
-        return Promise.resolve(json({ settings: { store: "Trader Joe's" } }));
-      sent = JSON.parse(typeof init.body === 'string' ? init.body : '{}');
-      return Promise.resolve(json(sent));
+    stubApi({
+      'GET /modules/{id}/settings': () => ({ settings: { store: "Trader Joe's" } }),
+      'PUT /modules/{id}/settings': ({ body }) => {
+        sent = body;
+        return body;
+      },
     });
     renderUi(<Probe />);
     expect(await screen.findByText("Shops at Trader Joe's")).toBeVisible();
@@ -61,9 +62,8 @@ describe('useModuleSettings', () => {
 
   it('says why when the save is refused', async () => {
     stubApi({
-      'GET /api/v1/modules/meals/settings': () => json({ settings: {} }),
-      'PUT /api/v1/modules/meals/settings': () =>
-        json({ title: 'Forbidden', status: 403, detail: 'A parent has to do this.' }, 403),
+      'GET /modules/{id}/settings': () => ({ settings: {} }),
+      'PUT /modules/{id}/settings': () => refuse(403, 'A parent has to do this.'),
     });
     renderUi(<Probe />);
     await userEvent.click(await screen.findByRole('button', { name: 'Change' }));

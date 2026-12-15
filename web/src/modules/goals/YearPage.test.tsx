@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { renderModule } from '@/test/renderUi';
 import { resetGoals } from './goalsStore';
-import { YearPage } from './YearPage';
+import { goalsModule } from './module';
 
 describe('YearPage', () => {
   beforeEach(() => {
@@ -10,7 +10,7 @@ describe('YearPage', () => {
   });
 
   it('shows the word, the question and the three parts of life', () => {
-    renderUi(<YearPage />, { route: '/goals/year' });
+    renderModule(goalsModule, { at: '/goals/year' });
     expect(screen.getByRole('heading', { name: 'Intentional' })).toBeVisible();
     expect(
       screen.getByRole('heading', {
@@ -24,7 +24,7 @@ describe('YearPage', () => {
   });
 
   it('names the goals under each part and says how the ones in trouble are going', () => {
-    renderUi(<YearPage />, { route: '/goals/year' });
+    renderModule(goalsModule, { at: '/goals/year' });
     expect(screen.getByText('Date night, once a month · Behind')).toBeVisible();
     expect(screen.getByText('Read 20 books')).toBeVisible();
     expect(screen.getByText('1 more behind the parent PIN')).toBeVisible();
@@ -32,7 +32,7 @@ describe('YearPage', () => {
   });
 
   it('lists the rhythm that keeps it alive and the dates to protect', () => {
-    renderUi(<YearPage />, { route: '/goals/year' });
+    renderModule(goalsModule, { at: '/goals/year' });
     expect(screen.getByText('Weekly reset')).toBeVisible();
     expect(screen.getByText('Next: Dec 20')).toBeVisible();
     expect(screen.getByText('0 of 6 sessions')).toBeVisible();

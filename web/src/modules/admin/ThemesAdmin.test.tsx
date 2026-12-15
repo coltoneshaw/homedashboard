@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { ThemeRun, Themes } from '@/lib/wire';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { ThemesAdmin } from './ThemesAdmin';
 
 /**
@@ -19,23 +19,23 @@ function themesServer() {
     themes: [{ key: 'everyday' }, { key: 'christmas', ...(run && { run }) }],
   });
   stubApi({
-    'GET /api/v1/themes': () => json(state()),
-    'PUT /api/v1/themes/shown': (body) => {
-      shown = (body as { theme: string }).theme;
+    'GET /themes': () => state(),
+    'PUT /themes/shown': ({ body }) => {
+      shown = body.theme;
       sent.push(`show ${shown}`);
-      return json(state());
+      return state();
     },
-    'DELETE /api/v1/themes/shown': () => {
+    'DELETE /themes/shown': () => {
       shown = '';
       sent.push('follow');
       return new Response(null, { status: 204 });
     },
-    'PUT /api/v1/themes/christmas/run': (body) => {
-      run = body as ThemeRun;
+    'PUT /themes/{key}/run': ({ body }) => {
+      run = body;
       sent.push('run');
-      return json(state());
+      return state();
     },
-    'DELETE /api/v1/themes/christmas/run': () => {
+    'DELETE /themes/{key}/run': () => {
       run = undefined;
       sent.push('stop');
       return new Response(null, { status: 204 });
@@ -96,14 +96,12 @@ describe('ThemesAdmin', () => {
 
   it('says why when the server refuses', async () => {
     stubApi({
-      'GET /api/v1/themes': () =>
-        json({
-          active: 'everyday',
-          shown: '',
-          themes: [{ key: 'everyday' }, { key: 'christmas' }],
-        }),
-      'PUT /api/v1/themes/shown': () =>
-        json({ title: 'Forbidden', detail: 'This needs a parent.' }, 403),
+      'GET /themes': () => ({
+        active: 'everyday',
+        shown: '',
+        themes: [{ key: 'everyday' }, { key: 'christmas' }],
+      }),
+      'PUT /themes/shown': () => refuse(403, 'This needs a parent.'),
     });
     renderUi(<ThemesAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Show Christmas now' }));

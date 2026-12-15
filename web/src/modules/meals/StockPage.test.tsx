@@ -1,8 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
-import { StockPage } from './StockPage';
+import { renderModule } from '@/test/renderUi';
+import { mealsModule } from './module';
 import { resetStock } from './stockStore';
 
 describe('StockPage', () => {
@@ -11,7 +11,7 @@ describe('StockPage', () => {
   });
 
   it('adds something to a place and counts it up and down', async () => {
-    renderUi(<StockPage />, { route: '/stock' });
+    renderModule(mealsModule, { at: '/stock' });
     await userEvent.type(screen.getByRole('textbox', { name: 'What is it' }), 'Frozen lasagna');
     await userEvent.click(screen.getByRole('radio', { name: 'Fridge' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to stock' }));
@@ -25,7 +25,7 @@ describe('StockPage', () => {
   });
 
   it('lists what is in each place', () => {
-    renderUi(<StockPage />, { route: '/stock' });
+    renderModule(mealsModule, { at: '/stock' });
     expect(screen.getByText('Chili')).toBeVisible();
     expect(within(document.body).getByText('Chicken broth')).toBeVisible();
   });

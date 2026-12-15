@@ -154,9 +154,9 @@ function PlantsTile() {
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
-### A page that is not a board
+### A page
 
-A module's first page is usually a board. A page under it (a plan, a step to work through, a list) is free in its body and standard in its frame. The route says where it sits, once, in the manifest:
+Every page of a module is `Page` from `@/shared/board`: its first one, usually a board, and any under it (a plan, a step to work through, a list). The body is the page's own; the frame is standard. A page under another says where it sits, once, in the manifest:
 
 ```ts
 routes: [
@@ -173,7 +173,7 @@ and the page is `Page` from `@/shared/board` around its own content:
 </Page>
 ```
 
-`Page` draws the title, the trail of pages above it ("Goals › Our year"), the back arrow to `parent`, the module's place lit in the dock, the light and dark switch, kid lock and the theme. A page never navigates back by hand, names its place in the dock or adds the switch itself. A page about one thing passes its own `title`. A full-screen view another module can open is a sheet (`defineSheet`), not a page.
+`Page` draws the title, the trail of pages above it ("Goals › Our year"), the back arrow to `parent`, the module's place lit in the dock, the light and dark switch, kid lock and the theme. A page never navigates back by hand, names its place in the dock or adds the switch itself. A page whose title or place depends on what it shows passes `title` or `parent` itself; `lead` puts a face before the title, and `header` replaces the bar altogether (Today's clock). A full-screen view another module can open is a sheet (`defineSheet`), not a page.
 
 ### What a screen is drawn with
 
@@ -252,6 +252,10 @@ func TestWatering(t *testing.T) {
 Every test starts with `t.Parallel()`. They share nothing: each world's database is a clone of one template that was migrated once, so a test costs the same however many migrations there are, and the suite uses every core. The two exceptions are a test that sets an environment variable and one that measures real time; each says why in a comment.
 
 Cover, through HTTP: the happy path, who is refused, each bad input, what was published, and what a job does when the clock moves.
+
+### The screens
+
+A module's screens are tested the same way, from the module's own folder: `renderModule(module, { at: '/plants', api: { ... } })` mounts the module as the shell does over a stubbed server whose routes and answers are typed from the API, and `renderAdmin(module, 'plants')` mounts an Admin section. `docs/testing.md` is the whole scheme: the stubbed server, the fixtures, what a test asserts, and where browser tests fit.
 
 ## 10. The order, and the gate
 

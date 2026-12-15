@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
 import { DAY, MONTH, WEEK } from './calendarBoardIds';
 
 /**
@@ -21,19 +20,12 @@ export function CalendarPage() {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('calendar', { defaults });
   return (
-    <Screen
-      active="/calendar"
-      people={samplePeople}
-      header={
-        <PageBar
-          title="Calendar · December 2026"
-          actions={
-            <>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      title="Calendar · December 2026"
+      actions={
+        <>
+          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
+        </>
       }
     >
       <Board
@@ -42,6 +34,6 @@ export function CalendarPage() {
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }

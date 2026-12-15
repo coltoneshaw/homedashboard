@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
-import { RewardsAdmin } from './RewardsAdmin';
+import { renderAdmin } from '@/test/renderUi';
+import { choresModule } from './module';
 
 describe('RewardsAdmin', () => {
   it('adds a reward that is in the spin wheel', async () => {
-    renderUi(<RewardsAdmin />, { surface: 'admin' });
+    renderAdmin(choresModule, 'rewards');
     const movie = screen.getByRole('row', { name: /Pick the movie/ });
     expect(within(movie).getByText('On the wheel')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Add a reward' }));
@@ -23,7 +23,7 @@ describe('RewardsAdmin', () => {
   });
 
   it('takes a reward off the wheel, and removes one', async () => {
-    renderUi(<RewardsAdmin />, { surface: 'admin' });
+    renderAdmin(choresModule, 'rewards');
     await userEvent.click(screen.getByRole('button', { name: 'Edit Pick the movie' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit Pick the movie' });
     await userEvent.click(within(dialog).getByRole('switch', { name: /In the spin wheel/ }));

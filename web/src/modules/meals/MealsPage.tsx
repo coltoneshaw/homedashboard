@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { Button, PageBar, SchemeToggle } from '@/shared/ds';
+import { Button } from '@/shared/ds';
 
 /**
 How the Meals screen starts: the week's dinners across the top, then the
@@ -23,19 +23,13 @@ export function MealsPage() {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('meals', { defaults });
   return (
-    <Screen
-      active="/meals"
-      header={
-        <PageBar
-          title="Meals · December 14 to 20"
-          actions={
-            <>
-              <Button kind="family">Plan next week</Button>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      title="Meals · December 14 to 20"
+      actions={
+        <>
+          <Button kind="family">Plan next week</Button>
+          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
+        </>
       }
     >
       <Board
@@ -44,6 +38,6 @@ export function MealsPage() {
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }

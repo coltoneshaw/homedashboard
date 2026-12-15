@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Text } from '@/shared/ds';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { resetBoards, useBoardLayout } from './boardStore';
@@ -129,10 +130,10 @@ describe('Board', () => {
       ],
     };
     stubApi({
-      'GET /api/v1/boards/sample': () => json(arranged),
-      'PUT /api/v1/boards/sample': () => {
+      'GET /boards/{key}': () => arranged,
+      'PUT /boards/{key}': () => {
         saved.push('put');
-        return json({ ...arranged, items: [arranged.items[1], arranged.items[0]] });
+        return { ...arranged, items: arranged.items.slice(0, 2).toReversed() };
       },
     });
     renderUi(<SampleBoard />);
@@ -151,9 +152,8 @@ describe('Board', () => {
 
   it('keeps a change on this screen and says so when it cannot be saved', async () => {
     stubApi({
-      'GET /api/v1/boards/sample': () => json({ key: 'sample', isArranged: false, items: [] }),
-      'PUT /api/v1/boards/sample': () =>
-        json({ title: 'Forbidden', detail: 'Needs a parent.' }, 403),
+      'GET /boards/{key}': () => ({ key: 'sample', isArranged: false, items: [] }),
+      'PUT /boards/{key}': () => refuse(403, 'Needs a parent.'),
     });
     renderUi(<SampleBoard />);
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
@@ -164,19 +164,19 @@ describe('Board', () => {
 
   it('asks for a parent PIN before arranging on an enrolled wall', async () => {
     const tried: string[] = [];
-    const wall = { authenticated: true, kind: 'device', canAdmin: false };
+    const wall = session({ kind: 'device', canAdmin: false });
     stubApi({
-      'GET /api/v1/session': () => json(wall),
-      'POST /api/v1/session/pin': (body) => {
+      'GET /session': () => wall,
+      'POST /session/pin': ({ body }) => {
         // The PIN is all that is sent, with a word that only a parent will do.
         expect(body).toEqual({ pin: expect.any(String) as string, parentOnly: true });
         tried.push('pin');
         if (tried.length === 1) {
-          return json({ title: 'Unauthorized', detail: 'Wrong PIN. 4 tries left.' }, 401);
+          return refuse(401, 'Wrong PIN. 4 tries left.');
         }
         return tried.length === 2
-          ? json({ title: 'Forbidden', detail: "That is not a parent's PIN." }, 403)
-          : json({ ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+          ? refuse(403, "That is not a parent's PIN.")
+          : session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
       },
     });
     renderUi(<SampleBoard />);

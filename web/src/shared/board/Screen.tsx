@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { WallScreen } from '@/shared/ds';
+import { SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { LockButton } from './LockButton';
 import { LockHost } from './LockHost';
@@ -112,7 +112,12 @@ export function Screen({ children, people, ...frame }: Frame) {
     <WallScreen
       nav={dock}
       preset={preset}
-      tools={<LockButton />}
+      tools={
+        <>
+          <SchemeToggle />
+          <LockButton />
+        </>
+      }
       people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
       {...frame}
     >

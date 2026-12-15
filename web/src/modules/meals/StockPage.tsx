@@ -8,9 +8,8 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { useWallPreset } from '@/shared/board';
-import { Button, PageBar, SchemeToggle, StockList, ThemedMantine, Tile } from '@/shared/ds';
+import { Page } from '@/shared/board';
+import { Button, StockList, Tile } from '@/shared/ds';
 import { places, useStock } from './stockStore';
 
 /**
@@ -21,14 +20,12 @@ dinner can be picked when planning a day. On sample data until the
 Meals endpoints exist.
 */
 export function StockPage() {
-  const navigate = useNavigate();
   const { stock, add, take, more } = useStock();
   const [name, setName] = useState('');
   const [place, setPlace] = useState<(typeof places)[number]>('Freezer');
   const [count, setCount] = useState<number | string>(1);
   const [isMeal, setIsMeal] = useState(true);
 
-  const preset = useWallPreset();
   const submit = () => {
     const trimmed = name.trim();
     if (trimmed === '') return;
@@ -38,16 +35,8 @@ export function StockPage() {
   };
 
   return (
-    <ThemedMantine surface={preset}>
-      <Stack p="xl" pt="lg" gap="md" mih="100vh">
-        <PageBar
-          title="What we have"
-          onBack={() => {
-            void navigate('/meals');
-          }}
-          actions={<SchemeToggle />}
-        />
-
+    <Page>
+      <Stack gap="md" flex={1}>
         <Tile label="Add something" tone="sun" h="auto">
           <Group gap="sm" align="flex-end">
             <TextInput
@@ -106,6 +95,6 @@ export function StockPage() {
           ))}
         </SimpleGrid>
       </Stack>
-    </ThemedMantine>
+    </Page>
   );
 }

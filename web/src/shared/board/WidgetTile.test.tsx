@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button, Text } from '@/shared/ds';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { resetBoards, useBoardLayout } from './boardStore';
@@ -33,10 +34,10 @@ describe('WidgetTile with a query', () => {
   it('says it is loading, then why it failed, and tries again when asked', async () => {
     let isOpen = false;
     stubApi({
-      'GET /api/v1/modules/dinner/settings': () =>
+      'GET /modules/{id}/settings': () =>
         isOpen
-          ? json({ settings: { dishes: ['Fajitas', 'rice'] } })
-          : json({ title: 'Bad Gateway', detail: 'The kitchen is closed.' }, 502),
+          ? { settings: { dishes: ['Fajitas', 'rice'] } }
+          : refuse(502, 'The kitchen is closed.'),
     });
     renderUi(<DinnerTile />);
     expect(screen.getByText('Loading')).toBeVisible();
@@ -49,14 +50,14 @@ describe('WidgetTile with a query', () => {
   });
 
   it('says so when there is nothing to show', async () => {
-    stubApi({ 'GET /api/v1/modules/dinner/settings': () => json({ settings: { dishes: [] } }) });
+    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { dishes: [] } }) });
     renderUi(<DinnerTile />);
     expect(await screen.findByText('No dinner planned')).toBeVisible();
   });
 });
 
 describe('WidgetTile actions', () => {
-  const wall = { authenticated: true, kind: 'device', canAdmin: false };
+  const wall = session({ kind: 'device', canAdmin: false });
 
   it('draws one or two as buttons and more as a menu', async () => {
     const ran: string[] = [];
@@ -89,9 +90,14 @@ describe('WidgetTile actions', () => {
   it('asks for a parent PIN on the wall before one that is for parents', async () => {
     const onRun = vi.fn();
     stubApi({
-      'GET /api/v1/session': () => json(wall),
-      'POST /api/v1/session/pin': () =>
-        json({ ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      'GET /session': () => wall,
+      'POST /session/pin': () => ({
+        ...wall,
+        kind: 'pin',
+        canAdmin: true,
+        personId: 1,
+        role: 'parent',
+      }),
     });
     renderUi(
       <WidgetTile label="Rewards" actions={[{ label: 'Give a star', onRun, isForParents: true }]}>
@@ -184,10 +190,10 @@ describe('a widget with settings of its own', () => {
       const url = input instanceof Request ? input.url : input.toString();
       if (!url.includes('/boards/shelves')) return Promise.reject(new Error('no server'));
       if (init?.method !== 'PUT') {
-        return Promise.resolve(json({ key: 'shelves', isArranged: false, items: [] }));
+        return Promise.resolve({ key: 'shelves', isArranged: false, items: [] });
       }
       saved = JSON.parse(typeof init.body === 'string' ? init.body : '{}');
-      return Promise.resolve(json({ key: 'shelves', isArranged: true, ...(saved as object) }));
+      return Promise.resolve({ key: 'shelves', isArranged: true, ...(saved as object) });
     });
     renderUi(<ShelfBoard />);
     expect(screen.getByText('1 rows of films')).toBeVisible();

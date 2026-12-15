@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
 
 /**
 How the House screen starts: lights and speakers over scenes, cameras and
@@ -25,19 +24,12 @@ export function HousePage() {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('house', { defaults });
   return (
-    <Screen
-      active="/house"
-      people={samplePeople}
-      header={
-        <PageBar
-          title="House"
-          actions={
-            <>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      title="House"
+      actions={
+        <>
+          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
+        </>
       }
     >
       <Board
@@ -46,6 +38,6 @@ export function HousePage() {
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }

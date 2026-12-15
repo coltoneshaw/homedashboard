@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { PersonDetail, PersonInput } from '@/lib/wire';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
 import { PeopleAdmin } from './PeopleAdmin';
 
 /**
@@ -43,41 +44,40 @@ function familyServer() {
     },
   ];
   const sent: string[] = [];
-  const put = (id: number) => (body: unknown) => {
-    const input = body as PersonInput;
+  const put = (id: number) => (asked: { body: PersonInput }) => {
+    const input = asked.body;
     people = people.map((person) => (person.id === id ? { ...person, ...input } : person));
     sent.push(`change ${input.name}`);
-    return json(people.find((person) => person.id === id));
+    return people.find((person) => person.id === id) ?? refuse(404, 'Nobody by that id.');
   };
   stubApi({
-    'GET /api/v1/session': () =>
-      json({ authenticated: true, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
-    'GET /api/v1/people/details': () => json({ people }),
-    'POST /api/v1/people': (body) => {
-      const input = body as PersonInput;
+    'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    'GET /people/details': () => ({ people }),
+    'POST /people': ({ body }) => {
+      const input = body;
       const made = { ...input, id: 9, hasPin: false };
       people = [...people, made];
       sent.push(
         `add ${input.name} as ${input.role}, ${input.initial}, place ${String(input.sortOrder)}`,
       );
-      return json(made, 201);
+      return made;
     },
-    'PUT /api/v1/people/3': put(3),
-    'PUT /api/v1/people/9/pin': (body) => {
-      const { pin } = body as { pin: string };
+    'PUT /people/{id}': put(3),
+    'PUT /people/{id}/pin': ({ body }) => {
+      const { pin } = body;
       if (pin === '1234') {
-        return json({ title: 'Conflict', detail: 'Someone else already has that PIN.' }, 409);
+        return refuse(409, 'Someone else already has that PIN.');
       }
       people = people.map((person) => (person.id === 9 ? { ...person, hasPin: true } : person));
       sent.push(`pin for 9`);
       return new Response(null, { status: 204 });
     },
-    'DELETE /api/v1/people/1/pin': () => {
+    'DELETE /people/{id}/pin': () => {
       people = people.map((person) => (person.id === 1 ? { ...person, hasPin: false } : person));
       sent.push('no pin for 1');
       return new Response(null, { status: 204 });
     },
-    'DELETE /api/v1/people/3': () => {
+    'DELETE /people/{id}': () => {
       people = people.filter((person) => person.id !== 3);
       sent.push('remove 3');
       return new Response(null, { status: 204 });

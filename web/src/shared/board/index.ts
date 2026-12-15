@@ -1,7 +1,7 @@
 /**
 The board engine: what turns a list of modules into dashboards. A module
 declares widgets and sheets with `defineWidget`, `defineSheet` and
-`defineModule`; a screen draws a `Board` inside a `Screen`; a widget draws
+`defineModule`; a page draws a `Board` inside a `Page`; a widget draws
 itself in a `WidgetTile`. Import from here and nowhere deeper.
 */
 export { ArrangeButton } from './ArrangeButton';
@@ -16,7 +16,6 @@ export { Page } from './Page';
 export { OffBoard } from './OffBoard';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
-export { Screen } from './Screen';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
@@ -25,7 +24,7 @@ export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
 export { useSession } from './useSession';
-export { useThemes, useWallPreset } from './useThemes';
+export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';
 export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';

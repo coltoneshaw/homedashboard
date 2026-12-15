@@ -1,9 +1,9 @@
 import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Screen, useBoardLayout, useFamily } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
-import { Button, FacePicker, PageBar, PersonAvatar, SchemeToggle, Text, Tile } from '@/shared/ds';
+import { Button, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -42,61 +42,51 @@ function PersonBoard({
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(`me.${person.id}`, { defaults: person.isKid ? kid : grownUp });
   return (
-    <Screen
-      active=""
-      header={
-        <Group gap="md" wrap="nowrap" align="center">
-          <PersonAvatar name={person.name} color={person.color} size="xl" />
-          <Box flex={1} miw={0}>
-            <PageBar
-              title={`${person.name}'s day`}
-              actions={
-                <>
-                  <Group
-                    gap="xs"
-                    wrap="nowrap"
-                    role="group"
-                    aria-label="Switch to someone else"
-                    visibleFrom="sm"
-                  >
-                    <Text size="sm" kind="strong" visibleFrom="lg">
-                      Switch to
-                    </Text>
-                    {people
-                      .filter((each) => each.id !== person.id)
-                      .map((each) => (
-                        <UnstyledButton
-                          key={each.id}
-                          component={Link}
-                          to={`/me/${each.id}`}
-                          aria-label={`Switch to ${each.name}`}
-                        >
-                          <PersonAvatar name={each.name} color={each.color} />
-                        </UnstyledButton>
-                      ))}
-                  </Group>
-                  {person.isKid ? null : (
-                    <>
-                      <ArrangeButton
-                        isArranging={isArranging}
-                        onChange={setIsArranging}
-                        layout={layout}
-                        personId={person.id}
-                      />
-                      <Button component={Link} to="/admin" kind="quiet">
-                        Admin
-                      </Button>
-                    </>
-                  )}
-                  <Button component={Link} to="/today">
-                    Back to Today
-                  </Button>
-                  <SchemeToggle />
-                </>
-              }
-            />
-          </Box>
-        </Group>
+    <Page
+      title={`${person.name}'s day`}
+      lead={<PersonAvatar name={person.name} color={person.color} size="xl" />}
+      actions={
+        <>
+          <Group
+            gap="xs"
+            wrap="nowrap"
+            role="group"
+            aria-label="Switch to someone else"
+            visibleFrom="sm"
+          >
+            <Text size="sm" kind="strong" visibleFrom="lg">
+              Switch to
+            </Text>
+            {people
+              .filter((each) => each.id !== person.id)
+              .map((each) => (
+                <UnstyledButton
+                  key={each.id}
+                  component={Link}
+                  to={`/me/${each.id}`}
+                  aria-label={`Switch to ${each.name}`}
+                >
+                  <PersonAvatar name={each.name} color={each.color} />
+                </UnstyledButton>
+              ))}
+          </Group>
+          {person.isKid ? null : (
+            <>
+              <ArrangeButton
+                isArranging={isArranging}
+                onChange={setIsArranging}
+                layout={layout}
+                personId={person.id}
+              />
+              <Button component={Link} to="/admin" kind="quiet">
+                Admin
+              </Button>
+            </>
+          )}
+          <Button component={Link} to="/today">
+            Back to Today
+          </Button>
+        </>
       }
     >
       <Board
@@ -106,7 +96,7 @@ function PersonBoard({
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }
 
@@ -125,10 +115,7 @@ export function PersonPage() {
 
   if (!person) {
     return (
-      <Screen
-        active=""
-        header={<PageBar title="Nobody here by that name" actions={<SchemeToggle />} />}
-      >
+      <Page title="Nobody here by that name">
         <Stack flex={1} justify="center">
           <Tile label="Who are you?" hint="Tap your face" h="auto">
             <Box py="xl">
@@ -141,7 +128,7 @@ export function PersonPage() {
             </Box>
           </Tile>
         </Stack>
-      </Screen>
+      </Page>
     );
   }
 

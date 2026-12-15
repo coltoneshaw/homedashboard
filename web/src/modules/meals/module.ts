@@ -21,7 +21,7 @@ export const mealsModule = defineModule({
   nav: { to: '/meals', label: 'Meals', icon: IconToolsKitchen2 },
   routes: [
     { path: '/meals', Component: MealsPage },
-    { path: '/stock', Component: StockPage },
+    { path: '/stock', Component: StockPage, title: 'What we have', parent: '/meals' },
   ],
   widgets: [tonightWidget, weekWidget, dinnerCardsWidget, groceriesWidget, stockWidget],
   sheets: [dinnerSheet],

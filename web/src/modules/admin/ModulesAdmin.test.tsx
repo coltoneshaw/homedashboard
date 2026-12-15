@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { json, renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { AdminPage } from './AdminPage';
 
 const list = {
@@ -16,14 +16,14 @@ describe('ModulesAdmin', () => {
   it('switches a module off, and its Admin sections go with it', async () => {
     let isChoresOn = true;
     stubApi({
-      'GET /api/v1/modules': () => json(list),
-      'PUT /api/v1/modules/chores': () => {
+      'GET /modules': () => list,
+      'PUT /modules/{id}': () => {
         isChoresOn = false;
-        return json({
+        return {
           modules: list.modules.map((module) =>
             module.id === 'chores' ? { ...module, isEnabled: false } : module,
           ),
-        });
+        };
       },
     });
     renderUi(<AdminPage />, { route: '/modules', surface: 'admin' });
@@ -40,9 +40,8 @@ describe('ModulesAdmin', () => {
 
   it('says so when the server refuses', async () => {
     stubApi({
-      'GET /api/v1/modules': () => json(list),
-      'PUT /api/v1/modules/movies': () =>
-        json({ title: 'Forbidden', detail: 'Needs a parent.' }, 403),
+      'GET /modules': () => list,
+      'PUT /modules/{id}': () => refuse(403, 'Needs a parent.'),
     });
     renderUi(<AdminPage />, { route: '/modules', surface: 'admin' });
     await userEvent.click(await screen.findByRole('switch', { name: 'Movies' }));

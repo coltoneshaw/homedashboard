@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { PageBar, SchemeToggle } from '@/shared/ds';
 import { sampleChores } from './choresFixtures';
 import { useChores } from './choresStore';
 
@@ -38,19 +37,13 @@ export function ChoresPage() {
     left: [...person.weekly, ...person.monthly].filter((chore) => !chore.isDone).length,
   }));
   return (
-    <Screen
-      active="/chores"
+    <Page
+      title="Chores · this week"
       people={people}
-      header={
-        <PageBar
-          title="Chores · this week"
-          actions={
-            <>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-              <SchemeToggle />
-            </>
-          }
-        />
+      actions={
+        <>
+          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
+        </>
       }
     >
       <Board
@@ -59,6 +52,6 @@ export function ChoresPage() {
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }

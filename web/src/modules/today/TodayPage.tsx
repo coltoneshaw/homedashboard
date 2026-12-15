@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { samplePeople, SchemeToggle, WallHeader } from '@/shared/ds';
+import { samplePeople, WallHeader } from '@/shared/ds';
 
 /**
 What Today shows until a parent arranges it: the day down the left, then a
@@ -31,8 +31,7 @@ export function TodayPage() {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('today', { defaults });
   return (
-    <Screen
-      active="/today"
+    <Page
       header={
         <WallHeader
           time="10:05"
@@ -41,7 +40,6 @@ export function TodayPage() {
           aside={
             <>
               <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-              <SchemeToggle />
             </>
           }
         />
@@ -53,6 +51,6 @@ export function TodayPage() {
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
       />
-    </Screen>
+    </Page>
   );
 }

@@ -1,0 +1,71 @@
+import { vi } from 'vitest';
+import type { Route } from '@/lib/api';
+import type { Routes } from '@/lib/routes';
+
+/**
+What a stubbed route is handed: the parts of the address it was called
+with, its query, and the body that was sent, typed as the route's body.
+*/
+interface Asked<R extends Route> {
+  path: Readonly<Record<string, string>>;
+  query: URLSearchParams;
+  body: Routes[R] extends { body: infer Body } ? Body : undefined;
+}
+
+/**
+One handler per route the test's server answers, keyed like `api()`:
+"GET /people", "DELETE /people/{id}". A handler returns what the route
+answers, typed from the server, or a `Response` when it says no (`refuse`).
+*/
+export type Stubs = {
+  [R in Route]?: (asked: Asked<R>) => Routes[R]['response'] | Response;
+};
+
+const PREFIX = '/api/v1';
+
+function matcher(template: string): RegExp {
+  const pattern = template.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)');
+  return new RegExp(`^${PREFIX}${pattern}$`);
+}
+
+/**
+Stands in for the server. The keys are the generated route table's, so a
+stub for a route that does not exist, or an answer of the wrong shape, does
+not compile. A request no stub answers fails the test by name, so a screen
+cannot quietly call something the test did not expect.
+*/
+export function stubApi(stubs: Stubs) {
+  const routes = Object.entries(stubs).map(([route, handler]) => {
+    const [method = 'GET', template = ''] = route.split(' ', 2);
+    return { method, matches: matcher(template), handler: handler as (asked: unknown) => unknown };
+  });
+  const fetchStub = (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    for (const route of routes) {
+      const found = route.method === method ? route.matches.exec(url.pathname) : null;
+      if (!found) continue;
+      const path: Record<string, string> = {};
+      const parts = Object.entries(found.groups ?? {});
+      for (const [name, value] of parts) {
+        path[name] = decodeURIComponent(value);
+      }
+      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      const answer = route.handler({ path, query: url.searchParams, body });
+      if (answer instanceof Response) return Promise.resolve(answer);
+      return Promise.resolve(
+        answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer),
+      );
+    }
+    throw new Error(`unexpected request: ${method} ${url.pathname}`);
+  };
+  vi.stubGlobal('fetch', fetchStub);
+}
+
+/**
+The server saying no: a status and the sentence it gives, in the shape every
+error from the API has. `refuse(409, 'Still in use')`.
+*/
+export function refuse(status: number, detail: string, more: object = {}): Response {
+  return Response.json({ title: 'Refused', status, detail, ...more }, { status });
+}

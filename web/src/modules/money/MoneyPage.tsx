@@ -1,18 +1,9 @@
 import { Stack, ThemeIcon } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import {
-  Button,
-  PageBar,
-  PinPad,
-  samplePeople,
-  SchemeToggle,
-  Text,
-  Tile,
-  Title,
-} from '@/shared/ds';
+import { Button, PinPad, Text, Tile, Title } from '@/shared/ds';
 import { sampleMonth } from './moneyFixtures';
 
 /**
@@ -44,36 +35,29 @@ export function MoneyPage() {
   const layout = useBoardLayout('money', { defaults });
 
   return (
-    <Screen
-      active="/money"
-      people={samplePeople}
-      header={
-        <PageBar
-          title={`Money · ${sampleMonth.name}`}
-          actions={
-            <>
-              {isUnlocked ? (
-                <ArrangeButton
-                  isArranging={isArranging}
-                  onChange={setIsArranging}
-                  layout={layout}
-                  isParentsBoard
-                />
-              ) : null}
-              {isUnlocked ? (
-                <Button
-                  leftSection={<IconLock aria-hidden />}
-                  onClick={() => {
-                    setIsUnlocked(false);
-                  }}
-                >
-                  Lock
-                </Button>
-              ) : null}
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      title={`Money · ${sampleMonth.name}`}
+      actions={
+        <>
+          {isUnlocked ? (
+            <ArrangeButton
+              isArranging={isArranging}
+              onChange={setIsArranging}
+              layout={layout}
+              isParentsBoard
+            />
+          ) : null}
+          {isUnlocked ? (
+            <Button
+              leftSection={<IconLock aria-hidden />}
+              onClick={() => {
+                setIsUnlocked(false);
+              }}
+            >
+              Lock
+            </Button>
+          ) : null}
+        </>
       }
     >
       {isUnlocked ? (
@@ -106,6 +90,6 @@ export function MoneyPage() {
           </Tile>
         </Stack>
       )}
-    </Screen>
+    </Page>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Screen } from '@/shared/board';
-import { Badge, Button, GoalForm, Notice, PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
+import { ArrangeButton, Board, Page } from '@/shared/board';
+import { Badge, Button, GoalForm, Notice, samplePeople } from '@/shared/ds';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
 import { pillars, sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -36,65 +36,50 @@ export function GoalsPage() {
   );
 
   return (
-    <Screen
-      active="/goals"
-      people={samplePeople}
+    <Page
+      title={person ? `${person.name}'s goals · ${sampleYear.year}` : `Goals · ${sampleYear.year}`}
+      {...(person ? { parent: '/goals' } : {})}
       faces={{
         href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
         label: (name) => `${name}'s goals`,
         ...(person && { activeId: person.id }),
       }}
-      header={
-        <PageBar
-          title={
-            person ? `${person.name}'s goals · ${sampleYear.year}` : `Goals · ${sampleYear.year}`
-          }
-          {...(person
-            ? {
-                onBack: () => {
-                  void navigate('/goals');
-                },
-              }
-            : {})}
-          actions={
-            <>
-              <Badge tone="plain" size="lg" visibleFrom="md">
-                Draft until the retreat
-              </Badge>
-              <ArrangeButton
-                isArranging={isArranging}
-                onChange={setIsArranging}
-                layout={layout}
-                {...(person ? { personId: person.id } : {})}
-              />
-              <Button
-                kind="quiet"
-                onClick={() => {
-                  void navigate('/goals/year');
-                }}
-              >
-                Our year
-              </Button>
-              <Button
-                kind="quiet"
-                onClick={() => {
-                  void navigate('/goals/reset');
-                }}
-              >
-                Sunday reset
-              </Button>
-              <Button
-                kind="family"
-                onClick={() => {
-                  setIsAdding(true);
-                }}
-              >
-                Add a goal
-              </Button>
-              <SchemeToggle />
-            </>
-          }
-        />
+      actions={
+        <>
+          <Badge tone="plain" size="lg" visibleFrom="md">
+            Draft until the retreat
+          </Badge>
+          <ArrangeButton
+            isArranging={isArranging}
+            onChange={setIsArranging}
+            layout={layout}
+            {...(person ? { personId: person.id } : {})}
+          />
+          <Button
+            kind="quiet"
+            onClick={() => {
+              void navigate('/goals/year');
+            }}
+          >
+            Our year
+          </Button>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              void navigate('/goals/reset');
+            }}
+          >
+            Sunday reset
+          </Button>
+          <Button
+            kind="family"
+            onClick={() => {
+              setIsAdding(true);
+            }}
+          >
+            Add a goal
+          </Button>
+        </>
       }
     >
       <Board
@@ -136,6 +121,6 @@ export function GoalsPage() {
           setIsAdding(false);
         }}
       />
-    </Screen>
+    </Page>
   );
 }
