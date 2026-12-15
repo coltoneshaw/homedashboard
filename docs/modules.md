@@ -206,6 +206,7 @@ Done, on `worktree-dashboard`:
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test.
+- On an enrolled wall, Arrange asks which parent is there and for their PIN (`ParentGate`). A screen with no server, or never enrolled, arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed there yet.
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
@@ -213,7 +214,6 @@ Done, on `worktree-dashboard`:
 Not done:
 
 - The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
-- The Arrange button is not yet behind the parent PIN on the wall, so on an enrolled wall a save is refused until a parent has unlocked it.
 - Step 4b (section 14), then Steps 5 and 6.
 - The drafted screens that are not boards yet (Chores, Meals, Calendar, House, Movies, Money) still lay themselves out by hand.
 

@@ -1,5 +1,5 @@
 import { Text } from '@mantine/core';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -160,5 +160,48 @@ describe('Board', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
     expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
     expect(await screen.findByRole('alert')).toHaveTextContent('Needs a parent.');
+  });
+
+  it('asks for a parent PIN before arranging on an enrolled wall', async () => {
+    const tried: string[] = [];
+    const wall = { authenticated: true, kind: 'device', canAdmin: false };
+    stubApi({
+      'GET /api/v1/session': () => json(wall),
+      'GET /api/v1/people': () =>
+        json({
+          people: [
+            { id: 1, name: 'Colton', color: '#9ec9ff', role: 'parent', hasPin: true },
+            { id: 2, name: 'Haley', color: '#ffb3d1', role: 'parent', hasPin: true },
+            { id: 3, name: 'Philip', color: '#9be7b8', role: 'kid', hasPin: true },
+          ],
+        }),
+      'POST /api/v1/session/pin': () => {
+        tried.push('pin');
+        return tried.length === 1
+          ? json({ title: 'Unauthorized', detail: 'That PIN is not right.' }, 401)
+          : json({ ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+      },
+    });
+    renderUi(<SampleBoard />);
+    // Wait until the screen knows it is a wall.
+    await waitFor(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+      expect(screen.getByRole('dialog')).toBeVisible();
+    });
+    const gate = screen.getByRole('dialog');
+    // Only the grown-ups are offered.
+    expect(within(gate).queryByText('Philip')).not.toBeInTheDocument();
+    await userEvent.click(await within(gate).findByRole('button', { name: /Colton/ }));
+    const tap = async (pin: string) => {
+      for (const digit of pin) {
+        await userEvent.click(within(gate).getByRole('button', { name: digit }));
+      }
+    };
+    await tap('9999');
+    expect(await within(gate).findByRole('alert')).toHaveTextContent('That PIN is not right.');
+    expect(screen.getByRole('button', { name: 'Arrange' })).toBeVisible();
+    await tap('1234');
+    expect(await screen.findByRole('button', { name: 'Done arranging' })).toBeVisible();
+    expect(tried).toHaveLength(2);
   });
 });

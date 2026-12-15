@@ -1,9 +1,12 @@
 import { Badge, Box, Button, Group, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
+import { useState } from 'react';
 import { pick } from '@/shared/ds';
 import classes from './ArrangeButton.module.css';
 import type { BoardLayout } from './boardStore';
+import { ParentGate } from './ParentGate';
 import { useRegistry } from './registry';
+import { useSession } from './useSession';
 import type { Widget } from './widget';
 
 interface ArrangeButtonProperties {
@@ -52,7 +55,8 @@ function Offers({ widget, layout }: { widget: Widget; layout: BoardLayout }) {
 }
 
 /**
-Turns arranging on and off for the board on this screen. While it is on,
+Turns arranging on and off for the board on this screen. On an enrolled
+wall it first asks for a parent's PIN. While arranging is on,
 everything arranging needs beyond the tiles themselves is here in the
 header, over the page and not in it, and no wider on a phone than the
 button it replaces: what can be added, how to move things,
@@ -66,6 +70,12 @@ export function ArrangeButton({
   palette,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
+  const session = useSession();
+  const [isAsking, setIsAsking] = useState(false);
+  // An enrolled screen nobody has unlocked is the wall the children use. A
+  // screen with no server, or one that was never enrolled, has nothing to
+  // unlock: it arranges for itself, and the board says it was not saved.
+  const isLocked = session.data?.authenticated === true && !session.data.canAdmin;
   const offered = registry.widgets.filter(
     (widget) =>
       (!palette || palette.includes(widget.id)) && (!widget.isPersonal || personId !== undefined),
@@ -119,7 +129,8 @@ export function ArrangeButton({
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
         leftSection={<IconLayoutDashboard aria-hidden />}
         onClick={() => {
-          onChange(!isArranging);
+          if (!isArranging && isLocked) setIsAsking(true);
+          else onChange(!isArranging);
         }}
       >
         {isArranging ? 'Done' : 'Arrange'}
@@ -129,6 +140,16 @@ export function ArrangeButton({
           </Box>
         ) : null}
       </Button>
+      <ParentGate
+        purpose="arrange this page"
+        isOpen={isAsking}
+        onClose={() => {
+          setIsAsking(false);
+        }}
+        onUnlocked={() => {
+          onChange(true);
+        }}
+      />
     </>
   );
 }
