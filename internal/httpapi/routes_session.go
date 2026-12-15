@@ -100,9 +100,9 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 		Version:        s.version,
 	}
 	if d := id.Device; d != nil {
-		out.DeviceID = ptr(d.ID)
-		out.DeviceName = ptr(d.Name)
-		out.DeviceKind = ptr(d.Kind)
+		out.DeviceID = kit.Ptr(d.ID)
+		out.DeviceName = kit.Ptr(d.Name)
+		out.DeviceKind = kit.Ptr(d.Kind)
 		out.IsLocked = d.LockedAt != nil
 		out.LayoutMode = d.LayoutMode
 		out.ColorScheme = d.ColorScheme
@@ -111,13 +111,13 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 		}
 	}
 	if p.PersonID != 0 {
-		out.PersonID = ptr(p.PersonID)
+		out.PersonID = kit.Ptr(p.PersonID)
 	}
 	if p.Role != "" {
-		out.Role = ptr(p.Role)
+		out.Role = kit.Ptr(p.Role)
 	}
 	if id.PinSession != nil {
-		out.PinExpiresAt = ptr(id.PinSession.ExpiresAt)
+		out.PinExpiresAt = kit.Ptr(id.PinSession.ExpiresAt)
 	}
 	return out, nil
 }

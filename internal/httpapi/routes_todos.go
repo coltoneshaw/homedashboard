@@ -48,7 +48,7 @@ func toWireTodo(t *home.Todo) wire.Todo {
 		out.HelperIDs = []int64{}
 	}
 	if t.Cadence != "" {
-		out.Cadence = ptr(t.Cadence)
+		out.Cadence = kit.Ptr(t.Cadence)
 	}
 	return out
 }
@@ -63,7 +63,7 @@ func toWireStarBank(b home.StarBank) wire.StarBank {
 	for _, person := range b.Lights {
 		light := wire.StarLight{}
 		if person != 0 {
-			light.PersonID = ptr(person)
+			light.PersonID = kit.Ptr(person)
 		}
 		out.Lights = append(out.Lights, light)
 	}
@@ -109,7 +109,7 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	}
 	date := local.Today
 	if in.Date != "" {
-		if date, err = parseDate("date", in.Date); err != nil {
+		if date, err = kit.ParseDate("date", in.Date); err != nil {
 			return nil, err
 		}
 	}
@@ -118,7 +118,7 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	out := &todosOutput{Body: wire.TodoList{Date: fmtDate(date), Items: make([]wire.Todo, 0, len(todos))}}
+	out := &todosOutput{Body: wire.TodoList{Date: kit.Date(date), Items: make([]wire.Todo, 0, len(todos))}}
 	for i := range todos {
 		out.Body.Items = append(out.Body.Items, toWireTodo(&todos[i]))
 	}
@@ -144,7 +144,7 @@ func todoDate(requested string, today dates.Date, by auth.Principal) (dates.Date
 	if requested == "" {
 		return today, nil
 	}
-	date, err := parseDate("date", requested)
+	date, err := kit.ParseDate("date", requested)
 	if err != nil {
 		return dates.Date{}, err
 	}
@@ -207,7 +207,7 @@ type goalSliceOutput struct {
 	Body wire.GoalSlice
 }
 
-func (s *Server) quickLogGoal(ctx context.Context, in *idPath) (*goalSliceOutput, error) {
+func (s *Server) quickLogGoal(ctx context.Context, in *kit.IDPath) (*goalSliceOutput, error) {
 	slice, err := s.home.Src.Goals.QuickLog(ctx, in.ID, auth.From(ctx))
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

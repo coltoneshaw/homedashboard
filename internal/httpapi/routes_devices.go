@@ -120,7 +120,7 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 	return &deviceOutput{Body: toWireDevice(device)}, nil
 }
 
-func (s *Server) rotateDeviceToken(ctx context.Context, in *idPath) (*deviceCreatedOutput, error) {
+func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*deviceCreatedOutput, error) {
 	device, token, err := s.auth.DeviceRotate(ctx, in.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -129,7 +129,7 @@ func (s *Server) rotateDeviceToken(ctx context.Context, in *idPath) (*deviceCrea
 	return s.deviceCreated(device, token), nil
 }
 
-func (s *Server) revokeDevice(ctx context.Context, in *idPath) (*struct{}, error) {
+func (s *Server) revokeDevice(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	if err := s.db.DeviceRevoke(ctx, in.ID); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -178,7 +178,7 @@ func (s *Server) createAPIToken(ctx context.Context, in *createAPITokenInput) (*
 	return &apiTokenCreatedOutput{Body: wire.ApiTokenCreated{Token: toWireAPIToken(token), Secret: secret}}, nil
 }
 
-func (s *Server) revokeAPIToken(ctx context.Context, in *idPath) (*struct{}, error) {
+func (s *Server) revokeAPIToken(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	if err := s.db.APITokenRevoke(ctx, in.ID); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

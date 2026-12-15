@@ -12,7 +12,7 @@ Admin, Meals: the dinners the family makes, and what is in the house.
 */
 export function MealsAdmin() {
   const [recipes, setRecipes] = useRecipeRows();
-  const [people] = useAdminPeople();
+  const people = useAdminPeople();
   const { stock, take, more } = useStock();
   return (
     <CrudAdmin

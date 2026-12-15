@@ -9,7 +9,7 @@ Admin, Calendar: which calendars feed the wall, whose each one is, and what it s
 */
 export function CalendarAdmin() {
   const [calendars, setCalendars] = useCalendarRows();
-  const [people] = useAdminPeople();
+  const people = useAdminPeople();
   return (
     <CrudAdmin
       title="Calendar"

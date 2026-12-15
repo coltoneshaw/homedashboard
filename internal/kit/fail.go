@@ -22,7 +22,7 @@ func Fail(ctx context.Context, log *slog.Logger, err error) error {
 	case errors.As(err, &refused):
 		return huma.Error409Conflict(refused.Msg)
 	case errors.As(err, &status):
-		// Already an HTTP answer, from a helper such as parseDate.
+		// Already an HTTP answer, from a helper such as ParseDate.
 		return err
 	case errors.Is(err, home.ErrForbidden):
 		return huma.Error403Forbidden("You cannot see or change this.")

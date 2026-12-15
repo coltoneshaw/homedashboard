@@ -10,6 +10,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -24,8 +25,8 @@ func TestPeopleLifecycle(t *testing.T) {
 
 	// Create.
 	in := personInput("Ada")
-	in.Birthday = ptr("2019-02-03")
-	in.SSOSubject = ptr("  ada@example.test  ")
+	in.Birthday = kit.Ptr("2019-02-03")
+	in.SSOSubject = kit.Ptr("  ada@example.test  ")
 	resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
 	wantStatus(t, resp, http.StatusCreated)
 	ada := decode[wire.PersonDetail](t, resp)
@@ -93,9 +94,9 @@ func TestPeopleValidation(t *testing.T) {
 		"an upper-case colour":   func(p *wire.PersonInput) { p.Color = "#AABBCC" },
 		"a short colour":         func(p *wire.PersonInput) { p.Color = "#abc" },
 		"an unknown role":        func(p *wire.PersonInput) { p.Role = "pet" },
-		"a birthday not a date":  func(p *wire.PersonInput) { p.Birthday = ptr("3 Feb 2019") },
-		"a birthday not real":    func(p *wire.PersonInput) { p.Birthday = ptr("2019-02-30") },
-		"a sign-in name too big": func(p *wire.PersonInput) { p.SSOSubject = ptr(strings.Repeat("a", 121)) },
+		"a birthday not a date":  func(p *wire.PersonInput) { p.Birthday = kit.Ptr("3 Feb 2019") },
+		"a birthday not real":    func(p *wire.PersonInput) { p.Birthday = kit.Ptr("2019-02-30") },
+		"a sign-in name too big": func(p *wire.PersonInput) { p.SSOSubject = kit.Ptr(strings.Repeat("a", 121)) },
 		"a negative sort order":  func(p *wire.PersonInput) { p.SortOrder = -1 },
 		"a huge sort order":      func(p *wire.PersonInput) { p.SortOrder = 1000 },
 	}
@@ -139,7 +140,7 @@ func TestAnEmptySSOSubjectIsStoredAsNone(t *testing.T) {
 		for _, subject := range []string{"", "   "} {
 			in := personInput(name + subject)
 			in.Name = name + itoa(int64(len(subject)))
-			in.SSOSubject = ptr(subject)
+			in.SSOSubject = kit.Ptr(subject)
 			resp := do(t, parent, http.MethodPost, "/api/v1/people", in)
 			wantStatus(t, resp, http.StatusCreated)
 			created := decode[wire.PersonDetail](t, resp)
@@ -158,18 +159,18 @@ func TestAnEmptySSOSubjectIsStoredAsNone(t *testing.T) {
 
 	// Clearing one that was set, on update.
 	philip := ts.person(t, "Philip")
-	in := wire.PersonInput{Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 3, Active: true, SSOSubject: ptr("philip")}
+	in := wire.PersonInput{Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 3, Active: true, SSOSubject: kit.Ptr("philip")}
 	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
-	in.SSOSubject = ptr("")
+	in.SSOSubject = kit.Ptr("")
 	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
 	if stored, _ := ts.DB.PersonGet(t.Context(), philip.ID); stored.SSOSubject != nil {
 		t.Fatalf("an emptied sign-in name was stored as %q", *stored.SSOSubject)
 	}
 
 	// Two people cannot share one.
-	in.SSOSubject = ptr("shared")
+	in.SSOSubject = kit.Ptr("shared")
 	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(philip.ID), in), http.StatusOK)
-	winston := wire.PersonInput{Name: "Winston", Initial: "W", Color: "#cbb8ff", Role: "kid", SortOrder: 4, Active: true, SSOSubject: ptr("shared")}
+	winston := wire.PersonInput{Name: "Winston", Initial: "W", Color: "#cbb8ff", Role: "kid", SortOrder: 4, Active: true, SSOSubject: kit.Ptr("shared")}
 	wantStatus(t, do(t, parent, http.MethodPut, "/api/v1/people/"+itoa(ts.person(t, "Winston").ID), winston), http.StatusConflict)
 }
 
@@ -190,7 +191,7 @@ func TestWhosePINRules(t *testing.T) {
 	// Haley has no PIN yet: any parent can set her up, including her role
 	// and sign-in name.
 	in := haleyInput()
-	in.SSOSubject = ptr("haley")
+	in.SSOSubject = kit.Ptr("haley")
 	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)
 	wantStatus(t, do(t, asColton, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, haley.ID); !stored.HasPin() {
@@ -210,13 +211,13 @@ func TestWhosePINRules(t *testing.T) {
 		{"another parent clears her PIN", asColton, http.MethodDelete, pinPath(haley.ID), nil},
 		{"another parent makes her a kid", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
 			in := haleyInput()
-			in.SSOSubject = ptr("haley")
+			in.SSOSubject = kit.Ptr("haley")
 			in.Role = "kid"
 			return in
 		}()},
 		{"another parent takes her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
 			in := haleyInput()
-			in.SSOSubject = ptr("colton")
+			in.SSOSubject = kit.Ptr("colton")
 			return in
 		}()},
 		{"another parent clears her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), haleyInput()},
@@ -224,7 +225,7 @@ func TestWhosePINRules(t *testing.T) {
 		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(haley.ID), nil},
 		{"an admin token changes her role", admin, http.MethodPut, "/api/v1/people/" + itoa(haley.ID), func() wire.PersonInput {
 			in := haleyInput()
-			in.SSOSubject = ptr("haley")
+			in.SSOSubject = kit.Ptr("haley")
 			in.Role = "kid"
 			return in
 		}()},
@@ -246,7 +247,7 @@ func TestWhosePINRules(t *testing.T) {
 
 	// The rest of her is still any parent's to edit: her colour, her place.
 	in = haleyInput()
-	in.SSOSubject = ptr("haley")
+	in.SSOSubject = kit.Ptr("haley")
 	in.Color = "#abcdef"
 	in.SortOrder = 5
 	wantStatus(t, do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in), http.StatusOK)

@@ -1,47 +1,44 @@
+import { useQuery } from '@tanstack/react-query';
+import { apiJson } from '@/lib/api';
+import { qk } from '@/lib/queryKeys';
 import { createSampleStore } from '@/lib/sampleStore';
+import type { PersonList } from '@/lib/wire';
 import { samplePeople } from '@/shared/ds';
 
 /**
-A profile as Admin edits it.
+One of the family, as a "Who" field offers them.
 */
-export interface PersonRow {
+interface PersonRow {
   id: string;
   name: string;
   color: string;
-  role: string;
-  birthday: string;
-  /**
-  Empty when no PIN is set.
-  */
-  pin: string;
 }
 
-const profiles: Readonly<Record<number, Pick<PersonRow, 'role' | 'birthday' | 'pin'>>> = {
-  1: { role: 'Adult', birthday: 'March 9', pin: '2580' },
-  2: { role: 'Adult', birthday: 'July 22', pin: '1379' },
-  3: { role: 'Kid', birthday: 'May 2', pin: '' },
-  4: { role: 'Kid', birthday: 'October 30', pin: '' },
-};
-
-const people = createSampleStore<readonly PersonRow[]>(
-  samplePeople.map((person) => ({
-    id: String(person.id),
-    name: person.name,
-    color: person.color,
-    role: profiles[person.id]?.role ?? 'Kid',
-    birthday: profiles[person.id]?.birthday ?? '',
-    pin: profiles[person.id]?.pin ?? '',
-  })),
-);
+const sample: readonly PersonRow[] = samplePeople.map((person) => ({
+  id: String(person.id),
+  name: person.name,
+  color: person.color,
+}));
 
 const next = createSampleStore(0);
 
 /**
-The family as Admin keeps it, and a way to replace it. Every section that
-asks "who" reads this list, until the People endpoints fill it.
+The family, for every section that asks "who": the people the server keeps,
+or the sample family when there is no server to ask.
 */
-export function useAdminPeople() {
-  return [people.useValue(), people.set] as const;
+export function useAdminPeople(): readonly PersonRow[] {
+  const query = useQuery({
+    queryKey: qk.people.list(),
+    queryFn: () => apiJson<PersonList>('GET', '/people'),
+    retry: false,
+    staleTime: 30_000,
+  });
+  if (!query.data) return sample;
+  return query.data.people.map((person) => ({
+    id: String(person.id),
+    name: person.name,
+    color: person.color,
+  }));
 }
 
 /**

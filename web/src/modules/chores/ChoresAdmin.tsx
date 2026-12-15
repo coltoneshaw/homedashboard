@@ -7,7 +7,7 @@ Admin, Chores: the job list, who does each one, how often, and its stars.
 */
 export function ChoresAdmin() {
   const [chores, setChores] = useChoreRows();
-  const [people] = useAdminPeople();
+  const people = useAdminPeople();
   const blank: ChoreRow = {
     id: '',
     title: '',

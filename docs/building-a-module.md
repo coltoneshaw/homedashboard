@@ -52,6 +52,8 @@ The example holds its plants in memory so that it adds no table. A real module k
 | Handlers | turn store types into wire types; a store type never goes on the wire | `internal/httpapi/routes_notices.go` (a module's are in its own package) |
 | Test | through HTTP: the happy path, who is refused, each bad input, what was published | `internal/httpapi/notices_test.go` |
 
+A list by date embeds `kit.DayRange` in its input and calls `Dates(today)`: `from` and `to` are spelled and checked the same on every list, and no parameters means today. One that can be narrowed to a person embeds `kit.ForPerson`. A single thing by id takes `*kit.IDPath`.
+
 A list is answered as an object with the rows under a plural key (`{"plants": [...]}`), never a bare array. Tables are named for the module. A module reads only its own tables.
 
 For a few values a parent sets, do not make a table: use the module's settings (section 5).
@@ -151,6 +153,17 @@ function PlantsTile() {
 - A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
+
+### A list a parent edits in Admin
+
+A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Where its rows live is one line:
+
+| Rows | Use | Gives |
+|---|---|---|
+| in the browser, until the endpoints exist | `rowActions(rows, set)` over a sample store | `onAdd`, `onSave`, `onRemove` |
+| on the server | `useServerRows({ keys, path, rowsOf, inputOf })` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
+
+`useServerRows` follows the URL scheme: it reads the list, POSTs a new row to the collection, and PUTs and DELETEs `path/{id}`. `modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
 
 ## 8. The order, and the gate
 

@@ -53,7 +53,7 @@ func toWirePerson(p *store.Person, left int) wire.Person {
 func toWirePersonDetail(p *store.Person) wire.PersonDetail {
 	return wire.PersonDetail{
 		ID: p.ID, Name: p.Name, Initial: p.Initial, Color: p.Color, Role: p.Role,
-		Birthday: fmtDatePtr(p.Birthday), SSOSubject: p.SSOSubject, HasPin: p.HasPin(),
+		Birthday: kit.DatePtr(p.Birthday), SSOSubject: p.SSOSubject, HasPin: p.HasPin(),
 		SortOrder: p.SortOrder, Active: p.Active,
 	}
 }
@@ -121,7 +121,7 @@ func personParams(in wire.PersonInput) (store.PersonParams, error) {
 		return store.PersonParams{}, huma.Error422UnprocessableEntity("initial cannot be blank")
 	}
 	if in.Birthday != nil {
-		birthday, err := parseDate("birthday", *in.Birthday)
+		birthday, err := kit.ParseDate("birthday", *in.Birthday)
 		if err != nil {
 			return store.PersonParams{}, err
 		}
@@ -206,7 +206,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
 }
 
-func (s *Server) deletePerson(ctx context.Context, in *idPath) (*struct{}, error) {
+func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	err := s.db.PersonDelete(ctx, in.ID)
 	if errors.Is(err, store.ErrReferenced) {
 		return nil, huma.Error409Conflict("Something still belongs to them. Set them inactive instead.")
@@ -253,7 +253,7 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 	return nil, nil
 }
 
-func (s *Server) clearPersonPin(ctx context.Context, in *idPath) (*struct{}, error) {
+func (s *Server) clearPersonPin(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
 	target, err := s.pinTarget(ctx, in.ID)
 	if err != nil {
 		return nil, err

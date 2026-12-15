@@ -8,7 +8,7 @@ Admin, Tasks: one-off to-dos and who they belong to.
 */
 export function TasksAdmin() {
   const [tasks, setTasks] = useTaskRows();
-  const [people] = useAdminPeople();
+  const people = useAdminPeople();
   const blank: TaskRow = { id: '', title: '', personId: '', due: '', isDone: false };
   return (
     <CrudAdmin

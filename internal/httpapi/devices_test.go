@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -59,7 +60,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	}
 
 	// Update: its own idle time, layout and scheme reach its session.
-	in := wire.DeviceInput{Name: "Kitchen", Kind: "browser", IdleSeconds: ptr(30), LayoutMode: "stack", ColorScheme: "dark"}
+	in := wire.DeviceInput{Name: "Kitchen", Kind: "browser", IdleSeconds: kit.Ptr(30), LayoutMode: "stack", ColorScheme: "dark"}
 	resp = do(t, parent, http.MethodPut, "/api/v1/devices/"+id, in)
 	wantStatus(t, resp, http.StatusOK)
 	updated := decode[wire.Device](t, resp)
@@ -137,8 +138,8 @@ func TestDeviceValidation(t *testing.T) {
 		"a blank name":        func(d *wire.DeviceInput) { d.Name = "   " },
 		"a name too long":     func(d *wire.DeviceInput) { d.Name = strings.Repeat("a", 61) },
 		"an unknown kind":     func(d *wire.DeviceInput) { d.Kind = "fridge" },
-		"an idle too short":   func(d *wire.DeviceInput) { d.IdleSeconds = ptr(14) },
-		"an idle too long":    func(d *wire.DeviceInput) { d.IdleSeconds = ptr(3601) },
+		"an idle too short":   func(d *wire.DeviceInput) { d.IdleSeconds = kit.Ptr(14) },
+		"an idle too long":    func(d *wire.DeviceInput) { d.IdleSeconds = kit.Ptr(3601) },
 		"an unknown layout":   func(d *wire.DeviceInput) { d.LayoutMode = "sideways" },
 		"an unknown scheme":   func(d *wire.DeviceInput) { d.ColorScheme = "sepia" },
 		"no layout or scheme": func(d *wire.DeviceInput) { d.LayoutMode, d.ColorScheme = "", "" },

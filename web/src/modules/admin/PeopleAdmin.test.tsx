@@ -1,62 +1,141 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import type { PersonDetail, PersonInput } from '@/lib/wire';
+import { json, renderUi, stubApi } from '@/test/renderUi';
 import { PeopleAdmin } from './PeopleAdmin';
 
+/**
+A server that keeps the family the way the real one does.
+*/
+function familyServer() {
+  let people: PersonDetail[] = [
+    {
+      id: 1,
+      name: 'Colton',
+      initial: 'C',
+      color: '#9ec9ff',
+      role: 'parent',
+      hasPin: true,
+      sortOrder: 0,
+      active: true,
+    },
+    {
+      id: 2,
+      name: 'Haley',
+      initial: 'H',
+      color: '#ffb3d1',
+      role: 'parent',
+      hasPin: true,
+      sortOrder: 0,
+      active: true,
+    },
+    {
+      id: 3,
+      name: 'Philip',
+      initial: 'P',
+      color: '#9be7b8',
+      role: 'kid',
+      birthday: '2015-05-02',
+      hasPin: false,
+      sortOrder: 1,
+      active: true,
+    },
+  ];
+  const sent: string[] = [];
+  const put = (id: number) => (body: unknown) => {
+    const input = body as PersonInput;
+    people = people.map((person) => (person.id === id ? { ...person, ...input } : person));
+    sent.push(`change ${input.name}`);
+    return json(people.find((person) => person.id === id));
+  };
+  stubApi({
+    'GET /api/v1/session': () =>
+      json({ authenticated: true, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    'GET /api/v1/people/details': () => json({ people }),
+    'POST /api/v1/people': (body) => {
+      const input = body as PersonInput;
+      const made = { ...input, id: 9, hasPin: false };
+      people = [...people, made];
+      sent.push(
+        `add ${input.name} as ${input.role}, ${input.initial}, place ${String(input.sortOrder)}`,
+      );
+      return json(made, 201);
+    },
+    'PUT /api/v1/people/3': put(3),
+    'PUT /api/v1/people/9/pin': (body) => {
+      const { pin } = body as { pin: string };
+      if (pin === '1234') {
+        return json({ title: 'Conflict', detail: 'Someone else already has that PIN.' }, 409);
+      }
+      people = people.map((person) => (person.id === 9 ? { ...person, hasPin: true } : person));
+      sent.push(`pin for 9`);
+      return new Response(null, { status: 204 });
+    },
+    'DELETE /api/v1/people/1/pin': () => {
+      people = people.map((person) => (person.id === 1 ? { ...person, hasPin: false } : person));
+      sent.push('no pin for 1');
+      return new Response(null, { status: 204 });
+    },
+    'DELETE /api/v1/people/3': () => {
+      people = people.filter((person) => person.id !== 3);
+      sent.push('remove 3');
+      return new Response(null, { status: 204 });
+    },
+  });
+  return sent;
+}
+
+const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }));
+
 describe('PeopleAdmin', () => {
-  it('lists everyone with their role and whether a PIN is set', () => {
+  it('shows the family the server keeps', async () => {
+    familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    const colton = screen.getByRole('row', { name: /Colton/ });
-    expect(within(colton).getByText('Adult')).toBeVisible();
-    expect(within(colton).getByText('PIN set')).toBeVisible();
-    expect(within(screen.getByRole('row', { name: /Winston/ })).getByText('No PIN')).toBeVisible();
+    expect(await screen.findByRole('row', { name: /Colton/ })).toBeVisible();
+    expect(row('Colton').getByText('Adult')).toBeVisible();
+    expect(row('Colton').getByText('PIN set')).toBeVisible();
+    expect(row('Philip').getByText('2015-05-02')).toBeVisible();
+    expect(row('Philip').getByText('No PIN')).toBeVisible();
   });
 
-  it('adds a person once the name and PIN are right', async () => {
+  it('adds a person, then their PIN, and says why when the PIN is taken', async () => {
+    const sent = familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add a person' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Add a person' });
-    await userEvent.type(within(dialog).getByLabelText(/^PIN/), '12');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(within(dialog).getByText('Name is needed')).toBeVisible();
-    expect(within(dialog).getByText('A PIN is four digits')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.type(form.getByLabelText(/Name/), 'winston');
+    await userEvent.type(form.getByLabelText(/New PIN/), '1234');
+    await userEvent.click(form.getByRole('button', { name: /Add|Save/ }));
 
-    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Grandma');
-    await userEvent.selectOptions(
-      within(dialog).getByRole('combobox', { name: 'Adult or kid' }),
-      'Adult',
+    // The person is kept even though their PIN was refused.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Someone else already has that PIN.',
     );
-    await userEvent.type(within(dialog).getByLabelText(/^PIN/), '34');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    const grandma = screen.getByRole('row', { name: /Grandma/ });
-    expect(within(grandma).getByText('Adult')).toBeVisible();
-    expect(within(grandma).getByText('PIN set')).toBeVisible();
+    expect(await screen.findByRole('row', { name: /winston/ })).toBeVisible();
+    expect(sent).toEqual(['add winston as kid, W, place 3']);
   });
 
-  it('edits a person and removes one after a confirm', async () => {
+  it('changes a person, removes a PIN and removes a person', async () => {
+    const sent = familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    await userEvent.click(screen.getByRole('button', { name: 'Edit Philip' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit Philip' });
-    const name = within(dialog).getByRole('textbox', { name: 'Name' });
-    await userEvent.clear(name);
-    await userEvent.type(name, 'Phil');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('row', { name: /Phil / })).toBeVisible();
-    expect(screen.queryByRole('row', { name: /Philip/ })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Philip' }));
+    const form = within(await screen.findByRole('dialog'));
+    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    expect(await row('Philip').findByText('Adult')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Winston' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Remove Winston?' });
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Keep it' }));
-    expect(screen.getByRole('row', { name: /Winston/ })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Winston' }));
+    // Another parent's PIN is theirs alone to change, so it is not offered.
+    expect(
+      screen.queryByRole('button', { name: 'Remove the PIN of Haley' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Colton' }));
+    expect(await row('Colton').findByText('No PIN')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Philip' }));
     await userEvent.click(
-      within(await screen.findByRole('dialog', { name: 'Remove Winston?' })).getByRole('button', {
-        name: 'Remove',
-      }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /Remove/ }),
     );
-    expect(screen.queryByRole('row', { name: /Winston/ })).not.toBeInTheDocument();
+    expect(sent).toEqual(['change Philip', 'no pin for 1', 'remove 3']);
   });
 });
