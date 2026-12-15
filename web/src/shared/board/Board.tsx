@@ -1,5 +1,4 @@
 import { Box, Button, Group, Text } from '@mantine/core';
-import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { pick, Tile, TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
@@ -9,6 +8,7 @@ import classes from './Board.module.css';
 import { FrameContext } from './frame';
 import type { Frame } from './frame';
 import { useRegistry } from './registry';
+import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
 
 interface BoardProperties {
@@ -111,29 +111,12 @@ export function Board({
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
 }: BoardProperties) {
   const registry = useRegistry();
-  const [draggedId, setDraggedId] = useState<string>();
+  const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
   const offered = registry.widgets.filter(
     (widget) =>
       (!palette || palette.includes(widget.id)) && (!widget.isPersonal || personId !== undefined),
   );
-
-  const dragOf = (placement: Placement): Drag => ({
-    draggable: true,
-    onDragStart: () => {
-      setDraggedId(placement.id);
-    },
-    onDragOver: (event) => {
-      event.preventDefault();
-    },
-    onDrop: () => {
-      if (draggedId) layout.moveBefore(draggedId, placement.id);
-      setDraggedId(undefined);
-    },
-    onDragEnd: () => {
-      setDraggedId(undefined);
-    },
-  });
 
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
@@ -156,6 +139,7 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
+      onGrab: grabOf(placement.id),
       ...(!layout.isFollowing && {
         onRemove: () => {
           layout.remove(placement.id);
@@ -168,8 +152,8 @@ export function Board({
     <>
       {isArranging ? (
         <Text fw={700}>
-          Drag a tile to move it, drag its corner to resize it, or use the arrows. The sliders
-          button changes how it is drawn.
+          Drag a tile to a new place (with a finger, by its grip), drag its corner to resize it, or
+          use the arrows. The sliders button changes how it is drawn.
         </Text>
       ) : null}
       <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
@@ -181,7 +165,7 @@ export function Board({
               key={placement.id}
               widget={widget}
               frame={frameOf(placement, index, widget)}
-              drag={dragOf(placement)}
+              drag={dragOf(placement.id)}
             />
           ) : null;
         })}

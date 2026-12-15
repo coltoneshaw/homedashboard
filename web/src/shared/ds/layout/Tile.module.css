@@ -12,3 +12,22 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
   grid-column: span min(var(--tile-cols), var(--sg-cols, 1));
   grid-row: span var(--tile-rows);
 }
+
+/* While a board is being arranged a tile is something to pick up, not to read. */
+.tile[data-arranging] {
+  cursor: grab;
+  user-select: none;
+}
+
+/* The tile being dragged stands out from the ones making room for it. */
+.tile[data-dragging] {
+  cursor: grabbing;
+  outline: var(--wall-border-width) dashed var(--mantine-color-text);
+  outline-offset: var(--mantine-spacing-xs);
+  opacity: 0.7;
+}
+
+/* The wrapper adds nothing to the layout; it only switches off what is inside. */
+.inert {
+  display: contents;
+}

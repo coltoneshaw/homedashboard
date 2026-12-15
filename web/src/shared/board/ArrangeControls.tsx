@@ -1,5 +1,11 @@
 import { ActionIcon, Box, Group } from '@mantine/core';
-import { IconArrowLeft, IconArrowRight, IconArrowsDiagonal, IconX } from '@tabler/icons-react';
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowsDiagonal,
+  IconGripVertical,
+  IconX,
+} from '@tabler/icons-react';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
 import { pick, tileSpan } from '@/shared/ds';
@@ -18,6 +24,15 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
       my="calc(var(--mantine-spacing-sm) * -1)"
       className={pick(classes, 'above')}
     >
+      <Box
+        className={pick(classes, 'grip')}
+        role="img"
+        aria-label={`Drag to move ${name}`}
+        data-own-drag
+        onPointerDown={frame.onGrab}
+      >
+        <IconGripVertical aria-hidden />
+      </Box>
       <ActionIcon
         variant="subtle"
         color="gray"
@@ -87,12 +102,7 @@ export function ResizeCorner({ frame, name }: { frame: Frame; name: string }) {
       className={pick(classes, 'corner')}
       role="img"
       aria-label={`Drag to resize ${name}`}
-      draggable
-      onDragStart={(event) => {
-        // The corner resizes; it must not start dragging the whole tile.
-        event.preventDefault();
-        event.stopPropagation();
-      }}
+      data-own-drag
       onPointerDown={start}
       onPointerMove={move}
       onPointerUp={() => {

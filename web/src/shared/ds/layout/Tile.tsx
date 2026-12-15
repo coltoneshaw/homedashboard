@@ -1,8 +1,17 @@
-import { ActionIcon, Group, Indicator, Paper, Stack, Text, VisuallyHidden } from '@mantine/core';
+import {
+  ActionIcon,
+  Box,
+  Group,
+  Indicator,
+  Paper,
+  Stack,
+  Text,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconArrowsMaximize } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use } from 'react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import classes from './Tile.module.css';
 import { TileFrameContext } from './tileFrame';
@@ -72,13 +81,6 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   Small controls at the end of the label row, such as a settings button.
   */
   actions?: ReactNode;
-  /**
-  Drag handlers, for a screen that lets its tiles be dragged into a new order.
-  */
-  drag?: Pick<
-    ComponentProps<'div'>,
-    'draggable' | 'onDragStart' | 'onDragOver' | 'onDrop' | 'onDragEnd'
-  >;
   children: ReactNode;
 }
 
@@ -99,7 +101,6 @@ export function Tile({
   countLabel = 'to do',
   size: ownSize,
   actions,
-  drag: ownDrag,
   h = '100%',
   children,
 }: TileProperties) {
@@ -115,7 +116,6 @@ export function Tile({
   }
   const arranging = frame?.arranging;
   const size = frame?.size ?? ownSize;
-  const drag = arranging?.drag ?? ownDrag;
   return (
     <Indicator
       color="coral"
@@ -132,7 +132,7 @@ export function Tile({
             },
           }
         : {})}
-      {...drag}
+      {...arranging?.drag}
     >
       <Paper
         p={tone === 'group' && !color ? 0 : 'lg'}
@@ -171,7 +171,14 @@ export function Tile({
               </Group>
             ) : null}
             {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
-            {children}
+            {arranging ? (
+              // What is in a tile being arranged is not for pressing: the whole tile is the handle.
+              <Box className={pick(classes, 'inert')} inert>
+                {children}
+              </Box>
+            ) : (
+              children
+            )}
             {arranging?.corner(name)}
           </Stack>
         </TileFrameContext>

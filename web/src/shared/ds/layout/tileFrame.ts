@@ -18,10 +18,17 @@ export interface TileFrame {
   Present while the board is being arranged.
   */
   arranging?: {
+    /**
+    What the tile's root takes so it can be dragged into a new place.
+    */
     drag: Pick<
       ComponentProps<'div'>,
-      'draggable' | 'onDragStart' | 'onDragOver' | 'onDrop' | 'onDragEnd'
-    >;
+      'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'
+    > & {
+      'data-placement': string;
+      'data-arranging': true;
+      'data-dragging'?: true;
+    };
     /**
     The move and remove buttons, named after the tile.
     */
