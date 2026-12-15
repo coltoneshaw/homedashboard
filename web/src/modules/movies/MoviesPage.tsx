@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 
 /**
@@ -22,23 +21,5 @@ family movie night, what is ready to watch at home, and new releases the
 kids can ask for. A request waits for a parent, who says yes or not this one.
 */
 export function MoviesPage() {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('movies', { defaults });
-  return (
-    <Page
-      title="Movies"
-      actions={
-        <>
-          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-        </>
-      }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
-  );
+  return <BoardPage board="movies" defaults={defaults} title="Movies" />;
 }

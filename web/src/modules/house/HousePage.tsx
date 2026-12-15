@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 
 /**
@@ -21,23 +20,5 @@ that set the whole house in one tap, what each speaker is playing, the
 cameras, and the things a family checks on the way out or up to bed.
 */
 export function HousePage() {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('house', { defaults });
-  return (
-    <Page
-      title="House"
-      actions={
-        <>
-          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-        </>
-      }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
-  );
+  return <BoardPage board="house" defaults={defaults} title="House" />;
 }

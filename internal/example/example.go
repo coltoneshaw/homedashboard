@@ -11,7 +11,7 @@
 //   - Start and Stop: what it holds while its module is on.
 //   - Seed: what make seed writes for it.
 //   - its settings, read with kit.Settings over defaults.
-//   - telling the screens something changed, on the bus.
+//   - telling the screens something changed, with kit.Tells on the write.
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -31,7 +31,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -166,7 +165,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("list-plants", http.MethodGet, "/plants", "The plants and which want water",
 		"Plants", auth.CapWall), s.list)
 	huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered",
-		"Plants", auth.CapWall, kit.Describe("Anyone at the wall may: watering is a child's job too.")), s.water)
+		"Plants", auth.CapWall, kit.Describe("Anyone at the wall may: watering is a child's job too."), kit.Tells(eventWatered, topic)), s.water)
 }
 
 type listOutput struct {
@@ -200,9 +199,9 @@ func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, erro
 	if err := kit.Clear(ctx, s.deps, noticeThirsty, in.Name); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	// Tell every open screen to read the plants again, and any webhook that
-	// asked to hear about watering.
-	s.deps.Bus.Publish(ctx, events.Event{Type: eventWatered, Topics: []string{topic}})
+	// Nothing here tells the screens: the operation's kit.Tells does, once
+	// this has answered. Giving the event a body offers it to webhooks too.
+	kit.Says(ctx, Plant{Name: in.Name, WateredAt: now})
 	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: now}}, nil
 }
 

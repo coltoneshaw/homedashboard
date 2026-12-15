@@ -75,7 +75,7 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	}
 
 	paths, _ := doc["paths"].(map[string]any)
-	var lines []string
+	var lines, touched []string
 	for path, item := range paths {
 		ops, _ := item.(map[string]any)
 		for method, raw := range ops {
@@ -139,17 +139,28 @@ func routesTS(t *testing.T, doc map[string]any) string {
 				}
 			}
 			fields = append(fields, "response: "+answer)
+			if topics, ok := op["x-topics"].([]any); ok && len(topics) > 0 {
+				quoted := make([]string, 0, len(topics))
+				for _, topic := range topics {
+					quoted = append(quoted, fmt.Sprintf("'%v'", topic))
+				}
+				touched = append(touched, "  '"+route+"': ["+strings.Join(quoted, ", ")+"],")
+			}
 			lines = append(lines, "  '"+route+"': { "+strings.Join(fields, "; ")+" };")
 		}
 	}
 	// By path, then method: an area's routes sit together.
-	sort.Slice(lines, func(i, j int) bool {
-		a, b := strings.SplitN(lines[i], " ", 5), strings.SplitN(lines[j], " ", 5)
-		if a[3] != b[3] {
-			return a[3] < b[3]
-		}
-		return a[2] < b[2]
-	})
+	byRoute := func(of []string) {
+		sort.Slice(of, func(i, j int) bool {
+			a, b := strings.SplitN(of[i], " ", 5), strings.SplitN(of[j], " ", 5)
+			if a[3] != b[3] {
+				return a[3] < b[3]
+			}
+			return a[2] < b[2]
+		})
+	}
+	byRoute(lines)
+	byRoute(touched)
 	names := make([]string, 0, len(used))
 	for name := range used {
 		names = append(names, name)
@@ -168,6 +179,12 @@ func routesTS(t *testing.T, doc map[string]any) string {
 	}
 	out.WriteString("} from './wire';\n\nexport interface Routes {\n")
 	out.WriteString(strings.Join(lines, "\n"))
-	out.WriteString("\n}\n")
+	out.WriteString("\n}\n\n")
+	out.WriteString("// What each write makes stale: the topics its operation declares with kit.Tells\n")
+	out.WriteString("// or kit.Touches. `useChange` reads the queries under them again once the\n")
+	out.WriteString("// change has been made, and every other screen is told the same by the server.\n")
+	out.WriteString("export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {\n")
+	out.WriteString(strings.Join(touched, "\n"))
+	out.WriteString("\n};\n")
 	return out.String()
 }

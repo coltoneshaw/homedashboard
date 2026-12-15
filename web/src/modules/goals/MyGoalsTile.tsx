@@ -1,16 +1,7 @@
 import { Box } from '@mantine/core';
 import { Link } from 'react-router';
-import { useFrame, useOpenSheet } from '@/shared/board';
-import {
-  Button,
-  GoalCard,
-  GoalDrawing,
-  goalStanding,
-  Notice,
-  pick,
-  samplePeople,
-  Tile,
-} from '@/shared/ds';
+import { useFamily, useFrame, useOpenSheet } from '@/shared/board';
+import { Button, GoalCard, GoalDrawing, goalStanding, Notice, pick, Tile } from '@/shared/ds';
 import { GOAL_SHEET } from './goalsBoard';
 import { useGoals } from './goalsStore';
 import classes from './MyGoalsTile.module.css';
@@ -25,6 +16,7 @@ The goals of the person a board is for, each drawn as it is on the Goals
 screen. Tapping one opens it full screen to log, edit or remove it.
 */
 export function MyGoalsTile() {
+  const { people: family } = useFamily();
   const personId = useFrame()?.personId;
   const { goals } = useGoals();
   const { open } = useOpenSheet();
@@ -53,7 +45,7 @@ export function MyGoalsTile() {
         data-goals={mine.length > MANY_GOALS ? 'many' : 'few'}
       >
         {mine.map((goal) => {
-          const owners = samplePeople.filter((person) => goal.ownerIds.includes(person.id));
+          const owners = family.filter((person) => goal.ownerIds.includes(person.id));
           const [only] = owners;
           return (
             <GoalCard

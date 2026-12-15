@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { qk } from './queryKeys';
+import { keysFor, qk } from './queryKeys';
+import { routeTopics } from './routes';
 
-describe('qk', () => {
+describe('query keys', () => {
   it('starts every key with its root, so invalidating the root reaches all of them', () => {
     for (const [root, key] of Object.entries(qk)) {
       expect(key.all()).toEqual([root]);
@@ -11,48 +12,29 @@ describe('qk', () => {
     }
   });
 
-  it('keeps list, detail and sub keys apart', () => {
-    expect(qk.todos.list({ date: '2026-12-14', personId: 3 })).toEqual([
-      'todos',
+  it('gives a module keys of its own under its id', () => {
+    const keys = keysFor('plants');
+    expect(keys.all()).toEqual(['plants']);
+    expect(keys.list({ date: '2026-12-14', personId: 3 })).toEqual([
+      'plants',
       'list',
       { date: '2026-12-14', personId: 3 },
     ]);
-    expect(qk.goals.detail(12)).toEqual(['goals', 'detail', 12]);
-    expect(qk.meals.sub('week', { start: '2026-12-14' })).toEqual([
-      'meals',
+    expect(keys.detail(12)).toEqual(['plants', 'detail', 12]);
+    expect(keys.sub('week', { start: '2026-12-14' })).toEqual([
+      'plants',
       'week',
       { start: '2026-12-14' },
     ]);
-    expect(qk.chores.list()).toEqual(['chores', 'list', {}]);
   });
 
-  it('has a root for every live-update topic', () => {
-    expect(Object.keys(qk)).toEqual([
-      'health',
-      'session',
-      'settings',
-      'people',
-      'pillars',
-      'devices',
-      'tokens',
-      'integrations',
-      'todos',
-      'stars',
-      'chores',
-      'tasks',
-      'rewards',
-      'themes',
-      'calendar',
-      'weather',
-      'webhooks',
-      'meals',
-      'goals',
-      'year',
-      'reset',
-      'today',
-      'dashboard',
-      'modules',
-      'notices',
-    ]);
+  it('has a root for every topic a platform write names', () => {
+    // A module's topics are its own id; these are the ones shared screens hold.
+    const shared = new Set(['todos', 'stars', 'goals']);
+    const named = new Set(Object.values(routeTopics).flat());
+    for (const topic of named) {
+      if (shared.has(topic)) continue;
+      expect(Object.keys(qk)).toContain(topic);
+    }
   });
 });

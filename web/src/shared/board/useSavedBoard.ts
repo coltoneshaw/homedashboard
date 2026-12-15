@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { BoardInput } from '@/lib/wire';
@@ -21,9 +22,8 @@ Saves a board's whole arrangement. What the server answers becomes what every re
 */
 export function useSaveBoard(key: string) {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: BoardInput) => api('PUT /boards/{key}', { path: { key }, body: input }),
-    onSuccess: (saved) => {
+  return useChange('PUT /boards/{key}', (input: BoardInput) => ({ path: { key }, body: input }), {
+    after: (saved) => {
       client.setQueryData(qk.dashboard.detail(key), saved);
     },
   });

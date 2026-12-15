@@ -12,7 +12,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -27,13 +26,13 @@ func (s *Server) registerNotices(api huma.API) {
 	huma.Register(api, kit.Op("raise-notice", http.MethodPost, "/notices", "Put a notice up", "Notices", auth.CapWall,
 		kit.Describe("A notice is named by its type, its subject and whose it is. Raising one that is already up "+
 			"changes it in place, so a source can send the same thing again without keeping an id. "+
-			"A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone.")),
+			"A new notice is also sent to webhooks as `notice.raised`, which is how it reaches a phone."), kit.Touches("notices")),
 		s.raiseNotice)
 	huma.Register(api, kit.Op("clear-notice", http.MethodDelete, "/notices/{id}", "Take a notice down", "Notices",
-		auth.CapWall, kit.Status(http.StatusNoContent)), s.clearNotice)
+		auth.CapWall, kit.Status(http.StatusNoContent), kit.Tells("notice.cleared", "notices")), s.clearNotice)
 	huma.Register(api, kit.Op("clear-notices", http.MethodDelete, "/notices", "Take down what is up for a type and subject",
 		"Notices", auth.CapWall, kit.Status(http.StatusNoContent),
-		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error.")),
+		kit.Describe("For a source that raised a notice and did not keep its id. Nothing up is not an error."), kit.Touches("notices")),
 		s.clearNotices)
 }
 
@@ -101,7 +100,6 @@ func (s *Server) clearNotice(ctx context.Context, in *noticeID) (*struct{}, erro
 	if err := s.db.NoticeClear(ctx, in.ID); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "notice.cleared", Topics: []string{"notices"}})
 	return nil, nil
 }
 

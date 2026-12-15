@@ -1,5 +1,4 @@
-import { useFrame } from '@/shared/board';
-import { samplePeople } from '@/shared/ds';
+import { useFamily, useFrame } from '@/shared/board';
 import { useChores } from './choresStore';
 import { MyJobs, MyStars } from './MyJobs';
 
@@ -7,10 +6,11 @@ import { MyJobs, MyStars } from './MyJobs';
 The jobs of the person a board is for, or nothing on a board that is nobody's.
 */
 function useMine() {
+  const { people: family } = useFamily();
   const personId = useFrame()?.personId;
   const { people, toggle } = useChores();
   const mine = people.find((person) => person.id === personId);
-  const who = samplePeople.find((person) => person.id === personId);
+  const who = family.find((person) => person.id === personId);
   return mine && who ? { mine, who, toggle } : undefined;
 }
 

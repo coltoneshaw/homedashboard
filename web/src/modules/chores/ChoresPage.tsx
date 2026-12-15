@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { sampleChores } from './choresFixtures';
 import { useChores } from './choresStore';
@@ -28,8 +27,6 @@ spending last only while the app is open until the Chores endpoints exist.
 */
 export function ChoresPage() {
   const { people: columns } = useChores();
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('chores', { defaults });
   const people = columns.map((person) => ({
     id: person.id,
     name: person.name,
@@ -37,21 +34,6 @@ export function ChoresPage() {
     left: [...person.weekly, ...person.monthly].filter((chore) => !chore.isDone).length,
   }));
   return (
-    <Page
-      title="Chores · this week"
-      people={people}
-      actions={
-        <>
-          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-        </>
-      }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
+    <BoardPage board="chores" defaults={defaults} title="Chores · this week" people={people} />
   );
 }

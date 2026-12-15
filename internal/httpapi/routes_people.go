@@ -11,7 +11,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -25,18 +24,18 @@ func (s *Server) registerPeople(api huma.API) {
 	huma.Register(api, kit.Op("list-people-details", http.MethodGet, "/people/details", "The household, as Admin shows it",
 		"People", auth.CapParent), s.listPeopleDetails)
 	huma.Register(api, kit.Op("create-person", http.MethodPost, "/people", "Add a person", "People", auth.CapParent,
-		kit.Status(http.StatusCreated)), s.createPerson)
+		kit.Status(http.StatusCreated), kit.Tells("person.created", "people")), s.createPerson)
 	huma.Register(api, kit.Op("update-person", http.MethodPut, "/people/{id}", "Change a person", "People", auth.CapParent,
-		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403).")),
+		kit.Describe("Changing the role or the sign-in name of a parent who has a PIN is theirs alone to do (403)."), kit.Tells("person.updated", "people")),
 		s.updatePerson)
 	huma.Register(api, kit.Op("delete-person", http.MethodDelete, "/people/{id}", "Remove a person", "People",
-		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead.")),
+		auth.CapParent, kit.Describe("Answers 409 when something still belongs to them; set them inactive instead."), kit.Tells("person.deleted", "people")),
 		s.deletePerson)
 	huma.Register(api, kit.Op("set-person-pin", http.MethodPut, "/people/{id}/pin", "Set a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who already has a PIN is the only one who may change it (403).")),
+		auth.CapParent, kit.Describe("A parent who already has a PIN is the only one who may change it (403)."), kit.Tells("person.updated", "people")),
 		s.setPersonPin)
 	huma.Register(api, kit.Op("clear-person-pin", http.MethodDelete, "/people/{id}/pin", "Remove a person's PIN", "People",
-		auth.CapParent, kit.Describe("A parent who has a PIN is the only one who may remove it (403).")),
+		auth.CapParent, kit.Describe("A parent who has a PIN is the only one who may remove it (403)."), kit.Tells("person.updated", "people")),
 		s.clearPersonPin)
 
 	huma.Register(api, kit.Op("list-pillars", http.MethodGet, "/pillars", "The pillars goals hang from", "Goals",
@@ -135,14 +134,6 @@ func personParams(in wire.PersonInput) (store.PersonParams, error) {
 	return p, nil
 }
 
-func personEvent(kind string, p store.Person) events.Event {
-	return events.Event{
-		Type:   kind,
-		Topics: []string{"people"},
-		Data:   personPayload{PersonID: p.ID, Name: p.Name, Role: p.Role},
-	}
-}
-
 // personPayload is the webhook body for person.created and person.updated.
 type personPayload struct {
 	PersonID int64  `json:"personId"`
@@ -163,7 +154,7 @@ func (s *Server) createPerson(ctx context.Context, in *createPersonInput) (*pers
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, personEvent("person.created", person))
+	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
 }
 
@@ -202,7 +193,7 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, personEvent("person.updated", person))
+	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
 }
 
@@ -214,7 +205,6 @@ func (s *Server) deletePerson(ctx context.Context, in *kit.IDPath) (*struct{}, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "person.deleted", Topics: []string{"people"}})
 	return nil, nil
 }
 

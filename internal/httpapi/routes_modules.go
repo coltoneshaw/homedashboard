@@ -10,7 +10,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -22,14 +21,14 @@ func (s *Server) registerModules(api huma.API) {
 	huma.Register(api, kit.Op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
 		"Modules", auth.CapParent,
 		kit.Describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
-			"Its data is kept. Today, People and Admin cannot be switched off.")), s.updateModule)
+			"Its data is kept. Today, People and Admin cannot be switched off."), kit.Tells("module.updated", "modules")), s.updateModule)
 	huma.Register(api, kit.Op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
 		"What a parent has set for a module", "Modules", auth.CapWall,
 		kit.Describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
 		s.getModuleSettings)
 	huma.Register(api, kit.Op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
 		"Set a module's settings", "Modules", auth.CapParent,
-		kit.Describe("Replaces the whole object. It is for configuration that does not deserve a table of its own.")),
+		kit.Describe("Replaces the whole object. It is for configuration that does not deserve a table of its own."), kit.Tells("module.settings.updated", "modules")),
 		s.updateModuleSettings)
 }
 
@@ -81,7 +80,6 @@ func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*modu
 	if err := s.mods.Switch(ctx, m.ID, in.Body.IsEnabled); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "module.updated", Topics: []string{"modules"}})
 	list, err := s.moduleList(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -135,7 +133,6 @@ func (s *Server) updateModuleSettings(
 	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "module.settings.updated", Topics: []string{"modules"}})
 	settings, err := s.db.ModuleSettings(ctx, m.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

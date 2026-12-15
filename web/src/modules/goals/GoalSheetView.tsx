@@ -1,16 +1,8 @@
 import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { useOpenSheet } from '@/shared/board';
+import { useFamily, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import {
-  Button,
-  GoalForm,
-  GoalSheet,
-  goalStanding,
-  GoalStatus,
-  samplePeople,
-  Text,
-} from '@/shared/ds';
+import { Button, GoalForm, GoalSheet, goalStanding, GoalStatus, Text } from '@/shared/ds';
 import { displayOf } from './goalDisplay';
 import { GOAL_SHEET } from './goalsBoard';
 import { pillars } from './goalsFixtures';
@@ -23,6 +15,7 @@ logging, its settings, and editing or removing it. An overarching goal
 lists the goals under it, each a tap away.
 */
 export function GoalSheetView({ subject, onClose }: SheetProperties) {
+  const { people: family } = useFamily();
   const { goals, links, linkOf, update, remove, log } = useGoals();
   const { open: openSheet } = useOpenSheet();
   const [isEditing, setIsEditing] = useState(false);
@@ -38,7 +31,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           ? {
               goal: {
                 ...open,
-                owners: samplePeople.filter((person) => open.ownerIds.includes(person.id)),
+                owners: family.filter((person) => open.ownerIds.includes(person.id)),
                 display: displayOf(open),
                 ...(group !== undefined && { group }),
                 ...(link && { follows: link }),
@@ -106,7 +99,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
         onClose={() => {
           setIsEditing(false);
         }}
-        people={samplePeople}
+        people={family}
         pillars={pillars}
         links={links}
         {...(open ? { editing: open } : {})}

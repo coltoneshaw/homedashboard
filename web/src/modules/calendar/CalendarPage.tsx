@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { DAY, MONTH, WEEK } from './calendarBoardIds';
 
@@ -17,23 +16,5 @@ const defaults: readonly Placement[] = [
 The Calendar screen, a board drafted on sample data: today, this week and this month.
 */
 export function CalendarPage() {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('calendar', { defaults });
-  return (
-    <Page
-      title="Calendar · December 2026"
-      actions={
-        <>
-          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-        </>
-      }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
-  );
+  return <BoardPage board="calendar" defaults={defaults} title="Calendar · December 2026" />;
 }

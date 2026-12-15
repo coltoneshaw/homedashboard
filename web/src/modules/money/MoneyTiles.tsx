@@ -1,4 +1,5 @@
 import { Box, Flex, Group, Stack } from '@mantine/core';
+import { useFamily } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -6,7 +7,6 @@ import {
   Notice,
   PaceBar,
   PersonAvatar,
-  samplePeople,
   Text,
   Tile,
   Title,
@@ -22,7 +22,8 @@ const answerWords = { yes: 'Yes', 'not-now': 'Not now' } as const;
 Who asked for something, as a face and the words beside it.
 */
 function Asked({ approval }: { approval: Approval }) {
-  const asker = samplePeople.find((person) => person.id === approval.askerId);
+  const { people: family } = useFamily();
+  const asker = family.find((person) => person.id === approval.askerId);
   return (
     <Group gap="md" wrap="nowrap" flex={1} miw={0}>
       {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}

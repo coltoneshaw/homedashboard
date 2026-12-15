@@ -7,12 +7,11 @@ import {
   goalStanding,
   GoalStatus,
   PersonAvatar,
-  samplePeople,
   Text,
   Tile,
   Title,
 } from '@/shared/ds';
-import { Page, WidgetSlot } from '@/shared/board';
+import { Page, useFamily, WidgetSlot } from '@/shared/board';
 import { sampleNextWeek } from './resetFixtures';
 import { logLabel, useGoals } from './goalsStore';
 
@@ -23,6 +22,7 @@ sample data: the jobs are the Chores module's own tile, the goals are the live
 ones, and "Start the week" only lasts while the app is open.
 */
 export function ResetPage() {
+  const { people: family } = useFamily();
   const navigate = useNavigate();
   const { goals, log } = useGoals();
   const [set, setSet] = useState<Readonly<Record<string, boolean>>>({});
@@ -86,7 +86,7 @@ export function ResetPage() {
           })}
           <Group mt="auto" gap="sm">
             <Text kind="strong">Then each of us:</Text>
-            {samplePeople.map((person) => (
+            {family.map((person) => (
               <Button
                 key={person.id}
                 kind="quiet"

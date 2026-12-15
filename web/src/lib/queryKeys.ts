@@ -1,14 +1,19 @@
 /**
-Every query key in one place, so "what does this mutation invalidate" is
-answered by reading one file rather than by grepping string literals.
+Query keys. A key starts with its root, and the root is also the live-update
+topic: a write on the server names the roots it makes stale (`kit.Tells`),
+`useChange` reads them again on the screen that made the change, and the
+event stream does the same on every other screen. So "what does this change
+invalidate" is answered on the server, once.
 
-One root per area. The root string is also the live-update topic: a mutation
-invalidates `qk.<root>.all()` for the roots its endpoint lists, and the event
-stream does the same on every other screen.
+The platform's roots are `qk`, below. A module's root is its own id, and it
+makes its keys in its own folder:
 
-This file is complete. Features use the roots here; nobody appends.
+    const keys = keysFor('plants');
+    useQuery({ queryKey: keys.list(), queryFn: () => api('GET /plants') });
+
+Nothing in a module appends to this file.
 */
-function keys<R extends string>(root: R) {
+export function keysFor<R extends string>(root: R) {
   return {
     all: () => [root] as const,
     list: (parameters: Record<string, string | number> = {}) => [root, 'list', parameters] as const,
@@ -18,30 +23,20 @@ function keys<R extends string>(root: R) {
   };
 }
 
+/**
+The roots of what the platform itself serves: who is here, the family, the
+boards, the switches, the notices, the theme.
+*/
 export const qk = {
-  health: keys('health'),
-  session: keys('session'),
-  settings: keys('settings'),
-  people: keys('people'),
-  pillars: keys('pillars'),
-  devices: keys('devices'),
-  tokens: keys('tokens'),
-  integrations: keys('integrations'),
-  todos: keys('todos'),
-  stars: keys('stars'),
-  chores: keys('chores'),
-  tasks: keys('tasks'),
-  rewards: keys('rewards'),
-  themes: keys('themes'),
-  calendar: keys('calendar'),
-  weather: keys('weather'),
-  webhooks: keys('webhooks'),
-  meals: keys('meals'),
-  goals: keys('goals'),
-  year: keys('year'),
-  reset: keys('reset'),
-  today: keys('today'),
-  dashboard: keys('dashboard'),
-  modules: keys('modules'),
-  notices: keys('notices'),
+  health: keysFor('health'),
+  session: keysFor('session'),
+  settings: keysFor('settings'),
+  people: keysFor('people'),
+  devices: keysFor('devices'),
+  tokens: keysFor('tokens'),
+  integrations: keysFor('integrations'),
+  themes: keysFor('themes'),
+  dashboard: keysFor('dashboard'),
+  modules: keysFor('modules'),
+  notices: keysFor('notices'),
 };

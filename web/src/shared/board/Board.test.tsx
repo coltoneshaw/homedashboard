@@ -120,7 +120,7 @@ describe('Board', () => {
 
   it('shows the arrangement the server keeps, and saves a change to it', async () => {
     const saved: unknown[] = [];
-    const arranged = {
+    let arranged = {
       key: 'sample',
       isArranged: true,
       items: [
@@ -133,7 +133,8 @@ describe('Board', () => {
       'GET /boards/{key}': () => arranged,
       'PUT /boards/{key}': () => {
         saved.push('put');
-        return { ...arranged, items: arranged.items.slice(0, 2).toReversed() };
+        arranged = { ...arranged, items: arranged.items.slice(0, 2).toReversed() };
+        return arranged;
       },
     });
     renderUi(<SampleBoard />);

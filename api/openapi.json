@@ -1649,6 +1649,10 @@
         "summary": "Put a dashboard back to how it starts",
         "tags": [
           "Boards"
+        ],
+        "x-event": "board.updated",
+        "x-topics": [
+          "dashboard"
         ]
       },
       "get": {
@@ -1767,6 +1771,10 @@
         "summary": "Arrange a dashboard",
         "tags": [
           "Boards"
+        ],
+        "x-event": "board.updated",
+        "x-topics": [
+          "dashboard"
         ]
       }
     },
@@ -1861,6 +1869,10 @@
         "summary": "Add a screen",
         "tags": [
           "Devices"
+        ],
+        "x-event": "device.created",
+        "x-topics": [
+          "devices"
         ]
       }
     },
@@ -1911,6 +1923,11 @@
         "summary": "Remove a screen",
         "tags": [
           "Devices"
+        ],
+        "x-event": "device.revoked",
+        "x-topics": [
+          "devices",
+          "session"
         ]
       },
       "put": {
@@ -1976,6 +1993,11 @@
         "summary": "Change a screen",
         "tags": [
           "Devices"
+        ],
+        "x-event": "device.updated",
+        "x-topics": [
+          "devices",
+          "session"
         ]
       }
     },
@@ -2033,6 +2055,10 @@
         "summary": "Give a screen a new token",
         "tags": [
           "Devices"
+        ],
+        "x-event": "device.updated",
+        "x-topics": [
+          "devices"
         ]
       }
     },
@@ -2239,7 +2265,11 @@
         "tags": [
           "Goals"
         ],
-        "x-module": "goals"
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
       }
     },
     "/health": {
@@ -2423,6 +2453,10 @@
         "summary": "Switch a module on or off",
         "tags": [
           "Modules"
+        ],
+        "x-event": "module.updated",
+        "x-topics": [
+          "modules"
         ]
       }
     },
@@ -2543,6 +2577,10 @@
         "summary": "Set a module's settings",
         "tags": [
           "Modules"
+        ],
+        "x-event": "module.settings.updated",
+        "x-topics": [
+          "modules"
         ]
       }
     },
@@ -2600,6 +2638,9 @@
         "summary": "Take down what is up for a type and subject",
         "tags": [
           "Notices"
+        ],
+        "x-topics": [
+          "notices"
         ]
       },
       "get": {
@@ -2692,6 +2733,9 @@
         "summary": "Put a notice up",
         "tags": [
           "Notices"
+        ],
+        "x-topics": [
+          "notices"
         ]
       }
     },
@@ -2740,6 +2784,10 @@
         "summary": "Take a notice down",
         "tags": [
           "Notices"
+        ],
+        "x-event": "notice.cleared",
+        "x-topics": [
+          "notices"
         ]
       }
     },
@@ -2834,6 +2882,10 @@
         "summary": "Add a person",
         "tags": [
           "People"
+        ],
+        "x-event": "person.created",
+        "x-topics": [
+          "people"
         ]
       }
     },
@@ -2927,6 +2979,10 @@
         "summary": "Remove a person",
         "tags": [
           "People"
+        ],
+        "x-event": "person.deleted",
+        "x-topics": [
+          "people"
         ]
       },
       "put": {
@@ -2992,6 +3048,10 @@
         "summary": "Change a person",
         "tags": [
           "People"
+        ],
+        "x-event": "person.updated",
+        "x-topics": [
+          "people"
         ]
       }
     },
@@ -3042,6 +3102,10 @@
         "summary": "Remove a person's PIN",
         "tags": [
           "People"
+        ],
+        "x-event": "person.updated",
+        "x-topics": [
+          "people"
         ]
       },
       "put": {
@@ -3100,6 +3164,10 @@
         "summary": "Set a person's PIN",
         "tags": [
           "People"
+        ],
+        "x-event": "person.updated",
+        "x-topics": [
+          "people"
         ]
       }
     },
@@ -3288,6 +3356,10 @@
         "summary": "Lock this screen, or unlock it",
         "tags": [
           "Session"
+        ],
+        "x-event": "screen.lock.changed",
+        "x-topics": [
+          "session"
         ]
       }
     },
@@ -3483,6 +3555,11 @@
         "summary": "Change the household settings",
         "tags": [
           "Settings"
+        ],
+        "x-event": "settings.updated",
+        "x-topics": [
+          "settings",
+          "session"
         ]
       }
     },
@@ -3607,7 +3684,11 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       },
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
@@ -3659,7 +3740,11 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       }
     },
     "/themes/{key}/run": {
@@ -3709,7 +3794,11 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       },
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery year, both days included. A run from December to January crosses the new year.",
@@ -3774,7 +3863,11 @@
         "tags": [
           "Themes"
         ],
-        "x-module": "admin"
+        "x-event": "theme.changed",
+        "x-module": "admin",
+        "x-topics": [
+          "themes"
+        ]
       }
     },
     "/todos": {
@@ -3941,6 +4034,10 @@
         "summary": "Un-tick a todo",
         "tags": [
           "Todos"
+        ],
+        "x-topics": [
+          "todos",
+          "stars"
         ]
       },
       "put": {
@@ -4022,6 +4119,10 @@
         "summary": "Tick a todo",
         "tags": [
           "Todos"
+        ],
+        "x-topics": [
+          "todos",
+          "stars"
         ]
       }
     },
@@ -4116,6 +4217,10 @@
         "summary": "Make a service token",
         "tags": [
           "Devices"
+        ],
+        "x-event": "token.created",
+        "x-topics": [
+          "tokens"
         ]
       }
     },
@@ -4166,6 +4271,10 @@
         "summary": "Revoke a service token",
         "tags": [
           "Devices"
+        ],
+        "x-event": "token.revoked",
+        "x-topics": [
+          "tokens"
         ]
       }
     }

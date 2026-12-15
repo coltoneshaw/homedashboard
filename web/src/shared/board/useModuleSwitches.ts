@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 
@@ -21,11 +22,16 @@ every reader sees next, so the dock and the boards follow at once.
 */
 export function useSwitchModule() {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, isEnabled }: { id: string; isEnabled: boolean }) =>
-      api('PUT /modules/{id}', { path: { id }, body: { isEnabled } }),
-    onSuccess: (list) => {
-      client.setQueryData(qk.modules.all(), list);
+  return useChange(
+    'PUT /modules/{id}',
+    ({ id, isEnabled }: { id: string; isEnabled: boolean }) => ({
+      path: { id },
+      body: { isEnabled },
+    }),
+    {
+      after: (list) => {
+        client.setQueryData(qk.modules.all(), list);
+      },
     },
-  });
+  );
 }

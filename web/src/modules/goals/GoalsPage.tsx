@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Page } from '@/shared/board';
-import { Badge, Button, GoalForm, Notice, samplePeople } from '@/shared/ds';
+import { ArrangeButton, Board, Page, useFamily } from '@/shared/board';
+import { Badge, Button, GoalForm, Notice } from '@/shared/ds';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
 import { pillars, sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -16,13 +16,14 @@ new order, drag a corner to resize, and take goals off the page or put them
 back. Goals last only while the app is open until the Goals endpoints exist.
 */
 export function GoalsPage() {
+  const { people: family } = useFamily();
   const navigate = useNavigate();
   const { personId } = useParams();
   const { goals, links, add } = useGoals();
   const [isAdding, setIsAdding] = useState(false);
   const [isArranging, setIsArranging] = useState(false);
 
-  const person = samplePeople.find((candidate) => String(candidate.id) === personId);
+  const person = family.find((candidate) => String(candidate.id) === personId);
   const home = useGoalsHome();
   const theirs = usePersonGoals(person?.id, goals);
   const layout = person ? theirs : home;
@@ -99,7 +100,7 @@ export function GoalsPage() {
         onClose={() => {
           setIsAdding(false);
         }}
-        people={samplePeople}
+        people={family}
         pillars={pillars}
         links={links}
         {...(person ? { startOwnerIds: [person.id] } : {})}

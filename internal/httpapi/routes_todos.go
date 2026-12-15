@@ -22,10 +22,10 @@ func (s *Server) registerTodos(api huma.API) {
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them.")),
 		s.listTodos)
 	huma.Register(api, kit.Op("complete-todo", http.MethodPut, "/todos/{source}/{id}/done", "Tick a todo", "Todos",
-		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise).")),
+		auth.CapWall, kit.Describe("For today, unless a parent asks for an earlier day (422 otherwise)."), kit.Touches("todos", "stars")),
 		s.completeTodo)
 	huma.Register(api, kit.Op("reopen-todo", http.MethodDelete, "/todos/{source}/{id}/done", "Un-tick a todo", "Todos",
-		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent.")),
+		auth.CapWall, kit.Describe("Answers 409 when the source refuses, such as stars that are already spent."), kit.Touches("todos", "stars")),
 		s.reopenTodo)
 
 	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
@@ -33,7 +33,7 @@ func (s *Server) registerTodos(api huma.API) {
 
 	huma.Register(api, kit.Op("quick-log-goal", http.MethodPost, "/goals/{id}/quick-log", "Add one to a goal from a dashboard",
 		"Goals", auth.CapWall, kit.Describe("The button on a goal slice, such as \"I finished a book\". Answers 403 "+
-			"when the viewer may not see the goal and 409 when the goal has no quick action."), kit.OwnedBy("goals")),
+			"when the viewer may not see the goal and 409 when the goal has no quick action."), kit.OwnedBy("goals"), kit.Touches("goals", "todos")),
 		s.quickLogGoal)
 }
 

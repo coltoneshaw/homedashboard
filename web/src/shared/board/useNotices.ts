@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Notice, NoticeInput, NoticeList } from '@/lib/wire';
@@ -35,15 +36,13 @@ export function useNotices(): readonly Notice[] {
 Takes one notice down, here at once and on every other screen as the server says so.
 */
 export function useClearNotice() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => api('DELETE /notices/{id}', { path: { id } }),
-    onMutate: (id) => {
-      client.setQueryData<NoticeList>(qk.notices.all(), (previous) =>
-        previous ? { notices: previous.notices.filter((notice) => notice.id !== id) } : previous,
-      );
+  return useChange('DELETE /notices/{id}', (id: number) => ({ path: { id } }), {
+    meanwhile: {
+      key: qk.notices.all(),
+      apply: (held: NoticeList, id) => ({
+        notices: held.notices.filter((notice) => notice.id !== id),
+      }),
     },
-    onSettled: () => client.invalidateQueries({ queryKey: qk.notices.all() }),
   });
 }
 
@@ -52,9 +51,5 @@ Puts a notice up. Modules will raise their own from the server; this is for
 Admin's test and for anything a person raises by hand.
 */
 export function useRaiseNotice() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: NoticeInput) => api('POST /notices', { body: input }),
-    onSettled: () => client.invalidateQueries({ queryKey: qk.notices.all() }),
-  });
+  return useChange('POST /notices', (input: NoticeInput) => ({ body: input }));
 }

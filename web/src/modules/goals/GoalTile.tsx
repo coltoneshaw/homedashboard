@@ -1,6 +1,6 @@
-import { useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
+import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { GoalCardContent, GoalDrawing, GoalStatus, goalStanding, samplePeople } from '@/shared/ds';
+import { GoalCardContent, GoalDrawing, GoalStatus, goalStanding } from '@/shared/ds';
 import type { GoalDisplay } from '@/shared/ds';
 import { displayOf } from './goalDisplay';
 import { GOAL_SHEET } from './goalsBoard';
@@ -18,12 +18,13 @@ drawing. A family goal sits on yellow. A tap opens it full screen; its
 settings change how it is drawn and where it shows.
 */
 export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
+  const { people: family } = useFamily();
   const { goals } = useGoals();
   const frame = useFrame();
   const { open } = useOpenSheet();
   const goal = goals.find((each) => each.id === settings.goalId);
   if (!goal) return null;
-  const owners = samplePeople.filter((person) => goal.ownerIds.includes(person.id));
+  const owners = family.filter((person) => goal.ownerIds.includes(person.id));
   const [only] = owners;
   const display = displayOf(goal);
   return (

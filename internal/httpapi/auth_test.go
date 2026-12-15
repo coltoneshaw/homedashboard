@@ -361,3 +361,27 @@ func TestSSOThroughTheAPI(t *testing.T) {
 	resp = apitest.Do(t, signedIn(untrusted).With("X-HD-Proxy-Secret", secret), http.MethodGet, "/api/v1/people/details", nil)
 	apitest.WantStatus(t, resp, http.StatusUnauthorized)
 }
+
+// Every write says what it tells the other screens: kit.Tells, kit.Touches
+// when its handler publishes by itself, or kit.Quiet with a reason. A write
+// that says nothing leaves every other screen showing what was true before.
+func TestEveryWriteSaysWhatItTells(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	for _, o := range operations(t, ts) {
+		told, tells := kit.ToldBy(o.op)
+		switch {
+		case o.method == http.MethodGet:
+			if tells || kit.IsQuiet(o.op) {
+				t.Errorf("%s %s reads, and a read tells nobody: drop its kit.Tells", o.method, o.path)
+			}
+		case tells && kit.IsQuiet(o.op):
+			t.Errorf("%s %s is both kit.Quiet and telling", o.method, o.path)
+		case tells && len(told.Topics) == 0:
+			t.Errorf("%s %s tells of %q and names no topic, so no screen would read anything again", o.method, o.path, told.Event)
+		case !tells && !kit.IsQuiet(o.op):
+			t.Errorf("%s %s (%s) changes something and does not say what it tells: add kit.Tells, kit.Touches or kit.Quiet",
+				o.method, o.path, o.op.OperationID)
+		}
+	}
+}

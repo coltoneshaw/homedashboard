@@ -13,7 +13,6 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -28,7 +27,7 @@ func (s *Server) registerSession(api huma.API) {
 
 	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
 		"Session", auth.CapPublic,
-		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie.")),
+		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.enrollDevice)
 
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
@@ -36,17 +35,17 @@ func (s *Server) registerSession(api huma.API) {
 		kit.Describe("Nobody says who they are first: no two people share a PIN, so the PIN says it. Only on an "+
 			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for "+
 			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
-			"429, with Retry-After, while the device is locked out after five wrong in a row.")),
+			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.startPinSession)
 
 	huma.Register(api, kit.Op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
-		auth.CapWall, kit.EvenLocked(), kit.Describe("Clears the `hd_pin` cookie. The device stays enrolled.")),
+		auth.CapWall, kit.EvenLocked(), kit.Describe("Clears the `hd_pin` cookie. The device stays enrolled."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.endPinSession)
 
 	huma.Register(api, kit.Op("put-screen-lock", http.MethodPut, "/session/lock", "Lock this screen, or unlock it",
 		"Session", auth.CapParent,
 		kit.Describe("Kid lock. A locked screen shows everything, and answers 423 to any change that does not "+
-			"come from a parent. It is kept against the device, so it survives a reload, and it never ends by itself.")),
+			"come from a parent. It is kept against the device, so it survives a reload, and it never ends by itself."), kit.Tells("screen.lock.changed", "session")),
 		s.putScreenLock)
 }
 
@@ -216,6 +215,6 @@ func (s *Server) putScreenLock(ctx context.Context, in *screenLockInput) (*locke
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	// Another tab on the same screen asks who it is again.
-	s.publish(ctx, events.Event{Type: "screen.lock.changed", Topics: []string{"session"}})
+
 	return &lockedSessionOutput{Body: body}, nil
 }

@@ -12,7 +12,6 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -115,6 +114,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
+	api.UseMiddleware(s.tell)
 	return api
 }
 
@@ -311,8 +311,39 @@ func (s *Server) sameOrigin(origin, host string) bool {
 	return err == nil && public.Host != "" && strings.EqualFold(o.Host, public.Host)
 }
 
-// publish sends an event to every open screen and to the webhook queue. Call
-// it after the store call has committed.
-func (s *Server) publish(ctx context.Context, e events.Event) {
-	s.bus.Publish(ctx, e)
+// tell publishes what an operation declared with kit.Tells, once its handler
+// has answered without an error and before the answer is written: a screen
+// never hears of a change the server refused, and whoever made the change
+// has been told of it by the time they hear back.
+func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
+	what, ok := kit.ToldBy(ctx.Operation())
+	if !ok || what.Event == "" {
+		next(ctx)
+		return
+	}
+	with, saying := kit.WithSaying(ctx.Context())
+	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
+		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+	}})
+}
+
+// request is huma's, under a name that can be embedded beside its own
+// Context method.
+type request = huma.Context
+
+// toldRequest is a request whose success is published as its status is set,
+// which is the first thing a successful answer does.
+type toldRequest struct {
+	request
+	publish func()
+	told    bool
+}
+
+// SetStatus publishes on the first success.
+func (t *toldRequest) SetStatus(code int) {
+	if code < http.StatusMultipleChoices && !t.told {
+		t.told = true
+		t.publish()
+	}
+	t.request.SetStatus(code)
 }

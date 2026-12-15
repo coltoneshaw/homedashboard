@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage, useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { samplePeople, WallHeader } from '@/shared/ds';
 
@@ -28,29 +27,14 @@ on it is a widget from another module, so what Today shows is a matter of
 arranging, not of code.
 */
 export function TodayPage() {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('today', { defaults });
+  const now = useNow();
   return (
-    <Page
-      header={
-        <WallHeader
-          time="10:05"
-          date="Monday, December 14"
-          pills={[]}
-          aside={
-            <>
-              <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
-            </>
-          }
-        />
-      }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
+    <BoardPage
+      board="today"
+      defaults={defaults}
+      header={(arrange) => (
+        <WallHeader time={now.time} date={now.date} pills={[]} aside={arrange} />
+      )}
+    />
   );
 }

@@ -92,3 +92,36 @@ export interface Routes {
   'POST /tokens': { body: ApiTokenInput; response: ApiTokenCreated };
   'DELETE /tokens/{id}': { path: { id: number }; response: void };
 }
+
+// What each write makes stale: the topics its operation declares with kit.Tells
+// or kit.Touches. `useChange` reads the queries under them again once the
+// change has been made, and every other screen is told the same by the server.
+export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } = {
+  'DELETE /boards/{key}': ['dashboard'],
+  'PUT /boards/{key}': ['dashboard'],
+  'POST /devices': ['devices'],
+  'DELETE /devices/{id}': ['devices', 'session'],
+  'PUT /devices/{id}': ['devices', 'session'],
+  'POST /devices/{id}/rotate': ['devices'],
+  'POST /goals/{id}/quick-log': ['goals', 'todos'],
+  'PUT /modules/{id}': ['modules'],
+  'PUT /modules/{id}/settings': ['modules'],
+  'DELETE /notices': ['notices'],
+  'POST /notices': ['notices'],
+  'DELETE /notices/{id}': ['notices'],
+  'POST /people': ['people'],
+  'DELETE /people/{id}': ['people'],
+  'PUT /people/{id}': ['people'],
+  'DELETE /people/{id}/pin': ['people'],
+  'PUT /people/{id}/pin': ['people'],
+  'PUT /session/lock': ['session'],
+  'PUT /settings': ['settings', 'session'],
+  'DELETE /themes/shown': ['themes'],
+  'PUT /themes/shown': ['themes'],
+  'DELETE /themes/{key}/run': ['themes'],
+  'PUT /themes/{key}/run': ['themes'],
+  'DELETE /todos/{source}/{id}/done': ['todos', 'stars'],
+  'PUT /todos/{source}/{id}/done': ['todos', 'stars'],
+  'POST /tokens': ['tokens'],
+  'DELETE /tokens/{id}': ['tokens'],
+};

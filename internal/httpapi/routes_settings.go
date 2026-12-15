@@ -11,7 +11,6 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -21,7 +20,7 @@ func (s *Server) registerSettings(api huma.API) {
 	huma.Register(api, kit.Op("get-settings", http.MethodGet, "/settings", "The household settings", "Settings",
 		auth.CapWall), s.getSettings)
 	huma.Register(api, kit.Op("update-settings", http.MethodPut, "/settings", "Change the household settings", "Settings",
-		auth.CapParent), s.updateSettings)
+		auth.CapParent, kit.Tells("settings.updated", "settings", "session")), s.updateSettings)
 }
 
 type settingsOutput struct {
@@ -69,6 +68,5 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "settings.updated", Topics: []string{"settings", "session"}})
 	return &settingsOutput{Body: toWireSettings(st)}, nil
 }

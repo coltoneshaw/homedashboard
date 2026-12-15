@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { Button } from '@/shared/ds';
 
@@ -20,24 +19,16 @@ grocery list and the freezer. Ticks last while the app is open until the
 Meals endpoints exist.
 */
 export function MealsPage() {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('meals', { defaults });
   return (
-    <Page
+    <BoardPage
+      board="meals"
+      defaults={defaults}
       title="Meals · December 14 to 20"
       actions={
         <>
           <Button kind="family">Plan next week</Button>
-          <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
         </>
       }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
+    />
   );
 }

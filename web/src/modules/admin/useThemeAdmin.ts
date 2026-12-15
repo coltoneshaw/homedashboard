@@ -1,6 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
-import { qk } from '@/lib/queryKeys';
+import { useChange } from '@/lib/useChange';
 import type { ThemeRun } from '@/lib/wire';
 
 /**
@@ -8,25 +6,16 @@ What a parent can change about the wall's theme. Each change is the
 server's: this screen shows its answer, and every other screen is told.
 */
 export function useThemeAdmin() {
-  const client = useQueryClient();
-  const settle = { onSettled: () => client.invalidateQueries({ queryKey: qk.themes.all() }) };
-  const show = useMutation({
-    mutationFn: (theme: string) => api('PUT /themes/shown', { body: { theme } }),
-    ...settle,
-  });
-  const follow = useMutation({
-    mutationFn: () => api('DELETE /themes/shown'),
-    ...settle,
-  });
-  const run = useMutation({
-    mutationFn: ({ key, run }: { key: string; run: ThemeRun }) =>
-      api('PUT /themes/{key}/run', { path: { key }, body: run }),
-    ...settle,
-  });
-  const stopRun = useMutation({
-    mutationFn: (key: string) => api('DELETE /themes/{key}/run', { path: { key } }),
-    ...settle,
-  });
+  const show = useChange('PUT /themes/shown', (theme: string) => ({ body: { theme } }));
+  const follow = useChange('DELETE /themes/shown');
+  const run = useChange(
+    'PUT /themes/{key}/run',
+    ({ key, run }: { key: string; run: ThemeRun }) => ({
+      path: { key },
+      body: run,
+    }),
+  );
+  const stopRun = useChange('DELETE /themes/{key}/run', (key: string) => ({ path: { key } }));
   return {
     show,
     follow,

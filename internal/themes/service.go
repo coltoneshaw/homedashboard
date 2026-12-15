@@ -17,7 +17,6 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -48,14 +47,14 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-themes", http.MethodGet, "/themes", "Which theme the wall is drawn with",
 		"Themes", auth.CapWall), s.get)
 	huma.Register(api, kit.Op("show-theme", http.MethodPut, "/themes/shown", "Show a theme now, whatever the date",
-		"Themes", auth.CapParent), s.show)
+		"Themes", auth.CapParent, kit.Tells("theme.changed", topic)), s.show)
 	huma.Register(api, kit.Op("follow-theme-dates", http.MethodDelete, "/themes/shown", "Let the dates pick the theme again",
-		"Themes", auth.CapParent, kit.Status(http.StatusNoContent)), s.follow)
+		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.follow)
 	huma.Register(api, kit.Op("put-theme-run", http.MethodPut, "/themes/{key}/run", "Say when a theme runs by itself",
 		"Themes", auth.CapParent,
-		kit.Describe("Every year, both days included. A run from December to January crosses the new year.")), s.setRun)
+		kit.Describe("Every year, both days included. A run from December to January crosses the new year."), kit.Tells("theme.changed", topic)), s.setRun)
 	huma.Register(api, kit.Op("delete-theme-run", http.MethodDelete, "/themes/{key}/run", "Stop a theme running by itself",
-		"Themes", auth.CapParent, kit.Status(http.StatusNoContent)), s.deleteRun)
+		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.deleteRun)
 }
 
 // Seed gives Christmas its run. The seed command's --theme is shown over
@@ -136,10 +135,9 @@ func (s *Service) state(ctx context.Context) (*themesOutput, error) {
 	return &themesOutput{Body: out}, nil
 }
 
-// changed tells every open screen to read the theme again, and answers with
-// what it now is.
+// changed answers a change with what the theme now is. Every open screen is
+// told to read it again by the operation's kit.Tells.
 func (s *Service) changed(ctx context.Context) (*themesOutput, error) {
-	s.deps.Bus.Publish(ctx, events.Event{Type: "theme.changed", Topics: []string{topic}})
 	out, err := s.state(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)

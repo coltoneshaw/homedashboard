@@ -1,7 +1,6 @@
 import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Page, useBoardLayout, useFamily } from '@/shared/board';
+import { BoardPage, Page, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
 import { Button, FacePicker, PersonAvatar, Text, Tile } from '@/shared/ds';
 
@@ -39,10 +38,10 @@ function PersonBoard({
   person: FamilyPerson;
   people: readonly FamilyPerson[];
 }) {
-  const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout(`me.${person.id}`, { defaults: person.isKid ? kid : grownUp });
   return (
-    <Page
+    <BoardPage
+      board={`me.${person.id}`}
+      defaults={person.isKid ? kid : grownUp}
       title={`${person.name}'s day`}
       lead={<PersonAvatar name={person.name} color={person.color} size="xl" />}
       actions={
@@ -72,12 +71,6 @@ function PersonBoard({
           </Group>
           {person.isKid ? null : (
             <>
-              <ArrangeButton
-                isArranging={isArranging}
-                onChange={setIsArranging}
-                layout={layout}
-                personId={person.id}
-              />
               <Button component={Link} to="/admin" kind="quiet">
                 Admin
               </Button>
@@ -88,15 +81,9 @@ function PersonBoard({
           </Button>
         </>
       }
-    >
-      <Board
-        layout={layout}
-        isArranging={isArranging}
-        personId={person.id}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-      />
-    </Page>
+      personId={person.id}
+      isFixed={person.isKid}
+    />
   );
 }
 

@@ -15,15 +15,16 @@ const list = {
 describe('ModulesAdmin', () => {
   it('switches a module off, and its Admin sections go with it', async () => {
     let isChoresOn = true;
+    const kept = () => ({
+      modules: list.modules.map((module) =>
+        module.id === 'chores' ? { ...module, isEnabled: isChoresOn } : module,
+      ),
+    });
     stubApi({
-      'GET /modules': () => list,
+      'GET /modules': kept,
       'PUT /modules/{id}': () => {
         isChoresOn = false;
-        return {
-          modules: list.modules.map((module) =>
-            module.id === 'chores' ? { ...module, isEnabled: false } : module,
-          ),
-        };
+        return kept();
       },
     });
     renderUi(<AdminPage />, { route: '/modules', surface: 'admin' });

@@ -1,7 +1,7 @@
 import { Box, Flex, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { OffBoard, useOpenSheet } from '@/shared/board';
+import { OffBoard, useFamily, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import {
   Badge,
@@ -11,7 +11,6 @@ import {
   Notice,
   Panel,
   PersonAvatar,
-  samplePeople,
   Sheet,
   Text,
   Tile,
@@ -269,6 +268,7 @@ One film full screen: what it is and what can be done with it. Asking for
 one first asks who is asking.
 */
 export function FilmSheet({ subject, onClose }: SheetProperties) {
+  const { people: family } = useFamily();
   const movies = useMovies();
   const [askingId, setAskingId] = useState<string>();
   const open = sampleFilms.find((film) => film.id === subject);
@@ -328,7 +328,7 @@ export function FilmSheet({ subject, onClose }: SheetProperties) {
         centered
       >
         <FacePicker
-          people={samplePeople}
+          people={family}
           onPick={(personId) => {
             if (askingId === undefined) return;
             movies.ask(askingId, personId);

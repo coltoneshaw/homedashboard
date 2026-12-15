@@ -11,7 +11,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -26,10 +25,10 @@ func (s *Server) registerBoards(api huma.API) {
 		auth.CapWall, kit.Describe("A board nobody has arranged answers with isArranged false and no items.")),
 		s.getBoard)
 	huma.Register(api, kit.Op("put-board", http.MethodPut, "/boards/{key}", "Arrange a dashboard", "Boards",
-		auth.CapParent, kit.Describe("Replaces the whole arrangement, in the order given.")),
+		auth.CapParent, kit.Describe("Replaces the whole arrangement, in the order given."), kit.Tells("board.updated", "dashboard")),
 		s.putBoard)
 	huma.Register(api, kit.Op("delete-board", http.MethodDelete, "/boards/{key}",
-		"Put a dashboard back to how it starts", "Boards", auth.CapParent, kit.Status(http.StatusNoContent)),
+		"Put a dashboard back to how it starts", "Boards", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("board.updated", "dashboard")),
 		s.deleteBoard)
 }
 
@@ -102,7 +101,6 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
 	return &boardOutput{Body: toWireBoard(b)}, nil
 }
 
@@ -110,6 +108,5 @@ func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, erro
 	if err := s.db.BoardDelete(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
 	return nil, nil
 }

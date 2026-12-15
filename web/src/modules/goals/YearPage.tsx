@@ -1,16 +1,7 @@
 import { Box, SimpleGrid, Group, List, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import {
-  Badge,
-  Button,
-  PersonAvatar,
-  samplePeople,
-  Segments,
-  Text,
-  Tile,
-  Title,
-} from '@/shared/ds';
-import { Page } from '@/shared/board';
+import { Badge, Button, PersonAvatar, Segments, Text, Tile, Title } from '@/shared/ds';
+import { Page, useFamily } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
 
@@ -34,6 +25,7 @@ life the goals hang from, and what keeps the plan alive through the year.
 Drafted on the family's plan; nothing here is agreed until the retreat.
 */
 export function YearPage() {
+  const { people: family } = useFamily();
   const navigate = useNavigate();
   const { goals } = useGoals();
 
@@ -91,7 +83,7 @@ export function YearPage() {
                       tone={tones[goal.status]}
                       leftSection={
                         <Group gap={0} wrap="nowrap">
-                          {samplePeople
+                          {family
                             .filter((person) => goal.ownerIds.includes(person.id))
                             .map((person) => (
                               <PersonAvatar

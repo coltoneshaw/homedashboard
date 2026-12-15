@@ -86,7 +86,13 @@ export type Route = keyof Routes;
 /**
 What a route takes: the parts of its path, its query and its body.
 */
-type Input<R extends Route> = Omit<Routes[R], 'response'>;
+export type RouteInput<R extends Route> = Omit<Routes[R], 'response'>;
+type Input<R extends Route> = RouteInput<R>;
+
+/**
+True for a route that can be called with nothing: no path part, no body.
+*/
+export type TakesNothing<R extends Route> = Partial<Input<R>> extends Input<R> ? true : false;
 
 /**
 The second argument: needed when the route takes a path part or a body,
@@ -125,9 +131,20 @@ and an answer read as the wrong type are all compile errors, because the
 table (`./routes.ts`) is generated from the server. A route with no answer
 (204) resolves to nothing.
 */
-export async function api<R extends Route>(
+export function api<R extends Route>(
   route: R,
   ...[input]: Arguments<R>
+): Promise<Routes[R]['response']> {
+  return call(route, input);
+}
+
+/**
+`api` for a caller that has already checked what the route takes, and holds
+it as one value: `useChange`. Anything else calls `api`.
+*/
+export async function call<R extends Route>(
+  route: R,
+  input: RouteInput<R> | undefined,
 ): Promise<Routes[R]['response']> {
   const [method = 'GET', template = ''] = route.split(' ', 2);
   const sent: Sent = input ?? {};

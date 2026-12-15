@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { OffBoard } from '@/shared/board';
-import { Dialog, FacePicker, samplePeople, TaskListBlock } from '@/shared/ds';
+import { OffBoard, useFamily } from '@/shared/board';
+import { Dialog, FacePicker, TaskListBlock } from '@/shared/ds';
 import { useGrabs } from './grabsStore';
 
 /**
 The jobs nobody owns. Ticking one asks who did it, and that person gets the credit.
 */
 export function GrabsList({ onOpen }: { onOpen?: () => void }) {
+  const { people } = useFamily();
   const { tasks, credit, undo } = useGrabs();
   const [asking, setAsking] = useState<string>();
   return (
@@ -31,7 +32,7 @@ export function GrabsList({ onOpen }: { onOpen?: () => void }) {
           centered
         >
           <FacePicker
-            people={samplePeople}
+            people={people}
             onPick={(personId) => {
               if (asking !== undefined) credit(asking, personId);
               setAsking(undefined);
