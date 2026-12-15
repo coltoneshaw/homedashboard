@@ -170,7 +170,8 @@ export interface CalendarEventInput {
    */
   repeatCount?: number /* int */;
   /**
-   * Location is where it is and Notes what to say about it.
+   * Location is where it is and Notes what to say about it. Left out,
+   * each stays as it is; given empty, it is cleared.
    */
   location?: string;
   notes?: string;

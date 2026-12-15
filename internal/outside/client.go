@@ -18,6 +18,9 @@ const (
 	// maxBody is the most of an answer that is read. An outside system that
 	// sends more is not answering the question that was asked.
 	maxBody = 4 << 20
+	// maxLargeBody is the most that is read of an answer a call said
+	// would be large.
+	maxLargeBody = 32 << 20
 )
 
 // Client is the one HTTP client for outside systems. Every call carries the
@@ -66,6 +69,9 @@ type Call struct {
 	Body any
 	// Form is sent as a form, when not nil and there is no Body.
 	Form url.Values
+	// Large says the answer may be many megabytes: a year of something,
+	// read whole. More of it is read before it is given up on.
+	Large bool
 }
 
 // answer is what came back from a call that was answered at all.
@@ -155,11 +161,15 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	}
 	defer func() { _ = res.Body.Close() }()
 	got.status, made.Status = res.StatusCode, res.StatusCode
-	got.raw, err = io.ReadAll(io.LimitReader(res.Body, maxBody+1))
+	most := maxBody
+	if call.Large {
+		most = maxLargeBody
+	}
+	got.raw, err = io.ReadAll(io.LimitReader(res.Body, int64(most)+1))
 	if got.status > 299 && err == nil {
 		made.Note = reasonIn(got.raw, call.Bearer)
 	}
-	if err != nil || len(got.raw) > maxBody {
+	if err != nil || len(got.raw) > most {
 		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", got.method, got.host, ErrUnreachable)
 	}
 	return got, nil

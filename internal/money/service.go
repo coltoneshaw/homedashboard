@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -113,7 +114,9 @@ func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choic
 // Admin, or the only one the connection has. With several and none picked
 // it reads nothing, and says so.
 func (s *Service) budgetID(ctx context.Context, conn *outside.Conn) (string, error) {
-	if picked := conn.Setting("budget"); picked != "" {
+	// "last-used" is what the setting once held for "whichever was opened
+	// last": it names no budget, so it is not a pick.
+	if picked := conn.Setting("budget"); picked != "" && picked != "last-used" {
 		return picked, nil
 	}
 	choices, err := s.budgets(ctx, conn)
@@ -161,6 +164,7 @@ const (
 	heldAccounts     = "accounts"
 	heldTransactions = "transactions"
 	heldScheduled    = "scheduled"
+	heldPayees       = "payees"
 )
 
 // heldTransactionsShown is how many of the latest transactions Admin lists.
@@ -181,7 +185,7 @@ func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
 		{ID: heldAccounts, Name: "Accounts", Detail: strconv.Itoa(k.Accounts)},
 		{ID: heldTransactions, Name: "Transactions", Detail: strconv.Itoa(k.Transactions)},
 		{ID: heldScheduled, Name: "Scheduled", Detail: strconv.Itoa(k.Scheduled)},
-		{ID: "payees", Name: "Payees", Detail: strconv.Itoa(k.Payees)},
+		{ID: heldPayees, Name: "Payees", Detail: strconv.Itoa(k.Payees)},
 	}, nil
 }
 
@@ -221,6 +225,15 @@ func (s *Service) held(ctx context.Context, id string) ([]home.Held, error) {
 		for i := range rows {
 			t := &rows[i]
 			out = append(out, home.Held{ID: t.Ref, Name: t.PayeeName, Detail: t.On.String() + ", " + t.CategoryName})
+		}
+	case heldPayees:
+		rows, err := listPayees(ctx, s.deps.DB)
+		if err != nil {
+			return nil, fmt.Errorf("money: held payees: %w", err)
+		}
+		slices.SortFunc(rows, func(a, b payee) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+		for i := range rows {
+			out = append(out, home.Held{ID: rows[i].Ref, Name: rows[i].Name})
 		}
 	case heldScheduled:
 		rows, err := listScheduled(ctx, s.deps.DB)
@@ -291,6 +304,8 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		}
 	}
 
+	// Once a day everything is read whole, the older months with it.
+	whole := isWholeDue(reads[readTransactions], s.deps.Clock.Now())
 	var has monthsAnswer
 	if err := conn.JSON(ctx, outside.Call{URL: budget + "/months"}, &has); err != nil {
 		return report, fmt.Errorf("money: pull months: %w", err)
@@ -308,8 +323,9 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		if err != nil || month.Before(oldest) || month.After(this) {
 			continue
 		}
-		if have[month] && month.Before(this.AddMonths(-1)) {
-			// An older month that is already kept has stopped moving.
+		if have[month] && month.Before(this.AddMonths(-1)) && !whole {
+			// An older month that is already kept has all but stopped
+			// moving: it is read again once a day, with the rest.
 			continue
 		}
 		if err := s.pullMonth(ctx, conn, budget, month, this, &report); err != nil {

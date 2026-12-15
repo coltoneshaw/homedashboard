@@ -122,8 +122,12 @@ type ledger struct {
 // isWholeDue says whether a kind is due to be read whole: never read, or
 // not read whole for a day.
 func (l *ledger) isWholeDue(kind string) bool {
-	r := l.reads[kind]
-	return r.Knowledge == 0 || r.FilledAt == nil || l.s.deps.Clock.Now().Sub(*r.FilledAt) >= wholeEvery
+	return isWholeDue(l.reads[kind], l.s.deps.Clock.Now())
+}
+
+// isWholeDue says whether a read is due to be made whole.
+func isWholeDue(r read, now time.Time) bool {
+	return r.Knowledge == 0 || r.FilledAt == nil || now.Sub(*r.FilledAt) >= wholeEvery
 }
 
 // read reads one kind of thing: whole, or from where the last read of it
@@ -137,7 +141,7 @@ func (l *ledger) read(ctx context.Context, kind, path string, query url.Values, 
 	if len(query) > 0 {
 		address += "?" + query.Encode()
 	}
-	if err := l.conn.JSON(ctx, outside.Call{URL: address}, &answer); err != nil {
+	if err := l.conn.JSON(ctx, outside.Call{URL: address, Large: whole}, &answer); err != nil {
 		return answer, fmt.Errorf("money: pull %s: %w", kind, err)
 	}
 	return answer, nil

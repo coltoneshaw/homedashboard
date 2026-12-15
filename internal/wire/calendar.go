@@ -74,9 +74,10 @@ type CalendarEventInput struct {
 	// RepeatCount is how many times it happens in all. Left out, it goes
 	// on.
 	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
-	// Location is where it is and Notes what to say about it.
-	Location string `json:"location,omitempty" maxLength:"500"`
-	Notes    string `json:"notes,omitempty" maxLength:"4000"`
+	// Location is where it is and Notes what to say about it. Left out,
+	// each stays as it is; given empty, it is cleared.
+	Location *string `json:"location,omitempty" maxLength:"500"`
+	Notes    *string `json:"notes,omitempty" maxLength:"4000"`
 }
 
 // CalendarEventList is the answer from GET /api/v1/calendar/events.

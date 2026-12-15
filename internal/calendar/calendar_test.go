@@ -215,6 +215,18 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"items":[`+items+`]}`)
 	case strings.Contains(r.URL.Path, "/events/") && f.series[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]] != "":
 		_, _ = io.WriteString(w, f.series[r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]])
+	case strings.Contains(r.URL.Path, "/events/"):
+		// One event, as the list of its calendar has it.
+		at := strings.Index(r.URL.Path, "/events/")
+		var items []map[string]any
+		_ = json.Unmarshal([]byte("["+f.events[strings.TrimPrefix(r.URL.Path[:at], "/calendar/v3/calendars/")]+"]"), &items)
+		for _, item := range items {
+			if item["id"] == r.URL.Path[at+len("/events/"):] {
+				_ = json.NewEncoder(w).Encode(item)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNotFound)
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -840,7 +852,8 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	})
 	show("Colton", "everything")
 	party := picnic
-	party.Title, party.Location, party.Notes = "Party", "The park", "Bring a cake"
+	park, cake := "The park", "Bring a cake"
+	party.Title, party.Location, party.Notes = "Party", &park, &cake
 	resp = add("Colton", party)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	thrown := apitest.Decode[wire.CalendarEvent](t, resp)
@@ -901,6 +914,11 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		!strings.Contains(said, `"timeZone":"America/Chicago"`) {
 		t.Fatalf("what Google was given for the whole series: %s", said)
 	}
+	// The occurrences are kept afresh, each once: Google names one by when
+	// it starts, so a series that moved comes back under new names.
+	if both = lessons(); len(both) != 2 || both[1].Title != "Swim squad" {
+		t.Fatalf("the series after it moved: %+v", both)
+	}
 	party.FeedID = feeds["Colton"].ID
 	if got := apitest.WantProblem(t, set(both[1].EntryID, "", party), http.StatusUnprocessableEntity); got != "A repeating event stays on its calendar." {
 		t.Fatalf("moving one occurrence: %q", got)
@@ -912,7 +930,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	fake.set(func(f *fakeGoogle) {
 		f.changes["family@group.example.test"] = `{"id":"e-dinner","status":"confirmed","etag":"\"1\"","summary":"Dinner",
 			"location":"Luigi's",
-			"description":"<p>Table for <b>six</b> &amp; a high chair</p><ul><li>Bring wine</li></ul><a href=\"https://menu.example.test\">Menu</a><script>alert(1)</script>",
+			"description":"<p>Table for <b>six</b> &amp; a high chair</p><ul><li>Bring wine</li></ul><a href=\"https://menu.example.test\">Menu</a><script>alert(1)</script> Call <sam@example.test>",
 			"htmlLink":"https://calendar.example.test/e-dinner",
 			"start":{"dateTime":"2026-12-20T18:00:00-06:00"},"end":{"dateTime":"2026-12-20T20:00:00-06:00"},
 			"attendees":[{"displayName":"Haley","email":"haley@example.test","responseStatus":"accepted"},
@@ -935,7 +953,7 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	// The notes are words alone, whatever markup Google held them in, and
 	// a guest Google has no name for goes by the front of their address.
 	if got := about(dinner().EntryID); got.Location != "Luigi's" || got.Link == "" ||
-		got.Notes != "Table for six & a high chair\n\n- Bring wine\nMenu (https://menu.example.test)" ||
+		got.Notes != "Table for six & a high chair\n\n- Bring wine\nMenu (https://menu.example.test) Call <sam@example.test>" ||
 		!slices.Equal(got.Guests, []wire.CalendarGuest{{Name: "Haley", Response: "yes"}, {Name: "sam", Response: "waiting"}}) {
 		t.Fatalf("what is read about an event: %+v", got)
 	}

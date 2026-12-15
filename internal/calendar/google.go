@@ -168,6 +168,18 @@ type googleCalendars struct {
 type googleWhen struct {
 	Date     string `json:"date,omitempty"`
 	DateTime string `json:"dateTime,omitempty"`
+	// TimeZone is the zone a repeating event repeats in.
+	TimeZone string `json:"timeZone,omitempty"`
+}
+
+// googleSeriesWrite is a change to a repeating event as a whole. Its start
+// and end are sent only when they are meant to move.
+type googleSeriesWrite struct {
+	Summary     string         `json:"summary"`
+	Start       *googleWhenOut `json:"start,omitempty"`
+	End         *googleWhenOut `json:"end,omitempty"`
+	Location    *string        `json:"location,omitempty"`
+	Description *string        `json:"description,omitempty"`
 }
 
 // googleWrite is an event as Google is given it. A change is merged into

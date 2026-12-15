@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -133,7 +134,7 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err != nil {
 		return nil, err
 	}
-	details(&body, &in.Body, &event{})
+	body.Location, body.Description = details(&in.Body, &event{})
 	var got googleEvent
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
@@ -213,15 +214,17 @@ type setEventInput struct {
 	Body   wire.CalendarEventInput
 }
 
-// details puts where an event is and its notes into what Google is sent,
-// when they are not what is kept already.
-func details(body *googleWrite, in *wire.CalendarEventInput, kept *event) {
-	if in.Location != kept.Location {
-		body.Location = &in.Location
+// details are where an event is and its notes as Google is to be sent
+// them: each only when it was given and is not what is kept already. One
+// that was left out stays as Google has it.
+func details(in *wire.CalendarEventInput, kept *event) (location, description *string) {
+	if in.Location != nil && *in.Location != kept.Location {
+		location = in.Location
 	}
-	if in.Notes != kept.Notes {
-		body.Description = &in.Notes
+	if in.Notes != nil && *in.Notes != kept.Notes {
+		description = in.Notes
 	}
+	return location, description
 }
 
 func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput, error) {
@@ -250,7 +253,7 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err != nil {
 		return nil, err
 	}
-	details(&body, &in.Body, &e)
+	body.Location, body.Description = details(&in.Body, &e)
 	if moving {
 		if f, conn, e.Ref, err = s.move(ctx, &e, &f, conn, &in.Body, &body); err != nil {
 			return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -289,8 +292,15 @@ func (s *Service) move(
 		if *from.AccountID == *to.AccountID {
 			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: %w", err))
 		}
+		// Only an event that is still where it was is added elsewhere: a
+		// move that failed because it is gone, or that happened and was not
+		// heard, must not make a second one.
+		var still googleEvent
+		if errStill := conn.JSON(ctx, outside.Call{URL: here}, &still); errStill != nil || still.Status == "cancelled" {
+			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: %w", err))
+		}
 		whole := *body
-		whole.Location, whole.Description = &in.Location, &in.Notes
+		whole.Location, whole.Description = cmp.Or(in.Location, &e.Location), cmp.Or(in.Notes, &e.Notes)
 		if err := toConn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&to), Body: whole}, &got); err != nil {
 			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: add it: %w", err))
 		}
@@ -312,37 +322,68 @@ func (s *Service) move(
 // occurrence, so the series moves by as much as that one would: an hour
 // later for it is an hour later for all. An occurrence that was changed on
 // its own keeps what was changed.
+//
+// How far to move is worked out from the occurrence as Google has it now,
+// not as it is kept, so asking twice moves it once. It is counted in whole
+// days and minutes on the household's clock, so a move across a change of
+// clocks keeps its time of day. The start and end are sent only when they
+// move, and the series keeps the zone it repeats in.
 func (s *Service) setSeries(
 	ctx context.Context, e *event, f *feed, conn *outside.Conn, in *wire.CalendarEventInput, local home.Local,
 ) (*eventOutput, error) {
-	address := eventsAddress(f) + "/" + url.PathEscape(e.SeriesRef)
-	var series googleEvent
-	if err := conn.JSON(ctx, outside.Call{URL: address}, &series); err != nil {
+	if in.End.Before(in.Start) {
+		return nil, kit.Invalid("It cannot end before it starts.")
+	}
+	address := eventsAddress(f) + "/"
+	var series, one googleEvent
+	if err := conn.JSON(ctx, outside.Call{URL: address + url.PathEscape(e.SeriesRef)}, &series); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: read series: %w", err)))
 	}
-	starts, _, _, ok := span(series.Start, series.End, local.Loc)
-	if !ok {
+	if err := conn.JSON(ctx, outside.Call{URL: address + url.PathEscape(e.Ref)}, &one); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: read occurrence: %w", err)))
+	}
+	first, _, _, okSeries := span(series.Start, series.End, local.Loc)
+	was, wasEnd, wasAllDay, okOne := span(one.Start, one.End, local.Loc)
+	if !okSeries || !okOne {
 		return nil, kit.Fail(ctx, s.deps.Log,
 			fmt.Errorf("calendar: google answered with a series that cannot be read: %w", outside.ErrUnreachable))
 	}
-	whole := *in
-	if in.IsAllDay {
-		// Whole days, so a change of clocks between the two cannot shift it.
-		days := dates.In(in.Start, local.Loc).Sub(dates.In(e.StartsAt, local.Loc))
-		whole.Start = starts.AddDate(0, 0, days)
-		whole.End = whole.Start.AddDate(0, 0, dates.In(in.End, local.Loc).Sub(dates.In(in.Start, local.Loc)))
-	} else {
-		whole.Start = starts.Add(in.Start.Sub(e.StartsAt))
+	body := googleSeriesWrite{Summary: in.Title}
+	body.Location, body.Description = details(in, e)
+
+	day := func(t time.Time) dates.Date { return dates.In(t, local.Loc) }
+	moved := in.IsAllDay != wasAllDay || !in.Start.Equal(was) || !in.End.Equal(wasEnd)
+	if in.IsAllDay && wasAllDay {
+		// An all-day event is kept to the midnight after its last day.
+		moved = day(in.Start) != day(was) || day(in.End) != day(wasEnd).AddDays(-1)
+	}
+	if moved {
+		from, asked, start := was.In(local.Loc), in.Start.In(local.Loc), first.In(local.Loc)
+		days := day(asked).Sub(day(from))
+		minutes := (asked.Hour()*60 + asked.Minute()) - (from.Hour()*60 + from.Minute())
+		whole := *in
+		whole.Start = time.Date(start.Year(), start.Month(), start.Day()+days, start.Hour(), start.Minute()+minutes, 0, 0, local.Loc)
 		whole.End = whole.Start.Add(in.End.Sub(in.Start))
+		if in.IsAllDay {
+			whole.End = whole.Start.AddDate(0, 0, day(in.End).Sub(day(in.Start)))
+		}
+		when, err := asGoogle(&whole, local.Loc)
+		if err != nil {
+			return nil, err
+		}
+		zone := cmp.Or(series.Start.TimeZone, local.Loc.String())
+		when.Start.TimeZone, when.End.TimeZone = zone, zone
+		body.Start, body.End = &when.Start, &when.End
 	}
-	body, err := asGoogle(&whole, local.Loc)
-	if err != nil {
-		return nil, err
-	}
-	body.Start.TimeZone, body.End.TimeZone = local.Loc.String(), local.Loc.String()
-	details(&body, in, e)
-	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address, Body: body}, nil); err != nil {
+	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address + url.PathEscape(e.SeriesRef), Body: body}, nil); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change series: %w", err)))
+	}
+	if moved {
+		// Google names an occurrence by when it starts, so each comes back
+		// under a new name: the ones kept under the old are let go first.
+		if _, err := deleteSeries(ctx, s.deps.DB, f.ID, e.SeriesRef); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
 	}
 	return s.keepSeries(ctx, f, &googleEvent{ID: e.SeriesRef})
 }
