@@ -1,0 +1,36 @@
+import { IconToolsKitchen2 } from '@tabler/icons-react';
+import { defineModule } from '@/shared/board';
+import { MealsPage } from './MealsPage';
+import { StockPage } from './StockPage';
+import {
+  dinnerCardsWidget,
+  dinnerSheet,
+  groceriesWidget,
+  stockWidget,
+  tonightWidget,
+  weekWidget,
+} from './widgets';
+import { MealsAdmin } from './MealsAdmin';
+
+/**
+The week's dinners, groceries and what is in the house.
+*/
+export const mealsModule = defineModule({
+  id: 'meals',
+  name: 'Meals',
+  nav: { to: '/meals', label: 'Meals', icon: IconToolsKitchen2 },
+  routes: [
+    { path: '/meals', Component: MealsPage },
+    { path: '/stock', Component: StockPage, title: 'What we have', parent: '/meals' },
+  ],
+  widgets: [tonightWidget, weekWidget, dinnerCardsWidget, groceriesWidget, stockWidget],
+  sheets: [dinnerSheet],
+  admin: [
+    {
+      path: 'meals',
+      label: 'Meals',
+      about: 'Recipes, who cooks, and what is in the house.',
+      Component: MealsAdmin,
+    },
+  ],
+});

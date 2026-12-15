@@ -1,0 +1,5 @@
+/* The one line a kid reads from across the room. */
+.huge {
+  font-size: calc(var(--mantine-h1-font-size) * 1.6);
+  line-height: 1;
+}

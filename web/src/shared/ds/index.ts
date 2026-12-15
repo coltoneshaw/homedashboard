@@ -1,0 +1,100 @@
+/**
+The design system: the one place wall screens get their look from. Import
+from here and nowhere deeper (`import { TickRow } from '@/shared/ds'`); the
+folders behind this file are free to move. Every part listed here is shown,
+with when to use it, on the /design page.
+*/
+
+// Theme: one provider, one set of tokens, the seasonal presets.
+export { ThemedMantine } from './theme/ThemedMantine';
+export { everyday, presetOf, presets } from './theme/presets';
+export type { WallPreset } from './theme/presets';
+
+// Bases: what every screen is built from. A screen says what a thing is
+// for, and the look follows.
+export { Badge } from './base/Badge';
+export { Button } from './base/Button';
+export { Callout } from './base/Callout';
+export { DataTable } from './base/DataTable';
+export { ConfirmDialog, Dialog } from './base/Dialog';
+export { Form } from './base/Form';
+export type { FormField } from './base/Form';
+export { IconButton } from './base/IconButton';
+export { TextLink } from './base/TextLink';
+export { Panel } from './base/Panel';
+export { Text } from './base/Text';
+export { Title } from './base/Title';
+
+// Layout: the frame of a screen.
+export { pick } from './internal/pick';
+export { Sheet } from './layout/Sheet';
+export { Tile } from './layout/Tile';
+export { TileFrameContext } from './layout/tileFrame';
+export type { TileFrame } from './layout/tileFrame';
+export { tileSpan } from './layout/tileSize';
+export type { TileSize } from './layout/tileSize';
+export { TileGrid } from './layout/TileGrid';
+export { Dock } from './layout/Dock';
+export type { DockItem } from './layout/Dock';
+export { Notice } from './layout/Notice';
+export { PageBar } from './layout/PageBar';
+export { SchemeToggle } from './layout/SchemeToggle';
+export { WallHeader } from './layout/WallHeader';
+export { WallScreen } from './layout/WallScreen';
+
+// People.
+export { FacePicker } from './people/FacePicker';
+export { WhoDialog } from './people/WhoDialog';
+export { PersonAvatar } from './people/PersonAvatar';
+export { PersonCard } from './people/PersonCard';
+export { PinPad } from './people/PinPad';
+
+// Tasks.
+export { ChoreCard } from './tasks/ChoreCard';
+export { TaskListBlock } from './tasks/TaskListBlock';
+export { TickRow } from './tasks/TickRow';
+
+// Calendar.
+export { ComingUp } from './calendar/ComingUp';
+export { DaySchedule } from './calendar/DaySchedule';
+export { MonthGrid } from './calendar/MonthGrid';
+export { WeekAhead } from './calendar/WeekAhead';
+export { WeekStrip } from './calendar/WeekStrip';
+
+// Progress: one drawing per kind of goal.
+export { Countdown } from './progress/Countdown';
+export { GoalCard, GoalCardContent } from './progress/GoalCard';
+export { GoalDrawing } from './progress/GoalDrawing';
+export { displaysFor, goalPercent, goalStanding } from './progress/goalProgress';
+export type { GoalDisplay, GoalProgress } from './progress/goalProgress';
+export { GoalSettings } from './progress/GoalSettings';
+export type { GoalSettingsChange } from './progress/GoalSettings';
+export { GoalForm } from './progress/GoalForm';
+export { GoalSheet } from './progress/GoalSheet';
+export { GoalStatus } from './progress/GoalStatus';
+export type { GoalStatusName } from './progress/GoalStatus';
+export { Ladder } from './progress/Ladder';
+export { MarkRow } from './progress/MarkRow';
+export { PaceBar } from './progress/PaceBar';
+export { Segments } from './progress/Segments';
+export { StarRow } from './progress/StarRow';
+
+// Meals.
+export { DinnerBlock } from './meals/DinnerBlock';
+export { StockList } from './meals/StockList';
+export { GroceryList } from './meals/GroceryList';
+export { DinnerPicker } from './meals/DinnerPicker';
+export { MealCard } from './meals/MealCard';
+export { MealSheet } from './meals/MealSheet';
+export { MealWeek } from './meals/MealWeek';
+
+// Rewards: what stars are for.
+export { RewardTile } from './rewards/RewardTile';
+export { SpinWheel } from './rewards/SpinWheel';
+export { StarBank } from './rewards/StarBank';
+
+// Sample data for the design page and tests. Real data comes from the API.
+export { samplePeople } from './fixtures/peopleFixtures';
+export type { TrendPoint } from './progress/Trend';
+export { goalTypeOf } from './progress/goalTypes';
+export type { GoalLinkOption } from './progress/goalTypes';

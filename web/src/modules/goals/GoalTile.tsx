@@ -1,0 +1,61 @@
+import { useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
+import type { WidgetProperties } from '@/shared/board';
+import { GoalCardContent, GoalDrawing, GoalStatus, goalStanding } from '@/shared/ds';
+import type { GoalDisplay } from '@/shared/ds';
+import { displayOf } from './goalDisplay';
+import { GOAL_SHEET } from './goalsBoard';
+import { useGoals } from './goalsStore';
+import { GoalTileSettings } from './GoalTileSettings';
+
+/**
+Drawings that already say where the goal stands, so the tile needs no line of words as well.
+*/
+const saysItself: ReadonlySet<GoalDisplay> = new Set(['ring', 'number', 'trend']);
+
+/**
+One goal on a board: what it is, whose it is, how it is going, and its
+drawing. A family goal sits on yellow. A tap opens it full screen; its
+settings change how it is drawn and where it shows.
+*/
+export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
+  const { people: family } = useFamily();
+  const { goals } = useGoals();
+  const frame = useFrame();
+  const { open } = useOpenSheet();
+  const goal = goals.find((each) => each.id === settings.goalId);
+  if (!goal) return null;
+  const owners = family.filter((person) => goal.ownerIds.includes(person.id));
+  const [only] = owners;
+  const display = displayOf(goal);
+  return (
+    <WidgetTile
+      label={goal.pillar}
+      title={goal.title}
+      {...(owners.length === 0 ? { owner: 'family' as const } : {})}
+      status={<GoalStatus status={goal.status} />}
+      settings={<GoalTileSettings goal={goal} />}
+    >
+      <GoalCardContent
+        title={goal.title}
+        owners={owners}
+        {...(saysItself.has(display) ? {} : { standing: goalStanding(goal.progress) })}
+        {...(frame?.isArranging
+          ? {}
+          : {
+              onOpen: () => {
+                open(GOAL_SHEET, goal.id);
+              },
+            })}
+      >
+        <GoalDrawing
+          progress={goal.progress}
+          label={goal.title}
+          isFilling
+          display={display}
+          {...(goal.history ? { history: goal.history } : {})}
+          {...(only && owners.length === 1 ? { color: only.color } : {})}
+        />
+      </GoalCardContent>
+    </WidgetTile>
+  );
+}

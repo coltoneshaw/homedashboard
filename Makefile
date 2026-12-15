@@ -45,20 +45,58 @@ GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 # The development database from compose.yaml, on a loopback port chosen to
 # dodge a system Postgres. TEST_DATABASE_URL is the same server's admin
 # database: each test creates and drops a scratch database of its own.
-DB_PORT ?= 5440
-export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(APP)?sslmode=disable
+#
+# Several checkouts share that one Postgres. Each exports its own DEV_DB,
+# LISTEN_ADDR and VITE_PORT once in the shell and then never meets the others:
+#
+#   export DEV_DB=homedashboard_p3 LISTEN_ADDR=127.0.0.1:8093 VITE_PORT=5183
+#   make db-up db-create migrate seed dev
+#
+# DEV_DB is the database `make migrate`, `make seed`, `make dev`, `make run`
+# and `make psql` use. LISTEN_ADDR is where the Go server binds in
+# development. VITE_PORT is the Vite dev server's port, and the one to open in
+# a browser under `make dev`.
+DB_PORT     ?= 5440
+DEV_DB      ?= $(APP)
+LISTEN_ADDR ?= 127.0.0.1:8080
+VITE_PORT   ?= 5173
+export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
 export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/postgres?sslmode=disable
 export DB_PORT
 
+# The browser test (`make ui-e2e`) has a database and a port of its own, both
+# derived from the checkout's, so it never touches DEV_DB or a server someone
+# has running, and two checkouts can run it at once.
+E2E_DB   ?= $(DEV_DB)_e2e
+E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(lastword $(subst :, ,$(LISTEN_ADDR))) + 100 )))
+E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
+
+# What the dev targets hand the Go server and Vite. Not exported to every
+# target: a test must not inherit a developer's listen address.
+#
+# Under `make dev` the UI a browser opens is Vite's, so enrol links and their
+# QR codes have to name Vite's address, not the Go server's: that is
+# DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
+# the bundle embedded in the binary and keeps the server's own address.
+DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)
+DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL)
+DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
+
+# psql inside the dev database's container, as its superuser. The compose
+# project is named, so this finds the one shared container from any checkout.
+DB_ADMIN := docker compose exec -T db
+
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check \
+        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-clean \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset migrate migrate-down migrate-status psql \
+        db-up db-down db-reset db-create db-recreate dev-db-name-check \
+        migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
 help: ## List targets
-	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) \
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
 		| awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 # ── Gate ────────────────────────────────────────────
@@ -135,6 +173,23 @@ types-check: ## Fail if the generated TypeScript is stale
 	fi
 	@rm -f $(WEB_DIR)/src/lib/wire.ts.check
 
+openapi: ## Rewrite api/openapi.json and web/src/lib/routes.ts from the routes (needs `make db-up`); `make test` fails when it is stale
+	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
+	@echo "==> wrote api/openapi.json and web/src/lib/routes.ts"
+
+migrations-lock: ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
+	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
+	@echo "==> wrote internal/store/migrations/migrations.lock"
+
+test-db-clean: ## Drop the tests' template databases and any scratch database a killed run left behind
+	@docker compose exec -T db psql -U $(APP) -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'hdtest_tmpl_%' OR datname LIKE 'test_%'" \
+		| while read -r name; do docker compose exec -T db psql -U $(APP) -d postgres -qc "DROP DATABASE IF EXISTS \"$$name\" WITH (FORCE)"; done
+	@echo "==> dropped the test databases"
+
+catalogue: ## Rewrite docs/catalogue.json from the modules; `make ui-test` fails when it is stale
+	@cd $(WEB_DIR) && $(YARN) vitest run src/app/catalogue.test.ts --update >/dev/null
+	@echo "==> wrote docs/catalogue.json"
+
 # ── Frontend (yarn berry via corepack) ──────────────
 ui-install: ## Install frontend deps (immutable lockfile)
 	@cd $(WEB_DIR) && $(YARN) install --immutable
@@ -159,16 +214,25 @@ ui-deadcode: ## knip: unused files, deps and exports
 
 ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every frontend check except the build
 
-ui-e2e: ## Playwright against a running app (E2E_BASE_URL, default :8080)
-	@cd $(WEB_DIR) && $(YARN) test:e2e
+# Playwright starts bin/homedashboard itself (web/playwright.config.ts) on
+# E2E_ADDR against E2E_DB, which is created empty here and dropped afterwards
+# whether the tests pass or not. E2E_DB goes into SQL as an identifier, so it
+# has to look like one. E2E_VERBOSE=1 shows the server's log.
+ui-e2e: build ## Playwright against the real binary on a scratch database (needs `make db-up`)
+	@[[ "$(E2E_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$(E2E_DB)" != "$(DEV_DB)" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$(E2E_DB)'"; exit 1; }
+	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
+	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
+	@cd $(WEB_DIR) && E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
+	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
 ui-build: ## Build the frontend into the Go embed directory
 	@cd $(WEB_DIR) && $(YARN) build
 	@$(MAKE) --no-print-directory webui-check
 
 # Refuses a bundle that is the placeholder alone, or whose shell references
-# assets relatively: served from /notes/3 that resolves to /notes/assets/...,
-# gets the shell back as text/html, and the page is blank while answering 200.
+# assets relatively: served from /admin/people that resolves to
+# /admin/assets/..., gets the shell back as text/html, and the page is blank
+# while answering 200.
 webui-check: ## Refuse a placeholder-only or relatively-referenced bundle
 	@test -f $(WEBUI_DIR)/index.html || { echo "!! $(WEBUI_DIR) holds only the placeholder; run 'make ui-build'"; exit 1; }
 	@grep -q '"/assets/' $(WEBUI_DIR)/index.html || { echo "!! index.html has no absolute /assets/ reference; vite base must stay '/'"; exit 1; }
@@ -197,43 +261,70 @@ docker-down: ## Stop the deploy stack and delete its volume
 # ── Local development ───────────────────────────────
 # Migrations apply with `make migrate`, never on air's restart: writing a
 # migration and applying it are two decisions.
-dev: $(AIR) db-up migrate ## Go (air) + Vite with hot reload; Ctrl-C stops both
+dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
 	@trap 'kill 0' INT TERM EXIT; \
-	  LISTEN_ADDR=127.0.0.1:8080 $(AIR) & \
-	  (cd $(WEB_DIR) && $(YARN) dev) & \
+	  $(DEV_LOOP_ENV) $(AIR) & \
+	  (cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev) & \
 	  wait
 
-dev-backend: $(AIR) db-up migrate ## Just the Go server under air
-	@LISTEN_ADDR=127.0.0.1:8080 $(AIR)
+dev-backend: $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
+	@$(DEV_LOOP_ENV) $(AIR)
 
-dev-frontend: ## Just the Vite dev server, proxying /api/v1 to :8080
-	@cd $(WEB_DIR) && $(YARN) dev
+dev-frontend: ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
+	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
-run: ## Run the server once against the dev database
-	go run ./cmd/$(APP)
+run: ## Run the server once against the dev database, on LISTEN_ADDR
+	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
+
+# SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
+# The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
+# open the same link on LISTEN_ADDR instead: the token after the # is the same.
+seed: ## Fill the dev database with the sample family (SEED_ARGS="--reset")
+	@$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
+# One Postgres container serves every checkout on the machine. db-down and
+# db-reset take it away from all of them at once, tests included; db-create
+# and db-recreate touch DEV_DB only.
 db-up: ## Start the dev Postgres and wait for it
 	@docker compose up -d --wait db
 	@echo "==> postgres ready on 127.0.0.1:$(DB_PORT)"
 
-db-down: ## Stop Postgres, keep its data
+db-down: ## Stop Postgres, keep its data (stops it for every checkout)
 	@docker compose down
 
-db-reset: ## Stop Postgres and delete its volume
+db-reset: ## Stop Postgres and delete its volume (every checkout's databases)
 	@docker compose down -v
 
-migrate: ## Apply pending migrations
+# DEV_DB goes into SQL as an identifier, so it has to look like one.
+dev-db-name-check:
+	@[[ "$(DEV_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ ]] || { echo "!! DEV_DB must be a lower-case identifier, got '$(DEV_DB)'"; exit 1; }
+	@[[ "$(DEV_DB)" != postgres && "$(DEV_DB)" != template0 && "$(DEV_DB)" != template1 ]] || { echo "!! DEV_DB cannot be '$(DEV_DB)'"; exit 1; }
+
+db-create: dev-db-name-check ## Create the DEV_DB database when it is missing
+	@if [ "$$($(DB_ADMIN) psql -U $(APP) -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(DEV_DB)'")" = 1 ]; then \
+		echo "==> database $(DEV_DB) exists"; \
+	else \
+		$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB) && echo "==> created database $(DEV_DB)"; \
+	fi
+
+db-recreate: dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
+	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
+	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB)
+	@echo "==> recreated database $(DEV_DB)"
+	@$(MAKE) --no-print-directory migrate
+
+migrate: ## Apply pending migrations to DEV_DB
 	@go run ./cmd/$(APP)-migrate up
 
-migrate-down: ## Roll back one migration
+migrate-down: ## Roll back one migration on DEV_DB
 	@go run ./cmd/$(APP)-migrate down
 
-migrate-status: ## List migrations
+migrate-status: ## List migrations on DEV_DB
 	@go run ./cmd/$(APP)-migrate status
 
-psql: ## Shell on the dev database
-	@docker compose exec db psql -U $(APP) -d $(APP)
+psql: ## Shell on DEV_DB
+	@docker compose exec db psql -U $(APP) -d $(DEV_DB)
 
 # ── Project ─────────────────────────────────────────
 clean: ## Remove build output

@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import js from '@eslint/js';
 import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -7,6 +8,22 @@ import importX from 'eslint-plugin-import-x';
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import tseslint from 'typescript-eslint';
+
+/**
+ * One zone per module: a module may not import any other module. What two
+ * modules need goes down to shared/ or lib/, or across by id through the
+ * registry (a widget, a sheet, a metric). Read from disk so a new module is
+ * covered the day its folder appears.
+ */
+const moduleZones = readdirSync(new URL('src/modules', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => ({
+    target: `./src/modules/${entry.name}`,
+    from: './src/modules',
+    except: [`./${entry.name}`],
+    message:
+      'A module never imports another module. Name its widget or sheet by id, or move what both need into shared/.',
+  }));
 
 /**
  * Lint policy. Carried from factoryd, the strictest of the projects this
@@ -19,8 +36,48 @@ import tseslint from 'typescript-eslint';
  * `--max-warnings 0`, so a warning is an error that reads more politely. When
  * a rule is wrong for a line, disable it at the line with a reason.
  */
+// What `no-restricted-imports` refuses, named once: a block that sets the rule
+// replaces it whole, so each block lists the ones that apply to its files.
+const noQuery = {
+  name: '@tanstack/react-query',
+  importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
+  message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
+};
+const noMutation = {
+  name: '@tanstack/react-query',
+  importNames: ['useMutation'],
+  message:
+    "Use useChange('METHOD /path', ...) from '@/lib/useChange': it refetches what the route says it makes stale.",
+};
+const noMantineLooks = {
+  name: '@mantine/core',
+  importNames: [
+    'Button',
+    'Badge',
+    'Alert',
+    'Text',
+    'Title',
+    'Paper',
+    'Card',
+    'ActionIcon',
+    'Modal',
+    'Table',
+    'Anchor',
+  ],
+  message:
+    "Use the base from '@/shared/ds' (Button, Badge, Callout, Text, Title, Panel, IconButton, Dialog, DataTable, TextLink): say what it is for and the look follows.",
+};
+
 export default tseslint.config(
-  { ignores: ['dist', '../internal/httpapi/webui', 'test-results', 'src/lib/wire.ts'] },
+  {
+    ignores: [
+      'dist',
+      '../internal/httpapi/webui',
+      'test-results',
+      'src/lib/wire.ts',
+      'src/lib/routes.ts',
+    ],
+  },
   {
     extends: [
       js.configs.recommended,
@@ -53,7 +110,12 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
+      // createPolymorphicComponent is Mantine's wrapper that types `component=`;
+      // what it returns is a component, which is what this option is for.
+      'react-refresh/only-export-components': [
+        'error',
+        { allowConstantExport: true, extraHOCs: ['createPolymorphicComponent'] },
+      ],
       'import-x/order': [
         'error',
         {
@@ -99,10 +161,10 @@ export default tseslint.config(
   // JSX accessibility.
   { ...jsxA11y.flatConfigs.recommended, files: ['**/*.tsx'] },
 
-  // Structure. lib and shared are the layers every feature builds on, so a
-  // dependency from either into a feature or the app shell inverts the stack.
-  // One feature composing another is fine as long as it stays acyclic
-  // (import-x/no-cycle above).
+  // Structure. lib and shared are the layers every module builds on, so a
+  // dependency from either into a module or the app shell inverts the stack.
+  // The design system and the board engine are each imported through their
+  // index, so what is behind it stays free to move.
   {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
@@ -112,20 +174,53 @@ export default tseslint.config(
           zones: [
             {
               target: './src/lib',
-              from: ['./src/features', './src/shared', './src/app'],
+              from: ['./src/modules', './src/shared', './src/app'],
               message: 'lib is the bottom layer; move the shared part into lib instead.',
             },
             {
               target: './src/shared',
-              from: ['./src/features', './src/app'],
+              from: ['./src/modules', './src/app'],
               message:
-                'shared/ is feature-agnostic; a component that needs a feature belongs in it.',
+                'shared/ knows no module; a component that needs one belongs in that module.',
             },
             {
-              target: './src/features',
-              from: './src/app',
-              message: 'a feature must not import the app shell; the shell composes features.',
+              target: [
+                './src/app',
+                './src/modules',
+                './src/test',
+                './src/shared/ui',
+                './src/shared/board',
+                './src/shared/admin',
+                './src/shared/sample',
+              ],
+              from: './src/shared/ds',
+              except: ['./index.ts'],
+              message: "Import the design system from '@/shared/ds'; its folders are private.",
             },
+            {
+              target: ['./src/app', './src/modules', './src/test'],
+              from: './src/shared/board',
+              except: ['./index.ts'],
+              message: "Import the board engine from '@/shared/board'; its files are private.",
+            },
+            {
+              target: ['./src/app', './src/modules', './src/test'],
+              from: './src/shared/admin',
+              except: ['./index.ts'],
+              message: "Import the Admin kit from '@/shared/admin'; its files are private.",
+            },
+            {
+              target: './src/shared/ds',
+              from: ['./src/shared/board', './src/shared/admin', './src/shared/sample'],
+              message: 'The design system is the bottom of shared/ and knows nothing above it.',
+            },
+            {
+              target: './src/modules',
+              from: './src/app',
+              message:
+                'a module must not import the app shell; the shell is built from the modules.',
+            },
+            ...moduleZones,
           ],
         },
       ],
@@ -134,21 +229,64 @@ export default tseslint.config(
 
   // Fetching. A component reads data; how that data is cached, keyed and
   // retried is a separate job with a name, so useQuery lives in a named hook in
-  // a .ts module (see features/notes/useNotes.ts). useMutation is exempt: a
-  // mutation often drives local component state.
+  // a .ts module (see modules/system/useHealth.ts).
   {
     files: ['src/**/*.tsx'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@tanstack/react-query',
-              importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
-              message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
-            },
-          ],
+          paths: [noQuery],
+        },
+      ],
+    },
+  },
+
+  // The bases. Outside the design system a button, a badge, a message, words,
+  // a heading and a box say what they are for (`kind`, `tone`) and the look follows; nobody picks a
+  // colour or a variant for one. The query rule is repeated because a later
+  // block replaces the rule whole.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/shared/ds/base/**', 'src/shared/ds/theme/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [noQuery, noMantineLooks],
+        },
+      ],
+    },
+  },
+
+  // A module's writes and its clock. A write is `useChange`, which reads what
+  // the route's `kit.Tells` makes stale again, so a module never wires a
+  // mutation and its invalidation by hand. And the time is `useNow`, the
+  // server's clock in the household's zone, with `lib/dates` for days: the
+  // screen's own clock is in the wrong zone on a phone and plain wrong on a
+  // wall. The import rule is repeated whole because a later block replaces it.
+  {
+    files: ['src/modules/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: [noMutation] }] },
+  },
+  {
+    files: ['src/modules/**/*.tsx'],
+    rules: { 'no-restricted-imports': ['error', { paths: [noQuery, noMantineLooks, noMutation] }] },
+  },
+  {
+    files: ['src/modules/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date']",
+          message:
+            "Use useNow() from '@/shared/board' for now and today, and '@/lib/dates' to move or write a day.",
+        },
+        {
+          selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+          message:
+            "Use useNow() from '@/shared/board': the clock is the server's, not this screen's.",
         },
       ],
     },

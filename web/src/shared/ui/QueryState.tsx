@@ -1,6 +1,7 @@
-import { Alert, Center, Loader } from '@mantine/core';
+import { Center, Loader } from '@mantine/core';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Callout } from '@/shared/ds';
 
 interface QueryStateProperties<T> {
   query: UseQueryResult<T>;
@@ -30,9 +31,9 @@ export function QueryState<T>({
   }
   if (query.isError) {
     return (
-      <Alert color="red" title={errorTitle} role="alert">
+      <Callout kind="error" title={errorTitle}>
         {query.error.message}
-      </Alert>
+      </Callout>
     );
   }
   return children(query.data);

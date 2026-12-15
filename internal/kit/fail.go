@@ -1,0 +1,70 @@
+package kit
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Refuse is a "no" from the state of the house, with a sentence for the
+// person at the screen: "You already spun this week." Fail answers 409 with
+// it.
+func Refuse(sentence string) error { return home.Refused{Msg: sentence} }
+
+// Invalid is a "no" to the request itself, for a rule the validation tags
+// cannot express: "The same tile is on the board twice." Fail answers 422
+// with it.
+func Invalid(sentence string) error { return huma.Error422UnprocessableEntity(sentence) }
+
+// When gives one of the store's errors a sentence of the module's own. The
+// store only knows that a unique constraint refused; the module knows what
+// that means:
+//
+//	chore, err := s.deps.DB.ChoreCreate(ctx, p)
+//	err = kit.When(err, store.ErrConflict, "There is already a job with that name.")
+//
+// Any other error, and nil, pass through untouched.
+func When(err, target error, sentence string) error {
+	if err != nil && errors.Is(err, target) {
+		return home.Refused{Msg: sentence}
+	}
+	return err
+}
+
+// Fail is the one mapping from an error to an HTTP answer, and the last
+// line of every handler that can fail:
+//
+//	return nil, kit.Fail(ctx, s.deps.Log, err)
+//
+// A module returns its own errors (Refuse, Invalid, When, home.ErrForbidden)
+// or the store's, and never writes a status code. Anything Fail does not
+// know is a 500 that says "internal error" and nothing else: the cause goes
+// to the log with the request's id, and never to the client.
+func Fail(ctx context.Context, log *slog.Logger, err error) error {
+	var refused home.Refused
+	var status huma.StatusError
+	switch {
+	case errors.As(err, &refused):
+		return huma.Error409Conflict(refused.Msg)
+	case errors.As(err, &status):
+		// Already an HTTP answer, from a helper such as ParseDate.
+		return err
+	case errors.Is(err, home.ErrForbidden):
+		return huma.Error403Forbidden("You cannot see or change this.")
+	case errors.Is(err, store.ErrNotFound):
+		return huma.Error404NotFound("Not found")
+	case errors.Is(err, store.ErrConflict):
+		return huma.Error409Conflict("That name is already taken")
+	case errors.Is(err, store.ErrReferenced):
+		return huma.Error409Conflict("Still in use")
+	case errors.Is(err, store.ErrInsufficientStars):
+		return huma.Error409Conflict("Not enough stars yet")
+	}
+	Log(ctx, log).Error("request failed", "error", err)
+	return huma.Error500InternalServerError("internal error")
+}

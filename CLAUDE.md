@@ -5,6 +5,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 ## The gate
 
 - `make check` must pass before any commit or push. It is exactly what CI runs. Do not report work as done with it red.
+- Go tests start with `t.Parallel()`. Each gets its own world: `storetest.Open(t)` for a database, `moduletest.New(t)` for the whole server over one (`docs/building-a-module.md` section 9). A test that sets an environment variable or measures real time is the exception, and says so.
 - `make test` needs `make db-up`. Database tests fail rather than skip when Postgres is missing, on purpose. Do not add `t.Skip` for a missing dependency.
 - Never weaken a check to make it pass: no lowering lint levels, no `--max-warnings` above 0, no removing a linter, no `any`, no `@ts-expect-error`, no blanket `eslint-disable`. Fix the code.
 - When a linter is genuinely wrong for one line, suppress at that line with the specific rule and a reason: `//nolint:gosec // G704: target is our own listener` or `// eslint-disable-next-line rule-name -- why`. nolintlint and `reportUnusedDisableDirectives` reject anything less.
@@ -13,33 +14,53 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 
 - Tool versions are pinned in the Makefile only, installed into `./.tools`. Never `go install` a tool globally or name a version in CI.
 - Every package has a doc comment. Every exported identifier has a doc comment.
-- Errors wrap with `%w` and a `pkg: what failed` prefix. `pgx.ErrNoRows` never leaves `internal/store`; return `store.ErrNotFound`.
-- SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types; store types never go on the wire.
+- Errors wrap with `%w` and a `pkg: what failed` prefix. No driver error leaves `internal/store`: the helpers return `store.ErrNotFound`, `ErrConflict` or `ErrReferenced`.
+- A module's SQL is in its own package (`internal/<module>/queries.go`) and the platform's is in `internal/store`; both run only through the store's helpers, and no other package imports the database driver. Handlers convert query types to `internal/wire` types; a query's type never goes on the wire.
 - Every outbound call and query takes a `context.Context` from the caller. No `context.Background()` on a request path.
-- A 500 never carries the underlying error to the client: log it, return `huma.Error500InternalServerError("internal error")`.
+- A handler ends in `kit.Fail(ctx, log, err)` and never writes a status code; a module says no with `kit.Refuse`, `kit.Invalid` or `kit.When`. A 500 never carries the underlying error to the client. Inside a request, log through `kit.Log(ctx, log)`.
 - Imports: stdlib, third party, then this module, enforced by goimports.
 
 ## API contract
 
-- New endpoints register through huma in `internal/httpapi/routes.go` with an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
+- The backend is modules, listed once in `internal/modules`. A module's service brings its endpoints (`Routes`), jobs (`Jobs`), sample rows (`Seed`) and what it offers other screens (the interfaces in `internal/home`) by implementing them; nothing else lists them. The platform's own endpoints are `internal/httpapi/routes_<area>.go`.
+- Every operation is built with `kit.Op` and fails through `kit.Fail` (`internal/kit`). Each has an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
 - Request and response bodies are types in `internal/wire`. After changing one, run `make types` and commit `web/src/lib/wire.ts` in the same change. Never edit `wire.ts` by hand.
+- The frontend calls the API with `api('METHOD /path', { path, query, body })` from `lib/api.ts`, typed by `web/src/lib/routes.ts`, which `make openapi` writes from the routes. A call's types come from its route; never pair a URL with a type by hand.
 - Everything JSON lives under `/api/v1`.
+- `docs/building-a-module.md` is how to add a module, against `internal/example`, a service with one of everything that a test drives end to end. A service raises a notice with `kit.Raise` and reads its settings with `kit.Settings`; it never checks its own switch.
+- Every write says what it tells on its `kit.Op`: `kit.Tells(event, topics...)`, and the platform publishes it on success; `kit.Touches` when the handler publishes for itself; `kit.Quiet(why)` when nothing another screen shows changed. A handler does not call the bus. A module's topic is its id.
+- Whose something is: `kit.ActFor(ctx, personID)` before changing a person's thing, `kit.OnlyOwner` for what is private, `kit.Actor` for who did it. Do not write the rule again in a module.
+- An outside system is a `home.Integration` its module declares, reached with `kit.Connect` or, from a job, `kit.Sync` (`docs/integrations.md`). Secrets are `INTEGRATION_<KEY>_<NAME>` in the environment and nowhere else: never in the database, a log, an error or a response. Non-secret settings are in the `integrations` table. No module reads `os.Getenv`, builds an HTTP client or imports `net/http` to make a call.
+- `docs/api.md` is the scheme: URL and payload shapes, errors, events, and the steps for a new endpoint. `api/openapi.json` is the document itself; after changing a route or a wire type, run `make openapi` and commit it in the same change.
 
 ## Database
 
 - Migrations are `internal/store/migrations/0000N_name.sql` with both `-- +goose Up` and a `-- +goose Down` that actually runs. `TestMigrationsRollAllTheWayDown` checks it with rows present.
-- Never edit a migration that has shipped; add a new one.
+- Never edit a migration that has shipped; add a new one. `migrations.lock` holds each one's hash and a test refuses a change; `make migrations-lock` records a new one.
 - Put invariants in the schema (`NOT NULL`, `CHECK`, foreign keys) as well as in huma validation.
+- `docs/sql.md` is the scheme for tables and queries. Every query is `store.QueryOne`, `QueryAll`, `ExecOne` or `Exec` (`internal/store/query.go`) with named columns; tests in `internal/store/scheme_test.go` read the schema and every package's source and refuse anything else.
 - The dev server never migrates on start. Apply with `make migrate`.
 
 ## Frontend
 
 - yarn via corepack (`corepack yarn ...`, or the `make ui-*` targets). Never npm.
-- Layering is lint-enforced: `lib` < `shared` < `features` < `app`. Something two features need moves down to `shared/` or `lib/`.
-- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `features/notes/useNotes.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `lib/api.ts`.
+- Layering is lint-enforced: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. Something two modules need moves down to `shared/` or `lib/`.
+- The wall is modules on boards (`docs/modules.md`). A module is `modules/<x>/module.ts`, listed once in `app/modules.ts`; the routes, the dock, the widgets and the sheets are read from that list, never named in the shell.
+- Anything on a board is a widget: `defineWidget` in the module, drawn as one tile (`WidgetTile`, or a design-system part built on `Tile`); a dialog beside the tile goes in `OffBoard`. A widget says who owns the tile and how much it matters, never a colour. A widget only the parents should see is `isParentsOnly`. A widget names the notice types it carries in `notices`; anything that wants the family's attention is raised as a notice (`docs/api.md`), never drawn by a module over the screen itself. Its settings come back through its own `parse`, which never throws.
+- The wall's theme is the server's answer (`GET /themes`), drawn by `Screen` through `useWallPreset`. A theme is a `WallPreset` in `shared/ds/theme/presets.ts` and its key in `themes.Keys`; a test holds the two equal and another holds every preset legible. A module never names a colour or a theme.
+- Kid lock is the platform's: a locked screen answers 423 to a change, and `lib/api.ts` asks for a parent's PIN and sends it again. A module never handles it, and only signing in and out are `kit.EvenLocked()`.
+- A page that is a board is `BoardPage` (`board`, `defaults`). Every other page of a module is `Page` from `@/shared/board`; a page under another declares `title` and `parent` on its route in the manifest. The title, the trail, the way back, the dock and the shell's controls come from that, never from the page.
+- A full-screen view another screen can open is a sheet: `defineSheet`, opened by id with `useOpenSheet`. Do not import another module to open its sheet.
+- `docs/catalogue.json` lists what every module brings (widgets and their sizes, sheets, metrics, Admin sections). After adding or changing one, run `make catalogue` and commit it; a test fails when it is stale.
+- A module never imports another module (lint-enforced). A board names another module's widget by its id string, and a screen that is not a board shows one with `WidgetSlot`; a module's Admin sections are in its manifest and built from `@/shared/admin`; state two tiles share lives in the owning module's store (`lib/sampleStore.ts` until its endpoints exist).
+- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `modules/system/useHealth.ts`). A module's query keys are its own, `keysFor('<module id>')`; the platform's are `qk` in `lib/queryKeys.ts`. All HTTP goes through `api()` in `lib/api.ts`.
+- A write is `useChange('METHOD /path', ...)` from `lib/useChange.ts`, in a named hook. It refetches what the route's `kit.Tells` names; never call `invalidateQueries` after a write or use `useMutation` directly in a module (lint-enforced).
+- The family is `useFamily()`, and now is `useNow()` (the server's clock in the household's zone) with `lib/dates` for days. A component never imports the sample people, and a module never calls `new Date()` or `Date.now()` (lint-enforced).
 - Render query results through `shared/ui/QueryState` so loading, error and data are always handled in that order.
 - Components are PascalCase files, everything else camelCase. Mantine components and theme tokens before custom CSS.
-- Tests render through `test/renderUi.tsx` and stub the API with `stubApi`. Assert what a user sees (roles, labels, text), not implementation details.
+- Buttons, badges, messages, words, headings, links, boxes, tables, dialogs and forms are the bases in `@/shared/ds` (`Button`, `IconButton`, `Badge`, `Callout`, `Text`, `Title`, `TextLink`, `Panel`, `DataTable`, `Dialog`, `ConfirmDialog`, `Form`), never Mantine's (lint-enforced, inside the design system too): say what it is for with `kind` or `tone`, never a colour, a weight or a variant. An add or edit is a `Form` of fields; "which of you?" is `WhoDialog`. Layout stays Mantine. `shared/ds/README.md` lists the bases and the steps to add one.
+- A module's screens are tested with `renderModule(module, { at, api })` and its Admin with `renderAdmin`; a single part with `renderUi`. The server is `stubApi`, keyed and typed by route like `api()`, answering with `wireFixtures` builders or `refuse(status, sentence)`. Assert what a user sees (roles, labels, text), not implementation details. `docs/testing.md` is the scheme.
+- Browser tests (`make ui-e2e`, `web/e2e`) are a framework kept nearly empty on purpose and are not in the gate; do not add one for what a `renderModule` test can show.
 - The React Compiler is on: `useMemo`/`useCallback` only for semantic identity, not performance.
 
 ## Containers

@@ -1,0 +1,31 @@
+import { adminModule } from '@/modules/admin/module';
+import { calendarModule } from '@/modules/calendar/module';
+import { choresModule } from '@/modules/chores/module';
+import { designModule } from '@/modules/design/module';
+import { goalsModule } from '@/modules/goals/module';
+import { houseModule } from '@/modules/house/module';
+import { meModule } from '@/modules/me/module';
+import { mealsModule } from '@/modules/meals/module';
+import { moneyModule } from '@/modules/money/module';
+import { moviesModule } from '@/modules/movies/module';
+import { todayModule } from '@/modules/today/module';
+import type { Module } from '@/shared/board';
+
+/**
+Every module in the dashboard, in dock order. This is the one list: the
+routes, the dock, the widgets a board can hold and the sheets that can open
+are all read from it. Adding a module is one line here.
+*/
+export const modules: readonly Module[] = [
+  todayModule,
+  calendarModule,
+  choresModule,
+  mealsModule,
+  goalsModule,
+  houseModule,
+  moviesModule,
+  moneyModule,
+  meModule,
+  designModule,
+  adminModule,
+];

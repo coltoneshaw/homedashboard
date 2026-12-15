@@ -1,0 +1,35 @@
+/* Rows are all one height, and a gap left by a big tile is filled by a later small one. */
+.grid {
+  grid-auto-rows: 1fr;
+  grid-auto-flow: row dense;
+}
+
+/* One unit per row: a tile is exactly as tall as its shape says. */
+.grid[data-rows='fixed'] {
+  grid-auto-rows: calc(var(--mantine-spacing-xl) * 9.4);
+}
+
+/*
+The rows share the height left on the screen. Each is at least as tall as
+what is in it, and what is left over is shared out between them, so a row of
+short tiles gives its room to a row of tall ones and nothing is cut off.
+Narrower than a laptop the grid scrolls instead, each row still only as
+tall as what is in it.
+*/
+.grid[data-rows='fit'] {
+  grid-auto-rows: auto;
+}
+
+@media (min-width: 75em) {
+  .grid[data-rows='fit'] {
+    flex: 1;
+    align-content: stretch;
+  }
+}
+
+/* The wall is far wider than the widest named breakpoint, so it gets its own column count. */
+@media (min-width: 120em) {
+  .grid[data-wall] {
+    --sg-cols: var(--tile-wall-columns);
+  }
+}

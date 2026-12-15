@@ -1,0 +1,54 @@
+package kit_test
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+func TestFailMapsErrorsToAnswers(t *testing.T) {
+	t.Parallel()
+	secret := errors.New("pq: password authentication failed for user homedashboard")
+	tests := []struct {
+		err    error
+		status int
+		detail string
+	}{
+		{home.Refused{Msg: "You already spun this week."}, http.StatusConflict, "You already spun this week."},
+		{fmt.Errorf("goals: %w", home.ErrForbidden), http.StatusForbidden, "You cannot see or change this."},
+		{fmt.Errorf("store: get person: %w", store.ErrNotFound), http.StatusNotFound, "Not found"},
+		{store.ErrConflict, http.StatusConflict, "That name is already taken"},
+		{store.ErrReferenced, http.StatusConflict, "Still in use"},
+		{store.ErrInsufficientStars, http.StatusConflict, "Not enough stars yet"},
+		{huma.Error422UnprocessableEntity("date must be a date, as YYYY-MM-DD"), http.StatusUnprocessableEntity, "date must be a date, as YYYY-MM-DD"},
+		{kit.Refuse("The oven is on."), http.StatusConflict, "The oven is on."},
+		{kit.Invalid("The same tile is on the board twice."), http.StatusUnprocessableEntity, "The same tile is on the board twice."},
+		{kit.When(store.ErrConflict, store.ErrConflict, "That day already has a dinner."), http.StatusConflict, "That day already has a dinner."},
+		// Anything else is a 500 that says nothing about why.
+		{secret, http.StatusInternalServerError, "internal error"},
+		{fmt.Errorf("wrapped: %w", secret), http.StatusInternalServerError, "internal error"},
+	}
+	for _, tt := range tests {
+		got := kit.Fail(t.Context(), slog.New(slog.DiscardHandler), tt.err)
+		status, ok := errors.AsType[huma.StatusError](got)
+		if !ok {
+			t.Errorf("%v: fail returned %T", tt.err, got)
+			continue
+		}
+		if status.GetStatus() != tt.status || !strings.Contains(got.Error(), tt.detail) {
+			t.Errorf("%v: got %d %q, want %d %q", tt.err, status.GetStatus(), got.Error(), tt.status, tt.detail)
+		}
+		if strings.Contains(got.Error(), "password") {
+			t.Errorf("the cause leaked: %q", got.Error())
+		}
+	}
+}

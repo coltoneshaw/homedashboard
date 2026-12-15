@@ -1,0 +1,8 @@
+/*
+The wall scales through the root font size: Mantine sizes everything in rem, so
+one value makes the whole UI larger on the wall and normal on a phone. The
+value comes from the theme (wallVariables.ts); Admin does not set it.
+*/
+:root {
+  font-size: var(--wall-root-font-size, 100%);
+}

@@ -1,17 +1,36 @@
 // Package httpapi is the HTTP surface: the typed JSON API under APIPrefix
 // (registered through huma, which validates requests and writes the OpenAPI
 // document), the plain health probe, and the embedded single-page app.
+//
+// The platform's own endpoints are here, one file per area: routes_<area>.go
+// holds that area's register function, its handlers, their input and output
+// structs and the converters from store and domain types to wire types. A
+// module's endpoints live with the module and are found through the
+// registry; routes.go puts the two together and marks whose each operation
+// is. Handlers are thin: they check who is asking, call the area's domain
+// package or the store, convert, and publish one event after a write.
 package httpapi
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -20,31 +39,92 @@ import (
 // from a client route.
 const APIPrefix = "/api/v1"
 
-// Server holds the handler's dependencies.
+// contentSecurityPolicy lets the page load only what the binary serves.
+// Inline styles are allowed because Mantine and the wall's theme set them;
+// data: images are the QR codes.
+const contentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+	"font-src 'self'; connect-src 'self'; frame-ancestors 'none'"
+
+// Deps is everything the HTTP layer is built from.
+type Deps struct {
+	// Home carries the store, the clock, the bus, the logger, the shared
+	// sources and the build version. It is the same value the modules were
+	// built from, with Src filled in.
+	Home home.Deps
+	// Modules is the registry: every module and its services.
+	Modules *modules.Registry
+	// Auth resolves requests to principals.
+	Auth *auth.Service
+	// UI is the built screens, in place of the bundle embedded in the
+	// binary. Tests set it; left nil, the embedded one is served.
+	UI fs.FS
+}
+
+// Server holds the handler's dependencies. Handlers in every routes_<area>.go
+// are methods on it.
 type Server struct {
+	// home is what the aggregators in internal/home take.
+	home    home.Deps
 	db      *store.DB
+	clock   clock.Clock
+	bus     *events.Bus
 	log     *slog.Logger
 	version string
-	// ui overrides the embedded bundle; tests set it.
+	// mods is every module: what is served, and what is switched on.
+	mods *modules.Registry
+	auth *auth.Service
+	// api is set by Handler; tests walk its OpenAPI document.
+	api huma.API
+	// ui overrides the embedded bundle.
 	ui fs.FS
 }
 
 // New builds a Server.
-func New(db *store.DB, log *slog.Logger, version string) *Server {
-	return &Server{db: db, log: log, version: version}
+func New(d Deps) *Server {
+	log := d.Home.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &Server{
+		home:    d.Home,
+		db:      d.Home.DB,
+		clock:   d.Home.Clock,
+		bus:     d.Home.Bus,
+		log:     log,
+		version: d.Home.Version,
+		mods:    d.Modules,
+		auth:    d.Auth,
+		ui:      d.UI,
+	}
+}
+
+// newAPI builds the typed API on a mux: the document's settings, then who
+// may call (authenticate), then whether the module is on (moduleGate).
+func (s *Server) newAPI(mux *http.ServeMux) huma.API {
+	cfg := huma.DefaultConfig("homedashboard", s.version)
+	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
+	// No $schema field injected into every response body: it would appear in
+	// the generated TypeScript as a field nobody set.
+	cfg.CreateHooks = nil
+	// The interactive docs page loads its script from a CDN, which the
+	// content security policy refuses. The OpenAPI document itself is still
+	// served, at /api/v1/openapi.json.
+	cfg.DocsPath = ""
+	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
+	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
+	api.UseMiddleware(s.authenticate(api))
+	api.UseMiddleware(s.moduleGate(api))
+	api.UseMiddleware(s.tell)
+	return api
 }
 
 // Handler returns the complete HTTP handler.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 
-	cfg := huma.DefaultConfig("homedashboard", s.version)
-	cfg.Servers = []*huma.Server{{URL: APIPrefix}}
-	// No $schema field injected into every response body: it would appear in
-	// the generated TypeScript as a field nobody set.
-	cfg.CreateHooks = nil
-	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
-	s.registerAPI(api)
+	api := s.newAPI(mux)
+	registerAreas(api, s.areas())
+	s.api = api
 
 	// The container healthcheck. Plain text, outside huma, and it does not
 	// touch the database: a liveness probe that fails when Postgres blips gets
@@ -56,7 +136,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /", s.handleUI)
 
-	return s.logRequests(securityHeaders(mux))
+	return s.logRequests(securityHeaders(openStreams(mux)))
 }
 
 // securityHeaders sets the headers every response should carry.
@@ -66,6 +146,28 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// eventsPath is the one long-lived response.
+const eventsPath = APIPrefix + "/events"
+
+// openStreams lifts the server's read and write deadlines from the event
+// stream's connection. They are set per connection for ordinary requests,
+// and a stream is meant to outlive both: huma then sets a short write
+// deadline of its own around each message, so a stuck client still cannot
+// hold the connection for ever.
+func openStreams(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == eventsPath {
+			rc := http.NewResponseController(w)
+			// Not every writer has deadlines (a test recorder has none);
+			// there is then nothing to lift.
+			_ = rc.SetReadDeadline(noDeadline)
+			_ = rc.SetWriteDeadline(noDeadline)
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -83,6 +185,14 @@ func (r *statusRecorder) WriteHeader(code int) {
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// requestID is a new id for a request: short enough to read out, long
+// enough not to repeat in a household's logs.
+func requestID() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
 // logRequests logs one line per request, except the container healthcheck,
 // which would otherwise be most of the log.
 func (s *Server) logRequests(next http.Handler) http.Handler {
@@ -91,14 +201,149 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		start := time.Now()
+		// One id ties this line to anything a handler logs and to what the
+		// client was sent, so a person can report it and it can be found.
+		id := requestID()
+		w.Header().Set("X-Request-Id", id)
+		r = r.WithContext(kit.WithRequestID(r.Context(), id))
+		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
 		s.log.Info("request",
+			"request_id", id,
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
-			"duration", time.Since(start).Round(time.Microsecond),
+			"duration", elapsed().Round(time.Microsecond),
 		)
 	})
+}
+
+// authenticate is the one middleware in front of every API operation. It
+// refuses a cross-site write, works out who is asking, refuses them when the
+// operation needs more than they have, and puts the answer in the context
+// for the handler.
+func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		need, ok := kit.CapOf(ctx.Operation())
+		if !ok {
+			// kit.Op() is the only way to build an operation, so this is a
+			// programming error; refuse rather than serve something nobody
+			// decided was open.
+			s.log.Error("operation registered without a capability", "operation", ctx.Operation().OperationID)
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This is not allowed.")
+			return
+		}
+
+		method := ctx.Method()
+		write := method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
+		if write && !s.sameOrigin(ctx.Header("Origin"), ctx.Host()) {
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This request came from another site.")
+			return
+		}
+
+		id, err := s.auth.Resolve(ctx.Context(), auth.Request{
+			Authorization: ctx.Header("Authorization"),
+			RemoteAddr:    ctx.RemoteAddr(),
+			Header:        ctx.Header,
+			DeviceToken:   cookieValue(ctx, auth.DeviceCookieName),
+			PinToken:      cookieValue(ctx, auth.PinCookieName),
+			Active:        write || ctx.Header("X-HD-Active") == "1",
+		})
+		if errors.Is(err, auth.ErrBadToken) {
+			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "That token is not valid.")
+			return
+		}
+		if err != nil {
+			s.log.Error("could not resolve the principal", "error", err)
+			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
+			return
+		}
+
+		if p := id.Principal; !p.Allows(need, method) {
+			if !p.Authenticated() {
+				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "This screen is not set up.")
+				return
+			}
+			detail := "This needs a parent."
+			if need == auth.CapWall {
+				detail = "This token can only read."
+			}
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, detail)
+			return
+		}
+		// Kid lock: a locked screen shows everything and changes nothing
+		// until a parent taps their PIN. 423 is what the app listens for to
+		// ask for one.
+		if d := id.Device; write && d != nil && d.LockedAt != nil && !id.Principal.Parent() && !kit.WorksLocked(ctx.Operation()) {
+			_ = huma.WriteErr(api, ctx, http.StatusLocked, "This screen is locked. It needs a parent's PIN.")
+			return
+		}
+		next(huma.WithContext(ctx, auth.With(ctx.Context(), id)))
+	}
+}
+
+func cookieValue(ctx huma.Context, name string) string {
+	c, err := huma.ReadCookie(ctx, name)
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+// sameOrigin is the cross-site check for writes: a request that carries an
+// Origin must come from the host it was sent to, or from PUBLIC_URL. With
+// SameSite cookies this is the CSRF defence. A request with no Origin (curl,
+// a service token, an old browser on a same-origin GET turned POST) passes:
+// it carries no ambient cookie a third-party page could ride.
+func (s *Server) sameOrigin(origin, host string) bool {
+	if origin == "" {
+		return true
+	}
+	o, err := url.Parse(origin)
+	if err != nil || o.Host == "" {
+		return false
+	}
+	if strings.EqualFold(o.Host, host) {
+		return true
+	}
+	public, err := url.Parse(s.auth.PublicURL())
+	return err == nil && public.Host != "" && strings.EqualFold(o.Host, public.Host)
+}
+
+// tell publishes what an operation declared with kit.Tells, once its handler
+// has answered without an error and before the answer is written: a screen
+// never hears of a change the server refused, and whoever made the change
+// has been told of it by the time they hear back.
+func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
+	what, ok := kit.ToldBy(ctx.Operation())
+	if !ok || what.Event == "" {
+		next(ctx)
+		return
+	}
+	with, saying := kit.WithSaying(ctx.Context())
+	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
+		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+	}})
+}
+
+// request is huma's, under a name that can be embedded beside its own
+// Context method.
+type request = huma.Context
+
+// toldRequest is a request whose success is published as its status is set,
+// which is the first thing a successful answer does.
+type toldRequest struct {
+	request
+	publish func()
+	told    bool
+}
+
+// SetStatus publishes on the first success.
+func (t *toldRequest) SetStatus(code int) {
+	if code < http.StatusMultipleChoices && !t.told {
+		t.told = true
+		t.publish()
+	}
+	t.request.SetStatus(code)
 }

@@ -1,0 +1,6 @@
+/* A panel that is a link reads as the panel it is, not as a link in a sentence. */
+.root:where(a) {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}

@@ -1,0 +1,44 @@
+/* A surface resets the text colours, so a white row inside a coloured block reads normally. */
+.root {
+  --mantine-color-text: var(--wall-text);
+  --mantine-color-dimmed: var(--wall-dimmed);
+
+  background: var(--wall-surface);
+  color: var(--mantine-color-text);
+  border: var(--wall-border-width) solid var(--wall-border);
+
+  &[data-variant='accent'],
+  &[data-variant='fill'] {
+    --mantine-color-text: var(--wall-on-fill);
+    --mantine-color-dimmed: var(--wall-on-fill-dimmed);
+    --wall-mark: var(--wall-on-fill);
+    --wall-mark-empty: var(--wall-on-fill-empty);
+  }
+
+  &[data-variant='accent'] {
+    background: var(--mantine-color-sun-filled);
+  }
+
+  &[data-variant='contrast'] {
+    --mantine-color-text: var(--wall-on-contrast);
+    --mantine-color-dimmed: var(--wall-on-contrast-dimmed);
+
+    background: var(--wall-contrast);
+  }
+
+  &[data-variant='lane'] {
+    background: var(--wall-lane);
+    border-color: transparent;
+  }
+
+  &[data-variant='dashed'] {
+    background: transparent;
+    border-style: dashed;
+  }
+
+  /* A group has no surface of its own: only what is inside it shows. */
+  &[data-variant='group'] {
+    background: transparent;
+    border-color: transparent;
+  }
+}

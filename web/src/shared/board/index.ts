@@ -1,0 +1,33 @@
+/**
+The board engine: what turns a list of modules into dashboards. A module
+declares widgets and sheets with `defineWidget`, `defineSheet` and
+`defineModule`; a page draws a `Board` inside a `Page`; a widget draws
+itself in a `WidgetTile`. Import from here and nowhere deeper.
+*/
+export { ArrangeButton } from './ArrangeButton';
+export { Board } from './Board';
+export { resetBoards, useBoardLayout } from './boardStore';
+export { catalogueOf } from './catalogue';
+export { useFrame } from './frame';
+export type { Metric } from './metric';
+export { defineModule } from './module';
+export type { AdminSection, Module } from './module';
+export { BoardPage } from './BoardPage';
+export { Page } from './Page';
+export { OffBoard } from './OffBoard';
+export { createRegistry, useRegistry } from './registry';
+export { RegistryProvider } from './RegistryProvider';
+export { defineSheet } from './sheet';
+export type { SheetProperties } from './sheet';
+export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
+export { useFamily } from './useFamily';
+export type { FamilyPerson } from './useFamily';
+export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
+export { useOpenSheet } from './useOpenSheet';
+export { useNow } from './useNow';
+export { useSession } from './useSession';
+export { useThemes } from './useThemes';
+export { defineWidget, noSettings } from './widget';
+export type { Placement, WidgetProperties } from './widget';
+export { WidgetSlot } from './WidgetSlot';
+export { WidgetTile } from './WidgetTile';

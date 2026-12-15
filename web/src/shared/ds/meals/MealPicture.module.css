@@ -1,0 +1,12 @@
+.picture {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+.icon {
+  width: 30%;
+  height: 30%;
+  opacity: 0.5;
+}

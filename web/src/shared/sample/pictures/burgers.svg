@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="A sample burger">
+  <rect width="400" height="300" fill="#cbb8ff"/>
+  <circle cx="200" cy="150" r="120" fill="#fffaf0" stroke="#1d1d27" stroke-width="4"/>
+  <circle cx="200" cy="150" r="86" fill="#fff" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M140 146 a60 48 0 0 1 120 0 z" fill="#e8a23d" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M136 150 q16 14 32 0 t32 0 t32 0 t32 0 v8 h-128 z" fill="#7ccf8f" stroke="#1d1d27" stroke-width="3"/>
+  <rect x="140" y="158" width="120" height="18" rx="9" fill="#7a4a2b" stroke="#1d1d27" stroke-width="3"/>
+  <rect x="140" y="178" width="120" height="20" rx="10" fill="#e8a23d" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="182" cy="122" r="3" fill="#1d1d27"/><circle cx="206" cy="114" r="3" fill="#1d1d27"/><circle cx="226" cy="126" r="3" fill="#1d1d27"/>
+</svg>

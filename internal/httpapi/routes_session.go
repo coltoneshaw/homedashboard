@@ -1,0 +1,220 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// registerSession wires who-am-I, device enrolment and the PIN session.
+func (s *Server) registerSession(api huma.API) {
+	huma.Register(api, kit.Op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
+		"Session", auth.CapPublic,
+		kit.Describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
+		s.getSession)
+
+	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
+		"Session", auth.CapPublic,
+		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		s.enrollDevice)
+
+	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
+		"Session", auth.CapWall, kit.EvenLocked(),
+		kit.Describe("Nobody says who they are first: no two people share a PIN, so the PIN says it. Only on an "+
+			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for "+
+			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
+			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		s.startPinSession)
+
+	huma.Register(api, kit.Op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
+		auth.CapWall, kit.EvenLocked(), kit.Describe("Clears the `hd_pin` cookie. The device stays enrolled."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		s.endPinSession)
+
+	huma.Register(api, kit.Op("put-screen-lock", http.MethodPut, "/session/lock", "Lock this screen, or unlock it",
+		"Session", auth.CapParent,
+		kit.Describe("Kid lock. A locked screen shows everything, and answers 423 to any change that does not "+
+			"come from a parent. It is kept against the device, so it survives a reload, and it never ends by itself."), kit.Tells("screen.lock.changed", "session")),
+		s.putScreenLock)
+}
+
+type sessionOutput struct {
+	SetCookie []string `header:"Set-Cookie"`
+	Body      wire.Session
+}
+
+type cookieOutput struct {
+	SetCookie []string `header:"Set-Cookie"`
+}
+
+type getSessionInput struct {
+	DeviceToken string `cookie:"hd_device" doc:"The device token, when this browser is enrolled."`
+}
+
+func (s *Server) getSession(ctx context.Context, in *getSessionInput) (*sessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	body, err := s.toWireSession(ctx, id)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	out := &sessionOutput{Body: body}
+	if id.Device != nil && in.DeviceToken != "" {
+		// A browser caps a cookie's life; asking who you are starts it again.
+		out.SetCookie = []string{s.auth.DeviceCookie(in.DeviceToken).String()}
+	}
+	return out, nil
+}
+
+// toWireSession describes an identity to the browser, with the household and
+// device settings the shell needs before it draws anything.
+func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Session, error) {
+	local, err := home.LocalNow(ctx, s.home)
+	if err != nil {
+		return wire.Session{}, err
+	}
+	p := id.Principal
+	out := wire.Session{
+		Authenticated:  p.Authenticated(),
+		Kind:           string(p.Kind),
+		CanAdmin:       p.Parent(),
+		ServerTime:     s.clock.Now(),
+		ClockFrozen:    clock.IsFixed(s.clock),
+		Timezone:       local.Settings.Timezone,
+		IdleSeconds:    local.Settings.IdleSeconds,
+		PinIdleSeconds: int(s.auth.PinIdleTimeout().Seconds()),
+		LayoutMode:     "auto",
+		ColorScheme:    "auto",
+		PublicURL:      s.auth.PublicURL(),
+		Version:        s.version,
+	}
+	if d := id.Device; d != nil {
+		out.DeviceID = kit.Ptr(d.ID)
+		out.DeviceName = kit.Ptr(d.Name)
+		out.DeviceKind = kit.Ptr(d.Kind)
+		out.IsLocked = d.LockedAt != nil
+		out.LayoutMode = d.LayoutMode
+		out.ColorScheme = d.ColorScheme
+		if d.IdleSeconds != nil {
+			out.IdleSeconds = *d.IdleSeconds
+		}
+	}
+	if p.PersonID != 0 {
+		out.PersonID = kit.Ptr(p.PersonID)
+	}
+	if p.Role != "" {
+		out.Role = kit.Ptr(p.Role)
+	}
+	if id.PinSession != nil {
+		out.PinExpiresAt = kit.Ptr(id.PinSession.ExpiresAt)
+	}
+	return out, nil
+}
+
+type enrollDeviceInput struct {
+	Body wire.EnrollDevice
+}
+
+func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cookieOutput, error) {
+	_, err := s.db.DeviceByTokenHash(ctx, auth.HashToken(in.Body.Token))
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, huma.Error401Unauthorized("That link does not work any more. Ask a parent for a new one.")
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(in.Body.Token).String()}}, nil
+}
+
+type startPinSessionInput struct {
+	Body wire.StartPinSession
+}
+
+func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) (*sessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	if id.Device == nil {
+		// Signed in through the proxy, or a service token: there is no
+		// device for a PIN session to sit on.
+		return nil, huma.Error403Forbidden("A PIN only works on an enrolled screen.")
+	}
+
+	token, sess, err := s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
+	if errors.Is(err, auth.ErrNotParent) {
+		return nil, huma.Error403Forbidden("That is not a parent's PIN.")
+	}
+	if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
+		if pinErr.Refused {
+			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
+			return nil, huma.ErrorWithHeaders(
+				huma.Error429TooManyRequests(pinErr.Message()),
+				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
+			)
+		}
+		return nil, huma.Error401Unauthorized(pinErr.Message())
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+
+	signedIn := auth.Identity{
+		Principal: auth.Principal{
+			Kind: auth.KindPIN, DeviceID: id.Device.ID, PersonID: sess.PersonID, Role: sess.PersonRole,
+		},
+		Device:     id.Device,
+		PinSession: &sess,
+	}
+	body, err := s.toWireSession(ctx, signedIn)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &sessionOutput{SetCookie: []string{s.auth.PinCookie(token).String()}, Body: body}, nil
+}
+
+func (s *Server) endPinSession(ctx context.Context, _ *struct{}) (*cookieOutput, error) {
+	if sess := auth.IdentityFrom(ctx).PinSession; sess != nil {
+		if err := s.auth.EndPinSession(ctx, sess.ID); err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+	}
+	// Cleared even when there was no session: the cookie may be a stale one.
+	return &cookieOutput{SetCookie: []string{s.auth.ClearPinCookie().String()}}, nil
+}
+
+type screenLockInput struct {
+	Body wire.ScreenLock
+}
+
+type lockedSessionOutput struct {
+	Body wire.Session
+}
+
+func (s *Server) putScreenLock(ctx context.Context, in *screenLockInput) (*lockedSessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	if id.Device == nil {
+		// A parent on a laptop through the proxy, or a service token: there
+		// is no screen here to lock.
+		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: "Only an enrolled screen can be locked."})
+	}
+	device, err := s.db.DeviceSetLocked(ctx, id.Device.ID, in.Body.IsLocked)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	id.Device = &device
+	body, err := s.toWireSession(ctx, id)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	// Another tab on the same screen asks who it is again.
+
+	return &lockedSessionOutput{Body: body}, nil
+}

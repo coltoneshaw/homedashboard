@@ -1,0 +1,366 @@
+# Building a module
+
+How to add a part to the dashboard, written against code that runs. `docs/modules.md` is why the system is this shape and `docs/api.md` is the API's scheme; this is the order to do things in and what to copy.
+
+The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served. `TestTheExampleModuleWorksEndToEnd` in `internal/httpapi/example_test.go` lists it on a real server and drives every part below, so the example cannot go stale.
+
+## 1. What a module is
+
+One id, two halves, each listed once:
+
+| Half | Where | Listed in |
+|---|---|---|
+| Backend | `internal/<id>/`, one or more services | `modules.New` in `internal/modules/modules.go` |
+| Screens | `web/src/modules/<id>/`, a `module.ts` | `web/src/app/modules.ts` |
+
+A test fails when the two lists name different ids. Nothing else names a module: the routes, the jobs, the dock, the tiles on offer and the Admin switch are all read from those lists.
+
+A module never imports another module, on either side. What crosses does so by a string id (a widget, a sheet, a notice type) or through an interface in `internal/home`.
+
+## 2. The backend: a service
+
+A service is a struct built from `home.Deps` (the store, the clock, the bus, the logger). It says what it brings by the methods it has. Read `internal/example/example.go` top to bottom; this is the map.
+
+| You want | Write | In the example |
+|---|---|---|
+| Endpoints | `Routes(api huma.API)`, each built with `kit.Op` | `Routes`, `list`, `water` |
+| Something that runs by itself | `Jobs() []worker.Job` | `Jobs`, `Check` |
+| To hold something while the module is on | `Start(ctx)` and `Stop(ctx)` | `Start`, `Stop` |
+| Sample content for `make seed` | `Seed(ctx, *seed.Env)` | `Seed` |
+| The family's attention | `kit.Raise`, and `kit.Clear` when it is no longer true | `Check`, `water` |
+| Something a parent can set | a settings struct read with `kit.Settings` | `Settings`, `Valid`, `plants` |
+| Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
+| To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
+
+What the platform does for you, so do not do it yourself:
+
+- **Off means off.** While a parent has the module switched off its endpoints answer 404, its jobs skip their runs, and `Stop` has been called. A service never reads the switch.
+- **Whose an endpoint is.** The server marks every operation from `Routes` as the module's, in the gate and in the OpenAPI document.
+- **Errors.** Return `kit.Fail(ctx, log, err)`. A wrapped `store.ErrNotFound` is a 404, a `home.Refused{Msg: ...}` is a 409 with your sentence, `home.ErrForbidden` is a 403, and anything else is logged and answered as a bare 500. A handler writes a status itself only to say something more exact.
+- **Kid lock.** On a screen a parent has locked, every change you send is refused until a parent taps their PIN, then made as them. The server and `lib/api.ts` do all of it. Make changes through `lib/api.ts` (or a sample store) and it works; never catch a 423.
+- **Who may call.** The capability is an argument of `kit.Op`, so an endpoint cannot exist without one. `auth.CapWall` is anyone at an enrolled screen; `auth.CapParent` is a parent.
+
+## 3. Keeping data
+
+The example holds its plants in memory so that it adds no table. A real module keeps rows, and the order is always the same. The notices are the worked example, end to end:
+
+| Step | Rule | Notices did it in |
+|---|---|---|
+| Table | a new numbered migration, constraints for every invariant, a Down that runs with rows present | `internal/store/migrations/00005_notices.sql` |
+| SQL | in the module's own `queries.go`, through the store's four helpers, in the shape `docs/sql.md` lays out; tests refuse a table or a query that departs from it | `internal/themes/queries.go` (a module's); `internal/store/notices.go` (the platform's) |
+| Bodies | types in `internal/wire` with validation tags; then `make types` | `internal/wire/notices.go` |
+| Handlers | turn store types into wire types; a store type never goes on the wire | `internal/httpapi/routes_notices.go` (a module's are in its own package) |
+| Test | through HTTP: the happy path, who is refused, each bad input, what was published | `internal/httpapi/notices_test.go` |
+
+A list by date embeds `kit.DayRange` in its input and calls `Dates(today)`: `from` and `to` are spelled and checked the same on every list, and no parameters means today. One that can be narrowed to a person embeds `kit.ForPerson`. A single thing by id takes `*kit.IDPath`.
+
+A list is answered as an object with the rows under a plural key (`{"plants": [...]}`), never a bare array. Tables are named for the module. A module reads only its own tables.
+
+For a few values a parent sets, do not make a table: use the module's settings (section 5).
+
+## 4. Asking for attention: notices
+
+Anything that wants someone to look is a notice. A module never draws over the screen or keeps its own badge count.
+
+```go
+kit.Raise(ctx, s.deps, store.NoticeParams{
+    Type:    "example.thirsty", // module.name
+    Subject: plant.Name,        // which one
+    Title:   plant.Name + " needs water",
+})
+// later, when it is done or no longer true:
+kit.Clear(ctx, s.deps, "example.thirsty", plant.Name)
+```
+
+- A notice is named by its type, subject and person. Raising it again changes the one that is up, so a job says the same thing every run and keeps no id. Only the first raise goes out to webhooks (and so to phones).
+- Leave `Kind` and `Level` out for the usual case: a standing count on the tile, the dock and the person's face. `Kind: "event"` is a moment drawn over every screen (the doorbell). `Level: "urgent"` is drawn over every screen whatever its kind; keep it for things that cannot wait.
+- `PersonID` makes it one person's. `ExpiresAt` takes it down by itself.
+- On the frontend the tile that shows the thing lists the type, and the board puts the count on it: `defineWidget({ ..., notices: ['example.thirsty'] })`.
+- Something outside the server (Home Assistant, a script) raises the same notice with `POST /api/v1/notices` (`docs/api.md`).
+
+## 5. Settings
+
+Two kinds, kept in two places. Pick by whose the answer is.
+
+**The module's**: one answer for the whole family ("a plant is dry after 3 days"). Kept on the server as one JSON object per module.
+
+```go
+type Settings struct {
+    DryAfterDays int `json:"dryAfterDays"`
+}
+func defaults() Settings { return Settings{DryAfterDays: 3} }
+func (s Settings) Valid() Settings { /* put anything out of range back */ }
+
+set, err := kit.Settings(ctx, s.deps.DB, "example", defaults())
+```
+
+`kit.Settings` never fails on what is stored: a missing field keeps its default, a value of the wrong type gives the defaults whole, and `Valid` has the last word. The only error is the database's. On the frontend the same object is `useModuleSettings(id, parse)` and `useSaveModuleSettings(id)` in `shared/board/useModuleSettings.ts`, with a `parse` that never throws; a parent edits it in the module's Admin section.
+
+**A tile's**: an answer that differs between two tiles of the same widget ("this shelf shows 2 rows"). Kept with the tile in the board's layout. Give the widget a `parse` and a `Settings` panel; a parent opens it from the tile's handle while arranging, and the board saves what it gives.
+
+```tsx
+defineWidget({
+  id: 'movies.shelf',
+  name: 'A shelf of films',
+  sizes: ['4x1', '4x2'],
+  parse: (stored): { rows: number } => ({ rows: rowsOf(stored) }),   // never throws
+  Settings: ({ settings, onChange }) => <RowsPicker value={settings.rows} onChange={(rows) => { onChange({ rows }); }} />,
+  Component: ShelfTile,
+});
+```
+
+## 6. Telling the screens
+
+A write says what it tells on its own operation. The platform publishes it once the handler has answered without an error; the handler publishes nothing:
+
+```go
+huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered",
+	"Plants", auth.CapWall, kit.Tells("example.watered", "example")), s.water)
+```
+
+The event (`example.watered`) is what a webhook subscribes to. The topic (`example`) is the module's id and the root of its query keys: every open screen reads what it holds under it again, so the wall and a phone agree without a reload. The frontend reads the same declaration, so a change made with `useChange` refetches it on the screen that made it (section 7).
+
+Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+
+### An outside system
+
+A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the job is `kit.Sync` around the work.
+
+```go
+func (s *Service) Integrations() []home.Integration { ... }     // what it is and what it needs
+
+kit.Sync(ctx, s.deps, "example_almanac", s.readAlmanac)        // a job: records how it went, raises one notice while failing
+```
+
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A module never reads `os.Getenv`, builds an HTTP client or keeps a token in the database.
+
+## 7. The screens
+
+`web/src/modules/<id>/module.ts` is the manifest (`defineModule`): the dock entry, the routes, the widgets, the sheets, the Admin sections. `modules/movies` is a small complete one.
+
+Everything on a board is a widget drawn as one `WidgetTile`. The tile says what it is; the container decides how that looks, the same everywhere:
+
+```tsx
+function PlantsTile() {
+  const plants = usePlants();            // useQuery lives in a named hook in a .ts file
+  const water = useWaterPlant();
+  return (
+    <WidgetTile
+      label="Plants"
+      owner="family"                     // whose it is; never a colour
+      query={plants}                     // loading, failed and empty are drawn for you
+      isEmpty={(list) => list.plants.length === 0}
+      emptyTitle="No plants yet"
+      actions={[
+        { label: 'Water all', onRun: () => { water.mutate('all'); } },
+        { label: 'Add a plant', onRun: openAdd, isForParents: true },   // asks for a PIN on the wall
+      ]}
+    >
+      {(list) => <PlantList plants={list.plants} />}
+    </WidgetTile>
+  );
+}
+```
+
+- `query`: pass the query and draw only the data. `shared/board/WidgetTile.test.tsx` shows each state.
+- `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
+- `owner` and `emphasis` (`lead`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
+- A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
+- A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
+- Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
+
+### A page that is a board
+
+A module's first page is nearly always a board, and that is one component: the frame, the tiles the family arranged (or the ones it starts with) and the Arrange button behind a parent's PIN.
+
+```tsx
+const defaults: readonly Placement[] = [
+  { id: 'plants.list', widget: 'plants.list', size: '2x2' },
+];
+
+export function PlantsPage() {
+  return <BoardPage board="plants" defaults={defaults} title="Plants" />;
+}
+```
+
+It takes everything `Page` does (`actions`, `people`, `lead`), plus `personId` for one person's board and `isFixed` for one nobody arranges. A page that needs more than a board in its body (a gate in front, a layout that follows something) composes `Page`, `Board` and `useBoardLayout` itself, as Money and Goals do.
+
+### A page
+
+Every page of a module is `Page` from `@/shared/board`: its first one, usually a board, and any under it (a plan, a step to work through, a list). The body is the page's own; the frame is standard. A page under another says where it sits, once, in the manifest:
+
+```ts
+routes: [
+  { path: '/goals/:personId?', Component: GoalsPage },
+  { path: '/goals/year', Component: YearPage, title: 'Our year', parent: '/goals' },
+],
+```
+
+and the page is `Page` from `@/shared/board` around its own content:
+
+```tsx
+<Page status={<Badge tone="family">Draft until the retreat</Badge>} actions={<Button>Start</Button>}>
+  …tiles, panels, tables, anything from the design system…
+</Page>
+```
+
+`Page` draws the title, the trail of pages above it ("Goals › Our year"), the back arrow to `parent`, the module's place lit in the dock, the light and dark switch, kid lock and the theme. A page never navigates back by hand, names its place in the dock or adds the switch itself. A page whose title or place depends on what it shows passes `title` or `parent` itself; `lead` puts a face before the title, and `header` replaces the bar altogether (Today's clock). A full-screen view another module can open is a sheet (`defineSheet`), not a page.
+
+### What a screen is drawn with
+
+A module draws nothing from scratch. From the bottom up:
+
+| Need | Take | From |
+|---|---|---|
+| A button, a badge, a message about what the page just did | `Button kind=`, `Badge tone=`, `Callout kind=` | `@/shared/ds` (Mantine's own are refused by lint) |
+| Words, a heading, a link, a box inside a tile or page | `Text kind= tone=`, `Title order=`, `TextLink`, `Panel kind=` | `@/shared/ds`, the same way |
+| An icon-only button, a table, a dialog, a yes-or-no question | `IconButton label=`, `DataTable`, `Dialog`, `ConfirmDialog` | `@/shared/ds`, the same way |
+| Layout, inputs | `Group`, `Stack`, `SimpleGrid`, `TextInput`, ... | `@mantine/core`, themed |
+| A block with nothing in it, loading or broken | `Notice`, or `WidgetTile` given the query | `@/shared/ds`, `@/shared/board` |
+| A face, a tick row, a progress drawing, a day's schedule | the parts on `/design` | `@/shared/ds` |
+| A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
+| An add or an edit anywhere | `Form` with a list of `FormField`s | `@/shared/ds` |
+| "Which of you?" with faces to tap | `WhoDialog` | `@/shared/ds` |
+| An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
+| The family | `useFamily()` | `@/shared/board` |
+| Today, the time, the household's zone | `useNow()`, and `lib/dates` to move and write a day | `@/shared/board`, `@/lib/dates` |
+
+A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`: "The bases" lists them, "Adding a base" and "Adding a part" are the steps) and shown on `/design`, not styled in the module.
+
+### Calling the API
+
+A read is a named hook in a `.ts` file. Its keys are the module's own, under its id, which is also its topic:
+
+```ts
+const keys = keysFor('plants');                       // lib/queryKeys.ts
+
+export function usePlants() {
+  return useQuery({ queryKey: keys.list(), queryFn: () => api('GET /plants') });
+}
+```
+
+A write is `useChange`, named by its route like `api()`:
+
+```ts
+export function useWaterPlant() {
+  return useChange('PUT /plants/{name}/watered', (name: string) => ({ path: { name } }));
+}
+```
+
+- The route is a key of the generated table (`lib/routes.ts`), so what it takes and what it answers are typed from the server. After adding or changing an endpoint, `make types` then `make openapi` regenerate both halves.
+- What the write makes stale is not written here. Its operation's `kit.Tells` names the topics, `make openapi` writes them into `routeTopics`, and `useChange` reads every query under them again once the change settles.
+- For a change that should feel instant (a tick), pass `meanwhile: { key, apply }`: the query shows the change at once and is put back if the server refuses. `shared/board/useNotices.ts` is the worked one.
+- Nothing in a module appends to `lib/queryKeys.ts`, calls `invalidateQueries` after a write, or uses `useMutation` directly.
+
+### People and time
+
+- **The family** is `useFamily()`: the people the server keeps, in the order a parent gave them, and the sample family with no server. A component never imports the sample people; only a fixtures file does, for its sample rows.
+- **Now** is `useNow()`: `today` (`"2026-12-14"`, what a module asks the server about and marks as today), `date`, `time`, `minutes` and `timezone`. The clock is the server's, read in the household's zone, so a phone in another zone and a wall with a wrong clock agree with the backend. A module never calls `new Date()` or `Date.now()`.
+- **Days** are the strings the API sends. `lib/dates.ts` moves them and writes them: `addDays`, `weekOf` (Monday first, as the API numbers it), `longDay` ("Monday, December 14"), `shortDay`, `daySpan` ("December 14 to 20").
+
+### A form
+
+Any add or edit is a `Form`: a list of fields, a draft the screen owns, and what to do with a draft that is right.
+
+```tsx
+const fields: readonly FormField<Plant>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+];
+
+<Form fields={fields} value={draft} onChange={setDraft} onSubmit={save} error={saving.error?.message} />
+```
+
+The kinds are `text`, `textarea`, `secret`, `color`, `select`, `number` and `switch`. A module does not lay out `TextInput`s and write its own checks. When a form needs an input that is not one of these (a date, a person, a time of day), add a `kind` to `shared/ds/base/Form.tsx` (`shared/ds/README.md`, "Adding a field kind"); every form then has it.
+
+"Which of you?" is `WhoDialog`, inside `OffBoard` when a tile opens it.
+
+### A list a parent edits in Admin
+
+A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Where its rows live is one line:
+
+| Rows | Use | Gives |
+|---|---|---|
+| in the browser, until the endpoints exist | `rowActions(rows, set)` over a sample store | `onAdd`, `onSave`, `onRemove` |
+| on the server | `useServerRows({ keys, list, rowsOf, create, update, remove })`, each call written with `api()` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
+
+`modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
+
+## 8. Errors, logging and who is asking
+
+**Errors.** A handler never writes a status code. It returns what went wrong and ends in `kit.Fail(ctx, s.deps.Log, err)`:
+
+| The module returns | The client gets |
+|---|---|
+| a store error: `store.ErrNotFound`, `ErrConflict`, `ErrReferenced` | 404, 409, 409 with a general sentence |
+| `kit.When(err, store.ErrConflict, "There is already a job with that name.")` | 409 with the module's own sentence for that store error |
+| `kit.Refuse("You already spun this week.")` | 409: the house says no |
+| `kit.Invalid("The same tile is on the board twice.")` | 422: the request is wrong in a way the tags cannot say |
+| `home.ErrForbidden` | 403 |
+| anything else | 500 `internal error`; the cause goes to the log and never to the client |
+
+**Logging.** The logger a service is given (`s.deps.Log`) already names its module on every line. Inside a request, log through `kit.Log(ctx, s.deps.Log)`: it adds the request's id, who is asking and on which device. Every response carries that id as `X-Request-Id`, the request's own log line has it, and so does the line `kit.Fail` writes for a 500, so a failure someone reports can be found. An expected refusal (a 404, a 409) is not logged. A job's failure is logged by the worker with the job's name. Never log a PIN, a token, or what someone typed into a private field.
+
+**Who is asking.** The capability on `kit.Op` (`auth.CapWall`, `auth.CapParent`) is checked before the handler runs, and so is kid lock; a handler does neither. That settles whether the caller may use the endpoint. Whether they may touch this person's thing is the next question, and it has one answer for every module (`internal/kit/who.go`):
+
+| Ask | With | It says |
+|---|---|---|
+| may this request change something that is this person's? | `kit.ActFor(ctx, personID)` | yes for a parent, for the wall with nobody signed in, and for a token; a kid who has signed in only for themselves. `home.ErrForbidden` otherwise, which `kit.Fail` answers as 403 |
+| may this request see or change something private to its owner? | `kit.OnlyOwner(ctx, ownerID)`, or `kit.IsOwner` to leave a row out of a list | only the owner, signed in as themselves: not the other parent, the wall or a token |
+| who did it, to write down? | `kit.Actor(ctx)` | the person signed in, or nobody for the wall and a token |
+
+The wall is the family's shared screen, so with nobody signed in it may act for anyone, and anything a child does there takes the person from the request, not the session. Kid lock is what closes a wall, and it is the platform's. A job has no principal.
+
+A rule that is not one of these three is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
+
+## 9. Testing a module
+
+A module's backend test lives in its own package and drives the real server:
+
+```go
+func TestWatering(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	wall := env.AsDevice(t)
+
+	resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/plants/Fern/watered", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+}
+```
+
+| What | How |
+|---|---|
+| A whole world for one test | `moduletest.New(t)`: the real server with every module wired, a database of its own, a stopped clock (`env.Clock.Advance`), its own bus |
+| Who is calling | `env.AsDevice(t)` (a wall), `env.AsPerson(t, id)`, `env.AsParent(t)`, `env.AsService(t, scope)`, `env.Anonymous()`; `env.People(t)` is the sample family |
+| Calling | `apitest.Do`, then `apitest.WantStatus`, `apitest.Decode[T]`, `apitest.WantProblem` for an error's sentence |
+| What was published | `events := env.Published(t)`, then `events()` |
+| The module's rows, directly | `env.DB`; or `storetest.Open(t)` for a test of the queries alone |
+| A module not in the list yet | `moduletest.New(t, apitest.WithModules(...))`, as `internal/example/example_test.go` does |
+| Reading the server's log | `apitest.WithLog(...)` |
+
+Every test starts with `t.Parallel()`. They share nothing: each world's database is a clone of one template that was migrated once, so a test costs the same however many migrations there are, and the suite uses every core. The two exceptions are a test that sets an environment variable and one that measures real time; each says why in a comment.
+
+Cover, through HTTP: the happy path, who is refused, each bad input, what was published, and what a job does when the clock moves.
+
+### The screens
+
+A module's screens are tested the same way, from the module's own folder: `renderModule(module, { at: '/plants', api: { ... } })` mounts the module as the shell does over a stubbed server whose routes and answers are typed from the API, and `renderAdmin(module, 'plants')` mounts an Admin section. `docs/testing.md` is the whole scheme: the stubbed server, the fixtures, what a test asserts, and where browser tests fit.
+
+## 10. The order, and the gate
+
+1. Add the id to both lists (`modules.New`, `app/modules.ts`) with an empty service and a `module.ts`.
+2. Migration, store, wire, `Routes` on the service (section 3). `make migrate`, `make types`, `make openapi`.
+3. `Seed`, so `make seed` shows something.
+4. Hooks, widgets, the page. `make catalogue`.
+5. Notices, settings, jobs as the module needs them.
+6. Tests through HTTP for the backend (section 9); tests through `renderUi` and `stubApi` for the tiles.
+7. `make check`.
+
+## 11. Not to do
+
+- Import another module, or read its tables.
+- Put SQL outside `internal/store`, or a store type on the wire.
+- Check the module's switch yourself, or return an error's text in a 500.
+- Draw a banner, a toast or a badge of your own for something that wants attention: raise a notice.
+- Name a colour in a widget, or keep a tile's shape or settings in the module: the board has them.
+- Fail on stored settings. Parse them, with defaults.

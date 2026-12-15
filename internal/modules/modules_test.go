@@ -1,0 +1,372 @@
+package modules_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
+)
+
+var moduleID = regexp.MustCompile(`(?m)^  id: '([a-z]+)',$`)
+
+// The server's list and the frontend's folders must name the same modules:
+// one the server does not know cannot be switched, and one the frontend does
+// not have is a switch that does nothing.
+func TestTheListMatchesTheFrontend(t *testing.T) {
+	t.Parallel()
+	manifests, err := filepath.Glob("../../web/src/modules/*/module.ts")
+	if err != nil || len(manifests) == 0 {
+		t.Fatalf("no module manifests found: %v", err)
+	}
+	frontend := make([]string, 0, len(manifests))
+	for _, path := range manifests {
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := moduleID.FindSubmatch(src)
+		if m == nil {
+			t.Fatalf("%s: no id found", path)
+		}
+		if got, folder := string(m[1]), filepath.Base(filepath.Dir(path)); got != folder {
+			t.Errorf("%s: id %q is not its folder's name", path, got)
+		}
+		frontend = append(frontend, string(m[1]))
+	}
+	registry := modules.New(home.Deps{})
+	server := make([]string, 0, len(registry.All()))
+	seen := map[string]bool{}
+	for _, m := range registry.All() {
+		if seen[m.ID] {
+			t.Errorf("%q is listed twice", m.ID)
+		}
+		seen[m.ID] = true
+		if m.Name == "" || m.About == "" {
+			t.Errorf("%q needs a name and a line about it", m.ID)
+		}
+		server = append(server, m.ID)
+	}
+	slices.Sort(frontend)
+	slices.Sort(server)
+	if !slices.Equal(frontend, server) {
+		t.Fatalf("frontend has %v, server has %v", frontend, server)
+	}
+	if _, ok := registry.Find("today"); !ok {
+		t.Fatal("Find did not find today")
+	}
+	if _, ok := registry.Find("nope"); ok {
+		t.Fatal("Find found a module that is not there")
+	}
+}
+
+// What the shared screens read is found from what the services implement.
+func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
+	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
+	src := &home.Sources{}
+	registry := modules.New(home.Deps{Bus: bus, Clock: clk, Src: src})
+
+	keys := make([]string, 0, len(src.Todos))
+	for _, source := range src.Todos {
+		keys = append(keys, source.Key())
+	}
+	slices.Sort(keys)
+	if !slices.Equal(keys, []string{"chore", "goal", "mealPrep", "task"}) {
+		t.Errorf("to-do sources: %v", keys)
+	}
+	// People is core, so its tasks cannot be switched away.
+	want := map[string]string{"chore": "chores", "goal": "goals", "mealPrep": "meals"}
+	if !maps.Equal(src.TodoModule, want) {
+		t.Errorf("which module each source is: %v, want %v", src.TodoModule, want)
+	}
+	// Chores (travel), goals (plans), year (protected dates), in that order.
+	if len(src.Contributors) != 3 {
+		t.Errorf("date contributors: %d, want 3", len(src.Contributors))
+	}
+	for name, got := range map[string]any{
+		"events": src.Events, "weather": src.Weather, "dinners": src.Dinners,
+		"goals": src.Goals, "chores": src.Chores, "year": src.Year,
+	} {
+		if got == nil {
+			t.Errorf("nobody offers %s", name)
+		}
+	}
+	if registry.Deps().Src != src {
+		t.Error("the registry does not share the sources it was given")
+	}
+	// The platform's own job is always there.
+	if jobs := registry.Jobs(); len(jobs) < 1 {
+		t.Errorf("jobs: %d", len(jobs))
+	}
+}
+
+// pets is a service that brings one of everything a service can.
+type pets struct{ heard, seeded *int }
+
+func (pets) Key() string { return "pet" }
+
+func (pets) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
+
+func (pets) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+	return home.TodoChange{}, nil
+}
+
+func (pets) Routes(huma.API) {}
+
+func (pets) Jobs() []worker.Job { return []worker.Job{{Name: "feed the pets"}} }
+
+func (p pets) Seed(context.Context, *seed.Env) error {
+	*p.seeded++
+	return nil
+}
+
+func (p pets) Handle(context.Context, events.Event) error {
+	*p.heard++
+	return nil
+}
+
+// A service is found by what it implements: nothing else has to list it.
+func TestAServiceBringsWhatItImplements(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC))
+	bus := events.NewBus(clk, slog.New(slog.DiscardHandler))
+	var heard, seeded int
+	registry := modules.Of(home.Deps{Bus: bus, Clock: clk}, []modules.Module{
+		{ID: "pets", Name: "Pets", About: "Who is fed.", Services: []any{pets{&heard, &seeded}}},
+		{ID: "quiet", Name: "Quiet", About: "Only screens."},
+	})
+
+	src := registry.Deps().Src
+	if len(src.Todos) != 1 || src.Todos[0].Key() != "pet" || src.TodoModule["pet"] != "pets" {
+		t.Errorf("to-do sources: %+v, %v", src.Todos, src.TodoModule)
+	}
+	if jobs := registry.Jobs(); len(jobs) != 2 || jobs[1].Name != "feed the pets" {
+		t.Errorf("jobs: %+v", jobs)
+	}
+	steps := registry.SeedSteps()
+	if len(steps) != 1 || !strings.HasPrefix(steps[0].Name, "pets") {
+		t.Fatalf("seed steps: %+v", steps)
+	}
+	if err := steps[0].Seed(t.Context(), nil); err != nil || seeded != 1 {
+		t.Errorf("seeding: %v, ran %d times", err, seeded)
+	}
+	bus.Publish(t.Context(), events.Event{Type: "pet.fed"})
+	if heard != 1 {
+		t.Errorf("the sink heard %d events", heard)
+	}
+	if _, ok := registry.All()[0].Services[0].(modules.Router); !ok {
+		t.Error("the service is not found as a Router")
+	}
+}
+
+func TestEnabled(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	registry := modules.New(home.Deps{DB: db})
+	for _, id := range []string{"movies", "today"} {
+		if err := db.ModuleSwitch(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.ModuleSwitch(ctx, "meals", true); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{
+		"movies": false, // switched off
+		"meals":  true,  // switched on
+		"chores": true,  // never switched
+		"today":  true,  // core, whatever the table says
+		"garden": false, // not a module
+	} {
+		if got, err := registry.Enabled(ctx, id); err != nil || got != want {
+			t.Errorf("Enabled(%q) = %v, %v; want %v", id, got, err, want)
+		}
+	}
+}
+
+// A switched-off module's jobs rest, and pick up again when it is back on.
+func TestJobsRestWhileTheirModuleIsOff(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	runs := map[string]int{}
+	job := func(name string) feeder {
+		return feeder{worker.Job{Name: name, Run: func(context.Context) error {
+			runs[name]++
+			return nil
+		}}}
+	}
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{job("films")}},
+		{ID: "today", Name: "Today", About: "The wall.", Core: true, Services: []any{job("wall")}},
+	})
+	tick := func() {
+		t.Helper()
+		for _, j := range registry.Jobs()[1:] {
+			if err := j.Run(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	tick()
+	for _, id := range []string{"movies", "today"} {
+		if err := db.ModuleSwitch(ctx, id, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tick()
+	// The film job rested; the core module's job cannot be switched away.
+	if runs["films"] != 1 || runs["wall"] != 2 {
+		t.Fatalf("with movies off: %v", runs)
+	}
+	if err := db.ModuleSwitch(ctx, "movies", true); err != nil {
+		t.Fatal(err)
+	}
+	tick()
+	if runs["films"] != 2 || runs["wall"] != 3 {
+		t.Fatalf("with movies back on: %v", runs)
+	}
+}
+
+// feeder is a service with one job.
+type feeder struct{ job worker.Job }
+
+func (f feeder) Jobs() []worker.Job { return []worker.Job{f.job} }
+
+// engine is a service that is started and stopped, and says so.
+type engine struct {
+	name string
+	said *[]string
+	fail error
+}
+
+func (e engine) Start(context.Context) error {
+	*e.said = append(*e.said, "start "+e.name)
+	return e.fail
+}
+
+func (e engine) Stop(context.Context) error {
+	*e.said = append(*e.said, "stop "+e.name)
+	return nil
+}
+
+// A module is started at boot when it is on, started and stopped as a parent
+// flips its switch, and stopped at shutdown, and the log says each.
+func TestModulesStartAndStopWithTheirSwitch(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	var said []string
+	var logged strings.Builder
+	log := slog.New(slog.NewTextHandler(&logged, nil))
+	registry := modules.Of(home.Deps{DB: db, Log: log}, []modules.Module{
+		{ID: "today", Name: "Today", About: "The wall.", Core: true, Services: []any{engine{"today", &said, nil}}},
+		{ID: "goals", Name: "Goals", About: "The year.", Services: []any{
+			engine{"goals", &said, nil}, engine{"year", &said, nil},
+		}},
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{engine{"movies", &said, nil}}},
+	})
+	if err := db.ModuleSwitch(ctx, "movies", false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := registry.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(said, []string{"start today", "start goals", "start year"}) {
+		t.Fatalf("at boot: %v", said)
+	}
+	if !registry.Running("goals") || registry.Running("movies") {
+		t.Fatal("goals should be running and movies not")
+	}
+	for _, line := range []string{`msg="starting module" module=goals`, `msg="module started" module=goals`, "switched off, not starting it\" module=movies"} {
+		if !strings.Contains(logged.String(), line) {
+			t.Errorf("the log does not say %s:\n%s", line, logged.String())
+		}
+	}
+
+	said = nil
+	steps := []struct {
+		id   string
+		on   bool
+		want []string
+	}{
+		{"goals", false, []string{"stop year", "stop goals"}}, // the reverse of how it started
+		{"goals", false, nil}, // already off
+		{"movies", true, []string{"start movies"}},
+		{"movies", true, nil}, // already on
+		{"goals", true, []string{"start goals", "start year"}},
+		{"today", false, nil}, // core: it stays up whatever is asked
+	}
+	for _, step := range steps {
+		said = nil
+		if err := registry.Switch(ctx, step.id, step.on); err != nil {
+			t.Fatalf("switch %s to %v: %v", step.id, step.on, err)
+		}
+		if !slices.Equal(said, step.want) {
+			t.Errorf("switch %s to %v: %v, want %v", step.id, step.on, said, step.want)
+		}
+	}
+	if !strings.Contains(logged.String(), `msg="stopping module" module=goals`) {
+		t.Errorf("the log does not say goals was stopped:\n%s", logged.String())
+	}
+	if err := registry.Switch(ctx, "garden", true); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a module that is not there: %v", err)
+	}
+
+	said = nil
+	if err := registry.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(said, []string{"stop movies", "stop year", "stop goals", "stop today"}) {
+		t.Fatalf("at shutdown: %v", said)
+	}
+}
+
+// A module that will not start says why, stays switched on, and is not
+// counted as running.
+func TestAModuleThatWillNotStart(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	var said []string
+	boom := errors.New("the projector is unplugged")
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{engine{"movies", &said, boom}}},
+	})
+	if err := registry.Start(ctx); !errors.Is(err, boom) {
+		t.Fatalf("at boot: %v", err)
+	}
+	if err := registry.Switch(ctx, "movies", true); !errors.Is(err, boom) {
+		t.Fatalf("switching it on: %v", err)
+	}
+	if registry.Running("movies") {
+		t.Error("it is counted as running")
+	}
+	if on, err := registry.Enabled(ctx, "movies"); err != nil || !on {
+		t.Errorf("it should still be switched on: %v, %v", on, err)
+	}
+}

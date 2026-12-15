@@ -1,0 +1,234 @@
+# The API scheme
+
+How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
+
+## 1. Where things live
+
+| What | Where |
+|---|---|
+| Tables | `internal/store/migrations/0000N_name.sql`, Up and a Down that runs |
+| SQL and stored types | a module's in `internal/<module>/queries.go`, the platform's in `internal/store/<area>.go`; both run only through the store's helpers |
+| Request and response bodies | `internal/wire/<area>.go` |
+| A module's routes and handlers | in the module's own package (`internal/<feature>/`), as a `Routes(api huma.API)` method on its service |
+| The platform's routes | `internal/httpapi/routes_<area>.go`, listed in `areas()` in `routes.go` |
+| The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
+| What a handler reads and writes with | `internal/kit`: `kit.IDPath`, `kit.DayRange` (`from`, `to`) and `kit.ForPerson` (`personId`) as inputs; `kit.ParseDate`, `kit.Date`, `kit.DatePtr`, `kit.Ptr` |
+| How a table and a query are written | `docs/sql.md` |
+| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Settings` (the module's settings) |
+| A whole module's service to copy | `internal/example`, walked through in `docs/building-a-module.md` |
+| The list of modules | `internal/modules` |
+| Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
+| The OpenAPI document | `api/openapi.json` (`make openapi`) |
+
+An area's types are its own. A handler turns store types into wire types; a store type never goes on the wire, and a wire type never goes into SQL.
+
+## 2. URLs and operations
+
+- Everything is under `/api/v1`. Paths are plural nouns in lower case: `/people`, `/people/{id}`, `/boards/{key}`.
+- Something that belongs to one thing nests one level: `/people/{id}/pin`. No deeper.
+- An action that is not a plain write is a noun under the thing: `/todos/{source}/{id}/done`.
+- The operation id is `verb-noun` in kebab case, and reads as the generated client's function name: `list-people`, `create-person`, `update-person`, `delete-person`, `get-board`, `put-board`.
+- Every operation is built with `kit.Op(id, method, path, summary, tag, capability, ...)`. There is no other way to register one, so none exists without a summary, a tag and a capability. The tag is the area's name and groups it in the document.
+
+| Verb | Means | Answers |
+|---|---|---|
+| `GET` | read; never changes anything | 200 |
+| `POST` | make a new thing; the server names it | 201 and the thing |
+| `PUT` | replace the thing at this address, whole | 200 and the thing |
+| `DELETE` | remove it | 204 |
+
+There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant.
+
+## 3. Who may call
+
+Each operation names one capability:
+
+| Capability | Who |
+|---|---|
+| `auth.CapPublic` | anyone |
+| `auth.CapWall` | an enrolled device, a signed-in person, or a service token (a write needs its write scope) |
+| `auth.CapParent` | a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope |
+
+Reading what the wall shows is `CapWall`. Changing how the household is set up is `CapParent`. Something a child does at the wall (ticking a chore) is `CapWall`.
+
+A PIN is how a person says who they are at an enrolled screen, and it is all they say: `POST /api/v1/session/pin` takes `{ "pin": "1234" }` and signs in whoever it belongs to. So no two people may have the same PIN (setting one that is taken is a 409), and wrong PINs are counted for the screen, not for a person: five in a row and the screen takes no PIN for a while. `parentOnly` refuses a right PIN that is not a parent's without signing anyone in; it is what every "a parent's PIN" prompt sends.
+
+### Kid lock
+
+A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`). The lock is the device's, is in the session answer as `isLocked`, survives a reload, and ends only when a parent unlocks it.
+
+- A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
+- The two writes it still takes from anyone are signing in with a PIN and signing out, marked `kit.EvenLocked()`. Nothing else should be.
+- The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
+
+## 4. Payloads
+
+- JSON, camelCase keys.
+- A body is a named struct in `internal/wire` with a doc comment on the type and on any field that is not obvious.
+- Naming: `Thing` is what is read, `ThingInput` is what is written, `ThingList` is a list.
+- **A list answers as an object with one plural key**, never a bare array, so a field can be added beside it later: `{"people": [...]}`. An empty list is `[]`, never `null`.
+- Validation is tags on the wire struct (`minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `maxItems`, `enum`). An `enum` tag carries a matching `tstype` union; a test fails when the two disagree. The same rule is also a constraint in the schema: the tag gives a good answer, the constraint makes it true.
+- A new wire type is added to the list in `internal/wire/wire_test.go`, which builds its schema so a bad tag fails there and not at start-up.
+
+Spellings that are the same everywhere:
+
+| Thing | Spelling |
+|---|---|
+| An id the server made | a positive integer |
+| A key a person or the code chose | lower case, digits, `.`, `_`, `-` (`today`, `me.3`, `goals.goal`) |
+| An instant | RFC 3339 string |
+| A calendar day | `YYYY-MM-DD` |
+| Money | whole cents as an integer, never a float |
+| A yes or no | `isX` or `hasX` |
+| JSON kept for someone else without reading it | `json.RawMessage` in Go, `unknown` in TypeScript; give it a size limit |
+
+"Nothing there yet" is not an error when the screen has a sensible thing to show. `GET /boards/{key}` for a board nobody arranged answers 200 with `isArranged: false`.
+
+### From a Go type to the screen
+
+One chain, generated at each step and held current by a test, so the screen cannot disagree with the server:
+
+| Step | Where | Made by |
+|---|---|---|
+| The rows | the query's own type, beside the query | written by hand; never leaves the server |
+| The body | a struct in `internal/wire`, with its validation tags | written by hand; the handler converts the query's type to it |
+| The body, in TypeScript | `web/src/lib/wire.ts` | `make types` |
+| The operation: its path, parameters, body and answer | `api/openapi.json` | `make openapi`, from the routes as registered |
+| The operation, in TypeScript | `web/src/lib/routes.ts`: `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
+| The call | `api('PUT /people/{id}', { path: { id }, body })` in a named hook | typed by the table |
+
+A route that does not exist, a missing path part, a body of the wrong shape and an answer read as the wrong type are compile errors. A body declared outside `internal/wire` cannot be typed, and the test that writes the table refuses it.
+
+## 5. Errors
+
+Every error is the same problem document (`application/problem+json`): `title`, `status`, `detail`, and `errors` listing each field that failed validation. `detail` is a sentence a person at the wall can read.
+
+| Status | When |
+|---|---|
+| 401 | no one is signed in |
+| 403 | signed in, and not allowed |
+| 404 | no such thing |
+| 409 | the request is well formed and the state of the house refuses it: a name taken, a thing still in use, not enough stars |
+| 422 | the request itself is wrong: a field missing, too long, the wrong shape |
+| 500 | ours. The body says `internal error` and nothing else; the cause is in the log |
+
+A handler does not build these by hand. It returns `kit.Fail(ctx, log, err)`, the one mapping from a store or domain error to an answer. A module says no with `kit.Refuse` (409), `kit.Invalid` (422, for a rule the tags cannot express) or `kit.When` (its own sentence for a store error); `docs/building-a-module.md` section 8 has the table.
+
+Every response carries `X-Request-Id`. The same id is on the request's log line and on the line written for a 500, so a failure a person reports can be found.
+
+## 6. Events
+
+Every open screen holds one stream (`GET /events`, server-sent events). When something changes, the server says which areas changed, never what changed; each screen reads those areas again with its own permissions. So a kid's wall and a parent's phone both stay current, and neither is sent anything it may not see.
+
+A write says what it tells on its own operation, and the platform publishes it once the handler has answered without an error:
+
+```go
+kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered", "Plants",
+	auth.CapWall, kit.Tells("example.watered", "example"))
+```
+
+Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one that has not said:
+
+| Option | For | The handler |
+|---|---|---|
+| `kit.Tells(event, topics...)` | nearly every write | publishes nothing. The platform does, after success, and a refused write tells nobody |
+| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
+| `kit.Quiet(why)` | a write that changes nothing another screen shows: signing in | publishes nothing, and says why |
+
+- The event is `thing.happened`. It is what a webhook subscribes to.
+- A topic is the root of a query key on the frontend. A module's topic is its own id; the platform's are in `web/src/lib/queryKeys.ts`. Choose it by asking "which queries are now stale".
+- The topics are generated into `web/src/lib/routes.ts` (`routeTopics`) by `make openapi`, and `useChange` reads them: a change made at one screen refetches the same areas there that the stream refetches everywhere else. Nobody pairs a write with query keys by hand.
+- An event leaves the house as a webhook only when it has a body. A handler gives its operation's event one with `kit.Says(ctx, payload)`; most do not.
+- A job has no request, so it publishes on the bus itself: `s.deps.Bus.Publish(ctx, events.Event{Type: ..., Topics: ...})`.
+
+**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 7 marks where it goes.
+
+### Whose an endpoint is
+
+Every operation is the platform's or one module's. The endpoints a module's service registers are that module's; the ones in `internal/httpapi` are the platform's; `kit.OwnedBy("goals")` on one operation says it for an operation that is registered somewhere else. The OpenAPI document carries it as `x-module`.
+
+- A module a parent has switched off answers `404` with "That part of the dashboard is switched off." on every one of its operations. Who may call is checked first, so someone who is not let in learns nothing about what is on.
+- Its to-do sources leave everyone's list and the left counts, and cannot be ticked.
+- Its background jobs skip their runs, and pick up again when it is switched back on. No restart either way.
+- Its services are stopped (`Stop`), and started again (`Start`) when it is switched back on. A module that is off when the server starts is not started.
+- What the module holds is kept. Its tables stay migrated whether it is on or off. Core modules (Today, People, Admin) and the platform always answer.
+
+### A module's settings
+
+Configuration that does not deserve a table goes in the module's settings object, not in a new endpoint:
+
+```
+PUT /api/v1/modules/meals/settings
+{ "settings": { "store": "Costco" } }
+```
+
+The server keeps the object and hands it back; its shape is the module's. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognise. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
+
+### Notices
+
+Anything that wants the family's attention is a notice, raised through one endpoint so the dock, the faces and the alerts all agree:
+
+```
+POST /api/v1/notices
+{ "type": "house.doorbell", "subject": "front", "kind": "event", "level": "attention",
+  "title": "Someone is at the front door", "expiresInSeconds": 120 }
+```
+
+- `type` is `module.name`; the module must be one in `internal/modules`.
+- `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
+- `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
+- `personId` makes it one person's. `count` is how many things it stands for.
+- A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
+- The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
+
+### Themes
+
+Which theme the wall is drawn with is the server's answer, so every screen agrees:
+
+```
+GET /api/v1/themes
+{ "active": "christmas", "shown": "",
+  "themes": [ { "key": "everyday" },
+              { "key": "christmas", "run": { "from": { "month": 12, "day": 1 }, "to": { "month": 1, "day": 1 } } } ] }
+```
+
+- `active` is the one a parent is showing (`shown`), else the first whose run today is in, else `everyday`.
+- A run is the same days every year, both included, and may cross the new year. `PUT` and `DELETE /themes/{key}/run` set and stop it; Everyday has none.
+- `PUT /themes/shown` picks a theme over the dates and `DELETE /themes/shown` hands the choice back. All four changes need a parent.
+- A change publishes `theme.changed` on the `themes` topic. The day job publishes the same topic at local midnight, which is how a run begins and ends by itself.
+- The keys are `themes.Keys`, held equal to the design system's presets by a test. What a theme looks like is never on the wire.
+
+## 7. What a module's service can bring
+
+A module's backend is one or more services, listed under the module in `modules.New`. A service says what it brings by what it implements; nothing else lists it.
+
+| Implement | To bring |
+|---|---|
+| `Routes(api huma.API)` | endpoints, served under the module and off when it is off |
+| `Jobs() []worker.Job` | background jobs, which skip their runs while the module is off |
+| `Start(ctx) error`, `Stop(ctx) error` | what it does when its module comes on and goes off: at boot, at shutdown, and the moment a parent flips the switch. The log names each (`starting module module=goals`) |
+| `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
+| `Handle(ctx, events.Event) error` | every event, before the screens hear it |
+| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect` (`docs/integrations.md`) |
+| `home.TodoSource` | things for people to do, in the shared list and the left counts |
+| `home.DateContributor` | dates on the calendar |
+| `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
+
+A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
+
+## 8. Adding an endpoint
+
+1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
+2. **Queries.** Types and functions in the module's `queries.go` (the platform's are in `internal/store/<area>.go`), each one of the store's four helpers, as `docs/sql.md` lays out. Test them against a real database with `storetest.Open(t)`. Add a round-trip seeder for the new tables beside the migration tests (`registerRoundTrip` in `internal/store`, as `themes_test.go` does), so the test that rolls every migration down has rows in them.
+3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
+4. **Routes.** For a module: a `Routes(api huma.API)` method on its service, in its own package, registering with `kit.Op`, and every write saying what it tells (`kit.Tells`, section 6). That is all; the server finds it. For the platform: `routes_<area>.go` with a `register<Area>`, added to `areas()` in `routes.go`. A new module is one entry in `modules.New`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
+5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.
+6. **Generate.** `make types` and `make openapi`. Commit `wire.ts` and `api/openapi.json` with the change.
+7. **Frontend.** A read is a named hook in a `.ts` file using `api()` with the module's own keys (`keysFor`); a write is `useChange`. Drawn through `QueryState` or `WidgetTile`.
+8. `make check`.
+
+## 9. Changing an endpoint
+
+- Adding an optional field, an endpoint or an enum value the client can ignore is free.
+- Removing or renaming a field, tightening validation, or changing what a status means breaks every screen that has not reloaded. The wall is one binary serving its own frontend, so it is allowed, in one change that moves both sides, with the diff of `api/openapi.json` in review saying exactly what moved.
+- `/api/v1` becomes `/api/v2` only if something outside this repository comes to depend on it.

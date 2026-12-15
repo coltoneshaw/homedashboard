@@ -1,0 +1,26 @@
+.ring {
+  position: relative;
+  width: 100%;
+  height: var(--drawing-height, 6em);
+  min-height: 0;
+}
+
+/* Out of the flow, so the chart never stretches the box it is measured from. */
+.chart {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  line-height: 0;
+}
+
+.text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mantine-font-family-headings);
+  /* The heading face is already heavy; asking for bold on top smears it. */
+  font-weight: var(--mantine-heading-font-weight);
+  line-height: 1;
+}

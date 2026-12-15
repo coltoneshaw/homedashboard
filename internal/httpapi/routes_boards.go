@@ -1,0 +1,112 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// maxBoardSettings is the most JSON one tile may keep. The schema holds the
+// same line; this answers with a sentence instead of a constraint name.
+const maxBoardSettings = 2048
+
+// registerBoards wires the arrangement of each dashboard.
+func (s *Server) registerBoards(api huma.API) {
+	huma.Register(api, kit.Op("get-board", http.MethodGet, "/boards/{key}", "How a dashboard is arranged", "Boards",
+		auth.CapWall, kit.Describe("A board nobody has arranged answers with isArranged false and no items.")),
+		s.getBoard)
+	huma.Register(api, kit.Op("put-board", http.MethodPut, "/boards/{key}", "Arrange a dashboard", "Boards",
+		auth.CapParent, kit.Describe("Replaces the whole arrangement, in the order given."), kit.Tells("board.updated", "dashboard")),
+		s.putBoard)
+	huma.Register(api, kit.Op("delete-board", http.MethodDelete, "/boards/{key}",
+		"Put a dashboard back to how it starts", "Boards", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("board.updated", "dashboard")),
+		s.deleteBoard)
+}
+
+type boardKey struct {
+	Key string `path:"key" pattern:"^[a-z0-9][a-z0-9._-]{0,63}$" doc:"The board, such as today or me.3"`
+}
+
+type boardOutput struct {
+	Body wire.Board
+}
+
+func toWireBoard(b store.Board) wire.Board {
+	out := wire.Board{Key: b.Key, IsArranged: true, Items: make([]wire.BoardItem, 0, len(b.Items))}
+	for _, it := range b.Items {
+		out.Items = append(out.Items, wire.BoardItem{
+			ID:       it.ID,
+			Widget:   it.Widget,
+			Size:     fmt.Sprintf("%dx%d", it.Cols, it.Rows),
+			Settings: it.Settings,
+		})
+	}
+	return out
+}
+
+func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, error) {
+	b, err := s.db.BoardGet(ctx, in.Key)
+	if errors.Is(err, store.ErrNotFound) {
+		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}}}, nil
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: toWireBoard(b)}, nil
+}
+
+// putBoardInput names the key itself: huma does not read a path parameter
+// from an embedded struct.
+type putBoardInput struct {
+	Key  string `path:"key" pattern:"^[a-z0-9][a-z0-9._-]{0,63}$" doc:"The board, such as today or me.3"`
+	Body wire.BoardInput
+}
+
+func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput, error) {
+	items := make([]store.BoardItem, 0, len(in.Body.Items))
+	seen := make(map[string]bool, len(in.Body.Items))
+	for _, it := range in.Body.Items {
+		if seen[it.ID] {
+			return nil, huma.Error422UnprocessableEntity("the tile " + it.ID + " is on the board twice")
+		}
+		seen[it.ID] = true
+		if len(it.Settings) > maxBoardSettings {
+			return nil, huma.Error422UnprocessableEntity("the settings of " + it.ID + " are too long")
+		}
+		// A tile with nothing to keep is stored as none, whether the field
+		// was left out or sent as null.
+		var settings []byte
+		if len(it.Settings) > 0 && string(it.Settings) != "null" {
+			settings = it.Settings
+		}
+		// The pattern on Size has already held: one digit, an x, one digit.
+		items = append(items, store.BoardItem{
+			ID:       it.ID,
+			Widget:   it.Widget,
+			Cols:     int(it.Size[0] - '0'),
+			Rows:     int(it.Size[2] - '0'),
+			Settings: settings,
+		})
+	}
+	b, err := s.db.BoardPut(ctx, in.Key, items)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return &boardOutput{Body: toWireBoard(b)}, nil
+}
+
+func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
+	if err := s.db.BoardDelete(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return nil, nil
+}

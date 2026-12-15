@@ -1,0 +1,6 @@
+/* The title is the button; its hit area is stretched over the whole tile. */
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}

@@ -1,119 +1,90 @@
 package httpapi
 
 import (
-	"context"
-	"errors"
 	"net/http"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/coltoneshaw/homedashboard/internal/store"
-	"github.com/coltoneshaw/homedashboard/internal/wire"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
 )
 
-// registerAPI wires every typed JSON endpoint. One place to read the whole API
-// surface: method, path, and what each one is for.
-func (s *Server) registerAPI(api huma.API) {
-	huma.Register(api, huma.Operation{
-		OperationID: "get-health", Method: http.MethodGet, Path: "/health",
-		Summary: "Service health", Tags: []string{"System"},
-		Description: "The build version and whether the database answers. Answers 503 with " +
-			"the same body when a dependency is down, so a monitor can read the reason.",
-	}, s.getHealth)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "list-notes", Method: http.MethodGet, Path: "/notes",
-		Summary: "List notes", Tags: []string{"Notes"},
-	}, s.listNotes)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "create-note", Method: http.MethodPost, Path: "/notes",
-		Summary: "Create a note", Tags: []string{"Notes"},
-		DefaultStatus: http.StatusCreated,
-	}, s.createNote)
-
-	huma.Register(api, huma.Operation{
-		OperationID: "delete-note", Method: http.MethodDelete, Path: "/notes/{id}",
-		Summary: "Delete a note", Tags: []string{"Notes"},
-		DefaultStatus: http.StatusNoContent,
-	}, s.deleteNote)
+// area is one group of endpoints and the module it belongs to.
+type area struct {
+	// module is the id of the module that owns the area. Empty for the
+	// platform itself: sessions, people, boards and the rest of what every
+	// module stands on, which is never switched off.
+	module   string
+	register func(huma.API)
 }
 
-type healthOutput struct {
-	Status int `json:"-"`
-	Body   wire.Health
-}
-
-func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, error) {
-	out := &healthOutput{
-		Status: http.StatusOK,
-		Body:   wire.Health{Status: "ok", Version: s.version, Database: "ok"},
+// areas is every group of endpoints: the platform's, each in its own
+// routes_<area>.go, and then whatever each module's services bring. A
+// module's endpoints live with the module, not here.
+func (s *Server) areas() []area {
+	list := []area{
+		{"", s.registerSystem},
+		{"", s.registerSession},
+		{"", s.registerSettings},
+		{"", s.registerPeople},
+		{"", s.registerDevices},
+		{"", s.registerTodos},
+		{"", s.registerBoards},
+		{"", s.registerModules},
+		{"", s.registerNotices},
+		{"", s.registerIntegrations},
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	if err := s.db.Ping(ctx); err != nil {
-		s.log.Warn("health: database ping failed", "error", err)
-		out.Status = http.StatusServiceUnavailable
-		out.Body.Status = "degraded"
-		out.Body.Database = "unreachable"
-	}
-	return out, nil
-}
-
-type noteListOutput struct {
-	Body wire.NoteList
-}
-
-func (s *Server) listNotes(ctx context.Context, _ *struct{}) (*noteListOutput, error) {
-	notes, err := s.db.ListNotes(ctx)
-	if err != nil {
-		return nil, s.internal(err)
-	}
-	out := &noteListOutput{Body: wire.NoteList{Notes: make([]wire.Note, 0, len(notes))}}
-	for _, n := range notes {
-		out.Body.Notes = append(out.Body.Notes, toWireNote(n))
-	}
-	return out, nil
-}
-
-type createNoteInput struct {
-	Body wire.CreateNote
-}
-
-type noteOutput struct {
-	Body wire.Note
-}
-
-func (s *Server) createNote(ctx context.Context, in *createNoteInput) (*noteOutput, error) {
-	n, err := s.db.CreateNote(ctx, in.Body.Body)
-	if err != nil {
-		return nil, s.internal(err)
-	}
-	return &noteOutput{Body: toWireNote(n)}, nil
-}
-
-type deleteNoteInput struct {
-	ID int64 `path:"id" minimum:"1"`
-}
-
-func (s *Server) deleteNote(ctx context.Context, in *deleteNoteInput) (*struct{}, error) {
-	if err := s.db.DeleteNote(ctx, in.ID); err != nil {
-		if errors.Is(err, store.ErrNotFound) {
-			return nil, huma.Error404NotFound("no such note")
+	for _, m := range s.mods.All() {
+		for _, svc := range m.Services {
+			if router, ok := svc.(modules.Router); ok {
+				list = append(list, area{m.ID, router.Routes})
+			}
 		}
-		return nil, s.internal(err)
 	}
-	return &struct{}{}, nil
+	return list
 }
 
-func toWireNote(n store.Note) wire.Note {
-	return wire.Note{ID: n.ID, Body: n.Body, CreatedAt: n.CreatedAt}
+// registerAreas registers each area and marks what it added as the
+// platform's or the module's. An operation that already says whose it is
+// (kit.OwnedBy) keeps that.
+func registerAreas(api huma.API, list []area) {
+	for _, a := range list {
+		a.register(api)
+		for _, item := range api.OpenAPI().Paths {
+			for _, o := range []*huma.Operation{
+				item.Get, item.Put, item.Post, item.Delete, item.Patch, item.Head, item.Options,
+			} {
+				if o == nil {
+					continue
+				}
+				if _, marked := kit.ModuleOf(o); !marked {
+					kit.SetModule(o, a.module)
+				}
+			}
+		}
+	}
 }
 
-// internal logs the real error and answers a generic 500: a database error
-// names tables and constraints, which is detail for the log, not the client.
-func (s *Server) internal(err error) error {
-	s.log.Error("request failed", "error", err)
-	return huma.Error500InternalServerError("internal error")
+// moduleGate refuses an operation whose module a parent has switched off.
+// The module is hidden on every screen; this is what makes it off for
+// anything else that calls the API. What the module holds is kept.
+func (s *Server) moduleGate(api huma.API) func(ctx huma.Context, next func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		id, _ := kit.ModuleOf(ctx.Operation())
+		if id == "" {
+			next(ctx)
+			return
+		}
+		on, err := s.mods.Enabled(ctx.Context(), id)
+		if err != nil {
+			s.log.Error("could not read the module switches", "error", err)
+			_ = huma.WriteErr(api, ctx, http.StatusInternalServerError, "internal error")
+			return
+		}
+		if !on {
+			_ = huma.WriteErr(api, ctx, http.StatusNotFound, "That part of the dashboard is switched off.")
+			return
+		}
+		next(ctx)
+	}
 }

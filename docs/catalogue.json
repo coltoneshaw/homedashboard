@@ -1,0 +1,792 @@
+{
+  "modules": [
+    {
+      "id": "today",
+      "name": "Today",
+      "dock": "/today",
+      "pages": [
+        "/today"
+      ],
+      "widgets": [],
+      "sheets": [],
+      "metrics": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "calendar",
+      "name": "Calendar",
+      "dock": "/calendar",
+      "pages": [
+        "/calendar"
+      ],
+      "widgets": [
+        {
+          "id": "calendar.day",
+          "name": "Everyone's day",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "1x3",
+            "3x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "calendar.week",
+          "name": "This week",
+          "sizes": [
+            "4x1",
+            "3x1",
+            "6x1",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "calendar.month",
+          "name": "This month",
+          "sizes": [
+            "4x2",
+            "3x2",
+            "6x2",
+            "4x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "calendar.full"
+      ],
+      "metrics": [],
+      "admin": [
+        {
+          "path": "calendar",
+          "label": "Calendar"
+        }
+      ],
+      "hasAttention": false
+    },
+    {
+      "id": "chores",
+      "name": "Chores",
+      "dock": "/chores",
+      "pages": [
+        "/chores"
+      ],
+      "widgets": [
+        {
+          "id": "chores.person",
+          "name": "A person's jobs",
+          "sizes": [
+            "1x3",
+            "1x2",
+            "2x2",
+            "2x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.bank",
+          "name": "Family stars",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.grabs",
+          "name": "Up for grabs",
+          "sizes": [
+            "1x1",
+            "1x2",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.rewards",
+          "name": "What stars can buy",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.mine",
+          "name": "My jobs",
+          "sizes": [
+            "2x2",
+            "2x3",
+            "1x2",
+            "1x3",
+            "2x1"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.stars",
+          "name": "My stars",
+          "sizes": [
+            "2x1",
+            "1x1"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "chores.week",
+          "name": "Jobs this week",
+          "sizes": [
+            "2x2",
+            "2x3",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "chores.grabs",
+        "chores.wheel"
+      ],
+      "metrics": [],
+      "admin": [
+        {
+          "path": "chores",
+          "label": "Chores"
+        },
+        {
+          "path": "rewards",
+          "label": "Rewards"
+        }
+      ],
+      "hasAttention": false
+    },
+    {
+      "id": "meals",
+      "name": "Meals",
+      "dock": "/meals",
+      "pages": [
+        "/meals",
+        "/stock"
+      ],
+      "widgets": [
+        {
+          "id": "meals.tonight",
+          "name": "Dinner tonight",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "meals.week",
+          "name": "Dinners this week",
+          "sizes": [
+            "1x1",
+            "1x2",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "meals.days",
+          "name": "The week's dinners, as cards",
+          "sizes": [
+            "6x1",
+            "4x1",
+            "4x2",
+            "3x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "meals.groceries",
+          "name": "Grocery list",
+          "sizes": [
+            "4x2",
+            "3x2",
+            "2x2",
+            "2x3",
+            "6x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "meals.stock",
+          "name": "Meals in stock",
+          "sizes": [
+            "2x2",
+            "1x2",
+            "2x1",
+            "1x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "meals.dinner"
+      ],
+      "metrics": [],
+      "admin": [
+        {
+          "path": "meals",
+          "label": "Meals"
+        }
+      ],
+      "hasAttention": false
+    },
+    {
+      "id": "goals",
+      "name": "Goals",
+      "dock": "/goals",
+      "pages": [
+        "/goals/year",
+        "/goals/reset",
+        "/goals/:personId?"
+      ],
+      "widgets": [
+        {
+          "id": "goals.year",
+          "name": "Our word for the year",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.goal",
+          "name": "A goal",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "1x2",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.kept",
+          "name": "Goals behind the PIN",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.mine",
+          "name": "My goals",
+          "sizes": [
+            "2x3",
+            "3x3",
+            "2x2",
+            "1x3"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.money",
+          "name": "Money goals",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "2x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "goals.goal"
+      ],
+      "metrics": [],
+      "admin": [
+        {
+          "path": "goals",
+          "label": "Goals"
+        },
+        {
+          "path": "year",
+          "label": "Our year"
+        }
+      ],
+      "hasAttention": false
+    },
+    {
+      "id": "house",
+      "name": "House",
+      "dock": "/house",
+      "pages": [
+        "/house"
+      ],
+      "widgets": [
+        {
+          "id": "house.lights",
+          "name": "Lights",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "house.scenes",
+          "name": "Scenes",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "house.speakers",
+          "name": "Speakers",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "house.cameras",
+          "name": "Cameras",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": [
+            "house.doorbell"
+          ]
+        },
+        {
+          "id": "house.around",
+          "name": "Around the house",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "1x3",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": [
+            "house.garage"
+          ]
+        },
+        {
+          "id": "house.notice",
+          "name": "Sample content notice",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "house.lights"
+      ],
+      "metrics": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "movies",
+      "name": "Movies",
+      "dock": "/movies",
+      "pages": [
+        "/movies"
+      ],
+      "widgets": [
+        {
+          "id": "movies.friday",
+          "name": "Family movie night",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.search",
+          "name": "Search for a film",
+          "sizes": [
+            "4x1",
+            "2x1",
+            "3x1",
+            "6x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.home",
+          "name": "Ready to watch at home",
+          "sizes": [
+            "4x1",
+            "4x2",
+            "3x2",
+            "6x1",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.new",
+          "name": "New releases",
+          "sizes": [
+            "4x1",
+            "4x2",
+            "3x2",
+            "6x1",
+            "2x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.waiting",
+          "name": "Films waiting for a parent",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.coming",
+          "name": "Films on their way",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "movies.notice",
+          "name": "Sample films notice",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "movies.film"
+      ],
+      "metrics": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "money",
+      "name": "Money",
+      "dock": "/money",
+      "pages": [
+        "/money"
+      ],
+      "widgets": [
+        {
+          "id": "money.budget",
+          "name": "This month's budget",
+          "sizes": [
+            "2x2",
+            "2x3",
+            "3x2",
+            "1x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.approvals",
+          "name": "Waiting for a yes",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.decided",
+          "name": "Decided",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.year",
+          "name": "How the year is going",
+          "sizes": [
+            "2x1",
+            "3x1",
+            "1x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.checkin",
+          "name": "Monthly check-in",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "money.notice",
+          "name": "Sample content notice",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true,
+          "notices": []
+        }
+      ],
+      "sheets": [],
+      "metrics": [
+        {
+          "id": "f-camp",
+          "name": "Summer camp savings"
+        },
+        {
+          "id": "f-debt",
+          "name": "Debt paid down"
+        },
+        {
+          "id": "f-reserve",
+          "name": "The reserve"
+        },
+        {
+          "id": "c-groceries",
+          "name": "Groceries budget"
+        },
+        {
+          "id": "c-eating-out",
+          "name": "Eating out budget"
+        },
+        {
+          "id": "c-gas",
+          "name": "Gas and the car budget"
+        },
+        {
+          "id": "c-kids",
+          "name": "Kids activities budget"
+        },
+        {
+          "id": "c-gifts",
+          "name": "Gifts budget"
+        },
+        {
+          "id": "c-house",
+          "name": "House and yard budget"
+        },
+        {
+          "id": "c-fun",
+          "name": "Family fun budget"
+        },
+        {
+          "id": "c-clothes",
+          "name": "Clothes budget"
+        }
+      ],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "me",
+      "name": "People",
+      "pages": [
+        "/me/:personId"
+      ],
+      "widgets": [
+        {
+          "id": "me.person",
+          "name": "A person's day",
+          "sizes": [
+            "1x1",
+            "1x2",
+            "2x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "me.day",
+          "name": "My day",
+          "sizes": [
+            "2x2",
+            "2x3",
+            "1x2",
+            "1x3",
+            "2x1"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "me.next",
+          "name": "What's next",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "me.todos",
+          "name": "Quick to-dos",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2",
+            "1x1"
+          ],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
+      "sheets": [],
+      "metrics": [],
+      "admin": [
+        {
+          "path": "tasks",
+          "label": "Tasks"
+        }
+      ],
+      "hasAttention": true
+    },
+    {
+      "id": "design",
+      "name": "Design system",
+      "pages": [
+        "/design"
+      ],
+      "widgets": [],
+      "sheets": [],
+      "metrics": [],
+      "admin": [],
+      "hasAttention": false
+    },
+    {
+      "id": "admin",
+      "name": "Admin",
+      "pages": [
+        "/admin/*"
+      ],
+      "widgets": [],
+      "sheets": [],
+      "metrics": [],
+      "admin": [],
+      "hasAttention": false
+    }
+  ]
+}

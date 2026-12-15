@@ -1,0 +1,18 @@
+.root {
+  position: relative;
+  padding-block: var(--mantine-spacing-xs);
+}
+
+.pace {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pace-left);
+  width: var(--wall-border-width);
+  background: var(--mantine-color-text);
+}
+
+/* Inside a filling GoalDrawing the bar thickens with its tile. */
+.root .bar {
+  height: var(--drawing-bar, var(--progress-size));
+}

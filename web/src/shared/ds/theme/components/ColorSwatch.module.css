@@ -1,0 +1,4 @@
+.root {
+  flex-shrink: 0;
+  border: var(--wall-border-width) solid var(--wall-border);
+}

@@ -1,0 +1,7 @@
+/* The small capital label at the top of a block. */
+.root[data-variant='label'] {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

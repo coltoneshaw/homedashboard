@@ -1,0 +1,404 @@
+// Package modules is the one list of the dashboard's modules on the server:
+// what each is called, whether a parent may switch it off, and the services
+// that are its backend.
+//
+// Everything else is read from the list. A service says what it brings by
+// what it implements, and New finds it by type assertion:
+//
+//   - Router: its endpoints, served under the module and off when it is off.
+//   - Jobber: its background jobs, which rest while the module is off.
+//   - Seeder: its sample rows.
+//   - Starter and Stopper: what it does when its module comes on and goes
+//     off, at boot, at shutdown and when a parent flips the switch.
+//   - events.Sink: it hears every event before the screens do.
+//   - the interfaces in internal/home (TodoSource, DateContributor,
+//     GoalSource, ...): what it offers the screens that show several modules
+//     at once.
+//
+// So a new module is one entry in New, and a new ability of an existing one
+// is a method on its service. The frontend keeps the other half (pages,
+// tiles, sheets) under web/src/modules; a test holds the two lists to the
+// same ids.
+package modules
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"sync"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/calendar"
+	"github.com/coltoneshaw/homedashboard/internal/chores"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/goals"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/meals"
+	"github.com/coltoneshaw/homedashboard/internal/rewards"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/tasks"
+	"github.com/coltoneshaw/homedashboard/internal/themes"
+	"github.com/coltoneshaw/homedashboard/internal/today"
+	"github.com/coltoneshaw/homedashboard/internal/weather"
+	"github.com/coltoneshaw/homedashboard/internal/webhook"
+	"github.com/coltoneshaw/homedashboard/internal/worker"
+	"github.com/coltoneshaw/homedashboard/internal/year"
+)
+
+// Module is one part of the dashboard a family can have or not have.
+type Module struct {
+	// ID is the module's key, the same as its folder under web/src/modules.
+	ID string
+	// Name is what Admin calls it.
+	Name string
+	// About is one line on what switching it off takes away.
+	About string
+	// Core modules are always on: without them there is no wall to come
+	// back to, or no way to switch anything back on.
+	Core bool
+	// Services are the module's backend, in the order they seed and
+	// contribute. Empty for a module that is only screens so far.
+	Services []any
+}
+
+// Router is a service with endpoints of its own. It registers them with
+// kit.Op; the server marks them as the module's.
+type Router interface {
+	Routes(api huma.API)
+}
+
+// Jobber is a service with background jobs.
+type Jobber interface {
+	Jobs() []worker.Job
+}
+
+// Seeder is a service that writes sample rows for the seed command, through
+// the store only.
+type Seeder interface {
+	Seed(ctx context.Context, env *seed.Env) error
+}
+
+// Starter is a service with something to do when its module comes on: open
+// a connection, warm a cache, begin listening. It is called at boot for a
+// module that is on, and when a parent switches the module on.
+type Starter interface {
+	Start(ctx context.Context) error
+}
+
+// Stopper is a service with something to undo when its module goes off. It
+// is called at shutdown for a module that is running, and when a parent
+// switches the module off.
+type Stopper interface {
+	Stop(ctx context.Context) error
+}
+
+// Registry is the modules, built once over the shared dependencies.
+type Registry struct {
+	deps home.Deps
+	list []Module
+	log  *slog.Logger
+
+	// mu guards running, and keeps one module from being started and
+	// stopped at the same moment.
+	mu      sync.Mutex
+	running map[string]bool
+}
+
+// New builds every module's services from deps and connects them: it fills
+// deps.Src with what each offers the shared screens, and hangs every sink on
+// the bus. deps.Src is the one pointer the services share; New makes one
+// when it is nil.
+func New(deps home.Deps) *Registry {
+	if deps.Src == nil {
+		deps.Src = &home.Sources{}
+	}
+	return Of(deps, []Module{
+		{
+			ID: "today", Name: "Today", About: "The main page of the wall.", Core: true,
+			Services: []any{today.New(deps.For("today"))},
+		},
+		{
+			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
+			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
+		},
+		{
+			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
+			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
+		},
+		{
+			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
+			Services: []any{meals.New(deps.For("meals"))},
+		},
+		{
+			ID: "goals", Name: "Goals", About: "The year's goals, the Sunday reset and the family's word.",
+			Services: []any{goals.New(deps.For("goals")), year.New(deps.For("goals"))},
+		},
+		{ID: "house", Name: "House", About: "Lights, doors and the rest of the house."},
+		{ID: "movies", Name: "Movies", About: "What to watch on family night."},
+		{ID: "money", Name: "Money", About: "The parents' page, behind the PIN."},
+		{
+			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
+			Services: []any{tasks.New(deps.For("me"))},
+		},
+		{ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from."},
+		{
+			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
+			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
+		},
+	})
+}
+
+// Of builds a registry over a list of modules whose services are already
+// made. New is this with the dashboard's own list; a test hands it another.
+func Of(deps home.Deps, list []Module) *Registry {
+	if deps.Src == nil {
+		deps.Src = &home.Sources{}
+	}
+	log := deps.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}}
+	r.connect()
+	return r
+}
+
+// connect reads what each service offers and puts it where the shared
+// screens and the bus look for it.
+func (r *Registry) connect() {
+	src := home.Sources{TodoModule: map[string]string{}}
+	for _, m := range r.list {
+		for _, svc := range m.Services {
+			if v, ok := svc.(home.TodoSource); ok {
+				src.Todos = append(src.Todos, v)
+				if !m.Core {
+					src.TodoModule[v.Key()] = m.ID
+				}
+			}
+			if v, ok := svc.(home.DateContributor); ok {
+				src.Contributors = append(src.Contributors, v)
+			}
+			if v, ok := svc.(home.EventSource); ok {
+				src.Events = v
+			}
+			if v, ok := svc.(home.WeatherSource); ok {
+				src.Weather = v
+			}
+			if v, ok := svc.(home.DinnerSource); ok {
+				src.Dinners = v
+			}
+			if v, ok := svc.(home.GoalSource); ok {
+				src.Goals = v
+			}
+			if v, ok := svc.(home.ChoreSource); ok {
+				src.Chores = v
+			}
+			if v, ok := svc.(home.YearSource); ok {
+				src.Year = v
+			}
+			if v, ok := svc.(home.Integrator); ok {
+				for _, integration := range v.Integrations() {
+					integration.Module = m.ID
+					src.Integrations = append(src.Integrations, integration)
+				}
+			}
+			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
+				r.deps.Bus.AddSink(v)
+			}
+		}
+	}
+	*r.deps.Src = src
+}
+
+// Deps returns what the registry was built from, with Src filled in.
+func (r *Registry) Deps() home.Deps { return r.deps }
+
+// All returns every module, in dock order.
+func (r *Registry) All() []Module { return r.list }
+
+// Find returns the module with this id.
+func (r *Registry) Find(id string) (Module, bool) {
+	for _, m := range r.list {
+		if m.ID == id {
+			return m, true
+		}
+	}
+	return Module{}, false
+}
+
+// Enabled says whether a module is on. A core module always is, and so is
+// one nobody has switched. A module that is not in the list is not on.
+func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
+	m, ok := r.Find(id)
+	if !ok {
+		return false, nil
+	}
+	if m.Core {
+		return true, nil
+	}
+	switches, err := r.deps.DB.ModuleSwitches(ctx)
+	if err != nil {
+		return false, fmt.Errorf("modules: read switches: %w", err)
+	}
+	on, switched := switches[id]
+	return !switched || on, nil
+}
+
+// Start brings up every module that is switched on, in list order, and says
+// so in the log. A module that is off is named and left alone. It stops at
+// the first module that will not start.
+func (r *Registry) Start(ctx context.Context) error {
+	for _, m := range r.list {
+		on, err := r.Enabled(ctx, m.ID)
+		if err != nil {
+			return err
+		}
+		if !on {
+			r.log.Info("module is switched off, not starting it", "module", m.ID)
+			continue
+		}
+		if err := r.start(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Stop brings down every module that is running, last started first. It
+// goes on past a module that will not stop and returns the first error.
+func (r *Registry) Stop(ctx context.Context) error {
+	var first error
+	for i := len(r.list) - 1; i >= 0; i-- {
+		if err := r.stop(ctx, r.list[i]); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// Switch records that a module is on or off and starts or stops it to
+// match, at once: no restart. Switching a module to what it already is
+// changes nothing. The switch is written first, so a module that will not
+// start is still on, and is tried again the next time the server starts.
+// store.ErrNotFound when there is no such module.
+func (r *Registry) Switch(ctx context.Context, id string, on bool) error {
+	m, ok := r.Find(id)
+	if !ok {
+		return fmt.Errorf("modules: switch %q: %w", id, store.ErrNotFound)
+	}
+	if err := r.deps.DB.ModuleSwitch(ctx, id, on); err != nil {
+		return fmt.Errorf("modules: switch %s: %w", id, err)
+	}
+	if on || m.Core {
+		return r.start(ctx, m)
+	}
+	return r.stop(ctx, m)
+}
+
+// Running says whether a module has been started and not stopped.
+func (r *Registry) Running(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.running[id]
+}
+
+func (r *Registry) start(ctx context.Context, m Module) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running[m.ID] {
+		return nil
+	}
+	r.log.Info("starting module", "module", m.ID)
+	for _, svc := range m.Services {
+		v, ok := svc.(Starter)
+		if !ok {
+			continue
+		}
+		if err := v.Start(ctx); err != nil {
+			r.log.Error("module did not start", "module", m.ID, "service", fmt.Sprintf("%T", svc), "error", err)
+			return fmt.Errorf("modules: start %s: %w", m.ID, err)
+		}
+	}
+	r.running[m.ID] = true
+	r.log.Info("module started", "module", m.ID)
+	return nil
+}
+
+func (r *Registry) stop(ctx context.Context, m Module) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.running[m.ID] {
+		return nil
+	}
+	r.log.Info("stopping module", "module", m.ID)
+	var first error
+	// Its services stop in the reverse of the order they started.
+	for i := len(m.Services) - 1; i >= 0; i-- {
+		v, ok := m.Services[i].(Stopper)
+		if !ok {
+			continue
+		}
+		if err := v.Stop(ctx); err != nil {
+			r.log.Error("module service did not stop", "module", m.ID,
+				"service", fmt.Sprintf("%T", m.Services[i]), "error", err)
+			if first == nil {
+				first = fmt.Errorf("modules: stop %s: %w", m.ID, err)
+			}
+		}
+	}
+	r.running[m.ID] = false
+	r.log.Info("module stopped", "module", m.ID)
+	return first
+}
+
+// Jobs collects every module's background jobs, after the platform's own.
+// A module's job checks the switch each time it is due and does nothing
+// while the module is off, so switching one off or back on needs no restart.
+func (r *Registry) Jobs() []worker.Job {
+	jobs := []worker.Job{home.DayJob(r.deps)}
+	for _, m := range r.list {
+		for _, svc := range m.Services {
+			v, ok := svc.(Jobber)
+			if !ok {
+				continue
+			}
+			for _, job := range v.Jobs() {
+				if !m.Core {
+					job.Run = r.whileOn(m.ID, job.Run)
+				}
+				jobs = append(jobs, job)
+			}
+		}
+	}
+	return jobs
+}
+
+// whileOn runs a job only while its module is switched on.
+func (r *Registry) whileOn(id string, run func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		on, err := r.Enabled(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !on {
+			return nil
+		}
+		return run(ctx)
+	}
+}
+
+// SeedSteps returns every module's sample rows for the seed command, in
+// list order. The order matters where one module's rows point at another's.
+func (r *Registry) SeedSteps() []seed.Step {
+	var steps []seed.Step
+	for _, m := range r.list {
+		for _, svc := range m.Services {
+			if v, ok := svc.(Seeder); ok {
+				steps = append(steps, seed.Step{Name: fmt.Sprintf("%s (%T)", m.ID, svc), Seed: v.Seed})
+			}
+		}
+	}
+	return steps
+}

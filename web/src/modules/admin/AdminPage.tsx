@@ -1,0 +1,169 @@
+import { AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import { useRegistry } from '@/shared/board';
+import type { AdminSection } from '@/shared/board';
+import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
+import { DevicesAdmin } from './DevicesAdmin';
+import { IntegrationsAdmin } from './IntegrationsAdmin';
+import { ModulesAdmin } from './ModulesAdmin';
+import { NoticesAdmin } from './NoticesAdmin';
+import { PeopleAdmin } from './PeopleAdmin';
+import { ThemesAdmin } from './ThemesAdmin';
+import { WebhooksAdmin } from './WebhooksAdmin';
+
+/**
+The family comes first: every other section asks "who".
+*/
+const first: readonly AdminSection[] = [
+  {
+    path: 'people',
+    label: 'People',
+    about: 'Names, colours, who is a grown-up, and PINs.',
+    Component: PeopleAdmin,
+  },
+];
+
+/**
+What belongs to the dashboard itself and to no module, after the modules' own.
+*/
+const last: readonly AdminSection[] = [
+  {
+    path: 'modules',
+    label: 'Modules',
+    about: 'Which parts of the dashboard this family has on.',
+    Component: ModulesAdmin,
+  },
+  {
+    path: 'notices',
+    label: 'Notices',
+    about: 'What the dashboard is telling the family, and a test of each kind.',
+    Component: NoticesAdmin,
+  },
+  {
+    path: 'themes',
+    label: 'Themes',
+    about: 'The look of the wall, and which one is showing.',
+    Component: ThemesAdmin,
+  },
+  {
+    path: 'devices',
+    label: 'Devices and tokens',
+    about: 'Screens that are let in, and revoking one.',
+    Component: DevicesAdmin,
+  },
+  {
+    path: 'webhooks',
+    label: 'Webhooks',
+    about: 'Messages sent out when something happens.',
+    Component: WebhooksAdmin,
+  },
+  {
+    path: 'integrations',
+    label: 'Integrations',
+    about: 'Outside services and what each will feed.',
+    Component: IntegrationsAdmin,
+  },
+];
+
+/**
+Every Admin section: the family, then what each module that is switched on
+brings, then the dashboard's own.
+*/
+function useAdminSections(): readonly AdminSection[] {
+  const { modules } = useRegistry();
+  return [...first, ...modules.flatMap((module) => module.admin ?? []), ...last];
+}
+
+function Overview() {
+  const adminSections = useAdminSections();
+  return (
+    <Stack gap="md">
+      <Stack gap={0}>
+        <Title order={2}>Admin</Title>
+        <Text tone="quiet">Everything the wall shows is set up here.</Text>
+      </Stack>
+      <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+        {adminSections.map((section) => (
+          <Panel
+            key={section.path}
+            kind="outlined"
+            p="md"
+            component={Link}
+            to={`/admin/${section.path}`}
+          >
+            <Title order={3} size="h4">
+              {section.label}
+            </Title>
+            <Text tone="quiet">{section.about}</Text>
+          </Panel>
+        ))}
+      </SimpleGrid>
+    </Stack>
+  );
+}
+
+/**
+The admin area: plain forms and tables for a laptop or phone. Its sections
+are the family, whatever each module brings, and the dashboard's own, all
+on sample data for now.
+*/
+export function AdminPage() {
+  const [isMenuOpen, menu] = useDisclosure(false);
+  const { pathname } = useLocation();
+  const adminSections = useAdminSections();
+  return (
+    <ThemedMantine surface="admin">
+      <AppShell
+        header={{ height: 56 }}
+        navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: !isMenuOpen } }}
+        padding="md"
+      >
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Group gap="sm" wrap="nowrap">
+              <Burger
+                opened={isMenuOpen}
+                onClick={menu.toggle}
+                hiddenFrom="sm"
+                size="sm"
+                aria-label="Menu"
+              />
+              <Title order={1} fz={{ base: 'md', sm: 'lg' }} textWrap="nowrap">
+                <TextLink component={Link} to="/admin" kind="plain">
+                  Home dashboard admin
+                </TextLink>
+              </Title>
+            </Group>
+            <TextLink component={Link} to="/today" size="sm" isOneLine>
+              Back to the wall
+            </TextLink>
+          </Group>
+        </AppShell.Header>
+        <AppShell.Navbar p="xs" aria-label="Admin sections">
+          <AppShell.Section grow>
+            {adminSections.map((section) => (
+              <NavLink
+                key={section.path}
+                component={Link}
+                to={`/admin/${section.path}`}
+                label={section.label}
+                active={pathname === `/admin/${section.path}`}
+                onClick={menu.close}
+              />
+            ))}
+          </AppShell.Section>
+        </AppShell.Navbar>
+        <AppShell.Main>
+          <Routes>
+            <Route index element={<Overview />} />
+            {adminSections.map((section) => (
+              <Route key={section.path} path={section.path} element={<section.Component />} />
+            ))}
+            <Route path="*" element={<Text>There is no Admin page here.</Text>} />
+          </Routes>
+        </AppShell.Main>
+      </AppShell>
+    </ThemedMantine>
+  );
+}

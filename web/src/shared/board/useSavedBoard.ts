@@ -1,0 +1,30 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useChange } from '@/lib/useChange';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queryKeys';
+import type { BoardInput } from '@/lib/wire';
+
+/**
+How the family arranged a board, as the server keeps it for every screen.
+*/
+export function useSavedBoard(key: string) {
+  return useQuery({
+    queryKey: qk.dashboard.detail(key),
+    queryFn: () => api('GET /boards/{key}', { path: { key } }),
+    // A screen with no server behind it (a draft, a test) shows its own layout at once.
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
+/**
+Saves a board's whole arrangement. What the server answers becomes what every reader of the board sees.
+*/
+export function useSaveBoard(key: string) {
+  const client = useQueryClient();
+  return useChange('PUT /boards/{key}', (input: BoardInput) => ({ path: { key }, body: input }), {
+    after: (saved) => {
+      client.setQueryData(qk.dashboard.detail(key), saved);
+    },
+  });
+}

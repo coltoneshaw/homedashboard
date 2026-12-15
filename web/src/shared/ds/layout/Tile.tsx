@@ -1,0 +1,183 @@
+import { Box, Group, Indicator, Stack, VisuallyHidden } from '@mantine/core';
+import { IconArrowsMaximize } from '@tabler/icons-react';
+import type { PaperProps } from '@mantine/core';
+import { use } from 'react';
+import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { Panel } from '../base/Panel';
+import { IconButton } from '../base/IconButton';
+import { pick } from '../internal/pick';
+import classes from './Tile.module.css';
+import { TileFrameContext } from './tileFrame';
+import { tileSpan } from './tileSize';
+import type { TileSize } from './tileSize';
+
+const variants = {
+  plain: 'surface',
+  quiet: 'lane',
+  dark: 'contrast',
+  sun: 'accent',
+  empty: 'dashed',
+  group: 'group',
+} as const;
+
+interface TileProperties extends Pick<PaperProps, 'h'> {
+  /**
+  The small capital label at the top: "Everyone's day".
+  */
+  label?: string;
+  /**
+  What the tile is called in its controls: "Move Read 20 books earlier".
+  Left out, the label.
+  */
+  name?: string;
+  /**
+  A quiet hint opposite the label: "Tap to tick".
+  */
+  hint?: string;
+  /**
+  The background. plain: white with the outline. quiet: a soft panel with no
+  outline, for supporting detail. dark: the one loud tile on a screen. sun:
+  the family yellow, for today or tonight. empty: dashed, nothing here yet.
+  group: no surface of its own, for a tile that is a label over other tiles.
+  */
+  tone?: keyof typeof variants;
+  /**
+  A person's colour as the background, for a tile that belongs to them. Wins over tone.
+  */
+  color?: string;
+  /**
+  Lifts the tile with the hard shadow. One or two per screen.
+  */
+  isRaised?: boolean;
+  /**
+  Opens the full-screen version of this tile. Shows the expand button by
+  the label; give the tile a label so the button has something to name.
+  */
+  onOpen?: () => void;
+  /**
+  A notification: how many things need attention that the tile does not
+  already show. Not a tally of rows listed right there. Above zero shows
+  the coral dot on its corner.
+  */
+  count?: number;
+  /**
+  What the count is of, read out with it: "to buy" gives "2 to buy".
+  */
+  countLabel?: string;
+  /**
+  The tile's shape inside a TileGrid, in cells across by cells down: "1x1"
+  is one cell, "2x2" is two by two, "6x1" is a whole row of the wall.
+  Outside a TileGrid it does nothing. On a board the board decides, and this is ignored.
+  */
+  size?: TileSize;
+  /**
+  Small controls at the end of the label row, such as a settings button.
+  */
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+/**
+The container every area of a wall screen sits in. It owns the outside:
+the outline, the background, the shape, and the coral count that says
+something in it still needs doing. What goes inside is up to the content.
+*/
+export function Tile({
+  label,
+  name = label ?? 'this tile',
+  hint,
+  tone = 'plain',
+  color,
+  isRaised = false,
+  onOpen,
+  count: ownCount = 0,
+  countLabel = 'to do',
+  size: ownSize,
+  actions,
+  h = '100%',
+  children,
+}: TileProperties) {
+  const frame = use(TileFrameContext);
+  if (frame?.isEmbedded) {
+    return (
+      <TileFrameContext value={undefined}>
+        <Stack gap="md" flex={1}>
+          {children}
+        </Stack>
+      </TileFrameContext>
+    );
+  }
+  const arranging = frame?.arranging;
+  const count = ownCount + (frame?.noticed ?? 0);
+  const size = frame?.size ?? ownSize;
+  return (
+    <Indicator
+      color="coral"
+      label={count}
+      disabled={count <= 0}
+      className={pick(classes, 'tile')}
+      h={h}
+      {...(size
+        ? {
+            mod: { sized: true },
+            __vars: {
+              '--tile-cols': String(tileSpan(size).cols),
+              '--tile-rows': String(tileSpan(size).rows),
+            },
+          }
+        : {})}
+      {...arranging?.drag}
+    >
+      <Panel
+        p={tone === 'group' && !color ? 0 : 'lg'}
+        h="100%"
+        kind={color ? 'fill' : variants[tone]}
+        {...(color ? { bg: color } : {})}
+        {...(isRaised && tone !== 'dark' ? { shadow: 'md' } : {})}
+      >
+        {/* What is inside a tile is not in the board's place; only the tile is. */}
+        <TileFrameContext value={undefined}>
+          <Stack gap="md" h="100%">
+            {label ? (
+              <Group justify="space-between" wrap="nowrap">
+                <Text kind="label">{label}</Text>
+                <Group gap="sm" wrap="nowrap">
+                  {hint ? (
+                    <Text size="sm" tone="quiet">
+                      {hint}
+                    </Text>
+                  ) : null}
+                  {actions}
+                  {onOpen ? (
+                    // Kept, and switched off, while arranging: a tile is the same size either way.
+                    <IconButton
+                      disabled={arranging !== undefined}
+                      kind="ghost"
+                      my="calc(var(--mantine-spacing-sm) * -1)"
+                      label={`Open ${name} full screen`}
+                      onClick={onOpen}
+                    >
+                      <IconArrowsMaximize aria-hidden />
+                    </IconButton>
+                  ) : null}
+                </Group>
+              </Group>
+            ) : null}
+            {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
+            {arranging ? (
+              // What is in a tile being arranged is not for pressing: the whole tile is the handle.
+              <Box className={pick(classes, 'inert')} inert>
+                {children}
+              </Box>
+            ) : (
+              children
+            )}
+            {arranging?.controls(name)}
+            {arranging?.corner(name)}
+          </Stack>
+        </TileFrameContext>
+      </Panel>
+    </Indicator>
+  );
+}

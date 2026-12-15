@@ -1,0 +1,146 @@
+import type { ComponentProps, ReactNode } from 'react';
+import { SchemeToggle, WallScreen } from '@/shared/ds';
+import { AlertHost } from './AlertHost';
+import { LockButton } from './LockButton';
+import { LockHost } from './LockHost';
+import type { Module } from './module';
+import { useRegistry } from './registry';
+import { useFamily } from './useFamily';
+import { useNotices } from './useNotices';
+import { useOpenSheet } from './useOpenSheet';
+import { useWallPreset } from './useThemes';
+
+type Counts = Readonly<Record<number, number>>;
+type Asking = Module & { useAttention: NonNullable<Module['useAttention']> };
+
+/**
+Every sheet the modules offer, kept mounted. The one the address names is given its subject.
+*/
+function SheetHost() {
+  const { sheets } = useRegistry();
+  const { openId, subject, close } = useOpenSheet();
+  return sheets.map((sheet) => (
+    <sheet.Component
+      key={sheet.id}
+      subject={sheet.id === openId ? subject : undefined}
+      onClose={close}
+    />
+  ));
+}
+
+interface RollUpProperties {
+  modules: readonly Asking[];
+  counts: Counts;
+  children: (counts: Counts) => ReactNode;
+}
+
+/**
+Adds one module's counts to the rest. Each module's hook runs in its own
+component, so the list of modules can be any length.
+*/
+function RollUpOne({
+  module,
+  rest,
+  counts,
+  children,
+}: RollUpProperties & { module: Asking; rest: readonly Asking[] }) {
+  const mine = module.useAttention();
+  const sum: Record<number, number> = { ...counts };
+  for (const [personId, count] of Object.entries(mine)) {
+    sum[Number(personId)] = (sum[Number(personId)] ?? 0) + count;
+  }
+  return (
+    <RollUp modules={rest} counts={sum}>
+      {children}
+    </RollUp>
+  );
+}
+
+/**
+What every module says each person still has to do, added together.
+*/
+function RollUp({ modules, counts, children }: RollUpProperties) {
+  const [module, ...rest] = modules;
+  return module ? (
+    <RollUpOne module={module} rest={rest} modules={rest} counts={counts}>
+      {children}
+    </RollUpOne>
+  ) : (
+    children(counts)
+  );
+}
+
+type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people' | 'preset' | 'tools'> & {
+  /**
+  The faces in the dock. Left out, the family as the server keeps it, each
+  with what they have left today; with no server, the sample family.
+  */
+  people?: ComponentProps<typeof WallScreen>['people'];
+};
+
+/**
+A wall screen as the shell draws it: the frame from the design system, the
+dock filled from the modules that are switched on, each face with what the
+modules and the notices say that person has left, each dock icon with what
+the notices say about its module, every module's sheets ready to open, the
+alerts over all of it, kid lock at the top and behind every change, and all
+of it in the theme the server says is on.
+*/
+export function Screen({ children, people, ...frame }: Frame) {
+  const { nav, modules } = useRegistry();
+  const notices = useNotices();
+  const family = useFamily();
+  const preset = useWallPreset();
+  const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
+
+  // What the feed says, by who it is for and by which module's screen it is about.
+  const forPerson: Record<number, number> = {};
+  const forModule: Record<string, number> = {};
+  for (const notice of notices) {
+    if (notice.personId !== undefined) {
+      forPerson[notice.personId] = (forPerson[notice.personId] ?? 0) + notice.count;
+    }
+    forModule[notice.module] = (forModule[notice.module] ?? 0) + notice.count;
+  }
+  const dock = nav.map((item) => {
+    const owner = modules.find((module) => module.nav?.to === item.to);
+    const count = owner ? forModule[owner.id] : undefined;
+    return count === undefined ? item : { ...item, count };
+  });
+
+  const draw = (faces: ComponentProps<typeof WallScreen>['people']) => (
+    <WallScreen
+      nav={dock}
+      preset={preset}
+      tools={
+        <>
+          <SchemeToggle />
+          <LockButton />
+        </>
+      }
+      people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
+      {...frame}
+    >
+      {children}
+      <SheetHost />
+      <AlertHost />
+      <LockHost />
+    </WallScreen>
+  );
+  if (people) return draw(people);
+  // The server's family comes with what each person really has left; the
+  // sample family gets what the modules' sample data says. Either way the
+  // screen is drawn at the same place in the tree, so nothing on it is
+  // thrown away and started again when the family arrives.
+  return (
+    <RollUp modules={asking} counts={{}}>
+      {(counts) =>
+        draw(
+          family.isSample
+            ? family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 }))
+            : family.people,
+        )
+      }
+    </RollUp>
+  );
+}

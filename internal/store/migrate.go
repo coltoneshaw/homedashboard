@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -20,6 +22,20 @@ import (
 
 //go:embed migrations/*.sql
 var migrationFS embed.FS
+
+// MigrationsHash names the embedded migrations by their content: it changes
+// when any file is added or edited. The tests' template database is kept
+// under it, so a stale one is never cloned.
+func MigrationsHash() string {
+	h := sha256.New()
+	entries, _ := fs.ReadDir(migrationFS, "migrations")
+	for _, e := range entries {
+		b, _ := fs.ReadFile(migrationFS, "migrations/"+e.Name())
+		_, _ = h.Write([]byte(e.Name()))
+		_, _ = h.Write(b)
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
 
 // migrationTimeout bounds a run, including time spent blocked on the session
 // lock behind another migrator.

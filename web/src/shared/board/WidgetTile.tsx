@@ -1,0 +1,250 @@
+import { Group, Menu, Popover } from '@mantine/core';
+import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { ComponentType, ReactNode } from 'react';
+import { Button, IconButton, Notice, pick, Tile } from '@/shared/ds';
+import classes from './ArrangeControls.module.css';
+import { useFrame } from './frame';
+import { useAskParent } from './useAskParent';
+
+/**
+How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
+*/
+type Emphasis = 'lead' | 'normal' | 'quiet';
+
+/**
+Whose the tile is: the whole family, or one person by their colour.
+*/
+type Owner = 'family' | { color: string };
+
+/**
+Something the tile can do, as a button in its label row. The tile says what
+it is and what it runs; the container draws it the same on every tile and
+asks for a parent's PIN first when it is only for parents.
+*/
+export interface TileAction {
+  label: string;
+  icon?: ComponentType<{ 'aria-hidden'?: boolean }>;
+  onRun: () => void;
+  /**
+  Only a grown-up does this. On the wall it asks for a parent's PIN first.
+  */
+  isForParents?: boolean;
+}
+
+interface Frame {
+  /**
+  The small capital label at the top.
+  */
+  label: string;
+  /**
+  What the tile is called in its controls ("Move Read 20 books earlier"). Left out, the label.
+  */
+  title?: string;
+  hint?: string;
+  /**
+  Who it belongs to. The theme turns this into a colour; a widget never names one.
+  */
+  owner?: Owner;
+  emphasis?: Emphasis;
+  /**
+  How many things need attention that the tile does not already show.
+  */
+  count?: number;
+  countLabel?: string;
+  /**
+  Opens the full-screen version.
+  */
+  onOpen?: () => void;
+  /**
+  A word on how it is going, at the end of the label row: a badge, not a control.
+  */
+  status?: ReactNode;
+  /**
+  What the tile can do. One or two are buttons; more go in a menu. Hidden while arranging.
+  */
+  actions?: readonly TileAction[];
+  /**
+  What the settings button opens, for settings the widget keeps itself. A
+  widget whose settings belong to the tile declares `Settings` on its
+  definition instead, and the board shows them while arranging.
+  */
+  settings?: ReactNode;
+}
+
+/**
+What goes in the tile: content the widget already has, or a query the
+container waits for. With a query the loading, failed and empty states are
+drawn here, the same on every tile, and the widget only draws its data.
+*/
+type Content<Data> =
+  | { query?: undefined; children: ReactNode }
+  | {
+      query: UseQueryResult<Data>;
+      /**
+      True when there is nothing to show. Left out, data is never empty.
+      */
+      isEmpty?: (data: Data) => boolean;
+      /**
+      What to say when there is nothing: "No dinner planned".
+      */
+      emptyTitle?: string;
+      emptyDetail?: string;
+      children: (data: Data) => ReactNode;
+    };
+
+type WidgetTileProperties<Data> = Frame & Content<Data>;
+
+function tone(owner: Owner | undefined, emphasis: Emphasis) {
+  if (emphasis === 'lead') return { tone: 'dark', isRaised: true } as const;
+  if (owner === 'family') return { tone: 'sun' } as const;
+  if (owner) return { color: owner.color } as const;
+  return { tone: emphasis === 'quiet' ? 'quiet' : 'plain' } as const;
+}
+
+/**
+What a tile shows for its content: the data, or why there is none yet.
+*/
+function body<Data>(content: Content<Data>): ReactNode {
+  if (content.query === undefined) return content.children;
+  const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
+  if (query.isPending) return <Notice kind="loading" title="Loading" />;
+  if (query.isError) {
+    return (
+      <Notice
+        kind="error"
+        title="This did not load"
+        detail={query.error.message}
+        action={
+          <Button
+            kind="quiet"
+            onClick={() => {
+              void query.refetch();
+            }}
+          >
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+  if (isEmpty?.(query.data)) {
+    return (
+      <Notice kind="empty" title={emptyTitle} {...(emptyDetail ? { detail: emptyDetail } : {})} />
+    );
+  }
+  return children(query.data);
+}
+
+/**
+The tile's actions: up to two as buttons, more behind one menu.
+*/
+function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
+  const parent = useAskParent('do this');
+  if (actions.length === 0) return null;
+  const run = (action: TileAction) => {
+    if (action.isForParents) parent.ask(action.onRun);
+    else action.onRun();
+  };
+  return (
+    <>
+      {actions.length <= 2 ? (
+        <Group gap="xs" wrap="nowrap" className={pick(classes, 'above')}>
+          {actions.map((action) => (
+            <Button
+              key={action.label}
+              size="compact-sm"
+              kind="quiet"
+              leftSection={action.icon ? <action.icon aria-hidden /> : undefined}
+              onClick={() => {
+                run(action);
+              }}
+            >
+              {action.label}
+            </Button>
+          ))}
+        </Group>
+      ) : (
+        <Menu position="bottom-end" withArrow>
+          <Menu.Target>
+            <IconButton kind="ghost" className={pick(classes, 'above')} label={`More for ${title}`}>
+              <IconDots aria-hidden />
+            </IconButton>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {actions.map((action) => (
+              <Menu.Item
+                key={action.label}
+                leftSection={action.icon ? <action.icon aria-hidden /> : undefined}
+                onClick={() => {
+                  run(action);
+                }}
+              >
+                {action.label}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      )}
+      {parent.gate}
+    </>
+  );
+}
+
+/**
+The container a widget draws itself in. A widget says what the tile is,
+whose it is, how much it matters, what it can do and where its data comes
+from; this decides how all of that looks, the same on every tile. The board
+gives the tile its shape and, while it is being arranged, its move, resize
+and settings controls. Outside a board it is a plain tile.
+*/
+export function WidgetTile<Data = never>({
+  label,
+  title = label,
+  hint,
+  owner,
+  emphasis = 'normal',
+  count,
+  countLabel,
+  onOpen,
+  status,
+  actions = [],
+  settings,
+  ...content
+}: WidgetTileProperties<Data>) {
+  const isArranging = useFrame()?.isArranging === true;
+  return (
+    <Tile
+      label={label}
+      name={title}
+      {...tone(owner, emphasis)}
+      {...(hint ? { hint } : {})}
+      {...(count === undefined ? {} : { count })}
+      {...(countLabel === undefined ? {} : { countLabel })}
+      {...(onOpen ? { onOpen } : {})}
+      actions={
+        <>
+          {status}
+          {isArranging ? null : <Actions actions={actions} title={title} />}
+          {settings ? (
+            <Popover position="bottom-end" withArrow>
+              <Popover.Target>
+                <IconButton
+                  kind="ghost"
+                  className={pick(classes, 'above')}
+                  my="calc(var(--mantine-spacing-sm) * -1)"
+                  label={`Settings for ${title}`}
+                >
+                  <IconAdjustmentsHorizontal aria-hidden />
+                </IconButton>
+              </Popover.Target>
+              <Popover.Dropdown>{settings}</Popover.Dropdown>
+            </Popover>
+          ) : null}
+        </>
+      }
+    >
+      {body(content)}
+    </Tile>
+  );
+}

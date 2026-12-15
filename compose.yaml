@@ -10,6 +10,10 @@ services:
       POSTGRES_USER: homedashboard
       POSTGRES_PASSWORD: homedashboard
       POSTGRES_DB: homedashboard
+    # Several checkouts share this one server, and each `make test` opens a
+    # scratch database per test with a pool of its own, under -race. The
+    # default of 100 connections runs out when a few of them overlap.
+    command: postgres -c max_connections=400
     ports:
       # Loopback only: a dev database with a hardcoded password has no business
       # on 0.0.0.0. The host port dodges a system Postgres (see DB_PORT in the

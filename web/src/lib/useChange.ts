@@ -1,0 +1,83 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
+import { call } from './api';
+import type { Route, RouteInput, TakesNothing } from './api';
+import { routeTopics } from './routes';
+import type { Routes } from './routes';
+
+interface Meanwhile<Held, Given> {
+  /**
+  The query that shows what is being changed.
+  */
+  key: QueryKey;
+  /**
+  What it should say as if the change had already happened.
+  */
+  apply: (held: Held, given: Given) => Held;
+}
+
+interface ChangeOptions<R extends Route, Given, Held> {
+  /**
+  Shows the change at once, before the server has answered: a tick that
+  feels instant. If the server refuses, what was there is put back.
+  */
+  meanwhile?: Meanwhile<Held, Given>;
+  /**
+  Does something with the answer: keeps it as the new value of a query.
+  */
+  after?: (answer: Routes[R]['response'], given: Given) => void;
+}
+
+type Ask<R extends Route, Given> = (given: Given) => RouteInput<R>;
+
+type ChangeArguments<R extends Route, Given, Held> =
+  TakesNothing<R> extends true
+    ? [ask?: Ask<R, Given>, options?: ChangeOptions<R, Given, Held>]
+    : [ask: Ask<R, Given>, options?: ChangeOptions<R, Given, Held>];
+
+/**
+A change to the server: one write, named by its route like `api()`.
+
+    const water = useChange('PUT /plants/{name}/watered', (name: string) => ({ path: { name } }));
+    water.mutate('Fern');
+
+What it makes stale is not written here. The route's operation says which
+topics it tells (`kit.Tells` on the server), and every query under them is
+read again once the change has settled, whether it worked or not. So a
+module never pairs a write with the keys to invalidate by hand.
+
+`meanwhile` shows the change before the answer comes back and undoes it on a
+refusal. The result is TanStack's mutation: `mutate`, `isPending`, `error`.
+Call it inside a named hook in a `.ts` file, like `useQuery`.
+*/
+export function useChange<R extends Route, Given = void, Held = unknown>(
+  route: R,
+  ...[ask, options]: ChangeArguments<R, Given, Held>
+) {
+  const client = useQueryClient();
+  const meanwhile = options?.meanwhile;
+  return useMutation({
+    mutationFn: (given: Given) => call(route, ask?.(given)),
+    onMutate: async (given: Given) => {
+      if (!meanwhile) return;
+      await client.cancelQueries({ queryKey: meanwhile.key });
+      const before = client.getQueryData<Held>(meanwhile.key);
+      if (before !== undefined) {
+        client.setQueryData<Held>(meanwhile.key, meanwhile.apply(before, given));
+      }
+      return { before };
+    },
+    onError: (_error, _given, kept) => {
+      if (meanwhile && kept?.before !== undefined) {
+        client.setQueryData<Held>(meanwhile.key, kept.before);
+      }
+    },
+    onSuccess: (answer, given) => {
+      options?.after?.(answer, given);
+    },
+    onSettled: () =>
+      Promise.all(
+        (routeTopics[route] ?? []).map((topic) => client.invalidateQueries({ queryKey: [topic] })),
+      ),
+  });
+}

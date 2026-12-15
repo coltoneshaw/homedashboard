@@ -1,0 +1,192 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// ErrInvalidPIN is returned when a PIN is not 4 to 8 digits.
+var ErrInvalidPIN = errors.New("auth: a PIN is 4 to 8 digits")
+
+// ErrPinTaken is returned when someone else in the family already has the
+// PIN. A PIN says who is there, so no two people can share one.
+var ErrPinTaken = errors.New("auth: someone else already has that PIN")
+
+// MayChangeCredentials reports whether by may set or clear target's PIN, or
+// change their role or sign-in name. A parent who already has a PIN is the
+// only one who may: that is what keeps a private goal private from the other
+// parent, because nobody else can sign in as them. A parent with no PIN yet,
+// and any kid, can be set up by any parent. The caller has already checked
+// that by is a parent at all.
+func MayChangeCredentials(by Principal, target store.Person) bool {
+	if target.Role == RoleParent && target.HasPin() {
+		return by.Is(target.ID)
+	}
+	return true
+}
+
+// SetPIN gives a person a new PIN, signs them out everywhere and forgets
+// every wrong guess. It is ErrPinTaken when someone else has that PIN.
+func (s *Service) SetPIN(ctx context.Context, personID int64, pin string) error {
+	if !ValidPIN(pin) {
+		return ErrInvalidPIN
+	}
+	if err := s.pinFree(ctx, personID, pin); err != nil {
+		return err
+	}
+	hash, err := HashPIN(pin, s.cfg.Params)
+	if err != nil {
+		return err
+	}
+	return s.storePinHash(ctx, personID, &hash)
+}
+
+// pinFree is ErrPinTaken when anyone but personID already has the PIN,
+// active or not: someone made inactive keeps their PIN for when they are back.
+func (s *Service) pinFree(ctx context.Context, personID int64, pin string) error {
+	people, err := s.db.PeopleList(ctx, false)
+	if err != nil {
+		return fmt.Errorf("auth: check pin: %w", err)
+	}
+	for i := range people {
+		if people[i].ID == personID || people[i].PinHash == nil {
+			continue
+		}
+		same, err := VerifyPIN(pin, *people[i].PinHash)
+		if err != nil {
+			return fmt.Errorf("auth: stored pin for person %d: %w", people[i].ID, err)
+		}
+		if same {
+			return ErrPinTaken
+		}
+	}
+	return nil
+}
+
+// ClearPIN removes a person's PIN and signs them out everywhere.
+func (s *Service) ClearPIN(ctx context.Context, personID int64) error {
+	return s.storePinHash(ctx, personID, nil)
+}
+
+func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string) error {
+	if err := s.db.PersonSetPinHash(ctx, personID, hash); err != nil {
+		return fmt.Errorf("auth: store pin: %w", err)
+	}
+	if err := s.db.PinSessionEndForPerson(ctx, personID); err != nil {
+		return fmt.Errorf("auth: store pin: %w", err)
+	}
+	if err := s.db.PinThrottleClear(ctx); err != nil {
+		return fmt.Errorf("auth: store pin: %w", err)
+	}
+	return nil
+}
+
+// DeviceAdd enrols a device and returns it with its token. The token is
+// shown once; only its hash is stored.
+func (s *Service) DeviceAdd(ctx context.Context, p store.DeviceParams) (store.Device, string, error) {
+	token, err := NewDeviceToken()
+	if err != nil {
+		return store.Device{}, "", err
+	}
+	if p.LayoutMode == "" {
+		p.LayoutMode = "auto"
+	}
+	if p.ColorScheme == "" {
+		p.ColorScheme = "auto"
+	}
+	p.TokenHash = HashToken(token)
+	device, err := s.db.DeviceCreate(ctx, p)
+	if err != nil {
+		return store.Device{}, "", fmt.Errorf("auth: add device: %w", err)
+	}
+	return device, token, nil
+}
+
+// DeviceRotate gives a device a new token. The old one stops working at
+// once, along with any PIN session on the device.
+func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Device, string, error) {
+	token, err := NewDeviceToken()
+	if err != nil {
+		return store.Device{}, "", err
+	}
+	device, err := s.db.DeviceSetTokenHash(ctx, deviceID, HashToken(token))
+	if err != nil {
+		return store.Device{}, "", fmt.Errorf("auth: rotate device token: %w", err)
+	}
+	return device, token, nil
+}
+
+// APITokenAdd creates a service token and returns it with its secret. The
+// secret is shown once; only its hash is stored.
+func (s *Service) APITokenAdd(ctx context.Context, name, scope string) (store.APIToken, string, error) {
+	secret, err := NewServiceToken()
+	if err != nil {
+		return store.APIToken{}, "", err
+	}
+	token, err := s.db.APITokenCreate(ctx, store.APITokenParams{Name: name, Scope: scope, TokenHash: HashToken(secret)})
+	if err != nil {
+		return store.APIToken{}, "", fmt.Errorf("auth: add api token: %w", err)
+	}
+	return token, secret, nil
+}
+
+// defaultColors are handed to people added from the command line, in turn;
+// they are the four the design uses, and Admin can change them.
+var defaultColors = []string{"#9ec9ff", "#ffb3d4", "#9be7b8", "#cbb8ff"}
+
+// ParentAdd creates a parent with a PIN: the first step on an empty database.
+// The initial and the colour get defaults to change in Admin.
+func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return store.Person{}, errors.New("auth: a parent needs a name")
+	}
+	if !ValidPIN(pin) {
+		return store.Person{}, ErrInvalidPIN
+	}
+	// Checked before anyone is made, so a taken PIN does not leave a parent
+	// behind with no way in.
+	if err := s.pinFree(ctx, 0, pin); err != nil {
+		return store.Person{}, err
+	}
+	count, err := s.db.PeopleCount(ctx)
+	if err != nil {
+		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+	}
+	first, _ := utf8.DecodeRuneInString(name)
+	person, err := s.db.PersonCreate(ctx, store.PersonParams{
+		Name:      name,
+		Initial:   string(unicode.ToUpper(first)),
+		Color:     defaultColors[count%len(defaultColors)],
+		Role:      RoleParent,
+		SortOrder: count,
+		Active:    true,
+	})
+	if err != nil {
+		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
+	}
+	if err := s.SetPIN(ctx, person.ID, pin); err != nil {
+		return store.Person{}, err
+	}
+	return s.db.PersonGet(ctx, person.ID)
+}
+
+// PinReset sets a new PIN for the person with this name, from the host. It
+// is the way back in for a parent who forgot theirs, since nobody else may
+// change it. It also clears their lockouts.
+func (s *Service) PinReset(ctx context.Context, name, pin string) (store.Person, error) {
+	person, err := s.db.PersonByName(ctx, strings.TrimSpace(name))
+	if err != nil {
+		return store.Person{}, fmt.Errorf("auth: reset pin: %w", err)
+	}
+	if err := s.SetPIN(ctx, person.ID, pin); err != nil {
+		return store.Person{}, err
+	}
+	return person, nil
+}

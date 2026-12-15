@@ -1,0 +1,339 @@
+package httpapi
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// liveMessage is one server-sent event as the browser's EventSource sees it.
+type liveMessage struct {
+	event string
+	data  string
+}
+
+// stream opens the event stream at baseURL as c and returns its messages. The
+// channel closes when the stream ends.
+func stream(t *testing.T, c *apitest.Client, baseURL string) <-chan liveMessage {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/events", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Sign(req)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/event-stream") {
+		t.Fatalf("Content-Type = %q, want text/event-stream", ct)
+	}
+
+	out := make(chan liveMessage, 16)
+	go func() {
+		defer close(out)
+		var msg liveMessage
+		scanner := bufio.NewScanner(resp.Body)
+		for scanner.Scan() {
+			line := scanner.Text()
+			switch {
+			case strings.HasPrefix(line, "event:"):
+				msg.event = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+			case strings.HasPrefix(line, "data:"):
+				msg.data = strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			case line == "" && msg != (liveMessage{}):
+				out <- msg
+				msg = liveMessage{}
+			}
+		}
+	}()
+	return out
+}
+
+// next waits for the stream's next message.
+func next(t *testing.T, messages <-chan liveMessage) liveMessage {
+	t.Helper()
+	select {
+	case msg, open := <-messages:
+		if !open {
+			t.Fatal("the stream ended")
+		}
+		return msg
+	case <-time.After(5 * time.Second):
+		t.Fatal("no message within 5 seconds")
+		return liveMessage{}
+	}
+}
+
+func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	messages := stream(t, ts.AsDevice(t), ts.URL)
+
+	hello := next(t, messages)
+	if hello.event != "hello" {
+		t.Fatalf("the first message is %q, want hello", hello.event)
+	}
+	var h wire.LiveHello
+	if err := json.Unmarshal([]byte(hello.data), &h); err != nil || h.Version != "test" {
+		t.Fatalf("hello data %q: %+v %v", hello.data, h, err)
+	}
+
+	// The payload stays inside the process: the stream says what kind of
+	// thing changed and which queries to refetch, nothing more.
+	ts.Bus.Publish(t.Context(), events.Event{
+		Type: "chore.completed", Topics: []string{"todos", "stars"},
+		Data: map[string]any{"secret": "Philip did the bins"},
+	})
+	change := next(t, messages)
+	if change.event != "change" {
+		t.Fatalf("a published event went out as %q, want change", change.event)
+	}
+	if strings.Contains(change.data, "Philip") || strings.Contains(change.data, "secret") {
+		t.Fatalf("the payload crossed the stream: %s", change.data)
+	}
+	var c wire.LiveChange
+	if err := json.Unmarshal([]byte(change.data), &c); err != nil {
+		t.Fatal(err)
+	}
+	if c.Type != "chore.completed" || !slices.Equal(c.Topics, []string{"todos", "stars"}) {
+		t.Fatalf("change: %+v", c)
+	}
+
+	// An event with no topics still goes out, with a list and not null.
+	ts.Bus.Publish(t.Context(), events.Event{Type: "token.created"})
+	if msg := next(t, messages); msg.event != "change" || !strings.Contains(msg.data, `"topics":[]`) {
+		t.Fatalf("an event with no topics: %+v", msg)
+	}
+}
+
+func TestEventStreamPings(t *testing.T) {
+	t.Parallel()
+	old := pingEvery
+	pingEvery = 20 * time.Millisecond
+	t.Cleanup(func() { pingEvery = old })
+
+	ts := newTestServer(t)
+	messages := stream(t, ts.AsDevice(t), ts.URL)
+	if msg := next(t, messages); msg.event != "hello" {
+		t.Fatalf("first message %q", msg.event)
+	}
+	ping := next(t, messages)
+	if ping.event != "ping" {
+		t.Fatalf("got %q, want ping", ping.event)
+	}
+	var p wire.LivePing
+	if err := json.Unmarshal([]byte(ping.data), &p); err != nil || !p.At.Equal(testNow) {
+		t.Fatalf("ping data %q: %v", ping.data, err)
+	}
+}
+
+func TestEventStreamNeedsADevice(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/events", nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
+}
+
+// The real server has a write timeout, and the stream has to outlive it: a
+// wall that lost its stream after a minute would only ever update by polling.
+func TestEventStreamOutlivesTheWriteTimeout(t *testing.T) {
+	// Not parallel: it runs against real 200ms timeouts, which a busy machine would trip.
+	ts := newTestServer(t)
+
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httpserver.New(ln.Addr().String(), ts.Handler, httpserver.Timeouts{
+		ReadHeader: time.Second, Read: 200 * time.Millisecond, Write: 200 * time.Millisecond, Idle: time.Second,
+	})
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	baseURL := "http://" + ln.Addr().String()
+
+	// The timeout is real: an ordinary request on this server still works.
+	resp, err := http.Get(baseURL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+
+	messages := stream(t, ts.AsDevice(t), baseURL)
+	if msg := next(t, messages); msg.event != "hello" {
+		t.Fatalf("first message %q", msg.event)
+	}
+
+	// Well past both timeouts, twice over.
+	for _, kind := range []string{"first.change", "second.change"} {
+		time.Sleep(500 * time.Millisecond)
+		ts.Bus.Publish(t.Context(), events.Event{Type: kind, Topics: []string{"todos"}})
+		msg := next(t, messages)
+		if msg.event != "change" || !strings.Contains(msg.data, kind) {
+			t.Fatalf("after the write timeout: %+v", msg)
+		}
+	}
+}
+
+func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	// A reader that never reads: connect, take hello, then stop reading.
+	messages := stream(t, ts.AsDevice(t), ts.URL)
+	if msg := next(t, messages); msg.event != "hello" {
+		t.Fatalf("first message %q", msg.event)
+	}
+	// The handler drains its subscription as fast as the socket takes it, so
+	// this only shows the stream survives a burst far larger than the bus's
+	// buffer without losing its place or its framing.
+	const burst = 500
+	for range burst {
+		ts.Bus.Publish(t.Context(), events.Event{Type: "burst", Topics: []string{"todos"}})
+	}
+	got := 0
+	for {
+		select {
+		case msg, open := <-messages:
+			if !open {
+				// Dropped for falling behind: the browser reconnects and
+				// refetches everything. Either outcome is correct; a hang or
+				// a garbled message is not.
+				return
+			}
+			if msg.event != "change" || !strings.Contains(msg.data, "burst") {
+				t.Fatalf("a garbled message: %+v", msg)
+			}
+			got++
+			if got == burst {
+				return
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the stream hung after %d of %d messages", got, burst)
+		}
+	}
+}
+
+// With no module using an outside system yet, Admin lists what the plan
+// names, each as planned. The list is the parents': a wall is refused.
+func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/integrations", nil), http.StatusForbidden)
+	list := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/integrations", nil))
+	keys := make([]string, 0, 9)
+	for _, i := range list.Integrations {
+		keys = append(keys, i.Key)
+		if i.State != "planned" || i.Module != "" || !strings.Contains(i.Detail, "Phase ") {
+			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
+		}
+	}
+	want := []string{"home_assistant", "google_calendar", "gmail", "budget", "immich", "strava", "plex_seerr", "voice", "authentik"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("keys %v", keys)
+	}
+	// One nobody has built cannot be set up or asked.
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/integrations/gmail",
+		wire.IntegrationInput{Settings: map[string]string{}}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPost, "/api/v1/integrations/gmail/check", nil),
+		http.StatusNotFound)
+}
+
+func TestHealthIsDegradedWhenTheDatabaseIsGone(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	ts.DB.Close()
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/health", nil)
+	apitest.WantStatus(t, resp, http.StatusServiceUnavailable)
+	h := apitest.Decode[wire.Health](t, resp)
+	if h.Status != "degraded" || h.Database != "unreachable" || h.Version != "test" {
+		t.Fatalf("health: %+v", h)
+	}
+	// The liveness probe does not care: restarting the app does not bring a
+	// database back.
+	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous(), http.MethodGet, "/healthz", nil), http.StatusOK)
+	// And anything that needs the database is a 500 that says nothing.
+	resp = apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/session", nil)
+	if got := apitest.WantProblem(t, resp, http.StatusInternalServerError); got != "internal error" {
+		t.Fatalf("detail %q", got)
+	}
+}
+
+func TestOpenAPIDocumentIsServed(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	resp := apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/openapi.json", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	doc := apitest.Decode[struct {
+		Paths      map[string]any `json:"paths"`
+		Components struct {
+			SecuritySchemes map[string]any `json:"securitySchemes"`
+		} `json:"components"`
+	}](t, resp)
+	if doc.Paths["/people"] == nil || doc.Paths["/todos/{source}/{id}/done"] == nil {
+		t.Fatalf("paths missing from the document: %d paths", len(doc.Paths))
+	}
+	for scheme := range kit.SecuritySchemes() {
+		if doc.Components.SecuritySchemes[scheme] == nil {
+			t.Errorf("security scheme %q missing", scheme)
+		}
+	}
+}
+
+// syncBuffer is a log a test reads while the server is still writing it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
+	t.Parallel()
+	var out syncBuffer
+	env := apitest.Start(t, func(p apitest.Parts) http.Handler {
+		return New(Deps{Home: p.Home, Modules: p.Modules, Auth: p.Auth}).Handler()
+	}, apitest.WithLog(slog.New(slog.NewTextHandler(&out, nil))))
+	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	id := resp.Header.Get("X-Request-Id")
+	if len(id) != 12 {
+		t.Fatalf("X-Request-Id %q", id)
+	}
+	if line := out.String(); !strings.Contains(line, "request_id="+id) || !strings.Contains(line, "path=/api/v1/people") {
+		t.Fatalf("no request line with id %s in: %s", id, line)
+	}
+	other := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
+	if other.Header.Get("X-Request-Id") == id {
+		t.Fatal("two requests share an id")
+	}
+}

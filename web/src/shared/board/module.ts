@@ -1,0 +1,77 @@
+import type { ComponentType } from 'react';
+import type { DockItem } from '@/shared/ds';
+import type { Metric } from './metric';
+import type { Sheet } from './sheet';
+import type { Widget } from './widget';
+
+/**
+One page a module answers.
+*/
+export interface ModuleRoute {
+  path: string;
+  Component: ComponentType;
+  /**
+  What the page is called, at its top and in the trail of the pages under
+  it. Left out, the module's name.
+  */
+  title?: string;
+  /**
+  The address of the page this one is reached from: "/goals" for
+  "/goals/year". It is where back goes and what comes before this page in
+  the trail. Left out for a module's first page.
+  */
+  parent?: string;
+}
+
+/**
+One section of Admin a module brings: the forms for what it keeps.
+*/
+export interface AdminSection {
+  /**
+  Its address under /admin: "chores".
+  */
+  path: string;
+  label: string;
+  /**
+  One line on the Admin overview saying what is set up there.
+  */
+  about: string;
+  Component: ComponentType;
+}
+
+/**
+Everything one area of the dashboard brings: its place in the dock, its
+pages, the widgets it can put on a board and the sheets it can open. The
+shell is built from the list of these and knows nothing else about a module.
+*/
+export interface Module {
+  id: string;
+  name: string;
+  /**
+  Its place in the dock. Leave out for a module with no screen of its own.
+  */
+  nav?: DockItem;
+  routes?: readonly ModuleRoute[];
+  widgets?: readonly Widget[];
+  sheets?: readonly Sheet[];
+  /**
+  Its sections in Admin.
+  */
+  admin?: readonly AdminSection[];
+  /**
+  Numbers it keeps that a goal can follow.
+  */
+  metrics?: readonly Metric[];
+  /**
+  How many things each person still has to do because of this module, by
+  person id. The shell adds every module's together for the faces in the dock.
+  */
+  useAttention?: () => Readonly<Record<number, number>>;
+}
+
+/**
+Declares a module. The shape is checked here so a manifest reads as plain data.
+*/
+export function defineModule(module: Module): Module {
+  return module;
+}

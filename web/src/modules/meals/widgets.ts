@@ -1,0 +1,48 @@
+import { defineSheet, defineWidget, noSettings } from '@/shared/board';
+import { DinnerSheet } from './DinnerSheet';
+import { DINNER_SHEET, TONIGHT_TILE, WEEK_TILE } from './mealsBoard';
+import { DinnerCardsTile, GroceriesTile, StockTile } from './PageTiles';
+import { TonightTile } from './TonightTile';
+import { WeekTile } from './WeekTile';
+
+export const tonightWidget = defineWidget({
+  id: TONIGHT_TILE,
+  name: 'Dinner tonight',
+  sizes: ['2x1', '1x1', '2x2'],
+  parse: noSettings,
+  Component: TonightTile,
+});
+
+export const weekWidget = defineWidget({
+  id: WEEK_TILE,
+  name: 'Dinners this week',
+  sizes: ['1x1', '1x2', '2x1'],
+  parse: noSettings,
+  Component: WeekTile,
+});
+
+export const dinnerCardsWidget = defineWidget({
+  id: 'meals.days',
+  name: "The week's dinners, as cards",
+  sizes: ['6x1', '4x1', '4x2', '3x2'],
+  parse: noSettings,
+  Component: DinnerCardsTile,
+});
+
+export const groceriesWidget = defineWidget({
+  id: 'meals.groceries',
+  name: 'Grocery list',
+  sizes: ['4x2', '3x2', '2x2', '2x3', '6x2'],
+  parse: noSettings,
+  Component: GroceriesTile,
+});
+
+export const stockWidget = defineWidget({
+  id: 'meals.stock',
+  name: 'Meals in stock',
+  sizes: ['2x2', '1x2', '2x1', '1x1'],
+  parse: noSettings,
+  Component: StockTile,
+});
+
+export const dinnerSheet = defineSheet({ id: DINNER_SHEET, Component: DinnerSheet });

@@ -1,0 +1,69 @@
+import { Checkbox, Group, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { pick } from '../internal/pick';
+import classes from './TickRow.module.css';
+
+interface TickRowProperties {
+  label: string;
+  /**
+  A second, smaller line: when it is due or who helps.
+  */
+  detail?: string;
+  /**
+  The second line needs attention (it is late), so it is drawn in coral.
+  */
+  isDetailUrgent?: boolean;
+  isDone: boolean;
+  onChange: (isDone: boolean) => void;
+  /**
+  lg is the big row on a personal dashboard; md is everywhere else.
+  */
+  size?: 'md' | 'lg';
+  /**
+  Fills the tick with a person's colour instead of the default.
+  */
+  color?: string;
+  /**
+  Something at the far end of the row, such as a pill.
+  */
+  aside?: ReactNode;
+}
+
+/**
+One thing to do. The whole row is the touch target; done is struck through.
+*/
+export function TickRow({
+  label,
+  detail,
+  isDetailUrgent = false,
+  isDone,
+  onChange,
+  size = 'md',
+  color,
+  aside,
+}: TickRowProperties) {
+  return (
+    <Checkbox.Card
+      className={pick(classes, 'row')}
+      checked={isDone}
+      onChange={onChange}
+      data-size={size}
+    >
+      <Group wrap="nowrap" gap={size === 'lg' ? 'lg' : 'sm'}>
+        <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
+        <Stack gap={0} flex={1}>
+          <Text className={pick(classes, 'label')} size={size === 'lg' ? 'xl' : 'md'} kind="strong">
+            {label}
+          </Text>
+          {detail ? (
+            <Text size="sm" {...(isDetailUrgent ? { c: 'coral.7', fw: 700 } : { c: 'dimmed' })}>
+              {detail}
+            </Text>
+          ) : null}
+        </Stack>
+        {aside}
+      </Group>
+    </Checkbox.Card>
+  );
+}

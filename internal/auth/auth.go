@@ -1,0 +1,145 @@
+// Package auth decides who is asking and what they may do.
+//
+// There are four ways to prove who you are: a device token (the wall, or a
+// browser someone enrolled), a PIN session on top of a device, the sign-in
+// proxy's headers, and a service token. Each request resolves to one
+// Principal; handlers and domain packages ask it questions (Parent, Is) and
+// never look at cookies or headers themselves.
+package auth
+
+import "context"
+
+// Kind is the credential a Principal was resolved from.
+type Kind string
+
+// The kinds of principal. A PIN session beats the device it was started on.
+const (
+	KindNone    Kind = "none"
+	KindDevice  Kind = "device"
+	KindPIN     Kind = "pin"
+	KindSSO     Kind = "sso"
+	KindService Kind = "service"
+)
+
+// The roles a person can have, and the scopes a service token can.
+const (
+	RoleParent = "parent"
+	RoleKid    = "kid"
+
+	ScopeRead  = "read"
+	ScopeWrite = "write"
+	ScopeAdmin = "admin"
+)
+
+// Cap is the capability an API operation requires.
+type Cap int
+
+// The capabilities, from least to most.
+const (
+	// CapPublic needs no principal at all.
+	CapPublic Cap = iota + 1
+	// CapWall needs any authenticated principal; a service token also needs
+	// the write scope for anything but a GET.
+	CapWall
+	// CapParent needs a parent: a parent's PIN session, a parent signed in
+	// through the proxy, or a service token with the admin scope.
+	CapParent
+)
+
+// String names the capability for logs and the OpenAPI document.
+func (c Cap) String() string {
+	switch c {
+	case CapPublic:
+		return "public"
+	case CapWall:
+		return "wall"
+	case CapParent:
+		return "parent"
+	default:
+		return "unknown"
+	}
+}
+
+// Principal is who a request comes from.
+type Principal struct {
+	Kind Kind
+	// DeviceID is set for a device and for a PIN session on it.
+	DeviceID int64
+	// PersonID is set for a PIN session and for a proxy sign-in; zero when a
+	// proxy user has no linked person.
+	PersonID int64
+	// Role is "parent", "kid" or empty. For a proxy sign-in it is "parent"
+	// when the parent group is present.
+	Role string
+	// Scope is a service token's: "read", "write" or "admin".
+	Scope string
+}
+
+// Authenticated reports whether the request proved anything about itself.
+func (p Principal) Authenticated() bool { return p.Kind != "" && p.Kind != KindNone }
+
+// Parent reports whether the principal may do what a parent may: a parent
+// signed in by PIN or through the proxy, or a service token with the admin
+// scope.
+func (p Principal) Parent() bool {
+	switch p.Kind {
+	case KindPIN, KindSSO:
+		return p.Role == RoleParent
+	case KindService:
+		return p.Scope == ScopeAdmin
+	case KindNone, KindDevice:
+		return false
+	default:
+		return false
+	}
+}
+
+// Is reports whether the principal is that person, signed in by PIN or
+// through the proxy. A device is nobody, and neither is a service token.
+func (p Principal) Is(personID int64) bool {
+	if personID == 0 || p.PersonID != personID {
+		return false
+	}
+	return p.Kind == KindPIN || p.Kind == KindSSO
+}
+
+// Allows reports whether the principal has a capability for a request with
+// the given HTTP method.
+func (p Principal) Allows(need Cap, method string) bool {
+	switch need {
+	case CapPublic:
+		return true
+	case CapWall:
+		if !p.Authenticated() {
+			return false
+		}
+		if p.Kind == KindService && method != "GET" && method != "HEAD" {
+			return p.Scope == ScopeWrite || p.Scope == ScopeAdmin
+		}
+		return true
+	case CapParent:
+		return p.Parent()
+	default:
+		return false
+	}
+}
+
+type contextKey struct{}
+
+// With returns a context carrying the request's identity.
+func With(ctx context.Context, id Identity) context.Context {
+	return context.WithValue(ctx, contextKey{}, id)
+}
+
+// From returns the principal of the request ctx belongs to. Outside a request
+// it is the zero Principal, which is nobody.
+func From(ctx context.Context) Principal { return IdentityFrom(ctx).Principal }
+
+// IdentityFrom returns everything Resolve learned about the request.
+func IdentityFrom(ctx context.Context) Identity {
+	id, _ := ctx.Value(contextKey{}).(Identity)
+	if id.Principal.Kind == "" {
+		id.Principal.Kind = KindNone
+	}
+	return id
+}

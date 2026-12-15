@@ -1,0 +1,191 @@
+import type { MantineColorsTuple } from '@mantine/core';
+
+/**
+The raw values of the wall's design system. This file and the others in
+shared/theme are the only place a colour, a size or a font is written down;
+everything else reads them through the Mantine theme.
+
+Sizes are written at the phone scale (1rem = 16px). The wall surface raises the
+root font size with the viewport (see wallSurface.css), so on the 27-inch wall
+every value here is drawn 1.5 times larger: body text 24px, blocks 30px apart.
+*/
+
+/**
+The design colour of each tuple sits at this index, which is the shade Mantine fills with.
+*/
+export const FILL_SHADE = 5;
+
+export const ink: MantineColorsTuple = [
+  '#f2f0fa',
+  '#d9d6e6',
+  '#b4b1c4',
+  '#8a8799',
+  '#4a4a5a',
+  '#1d1d27',
+  '#17171f',
+  '#121218',
+  '#0b0b10',
+  '#050508',
+];
+
+/**
+The light counterpart of ink: what "primary" means in the dark scheme.
+*/
+export const chalk: MantineColorsTuple = [
+  '#ffffff',
+  '#ffffff',
+  '#fbfaff',
+  '#f7f6fd',
+  '#f4f2fb',
+  '#f2f0fa',
+  '#e4e1f0',
+  '#d9d6e6',
+  '#c5c2d4',
+  '#b4b1c4',
+];
+
+/**
+Yellow: the whole family.
+*/
+export const sun: MantineColorsTuple = [
+  '#fffbe6',
+  '#fff6cc',
+  '#fff0a8',
+  '#ffea90',
+  '#ffe682',
+  '#ffe37a',
+  '#f5d24a',
+  '#e0bb2e',
+  '#b89614',
+  '#8a6f08',
+];
+
+/**
+Coral: needs attention, and nothing else.
+*/
+export const coral: MantineColorsTuple = [
+  '#fff0ec',
+  '#ffddd4',
+  '#ffc6b8',
+  '#ffad9a',
+  '#ff9a83',
+  '#ff8a70',
+  '#f06f52',
+  '#d4573b',
+  '#a8412a',
+  '#7a2d1b',
+];
+
+/**
+Christmas green, the dark surface of that preset.
+*/
+export const pine: MantineColorsTuple = [
+  '#eef6ee',
+  '#d5e8d8',
+  '#a9cfb1',
+  '#6fa67d',
+  '#2f6b45',
+  '#0f3d24',
+  '#0c331e',
+  '#092818',
+  '#061d11',
+  '#03120a',
+];
+
+/**
+Christmas red, the banner of that preset.
+*/
+export const berry: MantineColorsTuple = [
+  '#fff0f0',
+  '#ffd9d9',
+  '#f5b0b0',
+  '#e98484',
+  '#d94f4f',
+  '#c92a2a',
+  '#b02323',
+  '#931c1c',
+  '#741515',
+  '#540e0e',
+];
+
+export const surfaces = {
+  light: {
+    ground: '#f2f0fa',
+    surface: '#ffffff',
+    lane: '#f2f0fa',
+    text: '#1d1d27',
+    dimmed: '#4a4a5a',
+    border: '#1d1d27',
+  },
+  dark: {
+    ground: '#15141b',
+    surface: '#23222c',
+    lane: '#2c2b37',
+    text: '#f2f0fa',
+    dimmed: '#b4b1c4',
+    border: '#0b0b10',
+    contrast: '#0b0b10',
+    shadow: '#0b0b10',
+  },
+  /**
+  Text on a person colour, yellow or coral is ink in both schemes.
+  */
+  onFill: '#1d1d27',
+  now: '#e03131',
+} as const;
+
+export const fonts = {
+  text: "'Nunito Variable', Nunito, system-ui, sans-serif",
+  display: "'Fredoka Variable', Fredoka, system-ui, sans-serif",
+} as const;
+
+/**
+Text sizes in px at the phone scale. Five steps, no others.
+*/
+export const textPx = { xs: 12, sm: 14, md: 16, lg: 20, xl: 24 } as const;
+
+/**
+Heading sizes in px at the phone scale. h1 is the clock and the big numbers.
+*/
+export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as const;
+
+export const spacingPx = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
+
+export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
+
+/**
+One border width for every outlined thing, and one offset for the hard shadow in two depths.
+*/
+export const borderPx = 2;
+export const shadowPx = { sm: 3, md: 6 } as const;
+
+/**
+Component sizes. Three per component: sm is dense (lists, phone), md is the
+default, lg is the main touch target on the wall (84px there).
+*/
+export const controlPx = {
+  button: {
+    sm: { height: 36, paddingX: 14, text: 'sm' },
+    md: { height: 44, paddingX: 20, text: 'md' },
+    lg: { height: 56, paddingX: 28, text: 'lg' },
+  },
+  badge: {
+    sm: { height: 22, paddingX: 8, text: 'xs' },
+    md: { height: 28, paddingX: 12, text: 'sm' },
+    lg: { height: 36, paddingX: 16, text: 'md' },
+  },
+  avatar: { sm: 28, md: 40, lg: 48, xl: 64 },
+  tick: { sm: 20, md: 24, lg: 40 },
+  progress: { sm: 8, md: 14, lg: 20 },
+} as const;
+
+/**
+The day schedule: how tall one hour is drawn.
+Fourteen hours at this height fill the Today screen's schedule block on the wall.
+*/
+export const schedulePx = { hour: 44 } as const;
+
+/**
+The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capped for raw 4K.
+*/
+export const rootFontSize = 'clamp(16px, 0.9vw, 36px)';

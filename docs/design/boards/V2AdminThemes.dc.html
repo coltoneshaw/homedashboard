@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin: themes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#f2f0fa;color:#1d1d27;font-family:Nunito,system-ui,sans-serif;padding:36px 40px;display:flex;flex-direction:column;gap:24px">
+<div style="display:flex;align-items:center;justify-content:space-between;height:64px;flex-shrink:0"><h1 style="margin:0;font-family:Fredoka,sans-serif;font-size:48px;font-weight:700;line-height:1">Admin</h1><div style="display:flex;gap:8px"><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#fff">People</span><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#fff">Chores</span><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#fff">Rewards</span><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#1d1d27;color:#fff">Themes</span><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#fff">Integrations</span><span style="height:48px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px;border:2px solid #1d1d27;font-size:18px;font-weight:800;background:#fff">Devices</span></div></div><div style="flex:1;min-height:0;display:flex;gap:24px"><div style="flex:1;min-width:0;border:3px solid #1d1d27;border-radius:32px;box-shadow:8px 8px 0 #1d1d27;box-sizing:border-box;padding:28px;background:#fff;display:flex;flex-direction:column;gap:8px;min-height:0"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><span style="font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;">Ready-made themes</span><span style="font-size:17px;font-weight:700;color:#4a4a5a">Turns on by itself on its dates</span></div><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><div onClick="{{ r.pick }}" style="{{ r.style }}"><span style="display:flex;gap:4px"><span style="width:26px;height:26px;border-radius:8px;border:2px solid #1d1d27;background:{{ r.c1 }}"></span><span style="width:26px;height:26px;border-radius:8px;border:2px solid #1d1d27;background:{{ r.c2 }}"></span><span style="width:26px;height:26px;border-radius:8px;border:2px solid #1d1d27;background:{{ r.c3 }}"></span></span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:21px;font-weight:800">{{ r.name }}</span><span style="font-size:16px;font-weight:700;color:#4a4a5a">{{ r.runs }}</span></span><button onClick="{{ r.tog }}" style="{{ r.togStyle }}">{{ r.togLabel }}</button></div></sc-for><button style="margin-top:auto;height:56px;border-radius:16px;border:3px dashed #1d1d27;background:none;font-size:20px;font-weight:800">+ Copy one to make your own</button></div><div style="width:600px;flex-shrink:0;display:flex;flex-direction:column;gap:24px;min-height:0"><div style="border:3px solid #1d1d27;border-radius:32px;box-shadow:8px 8px 0 #1d1d27;box-sizing:border-box;padding:28px;padding:24px;background:#fff;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px"><div style="font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;">{{ selName }} swaps these</div><div style="{{ selBanner }}">{{ selGreet }}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px"><span style="font-size:20px;font-weight:800">Banner</span><span style="display:flex;gap:8px"><span style="display:inline-flex;align-items:center;gap:8px;height:44px;border:2px solid #1d1d27;border-radius:999px;padding:0 16px;font-size:18px;font-weight:800;background:#fff;white-space:nowrap">{{ selBannerText }}</span></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px"><span style="font-size:20px;font-weight:800">Colour scheme</span><span style="display:flex;gap:8px;align-items:center"><span style="width:40px;height:40px;border-radius:10px;border:2px solid #1d1d27;background:{{ d1 }}"></span><span style="width:40px;height:40px;border-radius:10px;border:2px solid #1d1d27;background:{{ d2 }}"></span><span style="width:40px;height:40px;border-radius:10px;border:2px solid #1d1d27;background:{{ d3 }}"></span><span style="width:40px;height:40px;border-radius:10px;border:2px solid #1d1d27;background:{{ d4 }}"></span></span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px"><span style="font-size:20px;font-weight:800">Top decoration</span><span style="display:inline-flex;align-items:center;gap:8px;height:44px;border:2px solid #1d1d27;border-radius:999px;padding:0 16px;font-size:18px;font-weight:800;background:#fff;white-space:nowrap">{{ selDeco }}</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px"><span style="font-size:20px;font-weight:800">Runs</span><span style="display:inline-flex;align-items:center;gap:8px;height:44px;border:2px solid #1d1d27;border-radius:999px;padding:0 16px;font-size:18px;font-weight:800;background:#fff;white-space:nowrap">{{ selRuns }}</span></div><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px"><span style="font-size:20px;font-weight:800">Right now</span><span style="display:flex;gap:8px"><button onClick="{{ force }}" style="{{ forceStyle }}">{{ forceLabel }}</button></span></div><div style="margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:16px;font-weight:700;color:#4a4a5a;line-height:1.3">Layout and each person's colour never change.</span><a href="V2Themes.dc.html" style="display:inline-flex;align-items:center;height:48px;border-radius:999px;background:#1d1d27;color:#fff;padding:0 22px;font-size:18px;font-weight:800;white-space:nowrap">See it on the wall</a></div></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+state = { sel: 1, on: [true, true, true, true, true, true], forced: -1 };
+renderVals() {
+const s = this.state;
+const T = [["Everyday", "#f2f0fa", "#1d1d27", "#ffe37a", "#1d1d27", "", "#1d1d27", "Movie night \u00b7 5 of 7 jobs done", "All year", "None"], ["Christmas", "#edf6ee", "#c92a2a", "#ffc9c9", "#14532d", "#c92a2a", "#ffffff", "11 sleeps to Christmas", "Dec 1 to Dec 26", "String of lights"], ["Valentine's", "#fdeef3", "#d6336c", "#ffe3e3", "#a61e4d", "#e64980", "#ffffff", "Happy Valentine's Day", "Feb 7 to Feb 14", "Hearts"], ["Easter", "#f4f8e8", "#7b5cd6", "#fff3a0", "#5f3dc4", "#d8f5a2", "#1d1d27", "Egg hunt on Sunday at 10:00", "Week before Easter", "Eggs"], ["Halloween", "#fff1e0", "#e8590c", "#ffc078", "#2b2140", "#2b2140", "#ffc078", "Trick or treat at 6:00", "Oct 24 to Oct 31", "Orange and black bunting"], ["Birthday", "#f2f0fa", "#7b5cd6", "#ffe37a", "#1d1d27", "#cbb8ff", "#1d1d27", "Happy birthday, Winston!", "On each birthday", "Bunting in family colours"]];
+const set = (o) => this.setState({ sel: s.sel, on: s.on, forced: s.forced, ...o });
+const t = T[s.sel];
+return {
+rows: T.map((r, i) => ({ name: r[0], runs: r[8], c1: r[1], c2: r[3], c3: r[5] || r[4], pick: () => set({ sel: i }),
+style: 'display:flex;align-items:center;gap:16px;height:72px;flex-shrink:0;box-sizing:border-box;border:2px solid #1d1d27;border-radius:16px;padding:0 16px;cursor:pointer;background:' + (s.sel === i ? '#ffe37a' : '#fff'),
+tog: (e) => { if (e && e.stopPropagation) e.stopPropagation(); if (i > 0) set({ on: s.on.map((v, k) => (k === i ? !v : v)) }); },
+togLabel: i === 0 ? 'Default' : s.on[i] ? 'On' : 'Off',
+togStyle: 'width:104px;height:44px;border-radius:999px;border:2px solid #1d1d27;font-size:17px;font-weight:800;' + (s.on[i] ? 'background:#1d1d27;color:#fff' : 'background:#fff;color:#4a4a5a') })),
+selName: t[0], selGreet: t[7], selBannerText: t[5] ? 'Coloured banner with greeting' : 'Plain header', selDeco: t[9], selRuns: t[8],
+selBanner: 'height:84px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:3px solid #1d1d27;border-radius:20px;font-family:Fredoka,sans-serif;font-size:30px;font-weight:700;margin:6px 0 8px;background:' + (t[5] || t[1]) + ';color:' + t[6] + ';box-shadow:6px 6px 0 ' + t[2],
+d1: t[1], d2: t[3], d3: t[4], d4: t[2],
+force: () => set({ forced: s.forced === s.sel ? -1 : s.sel }),
+forceLabel: s.forced === s.sel ? 'Showing now · tap to stop' : 'Show it now',
+forceStyle: 'height:44px;border-radius:999px;border:2px solid #1d1d27;padding:0 18px;font-size:18px;font-weight:800;' + (s.forced === s.sel ? 'background:#ffe37a' : 'background:#fff')
+};
+}
+}
+</script>
+</body>
+</html>

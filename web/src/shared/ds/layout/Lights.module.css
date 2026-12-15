@@ -1,0 +1,28 @@
+.string {
+  display: flex;
+  justify-content: space-between;
+  overflow: hidden;
+  border-top: var(--wall-border-width) solid var(--wall-border);
+}
+
+.bulb {
+  flex-shrink: 0;
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-lg);
+  background: var(--mantine-color-coral-filled);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-top: 0;
+  border-radius: 0 0 var(--mantine-radius-xl) var(--mantine-radius-xl);
+
+  &:nth-child(4n + 2) {
+    background: var(--mantine-color-sun-filled);
+  }
+
+  &:nth-child(4n + 3) {
+    background: var(--mantine-color-brand-filled);
+  }
+
+  &:nth-child(4n) {
+    background: var(--mantine-color-banner-filled);
+  }
+}

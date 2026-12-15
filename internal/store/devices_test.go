@@ -1,0 +1,316 @@
+package store_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+func foundationDevice(t *testing.T, db *store.DB, name, tokenHash string) store.Device {
+	t.Helper()
+	d, err := db.DeviceCreate(t.Context(), store.DeviceParams{
+		Name: name, Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: tokenHash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestDeviceLifecycle(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(foundationAt)
+	db := storetest.OpenAt(t, clk)
+	ctx := t.Context()
+
+	wall := foundationDevice(t, db, "Living room wall", "hash-wall")
+	if wall.IdleSeconds != nil || wall.LastSeenAt != nil || !wall.CreatedAt.Equal(foundationAt) {
+		t.Fatalf("new device: %+v", wall)
+	}
+	phone := foundationDevice(t, db, "Colton's phone", "hash-phone")
+
+	if _, err := db.DeviceCreate(ctx, store.DeviceParams{
+		Name: "Living room wall", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: "hash-other",
+	}); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a second live device with the name should be ErrConflict, got %v", err)
+	}
+
+	idle := 120
+	wall, err := db.DeviceUpdate(ctx, wall.ID, store.DeviceParams{
+		Name: "Kitchen wall", Kind: "browser", IdleSeconds: &idle, LayoutMode: "stack", ColorScheme: "dark",
+		TokenHash: "ignored-on-update",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wall.Name != "Kitchen wall" || wall.Kind != "browser" || wall.IdleSeconds == nil || *wall.IdleSeconds != 120 ||
+		wall.LayoutMode != "stack" || wall.ColorScheme != "dark" {
+		t.Fatalf("after update: %+v", wall)
+	}
+	// The token did not move.
+	if got, err := db.DeviceByTokenHash(ctx, "hash-wall"); err != nil || got.ID != wall.ID {
+		t.Fatalf("update must not change the token: %+v %v", got, err)
+	}
+
+	clk.Advance(time.Minute)
+	if err := db.DeviceTouch(ctx, wall.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.DeviceGet(ctx, wall.ID); got.LastSeenAt == nil || !got.LastSeenAt.Equal(foundationAt.Add(time.Minute)) {
+		t.Fatalf("touch: %+v", got)
+	}
+
+	devices, err := db.DeviceList(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devices) != 2 || devices[0].ID != phone.ID || devices[1].ID != wall.ID {
+		t.Fatalf("list should be by name: %+v", devices)
+	}
+
+	// Rotating swaps the token; the old one is dead at once.
+	if _, err := db.DeviceSetTokenHash(ctx, wall.ID, "hash-rotated"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DeviceByTokenHash(ctx, "hash-wall"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("the old token should match nothing, got %v", err)
+	}
+	if got, err := db.DeviceByTokenHash(ctx, "hash-rotated"); err != nil || got.ID != wall.ID {
+		t.Fatalf("the new token should match: %+v %v", got, err)
+	}
+
+	// Revoking hides the device everywhere and frees its name.
+	if err := db.DeviceRevoke(ctx, wall.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DeviceGet(ctx, wall.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeviceGet after revoke: %v", err)
+	}
+	if _, err := db.DeviceByTokenHash(ctx, "hash-rotated"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeviceByTokenHash after revoke: %v", err)
+	}
+	if _, err := db.DeviceUpdate(ctx, wall.ID, store.DeviceParams{Name: "X", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto"}); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeviceUpdate after revoke: %v", err)
+	}
+	if _, err := db.DeviceSetTokenHash(ctx, wall.ID, "hash-again"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("DeviceSetTokenHash after revoke: %v", err)
+	}
+	if err := db.DeviceRevoke(ctx, wall.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("revoking twice: %v", err)
+	}
+	if list, _ := db.DeviceList(ctx); len(list) != 1 {
+		t.Errorf("%d live devices, want 1", len(list))
+	}
+	reused := foundationDevice(t, db, "Kitchen wall", "hash-new-kitchen")
+	if reused.ID == wall.ID {
+		t.Fatal("a reused name should be a new device")
+	}
+}
+
+func TestPinSessionsAndThrottle(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(foundationAt)
+	db := storetest.OpenAt(t, clk)
+	ctx := t.Context()
+	colton := foundationPerson(t, db, "Colton", "parent", 1)
+	wall := foundationDevice(t, db, "Living room wall", "hash-wall")
+
+	open := func(tokenHash string) store.PinSession {
+		t.Helper()
+		var sess store.PinSession
+		err := db.InTx(ctx, func(tx store.Tx) error {
+			var err error
+			sess, err = db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
+				TokenHash: tokenHash, DeviceID: wall.ID, PersonID: colton.ID,
+				ExpiresAt: clk.Now().Add(30 * time.Minute),
+			})
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sess
+	}
+
+	first := open("pin-1")
+	if first.PersonRole != "parent" || !first.PersonActive || first.EndedAt != nil ||
+		!first.CreatedAt.Equal(foundationAt) || !first.LastSeenAt.Equal(foundationAt) ||
+		!first.ExpiresAt.Equal(foundationAt.Add(30*time.Minute)) {
+		t.Fatalf("new session: %+v", first)
+	}
+
+	clk.Advance(time.Minute)
+	if err := db.PinSessionTouch(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.PinSessionByTokenHash(ctx, "pin-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.LastSeenAt.Equal(foundationAt.Add(time.Minute)) || got.ID != first.ID {
+		t.Fatalf("after touch: %+v", got)
+	}
+	if _, err := db.PinSessionByTokenHash(ctx, "no-such"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unknown token: %v", err)
+	}
+
+	// Ending is idempotent, and an ended session is still found (the caller
+	// decides what ended means).
+	if err := db.PinSessionEnd(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.PinSessionEnd(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.PinSessionByTokenHash(ctx, "pin-1"); got.EndedAt == nil || !got.EndedAt.Equal(clk.Now()) {
+		t.Fatalf("ended session: %+v", got)
+	}
+
+	// Ending by device and by person.
+	open("pin-2")
+	if err := db.InTx(ctx, func(tx store.Tx) error { return db.PinSessionEndForDeviceTx(ctx, tx, wall.ID) }); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.PinSessionByTokenHash(ctx, "pin-2"); got.EndedAt == nil {
+		t.Fatal("PinSessionEndForDeviceTx left the session open")
+	}
+	open("pin-3")
+	if err := db.PinSessionEndForPerson(ctx, colton.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.PinSessionByTokenHash(ctx, "pin-3"); got.EndedAt == nil {
+		t.Fatal("PinSessionEndForPerson left the session open")
+	}
+
+	// Revoking the device ends what is open on it.
+	open("pin-4")
+	if err := db.DeviceRevoke(ctx, wall.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.PinSessionByTokenHash(ctx, "pin-4"); got.EndedAt == nil {
+		t.Fatal("revoking the device left its PIN session open")
+	}
+
+	// The throttle row appears on first use, holds what is saved, and goes
+	// when a PIN is set.
+	phone := foundationDevice(t, db, "Phone", "hash-phone")
+	until := clk.Now().Add(5 * time.Minute)
+	err = db.InTx(ctx, func(tx store.Tx) error {
+		th, err := db.PinThrottleLockTx(ctx, tx, phone.ID)
+		if err != nil {
+			return err
+		}
+		if th.Failures != 0 || th.LockedUntil != nil {
+			t.Errorf("a new throttle row should be clean: %+v", th)
+		}
+		th.Failures, th.LockedUntil = 5, &until
+		return db.PinThrottleSaveTx(ctx, tx, th)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() store.PinThrottle {
+		t.Helper()
+		var th store.PinThrottle
+		err := db.InTx(ctx, func(tx store.Tx) error {
+			var err error
+			th, err = db.PinThrottleLockTx(ctx, tx, phone.ID)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return th
+	}
+	if th := read(); th.Failures != 5 || th.LockedUntil == nil || !th.LockedUntil.Equal(until) {
+		t.Fatalf("saved throttle: %+v", th)
+	}
+	if err := db.PinThrottleClear(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if th := read(); th.Failures != 0 || th.LockedUntil != nil {
+		t.Fatalf("after clearing: %+v", th)
+	}
+}
+
+func TestAPITokens(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(foundationAt)
+	db := storetest.OpenAt(t, clk)
+	ctx := t.Context()
+
+	ha, err := db.APITokenCreate(ctx, store.APITokenParams{Name: "Home Assistant", Scope: "write", TokenHash: "hash-ha"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ha.Scope != "write" || ha.LastUsedAt != nil || !ha.CreatedAt.Equal(foundationAt) {
+		t.Fatalf("new token: %+v", ha)
+	}
+	if _, err := db.APITokenCreate(ctx, store.APITokenParams{Name: "Home Assistant", Scope: "read", TokenHash: "hash-2"}); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a second live token with the name should be ErrConflict, got %v", err)
+	}
+	if _, err := db.APITokenCreate(ctx, store.APITokenParams{Name: "Backup", Scope: "admin", TokenHash: "hash-backup"}); err != nil {
+		t.Fatal(err)
+	}
+
+	clk.Advance(time.Hour)
+	if err := db.APITokenTouch(ctx, ha.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.APITokenByHash(ctx, "hash-ha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LastUsedAt == nil || !got.LastUsedAt.Equal(foundationAt.Add(time.Hour)) {
+		t.Fatalf("touch: %+v", got)
+	}
+
+	tokens, _ := db.APITokenList(ctx)
+	if len(tokens) != 2 || tokens[0].Name != "Backup" || tokens[1].Name != "Home Assistant" {
+		t.Fatalf("list should be by name: %+v", tokens)
+	}
+
+	if err := db.APITokenRevoke(ctx, ha.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.APITokenByHash(ctx, "hash-ha"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a revoked token should match nothing, got %v", err)
+	}
+	if err := db.APITokenRevoke(ctx, ha.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("revoking twice: %v", err)
+	}
+	if tokens, _ := db.APITokenList(ctx); len(tokens) != 1 {
+		t.Errorf("%d live tokens, want 1", len(tokens))
+	}
+	// The name is free again.
+	if _, err := db.APITokenCreate(ctx, store.APITokenParams{Name: "Home Assistant", Scope: "read", TokenHash: "hash-3"}); err != nil {
+		t.Fatalf("a revoked token's name should be reusable: %v", err)
+	}
+}
+
+// A row that points at nothing is refused by its foreign key, and the store
+// says so in its own words: no Postgres code leaves the package.
+func TestAForeignKeyRefusalIsErrReferenced(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
+	ctx := t.Context()
+	colton := foundationPerson(t, db, "Colton", "parent", 1)
+
+	err := db.InTx(ctx, func(tx store.Tx) error {
+		_, err := db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
+			TokenHash: "pin-orphan", DeviceID: 999_999, PersonID: colton.ID,
+			ExpiresAt: foundationAt.Add(time.Hour),
+		})
+		return err
+	})
+	if !errors.Is(err, store.ErrReferenced) {
+		t.Fatalf("a PIN session on a device that does not exist: %v, want ErrReferenced", err)
+	}
+	if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("one refusal matched two errors: %v", err)
+	}
+}

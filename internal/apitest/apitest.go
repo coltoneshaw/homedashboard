@@ -1,0 +1,378 @@
+// Package apitest is the harness a test drives the API with: a real server
+// over a scratch database of its own, a stopped clock, and clients that are
+// a wall, a person, a parent or a script.
+//
+// Every Env is its own world (database, clock, bus, server), so tests using
+// it share nothing: call t.Parallel() first.
+//
+// A module's test starts one with moduletest.New. This package does not
+// import the server, so the server's own tests can use it too; they hand
+// Start the handler to serve.
+package apitest
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+// Now is where every test's clock starts: Monday 2026-12-14 at 10:05 in
+// America/Chicago, the instant the screenshots were taken at.
+var Now = time.Date(2026, time.December, 14, 16, 5, 0, 0, time.UTC)
+
+// Today is the local date at Now.
+const Today = "2026-12-14"
+
+// PublicURL is the server's PUBLIC_URL in tests.
+const PublicURL = "http://wall.test"
+
+// Params are argon2id settings small enough to hash a PIN in a test without
+// anyone noticing.
+var Params = auth.Params{Memory: 8, Time: 1, Threads: 1, KeyLen: 16, SaltLen: 8}
+
+// Env is one test's world: a real server on a scratch database, with one
+// stopped clock shared by the store, the services and the handlers. Move
+// the clock with Clock.Advance.
+type Env struct {
+	// URL is the server's root, such as http://127.0.0.1:54321.
+	URL     string
+	DB      *store.DB
+	Clock   *clock.Manual
+	Bus     *events.Bus
+	Auth    *auth.Service
+	Modules *modules.Registry
+	// Src is the shared sources; a test may swap one for a fake.
+	Src *home.Sources
+
+	family  []store.Person
+	devices int
+}
+
+// Parts is what a server is built from, handed to whoever builds it.
+type Parts struct {
+	Home    home.Deps
+	Modules *modules.Registry
+	Auth    *auth.Service
+}
+
+type config struct {
+	auth    []func(*auth.Config)
+	modules func(home.Deps) []modules.Module
+	log     *slog.Logger
+	secrets outside.Secrets
+}
+
+// Option adjusts an Env before its server is built.
+type Option func(*config)
+
+// WithAuth adjusts the sign-in configuration: a proxy to trust, a shorter
+// PIN session.
+func WithAuth(adjust func(*auth.Config)) Option {
+	return func(c *config) { c.auth = append(c.auth, adjust) }
+}
+
+// WithModules serves these modules in place of the dashboard's own list. A
+// module that is not listed yet (or the example) is tested this way; one
+// that is listed needs no option.
+func WithModules(list func(home.Deps) []modules.Module) Option {
+	return func(c *config) { c.modules = list }
+}
+
+// WithSecrets starts the server with secrets for outside systems, as the
+// environment would give them: integration key, then name, then value.
+func WithSecrets(values map[string]map[string]string) Option {
+	return func(c *config) { c.secrets = outside.SecretsOf(values) }
+}
+
+// WithLog sends what the server logs somewhere a test can read it. Left
+// out, the logs are discarded.
+func WithLog(log *slog.Logger) Option {
+	return func(c *config) { c.log = log }
+}
+
+// Start builds one test's world and serves it. serve turns the parts into
+// the handler; moduletest.New passes the real server's.
+func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
+	t.Helper()
+	cfg := config{log: slog.New(slog.DiscardHandler)}
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	clk := clock.Fixed(Now)
+	db := storetest.OpenAt(t, clk)
+	bus := events.NewBus(clk, cfg.log)
+	src := &home.Sources{}
+	deps := home.Deps{
+		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
+		Secrets: cfg.secrets,
+	}
+	set := modules.New(deps)
+	if cfg.modules != nil {
+		set = modules.Of(deps, cfg.modules(deps))
+	}
+	authCfg := auth.Config{PublicURL: PublicURL, Params: Params}
+	for _, adjust := range cfg.auth {
+		adjust(&authCfg)
+	}
+	authSvc := auth.New(db, clk, cfg.log, authCfg)
+
+	srv := httptest.NewServer(serve(Parts{Home: set.Deps(), Modules: set, Auth: authSvc}))
+	t.Cleanup(srv.Close)
+	return &Env{URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src}
+}
+
+// People returns the sample family (Colton and Haley, parents; Philip and
+// Winston, kids), creating it the first time it is asked for. Nobody has a
+// PIN until a test sets one.
+func (ts *Env) People(t *testing.T) []store.Person {
+	t.Helper()
+	if ts.family == nil {
+		family, err := seed.Family(t.Context(), ts.DB)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts.family = family
+	}
+	return ts.family
+}
+
+// Person returns one of the sample family by name.
+func (ts *Env) Person(t *testing.T, name string) store.Person {
+	t.Helper()
+	family := ts.People(t)
+	for i := range family {
+		if family[i].Name == name {
+			return family[i]
+		}
+	}
+	t.Fatalf("no person named %s in the sample family", name)
+	return store.Person{}
+}
+
+// Client is one browser, or one script: it carries cookies and headers
+// from request to request, and keeps the cookies a response sets.
+type Client struct {
+	env *Env
+	// url is where requests go when it is not the Env's own server.
+	url     string
+	cookies map[string]string
+	headers map[string]string
+	// DeviceID and PersonID say who the client was made as; zero when not
+	// applicable.
+	DeviceID int64
+	PersonID int64
+}
+
+// Anonymous returns a client with no credentials at all.
+func (ts *Env) Anonymous() *Client {
+	return &Client{env: ts, cookies: map[string]string{}, headers: map[string]string{}}
+}
+
+// AsDevice returns a client enrolled as a new wall device, with nobody
+// signed in.
+func (ts *Env) AsDevice(t *testing.T) *Client {
+	t.Helper()
+	ts.devices++
+	device, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
+		Name: fmt.Sprintf("Test device %d", ts.devices), Kind: "wall",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := ts.Anonymous()
+	c.cookies[auth.DeviceCookieName] = token
+	c.DeviceID = device.ID
+	return c
+}
+
+// AsPerson returns a client on a new device with that person signed in by
+// PIN (without the PIN: the session is opened directly).
+func (ts *Env) AsPerson(t *testing.T, personID int64) *Client {
+	t.Helper()
+	c := ts.AsDevice(t)
+	token, _, err := ts.Auth.OpenPinSession(t.Context(), c.DeviceID, personID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.cookies[auth.PinCookieName] = token
+	c.PersonID = personID
+	return c
+}
+
+// AsParent returns a client with Colton, a parent, signed in by PIN.
+func (ts *Env) AsParent(t *testing.T) *Client {
+	t.Helper()
+	return ts.AsPerson(t, ts.Person(t, "Colton").ID)
+}
+
+// AsService returns a client holding a new service token with the scope.
+func (ts *Env) AsService(t *testing.T, scope string) *Client {
+	t.Helper()
+	ts.devices++
+	_, secret, err := ts.Auth.APITokenAdd(t.Context(), fmt.Sprintf("Test token %d", ts.devices), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := ts.Anonymous()
+	c.headers["Authorization"] = "Bearer " + secret
+	return c
+}
+
+// With returns a copy of the client that also sends a header.
+func (c *Client) With(header, value string) *Client {
+	clone := c.clone()
+	clone.headers[header] = value
+	return clone
+}
+
+// SetCookie puts a cookie on the client, as if a response had set it.
+func (c *Client) SetCookie(name, value string) { c.cookies[name] = value }
+
+// Sign puts the client's cookies and headers on a request a test builds by
+// hand, such as one that holds a stream open.
+func (c *Client) Sign(req *http.Request) {
+	for k, v := range c.headers {
+		req.Header.Set(k, v)
+	}
+	for name, value := range c.cookies {
+		//nolint:gosec // G124: a cookie a test client sends, not one a server sets
+		req.AddCookie(&http.Cookie{Name: name, Value: value})
+	}
+}
+
+// At returns a copy of the client that talks to another server: the same
+// cookies and headers, sent to a handler a test is serving by itself.
+func (c *Client) At(url string) *Client {
+	clone := c.clone()
+	clone.url = url
+	return clone
+}
+
+func (c *Client) clone() *Client {
+	clone := &Client{
+		env: c.env, url: c.url, cookies: map[string]string{}, headers: map[string]string{},
+		DeviceID: c.DeviceID, PersonID: c.PersonID,
+	}
+	for k, v := range c.cookies {
+		clone.cookies[k] = v
+	}
+	for k, v := range c.headers {
+		clone.headers[k] = v
+	}
+	return clone
+}
+
+// Do sends a request as the client and returns the response. path is from the
+// server's root, such as "/api/v1/people". A body is sent as JSON. Cookies
+// the response sets are kept on the client, as a browser would.
+func Do(t *testing.T, c *Client, method, path string, body any) *http.Response {
+	t.Helper()
+	var r io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r = bytes.NewReader(b)
+	}
+	base := c.env.URL
+	if c.url != "" {
+		base = c.url
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, base+path, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	c.Sign(req)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	for _, set := range resp.Cookies() {
+		if set.MaxAge < 0 || set.Value == "" {
+			delete(c.cookies, set.Name)
+			continue
+		}
+		c.cookies[set.Name] = set.Value
+	}
+	return resp
+}
+
+// Decode reads a JSON response body.
+func Decode[T any](t *testing.T, resp *http.Response) T {
+	t.Helper()
+	var v T
+	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+		t.Fatalf("decode %T: %v", v, err)
+	}
+	return v
+}
+
+// WantStatus fails the test, with the response body, when the status is not
+// the one expected.
+func WantStatus(t *testing.T, resp *http.Response, want int) {
+	t.Helper()
+	if resp.StatusCode == want {
+		return
+	}
+	body, _ := io.ReadAll(resp.Body)
+	t.Fatalf("%s %s: status %d, want %d; body: %s",
+		resp.Request.Method, resp.Request.URL.Path, resp.StatusCode, want, strings.TrimSpace(string(body)))
+}
+
+// Problem is the body of an error answer.
+type Problem struct {
+	Status int    `json:"status"`
+	Detail string `json:"detail"`
+	Errors []struct {
+		Message  string `json:"message"`
+		Location string `json:"location"`
+	} `json:"errors"`
+}
+
+// WantProblem checks an error answer's status and returns its sentence.
+func WantProblem(t *testing.T, resp *http.Response, status int) string {
+	t.Helper()
+	WantStatus(t, resp, status)
+	return Decode[Problem](t, resp).Detail
+}
+
+// Published subscribes to the bus and returns a function that reports the
+// events published since it was last called, as "type: topic,topic".
+func (ts *Env) Published(t *testing.T) func() []string {
+	t.Helper()
+	ch, cancel := ts.Bus.Subscribe()
+	t.Cleanup(cancel)
+	return func() []string {
+		var out []string
+		for {
+			select {
+			case e := <-ch:
+				out = append(out, e.Type+": "+strings.Join(e.Topics, ","))
+			default:
+				return out
+			}
+		}
+	}
+}

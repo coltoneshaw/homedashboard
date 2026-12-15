@@ -1,0 +1,17 @@
+/* Mantine's month view in the wall's look: chips in a person's colour with dark words. */
+.event {
+  --event-color: var(--wall-on-fill);
+}
+
+.monthViewDay[data-today] {
+  background: var(--mantine-color-sun-filled);
+  color: var(--wall-on-fill);
+}
+
+/*
+Mantine sizes a day in fixed pixels, which the wall's larger type outgrows.
+The same sum in theme units, so a day grows with the type.
+*/
+.monthViewDay {
+  height: calc(var(--mantine-spacing-xl) * (2.6 + var(--month-view-max-events, 2) * 1.2));
+}

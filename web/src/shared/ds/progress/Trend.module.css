@@ -1,0 +1,34 @@
+.trend {
+  height: var(--drawing-height, 5em);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+
+  /* A quick shape sits on a baseline; an opened chart has its own axes and fills its box. */
+  &:not([data-detailed]) .chart {
+    border-bottom: var(--wall-border-width) solid var(--mantine-color-text);
+  }
+
+  &[data-detailed] {
+    height: 100%;
+  }
+}
+
+.chart {
+  flex: 1;
+  min-height: 0;
+}
+
+.now {
+  font-family: var(--mantine-font-family-headings);
+  font-size: var(--mantine-h3-font-size);
+  /* The heading face is already heavy; asking for bold on top smears it. */
+  font-weight: var(--mantine-heading-font-weight);
+  line-height: 1;
+}
+
+.trend :global(.recharts-label) {
+  font-size: var(--mantine-font-size-sm);
+  fill: var(--mantine-color-text);
+}

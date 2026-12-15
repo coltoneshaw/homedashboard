@@ -1,0 +1,46 @@
+import { Group, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { Panel, Text } from '@/shared/ds';
+
+interface SignalRowProperties {
+  icon: ReactNode;
+  /**
+  What it is: "Garage".
+  */
+  title: string;
+  /**
+  How it stands, in plain words: "Open".
+  */
+  status: string;
+  /**
+  It needs someone to do something, so the row is coral.
+  */
+  isUrgent?: boolean;
+  /**
+  The button or buttons that deal with it.
+  */
+  action?: ReactNode;
+}
+
+/**
+One thing about the house and how it stands: a door, the garage, the
+heating, the laundry. Coral when it needs attention, quiet when it is fine.
+*/
+export function SignalRow({ icon, title, status, isUrgent = false, action }: SignalRowProperties) {
+  return (
+    <Panel kind={isUrgent ? 'urgent' : 'lane'} p="md" flex={1}>
+      <Group wrap="nowrap" gap="md" h="100%" align="center">
+        {icon}
+        <Stack gap={0} flex={1} miw={0}>
+          <Text size="lg" kind="strong">
+            {title}
+          </Text>
+          <Text size="sm" kind={isUrgent ? 'strong' : 'body'} tone={isUrgent ? 'plain' : 'quiet'}>
+            {status}
+          </Text>
+        </Stack>
+        {action}
+      </Group>
+    </Panel>
+  );
+}

@@ -1,0 +1,46 @@
+import { IconTarget } from '@tabler/icons-react';
+import { defineModule } from '@/shared/board';
+import { GoalsPage } from './GoalsPage';
+import { ResetPage } from './ResetPage';
+import {
+  goalSheet,
+  goalWidget,
+  keptWidget,
+  moneyGoalsWidget,
+  myGoalsWidget,
+  yearWidget,
+} from './widgets';
+import { YearPage } from './YearPage';
+import { GoalsAdmin } from './GoalsAdmin';
+import { YearAdmin } from './YearAdmin';
+
+/**
+The family's goals: the year's word, each goal as a tile that can go on any
+board, the goal full screen, Our year and the Sunday reset.
+*/
+export const goalsModule = defineModule({
+  id: 'goals',
+  name: 'Goals',
+  nav: { to: '/goals', label: 'Goals', icon: IconTarget },
+  routes: [
+    { path: '/goals/year', Component: YearPage, title: 'Our year', parent: '/goals' },
+    { path: '/goals/reset', Component: ResetPage, title: 'Sunday reset', parent: '/goals' },
+    { path: '/goals/:personId?', Component: GoalsPage },
+  ],
+  widgets: [yearWidget, goalWidget, keptWidget, myGoalsWidget, moneyGoalsWidget],
+  sheets: [goalSheet],
+  admin: [
+    {
+      path: 'goals',
+      label: 'Goals',
+      about: 'Every goal on the wall, its pillar and its owner.',
+      Component: GoalsAdmin,
+    },
+    {
+      path: 'year',
+      label: 'Our year',
+      about: 'The year’s word, statement, question and pillars.',
+      Component: YearAdmin,
+    },
+  ],
+});

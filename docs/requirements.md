@@ -37,6 +37,11 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | DEV-6 | When the room is dark the screen switches to dark mode and dims; late at night or with nobody around it turns off; touch or motion wakes it | interview | Decided |
 | DEV-9 | Light level and presence come from Home Assistant sensors, not hardware wired to the Pi | interview | Decided |
 | DEV-7 | Automatic screen wake and sleep | spec | Decided |
+| DEV-10 | The wall UI is designed for the 27-inch 4K panel at 1.5x scaling (2560 x 1440 layout); kiosk zoom stays adjustable | interview | Decided |
+| DEV-14 | Themes are preconfigured presets (Christmas, Valentine's, Easter, Halloween, Birthday, plus the everyday default). A preset swaps a set of components: the header banner, the colour scheme (background, accent, dark surfaces, shadow) and the top decoration. Layout and each person's colour never change. Presets turn on by date, can be forced on or off in Admin, and can be copied to make new ones | interview | Decided |
+| DEV-11 | A bottom dock holds navigation, voice and faces, so the kids can reach them | design | Proposed |
+| DEV-12 | No more than four blocks on a wall screen; anything more goes on its own page | interview ("very crammed") | Proposed |
+| DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Colour means a person; yellow means the whole family | interview | Decided |
 | DEV-8 | Degrades gracefully when an integration is unavailable | spec | Decided |
 
 ### Profiles and access
@@ -65,6 +70,20 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | ADM-2 | Create and edit profiles (name, photo, colour, PIN, role) | interview | Decided |
 | ADM-3 | Configure integrations (connect accounts, pick calendars, budget, etc.) | interview ("other things") | Proposed |
 | ADM-4 | Configure chores, rewards, thresholds and goals | spec | Proposed |
+| ADM-5 | Admin is plain and functional (standard Mantine forms and tables). It does not use the wall's playful style, and is used from a laptop or phone, not the wall | interview | Decided |
+| ADM-6 | Admin is a large part of the product: everything the wall shows must be editable there without touching the database | interview | Decided |
+| ADM-10 | People: profiles, colours, photos, PINs, roles, birthdays, link to Authentik user | interview | Proposed |
+| ADM-11 | Chores: job list, who does it, weekly or monthly, teams and rotation, stars per job | interview | Proposed |
+| ADM-12 | Rewards: reward list, star prices, on-wheel flag, spin cost, manual bank adjustment, redemption history | interview | Proposed |
+| ADM-13 | Meals: recipes, week plan, prep steps with lead time, usual store per grocery item | interview | Proposed |
+| ADM-14 | Goals: pillars, the year's word and guiding question, goal visibility, review rhythm, dates to protect | interview | Proposed |
+| ADM-15 | Calendar: which calendars feed the wall, how each maps to a person, what is hidden or shown under a neutral label | interview | Proposed |
+| ADM-16 | Themes: list of presets, on or off, run dates, show now, copy a preset and edit its banner, colours and decoration | interview | Decided |
+| ADM-17 | Integrations: connect and check status of Home Assistant, YNAB, calendars, Immich, Strava, Seerr, speakers, n8n webhooks | interview | Proposed |
+| ADM-18 | Devices: kiosk tokens, idle timeout, dark sensing, which screens a device shows | interview | Proposed |
+| ADM-19 | Movies and money: approval queues and their rules | interview | Proposed |
+| ADM-20 | Voice: review what the mic heard and what it did, undo | interview | Proposed |
+| ADM-21 | Audit: who changed what and when | proposed by Claude | Proposed |
 
 ### Idle and ambient mode
 
@@ -95,6 +114,15 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | CHR-5 | Configurable reward thresholds | spec | Decided |
 | CHR-6 | Rotating parent/child teams | spec | Decided |
 | CHR-7 | Travel mode when Colton is away | spec | Decided |
+| CHR-20 | Reward progress is shown as stars: every job ticked lights a star in that person's colour; stars are banked as a family (CHR-22) | interview | Proposed |
+| CHR-21 | Parents keep a reward menu in Admin. When unlocked, the family either picks from the menu or spins a wheel of the same rewards; one spin a week, and a parent can swap the result | interview | Proposed |
+| CHR-22 | Each reward has its own star price, so bigger rewards take longer to earn. Stars go into one family bank and carry over from week to week; the family spends or saves them together. Spin cost and star-per-job values are set in Admin | interview | Decided |
+| CHR-24 | Parents' jobs earn stars for the family bank the same way the kids' do | interview | Decided |
+| CHR-25 | Spending stars needs no PIN. The PIN exists so real numbers (money) are never shown to someone who walks up; it is not a gate on rewards | interview | Decided |
+| CHR-23 | Parents edit rewards in Admin: name, star price, whether it is on the wheel, plus star rules (stars per weekly and monthly job, spin cost) | interview | Decided |
+| PLT-30 | Read to me: a button on every wall screen; when on, tapping any text reads it aloud instead of acting on it, for kids who cannot read it yet. Voice should come from a local text-to-speech service | interview | Decided |
+| PLT-31 | The UI is built from modular, reusable components (blocks, person chips, task rows, progress charts, dock, theme provider) shared across screens, not one-off pages | interview | Decided |
+| PLT-32 | One responsive UI: designed first for the 27-inch wall (2560 x 1440 layout), and it scales down to laptop and phone | interview | Decided |
 
 ### Calendar and travel
 
@@ -127,6 +155,8 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | MEA-10 | Items remember their usual store (e.g. toilet paper at Costco, other things at Trader Joe's), and the list is grouped by store. Start simple and refine the grouping over time | interview | Decided |
 | MEA-5 | Accommodates work travel and busy evenings | spec | Decided |
 | MEA-6 | Recipe access. Crouton has no known API, so moving to a recipe platform the dashboard can read is acceptable. Candidate: self-hosted Mealie | interview | Proposed, needs evaluation |
+| MEA-20 | A meal can carry prep steps with a lead time (crock pot: start by 9 am; thaw the night before). Steps show on Today and the week plan on the right day, and can be assigned to a person as a task | interview | Decided |
+| MEA-21 | Today shows the whole week's dinners under the week plan | interview | Decided |
 
 ### Finances
 
@@ -153,6 +183,16 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava or Apple Health for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
 | GOL-8 | A parent can set a big goal with a deadline (e.g. run a marathon by March) and break it into smaller goals assigned to each week | interview | Decided |
 | GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Colton can feed himself | interview | Decided |
+| GOL-11 | Six kinds of goal, each drawn and scored differently: reach a number, keep a rhythm, follow a plan, stay under, make time, look forward. Defined in `how-we-use-it.md` | interview | Proposed |
+| GOL-15 | Every goal belongs to one of three pillars (financial, physical, relational health) under the year's word and guiding question; an "Our year" screen shows them | 2027 plan | Decided |
+| GOL-16 | Each person has their own goals; the Goals screen shows shared goals, then one column per person | interview | Decided |
+| GOL-17 | Only the owner creates or edits their goal; others can be listed as support | 2027 plan ("agree owners rather than imposing goals") | Proposed |
+| GOL-18 | Goal visibility: wall, parents only (PIN), or just me. Health items default to off the wall; health calendar entries show as "Appointment" | design | Proposed |
+| GOL-19 | Goal decision status: proposed, agreed, deferred, declined. Goals record baseline, target, measure, due and review dates | 2027 plan | Proposed |
+| GOL-20 | Review rhythm built in: weekly reset (15 to 20 min), monthly check-in, quarterly review, year-end scorecard | 2027 plan | Proposed |
+| GOL-12 | Every goal produces a this-week slice that shows on Today, on personal dashboards and in the weekly reset | design | Proposed |
+| GOL-13 | A weekly family reset (about 10 minutes): review last week, check in on each goal, set up next week | design | Proposed |
+| GOL-14 | Goals show one of three written statuses: on track, needs a push, limit reached or behind | design | Proposed |
 | GOL-9 | Weekly sub-goals are checked off automatically from synced data when it exists | interview | Decided |
 
 ### Smart home
@@ -244,3 +284,13 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 11:** Hostname agreed. Remote access leaning yes, undecided. People and permissions to live in Authentik, with PINs as a lightweight sign-in. Added movies: approval, Seerr-style search and requests, new releases.
 - **2026-12-14, round 12:** Framed as a two-part life management system: a hub server in the cluster plus clients. n8n is available and underused; proposed as the home for glue automations.
 - **2026-12-14, round 13:** Stack settled: the `go-mantine-homedashboard` template.
+- **2026-12-14, round 14:** UI designs drafted for approval before coding. First draft rejected as ugly; three visual directions drawn. Goals need distinct types. Designs should use real calendar and YNAB data.
+- **2026-12-14, round 15:** Liked the Blocks style and the timeline; earlier drafts too crammed. Redrawn for a 27-inch screen with a dock and fewer, larger blocks. Goal kinds and the usage model written up in `how-we-use-it.md`.
+- **2026-12-14, round 16:** Today can hold more; likes the dock; likes the goal system; each person has their own goals; bring the Year of Intentional Living in. Shared the 2027 plan folder in Drive. Second child is Winston.
+- **2026-12-14, round 17:** Screen is a 27-inch 4K Pisichen (3840 x 2160, 163 PPI, 10-point touch). Today should show quick tasks per kid, basic goals, a clearer week plan, the week's meals, and advance prep steps for meals. Text still feels small. Both boys do BJJ; half marathon is Haley's, Colton may join.
+- **2026-12-14, round 18:** Liked the timeline layout; all wall screens move to the 2560 x 1440 layout so they are less busy. Wants seasonal theme overlays (Christmas, Valentine's, Easter, etc.).
+- **2026-12-14, round 19:** Wants the chore reward metric to be more fun: a predefined list of rewards to pick from, or a wheel to spin.
+- **2026-12-14, round 20:** Likes the stars and wheel. Rewards should cost different numbers of stars; think the system through more. Needs a read-aloud button for the kids. Rewards must be easy to edit in Admin.
+- **2026-12-14, round 21:** Stars carry over and are banked as a family. Admin does not need to be pretty or fun, but there will be a lot of it. Asked for everything, designs included, to be drafted; designs rendered with Playwright, checked, and saved under `docs/design/`.
+- **2026-12-14, round 22:** Themes should swap components (a banner and the colour scheme) as preconfigured presets. Parents earn stars for the family too. No PIN for spending stars; the PIN is only there so real numbers are not shown to a passer-by.
+- **2026-12-14, round 23:** Designs approved to build from. Build it modular with reusable components on the agreed backend; wall first, scaling to laptop and phone.

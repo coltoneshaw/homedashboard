@@ -1,0 +1,5 @@
+/* The picture takes the left of the block. */
+.photo {
+  flex: 0 0 46%;
+  align-self: center;
+}

@@ -1,0 +1,39 @@
+/* Controls sit above a title button that is stretched over the whole tile, so they can be tapped. */
+.above {
+  position: relative;
+  z-index: 1;
+}
+
+/* The corner that is dragged to make a tile bigger or smaller while arranging. */
+.corner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  padding: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-text);
+  color: var(--mantine-color-body);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+/* The grip a tile is picked up by. It takes the touch, so a finger on it drags and does not scroll. */
+.grip {
+  display: flex;
+  padding: var(--mantine-spacing-xs);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The handle floats in the middle of its tile: clear of the tile's own label and buttons, of the tiles around it, and of the page header. */
+.handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  padding-inline: var(--mantine-spacing-xs);
+  cursor: default;
+}

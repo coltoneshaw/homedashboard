@@ -1,0 +1,10 @@
+/* A tick row is a surface: white, outlined, and the whole row is the target. */
+.card {
+  --mantine-color-text: var(--wall-text);
+  --mantine-color-dimmed: var(--wall-dimmed);
+
+  background: var(--wall-surface);
+  color: var(--mantine-color-text);
+  border: var(--wall-border-width) solid var(--wall-border);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
