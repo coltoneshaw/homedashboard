@@ -1,8 +1,7 @@
-import { Modal } from '@mantine/core';
 import { useState } from 'react';
 import { OffBoard } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { PersonCard, Segments } from '@/shared/ds';
+import { Dialog, PersonCard, Segments } from '@/shared/ds';
 import { sampleCards } from './cardFixtures';
 import { useTodos } from './todosStore';
 
@@ -43,7 +42,7 @@ export function PersonTile({ settings }: WidgetProperties<{ personId: number }>)
         }
       />
       <OffBoard>
-        <Modal
+        <Dialog
           opened={isOpen}
           onClose={() => {
             setIsOpen(false);
@@ -53,7 +52,7 @@ export function PersonTile({ settings }: WidgetProperties<{ personId: number }>)
           centered
         >
           <PersonCard name={card.name} color={card.color} todos={mine} onToggle={toggle} />
-        </Modal>
+        </Dialog>
       </OffBoard>
     </>
   );

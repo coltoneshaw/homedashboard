@@ -1,6 +1,6 @@
-import { ActionIcon, Group, Slider, Stack } from '@mantine/core';
+import { Group, Slider, Stack } from '@mantine/core';
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconVolume } from '@tabler/icons-react';
-import { Badge, Panel, Text } from '@/shared/ds';
+import { Badge, IconButton, Panel, Text } from '@/shared/ds';
 import type { Speaker } from './houseFixtures';
 
 interface SpeakerRowProperties {
@@ -19,10 +19,10 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
     <Panel kind={isPlaying ? 'surface' : 'lane'} p="md" flex={1}>
       <Stack gap="md" h="100%" justify="center">
         <Group wrap="nowrap" gap="md">
-          <ActionIcon
+          <IconButton
             size="lg"
-            variant={isPlaying ? 'filled' : 'default'}
-            aria-label={isPlaying ? `Pause ${room}` : `Play ${room}`}
+            kind={isPlaying ? 'primary' : 'quiet'}
+            label={isPlaying ? `Pause ${room}` : `Play ${room}`}
             onClick={onToggle}
           >
             {isPlaying ? (
@@ -30,7 +30,7 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
             ) : (
               <IconPlayerPlayFilled aria-hidden />
             )}
-          </ActionIcon>
+          </IconButton>
           <Stack gap={0} flex={1} miw={0}>
             <Text size="sm" tone="quiet">
               {room}

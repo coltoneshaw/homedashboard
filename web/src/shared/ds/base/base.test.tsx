@@ -1,9 +1,13 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Callout } from './Callout';
+import { DataTable } from './DataTable';
+import { ConfirmDialog } from './Dialog';
+import { IconButton } from './IconButton';
 import { Panel } from './Panel';
 import { Text } from './Text';
 import { Title } from './Title';
@@ -67,5 +71,59 @@ describe('the bases', () => {
     expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/people');
     expect(screen.getByRole('heading', { level: 3, name: 'People' })).toBeVisible();
     expect(screen.getByText('Names and PINs.')).toBeVisible();
+  });
+
+  it('names an icon button by its label', () => {
+    renderUi(<IconButton label="One more milk">+</IconButton>);
+    expect(screen.getByRole('button', { name: 'One more milk' })).toBeEnabled();
+  });
+
+  it('draws a table from its columns, with the actions for each row, and says when it is empty', () => {
+    const columns = [{ header: 'What', cell: (item: { name: string }) => item.name }];
+    const { unmount } = renderUi(
+      <DataTable
+        columns={columns}
+        rows={[{ name: 'Milk' }]}
+        rowKey={(item) => item.name}
+        minWidth={200}
+        actions={(item) => <IconButton label={`One more ${item.name}`}>+</IconButton>}
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: 'What' })).toBeVisible();
+    expect(screen.getByRole('cell', { name: 'Milk' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'One more Milk' })).toBeVisible();
+    unmount();
+    renderUi(
+      <DataTable
+        columns={columns}
+        rows={[]}
+        rowKey={(item) => item.name}
+        minWidth={200}
+        empty="Nothing here yet."
+      />,
+    );
+    expect(screen.getByText('Nothing here yet.')).toBeVisible();
+  });
+
+  it('asks before it does, and does only on yes', async () => {
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+    renderUi(
+      <ConfirmDialog
+        opened
+        title="Remove Winnie?"
+        confirmLabel="Remove"
+        onConfirm={onConfirm}
+        onClose={onClose}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    expect(await screen.findByRole('dialog', { name: 'Remove Winnie?' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,8 +1,8 @@
-import { ActionIcon, Group, Menu, Popover } from '@mantine/core';
+import { Group, Menu, Popover } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
-import { Button, Notice, pick, Tile } from '@/shared/ds';
+import { Button, IconButton, Notice, pick, Tile } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
@@ -167,15 +167,9 @@ function Actions({ actions, title }: { actions: readonly TileAction[]; title: st
       ) : (
         <Menu position="bottom-end" withArrow>
           <Menu.Target>
-            <ActionIcon
-              variant="subtle"
-              color="gray"
-              c="var(--mantine-color-text)"
-              className={pick(classes, 'above')}
-              aria-label={`More for ${title}`}
-            >
+            <IconButton kind="ghost" className={pick(classes, 'above')} label={`More for ${title}`}>
               <IconDots aria-hidden />
-            </ActionIcon>
+            </IconButton>
           </Menu.Target>
           <Menu.Dropdown>
             {actions.map((action) => (
@@ -235,16 +229,14 @@ export function WidgetTile<Data = never>({
           {settings ? (
             <Popover position="bottom-end" withArrow>
               <Popover.Target>
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  c="var(--mantine-color-text)"
+                <IconButton
+                  kind="ghost"
                   className={pick(classes, 'above')}
                   my="calc(var(--mantine-spacing-sm) * -1)"
-                  aria-label={`Settings for ${title}`}
+                  label={`Settings for ${title}`}
                 >
                   <IconAdjustmentsHorizontal aria-hidden />
-                </ActionIcon>
+                </IconButton>
               </Popover.Target>
               <Popover.Dropdown>{settings}</Popover.Dropdown>
             </Popover>

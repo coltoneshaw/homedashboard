@@ -1,4 +1,4 @@
-import { Box, Flex, Group, Modal, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Box, Flex, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { OffBoard, useOpenSheet } from '@/shared/board';
@@ -6,6 +6,7 @@ import type { SheetProperties } from '@/shared/board';
 import {
   Badge,
   Button,
+  Dialog,
   FacePicker,
   Notice,
   Panel,
@@ -72,7 +73,7 @@ export function FridayTile() {
         ) : null}
       </Tile>
       <OffBoard>
-        <Modal
+        <Dialog
           opened={isPicking}
           onClose={() => {
             setIsPicking(false);
@@ -97,7 +98,7 @@ export function FridayTile() {
               ))}
             </SimpleGrid>
           </Stack>
-        </Modal>
+        </Dialog>
       </OffBoard>
     </>
   );
@@ -317,7 +318,7 @@ export function FilmSheet({ subject, onClose }: SheetProperties) {
           </Flex>
         ) : null}
       </Sheet>
-      <Modal
+      <Dialog
         opened={askingId !== undefined}
         onClose={() => {
           setAskingId(undefined);
@@ -334,7 +335,7 @@ export function FilmSheet({ subject, onClose }: SheetProperties) {
             setAskingId(undefined);
           }}
         />
-      </Modal>
+      </Dialog>
     </>
   );
 }

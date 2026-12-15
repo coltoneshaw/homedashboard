@@ -39,13 +39,52 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   screen, yellow is the whole family, a person's colour is that person, coral
   is "needs attention" and nothing else.
 
+## The bases
+
+| Base                      | A screen says                                                                         | Instead of Mantine's |
+| ------------------------- | ------------------------------------------------------------------------------------- | -------------------- |
+| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger                             | `Button`             |
+| `IconButton`              | `label` (always), `kind`: primary, quiet, soft, soft-danger, ghost                    | `ActionIcon`         |
+| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`              | `Badge`              |
+| `Callout`                 | `kind`: error, success, info                                                          | `Alert`              |
+| `Text`                    | `kind`: body, strong, label; `tone`: plain, quiet, attention                          | `Text`               |
+| `Title`                   | `order`                                                                               | `Title`              |
+| `TextLink`                | `kind`: link, plain                                                                   | `Anchor`             |
+| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent | `Paper`, `Card`      |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`                                                 | `Table`              |
+| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                              | `Modal`              |
+
+Still plain Mantine, on purpose: layout (`Group`, `Stack`, `SimpleGrid`,
+`Box`, `Grid`), which carries spacing and no meaning; form inputs
+(`TextInput`, `NumberInput`, `Switch`, ...), which `CrudAdmin` already wraps
+for Admin; and `UnstyledButton`, which has no look to choose.
+
 ## Adding a base
 
-When two screens style the same Mantine component the same way by hand, that
-is a base waiting to be named. Add it to `base/` with a prop that says what
-it is for (never a colour), a map from that to Mantine's props, and its
-entry on `/design`; then add its Mantine name to the restricted imports in
-`eslint.config.js`, so the next screen has one way to write it.
+A base is due when two screens style the same Mantine component the same way
+by hand, or when a screen has to pick a colour, a weight, a border or a
+variant to get what it means. Then:
+
+1. **Name what it is for.** Write the list of meanings first (`kind` for what
+   a thing is, `tone` for how loud it is), from the screens that need it.
+   Reuse the words the other bases use: primary, quiet, soft, danger,
+   attention, urgent. Never a colour name.
+2. **Write it in `base/`**: a map from each meaning to Mantine's props, and a
+   component that takes the meaning, applies the map and passes the rest
+   through. Leave the look props (`color`, `variant`, `c`, `fw`, `bg`) out of
+   its type. Wrap it in `createPolymorphicComponent` if screens need
+   `component={Link}`. `Button.tsx` is the shortest example.
+3. **Export it** from `index.ts`, show it on `/design` with a snippet in
+   `usage.txt`, and add a case to `base/base.test.tsx`.
+4. **Close the door**: add the Mantine component's name to the restricted
+   imports in `eslint.config.js`, and fix what lint then finds. Now there is
+   one way to write it.
+5. **Check nothing moved**: screenshot the screens before and after. A base
+   that changes how a screen looks is a design change, and says so.
+
+Adding a meaning to a base that exists is steps 1 and 2 only: a new key in
+its map. A new look for an existing meaning is a change to the map, and every
+screen follows.
 
 ## Adding a part
 

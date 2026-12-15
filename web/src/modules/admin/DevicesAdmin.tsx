@@ -1,6 +1,5 @@
-import { Group, Modal, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Badge, Button, Text } from '@/shared/ds';
+import { Badge, Button, ConfirmDialog } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
 import { deviceKinds } from './adminFixtures';
 import type { DeviceRow } from './adminFixtures';
@@ -58,36 +57,19 @@ export function DevicesAdmin() {
         }
         {...actions}
       />
-      <Modal
+      <ConfirmDialog
         opened={revoking !== undefined}
         onClose={() => {
           setRevoking(undefined);
         }}
         title={revoking ? `Revoke ${revoking.name}?` : 'Revoke'}
+        confirmLabel="Revoke"
+        onConfirm={() => {
+          if (revoking) actions.onSave({ ...revoking, isRevoked: true });
+        }}
       >
-        <Stack gap="md">
-          <Text>It is signed out straight away and has to be added again to get back in.</Text>
-          <Group justify="flex-end">
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setRevoking(undefined);
-              }}
-            >
-              Keep it
-            </Button>
-            <Button
-              kind="danger"
-              onClick={() => {
-                if (revoking) actions.onSave({ ...revoking, isRevoked: true });
-                setRevoking(undefined);
-              }}
-            >
-              Revoke
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        It is signed out straight away and has to be added again to get back in.
+      </ConfirmDialog>
     </>
   );
 }

@@ -1,5 +1,5 @@
-import { ActionIcon } from '@mantine/core';
 import { IconLock, IconLockOpen } from '@tabler/icons-react';
+import { IconButton } from '@/shared/ds';
 import { useAskParent } from './useAskParent';
 import { useScreenLock } from './useScreenLock';
 
@@ -15,11 +15,11 @@ export function LockButton() {
   if (!canLock) return null;
   return (
     <>
-      <ActionIcon
-        variant={isLocked ? 'filled' : 'subtle'}
+      <IconButton
+        kind={isLocked ? 'primary' : 'soft'}
         size="md"
         aria-pressed={isLocked}
-        aria-label={isLocked ? 'Locked. Unlock this screen' : 'Lock this screen'}
+        label={isLocked ? 'Locked. Unlock this screen' : 'Lock this screen'}
         disabled={change.isPending}
         onClick={() => {
           parent.ask(() => {
@@ -28,7 +28,7 @@ export function LockButton() {
         }}
       >
         {isLocked ? <IconLock aria-hidden /> : <IconLockOpen aria-hidden />}
-      </ActionIcon>
+      </IconButton>
       {parent.gate}
     </>
   );

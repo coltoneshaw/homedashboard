@@ -52,7 +52,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `modules/system/useHealth.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `api()` in `lib/api.ts`.
 - Render query results through `shared/ui/QueryState` so loading, error and data are always handled in that order.
 - Components are PascalCase files, everything else camelCase. Mantine components and theme tokens before custom CSS.
-- A button, a badge, an in-page message, words, a heading and a box are `Button`, `Badge`, `Callout`, `Text`, `Title` and `Panel` from `@/shared/ds`, never Mantine's (lint-enforced): say what it is for with `kind` or `tone`, never a colour, a weight or a variant. `shared/ds/README.md` says how to add a base.
+- Buttons, badges, messages, words, headings, links, boxes, tables and dialogs are the bases in `@/shared/ds` (`Button`, `IconButton`, `Badge`, `Callout`, `Text`, `Title`, `TextLink`, `Panel`, `DataTable`, `Dialog`, `ConfirmDialog`), never Mantine's (lint-enforced): say what it is for with `kind` or `tone`, never a colour, a weight or a variant. Layout and form inputs stay Mantine. `shared/ds/README.md` lists the bases and the steps to add one.
 - Tests render through `test/renderUi.tsx` and stub the API with `stubApi`. Assert what a user sees (roles, labels, text), not implementation details.
 - The React Compiler is on: `useMemo`/`useCallback` only for semantic identity, not performance.
 

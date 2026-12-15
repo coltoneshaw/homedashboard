@@ -1,5 +1,5 @@
 import { Grid, Group, SimpleGrid, Stack, Box } from '@mantine/core';
-import { IconSnowflake } from '@tabler/icons-react';
+import { IconPlus, IconSnowflake } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
@@ -8,11 +8,13 @@ import {
   Callout,
   ComingUp,
   Countdown,
+  DataTable,
   DaySchedule,
   DinnerBlock,
   Dock,
   FacePicker,
   GoalCard,
+  IconButton,
   Ladder,
   MarkRow,
   MealCard,
@@ -35,6 +37,7 @@ import {
   StarRow,
   TaskListBlock,
   Text,
+  TextLink,
   ThemedMantine,
   TickRow,
   Tile,
@@ -76,6 +79,11 @@ const samplePrizes = [
   'Bike ride',
 ] as const;
 const textSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+const tableRows = [
+  { name: 'Milk', count: 2 },
+  { name: 'Eggs', count: 12 },
+] as const;
+
 const panelKinds = [
   'outlined',
   'surface',
@@ -686,6 +694,61 @@ export function DesignPage() {
                 <Badge tone="urgent">Urgent</Badge>
                 <Badge personColor={haley.color}>Haley</Badge>
               </Group>
+            </Specimen>
+            <Specimen
+              name="IconButton"
+              use="A button that is only an icon. It always has a label for someone who cannot see the icon. quiet for a control, soft beside a row, soft-danger to remove, ghost for a tool on a tile, primary for the one that is on."
+            >
+              <Group gap="sm">
+                <IconButton kind="primary" label="Pause the kitchen">
+                  <IconPlus aria-hidden />
+                </IconButton>
+                <IconButton label="One more milk">
+                  <IconPlus aria-hidden />
+                </IconButton>
+                <IconButton kind="soft" label="Edit Winnie">
+                  <IconPlus aria-hidden />
+                </IconButton>
+                <IconButton kind="soft-danger" label="Remove Winnie">
+                  <IconPlus aria-hidden />
+                </IconButton>
+                <IconButton kind="ghost" label="Settings for dinner">
+                  <IconPlus aria-hidden />
+                </IconButton>
+              </Group>
+            </Specimen>
+            <Specimen
+              name="TextLink"
+              use="Words that go somewhere. A whole box that goes somewhere is a Panel with the same props."
+            >
+              <TextLink href="#top">Back to the top</TextLink>
+            </Specimen>
+            <Specimen
+              name="DataTable"
+              use="Rows of the same kind of thing. Columns say what to show; the table decides how it looks, what an empty one says and how it scrolls on a narrow screen."
+            >
+              <DataTable
+                columns={[
+                  { header: 'What', cell: (item) => item.name },
+                  { header: 'How many', cell: (item) => item.count },
+                ]}
+                rows={tableRows}
+                rowKey={(item) => item.name}
+                minWidth={240}
+                actions={(item) => (
+                  <IconButton label={`One more ${item.name}`}>
+                    <IconPlus aria-hidden />
+                  </IconButton>
+                )}
+              />
+            </Specimen>
+            <Specimen
+              name="Dialog"
+              use="A question or a small form over the page. ConfirmDialog asks before something that cannot be taken back: no is first and quiet, yes says the verb."
+            >
+              <Text size="sm" tone="quiet">
+                Opens over the page: see Admin, Remove on any row.
+              </Text>
             </Specimen>
             <Specimen
               name="Callout"

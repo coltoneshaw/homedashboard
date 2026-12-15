@@ -1,22 +1,19 @@
 import {
-  ActionIcon,
   ColorInput,
   ColorSwatch,
   Group,
-  Modal,
   NativeSelect,
   NumberInput,
   PasswordInput,
   Stack,
   Switch,
-  Table,
   Textarea,
   TextInput,
 } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
-import { Button, Text, Title } from '@/shared/ds';
+import { Button, ConfirmDialog, DataTable, Dialog, IconButton, Text, Title } from '@/shared/ds';
 
 type KeysOf<Row, Value> = {
   [Key in keyof Row]-?: Row[Key] extends Value ? Key : never;
@@ -299,62 +296,41 @@ export function CrudAdmin<Row extends { id: string }>({
         </Button>
       </Group>
 
-      <Table.ScrollContainer minWidth={520}>
-        <Table verticalSpacing="sm" striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              {columns.map((column) => (
-                <Table.Th key={column.header}>{column.header}</Table.Th>
-              ))}
-              <Table.Th aria-label="Actions" />
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {rows.length === 0 && (
-              <Table.Tr>
-                <Table.Td colSpan={columns.length + 1}>
-                  <Text tone="quiet">Nothing here yet.</Text>
-                </Table.Td>
-              </Table.Tr>
-            )}
-            {rows.map((row) => (
-              <Table.Tr key={row.id}>
-                {columns.map((column) => (
-                  <Table.Td key={column.header}>{column.cell(row)}</Table.Td>
-                ))}
-                <Table.Td>
-                  <Group gap="xs" justify="flex-end" wrap="nowrap">
-                    {rowActions?.(row)}
-                    <ActionIcon
-                      variant="subtle"
-                      aria-label={`Edit ${nameOf(row)}`}
-                      onClick={() => {
-                        open(row);
-                      }}
-                    >
-                      <IconPencil size={18} />
-                    </ActionIcon>
-                    <ActionIcon
-                      variant="subtle"
-                      color="red"
-                      aria-label={`Remove ${nameOf(row)}`}
-                      onClick={() => {
-                        setRemoving(row);
-                      }}
-                    >
-                      <IconTrash size={18} />
-                    </ActionIcon>
-                  </Group>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+      <DataTable
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        minWidth={520}
+        empty="Nothing here yet."
+        isHoverable
+        actions={(row) => (
+          <>
+            {rowActions?.(row)}
+            <IconButton
+              kind="soft"
+              label={`Edit ${nameOf(row)}`}
+              onClick={() => {
+                open(row);
+              }}
+            >
+              <IconPencil size={18} />
+            </IconButton>
+            <IconButton
+              kind="soft-danger"
+              label={`Remove ${nameOf(row)}`}
+              onClick={() => {
+                setRemoving(row);
+              }}
+            >
+              <IconTrash size={18} />
+            </IconButton>
+          </>
+        )}
+      />
 
       {children}
 
-      <Modal
+      <Dialog
         opened={draft !== undefined}
         onClose={() => {
           setDraft(undefined);
@@ -387,38 +363,21 @@ export function CrudAdmin<Row extends { id: string }>({
             </Stack>
           </form>
         )}
-      </Modal>
+      </Dialog>
 
-      <Modal
+      <ConfirmDialog
         opened={removing !== undefined}
         onClose={() => {
           setRemoving(undefined);
         }}
         title={removing ? `Remove ${nameOf(removing)}?` : 'Remove'}
+        confirmLabel="Remove"
+        onConfirm={() => {
+          if (removing) onRemove(removing.id);
+        }}
       >
-        <Stack gap="md">
-          <Text>This cannot be undone.</Text>
-          <Group justify="flex-end">
-            <Button
-              kind="quiet"
-              onClick={() => {
-                setRemoving(undefined);
-              }}
-            >
-              Keep it
-            </Button>
-            <Button
-              kind="danger"
-              onClick={() => {
-                if (removing) onRemove(removing.id);
-                setRemoving(undefined);
-              }}
-            >
-              Remove
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+        This cannot be undone.
+      </ConfirmDialog>
     </Stack>
   );
 }

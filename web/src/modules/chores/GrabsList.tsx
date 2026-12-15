@@ -1,7 +1,6 @@
-import { Modal } from '@mantine/core';
 import { useState } from 'react';
 import { OffBoard } from '@/shared/board';
-import { FacePicker, samplePeople, TaskListBlock } from '@/shared/ds';
+import { Dialog, FacePicker, samplePeople, TaskListBlock } from '@/shared/ds';
 import { useGrabs } from './grabsStore';
 
 /**
@@ -22,7 +21,7 @@ export function GrabsList({ onOpen }: { onOpen?: () => void }) {
         {...(onOpen ? { onOpen } : {})}
       />
       <OffBoard>
-        <Modal
+        <Dialog
           opened={asking !== undefined}
           onClose={() => {
             setAsking(undefined);
@@ -38,7 +37,7 @@ export function GrabsList({ onOpen }: { onOpen?: () => void }) {
               setAsking(undefined);
             }}
           />
-        </Modal>
+        </Dialog>
       </OffBoard>
     </>
   );

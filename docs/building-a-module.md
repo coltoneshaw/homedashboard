@@ -161,14 +161,15 @@ A module draws nothing from scratch. From the bottom up:
 | Need | Take | From |
 |---|---|---|
 | A button, a badge, a message about what the page just did | `Button kind=`, `Badge tone=`, `Callout kind=` | `@/shared/ds` (Mantine's own are refused by lint) |
-| Words, a heading, a box inside a tile or page | `Text kind= tone=`, `Title order=`, `Panel kind=` | `@/shared/ds`, the same way |
+| Words, a heading, a link, a box inside a tile or page | `Text kind= tone=`, `Title order=`, `TextLink`, `Panel kind=` | `@/shared/ds`, the same way |
+| An icon-only button, a table, a dialog, a yes-or-no question | `IconButton label=`, `DataTable`, `Dialog`, `ConfirmDialog` | `@/shared/ds`, the same way |
 | Layout, inputs | `Group`, `Stack`, `SimpleGrid`, `TextInput`, ... | `@mantine/core`, themed |
 | A block with nothing in it, loading or broken | `Notice`, or `WidgetTile` given the query | `@/shared/ds`, `@/shared/board` |
 | A face, a tick row, a progress drawing, a day's schedule | the parts on `/design` | `@/shared/ds` |
 | A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
 | An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
 
-A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`, "Adding a base" and "Adding a part") and shown on `/design`, not styled in the module.
+A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`: "The bases" lists them, "Adding a base" and "Adding a part" are the steps) and shown on `/design`, not styled in the module.
 
 ### Calling the API
 

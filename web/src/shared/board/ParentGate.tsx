@@ -1,5 +1,5 @@
-import { Modal, Stack } from '@mantine/core';
-import { PinPad, Text } from '@/shared/ds';
+import { Stack } from '@mantine/core';
+import { Dialog, PinPad, Text } from '@/shared/ds';
 import { useStartPin } from './useSession';
 
 interface ParentGateProperties {
@@ -28,7 +28,7 @@ the wall.
 export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateProperties) {
   const start = useStartPin();
   return (
-    <Modal
+    <Dialog
       opened={isOpen}
       onClose={() => {
         start.reset();
@@ -55,6 +55,6 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
           }}
         />
       </Stack>
-    </Modal>
+    </Dialog>
   );
 }

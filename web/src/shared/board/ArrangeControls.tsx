@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Group, Popover } from '@mantine/core';
+import { Box, Group, Popover } from '@mantine/core';
 import {
   IconAdjustmentsHorizontal,
   IconArrowLeft,
@@ -9,7 +9,7 @@ import {
 } from '@tabler/icons-react';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
-import { Panel, pick, tileSpan } from '@/shared/ds';
+import { IconButton, Panel, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import type { Frame } from './frame';
 
@@ -31,51 +31,36 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
         >
           <IconGripVertical aria-hidden />
         </Box>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          c="var(--mantine-color-text)"
-          aria-label={`Move ${name} earlier`}
+        <IconButton
+          kind="ghost"
+          label={`Move ${name} earlier`}
           disabled={!frame.onBack}
           onClick={frame.onBack}
         >
           <IconArrowLeft aria-hidden />
-        </ActionIcon>
-        <ActionIcon
-          variant="subtle"
-          color="gray"
-          c="var(--mantine-color-text)"
-          aria-label={`Move ${name} later`}
+        </IconButton>
+        <IconButton
+          kind="ghost"
+          label={`Move ${name} later`}
           disabled={!frame.onForward}
           onClick={frame.onForward}
         >
           <IconArrowRight aria-hidden />
-        </ActionIcon>
+        </IconButton>
         {frame.settingsPanel === undefined ? null : (
           <Popover position="bottom" withArrow>
             <Popover.Target>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                c="var(--mantine-color-text)"
-                aria-label={`Settings for ${name}`}
-              >
+              <IconButton kind="ghost" label={`Settings for ${name}`}>
                 <IconAdjustmentsHorizontal aria-hidden />
-              </ActionIcon>
+              </IconButton>
             </Popover.Target>
             <Popover.Dropdown>{frame.settingsPanel}</Popover.Dropdown>
           </Popover>
         )}
         {frame.onRemove ? (
-          <ActionIcon
-            variant="subtle"
-            color="gray"
-            c="var(--mantine-color-text)"
-            aria-label={`Take ${name} off this page`}
-            onClick={frame.onRemove}
-          >
+          <IconButton kind="ghost" label={`Take ${name} off this page`} onClick={frame.onRemove}>
             <IconX aria-hidden />
-          </ActionIcon>
+          </IconButton>
         ) : null}
       </Group>
     </Panel>

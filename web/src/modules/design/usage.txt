@@ -191,3 +191,29 @@
   onAheadToggle={tickAhead}
   onSend={sendToPhone}
 />
+
+### IconButton
+<IconButton label="One more milk" onClick={more}><IconPlus size={16} /></IconButton>
+<IconButton kind="soft-danger" label="Remove Winnie"><IconTrash size={18} /></IconButton>
+
+### TextLink
+<TextLink component={Link} to="/today">Back to the wall</TextLink>
+
+### DataTable
+<DataTable
+  columns={[
+    { header: 'What', cell: (item) => item.name },
+    { header: 'How many', cell: (item) => item.count },
+  ]}
+  rows={stock}
+  rowKey={(item) => item.id}
+  minWidth={420}
+  empty="Nothing here yet."
+  actions={(item) => <IconButton label={`One more ${item.name}`}>…</IconButton>}
+/>
+
+### Dialog
+<Dialog opened={isOpen} onClose={close} title="Who did it?" centered>…</Dialog>
+<ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
+  This cannot be undone.
+</ConfirmDialog>

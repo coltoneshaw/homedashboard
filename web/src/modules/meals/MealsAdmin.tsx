@@ -1,12 +1,18 @@
-import { ActionIcon, Group, Stack, Table } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
-import { Text, Title } from '@/shared/ds';
+import { DataTable, IconButton, Text, Title } from '@/shared/ds';
 import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
 import { useRecipeRows } from './recipesStore';
 import type { RecipeRow } from './recipesStore';
 import { useStock } from './stockStore';
 
 const blank: RecipeRow = { id: '', title: '', personId: '', time: '', ahead: '' };
+
+const stockColumns = [
+  { header: 'What', cell: (item: { name: string }) => item.name },
+  { header: 'Where', cell: (item: { place: string }) => item.place },
+  { header: 'How many', cell: (item: { count: number }) => item.count },
+] as const;
 
 /**
 Admin, Meals: the dinners the family makes, and what is in the house.
@@ -60,49 +66,32 @@ export function MealsAdmin() {
           <Title order={3}>In the house</Title>
           <Text tone="quiet">The same counts the wall shows. At none, it leaves the list.</Text>
         </Stack>
-        <Table.ScrollContainer minWidth={420}>
-          <Table verticalSpacing="sm" striped>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>What</Table.Th>
-                <Table.Th>Where</Table.Th>
-                <Table.Th>How many</Table.Th>
-                <Table.Th aria-label="Actions" />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {stock.map((item) => (
-                <Table.Tr key={item.id}>
-                  <Table.Td>{item.name}</Table.Td>
-                  <Table.Td>{item.place}</Table.Td>
-                  <Table.Td>{item.count}</Table.Td>
-                  <Table.Td>
-                    <Group gap="xs" justify="flex-end" wrap="nowrap">
-                      <ActionIcon
-                        variant="default"
-                        aria-label={`One less ${item.name}`}
-                        onClick={() => {
-                          take(item.id);
-                        }}
-                      >
-                        <IconMinus size={16} />
-                      </ActionIcon>
-                      <ActionIcon
-                        variant="default"
-                        aria-label={`One more ${item.name}`}
-                        onClick={() => {
-                          more(item.id);
-                        }}
-                      >
-                        <IconPlus size={16} />
-                      </ActionIcon>
-                    </Group>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <DataTable
+          columns={stockColumns}
+          rows={stock}
+          rowKey={(item) => item.id}
+          minWidth={420}
+          actions={(item) => (
+            <>
+              <IconButton
+                label={`One less ${item.name}`}
+                onClick={() => {
+                  take(item.id);
+                }}
+              >
+                <IconMinus size={16} />
+              </IconButton>
+              <IconButton
+                label={`One more ${item.name}`}
+                onClick={() => {
+                  more(item.id);
+                }}
+              >
+                <IconPlus size={16} />
+              </IconButton>
+            </>
+          )}
+        />
       </Stack>
     </CrudAdmin>
   );

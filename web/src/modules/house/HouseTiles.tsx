@@ -1,4 +1,4 @@
-import { ActionIcon, Group, SimpleGrid, Stack, Switch } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
   IconCarGarage,
   IconDoor,
@@ -18,7 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, Notice, Panel, Sheet, Text, Tile, Title } from '@/shared/ds';
+import { Button, IconButton, Notice, Panel, Sheet, Text, Tile, Title } from '@/shared/ds';
 import {
   sampleCameras,
   sampleInside,
@@ -232,24 +232,22 @@ export function AroundTile() {
           status={`Heating to ${signals.heatTo}°`}
           action={
             <Group gap="xs" wrap="nowrap">
-              <ActionIcon
-                variant="default"
-                aria-label="Cooler"
+              <IconButton
+                label="Cooler"
                 onClick={() => {
                   change({ heatTo: signals.heatTo - 1 });
                 }}
               >
                 <IconMinus aria-hidden />
-              </ActionIcon>
-              <ActionIcon
-                variant="default"
-                aria-label="Warmer"
+              </IconButton>
+              <IconButton
+                label="Warmer"
                 onClick={() => {
                   change({ heatTo: signals.heatTo + 1 });
                 }}
               >
                 <IconPlus aria-hidden />
-              </ActionIcon>
+              </IconButton>
             </Group>
           }
         />

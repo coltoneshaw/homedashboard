@@ -1,8 +1,18 @@
-import { ColorSwatch, Group, Modal, NativeSelect, NumberInput, Stack, Table } from '@mantine/core';
+import { ColorSwatch, Group, NativeSelect, NumberInput, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
 import { useThemes } from '@/shared/board';
-import { Badge, Button, Callout, presetOf, presets, Text, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  Callout,
+  DataTable,
+  Dialog,
+  presetOf,
+  presets,
+  Text,
+  Title,
+} from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useThemeAdmin } from './useThemeAdmin';
@@ -97,7 +107,7 @@ function RunEditor({ preset, run, onClose }: RunEditorProperties) {
   const admin = useThemeAdmin();
   const done = { onSuccess: onClose };
   return (
-    <Modal opened onClose={onClose} title={`When ${preset.name} runs`} centered>
+    <Dialog opened onClose={onClose} title={`When ${preset.name} runs`} centered>
       <Stack gap="md">
         <Text size="sm" tone="quiet">
           Every year, both days included. A run from December to January crosses the new year.
@@ -141,7 +151,7 @@ function RunEditor({ preset, run, onClose }: RunEditorProperties) {
           </Button>
         </Group>
       </Stack>
-    </Modal>
+    </Dialog>
   );
 }
 
@@ -188,77 +198,63 @@ export function ThemesAdmin() {
                 )}
               </Group>
             </Callout>
-            <Table.ScrollContainer minWidth={720}>
-              <Table verticalSpacing="sm" striped>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>Theme</Table.Th>
-                    <Table.Th>Colours</Table.Th>
-                    <Table.Th>Banner</Table.Th>
-                    <Table.Th>Decoration</Table.Th>
-                    <Table.Th>Runs</Table.Th>
-                    <Table.Th aria-label="Actions" />
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {presets.map((preset, index) => {
-                    const run = state.themes.find((theme) => theme.key === preset.key)?.run;
-                    return (
-                      <Table.Tr key={preset.key}>
-                        <Table.Td>{preset.name}</Table.Td>
-                        <Table.Td>
-                          <Group
-                            gap="xs"
-                            wrap="nowrap"
-                            role="img"
-                            aria-label={`${preset.name} colours`}
-                          >
-                            <ColorSwatch color={preset.ground} />
-                            <ColorSwatch color={preset.primary[9]} />
-                            <ColorSwatch color={preset.accent[5]} />
-                            {preset.banner && <ColorSwatch color={preset.banner.fill[6]} />}
-                          </Group>
-                        </Table.Td>
-                        <Table.Td>{preset.banner?.greeting ?? 'No banner'}</Table.Td>
-                        <Table.Td>{decorations[preset.decoration]}</Table.Td>
-                        <Table.Td>{runWords(preset, run)}</Table.Td>
-                        <Table.Td>
-                          <Group justify="flex-end" gap="xs" wrap="nowrap">
-                            {index === 0 ? null : (
-                              <Button
-                                size="compact-sm"
-                                kind="quiet"
-                                aria-label={`Change when ${preset.name} runs`}
-                                onClick={() => {
-                                  setEditing(preset.key);
-                                }}
-                              >
-                                Dates
-                              </Button>
-                            )}
-                            {preset.key === state.active ? (
-                              <Badge tone="good">Showing now</Badge>
-                            ) : (
-                              <Button
-                                size="compact-sm"
-                                kind="soft"
-                                aria-label={`Show ${preset.name} now`}
-                                disabled={admin.isBusy}
-                                onClick={() => {
-                                  admin.show.mutate(preset.key);
-                                }}
-                              >
-                                Show now
-                              </Button>
-                            )}
-                          </Group>
-                        </Table.Td>
-                      </Table.Tr>
-                    );
-                  })}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
+            <DataTable
+              columns={[
+                { header: 'Theme', cell: (preset) => preset.name },
+                {
+                  header: 'Colours',
+                  cell: (preset) => (
+                    <Group gap="xs" wrap="nowrap" role="img" aria-label={`${preset.name} colours`}>
+                      <ColorSwatch color={preset.ground} />
+                      <ColorSwatch color={preset.primary[9]} />
+                      <ColorSwatch color={preset.accent[5]} />
+                      {preset.banner && <ColorSwatch color={preset.banner.fill[6]} />}
+                    </Group>
+                  ),
+                },
+                { header: 'Banner', cell: (preset) => preset.banner?.greeting ?? 'No banner' },
+                { header: 'Decoration', cell: (preset) => decorations[preset.decoration] },
+                {
+                  header: 'Runs',
+                  cell: (preset) =>
+                    runWords(preset, state.themes.find((theme) => theme.key === preset.key)?.run),
+                },
+              ]}
+              rows={presets}
+              rowKey={(preset) => preset.key}
+              minWidth={720}
+              actions={(preset, index) => (
+                <>
+                  {index === 0 ? null : (
+                    <Button
+                      size="compact-sm"
+                      kind="quiet"
+                      aria-label={`Change when ${preset.name} runs`}
+                      onClick={() => {
+                        setEditing(preset.key);
+                      }}
+                    >
+                      Dates
+                    </Button>
+                  )}
+                  {preset.key === state.active ? (
+                    <Badge tone="good">Showing now</Badge>
+                  ) : (
+                    <Button
+                      size="compact-sm"
+                      kind="soft"
+                      aria-label={`Show ${preset.name} now`}
+                      disabled={admin.isBusy}
+                      onClick={() => {
+                        admin.show.mutate(preset.key);
+                      }}
+                    >
+                      Show now
+                    </Button>
+                  )}
+                </>
+              )}
+            />
             {presets
               .filter((preset) => preset.key === editing)
               .map((preset) => (

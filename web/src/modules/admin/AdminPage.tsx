@@ -1,9 +1,9 @@
-import { Anchor, AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
+import { AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
-import { Panel, Text, ThemedMantine, Title } from '@/shared/ds';
+import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
@@ -130,14 +130,14 @@ export function AdminPage() {
                 aria-label="Menu"
               />
               <Title order={1} fz={{ base: 'md', sm: 'lg' }} textWrap="nowrap">
-                <Anchor component={Link} to="/admin" inherit c="inherit" underline="never">
+                <TextLink component={Link} to="/admin" kind="plain">
                   Home dashboard admin
-                </Anchor>
+                </TextLink>
               </Title>
             </Group>
-            <Anchor component={Link} to="/today" size="sm" style={{ whiteSpace: 'nowrap' }}>
+            <TextLink component={Link} to="/today" size="sm" isOneLine>
               Back to the wall
-            </Anchor>
+            </TextLink>
           </Group>
         </AppShell.Header>
         <AppShell.Navbar p="xs" aria-label="Admin sections">
