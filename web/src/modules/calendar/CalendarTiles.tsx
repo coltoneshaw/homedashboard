@@ -1,8 +1,9 @@
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { DaySchedule, Sheet, Tile, WeekAhead } from '@/shared/ds';
+import { DaySchedule, MonthGrid, Sheet, Tile, WeekAhead } from '@/shared/ds';
 import {
   sampleAheadDays,
+  sampleMonthEvents,
   sampleNow,
   sampleSpans,
   sampleTimeline,
@@ -48,6 +49,17 @@ export function WeekTile() {
         open(FULL);
       }}
     />
+  );
+}
+
+/**
+The month at a glance on a board.
+*/
+export function MonthTile() {
+  return (
+    <Tile label="This month">
+      <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
+    </Tile>
   );
 }
 

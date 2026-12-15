@@ -42,6 +42,17 @@
             "2x1"
           ],
           "isPersonal": false
+        },
+        {
+          "id": "calendar.month",
+          "name": "This month",
+          "sizes": [
+            "4x2",
+            "3x2",
+            "6x2",
+            "4x3"
+          ],
+          "isPersonal": false
         }
       ],
       "sheets": [
@@ -181,6 +192,40 @@
             "1x1",
             "1x2",
             "2x1"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "meals.days",
+          "name": "The week's dinners, as cards",
+          "sizes": [
+            "6x1",
+            "4x1",
+            "4x2",
+            "3x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "meals.groceries",
+          "name": "Grocery list",
+          "sizes": [
+            "4x2",
+            "3x2",
+            "2x2",
+            "2x3",
+            "6x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "meals.stock",
+          "name": "Meals in stock",
+          "sizes": [
+            "2x2",
+            "1x2",
+            "2x1",
+            "1x1"
           ],
           "isPersonal": false
         }

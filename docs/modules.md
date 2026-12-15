@@ -216,7 +216,7 @@ Not done:
 
 - The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
 - Step 4b (section 14), then Steps 5 and 6.
-- The drafted screens that are not boards yet (Meals, Calendar, House, Movies, Money) still lay themselves out by hand. Chores is a board.
+- The drafted screens that are not boards yet (House, Movies, Money) still lay themselves out by hand. Chores, Meals and Calendar are boards.
 
 ## 14. Data, and the backend every module builds on
 
