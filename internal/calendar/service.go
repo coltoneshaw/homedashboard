@@ -186,10 +186,10 @@ func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
 	return out, nil
 }
 
-func toWireFeed(f *feed, readers map[int64]int64) wire.CalendarFeed {
+func toWireFeed(f *feed, readers map[int64]int64, counts map[int64]int) wire.CalendarFeed {
 	out := wire.CalendarFeed{
 		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, SyncedAt: f.PulledAt,
-		CanWrite: f.CanWrite && f.AccountID != nil,
+		CanWrite: f.CanWrite && f.AccountID != nil, EventCount: counts[f.ID],
 	}
 	if f.AccountID != nil {
 		if person, ok := readers[*f.AccountID]; ok {
@@ -208,9 +208,13 @@ func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, err
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	counts, err := countEvents(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := &feedsOutput{Body: wire.CalendarFeedList{Feeds: make([]wire.CalendarFeed, 0, len(feeds))}}
 	for i := range feeds {
-		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], readers))
+		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], readers, counts))
 	}
 	return out, nil
 }
@@ -256,5 +260,9 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &feedOutput{Body: toWireFeed(&saved, readers)}, nil
+	counts, err := countEvents(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &feedOutput{Body: toWireFeed(&saved, readers, counts)}, nil
 }

@@ -2,7 +2,7 @@ import { Code, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { whenWords } from '@/lib/dates';
-import type { Integration, IntegrationAccount } from '@/lib/wire';
+import type { Integration, IntegrationAccount, IntegrationHeld } from '@/lib/wire';
 import { useAdminPeople } from '@/shared/admin';
 import { useFamily, useNow, useSession } from '@/shared/board';
 import {
@@ -57,6 +57,36 @@ function Health({ integration }: { integration: Integration }) {
     <Text size="sm" tone="quiet">
       {parts.join(' · ')}
     </Text>
+  );
+}
+
+/**
+What an integration has brought in so far: each calendar, this month's
+categories, with how much of it is kept and when it was last read.
+*/
+function Holds({ integration }: { integration: Integration }) {
+  const { timezone } = useNow();
+  if (integration.holds.length === 0) return null;
+  return (
+    <Stack gap="xs">
+      <Text kind="label">What it has</Text>
+      <DataTable<IntegrationHeld>
+        rows={integration.holds}
+        rowKey={(held) => held.name}
+        isDense
+        isPlain
+        minWidth={420}
+        columns={[
+          { header: 'Name', cell: (held) => held.name, isRowHeader: true },
+          { header: 'Kept', cell: (held) => held.detail },
+          {
+            header: 'Last read',
+            cell: (held) =>
+              held.syncedAt === undefined ? 'Not yet' : whenWords(held.syncedAt, timezone),
+          },
+        ]}
+      />
+    </Stack>
   );
 }
 
@@ -368,6 +398,7 @@ function IntegrationRow({ integration }: { integration: Integration }) {
           </Callout>
         ) : null}
         <Accounts integration={integration} onConnect={begin} />
+        <Holds integration={integration} />
       </Stack>
       <WhoDialog
         opened={isAsking}

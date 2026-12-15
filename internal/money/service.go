@@ -64,6 +64,7 @@ func (s *Service) Integrations() []home.Integration {
 			Choices: s.budgets,
 		}},
 		Check: s.check,
+		Holds: s.holds,
 		Sync:  &home.Sync{Every: syncEvery, Run: s.pull},
 	}}
 }
@@ -118,6 +119,26 @@ type monthAnswer struct {
 			} `json:"categories"`
 		} `json:"month"`
 	} `json:"data"`
+}
+
+// holds says how much of this month's budget is kept. Never an amount.
+func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("money: holds: %w", err)
+	}
+	kept, err := listCategories(ctx, s.deps.DB, local.Today.MonthStart())
+	if err != nil {
+		return nil, fmt.Errorf("money: holds: %w", err)
+	}
+	if len(kept) == 0 {
+		return nil, nil
+	}
+	detail := fmt.Sprintf("%d categories", len(kept))
+	if len(kept) == 1 {
+		detail = "1 category"
+	}
+	return []home.Held{{Name: "This month's budget", Detail: detail}}, nil
 }
 
 // pull reads this month's categories and makes the table match: the month

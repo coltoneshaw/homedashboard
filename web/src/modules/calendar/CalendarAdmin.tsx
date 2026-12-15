@@ -1,7 +1,9 @@
 import { Stack } from '@mantine/core';
 import { IconPencil } from '@tabler/icons-react';
 import { useState } from 'react';
+import { whenWords } from '@/lib/dates';
 import type { CalendarFeed } from '@/lib/wire';
+import { useNow } from '@/shared/board';
 import { personChoices, PersonCell, useAdminPeople } from '@/shared/admin';
 import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
@@ -33,6 +35,7 @@ export function CalendarAdmin() {
   const save = useSetCalendarFeed();
   const people = useAdminPeople();
   const [draft, setDraft] = useState<Draft>();
+  const { timezone } = useNow();
   const fields: readonly FormField<Draft>[] = [
     { kind: 'select', key: 'personId', label: 'Whose', options: personChoices(people, 'Everyone') },
     { kind: 'select', key: 'shows', label: 'On the wall', options: shows },
@@ -53,7 +56,7 @@ export function CalendarAdmin() {
           <DataTable<CalendarFeed>
             rows={list.feeds}
             rowKey={(feed) => feed.id}
-            minWidth={520}
+            minWidth={860}
             empty="No calendars yet. Connect Google Calendar under Integrations."
             columns={[
               { header: 'Calendar', cell: (feed) => feed.name, isRowHeader: true },
@@ -65,6 +68,19 @@ export function CalendarAdmin() {
               {
                 header: 'Read as',
                 cell: (feed) => personOf(feed.readAsPersonId)?.name ?? 'Nobody connected',
+              },
+              {
+                header: 'Events kept',
+                cell: (feed) => (feed.shows === 'hidden' ? 'Not read' : String(feed.eventCount)),
+              },
+              {
+                header: 'Last read',
+                cell: (feed) =>
+                  feed.syncedAt === undefined ? 'Not yet' : whenWords(feed.syncedAt, timezone),
+              },
+              {
+                header: 'Adding events',
+                cell: (feed) => (feed.canWrite ? 'Allowed' : 'Read only'),
               },
             ]}
             actions={(feed) => (

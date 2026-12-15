@@ -67,6 +67,8 @@ type CalendarFeed struct {
 	// ReadAsPersonID is the parent whose connection it is read through.
 	// Left out when that parent has disconnected.
 	ReadAsPersonID *int64 `json:"readAsPersonId,omitempty"`
+	// EventCount is how many of its events are kept.
+	EventCount int `json:"eventCount"`
 	// SyncedAt is when its events were last read.
 	SyncedAt *time.Time `json:"syncedAt,omitempty"`
 }

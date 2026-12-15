@@ -635,6 +635,29 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		t.Fatalf("the wall after adding: %+v", got)
 	}
 
+	// Admin is told what is kept: the calendars on the wall first, with how
+	// many events each has.
+	for _, i := range apitest.Decode[wire.IntegrationList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)).Integrations {
+		if i.Key != calendar.Google {
+			continue
+		}
+		said := make([]string, 0, len(i.Holds))
+		for _, held := range i.Holds {
+			said = append(said, held.Name+": "+held.Detail)
+		}
+		want := []string{"Family: On the wall · 2 events", "Holidays: On the wall · 0 events · read only", "Colton: Hidden, not read"}
+		if !slices.Equal(said, want) || i.Holds[0].SyncedAt == nil {
+			t.Fatalf("what the integration holds: %v", said)
+		}
+	}
+	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+		if f.Name == "Family" && f.EventCount != 2 {
+			t.Fatalf("the family calendar keeps %d events", f.EventCount)
+		}
+	}
+
 	// Changed, to two whole days: Google is given days, the last not
 	// included, and the wall has the new words.
 	change := fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID)

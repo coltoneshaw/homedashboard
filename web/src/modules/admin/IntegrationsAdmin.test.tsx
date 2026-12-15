@@ -6,6 +6,7 @@ import {
   integration,
   integrationAccount,
   integrationField,
+  integrationHeld,
   personList,
   plannedIntegration,
   session,
@@ -276,5 +277,31 @@ describe('IntegrationsAdmin', () => {
     });
     renderUi(<AdminPage />, { route: '/integrations?failed=budget', surface: 'admin' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Budget was not connected');
+  });
+
+  it('lists what an integration has brought in, with how much and when', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
+      'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'google_calendar',
+            name: 'Google Calendar',
+            holds: [
+              integrationHeld({ name: 'Family', detail: 'On the wall · 88 events' }),
+              { name: 'Work', detail: 'Hidden, not read' },
+            ],
+          }),
+        ],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const family = await screen.findByRole('row', { name: /Family/ });
+    expect(family).toHaveTextContent('On the wall · 88 events');
+    const work = screen.getByRole('row', { name: /Work/ });
+    expect(work).toHaveTextContent('Hidden, not read');
+    expect(work).toHaveTextContent('Not yet');
   });
 });

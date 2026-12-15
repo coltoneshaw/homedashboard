@@ -11,7 +11,7 @@ describe('CalendarAdmin', () => {
       api: {
         'GET /calendar/feeds': () => ({
           feeds: [
-            calendarFeed({ id: 1, name: 'Family', shows: 'everything' }),
+            calendarFeed({ id: 1, name: 'Family', shows: 'everything', eventCount: 88 }),
             calendarFeed({ id: 2, name: 'Work', shows: 'hidden', personId: 1 }),
           ],
         }),
@@ -22,7 +22,10 @@ describe('CalendarAdmin', () => {
     expect(family).toHaveTextContent('Everyone');
     expect(family).toHaveTextContent('Everything');
     expect(family).toHaveTextContent('Colton');
+    expect(family).toHaveTextContent('88');
+    expect(family).toHaveTextContent('Allowed');
     expect(work).toHaveTextContent('Hidden');
+    expect(work).toHaveTextContent('Not read');
   });
 
   it('says where calendars come from when there are none', async () => {

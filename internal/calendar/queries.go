@@ -151,6 +151,26 @@ func getShownEventByRef(ctx context.Context, q store.Querier, feedID int64, ref 
 		WHERE e.feed_id = $1 AND e.outside_ref = $2`, feedID, ref)
 }
 
+// feedCount is how many events of one feed are kept.
+type feedCount struct {
+	FeedID int64
+	Events int
+}
+
+// countEvents returns how many events each feed has kept, by feed.
+func countEvents(ctx context.Context, q store.Querier) (map[int64]int, error) {
+	counts, err := store.QueryAll(ctx, q, "count calendar events", func(row store.Row) (feedCount, error) {
+		var c feedCount
+		err := row.Scan(&c.FeedID, &c.Events)
+		return c, err
+	}, `SELECT feed_id, count(id) FROM calendar_events GROUP BY feed_id`)
+	out := make(map[int64]int, len(counts))
+	for _, c := range counts {
+		out[c.FeedID] = c.Events
+	}
+	return out, err
+}
+
 // getFeed returns one feed.
 func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar feed %d", id), scanFeed,

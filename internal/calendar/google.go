@@ -61,8 +61,52 @@ func (s *Service) Integrations() []home.Integration {
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
 		},
 		Check: s.check,
+		Holds: s.holds,
 		Sync:  &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
 	}}
+}
+
+// holds lists the calendars that were found, the ones on the wall first,
+// with how many events of each are kept.
+func (s *Service) holds(ctx context.Context) ([]home.Held, error) {
+	feeds, err := listFeeds(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: holds: %w", err)
+	}
+	counts, err := countEvents(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: holds: %w", err)
+	}
+	out := make([]home.Held, 0, len(feeds))
+	for _, wanted := range []bool{true, false} {
+		for i := range feeds {
+			f := &feeds[i]
+			if (f.Shows != showsHidden) != wanted {
+				continue
+			}
+			held := home.Held{Name: f.Name, Detail: "Hidden, not read", SyncedAt: f.PulledAt}
+			if wanted {
+				held.Detail = "On the wall"
+				if f.Shows == showsBusy {
+					held.Detail = "On the wall as busy"
+				}
+				held.Detail += " · " + plural(counts[f.ID], "event")
+				if !f.CanWrite {
+					held.Detail += " · read only"
+				}
+			}
+			out = append(out, held)
+		}
+	}
+	return out, nil
+}
+
+// plural is a count with its word: "1 event", "88 events".
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
 }
 
 // check asks Google for one calendar of the person's: the cheapest call

@@ -291,6 +291,10 @@
           "canWrite": {
             "type": "boolean"
           },
+          "eventCount": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -323,7 +327,8 @@
           "id",
           "name",
           "canWrite",
-          "shows"
+          "shows",
+          "eventCount"
         ],
         "type": "object"
       },
@@ -778,6 +783,15 @@
               "null"
             ]
           },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationHeld"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "isPerPerson": {
             "type": "boolean"
           },
@@ -836,6 +850,7 @@
           "canSync",
           "isPerPerson",
           "isShared",
+          "holds",
           "accounts"
         ],
         "type": "object"
@@ -973,6 +988,26 @@
           "value",
           "isRequired",
           "kind"
+        ],
+        "type": "object"
+      },
+      "IntegrationHeld": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "syncedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "detail"
         ],
         "type": "object"
       },

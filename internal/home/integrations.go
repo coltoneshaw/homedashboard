@@ -40,9 +40,26 @@ type Integration struct {
 	// "Sync now" button, the log and the notice from it; nil for a
 	// system that is only reached when someone asks.
 	Sync *Sync
+	// Holds says what it has brought in so far, for Admin to show beside
+	// it: each calendar, this month's categories. Read from the module's
+	// own tables, never from the outside system. Nil when there is nothing
+	// to list.
+	Holds func(ctx context.Context) ([]Held, error)
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string
+}
+
+// Held is one thing an integration has brought in: a calendar, a month of
+// categories.
+type Held struct {
+	// Name is what it is called: "Family".
+	Name string
+	// Detail says how much of it is kept and what is done with it, in a
+	// few words: "On the wall · 88 events".
+	Detail string
+	// SyncedAt is when it was last read; nil when it has not been.
+	SyncedAt *time.Time
 }
 
 // Sync is the work that keeps a module's rows in step with an outside

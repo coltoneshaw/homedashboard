@@ -159,6 +159,10 @@ export interface CalendarFeed {
    */
   readAsPersonId?: number /* int64 */;
   /**
+   * EventCount is how many of its events are kept.
+   */
+  eventCount: number /* int */;
+  /**
    * SyncedAt is when its events were last read.
    */
   syncedAt?: string /* RFC3339 */;
@@ -1012,6 +1016,11 @@ export interface Integration {
    */
   isShared: boolean;
   /**
+   * Holds is what it has brought in so far: each calendar, this month's
+   * categories. Empty when it has nothing to list.
+   */
+  holds: IntegrationHeld[];
+  /**
    * Accounts are the people who have connected it, when it is per person.
    */
   accounts: IntegrationAccount[];
@@ -1039,6 +1048,23 @@ export interface IntegrationAccount {
    * email address. "" until it has been read once.
    */
   label: string;
+}
+/**
+ * IntegrationHeld is one thing an integration has brought in.
+ */
+export interface IntegrationHeld {
+  /**
+   * Name is what it is called: "Family".
+   */
+  name: string;
+  /**
+   * Detail says how much of it is kept, in a few words.
+   */
+  detail: string;
+  /**
+   * SyncedAt is when it was last read. Left out when it has not been.
+   */
+  syncedAt?: string /* RFC3339 */;
 }
 /**
  * IntegrationAuthorizeInput says whose account is being connected.

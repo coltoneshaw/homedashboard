@@ -77,7 +77,9 @@ type setIntegrationInput struct {
 }
 
 // toWireIntegration is one declared integration with what is kept for it.
-func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration, accounts []store.IntegrationAccount) wire.Integration {
+func (s *Server) toWireIntegration(
+	ctx context.Context, i *home.Integration, kept *store.Integration, accounts []store.IntegrationAccount,
+) wire.Integration {
 	settings := kit.IntegrationSettings(i, kept.Settings)
 	env, _ := kit.IntegrationMissing(s.home, i, settings)
 	out := wire.Integration{
@@ -85,7 +87,7 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration,
 		MissingEnv: env, Fields: make([]wire.IntegrationField, 0, len(i.Fields)),
 		CanCheck: i.Check != nil, CheckedAt: kept.CheckedAt, OKAt: kept.OKAt, Failure: kept.Failure,
 		Failures: kept.Failures, CanSync: i.Sync != nil, IsPerPerson: i.OAuth != nil,
-		Accounts: []wire.IntegrationAccount{},
+		Accounts: []wire.IntegrationAccount{}, Holds: s.holds(ctx, i),
 	}
 	out.IsShared = i.OAuth != nil && i.OAuth.Shared
 	if out.MissingEnv == nil {
@@ -113,6 +115,24 @@ func (s *Server) toWireIntegration(i *home.Integration, kept *store.Integration,
 			next = kept.CheckedAt.Add(kit.SyncEvery(s.home, i))
 		}
 		out.NextSyncAt = &next
+	}
+	return out
+}
+
+// holds is what an integration says it has brought in. Admin still opens
+// when that cannot be read: it is logged and left out.
+func (s *Server) holds(ctx context.Context, i *home.Integration) []wire.IntegrationHeld {
+	out := []wire.IntegrationHeld{}
+	if i.Holds == nil {
+		return out
+	}
+	held, err := i.Holds(ctx)
+	if err != nil {
+		kit.Log(ctx, s.log).Warn("what an integration holds could not be read", "integration", i.Key, "error", err)
+		return out
+	}
+	for n := range held {
+		out = append(out, wire.IntegrationHeld{Name: held[n].Name, Detail: held[n].Detail, SyncedAt: held[n].SyncedAt})
 	}
 	return out
 }
@@ -167,7 +187,7 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 		if !ok {
 			row = store.Integration{Key: declared[i].Key}
 		}
-		out.Body.Integrations = append(out.Body.Integrations, s.toWireIntegration(&declared[i], &row, accounts))
+		out.Body.Integrations = append(out.Body.Integrations, s.toWireIntegration(ctx, &declared[i], &row, accounts))
 	}
 	for _, p := range home.PlannedIntegrations() {
 		if built[p.Key] {
@@ -176,6 +196,7 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 		out.Body.Integrations = append(out.Body.Integrations, wire.Integration{
 			Key: p.Key, Name: p.Name, Detail: p.Detail, State: kit.IntegrationPlanned,
 			MissingEnv: []string{}, Fields: []wire.IntegrationField{}, Accounts: []wire.IntegrationAccount{},
+			Holds: []wire.IntegrationHeld{},
 		})
 	}
 	return out, nil
@@ -214,7 +235,7 @@ func (s *Server) integration(ctx context.Context, key string) (*integrationOutpu
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &integrationOutput{Body: s.toWireIntegration(&declared, &kept, accounts)}, nil
+	return &integrationOutput{Body: s.toWireIntegration(ctx, &declared, &kept, accounts)}, nil
 }
 
 func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*integrationOutput, error) {
