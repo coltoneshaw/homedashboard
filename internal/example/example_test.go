@@ -334,4 +334,36 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/integrations/"+example.Almanac+"/runs", nil),
 		http.StatusForbidden)
+
+	// Switched off while it is failing: the notice comes down, Admin no
+	// longer lists it, nothing about it answers and its job asks nothing.
+	isDown.Store(true)
+	env.Clock.Advance(7 * time.Hour)
+	if err := sync(t, env); !errors.Is(err, outside.ErrUnreachable) || len(notices()) != 1 {
+		t.Fatalf("failing before it is switched off: %v, %d notices", err, len(notices()))
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/modules/"+example.ID,
+		wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+	if up := notices(); len(up) != 0 {
+		t.Fatalf("notices once its module is off: %+v", up)
+	}
+	list := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
+	for _, i := range apitest.Decode[wire.IntegrationList](t, list).Integrations {
+		if i.Key == example.Almanac {
+			t.Fatal("Admin lists the integration of a module that is off")
+		}
+	}
+	for _, call := range [][2]string{
+		{http.MethodPost, "/sync"}, {http.MethodPost, "/check"}, {http.MethodGet, "/runs"}, {http.MethodPost, "/authorize"},
+	} {
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), call[0], "/api/v1/integrations/"+example.Almanac+call[1], nil),
+			http.StatusNotFound)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusNotFound)
+	before = asked.Load()
+	env.Clock.Advance(7 * time.Hour)
+	if err := sync(t, env); err != nil || asked.Load() != before || len(notices()) != 0 {
+		t.Fatalf("the job of a module that is off: error %v, %d calls, %d notices", err, asked.Load()-before, len(notices()))
+	}
 }

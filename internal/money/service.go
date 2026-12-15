@@ -127,7 +127,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			report.Fetched++
 			refs = append(refs, got.ID)
 			next := category{
-				Ref: got.ID, Month: month, Group: clip(got.GroupName), Name: clip(got.Name), Hidden: got.Hidden,
+				Ref: got.ID, Month: month, Group: outside.Clip(got.GroupName, 120), Name: outside.Clip(got.Name, 120), Hidden: got.Hidden,
 				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order,
 			}
 			if was, ok := before[got.ID]; ok && was.same(&next) {
@@ -146,13 +146,4 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
 	}
 	return report, nil
-}
-
-// clip keeps a name the budget app sent within what the table takes.
-func clip(name string) string {
-	runes := []rune(name)
-	if len(runes) > 120 {
-		return string(runes[:120])
-	}
-	return name
 }

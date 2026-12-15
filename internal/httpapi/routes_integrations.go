@@ -174,12 +174,30 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 	return out, nil
 }
 
+// declared finds an integration by its key. One no module declares, and one
+// whose module is switched off, are both not found: every endpoint for one
+// integration starts here, so a module that is off reaches nothing.
+func (s *Server) declared(ctx context.Context, key string) (home.Integration, error) {
+	found, ok := kit.IntegrationOf(s.home, key)
+	if !ok {
+		return home.Integration{}, store.ErrNotFound
+	}
+	on, err := s.mods.Enabled(ctx, found.Module)
+	if err != nil {
+		return home.Integration{}, err
+	}
+	if !on {
+		return home.Integration{}, store.ErrNotFound
+	}
+	return found, nil
+}
+
 // integration answers with one declared integration as it now is, or 404
 // for a key no module declares.
 func (s *Server) integration(ctx context.Context, key string) (*integrationOutput, error) {
-	declared, ok := kit.IntegrationOf(s.home, key)
-	if !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	declared, err := s.declared(ctx, key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	kept, err := s.db.Integration(ctx, key)
 	if err != nil {
@@ -193,9 +211,9 @@ func (s *Server) integration(ctx context.Context, key string) (*integrationOutpu
 }
 
 func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*integrationOutput, error) {
-	declared, ok := kit.IntegrationOf(s.home, in.Key)
-	if !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	settings := map[string]string{}
 	for _, field := range declared.Fields {
@@ -234,9 +252,9 @@ func hasField(i *home.Integration, key string) bool {
 }
 
 func (s *Server) checkIntegration(ctx context.Context, in *integrationKey) (*integrationOutput, error) {
-	declared, ok := kit.IntegrationOf(s.home, in.Key)
-	if !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if declared.Check == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" cannot be asked; it shows as connected once it has synced."))
@@ -245,9 +263,9 @@ func (s *Server) checkIntegration(ctx context.Context, in *integrationKey) (*int
 }
 
 func (s *Server) syncIntegration(ctx context.Context, in *integrationKey) (*integrationOutput, error) {
-	declared, ok := kit.IntegrationOf(s.home, in.Key)
-	if !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if declared.Sync == nil {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse(declared.Name+" is not read on a timer, so there is nothing to sync."))
@@ -273,8 +291,8 @@ type integrationRunsOutput struct {
 }
 
 func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationKey) (*integrationRunsOutput, error) {
-	if _, ok := kit.IntegrationOf(s.home, in.Key); !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	if _, err := s.declared(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	runs, err := s.db.IntegrationRuns(ctx, in.Key, 50)
 	if err != nil {
@@ -309,9 +327,9 @@ type authorizeOutput struct {
 }
 
 func (s *Server) authorizeIntegration(ctx context.Context, in *integrationKey) (*authorizeOutput, error) {
-	declared, ok := kit.IntegrationOf(s.home, in.Key)
-	if !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	declared, err := s.declared(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	personID, ok := kit.Actor(ctx)
 	if !ok {
@@ -346,6 +364,10 @@ type finishAuthorizingOutput struct {
 func (s *Server) finishAuthorizing(ctx context.Context, in *finishAuthorizingInput) (*finishAuthorizingOutput, error) {
 	back := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?connected=" + in.Key}
 	failed := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?failed=" + in.Key}
+	if _, err := s.declared(ctx, in.Key); err != nil {
+		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
+		return failed, nil
+	}
 	if in.State == "" || in.Code == "" {
 		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "reason", in.Error)
 		return failed, nil
@@ -367,8 +389,8 @@ type disconnectInput struct {
 }
 
 func (s *Server) disconnectIntegration(ctx context.Context, in *disconnectInput) (*integrationOutput, error) {
-	if _, ok := kit.IntegrationOf(s.home, in.Key); !ok {
-		return nil, kit.Fail(ctx, s.log, store.ErrNotFound)
+	if _, err := s.declared(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	if err := kit.Disconnect(ctx, s.home, in.Key, in.PersonID); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)

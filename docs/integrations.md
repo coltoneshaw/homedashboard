@@ -116,6 +116,8 @@ The work must be safe to run again and should change only what differs, so `Chan
 
 There is no endpoint that takes or returns a secret.
 
+**A module that is switched off uses nothing.** Its integrations leave the list, every endpoint above answers 404 for them, the job rests without asking the system anything, and a failure notice that was up comes down. What was read, the settings and the connections are kept, so switching it back on picks up where it was. All of that is the platform's (`declared` in `routes_integrations.go`, `whileOn` in the registry): a module never checks its own switch.
+
 ## 6. OAuth: a parent gives their own permission
 
 Google and YNAB do not hand out a token to paste. A parent is sent to them, says yes, and is sent back with a code that the server trades for tokens.

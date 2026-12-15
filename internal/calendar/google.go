@@ -163,7 +163,7 @@ func (s *Service) pullFeeds(ctx context.Context, conn *outside.Conn, report *hom
 				name = "Calendar"
 			}
 			listed[item.ID] = seen{
-				name: clip(name, 200), canWrite: item.AccessRole == "owner" || item.AccessRole == "writer", primary: item.Primary,
+				name: outside.Clip(name, 200), canWrite: item.AccessRole == "owner" || item.AccessRole == "writer", primary: item.Primary,
 			}
 			refs = append(refs, item.ID)
 		}
@@ -266,7 +266,7 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 				continue
 			}
 			keep = append(keep, event{
-				FeedID: f.ID, Ref: item.ID, Etag: clip(item.Etag, 200), Title: clip(item.Summary, 300),
+				FeedID: f.ID, Ref: item.ID, Etag: outside.Clip(item.Etag, 200), Title: outside.Clip(item.Summary, 300),
 				StartsAt: starts, EndsAt: ends, AllDay: allDay,
 			})
 		}
@@ -331,12 +331,4 @@ func span(start, end googleWhen, loc *time.Location) (starts, ends time.Time, al
 		to = from
 	}
 	return from, to, false, true
-}
-
-// clip keeps words Google sent within what the tables take.
-func clip(words string, most int) string {
-	if runes := []rune(words); len(runes) > most {
-		return string(runes[:most])
-	}
-	return words
 }

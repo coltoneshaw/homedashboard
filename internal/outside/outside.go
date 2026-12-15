@@ -209,3 +209,12 @@ func (c *Conn) Secret(name string) Secret {
 	secret, _ := c.secrets.Get(c.Key, name)
 	return secret
 }
+
+// Clip keeps at most so many characters of words an outside system sent, so
+// a name of any length fits the column a module keeps it in.
+func Clip(words string, most int) string {
+	if runes := []rune(words); len(runes) > most {
+		return string(runes[:most])
+	}
+	return words
+}

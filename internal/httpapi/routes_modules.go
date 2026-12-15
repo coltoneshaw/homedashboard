@@ -80,6 +80,17 @@ func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*modu
 	if err := s.mods.Switch(ctx, m.ID, in.Body.IsEnabled); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	if !in.Body.IsEnabled {
+		// What it was failing to reach no longer wants a parent's attention.
+		for i := range s.home.Src.Integrations {
+			if s.home.Src.Integrations[i].Module != m.ID {
+				continue
+			}
+			if err := kit.Clear(ctx, s.home, "admin.integration", s.home.Src.Integrations[i].Key); err != nil {
+				return nil, kit.Fail(ctx, s.log, err)
+			}
+		}
+	}
 	list, err := s.moduleList(ctx)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
