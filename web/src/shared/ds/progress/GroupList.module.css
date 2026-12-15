@@ -1,0 +1,7 @@
+/* In a tile too short for every row, the rows that do not fit are cut off whole. */
+.list {
+  max-height: var(--drawing-height, none);
+  overflow: hidden;
+  /* Rows start under the title, not pushed to the bottom of a tall tile. */
+  margin-bottom: auto;
+}

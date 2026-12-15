@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="A sample pasta bake">
+  <rect width="400" height="300" fill="#ffb0d4"/>
+  <circle cx="200" cy="150" r="120" fill="#fffaf0" stroke="#1d1d27" stroke-width="4"/>
+  <circle cx="200" cy="150" r="86" fill="#fff" stroke="#1d1d27" stroke-width="3"/>
+  <rect x="140" y="112" width="120" height="78" rx="16" fill="#f6c453" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M150 132 q12 -12 24 0 t24 0 t24 0 t24 0" fill="none" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M150 152 q12 -12 24 0 t24 0 t24 0 t24 0" fill="none" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M150 172 q12 -12 24 0 t24 0 t24 0 t24 0" fill="none" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="176" cy="142" r="8" fill="#ff8a70" stroke="#1d1d27" stroke-width="3"/><circle cx="228" cy="162" r="8" fill="#ff8a70" stroke="#1d1d27" stroke-width="3"/>
+</svg>

@@ -1,0 +1,684 @@
+import {
+  Badge,
+  Button,
+  Grid,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+  Box,
+} from '@mantine/core';
+import { IconSnowflake } from '@tabler/icons-react';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
+import {
+  presets,
+  ThemedMantine,
+  Tile,
+  Countdown,
+  DinnerBlock,
+  FacePicker,
+  TaskListBlock,
+  WallHeader,
+  Dock,
+  Ladder,
+  MarkRow,
+  MonthGrid,
+  PaceBar,
+  samplePeople,
+  PersonAvatar,
+  PersonCard,
+  SchemeToggle,
+  Segments,
+  StarRow,
+  TickRow,
+  WeekStrip,
+  ComingUp,
+  GoalCard,
+  Notice,
+  PageBar,
+  PinPad,
+  RewardTile,
+  SpinWheel,
+  StarBank,
+  DaySchedule,
+  MealWeek,
+  WeekAhead,
+  MealCard,
+  TileGrid,
+} from '@/shared/ds';
+import {
+  sampleLadder,
+  sampleMonthEvents,
+  sampleStars,
+  sampleTimeline,
+  sampleTodos,
+  sampleWeek,
+  sampleWeekMarks,
+  sampleYearMarks,
+  sampleAheadDays,
+  sampleNow,
+  sampleSpans,
+} from './designFixtures';
+import fajitas from './pictures/fajitas.svg';
+import { Specimen } from './Specimen';
+
+const toBuySample = 2;
+const jobsSample = 3;
+
+const samplePrizes = [
+  'Ice cream',
+  'Park trip',
+  'Movie night',
+  'Stay up late',
+  'Pick dinner',
+  'Board game',
+  'Pancakes',
+  'Bike ride',
+] as const;
+const textSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+const headingOrders = [1, 2, 3, 4, 5] as const;
+const [colton, haley, philip, winston] = samplePeople;
+
+/**
+The design system: every part the wall is built from, what it is for and how
+it is used. Screens are assembled from these and nothing else. Presets are
+chosen in Admin, so here one is picked with `?preset=christmas`.
+*/
+export function DesignPage() {
+  const [search] = useSearchParams();
+  const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
+  const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
+  const [isReading, setIsReading] = useState(false);
+  const [turn, setTurn] = useState(0);
+  if (!preset) return null;
+
+  const toggle = (id: string, isDone: boolean) => {
+    setDone((previous) => ({ ...previous, [id]: isDone }));
+  };
+  const todos = sampleTodos.map((todo) => ({ ...todo, isDone: done[todo.id] ?? false }));
+
+  return (
+    <ThemedMantine surface={preset}>
+      <Stack p="xl" gap="xl">
+        <Group justify="space-between" align="center">
+          <Stack gap={0}>
+            <Title order={2}>Design system</Title>
+            <Text c="dimmed">The parts every wall screen is built from, and when to use each.</Text>
+          </Stack>
+          <SchemeToggle />
+        </Group>
+
+        <Tile label="Header" tone="quiet">
+          <Specimen
+            name="WallHeader"
+            use="The top of every wall screen: clock, date, and two or three pills for the weather and what is different today. Coral is the one thing that needs attention. A seasonal preset adds its greeting and decoration here only."
+          >
+            <WallHeader
+              time="10:05"
+              date="Monday, December 14"
+              pills={[
+                { id: 'weather', label: '34° · snow after 4', icon: <IconSnowflake aria-hidden /> },
+                { id: 'away', label: 'Colton away Wed and Thu' },
+                { id: 'ahead', label: 'Start the crock pot by 9', isUrgent: true },
+              ]}
+            />
+          </Specimen>
+        </Tile>
+
+        <Grid gap="xl">
+          <Grid.Col span={{ base: 12, lg: 3 }}>
+            <Specimen
+              name="DinnerBlock"
+              use="Tonight's dinner on Today and Meals. The dark block: the one thing everyone asks about."
+            >
+              <DinnerBlock
+                title="Chicken fajitas"
+                facts={['30 minutes', 'Start at 5:30']}
+                cook={haley}
+                onRecipe={() => undefined}
+              />
+            </Specimen>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, lg: 9 }}>
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="xl">
+              <Specimen
+                name="MealWeek"
+                use="The week's dinners on Today and Meals: one line a day with just the name, tonight in yellow. Things to do ahead go in the calendar."
+              >
+                <MealWeek days={sampleWeek} onPlan={() => undefined} />
+              </Specimen>
+              <Specimen
+                name="MealCard"
+                use="One day's dinner on the Meals screen. With a picture, without one (a drawn tile stands in), and an empty day that offers to pick."
+              >
+                <SimpleGrid cols={3} spacing="md">
+                  <MealCard
+                    day="Mon 14"
+                    isToday
+                    meal={{
+                      title: 'Chicken fajitas',
+                      photo: fajitas,
+                      sides: ['rice', 'guacamole'],
+                      note: '30 minutes',
+                      ahead: { note: 'Thaw the chicken', isDone: false },
+                    }}
+                    onOpen={() => undefined}
+                    onAheadToggle={() => undefined}
+                  />
+                  <MealCard day="Thu 17" meal={{ title: 'Leftovers', note: 'Nothing to cook' }} />
+                  <MealCard day="Sun 20" onPick={() => undefined} />
+                </SimpleGrid>
+              </Specimen>
+              <Specimen
+                name="TaskListBlock, get ahead"
+                use="Prep for a coming day, on the family yellow."
+              >
+                <TaskListBlock
+                  kind="get-ahead"
+                  tasks={[
+                    {
+                      id: 'thaw',
+                      title: 'Thaw the pork',
+                      detail: "For tomorrow's pulled pork",
+                      isDone: done['thaw'] ?? false,
+                    },
+                    {
+                      id: 'buns',
+                      title: 'Buy buns',
+                      detail: 'For Saturday',
+                      isDone: done['buns'] ?? false,
+                    },
+                  ]}
+                  onToggle={toggle}
+                />
+              </Specimen>
+              <Specimen
+                name="TaskListBlock, up for grabs"
+                use="Jobs nobody owns. Ticking one asks who did it, and they take the stars."
+              >
+                <TaskListBlock
+                  kind="grabs"
+                  tasks={[
+                    {
+                      id: 'grab-bins',
+                      title: 'Take out the bins',
+                      stars: 2,
+                      isDone: done['grab-bins'] ?? false,
+                    },
+                    {
+                      id: 'grab-dish',
+                      title: 'Empty the dishwasher',
+                      stars: 1,
+                      isDone: done['grab-dish'] ?? false,
+                    },
+                  ]}
+                  onToggle={toggle}
+                />
+              </Specimen>
+            </SimpleGrid>
+          </Grid.Col>
+        </Grid>
+
+        <Tile label="Who did it?" tone="quiet">
+          <Specimen
+            name="FacePicker"
+            use="Big faces to tap: who did an up-for-grabs job, and who you are before a PIN."
+          >
+            <FacePicker people={samplePeople} onPick={() => undefined} />
+          </Specimen>
+        </Tile>
+
+        <Tile label="Calendar" isRaised>
+          <Specimen
+            name="DaySchedule"
+            use="Everyone's day on Today, a column each with the clock running down. A chip is exactly as tall as the event is long."
+          >
+            <Box h="60vh">
+              <DaySchedule
+                date="2026-12-14"
+                people={sampleTimeline}
+                fromHour={7}
+                toHour={21}
+                now={10 * 60 + 5}
+              />
+            </Box>
+          </Specimen>
+          <Specimen
+            name="WeekAhead"
+            use="The weather and the week together, on Today: what it is like now, then seven days with each day's forecast and what is on. Anything lasting whole days, like someone away, is a bar across them."
+          >
+            <WeekAhead now={sampleNow} days={sampleAheadDays} spans={sampleSpans} />
+          </Specimen>
+          <Specimen
+            name="WeekStrip"
+            use="The week ahead with each night's dinner, on Today, Calendar and Meals. Today is yellow. Coral means do something ahead."
+          >
+            <WeekStrip days={sampleWeek} />
+          </Specimen>
+          <Specimen
+            name="MonthGrid"
+            use="The month view on Calendar: every day the same size, each event in its person's colour, yellow for the whole family."
+          >
+            <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
+          </Specimen>
+        </Tile>
+
+        <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
+          <Tile label="To-dos">
+            <Specimen
+              name="TickRow"
+              use="One thing to do, in every list. The whole row is the button."
+            >
+              <TickRow
+                label="Take out the bins"
+                isDone={done['bins'] ?? false}
+                onChange={(isDone) => {
+                  toggle('bins', isDone);
+                }}
+              />
+              <TickRow
+                label="Long run, 8 miles"
+                detail="Saturday"
+                isDone={done['run'] ?? false}
+                onChange={(isDone) => {
+                  toggle('run', isDone);
+                }}
+                color={haley.color}
+                aside={<Badge color="sun">Weekly</Badge>}
+              />
+            </Specimen>
+            <Specimen
+              name="TickRow, large"
+              use="Only on a child's own dashboard, where each job is a big target for small hands."
+            >
+              <TickRow
+                size="lg"
+                label="Feed the dogs"
+                isDone={done['dogs'] ?? false}
+                onChange={(isDone) => {
+                  toggle('dogs', isDone);
+                }}
+                color={philip.color}
+              />
+            </Specimen>
+            <Specimen
+              name="PersonCard"
+              use="One person's corner of Today: what is left for them and one goal, on their colour."
+            >
+              <PersonCard
+                name={philip.name}
+                color={philip.color}
+                todos={todos}
+                onToggle={toggle}
+                goal="Read 20 books · 12 done"
+                goalDrawing={<Segments total={20} filled={12} label="Read 20 books" size="sm" />}
+              />
+            </Specimen>
+          </Tile>
+
+          <Tile label="Progress">
+            <Specimen
+              name="Segments"
+              use="Reach a number you can count: one box per book, run or week."
+            >
+              <Segments total={20} filled={12} label="Read 20 books" />
+              <Segments total={3} filled={1} label="Move 3 a week" color={colton.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="PaceBar"
+              use="Reach a number or stay under a limit. The tick is where on pace would be. Never shows an amount."
+            >
+              <Group justify="space-between">
+                <Text fw={700}>Summer camp fund</Text>
+                <Badge color="sun">Needs a push</Badge>
+              </Group>
+              <PaceBar value={42} pace={48} label="Summer camp fund" />
+              <Group justify="space-between">
+                <Text fw={700}>Eating out this month</Text>
+                <Badge color="coral">Limit reached</Badge>
+              </Group>
+              <PaceBar value={100} pace={45} label="Eating out this month" color="coral" />
+            </Specimen>
+            <Specimen
+              name="MarkRow"
+              use="Keep a rhythm: a box per day or month, filled when it happened, coral when it was missed."
+            >
+              <MarkRow marks={sampleWeekMarks} label="Workouts this week" color={colton.color} />
+              <MarkRow marks={sampleYearMarks} label="Date nights this year" />
+            </Specimen>
+            <Specimen
+              name="Ladder"
+              use="Follow a plan: steps that climb to a finish. The dark step is this week."
+            >
+              <Ladder steps={sampleLadder} label="Half marathon training" color={haley.color} />
+            </Specimen>
+            <Specimen name="Countdown" use="Look forward to something.">
+              <Countdown count={11} unit="sleeps" until="until Christmas" />
+            </Specimen>
+            <Specimen
+              name="StarRow"
+              use="The family star bank on Chores. Each star is the colour of whoever earned it."
+            >
+              <StarRow earned={sampleStars} total={20} />
+            </Specimen>
+          </Tile>
+        </SimpleGrid>
+
+        <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">
+          <Tile label="Emphasis">
+            <Specimen
+              name="Tile count and TileGrid"
+              use="The coral count on a tile's corner means things in it still need doing: groceries to buy, jobs left, dinners to plan. In a TileGrid each tile says its own shape: square, wide, tall, large or full."
+            >
+              <TileGrid>
+                <Tile
+                  size="large"
+                  tone="dark"
+                  label="Large"
+                  count={toBuySample}
+                  countLabel="to buy"
+                >
+                  <Title order={3}>Two by two, with 2 to do</Title>
+                </Tile>
+                <Tile size="square" label="Square">
+                  <Text>One cell</Text>
+                </Tile>
+                <Tile
+                  size="tall"
+                  label="Tall"
+                  color={winston.color}
+                  count={jobsSample}
+                  countLabel="jobs left"
+                >
+                  <Text>Two cells high</Text>
+                </Tile>
+                <Tile size="square" tone="sun" label="Square">
+                  <Text>One cell</Text>
+                </Tile>
+                <Tile size="wide" tone="quiet" label="Wide">
+                  <Text>Two cells across</Text>
+                </Tile>
+                <Tile size="full" tone="empty" label="Full">
+                  <Text>The whole row</Text>
+                </Tile>
+              </TileGrid>
+            </Specimen>
+            <Specimen
+              name="Tile"
+              use="The container every area of a screen sits in. It owns the outline, the background, the shape and the count. Raised (the shadow) is for the one or two things to see first; plain is outlined; quiet has no outline."
+            >
+              <Tile isRaised>
+                <Text fw={700}>Raised: the thing to see first</Text>
+              </Tile>
+              <Tile>
+                <Text fw={700}>Plain: most tiles</Text>
+              </Tile>
+              <Tile tone="quiet">
+                <Text fw={700}>Quiet: supporting detail</Text>
+              </Tile>
+            </Specimen>
+          </Tile>
+          <Tile label="Colour">
+            <Specimen
+              name="Tile tones"
+              use="Dark is for the single most important thing on a screen. Yellow means the whole family. A person's colour means that person. Coral only ever means needs attention."
+            >
+              <Tile tone="dark">
+                <Title order={3}>Dinner tonight</Title>
+              </Tile>
+              <Tile tone="sun">
+                <Title order={4}>Whole family</Title>
+              </Tile>
+              <Tile color={winston.color}>
+                <Title order={4}>Winston</Title>
+              </Tile>
+              <Paper variant="dashed" p="lg">
+                <Text c="dimmed" ta="center">
+                  Dashed: nothing here yet
+                </Text>
+              </Paper>
+            </Specimen>
+          </Tile>
+          <Tile label="Type">
+            <Specimen
+              name="Title and Text"
+              use="Five headings and five text sizes; nothing in between. Heading 1 is the clock and big numbers."
+            >
+              {headingOrders.map((order) => (
+                <Title key={order} order={order}>
+                  Heading {order}
+                </Title>
+              ))}
+              {textSizes.map((size) => (
+                <Text key={size} size={size}>
+                  Text {size}: feed the dogs
+                </Text>
+              ))}
+              <Text variant="label">Tile label</Text>
+            </Specimen>
+          </Tile>
+        </SimpleGrid>
+
+        <Tile label="Rewards">
+          <Grid gap="xl">
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Specimen
+                name="StarBank"
+                use="The family's stars on Chores: how many, who earned them, how far the next reward is."
+              >
+                <StarBank earned={sampleStars} target={12} reward="a spin of the wheel" />
+              </Specimen>
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Specimen
+                name="RewardTile"
+                use="One thing stars can buy. The button only appears when there are enough stars."
+              >
+                <SimpleGrid cols={2} spacing="md">
+                  <RewardTile
+                    title="Pick the movie"
+                    detail="Friday night, you choose"
+                    cost={6}
+                    balance={sampleStars.length}
+                    onRedeem={() => undefined}
+                  />
+                  <RewardTile
+                    title="Ice cream trip"
+                    detail="Everyone goes"
+                    cost={15}
+                    balance={sampleStars.length}
+                    onRedeem={() => undefined}
+                  />
+                </SimpleGrid>
+              </Specimen>
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, lg: 4 }}>
+              <Specimen
+                name="SpinWheel"
+                use="The reward wheel. The server picks the prize; the wheel eases round to it."
+              >
+                <SpinWheel
+                  prizes={samplePrizes}
+                  turn={turn}
+                  onSpin={() => {
+                    setTurn((previous) => previous + 1080 + 45);
+                  }}
+                />
+              </Specimen>
+            </Grid.Col>
+          </Grid>
+        </Tile>
+
+        <Tile label="Goals">
+          <Specimen
+            name="GoalCard"
+            use="One goal on the Goals board: pillar, owner, status and its drawing. A family goal sits on yellow. Money goals show a bar, never an amount."
+          >
+            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="lg">
+              <GoalCard
+                title="Read 20 books"
+                pillar="Learning"
+                owners={[philip]}
+                status="on-track"
+                standing="12 of 20 books"
+              >
+                <Segments
+                  total={20}
+                  filled={12}
+                  label="Read 20 books"
+                  color={philip.color}
+                  size="sm"
+                />
+              </GoalCard>
+              <GoalCard
+                title="Run a half marathon"
+                pillar="Health"
+                owners={[haley]}
+                status="push"
+                standing="Week 2 of 7 · 4 miles this week"
+              >
+                <Ladder steps={sampleLadder} label="Half marathon training" color={haley.color} />
+              </GoalCard>
+              <GoalCard
+                title="Summer camp fund"
+                pillar="Money"
+                owners={[]}
+                status="behind"
+                standing="42% of the way · on pace would be 48%"
+              >
+                <PaceBar value={42} pace={48} label="Summer camp fund" />
+              </GoalCard>
+              <GoalCard
+                title="Date night every month"
+                pillar="Marriage"
+                owners={[colton, haley]}
+                status="behind"
+                standing="3 of 11 months so far"
+              >
+                <MarkRow marks={sampleYearMarks} label="Date nights this year" />
+              </GoalCard>
+            </SimpleGrid>
+          </Specimen>
+        </Tile>
+
+        <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">
+          <Tile label="Getting around">
+            <Specimen
+              name="PageBar"
+              use="The top of an inner screen: the way back, where you are, and one main action."
+            >
+              <PageBar
+                title="Goals"
+                onBack={() => undefined}
+                actions={<Button color="sun">Add a goal</Button>}
+              />
+            </Specimen>
+            <Specimen
+              name="ComingUp"
+              use="The next three days on Today, under dinner. The whole week lives on Calendar."
+            >
+              <ComingUp days={sampleWeek.slice(1, 4)} />
+            </Specimen>
+          </Tile>
+          <Tile label="Unlocking">
+            <Specimen
+              name="PinPad"
+              use="A parent PIN, after tapping your face. Only how many digits are typed is shown."
+            >
+              <PinPad onComplete={() => undefined} />
+            </Specimen>
+          </Tile>
+          <Tile label="When there is nothing to show">
+            <Specimen
+              name="Notice"
+              use="Empty, loading, broken or not connected: always a plain sentence, never a blank space."
+            >
+              <Notice
+                kind="empty"
+                title="No goals yet"
+                detail="Add the first one at the Sunday reset."
+              />
+              <Notice
+                kind="error"
+                title="Could not load the calendar"
+                detail="Showing what we had at 9:40."
+                action={<Button variant="default">Try again</Button>}
+              />
+              <Notice
+                kind="not-connected"
+                title="Movies are not connected yet"
+                detail="A parent can connect it in Admin."
+              />
+              <Notice kind="loading" title="Getting the weather" />
+            </Specimen>
+          </Tile>
+        </SimpleGrid>
+
+        <Tile label="Controls and people">
+          <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">
+            <Specimen
+              name="Button"
+              use="Small in a row or list, medium by default, large for the main action on a screen. Dark is the main action, yellow is a family action, white is everything else."
+            >
+              <Group gap="sm">
+                <Button size="sm">Recipe</Button>
+                <Button>Sunday reset</Button>
+                <Button size="lg">Spin the wheel</Button>
+              </Group>
+              <Group gap="sm">
+                <Button>Sunday reset</Button>
+                <Button color="sun">Add a goal</Button>
+                <Button variant="default">Our year</Button>
+              </Group>
+            </Specimen>
+            <Specimen
+              name="Badge"
+              use="A status or a count, never a button. Small inside a row, medium on a card, large in the header."
+            >
+              <Group gap="sm">
+                <Badge size="sm">2 left</Badge>
+                <Badge>2 left</Badge>
+                <Badge size="lg">2 left</Badge>
+              </Group>
+              <Group gap="sm">
+                <Badge variant="default">On track</Badge>
+                <Badge color="sun">Needs a push</Badge>
+                <Badge color="coral">Behind</Badge>
+                <Badge color={haley.color}>Haley</Badge>
+              </Group>
+            </Specimen>
+            <Specimen
+              name="PersonAvatar"
+              use="A face. Small in a list, medium on a card, large in the dock and timeline, extra large heading a personal dashboard. The badge is how many things are left."
+            >
+              <Group gap="md" align="center">
+                <PersonAvatar name={colton.name} color={colton.color} size="sm" />
+                <PersonAvatar name={haley.name} color={haley.color} size="md" />
+                <PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
+                <PersonAvatar name={winston.name} color={winston.color} size="xl" />
+              </Group>
+            </Specimen>
+          </SimpleGrid>
+        </Tile>
+
+        <Specimen
+          name="Dock"
+          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces."
+        >
+          <Dock
+            active="/today"
+            people={samplePeople}
+            isReading={isReading}
+            onToggleReading={() => {
+              setIsReading((previous) => !previous);
+            }}
+            onTalk={() => undefined}
+          />
+        </Specimen>
+      </Stack>
+    </ThemedMantine>
+  );
+}

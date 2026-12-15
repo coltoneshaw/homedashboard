@@ -1,0 +1,63 @@
+import { rem } from '@mantine/core';
+import type { CSSVariablesResolver } from '@mantine/core';
+import { borderPx, chalk, FILL_SHADE, fonts, ink, rootFontSize, surfaces } from './tokens';
+
+/**
+The few variables Mantine has no slot for, plus the Mantine ones the wall
+re-points (page background, text, the border of "default" controls). With the
+Admin theme there is no preset and nothing is added, so Admin stays stock.
+*/
+export const wallVariables: CSSVariablesResolver = (theme) => {
+  const preset = theme.other.preset;
+  if (!preset) return { variables: {}, light: {}, dark: {} };
+  const { light, dark } = surfaces;
+  return {
+    variables: {
+      '--wall-root-font-size': rootFontSize,
+      '--wall-border-width': rem(borderPx),
+      '--wall-on-fill': surfaces.onFill,
+      '--wall-on-fill-dimmed': ink[4],
+      '--wall-on-fill-empty': chalk[0],
+      '--wall-now': surfaces.now,
+      '--wall-font-display': fonts.display,
+    },
+    light: {
+      '--mantine-color-body': preset.ground,
+      '--mantine-color-text': light.text,
+      '--mantine-color-dimmed': light.dimmed,
+      '--mantine-color-default': light.surface,
+      '--mantine-color-default-color': light.text,
+      '--mantine-color-default-border': light.border,
+      '--wall-text': light.text,
+      '--wall-dimmed': light.dimmed,
+      '--wall-surface': light.surface,
+      '--wall-lane': preset.ground,
+      '--wall-border': light.border,
+      '--wall-contrast': preset.primary[FILL_SHADE],
+      '--wall-on-contrast': chalk[0],
+      '--wall-on-contrast-dimmed': ink[2],
+      '--wall-shadow': preset.primary[FILL_SHADE],
+      '--wall-on-primary': chalk[0],
+      '--wall-mark': preset.primary[FILL_SHADE],
+    },
+    dark: {
+      '--mantine-color-body': dark.ground,
+      '--mantine-color-text': dark.text,
+      '--mantine-color-dimmed': dark.dimmed,
+      '--mantine-color-default': dark.surface,
+      '--mantine-color-default-color': dark.text,
+      '--mantine-color-default-border': dark.border,
+      '--wall-text': dark.text,
+      '--wall-dimmed': dark.dimmed,
+      '--wall-surface': dark.surface,
+      '--wall-lane': dark.lane,
+      '--wall-border': dark.border,
+      '--wall-contrast': dark.contrast,
+      '--wall-on-contrast': dark.text,
+      '--wall-on-contrast-dimmed': dark.dimmed,
+      '--wall-shadow': dark.shadow,
+      '--wall-on-primary': surfaces.onFill,
+      '--wall-mark': chalk[FILL_SHADE],
+    },
+  };
+};

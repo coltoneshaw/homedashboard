@@ -1,0 +1,4 @@
+.placeholder {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+}

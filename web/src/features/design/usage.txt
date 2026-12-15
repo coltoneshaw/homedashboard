@@ -1,0 +1,176 @@
+### WallHeader
+<WallHeader
+  time="10:05"
+  date="Monday, December 14"
+  pills={[{ id: 'weather', label: '34° · snow after 4' }, { id: 'ahead', label: 'Start the crock pot by 9', isUrgent: true }]}
+  aside={<SchemeToggle />}
+/>
+
+### DinnerBlock
+<DinnerBlock
+  title="Chicken fajitas"
+  photo={{ src: recipe.photo, alt: 'Chicken fajitas' }}
+  sides={['rice', 'guacamole']}
+  facts={['30 minutes', 'Start at 5:30']}
+  cook={haley}
+  onRecipe={openRecipe}
+/>
+
+### TaskListBlock, get ahead
+<TaskListBlock kind="get-ahead" tasks={tasks} onToggle={toggle} />
+
+### TaskListBlock, up for grabs
+<TaskListBlock kind="grabs" tasks={tasks} onToggle={askWhoDidIt} />
+
+### FacePicker
+<FacePicker people={people} onPick={creditPerson} />
+
+### WeekStrip
+<WeekStrip days={days} />
+
+### MonthGrid
+<MonthGrid month="2026-12-14" events={events} />
+
+### TickRow
+<TickRow label="Take out the bins" isDone={isDone} onChange={setIsDone} />
+<TickRow label="Long run, 8 miles" detail="Saturday" color={haley.color} aside={<Badge color="sun">Weekly</Badge>} isDone={isDone} onChange={setIsDone} />
+
+### TickRow, large
+<TickRow size="lg" label="Feed the dogs" color={philip.color} isDone={isDone} onChange={setIsDone} />
+
+### PersonCard
+<PersonCard
+  name={philip.name}
+  color={philip.color}
+  todos={todos}
+  onToggle={toggle}
+  goal="Read 20 books · 12 done"
+  goalDrawing={<Segments total={20} filled={12} label="Read 20 books" size="sm" />}
+/>
+
+### Segments
+<Segments total={20} filled={12} label="Read 20 books" />
+
+### PaceBar
+<PaceBar value={42} pace={48} label="Summer camp fund" />
+
+### MarkRow
+<MarkRow marks={[{ label: 'M', state: 'done' }, { label: 'T', state: 'missed' }]} label="Workouts this week" color={colton.color} />
+
+### Ladder
+<Ladder steps={[{ label: '3 mi', height: 3, state: 'done' }]} label="Half marathon training" color={haley.color} />
+
+### Countdown
+<Countdown count={11} unit="sleeps" until="until Christmas" />
+
+### StarRow
+<StarRow earned={[philip.color, winston.color]} total={20} />
+
+### Tile
+<Tile label="Everyone's day" isRaised>…</Tile>
+<Tile>…</Tile>
+<Tile tone="quiet">…</Tile>
+
+### Tile tones
+<Tile tone="dark">…</Tile>
+<Tile tone="sun">…</Tile>
+<Tile color={winston.color}>…</Tile>
+<Tile tone="empty">…</Tile>
+
+### Tile count and TileGrid
+<TileGrid columns={{ base: 1, md: 4 }}>
+  <Tile size="large" label="Groceries" count={left} countLabel="to buy">…</Tile>
+  <Tile size="square">…</Tile>
+  <Tile size="tall" color={winston.color} count={jobsLeft} countLabel="jobs left">…</Tile>
+  <Tile size="wide" tone="quiet">…</Tile>
+  <Tile size="full">…</Tile>
+</TileGrid>
+
+### Title and Text
+<Title order={3}>Dinner tonight</Title>
+<Text size="sm" c="dimmed">Saturday</Text>
+<Text variant="label">Tile label</Text>
+
+### Button
+<Button size="lg">Spin the wheel</Button>
+<Button color="sun">Add a goal</Button>
+<Button variant="default">Our year</Button>
+
+### Badge
+<Badge variant="default">On track</Badge>
+<Badge color="sun">Needs a push</Badge>
+<Badge color="coral">Behind</Badge>
+
+### PersonAvatar
+<PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
+
+### Dock
+<Dock active="/" people={people} isReading={isReading} onToggleReading={toggleReading} onTalk={talk} />
+
+### StarBank
+<StarBank earned={starColours} target={12} reward="a spin of the wheel" />
+
+### RewardTile
+<RewardTile title="Pick the movie" detail="Friday night, you choose" cost={6} balance={stars} onRedeem={redeem} />
+
+### SpinWheel
+<SpinWheel prizes={prizes} turn={turn} onSpin={spin} isSpinning={isSpinning} />
+
+### GoalCard
+<GoalCard title="Read 20 books" pillar="Learning" owners={[philip]} status="on-track" standing="12 of 20 books">
+  <Segments total={20} filled={12} label="Read 20 books" color={philip.color} size="sm" />
+</GoalCard>
+
+### PageBar
+<PageBar title="Goals" onBack={goBack} actions={<Button color="sun">Add a goal</Button>} />
+
+### ComingUp
+<ComingUp days={nextThreeDays} />
+
+### PinPad
+<PinPad onComplete={checkPin} error={pinError} />
+
+### Notice
+<Notice kind="empty" title="No goals yet" detail="Add the first one at the Sunday reset." />
+<Notice kind="error" title="Could not load the calendar" action={<Button variant="default">Try again</Button>} />
+<Notice kind="not-connected" title="Movies are not connected yet" detail="A parent can connect it in Admin." />
+<Notice kind="loading" title="Getting the weather" />
+
+### DaySchedule
+<DaySchedule date="2026-12-14" people={people} fromHour={7} toHour={21} now={minutesNow} />
+
+### MealWeek
+<MealWeek days={days} onPlan={openMealPlanning} />
+
+### WeekAhead
+<WeekAhead
+  now={{ temperature: 34, sky: 'cloud', summary: 'Cloudy', note: 'Snow after 4' }}
+  days={days}
+  spans={[{ id: 'away', title: 'Colton away', color: colton.color, from: '2026-12-16', to: '2026-12-17' }]}
+/>
+
+### MealCard
+<MealCard
+  day="Tue 15"
+  meal={{ title: 'Pulled pork', photo: recipe.photo, sides: ['coleslaw'], cook: colton, ahead: { note: 'Start by 9 am', isDone: false } }}
+  onOpen={openRecipe}
+  onAheadToggle={tickAhead}
+/>
+<MealCard day="Sun 20" onPick={pickDinner} />
+
+### GroceryList
+<GroceryList
+  items={[{ id: 'buns', name: 'Burger buns', detail: 'For Saturday', store: 'Costco', isGot: false }]}
+  onToggle={tick}
+  onAdd={addItem}
+  onSend={sendToPhone}
+/>
+
+### MealSheet
+<MealSheet
+  meal={open}            // leave out to keep it closed
+  onClose={close}
+  onBought={tickGrocery}
+  onAheadToggle={tickAhead}
+  onSend={sendToPhone}
+/>

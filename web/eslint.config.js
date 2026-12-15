@@ -122,6 +122,12 @@ export default tseslint.config(
                 'shared/ is feature-agnostic; a component that needs a feature belongs in it.',
             },
             {
+              target: ['./src/app', './src/features', './src/test', './src/shared/ui'],
+              from: './src/shared/ds',
+              except: ['./index.ts'],
+              message: "Import the design system from '@/shared/ds'; its folders are private.",
+            },
+            {
               target: './src/features',
               from: './src/app',
               message: 'a feature must not import the app shell; the shell composes features.',

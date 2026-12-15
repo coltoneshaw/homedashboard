@@ -1,0 +1,47 @@
+import { Badge } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
+import { pick } from '../internal/pick';
+import classes from './AheadPill.module.css';
+
+interface AheadPillProperties {
+  /**
+  What to do ahead: "Start by 9 am", "Buy buns".
+  */
+  note: string;
+  isDone: boolean;
+  /**
+  Ticks it off. Without it the pill is only a label.
+  */
+  onToggle?: (isDone: boolean) => void;
+}
+
+/**
+Something to do ahead of a meal, small and in coral because it needs doing.
+Tapping it ticks it off, and a ticked one goes quiet.
+*/
+export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
+  if (!onToggle) {
+    return (
+      <Badge size="sm" color="coral">
+        {note}
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      size="sm"
+      component="button"
+      role="checkbox"
+      aria-checked={isDone}
+      className={pick(classes, 'pill')}
+      {...(isDone
+        ? { variant: 'default', leftSection: <IconCheck size="1em" aria-hidden /> }
+        : { color: 'coral' })}
+      onClick={() => {
+        onToggle(!isDone);
+      }}
+    >
+      {note}
+    </Badge>
+  );
+}

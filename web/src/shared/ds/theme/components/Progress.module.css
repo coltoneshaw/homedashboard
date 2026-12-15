@@ -1,0 +1,5 @@
+.root {
+  background: var(--wall-surface);
+  border: var(--wall-border-width) solid var(--wall-border);
+  box-sizing: content-box;
+}

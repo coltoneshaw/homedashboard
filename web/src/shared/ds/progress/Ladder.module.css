@@ -1,0 +1,29 @@
+.root {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  height: var(--drawing-height, calc(var(--mantine-spacing-xl) * 8));
+}
+
+.step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--mantine-spacing-xs);
+}
+
+.bar {
+  height: var(--ladder-height);
+  min-height: var(--mantine-spacing-sm);
+  background: var(--wall-mark-empty, var(--wall-surface));
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-sm);
+
+  &[data-state='done'] {
+    background: var(--ladder-fill, var(--mantine-color-sun-filled));
+  }
+
+  &[data-state='now'] {
+    background: var(--wall-mark);
+  }
+}

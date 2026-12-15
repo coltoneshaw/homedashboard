@@ -1,0 +1,21 @@
+/*
+A drawing that fills what is left of its tile. The box is a size container,
+and each drawing reads these to grow or shrink with it.
+*/
+.fill {
+  --drawing-height: 100cqh;
+  --drawing-mark: 100cqh;
+  --drawing-bar: clamp(var(--mantine-spacing-sm), 45cqh, calc(var(--mantine-spacing-xl) * 2.5));
+  --drawing-number: clamp(
+    var(--mantine-h3-font-size),
+    60cqh,
+    calc(var(--mantine-h1-font-size) * 3)
+  );
+
+  flex: 1;
+  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  container-type: size;
+}

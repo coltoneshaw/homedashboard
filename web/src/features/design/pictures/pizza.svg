@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="A sample pizza">
+  <rect width="400" height="300" fill="#9be7b8"/>
+  <circle cx="200" cy="150" r="120" fill="#fffaf0" stroke="#1d1d27" stroke-width="4"/>
+  <circle cx="200" cy="150" r="86" fill="#fff" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="200" cy="150" r="72" fill="#f6c453" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="200" cy="150" r="58" fill="#ff8a70" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="178" cy="130" r="10" fill="#b5653a" stroke="#1d1d27" stroke-width="3"/><circle cx="224" cy="140" r="10" fill="#b5653a" stroke="#1d1d27" stroke-width="3"/><circle cx="196" cy="176" r="10" fill="#b5653a" stroke="#1d1d27" stroke-width="3"/>
+  <path d="M200 92 v116 M142 150 h116" stroke="#1d1d27" stroke-width="3"/>
+</svg>

@@ -86,15 +86,19 @@ A dock runs along the bottom of every wall screen: eight destinations, Talk to m
 
 | Dock item | Route | In this build |
 |---|---|---|
-| Today | `/` | Drawn. Everyone's day on a timeline, dinner tonight and what to get ahead on, the week with each night's dinner, a card per person with quick to-dos and one goal [MEA-21, GOL-12] |
-| Calendar | `/calendar` | Not drawn. Built from the shared parts: this week and the month, from the dashboard's own entries |
-| Chores | `/chores` | Drawn. Jobs left today, the star bank, the reward shop, the surprise spin |
-| Meals | `/meals` | Not drawn. Built from the shared parts: week plan, prep steps on the right day, recipe, QR to a phone |
-| Goals | `/goals` | Drawn. Together goals, then a column per person [GOL-16]. Also `/goals/:id` (one goal), `/goals/new` (three steps), `/goals/year` (Our year), `/goals/reset` (Sunday reset) |
-| House, Movies, Money | `/house`, `/movies`, `/money` | "Not connected yet", with what each will show and what it needs |
-| A face | `/me/:person` | Kid dashboard drawn. The adult one uses the same blocks plus a way into Admin |
+| Today | `/today` | Drafted on sample data. Everyone's day on a timeline, dinner tonight and what to get ahead on, the week with each night's dinner, a card per person with quick to-dos and one goal [MEA-21, GOL-12] |
+| Calendar | `/calendar` | Drafted on sample data: today, the week ahead and the month |
+| Chores | `/chores` | Drafted on sample data. A card of jobs per person, jobs up for grabs, the star bank, the reward shop, the surprise spin |
+| Meals | `/meals`, `/stock` | Drafted on sample data: week plan, dinner picker, groceries, and what is in the freezer, fridge and pantry |
+| Goals | `/goals`, `/goals/:person` | Drafted on the 2027 plan. Family goals first, a face filters to one person [GOL-16]; each goal is a tile that can be resized, opened full screen, logged, edited and removed. Also `/goals/year` (Our year) and `/goals/reset` (Sunday reset). Goals kept behind the parent PIN are counted on the wall and shown only in Money |
+| House | `/house` | Drafted on sample data until Home Assistant is connected: lights by room, scenes, speakers, cameras, doors and other signals |
+| Movies | `/movies` | Drafted on sample data until the movie library is connected: Friday's film, what is at home, new releases, asking and a parent's yes |
+| Money | `/money` | Drafted on sample data until the budget is connected, behind the parent PIN: the month by category, money goals, requests waiting for a yes. Percentages and words only, never an amount |
+| A face | `/me/:person` | Drafted on sample data: what's next, my day, my jobs and stars, my goals. Adults also get quick to-dos and a way into Admin |
 | Talk to me | | Says voice is not connected yet |
 | Read to me | | Works on every wall screen: turn it on, tap any words to hear them [PLT-30] |
+
+Every screen above runs on sample data held in the browser; none is wired to the API yet.
 
 Wall layout [DEV-10, PLT-32]: every wall screen is designed at 2560 x 1440. On a big screen the whole design scales to fit. On a laptop or phone the same blocks stack and the page scrolls; the dock stays at the bottom.
 

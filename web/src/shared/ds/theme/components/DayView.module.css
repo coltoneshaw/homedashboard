@@ -1,0 +1,43 @@
+/*
+Mantine's day view in the wall's look: quiet lanes, chips with the wall's
+outline and dark words on a person's colour, and the red "now" line.
+*/
+.dayView {
+  --day-view-border-color: transparent;
+  --day-view-slot-labels-width: calc(var(--mantine-spacing-xl) * 1.25);
+}
+
+.dayViewSlots {
+  background: var(--wall-lane);
+  border-radius: var(--mantine-radius-md);
+}
+
+.dayViewSlotLabel {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--mantine-color-dimmed);
+}
+
+.event {
+  --event-color: var(--wall-on-fill);
+}
+
+.eventInner {
+  padding-block: 0;
+  border: var(--wall-border-width) solid var(--wall-border);
+}
+
+.dayViewBackgroundEvent {
+  background: var(--wall-surface);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--wall-text);
+  opacity: 1;
+}
+
+.currentTimeIndicatorLine {
+  background: var(--wall-now);
+}
+
+.currentTimeIndicatorThumb {
+  display: none;
+}

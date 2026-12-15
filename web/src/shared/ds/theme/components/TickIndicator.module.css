@@ -1,0 +1,3 @@
+.indicator {
+  border: var(--wall-border-width) solid var(--wall-border);
+}

@@ -1,0 +1,16 @@
+/* The three columns fill the sheet. */
+.grid,
+.gridInner {
+  height: 100%;
+}
+
+/* The number and its unit each get a column at the end of the row, so numbers line up down the list. */
+.quantity {
+  flex: 0 0 2.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  flex: 0 0 3.5em;
+}

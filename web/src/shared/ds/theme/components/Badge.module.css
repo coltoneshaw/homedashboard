@@ -1,0 +1,11 @@
+.root {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  letter-spacing: normal;
+  text-transform: none;
+  max-width: none;
+}
+
+.label {
+  overflow: visible;
+}

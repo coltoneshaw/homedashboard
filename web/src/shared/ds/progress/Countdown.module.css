@@ -1,0 +1,4 @@
+/* Inside a filling GoalDrawing the number grows with its tile. */
+.count {
+  font-size: var(--drawing-number, var(--mantine-h1-font-size));
+}

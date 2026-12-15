@@ -1,0 +1,35 @@
+.now {
+  flex-shrink: 0;
+}
+
+.nowIcon {
+  width: calc(var(--mantine-spacing-xl) * 2);
+  height: calc(var(--mantine-spacing-xl) * 2);
+}
+
+.sky {
+  width: var(--mantine-font-size-lg);
+  height: var(--mantine-font-size-lg);
+}
+
+.scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.week {
+  min-width: calc(var(--mantine-spacing-xl) * 40);
+}
+
+/* Every row shares the same seven columns, so a bar lines up with the days it covers. */
+.row {
+  display: grid;
+  grid-template-columns: repeat(var(--week-days), minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--mantine-spacing-xs);
+}
+
+.bar {
+  grid-column: var(--bar-start) / span var(--bar-length);
+}

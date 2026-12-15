@@ -1,0 +1,38 @@
+.root {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+}
+
+.mark {
+  flex: 1;
+  max-width: var(--drawing-mark, calc(var(--mantine-spacing-xl) * 2.5));
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-family: var(--mantine-font-family-headings);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: var(--mantine-heading-font-weight);
+  color: var(--mantine-color-text);
+  background: var(--wall-mark-empty, var(--wall-surface));
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-sm);
+
+  &[data-state='done'] {
+    color: var(--wall-on-fill);
+    background: var(--mark-fill, var(--mantine-color-sun-filled));
+  }
+
+  &[data-state='missed'] {
+    color: var(--wall-on-fill);
+    background: var(--mantine-color-coral-filled);
+  }
+
+  &[data-state='now'] {
+    outline: var(--wall-border-width) solid var(--wall-border);
+    outline-offset: var(--wall-border-width);
+  }
+
+  &[data-state='open'] {
+    color: var(--mantine-color-dimmed);
+  }
+}

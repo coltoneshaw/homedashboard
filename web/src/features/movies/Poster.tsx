@@ -1,0 +1,103 @@
+import { Badge, Center, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import {
+  IconAnchor,
+  IconBike,
+  IconFlame,
+  IconMoon,
+  IconPaw,
+  IconRobot,
+  IconRocket,
+  IconSailboat,
+  IconShield,
+  IconToolsKitchen2,
+  IconTractor,
+  IconTrain,
+} from '@tabler/icons-react';
+import type { Film } from './moviesFixtures';
+
+const pictures = {
+  boat: IconSailboat,
+  paw: IconPaw,
+  bike: IconBike,
+  tractor: IconTractor,
+  train: IconTrain,
+  robot: IconRobot,
+  anchor: IconAnchor,
+  flame: IconFlame,
+  rocket: IconRocket,
+  pancake: IconToolsKitchen2,
+  shield: IconShield,
+  moon: IconMoon,
+} as const;
+
+const variants = {
+  sun: 'accent',
+  dark: 'contrast',
+  quiet: 'lane',
+  plain: 'surface',
+} as const;
+
+interface PosterProperties {
+  film: Film;
+  /**
+  A short word on the corner: "Waiting", "On its way", "Friday".
+  */
+  word?: string;
+  /**
+  Tapping the poster. Without it the poster is only a picture.
+  */
+  onPress?: () => void;
+  /**
+  Leaves the title and the corner word off, for where the title is written beside it.
+  */
+  isPictureOnly?: boolean;
+}
+
+/**
+A film as a drawn poster block: a simple drawing, the title and who it is
+for, on one of the wall's tones. No studio artwork is ever shown.
+*/
+export function Poster({ film, word, onPress, isPictureOnly = false }: PosterProperties) {
+  const Picture = pictures[film.picture];
+  const block = (
+    <Paper
+      variant={variants[film.tone]}
+      radius="md"
+      p="sm"
+      h="100%"
+      mih="calc(var(--mantine-spacing-xl) * 7)"
+    >
+      <Stack gap="xs" h="100%">
+        {isPictureOnly ? null : (
+          <Badge variant="default" style={{ visibility: word ? 'visible' : 'hidden' }}>
+            {word ?? 'None'}
+          </Badge>
+        )}
+        <Center flex={1} mih={0}>
+          <Picture aria-hidden style={{ width: '45%', height: 'auto', opacity: 0.8 }} />
+        </Center>
+        {isPictureOnly ? null : (
+          <Stack gap={0}>
+            <Title order={4} lineClamp={2}>
+              {film.title}
+            </Title>
+            <Text size="sm" c="dimmed">
+              {film.rating}
+            </Text>
+          </Stack>
+        )}
+      </Stack>
+    </Paper>
+  );
+  if (!onPress) return block;
+  return (
+    <UnstyledButton
+      h="100%"
+      w="100%"
+      onClick={onPress}
+      {...(isPictureOnly ? { 'aria-label': `Open ${film.title}` } : {})}
+    >
+      {block}
+    </UnstyledButton>
+  );
+}

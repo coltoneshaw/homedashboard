@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="A sample dinner plate">
+  <rect width="400" height="300" fill="#f6c453"/>
+  <circle cx="200" cy="150" r="120" fill="#fffaf0" stroke="#1d1d27" stroke-width="4"/>
+  <circle cx="200" cy="150" r="86" fill="#fff" stroke="#1d1d27" stroke-width="3"/>
+  <ellipse cx="170" cy="140" rx="46" ry="24" fill="#e8a23d" stroke="#1d1d27" stroke-width="3" transform="rotate(-18 170 140)"/>
+  <ellipse cx="226" cy="168" rx="46" ry="24" fill="#e8a23d" stroke="#1d1d27" stroke-width="3" transform="rotate(14 226 168)"/>
+  <circle cx="232" cy="116" r="14" fill="#ff8a70" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="160" cy="184" r="12" fill="#7ccf8f" stroke="#1d1d27" stroke-width="3"/>
+  <circle cx="204" cy="196" r="9" fill="#7ccf8f" stroke="#1d1d27" stroke-width="3"/>
+</svg>

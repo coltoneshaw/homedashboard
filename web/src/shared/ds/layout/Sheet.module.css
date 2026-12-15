@@ -1,0 +1,16 @@
+/* A sheet is a screen of its own: the wall's background, and its content fills the height. */
+.content {
+  display: flex;
+  flex-direction: column;
+  background: var(--mantine-color-body);
+  border: 0;
+}
+
+.header {
+  background: transparent;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+}

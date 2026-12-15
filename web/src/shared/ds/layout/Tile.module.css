@@ -1,0 +1,22 @@
+/* Indicator is inline by default; a tile fills the cell it is given. */
+.tile {
+  display: block;
+  min-width: 0;
+}
+
+/* Shapes inside a TileGrid. On a narrow screen the grid is one column, so every tile is one cell wide. */
+@media (min-width: 62em) {
+  .tile[data-size='wide'],
+  .tile[data-size='large'] {
+    grid-column: span 2;
+  }
+
+  .tile[data-size='full'] {
+    grid-column: 1 / -1;
+  }
+}
+
+.tile[data-size='tall'],
+.tile[data-size='large'] {
+  grid-row: span 2;
+}

@@ -1,0 +1,88 @@
+import { Badge, Button, Group, SimpleGrid } from '@mantine/core';
+import { Tile } from '../layout/Tile';
+import { Notice } from '../layout/Notice';
+import { TickRow } from '../tasks/TickRow';
+
+interface GroceryItem {
+  id: string;
+  name: string;
+  /**
+  "2 packs", or which meal it is for.
+  */
+  detail?: string;
+  /**
+  Where it usually comes from, shown as a pill: "Costco".
+  */
+  store?: string;
+  isGot: boolean;
+}
+
+interface GroceryListProperties {
+  items: readonly GroceryItem[];
+  onToggle: (id: string, isGot: boolean) => void;
+  /**
+  Opens adding an item.
+  */
+  onAdd?: () => void;
+  /**
+  Sends the list to a phone.
+  */
+  onSend?: () => void;
+}
+
+/**
+The grocery list as one list. Each thing carries a pill for the store it
+usually comes from, and says which meal it is for. Tapping a row ticks it off.
+*/
+export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListProperties) {
+  const left = items.filter((item) => !item.isGot).length;
+  return (
+    <Tile
+      label="Groceries"
+      hint={left === 0 ? 'All got' : `${left} to get`}
+      count={left}
+      countLabel="groceries to get"
+    >
+      {items.length === 0 ? (
+        <Notice kind="empty" title="Nothing on the list" />
+      ) : (
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="xs">
+          {items.map((item) => (
+            <TickRow
+              key={item.id}
+              label={item.name}
+              {...(item.detail ? { detail: item.detail } : {})}
+              isDone={item.isGot}
+              onChange={(isGot) => {
+                onToggle(item.id, isGot);
+              }}
+              {...(item.store
+                ? {
+                    aside: (
+                      <Badge size="sm" variant="default">
+                        {item.store}
+                      </Badge>
+                    ),
+                  }
+                : {})}
+            />
+          ))}
+        </SimpleGrid>
+      )}
+      {onAdd || onSend ? (
+        <Group gap="sm" mt="auto">
+          {onAdd ? (
+            <Button color="sun" size="sm" onClick={onAdd}>
+              Add something
+            </Button>
+          ) : null}
+          {onSend ? (
+            <Button variant="default" size="sm" onClick={onSend}>
+              Send to my phone
+            </Button>
+          ) : null}
+        </Group>
+      ) : null}
+    </Tile>
+  );
+}

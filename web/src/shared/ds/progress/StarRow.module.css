@@ -1,0 +1,16 @@
+.root {
+  /* Rating is as wide as its stars by default; let a long row wrap inside its tile. */
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+}
+
+.star {
+  width: calc(var(--mantine-spacing-xl) * 1.5);
+  height: calc(var(--mantine-spacing-xl) * 1.5);
+  color: var(--wall-mark-empty, var(--wall-lane));
+  stroke: var(--wall-border);
+  stroke-width: 1.5;
+  paint-order: stroke;
+}

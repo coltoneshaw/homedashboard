@@ -1,0 +1,4 @@
+/* A Badge that can be tapped. */
+.pill {
+  cursor: pointer;
+}

@@ -1,0 +1,55 @@
+import { Group, Modal, Text, Title } from '@mantine/core';
+import type { ReactNode } from 'react';
+import { pick } from '../internal/pick';
+import classes from './Sheet.module.css';
+
+interface SheetProperties {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  /**
+  Something before the title, such as the face of whoever owns it.
+  */
+  lead?: ReactNode;
+  /**
+  A quiet word after the title: "Tonight", "December".
+  */
+  aside?: string;
+  children: ReactNode;
+}
+
+/**
+The full-screen version of a tile: tap a tile's expand button and its
+subject takes the whole screen, with the wall's background, a big title
+and a close button. What goes inside fills the height.
+*/
+export function Sheet({ isOpen, onClose, title, lead, aside, children }: SheetProperties) {
+  return (
+    <Modal
+      opened={isOpen}
+      onClose={onClose}
+      fullScreen
+      classNames={{
+        content: pick(classes, 'content'),
+        header: pick(classes, 'header'),
+        body: pick(classes, 'body'),
+      }}
+      radius={0}
+      padding="xl"
+      closeButtonProps={{ 'aria-label': 'Close', size: 'xl' }}
+      title={
+        <Group gap="md" align="center">
+          {lead}
+          <Title order={1}>{title}</Title>
+          {aside ? (
+            <Text size="xl" c="dimmed">
+              {aside}
+            </Text>
+          ) : null}
+        </Group>
+      }
+    >
+      {children}
+    </Modal>
+  );
+}
