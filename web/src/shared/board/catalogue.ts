@@ -22,6 +22,10 @@ export interface CatalogueEntry {
     True for a widget that only goes on one person's board.
     */
     isPersonal: boolean;
+    /**
+    True for a widget offered only on a board behind the parent PIN.
+    */
+    isParentsOnly: boolean;
   }[];
   sheets: readonly string[];
   metrics: readonly { id: string; name: string }[];
@@ -48,6 +52,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       name: widget.name,
       sizes: widget.sizes,
       isPersonal: widget.isPersonal,
+      isParentsOnly: widget.isParentsOnly,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
     metrics: (module.metrics ?? []).map((metric) => ({ id: metric.id, name: metric.name })),

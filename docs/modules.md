@@ -207,6 +207,8 @@ Done, on `worktree-dashboard`:
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test. `docs/catalogue.json`, written by `make catalogue` from the module list and held current the same way, and drawn at the foot of `/design`.
 - On an enrolled wall, Arrange asks which parent is there and for their PIN (`ParentGate`). A screen with no server, or never enrolled, arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed there yet.
+- Every wall screen is a board: Today, each person's page, Goals, Chores, Meals, Calendar, House, Movies and Money. Each module's screen state lives in its store, so its tiles can go on any board.
+- A widget can be `isParentsOnly`: it is offered only on a board that is itself behind the parent PIN. Every Money widget and the money goals are.
 - A fitted board fills the wall exactly: rows are as tall as what is in them and share what is left, and the page does not scroll at 1920 by 1080. On a laptop a board taller than the window still scrolls.
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
@@ -216,7 +218,6 @@ Not done:
 
 - The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
 - Step 4b (section 14), then Steps 5 and 6.
-- Money is the one drafted screen that still lays itself out by hand. Chores, Meals, Calendar, House and Movies are boards.
 
 ## 14. Data, and the backend every module builds on
 

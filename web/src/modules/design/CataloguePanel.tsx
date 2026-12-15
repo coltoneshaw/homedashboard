@@ -53,6 +53,7 @@ export function CataloguePanel() {
                           </Badge>
                         ))}
                         {widget.isPersonal ? <Badge size="sm">One person</Badge> : null}
+                        {widget.isParentsOnly ? <Badge size="sm">Parents only</Badge> : null}
                       </Group>
                     ))}
                   </Stack>

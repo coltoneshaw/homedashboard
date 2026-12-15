@@ -64,4 +64,15 @@ describe('TodayPage', () => {
     const sheet = await screen.findByRole('dialog', { name: /Calendar/ });
     expect(within(sheet).getByText('This month')).toBeVisible();
   });
+
+  it('offers the wall no tile that is for the parents alone', async () => {
+    renderUi(<TodayPage />, { route: '/today' });
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    expect(
+      await screen.findByRole('button', { name: 'Put Lights on this page' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /budget/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Waiting for a yes/ })).not.toBeInTheDocument();
+  });
 });

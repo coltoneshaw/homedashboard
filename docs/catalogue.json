@@ -30,7 +30,8 @@
             "1x3",
             "3x3"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "calendar.week",
@@ -41,7 +42,8 @@
             "6x1",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "calendar.month",
@@ -52,7 +54,8 @@
             "6x2",
             "4x3"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         }
       ],
       "sheets": [
@@ -84,7 +87,8 @@
             "2x2",
             "2x3"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "chores.bank",
@@ -94,7 +98,8 @@
             "2x1",
             "3x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "chores.grabs",
@@ -104,7 +109,8 @@
             "1x2",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "chores.rewards",
@@ -115,7 +121,8 @@
             "1x2",
             "3x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "chores.mine",
@@ -127,7 +134,8 @@
             "1x3",
             "2x1"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         },
         {
           "id": "chores.stars",
@@ -136,7 +144,8 @@
             "2x1",
             "1x1"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         },
         {
           "id": "chores.week",
@@ -146,7 +155,8 @@
             "2x3",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         }
       ],
       "sheets": [
@@ -183,7 +193,8 @@
             "1x1",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "meals.week",
@@ -193,7 +204,8 @@
             "1x2",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "meals.days",
@@ -204,7 +216,8 @@
             "4x2",
             "3x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "meals.groceries",
@@ -216,7 +229,8 @@
             "2x3",
             "6x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "meals.stock",
@@ -227,7 +241,8 @@
             "2x1",
             "1x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         }
       ],
       "sheets": [
@@ -260,7 +275,8 @@
             "1x1",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "goals.goal",
@@ -271,7 +287,8 @@
             "1x2",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "goals.kept",
@@ -280,7 +297,8 @@
             "1x1",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "goals.mine",
@@ -291,7 +309,8 @@
             "2x2",
             "1x3"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         },
         {
           "id": "goals.money",
@@ -302,7 +321,8 @@
             "1x2",
             "2x3"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": true
         }
       ],
       "sheets": [
@@ -338,7 +358,8 @@
             "1x2",
             "3x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "house.scenes",
@@ -349,7 +370,8 @@
             "1x2",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "house.speakers",
@@ -359,7 +381,8 @@
             "2x1",
             "1x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "house.cameras",
@@ -369,7 +392,8 @@
             "2x1",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "house.around",
@@ -380,7 +404,8 @@
             "1x3",
             "1x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "house.notice",
@@ -390,7 +415,8 @@
             "2x1",
             "3x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         }
       ],
       "sheets": [
@@ -417,7 +443,8 @@
             "1x2",
             "3x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.search",
@@ -428,7 +455,8 @@
             "3x1",
             "6x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.home",
@@ -440,7 +468,8 @@
             "6x1",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.new",
@@ -452,7 +481,8 @@
             "6x1",
             "2x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.waiting",
@@ -463,7 +493,8 @@
             "2x2",
             "1x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.coming",
@@ -473,7 +504,8 @@
             "1x1",
             "1x2"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "movies.notice",
@@ -483,7 +515,8 @@
             "1x1",
             "3x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         }
       ],
       "sheets": [
@@ -500,7 +533,75 @@
       "pages": [
         "/money"
       ],
-      "widgets": [],
+      "widgets": [
+        {
+          "id": "money.budget",
+          "name": "This month's budget",
+          "sizes": [
+            "2x2",
+            "2x3",
+            "3x2",
+            "1x3"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        },
+        {
+          "id": "money.approvals",
+          "name": "Waiting for a yes",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        },
+        {
+          "id": "money.decided",
+          "name": "Decided",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        },
+        {
+          "id": "money.year",
+          "name": "How the year is going",
+          "sizes": [
+            "2x1",
+            "3x1",
+            "1x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        },
+        {
+          "id": "money.checkin",
+          "name": "Monthly check-in",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        },
+        {
+          "id": "money.notice",
+          "name": "Sample content notice",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false,
+          "isParentsOnly": true
+        }
+      ],
       "sheets": [],
       "metrics": [
         {
@@ -566,7 +667,8 @@
             "1x2",
             "2x1"
           ],
-          "isPersonal": false
+          "isPersonal": false,
+          "isParentsOnly": false
         },
         {
           "id": "me.day",
@@ -578,7 +680,8 @@
             "1x3",
             "2x1"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         },
         {
           "id": "me.next",
@@ -588,7 +691,8 @@
             "1x1",
             "2x2"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         },
         {
           "id": "me.todos",
@@ -599,7 +703,8 @@
             "1x2",
             "1x1"
           ],
-          "isPersonal": true
+          "isPersonal": true,
+          "isParentsOnly": false
         }
       ],
       "sheets": [],

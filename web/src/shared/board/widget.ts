@@ -73,6 +73,11 @@ interface WidgetSpec<Settings> {
   */
   isPersonal?: boolean;
   /**
+  True for a widget only the parents should see, such as the budget. It is
+  offered only on a board that is itself behind the parent PIN.
+  */
+  isParentsOnly?: boolean;
+  /**
   Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
   */
   Component: ComponentType<WidgetProperties<Settings>>;
@@ -86,6 +91,7 @@ export interface Widget {
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
   isPersonal: boolean;
+  isParentsOnly: boolean;
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
 }
@@ -101,6 +107,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     name: spec.name,
     sizes: spec.sizes,
     isPersonal: spec.isPersonal ?? false,
+    isParentsOnly: spec.isParentsOnly ?? false,
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),

@@ -24,6 +24,11 @@ interface ArrangeButtonProperties {
   The widgets a parent may add here, by id. Left out, every widget there is.
   */
   palette?: readonly string[];
+  /**
+  True for a board that is itself behind the parent PIN. Only such a board
+  is offered the widgets that are for the parents alone.
+  */
+  isParentsBoard?: boolean;
 }
 
 /**
@@ -68,6 +73,7 @@ export function ArrangeButton({
   layout,
   personId,
   palette,
+  isParentsBoard = false,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
   const session = useSession();
@@ -78,7 +84,9 @@ export function ArrangeButton({
   const isLocked = session.data?.authenticated === true && !session.data.canAdmin;
   const offered = registry.widgets.filter(
     (widget) =>
-      (!palette || palette.includes(widget.id)) && (!widget.isPersonal || personId !== undefined),
+      (!palette || palette.includes(widget.id)) &&
+      (!widget.isPersonal || personId !== undefined) &&
+      (!widget.isParentsOnly || isParentsBoard),
   );
   return (
     <>
