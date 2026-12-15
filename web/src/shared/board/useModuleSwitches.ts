@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { ModuleInput, ModuleList } from '@/lib/wire';
 
 /**
 Every module as the server knows it, and whether this family has it on.
@@ -9,7 +8,7 @@ Every module as the server knows it, and whether this family has it on.
 export function useModuleSwitches() {
   return useQuery({
     queryKey: qk.modules.all(),
-    queryFn: () => apiJson<ModuleList>('GET', '/modules'),
+    queryFn: () => api('GET /modules'),
     // A screen with no server behind it has everything on, at once.
     retry: false,
     staleTime: 30_000,
@@ -24,9 +23,7 @@ export function useSwitchModule() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, isEnabled }: { id: string; isEnabled: boolean }) =>
-      apiJson<ModuleList>('PUT', `/modules/${encodeURIComponent(id)}`, {
-        isEnabled,
-      } satisfies ModuleInput),
+      api('PUT /modules/{id}', { path: { id }, body: { isEnabled } }),
     onSuccess: (list) => {
       client.setQueryData(qk.modules.all(), list);
     },

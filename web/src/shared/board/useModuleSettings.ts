@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { ModuleSettings } from '@/lib/wire';
 
 /**
 What a parent has set for one module, read through the module's own parser.
@@ -15,8 +14,7 @@ export function useModuleSettings<Settings>(
 ): Settings {
   const query = useQuery({
     queryKey: qk.modules.sub('settings', { moduleId }),
-    queryFn: () =>
-      apiJson<ModuleSettings>('GET', `/modules/${encodeURIComponent(moduleId)}/settings`),
+    queryFn: () => api('GET /modules/{id}/settings', { path: { id: moduleId } }),
     retry: false,
     staleTime: 30_000,
   });
@@ -31,9 +29,7 @@ export function useSaveModuleSettings<Settings extends object>(moduleId: string)
   const client = useQueryClient();
   return useMutation({
     mutationFn: (settings: Settings) =>
-      apiJson<ModuleSettings>('PUT', `/modules/${encodeURIComponent(moduleId)}/settings`, {
-        settings,
-      } satisfies ModuleSettings),
+      api('PUT /modules/{id}/settings', { path: { id: moduleId }, body: { settings } }),
     onSuccess: (saved) => {
       client.setQueryData(qk.modules.sub('settings', { moduleId }), saved);
     },

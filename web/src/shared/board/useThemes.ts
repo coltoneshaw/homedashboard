@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { remember, remembered } from '@/lib/remembered';
-import type { Themes } from '@/lib/wire';
 import { presetOf } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 
@@ -18,7 +17,7 @@ export function useThemes() {
   return useQuery({
     queryKey: qk.themes.list(),
     queryFn: async () => {
-      const themes = await apiJson<Themes>('GET', '/themes');
+      const themes = await api('GET /themes');
       remember(REMEMBERED, themes.active);
       return themes;
     },

@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { createSampleStore } from '@/lib/sampleStore';
-import type { PersonList } from '@/lib/wire';
 import { samplePeople } from '@/shared/ds';
 
 /**
@@ -29,7 +28,7 @@ or the sample family when there is no server to ask.
 export function useAdminPeople(): readonly PersonRow[] {
   const query = useQuery({
     queryKey: qk.people.list(),
-    queryFn: () => apiJson<PersonList>('GET', '/people'),
+    queryFn: () => api('GET /people'),
     retry: false,
     staleTime: 30_000,
   });

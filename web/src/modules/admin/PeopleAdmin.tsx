@@ -1,7 +1,7 @@
 import { Alert, Badge, Button } from '@mantine/core';
-import { apiVoid } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { PersonDetailList, PersonInput, SetPin } from '@/lib/wire';
+import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell, useServerRows } from '@/shared/admin';
 import { useSession } from '@/shared/board';
 import { samplePeople } from '@/shared/ds';
@@ -60,8 +60,6 @@ function inputOf(profile: Profile): PersonInput {
   };
 }
 
-const pinOf = (id: string) => `/people/${encodeURIComponent(id)}/pin`;
-
 /**
 Admin, People: the family as the server keeps it. Profiles, colours, roles
 and PINs; what is changed here is what every screen shows.
@@ -74,14 +72,16 @@ export function PeopleAdmin() {
     person.hasPin && (person.role === 'Kid' || person.id === String(me));
   const people = useServerRows({
     keys: qk.people,
-    path: '/people',
-    listPath: '/people/details',
+    list: () => api('GET /people/details'),
     rowsOf: profilesOf,
-    inputOf,
+    create: (profile) => api('POST /people', { body: inputOf(profile) }),
+    update: (profile) =>
+      api('PUT /people/{id}', { path: { id: Number(profile.id) }, body: inputOf(profile) }),
+    remove: (id) => api('DELETE /people/{id}', { path: { id: Number(id) } }),
     // A PIN has an endpoint of its own; it is sent only when one was typed.
     after: async (profile, id) => {
       if (profile.pin !== '') {
-        await apiVoid('PUT', pinOf(id), { pin: profile.pin } satisfies SetPin);
+        await api('PUT /people/{id}/pin', { path: { id: Number(id) }, body: { pin: profile.pin } });
       }
     },
   });
@@ -147,7 +147,9 @@ export function PeopleAdmin() {
                 aria-label={`Remove the PIN of ${person.name}`}
                 disabled={people.isSaving}
                 onClick={() => {
-                  people.run(() => apiVoid('DELETE', pinOf(person.id)));
+                  people.run(() =>
+                    api('DELETE /people/{id}/pin', { path: { id: Number(person.id) } }),
+                  );
                 }}
               >
                 Remove PIN

@@ -37,7 +37,15 @@ const moduleZones = readdirSync(new URL('src/modules', import.meta.url), { withF
  * a rule is wrong for a line, disable it at the line with a reason.
  */
 export default tseslint.config(
-  { ignores: ['dist', '../internal/httpapi/webui', 'test-results', 'src/lib/wire.ts'] },
+  {
+    ignores: [
+      'dist',
+      '../internal/httpapi/webui',
+      'test-results',
+      'src/lib/wire.ts',
+      'src/lib/routes.ts',
+    ],
+  },
   {
     extends: [
       js.configs.recommended,

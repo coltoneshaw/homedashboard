@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiJson, apiVoid } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Notice, NoticeInput, NoticeList } from '@/lib/wire';
 import { useRegistry } from './registry';
@@ -12,7 +12,7 @@ The feed as a query, for a page that shows its loading and error states.
 export function useNoticeList() {
   return useQuery({
     queryKey: qk.notices.all(),
-    queryFn: () => apiJson<NoticeList>('GET', '/notices'),
+    queryFn: () => api('GET /notices'),
     retry: false,
     staleTime: 30_000,
   });
@@ -37,7 +37,7 @@ Takes one notice down, here at once and on every other screen as the server says
 export function useClearNotice() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => apiVoid('DELETE', `/notices/${String(id)}`),
+    mutationFn: (id: number) => api('DELETE /notices/{id}', { path: { id } }),
     onMutate: (id) => {
       client.setQueryData<NoticeList>(qk.notices.all(), (previous) =>
         previous ? { notices: previous.notices.filter((notice) => notice.id !== id) } : previous,
@@ -54,7 +54,7 @@ Admin's test and for anything a person raises by hand.
 export function useRaiseNotice() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: NoticeInput) => apiJson<Notice>('POST', '/notices', input),
+    mutationFn: (input: NoticeInput) => api('POST /notices', { body: input }),
     onSettled: () => client.invalidateQueries({ queryKey: qk.notices.all() }),
   });
 }

@@ -25,6 +25,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - The backend is modules, listed once in `internal/modules`. A module's service brings its endpoints (`Routes`), jobs (`Jobs`), sample rows (`Seed`) and what it offers other screens (the interfaces in `internal/home`) by implementing them; nothing else lists them. The platform's own endpoints are `internal/httpapi/routes_<area>.go`.
 - Every operation is built with `kit.Op` and fails through `kit.Fail` (`internal/kit`). Each has an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
 - Request and response bodies are types in `internal/wire`. After changing one, run `make types` and commit `web/src/lib/wire.ts` in the same change. Never edit `wire.ts` by hand.
+- The frontend calls the API with `api('METHOD /path', { path, query, body })` from `lib/api.ts`, typed by `web/src/lib/routes.ts`, which `make openapi` writes from the routes. A call's types come from its route; never pair a URL with a type by hand.
 - Everything JSON lives under `/api/v1`.
 - `docs/building-a-module.md` is how to add a module, against `internal/example`, a service with one of everything that a test drives end to end. A service raises a notice with `kit.Raise` and reads its settings with `kit.Settings`; it never checks its own switch.
 - `docs/api.md` is the scheme: URL and payload shapes, errors, events, and the steps for a new endpoint. `api/openapi.json` is the document itself; after changing a route or a wire type, run `make openapi` and commit it in the same change.
@@ -48,7 +49,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - A full-screen view another screen can open is a sheet: `defineSheet`, opened by id with `useOpenSheet`. Do not import another module to open its sheet.
 - `docs/catalogue.json` lists what every module brings (widgets and their sizes, sheets, metrics, Admin sections). After adding or changing one, run `make catalogue` and commit it; a test fails when it is stale.
 - A module never imports another module (lint-enforced). A board names another module's widget by its id string, and a screen that is not a board shows one with `WidgetSlot`; a module's Admin sections are in its manifest and built from `@/shared/admin`; state two tiles share lives in the owning module's store (`lib/sampleStore.ts` until its endpoints exist).
-- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `modules/system/useHealth.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `lib/api.ts`.
+- Data fetching: `useQuery` only inside a named hook in a `.ts` file (see `modules/system/useHealth.ts`). Query keys come from `lib/queryKeys.ts`. All HTTP goes through `api()` in `lib/api.ts`.
 - Render query results through `shared/ui/QueryState` so loading, error and data are always handled in that order.
 - Components are PascalCase files, everything else camelCase. Mantine components and theme tokens before custom CSS.
 - Tests render through `test/renderUi.tsx` and stub the API with `stubApi`. Assert what a user sees (roles, labels, text), not implementation details.

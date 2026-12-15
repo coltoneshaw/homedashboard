@@ -33,9 +33,9 @@ describe('WidgetTile with a query', () => {
   it('says it is loading, then why it failed, and tries again when asked', async () => {
     let isOpen = false;
     stubApi({
-      'GET /api/v1/dinner': () =>
+      'GET /api/v1/modules/dinner/settings': () =>
         isOpen
-          ? json({ dishes: ['Fajitas', 'rice'] })
+          ? json({ settings: { dishes: ['Fajitas', 'rice'] } })
           : json({ title: 'Bad Gateway', detail: 'The kitchen is closed.' }, 502),
     });
     renderUi(<DinnerTile />);
@@ -49,7 +49,7 @@ describe('WidgetTile with a query', () => {
   });
 
   it('says so when there is nothing to show', async () => {
-    stubApi({ 'GET /api/v1/dinner': () => json({ dishes: [] }) });
+    stubApi({ 'GET /api/v1/modules/dinner/settings': () => json({ settings: { dishes: [] } }) });
     renderUi(<DinnerTile />);
     expect(await screen.findByText('No dinner planned')).toBeVisible();
   });

@@ -154,6 +154,10 @@ function PlantsTile() {
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
+### Calling the API
+
+A hook calls `api('GET /plants')` from `lib/api.ts`. The route is a key of the generated table (`lib/routes.ts`), so what it takes and what it answers are typed from the server: `api('PUT /plants/{name}/watered', { path: { name } })`. After adding or changing an endpoint, `make types` then `make openapi` regenerate both halves.
+
 ### A list a parent edits in Admin
 
 A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the module's manifest. Where its rows live is one line:
@@ -161,9 +165,9 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 | Rows | Use | Gives |
 |---|---|---|
 | in the browser, until the endpoints exist | `rowActions(rows, set)` over a sample store | `onAdd`, `onSave`, `onRemove` |
-| on the server | `useServerRows({ keys, path, rowsOf, inputOf })` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
+| on the server | `useServerRows({ keys, list, rowsOf, create, update, remove })`, each call written with `api()` | the same three, the `rows` query, `error`, and `run` for a button beside a row |
 
-`useServerRows` follows the URL scheme: it reads the list, POSTs a new row to the collection, and PUTs and DELETEs `path/{id}`. `modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
+`modules/admin/PeopleAdmin.tsx` is the worked example, with a PIN sent to its own endpoint after the row is saved (`after`). A "Who" field takes its choices from `useAdminPeople()`, which is the real family.
 
 ## 8. Errors, logging and who is asking
 

@@ -173,9 +173,9 @@ types-check: ## Fail if the generated TypeScript is stale
 	fi
 	@rm -f $(WEB_DIR)/src/lib/wire.ts.check
 
-openapi: ## Rewrite api/openapi.json from the routes (needs `make db-up`); `make test` fails when it is stale
+openapi: ## Rewrite api/openapi.json and web/src/lib/routes.ts from the routes (needs `make db-up`); `make test` fails when it is stale
 	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
-	@echo "==> wrote api/openapi.json"
+	@echo "==> wrote api/openapi.json and web/src/lib/routes.ts"
 
 migrations-lock: ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
 	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null

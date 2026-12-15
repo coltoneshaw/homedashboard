@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { apiJson, apiVoid } from '@/lib/api';
+import { api } from '@/lib/api';
 import { holdLock } from '@/lib/lock';
 import { qk } from '@/lib/queryKeys';
 import type { Finish } from '@/lib/lock';
-import type { ScreenLock, Session } from '@/lib/wire';
 import { useSession } from './useSession';
 
 /**
@@ -14,9 +13,9 @@ the screen itself. A PIN on the wall is for one thing; this is the end of it.
 export function useLeave() {
   const client = useQueryClient();
   return async () => {
-    await apiVoid('DELETE', '/session/pin');
+    await api('DELETE /session/pin');
     // Who the screen is now comes first: what may be done on it hangs on that.
-    client.setQueryData(qk.session.all(), await apiJson<Session>('GET', '/session'));
+    client.setQueryData(qk.session.all(), await api('GET /session'));
     await client.invalidateQueries();
   };
 }
@@ -31,7 +30,7 @@ export function useScreenLock() {
   const leave = useLeave();
   const change = useMutation({
     mutationFn: async (isLocked: boolean) => {
-      await apiJson<Session>('PUT', '/session/lock', { isLocked } satisfies ScreenLock);
+      await api('PUT /session/lock', { body: { isLocked } });
       await leave();
     },
   });

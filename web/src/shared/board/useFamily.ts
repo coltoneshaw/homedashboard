@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiJson } from '@/lib/api';
+import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { PersonList } from '@/lib/wire';
 import { samplePeople } from '@/shared/ds';
 
 /**
@@ -36,7 +35,7 @@ family the drafted screens were drawn with.
 export function useFamily(): Family {
   const query = useQuery({
     queryKey: qk.people.list(),
-    queryFn: () => apiJson<PersonList>('GET', '/people'),
+    queryFn: () => api('GET /people'),
     retry: false,
     staleTime: 30_000,
   });

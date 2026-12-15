@@ -84,6 +84,21 @@ Spellings that are the same everywhere:
 
 "Nothing there yet" is not an error when the screen has a sensible thing to show. `GET /boards/{key}` for a board nobody arranged answers 200 with `isArranged: false`.
 
+### From a Go type to the screen
+
+One chain, generated at each step and held current by a test, so the screen cannot disagree with the server:
+
+| Step | Where | Made by |
+|---|---|---|
+| The rows | the query's own type, beside the query | written by hand; never leaves the server |
+| The body | a struct in `internal/wire`, with its validation tags | written by hand; the handler converts the query's type to it |
+| The body, in TypeScript | `web/src/lib/wire.ts` | `make types` |
+| The operation: its path, parameters, body and answer | `api/openapi.json` | `make openapi`, from the routes as registered |
+| The operation, in TypeScript | `web/src/lib/routes.ts`: `'PUT /people/{id}': { path: { id: number }; body: PersonInput; response: PersonDetail }` | `make openapi` |
+| The call | `api('PUT /people/{id}', { path: { id }, body })` in a named hook | typed by the table |
+
+A route that does not exist, a missing path part, a body of the wrong shape and an answer read as the wrong type are compile errors. A body declared outside `internal/wire` cannot be typed, and the test that writes the table refuses it.
+
 ## 5. Errors
 
 Every error is the same problem document (`application/problem+json`): `title`, `status`, `detail`, and `errors` listing each field that failed validation. `detail` is a sentence a person at the wall can read.
