@@ -47,12 +47,15 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `IconButton`              | `label` (always), `kind`: primary, quiet, soft, soft-danger, ghost                                                                | `ActionIcon`                        |
 | `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                          | `Badge`                             |
 | `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                               | `Alert`                             |
-| `Text`                    | `kind`: body, strong, label; `tone`: plain, quiet, attention                                                                      | `Text`                              |
+| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                        | `Text`                              |
 | `Title`                   | `order`                                                                                                                           | `Title`                             |
 | `TextLink`                | `kind`: link, plain                                                                                                               | `Anchor`                            |
 | `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's | `Paper`, `Card`                     |
-| `DataTable`               | `columns`, `rows`, `actions`, `empty`                                                                                             | `Table`                             |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `name` lets the reader choose the columns, beside a `toolbar`                    | `Table`                             |
 | `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                          | `Modal`                             |
+| `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                          | `Drawer`                            |
+| `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                           | selects and checkboxes in a row     |
+| `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                     | a caret and a collapse by hand      |
 | `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand |
 
 The rule holds inside the design system too: every part outside `base/` and

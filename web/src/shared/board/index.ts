@@ -25,6 +25,7 @@ export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
+export { ParentOnly } from './ParentOnly';
 export { useSession } from './useSession';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';

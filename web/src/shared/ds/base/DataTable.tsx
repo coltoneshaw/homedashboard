@@ -1,5 +1,7 @@
-import { Group, Table } from '@mantine/core';
+import { Group, Menu, Stack, Table } from '@mantine/core';
+import { useLocalStorage } from '@mantine/hooks';
 import type { ReactNode } from 'react';
+import { Button } from './Button';
 import { Text } from './Text';
 
 interface DataColumn<Row> {
@@ -9,6 +11,10 @@ interface DataColumn<Row> {
   The column that names the row; read out as its heading.
   */
   isRowHeader?: boolean;
+  /**
+  Left out of a table the reader can choose columns in, until they ask.
+  */
+  isHiddenAtFirst?: boolean;
 }
 
 interface DataTableProperties<Row> {
@@ -35,6 +41,28 @@ interface DataTableProperties<Row> {
   Rows light up under the pointer: each row is something to act on.
   */
   isHoverable?: boolean;
+  /**
+  Close rows, for a long list that is scanned: a log.
+  */
+  isDense?: boolean;
+  /**
+  Makes each row something to open, by a press or by Enter on it.
+  */
+  onOpen?: (row: Row) => void;
+  /**
+  The row that is open now, by its key.
+  */
+  openKey?: string | number | undefined;
+  /**
+  A name for this table, lower-case. Given one, whoever is reading can
+  choose which columns show, and it is remembered.
+  */
+  name?: string;
+  /**
+  What sits over the table on the same line as the column chooser: its
+  filters.
+  */
+  toolbar?: ReactNode;
 }
 
 /**
@@ -42,7 +70,7 @@ Rows of the same kind of thing, with a heading per column. Columns say what
 to show; the table decides how it looks and scrolls on a narrow screen.
 */
 export function DataTable<Row>({
-  columns,
+  columns: declared,
   rows,
   rowKey,
   minWidth,
@@ -50,10 +78,27 @@ export function DataTable<Row>({
   empty,
   isPlain = false,
   isHoverable = false,
+  isDense = false,
+  onOpen,
+  openKey,
+  name,
+  toolbar,
 }: DataTableProperties<Row>) {
-  return (
+  const [chosen, setChosen] = useLocalStorage<string[] | null>({
+    key: `table-columns:${name ?? ''}`,
+    defaultValue: null,
+  });
+  const shown =
+    chosen ?? declared.filter((column) => !column.isHiddenAtFirst).map((column) => column.header);
+  const columns =
+    name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
+  const table = (
     <Table.ScrollContainer minWidth={minWidth}>
-      <Table verticalSpacing="sm" striped={!isPlain} highlightOnHover={isHoverable}>
+      <Table
+        verticalSpacing={isDense ? 6 : 'sm'}
+        striped={!isPlain}
+        highlightOnHover={isHoverable || onOpen !== undefined}
+      >
         <Table.Thead>
           <Table.Tr>
             {columns.map((column) => (
@@ -71,7 +116,20 @@ export function DataTable<Row>({
             </Table.Tr>
           ) : null}
           {rows.map((row, index) => (
-            <Table.Tr key={rowKey(row)}>
+            <Table.Tr
+              key={rowKey(row)}
+              {...(onOpen && {
+                tabIndex: 0,
+                style: { cursor: 'pointer' },
+                'aria-selected': rowKey(row) === openKey,
+                onClick: () => {
+                  onOpen(row);
+                },
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
+                },
+              })}
+            >
               {columns.map((column) =>
                 column.isRowHeader ? (
                   <Table.Th key={column.header} scope="row">
@@ -93,5 +151,41 @@ export function DataTable<Row>({
         </Table.Tbody>
       </Table>
     </Table.ScrollContainer>
+  );
+  if (name === undefined) return table;
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between" align="flex-end" wrap="nowrap">
+        {toolbar ?? <span />}
+        <Menu closeOnItemClick={false} position="bottom-end" shadow="md">
+          <Menu.Target>
+            <Button kind="quiet">Columns</Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {declared.map(({ header }) => (
+              <Menu.Item
+                key={header}
+                aria-label={`${header}, ${shown.includes(header) ? 'shown' : 'hidden'}`}
+                leftSection={
+                  <Text size="sm" w="1em">
+                    {shown.includes(header) ? '✓' : ''}
+                  </Text>
+                }
+                onClick={() => {
+                  setChosen(
+                    shown.includes(header)
+                      ? shown.filter((each) => each !== header)
+                      : [...shown, header],
+                  );
+                }}
+              >
+                {header}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
+      </Group>
+      {table}
+    </Stack>
   );
 }

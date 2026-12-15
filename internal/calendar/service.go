@@ -1,18 +1,35 @@
-// Package calendar is the family calendar: stored entries, their repeats,
-// what each viewer may read, and the dates other features contribute.
+// Package calendar is the family calendar: the calendars the wall is fed
+// from, their events, what each one shows, and the dates other features
+// contribute.
 //
-// This is Foundation's stub. It answers with an empty calendar, so the
-// shared screens build and run before the feature lands; the calendar package
-// replaces the contents of this file.
+// Events live in Google Calendar, which each parent connects for
+// themselves in Admin. They are read into the module's own tables on a
+// timer (google.go) and served from there, so the wall never waits on
+// Google. An event added, changed or removed here is written to Google
+// first (write.go) and kept only once Google has it.
 package calendar
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+
+	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
+
+// ID is the module's key, and the topic its screens read again on.
+const ID = "calendar"
 
 // Service is the calendar feature. It is the home.EventSource.
 type Service struct {
@@ -22,7 +39,236 @@ type Service struct {
 // New builds the service.
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
 
-// Events returns the calendar for a range of days as the viewer may see it.
-func (s *Service) Events(context.Context, dates.Date, dates.Date, auth.Principal) ([]home.Event, error) {
-	return nil, nil
+// Events returns the calendar for a range of days: the kept events of every
+// feed that is on the wall, with the words left out of a feed that shows
+// only its times, merged with the dates other features contribute and
+// sorted by start.
+func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: events: %w", err)
+	}
+	kept, err := listShownEvents(ctx, s.deps.DB, from.Start(local.Loc), to.AddDays(1).Start(local.Loc))
+	if err != nil {
+		return nil, fmt.Errorf("calendar: events: %w", err)
+	}
+	out := make([]home.Event, 0, len(kept))
+	for i := range kept {
+		out = append(out, shown(&kept[i], local))
+	}
+	if s.deps.Src != nil {
+		for _, contributor := range s.deps.Src.Contributors {
+			more, err := contributor.Dates(ctx, from, to, viewer)
+			if err != nil {
+				return nil, fmt.Errorf("calendar: events: %w", err)
+			}
+			out = append(out, more...)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
+	return out, nil
+}
+
+// shown is a kept event as the wall is given it.
+func shown(e *event, local home.Local) home.Event {
+	out := home.Event{
+		ID: "feed-" + strconv.FormatInt(e.ID, 10), EntryID: e.ID, Title: e.Title,
+		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
+		Family: e.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "event",
+		Editable:  e.CanWrite && e.Shows == showsEverything,
+		Repeating: e.SeriesRef != "",
+		PersonIDs: []int64{},
+	}
+	if e.PersonID != nil {
+		out.PersonIDs = []int64{*e.PersonID}
+	}
+	if e.Shows == showsBusy {
+		out.Title, out.Masked = "Busy", true
+	}
+	if out.Title == "" {
+		out.Title = "No title"
+	}
+	out.DayLabel = dates.Of(out.Start).Long()
+	out.TimeLabel = "All day"
+	if !e.AllDay {
+		out.TimeLabel = dates.ClockRange(out.Start, out.End)
+	}
+	return out
+}
+
+// Routes are the module's endpoints.
+func (s *Service) Routes(api huma.API) {
+	huma.Register(api, kit.Op("list-calendar-events", http.MethodGet, "/calendar/events",
+		"The calendar for a range of days", "Calendar", auth.CapWall,
+		kit.Describe("Every event that touches the days asked for, earliest first. While a screen keeps asking, "+
+			"the calendars are read from Google every minute instead of every fifteen.")), s.listEvents)
+	huma.Register(api, kit.Op("list-calendar-feeds", http.MethodGet, "/calendar/feeds",
+		"The calendars the wall can be fed from", "Calendar", auth.CapParent), s.listFeeds)
+	huma.Register(api, kit.Op("set-calendar-feed", http.MethodPut, "/calendar/feeds/{id}",
+		"Say whose a calendar is and what it shows", "Calendar", auth.CapParent,
+		kit.Describe("A calendar that is found starts hidden. Showing one reads its events at once."),
+		kit.Tells("calendar.feed_changed", ID)), s.setFeed)
+	huma.Register(api, kit.Op("add-calendar-event", http.MethodPost, "/calendar/events",
+		"Add an event to a calendar", "Calendar", auth.CapParent,
+		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. One "+
+			"that repeats answers with its first occurrence. 409 "+
+			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
+		kit.Tells("calendar.event_changed", ID)), s.addEvent)
+	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
+		"One event", "Calendar", auth.CapParent,
+		kit.Describe("An event of a calendar that is on the wall, as it is kept, to change it from.")), s.getEvent)
+	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
+		"Change an event", "Calendar", auth.CapParent,
+		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own."),
+		kit.Tells("calendar.event_changed", ID)), s.setEvent)
+	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
+		"Remove an event", "Calendar", auth.CapParent,
+		kit.Describe("Removes it in Google. One occurrence of a repeating event is removed on its own, unless "+
+			"series is true: then every occurrence goes."),
+		kit.Tells("calendar.event_changed", ID)), s.removeEvent)
+}
+
+type listEventsInput struct {
+	kit.DayRange
+}
+
+type eventsOutput struct {
+	Body wire.CalendarEventList
+}
+
+func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	from, to, err := in.Dates(local.Today)
+	if err != nil {
+		return nil, err
+	}
+	// Someone is looking: keep the faster pace.
+	kit.Watching(s.deps, Google)
+	events, err := s.Events(ctx, from, to, auth.From(ctx))
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := &eventsOutput{Body: wire.CalendarEventList{Events: make([]wire.CalendarEvent, 0, len(events))}}
+	for i := range events {
+		e := &events[i]
+		out.Body.Events = append(out.Body.Events, toWireEvent(e))
+	}
+	return out, nil
+}
+
+func toWireEvent(e *home.Event) wire.CalendarEvent {
+	people := e.PersonIDs
+	if people == nil {
+		people = []int64{}
+	}
+	return wire.CalendarEvent{
+		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
+		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
+		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
+	}
+}
+
+type feedsOutput struct {
+	Body wire.CalendarFeedList
+}
+
+type feedOutput struct {
+	Body wire.CalendarFeed
+}
+
+// readers is which parent each connection belongs to, by account.
+func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
+	accounts, err := s.deps.DB.IntegrationAccounts(ctx, Google)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: feeds: %w", err)
+	}
+	out := make(map[int64]int64, len(accounts))
+	for i := range accounts {
+		out[accounts[i].ID] = accounts[i].PersonID
+	}
+	return out, nil
+}
+
+func toWireFeed(f *feed, readers map[int64]int64, counts map[int64]int) wire.CalendarFeed {
+	out := wire.CalendarFeed{
+		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, SyncedAt: f.PulledAt,
+		CanWrite: f.CanWrite && f.AccountID != nil, EventCount: counts[f.ID],
+	}
+	if f.AccountID != nil {
+		if person, ok := readers[*f.AccountID]; ok {
+			out.ReadAsPersonID = &person
+		}
+	}
+	return out
+}
+
+func (s *Service) listFeeds(ctx context.Context, _ *struct{}) (*feedsOutput, error) {
+	feeds, err := listFeeds(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	readers, err := s.readers(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	counts, err := countEvents(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := &feedsOutput{Body: wire.CalendarFeedList{Feeds: make([]wire.CalendarFeed, 0, len(feeds))}}
+	for i := range feeds {
+		out.Body.Feeds = append(out.Body.Feeds, toWireFeed(&feeds[i], readers, counts))
+	}
+	return out, nil
+}
+
+type setFeedInput struct {
+	kit.IDPath
+	Body wire.CalendarFeedInput
+}
+
+func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, error) {
+	var saved feed
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, s.deps.Clock.Now()); err != nil {
+			return err
+		}
+		if saved.Shows == showsHidden {
+			// What a hidden calendar says is not kept.
+			_, err = deleteEventsExcept(ctx, tx, saved.ID, []string{})
+		}
+		return err
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrReferenced, "There is no such person."))
+	}
+	if saved.Shows != showsHidden {
+		// Read it now, so the wall has it when the parent looks. A failure
+		// is recorded for Admin like any other and does not undo the change.
+		if err := kit.Sync(ctx, s.deps, Google, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
+			kit.Log(ctx, s.deps.Log).Warn("sync after showing a calendar failed", "error", err)
+		}
+		feeds, err := listFeeds(ctx, s.deps.DB)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
+		for i := range feeds {
+			if feeds[i].ID == saved.ID {
+				saved = feeds[i]
+			}
+		}
+	}
+	readers, err := s.readers(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	counts, err := countEvents(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &feedOutput{Body: toWireFeed(&saved, readers, counts)}, nil
 }

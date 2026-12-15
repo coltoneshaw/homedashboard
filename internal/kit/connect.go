@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -18,6 +17,9 @@ const (
 	IntegrationPlanned = "planned"
 	// IntegrationNeedsSetup is missing a secret or a required field.
 	IntegrationNeedsSetup = "needs_setup"
+	// IntegrationNeedsConnecting is set up, and no parent has given it
+	// their permission yet.
+	IntegrationNeedsConnecting = "needs_connecting"
 	// IntegrationReady has everything it needs and has not been tried.
 	IntegrationReady = "ready"
 	// IntegrationConnected answered the last time it was tried.
@@ -65,6 +67,10 @@ func IntegrationSettings(i *home.Integration, kept map[string]string) map[string
 // the required fields a parent has not filled in.
 func IntegrationMissing(d home.Deps, i *home.Integration, settings map[string]string) (env, fields []string) {
 	env = d.Secrets.Missing(i.Key, i.Secrets)
+	if i.OAuth != nil && !d.Outside.CanSeal() {
+		// A permission cannot be kept without the key it is sealed with.
+		env = append(env, outside.SealKeyEnv)
+	}
 	for _, field := range i.Fields {
 		if field.Required && settings[field.Key] == "" {
 			fields = append(fields, field.Label)
@@ -73,14 +79,85 @@ func IntegrationMissing(d home.Deps, i *home.Integration, settings map[string]st
 	return env, fields
 }
 
+// IntegrationState is where an integration stands, as Admin names it.
+func IntegrationState(d home.Deps, i *home.Integration, kept *store.Integration, accounts int) string {
+	env, fields := IntegrationMissing(d, i, IntegrationSettings(i, kept.Settings))
+	switch {
+	case len(env)+len(fields) > 0:
+		return IntegrationNeedsSetup
+	case i.OAuth != nil && accounts == 0:
+		return IntegrationNeedsConnecting
+	case kept.CheckedAt == nil:
+		return IntegrationReady
+	case kept.Failure != "":
+		return IntegrationFailing
+	default:
+		return IntegrationConnected
+	}
+}
+
 // Connect returns an outside system ready to call: what a parent set for it,
 // its secrets, and the HTTP client. The error is outside.ErrNotConfigured,
 // naming what is missing, when it is not set up; a handler that needs it
 // answers with kit.When(err, outside.ErrNotConfigured, "...").
 //
 //	conn, err := kit.Connect(ctx, s.deps, "home_assistant")
-//	err = conn.HTTP.JSON(ctx, outside.Call{URL: conn.Setting("url") + "/api/states", Bearer: conn.Secret("TOKEN")}, &states)
+//	err = conn.JSON(ctx, outside.Call{URL: conn.Setting("url") + "/api/states", Bearer: conn.Secret("TOKEN")}, &states)
+//
+// For a system each parent authorizes it is the connection of the first of
+// them; ConnectAs is one person's.
 func Connect(ctx context.Context, d home.Deps, key string) (*outside.Conn, error) {
+	conns, err := connections(ctx, d, key)
+	if err != nil {
+		return nil, err
+	}
+	return conns[0], nil
+}
+
+// ConnectAs returns an outside system as one person who authorized it.
+// outside.ErrNotConfigured when they have not.
+func ConnectAs(ctx context.Context, d home.Deps, key string, personID int64) (*outside.Conn, error) {
+	conns, err := connections(ctx, d, key)
+	if err != nil {
+		return nil, err
+	}
+	for _, conn := range conns {
+		if conn.PersonID == personID {
+			return conn, nil
+		}
+	}
+	return nil, fmt.Errorf("kit: connect %s: person %d has not connected: %w", key, personID, outside.ErrNotConfigured)
+}
+
+// Choices asks an outside system what one of its choice fields can be set
+// to. store.ErrNotFound for a field that is not a choice;
+// outside.ErrNotConfigured until the system can be reached.
+func Choices(ctx context.Context, d home.Deps, key, field string) ([]home.Choice, error) {
+	integration, ok := IntegrationOf(d, key)
+	if !ok {
+		return nil, fmt.Errorf("kit: choices of %s: %w", key, store.ErrNotFound)
+	}
+	for i := range integration.Fields {
+		if integration.Fields[i].Key != field || integration.Fields[i].Choices == nil {
+			continue
+		}
+		conn, err := Connect(ctx, d, key)
+		if err != nil {
+			return nil, err
+		}
+		choices, err := integration.Fields[i].Choices(ctx, conn)
+		if err != nil {
+			return nil, fmt.Errorf("kit: choices of %s.%s: %w", key, field, err)
+		}
+		return choices, nil
+	}
+	return nil, fmt.Errorf("kit: choices of %s.%s: %w", key, field, store.ErrNotFound)
+}
+
+// connections is every way an outside system can be called now: one for a
+// system the household reaches with a token, one per person for a system
+// they each authorize. Never empty without an error.
+func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn, error) {
 	integration, ok := IntegrationOf(d, key)
 	if !ok {
 		return nil, fmt.Errorf("kit: connect %s: no module declares it: %w", key, outside.ErrNotConfigured)
@@ -94,59 +171,35 @@ func Connect(ctx context.Context, d home.Deps, key string) (*outside.Conn, error
 		return nil, fmt.Errorf("kit: connect %s: needs %s: %w", key, strings.Join(append(env, fields...), ", "),
 			outside.ErrNotConfigured)
 	}
-	return outside.NewConn(key, settings, d.Secrets, outside.NewClient(d.Version)), nil
-}
-
-// Sync runs one piece of work against an outside system and keeps its state
-// in step: what a job that reads from one is built on.
-//
-//	worker.Job{Name: "calendar.sync", Every: 5 * time.Minute, Run: func(ctx context.Context) error {
-//		return kit.Sync(ctx, s.deps, "google_calendar", s.pull)
-//	}}
-//
-// An integration that is not set up is not an error and nothing runs: Admin
-// already says what it needs. Otherwise how the run went is recorded for
-// Admin; a failure puts one notice up for the parents, however many times it
-// repeats, and the next success takes it down. The error comes back wrapped,
-// so the job's log line has it.
-func Sync(ctx context.Context, d home.Deps, key string, run func(ctx context.Context, conn *outside.Conn) error) error {
-	conn, err := Connect(ctx, d, key)
-	if errors.Is(err, outside.ErrNotConfigured) {
-		return nil
+	base := outside.NewConn(key, settings, d.Secrets, d.Outside.Client())
+	if integration.OAuth == nil {
+		return []*outside.Conn{base}, nil
 	}
+	accounts, err := d.DB.IntegrationAccounts(ctx, key)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("kit: connect %s: %w", key, err)
 	}
-	runErr := run(ctx, conn)
-	changed, err := d.DB.IntegrationChecked(ctx, key, failureSentence(runErr))
-	if err != nil {
-		return fmt.Errorf("kit: sync %s: %w", key, err)
+	if len(accounts) == 0 {
+		return nil, fmt.Errorf("kit: connect %s: nobody has connected: %w", key, outside.ErrNotConfigured)
 	}
-	if changed {
-		d.Bus.Publish(ctx, events.Event{Type: "integration.changed", Topics: []string{integrationsTopic}})
+	conns := make([]*outside.Conn, 0, len(accounts))
+	for i := range accounts {
+		conns = append(conns, base.As(accounts[i].ID, accounts[i].PersonID, accessFor(d, &integration, base, accounts[i].ID)))
 	}
-	if runErr == nil {
-		return Clear(ctx, d, integrationNotice, key)
-	}
-	integration, _ := IntegrationOf(d, key)
-	if _, err := Raise(ctx, d, store.NoticeParams{
-		Type: integrationNotice, Subject: key,
-		Title: integration.Name + " is not answering", Detail: failureSentence(runErr),
-	}); err != nil {
-		return err
-	}
-	return fmt.Errorf("kit: sync %s: %w", key, runErr)
+	return conns, nil
 }
 
 // failureSentence says why reaching an outside system failed, for a parent.
-// It is one of three fixed sentences: the error itself may name an address
+// It is one of a few fixed sentences: the error itself may name an address
 // or quote an answer, and stays in the log.
 func failureSentence(err error) string {
 	switch {
 	case err == nil:
 		return ""
+	case errors.Is(err, outside.ErrRevoked):
+		return "It needs connecting again."
 	case errors.Is(err, outside.ErrRefused):
-		return "It answered and refused the token it was given."
+		return "It answered and would not allow it. Check its token, and that it is switched on for this account."
 	case errors.Is(err, outside.ErrUnreachable):
 		return "It did not answer."
 	default:

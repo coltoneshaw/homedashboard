@@ -13,8 +13,8 @@ const defaults: readonly Placement[] = [
 ];
 
 /**
-The Calendar screen, a board drafted on sample data: today, this week and this month.
+The Calendar screen: today, this week and this month.
 */
 export function CalendarPage() {
-  return <BoardPage board="calendar" defaults={defaults} title="Calendar · December 2026" />;
+  return <BoardPage board="calendar" defaults={defaults} title="Calendar" />;
 }

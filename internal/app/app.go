@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
@@ -61,6 +62,11 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 // sinks on the bus), then auth.
 func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, log *slog.Logger) *App {
 	bus := events.NewBus(clk, log)
+	// FromEnv has already refused a seal key that is not one.
+	runtime, err := outside.NewRuntime(version, cfg.SealKey)
+	if err != nil {
+		runtime, _ = outside.NewRuntime(version, "")
+	}
 	registry := modules.New(home.Deps{
 		DB:        db,
 		Clock:     clk,
@@ -70,6 +76,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PublicURL: cfg.PublicURL,
 		Version:   version,
 		Secrets:   cfg.Secrets,
+		Outside:   runtime,
 	})
 	authSvc := auth.New(db, clk, log, auth.Config{
 		CookieSecure:    cfg.CookieSecure,

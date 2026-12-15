@@ -12,7 +12,8 @@
 //   - Seed: what make seed writes for it.
 //   - its settings, read with kit.Settings over defaults.
 //   - telling the screens something changed, with kit.Tells on the write.
-//   - an outside system: declared as an Integration, reached with kit.Sync.
+//   - an outside system: declared as an Integration with the Sync that
+//     reads it.
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -141,20 +142,19 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 func (s *Service) Jobs() []worker.Job {
 	return []worker.Job{
 		{Name: ID + ".check", Every: time.Hour, Run: s.Check},
-		// A job that reads an outside system is kit.Sync around the work.
-		// It does nothing until the integration is set up, records how each
-		// run went for Admin, and raises one notice while it is failing.
-		{Name: ID + ".almanac", Every: 6 * time.Hour, Run: func(ctx context.Context) error {
-			return kit.Sync(ctx, s.deps, Almanac, s.readAlmanac)
-		}},
+		// The job that reads the almanac is not here: an integration that
+		// declares a Sync gets its job from the platform.
 	}
 }
 
 // Integrations are the outside systems the module uses. Declaring one puts
 // it in Admin with its state, says which secrets it needs from the
 // environment and which fields a parent fills in, and makes it reachable
-// with kit.Connect and kit.Sync. The module never reads the environment or
-// builds an HTTP client.
+// with kit.Connect. Its Sync is the work that reads it on a timer: the
+// platform makes the job from it, does nothing until the integration is set
+// up, writes each run to the log for Admin, and raises one notice
+// while it is failing. The module never reads the environment or builds an
+// HTTP client.
 func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:     Almanac,
@@ -164,38 +164,54 @@ func (s *Service) Integrations() []home.Integration {
 		Fields: []home.Field{
 			{Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true},
 		},
-		Check: s.readAlmanac,
+		Check: func(ctx context.Context, conn *outside.Conn) error {
+			_, err := s.readAlmanac(ctx, conn)
+			return err
+		},
+		Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac},
 	}}
 }
 
 // readAlmanac asks the almanac for its tip and keeps it. It is both the
 // sync and the check: the cheapest thing that proves the system answers.
-func (s *Service) readAlmanac(ctx context.Context, conn *outside.Conn) error {
+func (s *Service) readAlmanac(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
 	var answer struct {
 		Tip string `json:"tip"`
 	}
-	err := conn.HTTP.JSON(ctx, outside.Call{URL: conn.Setting("url") + "/tip", Bearer: conn.Secret("TOKEN")}, &answer)
+	err := conn.JSON(ctx, outside.Call{URL: conn.Setting("url") + "/tip", Bearer: conn.Secret("TOKEN")}, &answer)
 	if err != nil {
-		return fmt.Errorf("example: read almanac: %w", err)
+		return home.SyncReport{}, fmt.Errorf("example: read almanac: %w", err)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	report := home.SyncReport{Fetched: 1}
+	if s.tip != answer.Tip {
+		report.Changed = 1
+	}
 	s.tip = answer.Tip
-	return nil
+	return report, nil
 }
 
 // Check raises a notice for every plant that has gone dry. Raising the same
 // notice again changes it in place, so the job keeps no record of what it
 // has already said.
+//
+// It ends by saying what it did with kit.Record, which is how anything a
+// module does on its own gets into Admin's Logs: what it was, how it went,
+// and a fact or two worth reading. A run that found nothing is marked quiet,
+// so the log is not a page of "nothing happened".
 func (s *Service) Check(ctx context.Context) error {
+	started := s.deps.Clock.Now()
 	plants, err := s.plants(ctx)
 	if err != nil {
 		return err
 	}
+	dry := 0
 	for _, p := range plants {
 		if !p.IsDry {
 			continue
 		}
+		dry++
 		_, err := kit.Raise(ctx, s.deps, store.NoticeParams{
 			Type:    noticeThirsty,
 			Subject: p.Name,
@@ -206,7 +222,10 @@ func (s *Service) Check(ctx context.Context) error {
 			return fmt.Errorf("example: check: %w", err)
 		}
 	}
-	return nil
+	return kit.Record(ctx, s.deps, kit.Entry{
+		Module: ID, Kind: "check", Title: "Looked over the plants", Started: started, Quiet: dry == 0,
+		Facts: []kit.Fact{kit.Count("plants", len(plants)), kit.Count("dry", dry)},
+	})
 }
 
 // Routes are the module's endpoints. The server serves them under the

@@ -22,6 +22,45 @@ func RequestID(ctx context.Context) string {
 	return id
 }
 
+type clientIPKey struct{}
+
+// WithClientIP returns a context that carries the address a request came
+// from. The server sets it for every request; nothing else calls this.
+func WithClientIP(ctx context.Context, ip string) context.Context {
+	return context.WithValue(ctx, clientIPKey{}, ip)
+}
+
+// ClientIP is the address the request ctx belongs to came from, or ""
+// outside one.
+func ClientIP(ctx context.Context) string {
+	ip, _ := ctx.Value(clientIPKey{}).(string)
+	return ip
+}
+
+// Audit is what a request leaves behind for the log as it is served: who it
+// turned out to be from, and the error a handler failed with.
+type Audit struct {
+	// Who is the principal, once the request has been authenticated.
+	Who auth.Principal
+	// Err is what the handler gave kit.Fail.
+	Err error
+}
+
+type auditKey struct{}
+
+// WithAudit returns a context that collects a request's Audit, and the
+// Audit. The server calls it once per request.
+func WithAudit(ctx context.Context) (context.Context, *Audit) {
+	a := &Audit{}
+	return context.WithValue(ctx, auditKey{}, a), a
+}
+
+// AuditOf is the Audit of the request ctx belongs to, nil outside one.
+func AuditOf(ctx context.Context) *Audit {
+	a, _ := ctx.Value(auditKey{}).(*Audit)
+	return a
+}
+
 // Log returns log with what is known about the request ctx belongs to: its
 // id, and who is asking. A service logs through it inside a request, so its
 // line can be found from the request's line and from the X-Request-Id a

@@ -33,6 +33,7 @@ func (s *Server) areas() []area {
 		{"", s.registerModules},
 		{"", s.registerNotices},
 		{"", s.registerIntegrations},
+		{"", s.registerLogs},
 	}
 	for _, m := range s.mods.All() {
 		for _, svc := range m.Services {

@@ -3,6 +3,7 @@ package example_test
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -126,6 +127,15 @@ func TestTheExampleModuleWorksEndToEnd(t *testing.T) {
 		t.Fatalf("%d notices went out as new, want 3: a second check must not raise them again", raised)
 	}
 
+	// The log: each check said what it did, with what it found.
+	looked := apitest.Do(t, parent(), http.MethodGet, "/api/v1/logs?source=service&module="+example.ID, nil)
+	apitest.WantStatus(t, looked, http.StatusOK)
+	if got := apitest.Decode[wire.LogList](t, looked).Entries; len(got) != 2 || got[0].Message != "Looked over the plants" ||
+		got[0].ModuleName != "Plants" || got[0].Level != "info" || got[0].Caller != "example.check" || len(got[0].Fields) != 2 ||
+		got[0].Fields["dry"] != "3" || got[0].Actor.Kind != "system" || got[0].Source != "service" {
+		t.Fatalf("the log after two checks: %+v", got)
+	}
+
 	// Routes, events and clearing: watering one takes its notice down and
 	// tells the screens.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/plants/Fern/watered", nil), http.StatusOK)
@@ -213,7 +223,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	sync := func(t *testing.T, env *apitest.Env) error {
 		t.Helper()
 		for _, job := range env.Modules.Jobs() {
-			if job.Name == "example.almanac" {
+			if job.Name == example.Almanac+".sync" {
 				return job.Run(t.Context())
 			}
 		}
@@ -263,8 +273,13 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if plants.Tip != "Water in the morning." {
 		t.Fatalf("tip %q", plants.Tip)
 	}
-	if got := find(t, env); got.State != "connected" || got.OKAt == nil || got.Failure != "" {
+	if got := find(t, env); got.State != "connected" || got.OKAt == nil || got.Failure != "" || !got.CanSync || got.NextSyncAt == nil {
 		t.Fatalf("after a good sync: %+v", got)
+	}
+	// It is not due again until its pace has passed: the job asks nothing.
+	before := asked.Load()
+	if err := sync(t, env); err != nil || asked.Load() != before {
+		t.Fatalf("a sync that is not due: error %v, %d calls", err, asked.Load()-before)
 	}
 
 	// When it stops answering, the job fails, Admin says why in a sentence
@@ -277,6 +292,8 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	}
 	isDown.Store(true)
 	for range 2 {
+		// The job runs the sync when it is due, which the clock decides.
+		env.Clock.Advance(7 * time.Hour)
 		if err := sync(t, env); !errors.Is(err, outside.ErrUnreachable) {
 			t.Fatalf("a sync against a dead almanac: %v, want ErrUnreachable", err)
 		}
@@ -305,5 +322,183 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	}
 	if up := notices(); len(up) != 0 {
 		t.Fatalf("notices after it came back: %+v", up)
+	}
+
+	// "Sync now" does not wait for the timer, and the log has every attempt,
+	// newest first, saying why, how it went and which calls it made.
+	synced := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
+	apitest.WantStatus(t, synced, http.StatusOK)
+	logs := func(query string) wire.LogList {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?"+query, nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.LogList](t, resp)
+	}
+	all := logs("level=debug,info,warn,error&subject=" + example.Almanac).Entries
+	said := make([]string, 0, len(all))
+	for _, e := range all {
+		said = append(said, e.Kind+" "+e.Fields["why"]+" "+e.Actor.Kind)
+		if e.Level == "error" && (e.Detail != "It did not answer." || e.Code != "upstream_unreachable" ||
+			!strings.Contains(e.Error, "answered 502")) {
+			t.Fatalf("a failed run says %+v", e)
+		}
+		// A sentence names nothing; a call names where it went and never
+		// what it carried.
+		if strings.Contains(e.Detail, almanac.URL) || strings.Contains(e.Message, almanac.URL) {
+			t.Fatalf("an entry's words name the address: %+v", e)
+		}
+		if strings.Contains(e.Error, "sesame") || strings.Contains(e.Error, "?") {
+			t.Fatalf("an entry's error carries a secret or a query: %+v", e)
+		}
+		for _, call := range e.Calls {
+			if strings.Contains(call.Request+call.Note, "sesame") || strings.Contains(call.Request, "?") {
+				t.Fatalf("a call in the log carries a secret or a query: %+v", call)
+			}
+		}
+	}
+	// A parent asked for the two newest, from a screen; the job made the rest.
+	if !slices.Equal(said, []string{
+		"sync manual person", "check check person", "sync timer system", "sync timer system", "sync timer system",
+	}) {
+		t.Fatalf("the log: %v", said)
+	}
+	oldest, failed := all[4], all[2]
+	if oldest.Level != "info" || oldest.Code != "" || oldest.Error != "" || oldest.Fields["fetched"] != "1" ||
+		oldest.Fields["changed"] != "1" || oldest.Caller != "example.sync" || oldest.Source != "sync" ||
+		oldest.IP != "" || oldest.RequestID != "" ||
+		len(oldest.Calls) != 1 || oldest.Calls[0].Status != "200" || !strings.HasPrefix(oldest.Calls[0].Request, "GET 127.0.0.1") ||
+		oldest.ModuleName != "Plants" || oldest.Message != "Read Almanac" {
+		t.Fatalf("the first read: %+v", oldest)
+	}
+	if failed.Level != "error" || len(failed.Calls) != 1 || failed.Calls[0].IsOK || failed.Calls[0].Status != "502" {
+		t.Fatalf("a failed read: %+v", failed)
+	}
+	// The read a parent asked for changed nothing: it is debug, and left
+	// out until asked for. A check someone asked for is always worth seeing.
+	if all[0].Level != "debug" || all[1].Level != "info" || all[0].RequestID == "" || all[0].IP == "" {
+		t.Fatalf("which are routine: %+v", all[:2])
+	}
+	if got := logs("subject=" + example.Almanac).Entries; len(got) != 4 {
+		t.Fatalf("without the routine ones: %d entries", len(got))
+	}
+	if got := logs("level=error&subject=" + example.Almanac); len(got.Entries) != 2 || got.HasMore {
+		t.Fatalf("what failed: %+v", got)
+	}
+	if got := logs("code=upstream_unreachable"); len(got.Entries) != 2 || !slices.Contains(got.Codes, "upstream_unreachable") {
+		t.Fatalf("by code: %+v", got)
+	}
+	if got := logs("source=sync&kind=check&q=almanac"); len(got.Entries) != 1 || got.Entries[0].Message != "Checked Almanac" {
+		t.Fatalf("the checks that worked: %+v", got)
+	}
+	if got := logs("source=sync&level=debug,info,warn,error&limit=2"); len(got.Entries) != 2 || !got.HasMore {
+		t.Fatalf("the newest two: %+v", got)
+	}
+	if got := logs("subject=nothing_by_this_name"); len(got.Entries) != 0 || got.Entries == nil {
+		t.Fatalf("about something nobody declares: %+v", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=loud", nil),
+		http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/logs", nil), http.StatusForbidden)
+
+	// The audit: every change made through the API is in the log with who
+	// made it, from where and how it was answered; a read is not.
+	audit := logs("source=api&level=debug,info,warn,error").Entries
+	byKind := map[string]wire.LogEntry{}
+	for _, e := range audit {
+		if e.Method == http.MethodGet {
+			t.Fatalf("a read that worked is in the log: %+v", e)
+		}
+		if _, seen := byKind[e.Kind+" "+e.Level]; !seen {
+			byKind[e.Kind+" "+e.Level] = e
+		}
+	}
+	syncAsked, found := byKind["sync-integration info"]
+	if !found || syncAsked.Module != "platform" || syncAsked.ModuleName != "Platform" || syncAsked.Caller != "sync-integration" || syncAsked.Message != "Request completed" || syncAsked.Method != http.MethodPost ||
+		syncAsked.Actor.Kind != "person" || syncAsked.Actor.PersonID == nil || syncAsked.Actor.DeviceID == nil || syncAsked.Actor.Name == "" ||
+		syncAsked.IP == "" || syncAsked.RequestID == "" || syncAsked.Status != http.StatusOK ||
+		syncAsked.Path != "/api/v1/integrations/"+example.Almanac+"/sync" || syncAsked.Code != "" {
+		t.Fatalf("a parent asking for a read: %+v (of %d)", syncAsked, len(audit))
+	}
+	// The same request's id finds what it did and what was done for it.
+	if got := logs("level=debug,info,warn,error&q=" + syncAsked.RequestID).Entries; len(got) != 2 || got[0].Source != "api" || got[1].Source != "sync" {
+		t.Fatalf("one request, followed by its id: %+v", got)
+	}
+	// What was refused is a warning with a code, and names who tried: the
+	// screen nobody was signed in on, a moment ago.
+	refused := logs("source=api&code=forbidden&level=warn,error").Entries
+	if len(refused) == 0 || refused[0].Level != "warn" || refused[0].Actor.Kind != "device" || refused[0].Actor.DeviceID == nil ||
+		refused[0].Error == "" || refused[0].Status != http.StatusForbidden || refused[0].Message != "Request refused" {
+		t.Fatalf("what was refused: %+v", refused)
+	}
+
+	// Exported, it is a file a log collector reads: one JSON object a
+	// line, oldest first, each the record the screen is given.
+	exported := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs/export?level=debug,info,warn,error&subject="+example.Almanac, nil)
+	apitest.WantStatus(t, exported, http.StatusOK)
+	if got := exported.Header.Get("Content-Type"); got != "application/x-ndjson" {
+		t.Fatalf("the export is %q", got)
+	}
+	if got := exported.Header.Get("Content-Disposition"); !strings.HasPrefix(got, `attachment; filename="homedashboard-logs-`) {
+		t.Fatalf("the export is not a file to keep: %q", got)
+	}
+	raw, err := io.ReadAll(exported.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if len(lines) != 5 {
+		t.Fatalf("%d lines exported, want 5:\n%s", len(lines), raw)
+	}
+	var oldestLine, failedLine wire.LogEntry
+	if err := json.Unmarshal([]byte(lines[0]), &oldestLine); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(lines[2]), &failedLine); err != nil {
+		t.Fatal(err)
+	}
+	if oldestLine.ID != oldest.ID || oldestLine.Level != "info" || oldestLine.Message != "Read Almanac" ||
+		oldestLine.Caller != "example.sync" || oldestLine.Time.IsZero() || oldestLine.Fields["fetched"] != "1" ||
+		len(oldestLine.Calls) != 1 || oldestLine.Actor.Kind != "system" {
+		t.Fatalf("the oldest line: %s", lines[0])
+	}
+	if failedLine.Level != "error" || failedLine.Code != "upstream_unreachable" || failedLine.Calls[0].Status != "502" ||
+		!strings.Contains(failedLine.Error, "answered 502") {
+		t.Fatalf("a failed line: %s", lines[2])
+	}
+	if strings.Contains(string(raw), "sesame") {
+		t.Fatal("the export carries the secret")
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/logs/export", nil), http.StatusForbidden)
+
+	// Switched off while it is failing: the notice comes down, Admin no
+	// longer lists it, nothing about it answers and its job asks nothing.
+	isDown.Store(true)
+	env.Clock.Advance(7 * time.Hour)
+	if err := sync(t, env); !errors.Is(err, outside.ErrUnreachable) || len(notices()) != 1 {
+		t.Fatalf("failing before it is switched off: %v, %d notices", err, len(notices()))
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/modules/"+example.ID,
+		wire.ModuleInput{IsEnabled: false}), http.StatusOK)
+	if up := notices(); len(up) != 0 {
+		t.Fatalf("notices once its module is off: %+v", up)
+	}
+	list := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
+	for _, i := range apitest.Decode[wire.IntegrationList](t, list).Integrations {
+		if i.Key == example.Almanac {
+			t.Fatal("Admin lists the integration of a module that is off")
+		}
+	}
+	for _, call := range [][2]string{
+		{http.MethodPost, "/sync"}, {http.MethodPost, "/check"}, {http.MethodPost, "/authorize"},
+	} {
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), call[0], "/api/v1/integrations/"+example.Almanac+call[1], nil),
+			http.StatusNotFound)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusNotFound)
+	before = asked.Load()
+	env.Clock.Advance(7 * time.Hour)
+	if err := sync(t, env); err != nil || asked.Load() != before || len(notices()) != 0 {
+		t.Fatalf("the job of a module that is off: error %v, %d calls, %d notices", err, asked.Load()-before, len(notices()))
 	}
 }

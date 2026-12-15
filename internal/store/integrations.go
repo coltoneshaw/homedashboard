@@ -19,16 +19,18 @@ type Integration struct {
 	OKAt *time.Time
 	// Failure says why the last try failed, "" when it did not.
 	Failure string
+	// Failures is how many tries in a row have failed.
+	Failures int
 }
 
-const integrationColumns = `integration_key, settings, checked_at, ok_at, failure`
+const integrationColumns = `integration_key, settings, checked_at, ok_at, failure, failures`
 
 func scanIntegration(row Row) (Integration, error) {
 	var (
 		i   Integration
 		raw []byte
 	)
-	if err := row.Scan(&i.Key, &raw, &i.CheckedAt, &i.OKAt, &i.Failure); err != nil {
+	if err := row.Scan(&i.Key, &raw, &i.CheckedAt, &i.OKAt, &i.Failure, &i.Failures); err != nil {
 		return i, err
 	}
 	if err := json.Unmarshal(raw, &i.Settings); err != nil {
@@ -81,7 +83,8 @@ func (db *DB) IntegrationSet(ctx context.Context, key string, settings map[strin
 	return Exec(ctx, db, "set integration "+key, `
 		INSERT INTO integrations (integration_key, settings, failure, updated_at) VALUES ($1, $2, '', $3)
 		ON CONFLICT (integration_key) DO UPDATE
-		SET settings = EXCLUDED.settings, checked_at = NULL, ok_at = NULL, failure = '', updated_at = EXCLUDED.updated_at`,
+		SET settings = EXCLUDED.settings, checked_at = NULL, ok_at = NULL, failure = '', failures = 0,
+		    updated_at = EXCLUDED.updated_at`,
 		key, raw, db.Now())
 }
 
@@ -99,11 +102,13 @@ func (db *DB) IntegrationChecked(ctx context.Context, key, failure string) (chan
 	}
 	now := db.Now()
 	err = Exec(ctx, db, "record check of integration "+key, `
-		INSERT INTO integrations (integration_key, settings, checked_at, ok_at, failure, updated_at)
-		VALUES ($1, '{}', $2, CASE WHEN $3 = '' THEN $2::timestamptz END, $3, $2)
+		INSERT INTO integrations (integration_key, settings, checked_at, ok_at, failure, failures, updated_at)
+		VALUES ($1, '{}', $2, CASE WHEN $3 = '' THEN $2::timestamptz END, $3, CASE WHEN $3 = '' THEN 0 ELSE 1 END, $2)
 		ON CONFLICT (integration_key) DO UPDATE
 		SET checked_at = EXCLUDED.checked_at, ok_at = COALESCE(EXCLUDED.ok_at, integrations.ok_at),
-		    failure = EXCLUDED.failure, updated_at = EXCLUDED.updated_at`,
+		    failure = EXCLUDED.failure,
+		    failures = CASE WHEN EXCLUDED.failure = '' THEN 0 ELSE integrations.failures + 1 END,
+		    updated_at = EXCLUDED.updated_at`,
 		key, now, failure)
 	if err != nil {
 		return false, err

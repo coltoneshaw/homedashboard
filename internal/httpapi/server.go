@@ -12,6 +12,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -31,6 +32,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -112,6 +114,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	cfg.DocsPath = ""
 	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
+	api.UseMiddleware(s.audit)
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
 	api.UseMiddleware(s.tell)
@@ -205,7 +208,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		// client was sent, so a person can report it and it can be found.
 		id := requestID()
 		w.Header().Set("X-Request-Id", id)
-		r = r.WithContext(kit.WithRequestID(r.Context(), id))
+		r = r.WithContext(kit.WithClientIP(kit.WithRequestID(r.Context(), id), s.auth.ClientIP(r.RemoteAddr, r.Header.Get)))
 		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
@@ -260,6 +263,11 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			return
 		}
 
+		// Known before it is decided whether they may: a refusal is logged
+		// with who was refused.
+		if audit := kit.AuditOf(ctx.Context()); audit != nil {
+			audit.Who = id.Principal
+		}
 		if p := id.Principal; !p.Allows(need, method) {
 			if !p.Authenticated() {
 				_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "This screen is not set up.")
@@ -282,6 +290,96 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		next(huma.WithContext(ctx, auth.With(ctx.Context(), id)))
 	}
 }
+
+// audit writes every change made through the API into the log: what was
+// asked, by whom and from where, how it was answered and why it was not
+// done. It is outside authenticate, so a request that was refused before
+// anyone was known is in the log too. A read is not logged unless the
+// server failed it: reading changes nothing, and the wall reads all day.
+// Nothing a request carried is kept: no body, no query, no header.
+func (s *Server) audit(ctx huma.Context, next func(huma.Context)) {
+	started := s.home.Clock.Now()
+	with, note := kit.WithAudit(ctx.Context())
+	// Any call a handler makes to an outside system is kept with its line.
+	with, calls := kit.Traced(with)
+	// It is written as the status is set, before the answer goes out: by
+	// the time someone hears back, what they did is in the log.
+	next(&auditedRequest{request: huma.WithContext(ctx, with), record: func(status int) {
+		s.recordRequest(with, ctx, note, calls, started, status)
+	}})
+}
+
+func (s *Server) recordRequest(
+	ctx context.Context, req huma.Context, note *kit.Audit, calls *outside.Trace, started time.Time, status int,
+) {
+	op, method := req.Operation(), req.Method()
+	_, changes := kit.ToldBy(op)
+	read := method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+	if read && !changes && status < http.StatusInternalServerError {
+		return
+	}
+	module, _ := kit.ModuleOf(op)
+	if module == "" {
+		module = platformModule
+	}
+	entry := kit.Entry{
+		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Started: started, Actor: &note.Who, Calls: calls,
+		Title: requestWords(status),
+		Code:  kit.CodeOfStatus(status), Refused: status < http.StatusInternalServerError,
+		Facts: []kit.Fact{
+			{Label: "method", Value: method},
+			{Label: "path", Value: req.URL().Path},
+			kit.Count("status", status),
+			{Label: "operation", Value: op.Summary},
+		},
+	}
+	if entry.Code != "" {
+		entry.Err = note.Err
+		if entry.Err == nil {
+			entry.Err = errors.New(http.StatusText(status))
+		} else if code := kit.CodeOf(note.Err); status >= http.StatusInternalServerError && code != kit.CodeInternal {
+			// A failure to reach an outside system says so.
+			entry.Code = code
+		}
+	}
+	// The caller may have gone; the record is still owed.
+	if err := kit.Record(context.WithoutCancel(ctx), s.home, entry); err != nil {
+		s.log.Error("could not write the audit log", "error", err, "operation", op.OperationID)
+	}
+}
+
+// auditedRequest is a request that is recorded as its status is set.
+type auditedRequest struct {
+	request
+	record   func(status int)
+	recorded bool
+}
+
+// SetStatus records the request the first time.
+func (a *auditedRequest) SetStatus(code int) {
+	if !a.recorded {
+		a.recorded = true
+		a.record(code)
+	}
+	a.request.SetStatus(code)
+}
+
+// requestWords is a request's message in the log. What was asked and how it
+// was answered are the entry's method, path and status.
+func requestWords(status int) string {
+	switch {
+	case status >= http.StatusInternalServerError:
+		return "Request failed"
+	case status >= http.StatusBadRequest:
+		return "Request refused"
+	default:
+		return "Request completed"
+	}
+}
+
+// platformModule is the module the platform's own endpoints are logged
+// under.
+const platformModule = "platform"
 
 func cookieValue(ctx huma.Context, name string) string {
 	c, err := huma.ReadCookie(ctx, name)

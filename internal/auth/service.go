@@ -204,6 +204,22 @@ func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, er
 	return Identity{Principal: p}, true, nil
 }
 
+// ClientIP is the address a request came from: the peer's, or the one a
+// trusted proxy says it is forwarding for.
+func (s *Service) ClientIP(remoteAddr string, header func(name string) string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err != nil {
+		host = remoteAddr
+	}
+	if header != nil && s.trusted(remoteAddr) {
+		first, _, _ := strings.Cut(header("X-Forwarded-For"), ",")
+		if addr, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
+			return addr.Unmap().String()
+		}
+	}
+	return host
+}
+
 func (s *Service) trusted(remoteAddr string) bool {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {

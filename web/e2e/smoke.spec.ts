@@ -24,3 +24,32 @@ wall('an enrolled wall opens on today, and a parent reaches Admin', async ({ pag
   await page.goto('/admin/people');
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
 });
+
+// The screens that draw what the real server sends about outside systems. A
+// component test answers with fixtures, so a list the server sends as null
+// only shows here.
+wall('a parent sees the integrations, the logs and the calendars', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
+  await page.goto('/admin/integrations');
+  const built = page.getByRole('list', { name: 'Integrations' });
+  await expect(built.getByRole('listitem', { name: 'Google Calendar' })).toBeVisible();
+  await expect(built.getByRole('listitem', { name: 'Budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
+  // An integration's own link narrows the log to it.
+  await built
+    .getByRole('listitem', { name: 'Google Calendar' })
+    .getByRole('link', { name: 'Logs' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
+  await expect(page).toHaveURL(/about=google_calendar/);
+  await page.goto('/admin/logs');
+  // Signing in as a parent was a change made through the API: it is here.
+  await page.getByRole('rowheader').first().click();
+  await expect(page.getByLabel('The record as JSON')).toBeVisible();
+  await page.getByRole('button', { name: 'Close the panel' }).click();
+  // Narrowed to errors, of which a new household has none.
+  await page.goto('/admin/logs?level=error');
+  await expect(page.getByText('Nothing matches.')).toBeVisible();
+  await page.goto('/admin/calendar');
+  await expect(page.getByText('No calendars yet.')).toBeVisible();
+});

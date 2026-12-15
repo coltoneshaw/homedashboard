@@ -28,6 +28,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | To hold something while the module is on | `Start(ctx)` and `Stop(ctx)` | `Start`, `Stop` |
 | Sample content for `make seed` | `Seed(ctx, *seed.Env)` | `Seed` |
 | The family's attention | `kit.Raise`, and `kit.Clear` when it is no longer true | `Check`, `water` |
+| A record of what it did on its own | `kit.Record` | `Check` |
 | Something a parent can set | a settings struct read with `kit.Settings` | `Settings`, `Valid`, `plants` |
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
@@ -78,6 +79,24 @@ kit.Clear(ctx, s.deps, "example.thirsty", plant.Name)
 - On the frontend the tile that shows the thing lists the type, and the board puts the count on it: `defineWidget({ ..., notices: ['example.thirsty'] })`.
 - Something outside the server (Home Assistant, a script) raises the same notice with `POST /api/v1/notices` (`docs/api.md`).
 
+### Saying what it did: the log
+
+Anything a module does on its own (a job that sent something, a clean-up, a read of something) says so with `kit.Record`, and it shows in Admin under Logs beside everyone else's. A module's endpoints need nothing: the server records every change made through the API, with who made it and from where.
+
+```go
+kit.Record(ctx, s.deps, kit.Entry{
+	Module: ID, Kind: "check", Title: "Looked over the plants", Started: started, Quiet: dry == 0,
+	Facts: []kit.Fact{kit.Count("plants", len(plants)), kit.Count("dry", dry)},
+})
+```
+
+- `Kind` is the caller inside the module; with the module it is the entry's `caller`, `example.check`. `Title` is what was done, as a parent would say it.
+- `Err` makes it an error. Its code comes from `kit.CodeOf(err)`, or name one of the kit's with `Code`; never invent a string. `Refused` makes it a warning instead. The error's message is kept for the parents, so never build one from a secret.
+- Who did it, the address and the request's id are taken from `ctx`: inside a request it is whoever asked, in a job it is the system. Pass the context you were given.
+- `Facts` are the few values kept with it, under lower-case names. `Quiet` marks a run that worked and found nothing: it is logged at debug, which Admin leaves out until asked.
+- For calls to an outside system, run the work under `kit.Traced(ctx)` and hand the trace over as `Calls`: each call is listed with how it was answered. An integration's `Sync` gets all of this from the platform and records nothing itself.
+- A notice asks for attention; a log entry only keeps a record. Something that failed and needs a parent raises a notice as well.
+
 ## 5. Settings
 
 Two kinds, kept in two places. Pick by whose the answer is.
@@ -124,15 +143,15 @@ Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, bec
 
 ### An outside system
 
-A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the job is `kit.Sync` around the work.
+A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the work that reads it on a timer is the integration's `Sync`.
 
 ```go
 func (s *Service) Integrations() []home.Integration { ... }     // what it is and what it needs
 
-kit.Sync(ctx, s.deps, "example_almanac", s.readAlmanac)        // a job: records how it went, raises one notice while failing
+Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform makes the job, the log entries and the notice
 ```
 
-`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A module never reads `os.Getenv`, builds an HTTP client or keeps a token in the database.
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself.
 
 ## 7. The screens
 

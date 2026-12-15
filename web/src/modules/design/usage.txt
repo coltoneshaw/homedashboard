@@ -212,6 +212,35 @@
   actions={(item) => <IconButton label={`One more ${item.name}`}>…</IconButton>}
 />
 
+### Filters
+const fields: FilterField[] = [
+  { kind: 'search', key: 'q', label: 'Search' },
+  { kind: 'many', key: 'level', label: 'Level', options: levels },
+  { kind: 'pick', key: 'source', label: 'Source', any: 'Every source', options: sources },
+];
+<Filters fields={fields} value={narrowedTo} onChange={narrow} onClear={isNarrowed ? clear : undefined} />
+
+### Expander
+<Expander label="Calendars" count={calendars.length}>
+  <DataTable … />
+</Expander>
+
+### SidePanel
+<DataTable
+  name="stock"
+  toolbar={<Filters … />}
+  columns={columns}
+  rows={stock}
+  rowKey={(item) => item.id}
+  minWidth={420}
+  isDense
+  onOpen={(item) => setOpenId(item.id)}
+  openKey={openId}
+/>
+<SidePanel name="stock" opened={open !== undefined} onClose={close} title={open?.name}>
+  …everything about the one that was opened…
+</SidePanel>
+
 ### Form
 const fields: readonly FormField<Plant>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },

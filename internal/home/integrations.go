@@ -2,6 +2,7 @@ package home
 
 import (
 	"context"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 )
@@ -30,9 +31,115 @@ type Integration struct {
 	// kit.Sync records how each run went. Nil for a system that cannot be
 	// asked.
 	Check func(ctx context.Context, conn *outside.Conn) error
+	// OAuth is set for a system each parent gives their own permission to,
+	// from Admin: where they are sent and what is asked for. It needs the
+	// secrets CLIENT_ID and CLIENT_SECRET. The work and the check then run
+	// once for each person who has connected, as them.
+	OAuth *outside.OAuth
+	// Sync is how it is read on a timer. The platform makes the job, the
+	// "Sync now" button, the log and the notice from it; nil for a
+	// system that is only reached when someone asks.
+	Sync *Sync
+	// Holds is what it has brought in so far, for Admin to list beside it.
+	// Nil when there is nothing to list.
+	Holds *Holdings
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string
+}
+
+// Holdings is what an integration has brought in, read from the module's
+// own tables and never from the outside system.
+type Holdings struct {
+	// Label names them: "Calendars".
+	Label string
+	// List returns each of them.
+	List func(ctx context.Context) ([]Held, error)
+	// Open returns what is inside one, by its ID: a calendar's events. Nil
+	// when there is nothing to look into. store.ErrNotFound for an ID it
+	// does not have.
+	Open func(ctx context.Context, id string) ([]Held, error)
+}
+
+// Held is one thing an integration has brought in: a calendar, or an event
+// inside one.
+type Held struct {
+	// ID is what Open is asked for it by.
+	ID string
+	// Name is what it is called: "Family".
+	Name string
+	// Detail is how much of it is kept, or when it is: "88 events".
+	Detail string
+	// SyncedAt is when it was last read; nil when it has not been.
+	SyncedAt *time.Time
+}
+
+// Sync is the work that keeps a module's rows in step with an outside
+// system, and how often it runs.
+type Sync struct {
+	// Every is how long between runs when nobody is looking.
+	Every time.Duration
+	// WatchedEvery is how long between runs while someone is looking at
+	// what it brings (kit.Watching). Zero means the same as Every.
+	WatchedEvery time.Duration
+	// Run pulls from the system into the module's own tables and says how
+	// much it read and how much of that was new. It is safe to call again.
+	Run func(ctx context.Context, conn *outside.Conn) (SyncReport, error)
+}
+
+// SyncReport is what one run brought, for the log.
+type SyncReport struct {
+	// Fetched is how many things the system sent.
+	Fetched int
+	// Changed is how many of the module's rows that added, changed or took
+	// away. When it is not zero the module's open screens read again.
+	Changed int
+	// Summary says what the run found, in a sentence for the log, when
+	// there is more to say than the two counts: "3 of 11 calendars shown."
+	Summary string
+	// Changes are what it added, changed and removed, thing by thing, for
+	// the log: home.Added("event", "Soccer practice", "Family"). Never an
+	// amount of money, and never the words of something kept private.
+	Changes []Change
+	// Account names whose account the connection turned out to be, as the
+	// system knows it: an email address. Admin shows it beside the person.
+	Account string
+}
+
+// What a sync did to one thing.
+const (
+	DidAdded   = "added"
+	DidChanged = "changed"
+	DidRemoved = "removed"
+)
+
+// Change is one thing a sync changed.
+type Change struct {
+	// Did is DidAdded, DidChanged or DidRemoved.
+	Did string
+	// What is the kind of thing, in a word: "event".
+	What string
+	// Name is which one; In is what it belongs to, when that helps: the
+	// calendar an event is on.
+	Name, In string
+	// How says what about it changed, in a word or two, when a module can
+	// tell: "renamed", "spent". Never the values themselves.
+	How string
+}
+
+// Added is a Change for something new.
+func Added(what, name, in string) Change {
+	return Change{Did: DidAdded, What: what, Name: name, In: in}
+}
+
+// Altered is a Change for something that was there and is different now.
+func Altered(what, name, in string) Change {
+	return Change{Did: DidChanged, What: what, Name: name, In: in}
+}
+
+// Removed is a Change for something that is gone.
+func Removed(what, name, in string) Change {
+	return Change{Did: DidRemoved, What: what, Name: name, In: in}
 }
 
 // Field is one thing a parent sets for an integration.
@@ -47,6 +154,17 @@ type Field struct {
 	Default string
 	// Required means the integration is not set up until it has a value.
 	Required bool
+	// Choices makes it a choice from a list the system itself gives: which
+	// budget, which calendar. Admin asks for the list when a parent opens
+	// the settings, so it needs the integration connected first. Nil for a
+	// field that is typed.
+	Choices func(ctx context.Context, conn *outside.Conn) ([]Choice, error)
+}
+
+// Choice is one thing a Field can be set to.
+type Choice struct {
+	// Value is what is kept; Label is what a parent reads.
+	Value, Label string
 }
 
 // Integrator is a service that uses outside systems.

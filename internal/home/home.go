@@ -44,6 +44,9 @@ type Deps struct {
 	// Secrets are the tokens for outside systems, read from the environment
 	// at start. A module reaches one through kit.Connect, never from here.
 	Secrets outside.Secrets
+	// Outside is what the process holds for outside systems between calls:
+	// one, shared by every module. The kit reads it; a module does not.
+	Outside *outside.Runtime
 }
 
 // For returns the dependencies as one module is given them: the same
@@ -167,7 +170,10 @@ type Event struct {
 	Title                              string
 	Start, End                         time.Time
 	AllDay, Family, Masked, ShowInWeek bool
-	PersonIDs                          []int64
+	// Editable is true for a stored entry that may be changed or removed;
+	// Repeating for one occurrence of something that repeats.
+	Editable, Repeating bool
+	PersonIDs           []int64
 	// Display is "normal" or "background".
 	Display string
 	// Kind is "event", "travel", "special_date" or "goal".

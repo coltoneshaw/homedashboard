@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -77,6 +78,7 @@ type config struct {
 	modules func(home.Deps) []modules.Module
 	log     *slog.Logger
 	secrets outside.Secrets
+	routes  map[string]string
 }
 
 // Option adjusts an Env before its server is built.
@@ -101,6 +103,21 @@ func WithSecrets(values map[string]map[string]string) Option {
 	return func(c *config) { c.secrets = outside.SecretsOf(values) }
 }
 
+// WithOutside stands a server the test runs in for an outside system: every
+// call the server makes to an address starting with real goes to fake
+// instead. Nothing in a test reaches the internet.
+func WithOutside(realAddress, fake string) Option {
+	return func(c *config) {
+		if c.routes == nil {
+			c.routes = map[string]string{}
+		}
+		c.routes[realAddress] = fake
+	}
+}
+
+// SealKey is the INTEGRATIONS_SEAL_KEY every test server is started with.
+const SealKey = "dGVzdC1zZWFsLWtleS10ZXN0LXNlYWwta2V5LTEyMzQ="
+
 // WithLog sends what the server logs somewhere a test can read it. Left
 // out, the logs are discarded.
 func WithLog(log *slog.Logger) Option {
@@ -119,9 +136,16 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	db := storetest.OpenAt(t, clk)
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
+	runtime, err := outside.NewRuntime("test", SealKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for from, to := range cfg.routes {
+		runtime.Reroute(from, to)
+	}
 	deps := home.Deps{
 		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
-		Secrets: cfg.secrets,
+		Secrets: cfg.secrets, Outside: runtime,
 	}
 	set := modules.New(deps)
 	if cfg.modules != nil {
@@ -259,9 +283,9 @@ func (c *Client) Sign(req *http.Request) {
 
 // At returns a copy of the client that talks to another server: the same
 // cookies and headers, sent to a handler a test is serving by itself.
-func (c *Client) At(url string) *Client {
+func (c *Client) At(address string) *Client {
 	clone := c.clone()
-	clone.url = url
+	clone.url = address
 	return clone
 }
 
@@ -317,6 +341,50 @@ func Do(t *testing.T, c *Client, method, path string, body any) *http.Response {
 		c.cookies[set.Name] = set.Value
 	}
 	return resp
+}
+
+// Authorize connects the client's person to an outside system that takes
+// OAuth, as a browser would: it asks where to go, then comes back to the
+// callback with the code the system would have given and the state it was
+// sent with. It returns the address the callback sends the browser on to.
+// The system itself is a server the test runs (WithOutside), which is
+// asked to trade the code.
+func Authorize(t *testing.T, c *Client, key, code string) string {
+	t.Helper()
+	//nolint:bodyclose // Do closes the body when the test ends
+	begun := Do(t, c, http.MethodPost, "/api/v1/integrations/"+key+"/authorize", struct{}{})
+	WantStatus(t, begun, http.StatusOK)
+	sent, err := url.Parse(Decode[struct {
+		URL string `json:"url"`
+	}](t, begun).URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return Callback(t, c.env, key, sent.Query().Get("state"), code)
+}
+
+// Callback is an outside system sending a browser back with a state and a
+// code. The browser has no session there, so it is sent as nobody. It
+// returns where the browser is sent on to.
+func Callback(t *testing.T, ts *Env, key, state, code string) string {
+	t.Helper()
+	back := ts.URL + "/api/v1/integrations/" + key + "/authorize/callback?" +
+		url.Values{"state": {state}, "code": {code}}.Encode()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, back, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The answer is a redirect to the app, which no test is serving.
+	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := browser.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	if resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("the callback answered %d, want 303", resp.StatusCode)
+	}
+	return resp.Header.Get("Location")
 }
 
 // Decode reads a JSON response body.

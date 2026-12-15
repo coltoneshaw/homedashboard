@@ -9,6 +9,9 @@ import {
   ComingUp,
   Countdown,
   DataTable,
+  Expander,
+  Filters,
+  SidePanel,
   DaySchedule,
   DinnerBlock,
   Dock,
@@ -48,7 +51,7 @@ import {
   WeekAhead,
   WeekStrip,
 } from '@/shared/ds';
-import type { FormField } from '@/shared/ds';
+import type { FilterField, FormField } from '@/shared/ds';
 import { useRegistry } from '@/shared/board';
 import {
   sampleLadder,
@@ -81,6 +84,23 @@ const samplePrizes = [
   'Bike ride',
 ] as const;
 const textSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+const stockFilters: FilterField[] = [
+  { kind: 'search', key: 'q', label: 'Search', placeholder: 'Milk' },
+  {
+    kind: 'many',
+    key: 'aisle',
+    label: 'Aisle',
+    options: ['Fridge', 'Pantry', 'Freezer'].map((each) => ({ value: each, label: each })),
+  },
+  {
+    kind: 'pick',
+    key: 'shop',
+    label: 'Shop',
+    any: 'Every shop',
+    options: [{ value: 'market', label: 'The market' }],
+  },
+];
+
 const tableRows = [
   { name: 'Milk', count: 2 },
   { name: 'Eggs', count: 12 },
@@ -126,6 +146,12 @@ export function DesignPage() {
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
   const [isReading, setIsReading] = useState(false);
+  const [openRow, setOpenRow] = useState<string>();
+  const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
+    q: '',
+    aisle: ['Fridge'],
+    shop: '',
+  });
   const [plant, setPlant] = useState<PlantDraft>({
     name: '',
     room: 'Kitchen',
@@ -763,6 +789,57 @@ export function DesignPage() {
                   </IconButton>
                 )}
               />
+            </Specimen>
+            <Specimen
+              name="Filters"
+              use="The row of controls over a list that narrow it: words to find, one of a few choices, or several at once. A screen says what its list can be narrowed by and keeps what it is narrowed to."
+            >
+              <Filters
+                fields={stockFilters}
+                value={narrowedTo}
+                onChange={(key, value) => {
+                  setNarrowedTo({ ...narrowedTo, [key]: value });
+                }}
+              />
+            </Specimen>
+            <Specimen
+              name="Expander"
+              use="A heading that folds away the list under it, with how many there are: worth having to hand, not worth the room until someone wants it."
+            >
+              <Expander label="Calendars" count={2}>
+                <Text>Family</Text>
+                <Text>Work</Text>
+              </Expander>
+            </Specimen>
+            <Specimen
+              name="SidePanel"
+              use="One thing out of a list, looked at closely beside the list. A DataTable with onOpen opens it from a row; with a name, the reader chooses the table's columns. The panel is dragged wider by its left edge and closes on Escape or the cross."
+            >
+              <DataTable
+                name="design-stock"
+                columns={[
+                  { header: 'What', cell: (item) => item.name, isRowHeader: true },
+                  { header: 'How many', cell: (item) => item.count },
+                ]}
+                rows={tableRows}
+                rowKey={(item) => item.name}
+                minWidth={240}
+                isDense
+                onOpen={(item) => {
+                  setOpenRow(item.name);
+                }}
+                openKey={openRow}
+              />
+              <SidePanel
+                name="design-stock"
+                opened={openRow !== undefined}
+                onClose={() => {
+                  setOpenRow(undefined);
+                }}
+                title={openRow ?? ''}
+              >
+                <Text>Everything about {openRow}.</Text>
+              </SidePanel>
             </Specimen>
             <Specimen
               name="Dialog"

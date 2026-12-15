@@ -18,7 +18,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 - Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbours do not matter.
 - A database: `storetest.Open(t)` is a fresh one, cloned from a template that is migrated once per run.
 - A whole server: `moduletest.New(t)` is the real HTTP server over one such database, with every module registered. `env.AsParent(t)`, `env.AsDevice(t)` and `env.Anonymous()` are clients; `apitest.Do`, `Decode`, `WantStatus` and `WantProblem` make and check a call. `docs/building-a-module.md` section 9 is the worked example.
-- An outside system is an `httptest.Server` the test runs, and its secret is given with `apitest.WithSecrets`; nothing reaches the internet (`docs/integrations.md` section 6).
+- An outside system is an `httptest.Server` the test runs, and its secrets are given with `apitest.WithSecrets` and its real address sent to the fake with `apitest.WithOutside`; nothing reaches the internet (`docs/integrations.md` section 7).
 - Time is the store's clock, set by the test. A test that sets an environment variable or measures real time is the exception: it is not parallel and says why.
 - Postgres missing is a failure, not a skip.
 

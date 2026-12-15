@@ -134,6 +134,7 @@ Environment only, read in `internal/config`:
 | `AUTH_SSO_GROUPS_HEADER` | `X-authentik-groups` | The header that carries the groups, separated by `\|` |
 | `AUTH_SSO_PARENT_GROUP` | `dashboard-parents` | Members of this group are parents |
 | `INTEGRATION_<KEY>_<NAME>` | none | A secret for an outside system: `INTEGRATION_HOME_ASSISTANT_TOKEN`. Admin, under Integrations, names the ones a module needs and has not been given. Secrets are only ever read from here (`docs/integrations.md`) |
+| `INTEGRATIONS_SEAL_KEY` | none | The key the permission a parent gives with OAuth (Google, YNAB) is sealed with before it is kept: 32 random bytes in base64, `openssl rand -base64 32`. Without it those cannot be connected. Changing it means everyone connects again |
 
 With `MIGRATE_ON_START=false` the server refuses to start against a schema with pending migrations, naming the fix, instead of failing later in whatever query first touches a missing column.
 

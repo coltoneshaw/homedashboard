@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,9 @@ const (
 type Client struct {
 	http      *http.Client
 	userAgent string
+	// routes sends calls somewhere else by the start of their address. Only
+	// a test sets it, to stand a server of its own in for the real one.
+	routes map[string]string
 }
 
 // NewClient builds the client. version names the build in the User-Agent.
@@ -51,72 +55,123 @@ type Call struct {
 	Method string
 	// URL is the whole address.
 	URL string
-	// Bearer is sent as "Authorization: Bearer ...", when set.
+	// Bearer is sent as "Authorization: Bearer ...", when set. A call made
+	// with Conn.JSON for a system a person authorized carries theirs
+	// without it being set here.
 	Bearer Secret
 	// Header is anything else the system wants: an API key under its own
 	// name. Secrets are revealed by the caller, here and nowhere else.
 	Header http.Header
 	// Body is sent as JSON, when not nil.
 	Body any
+	// Form is sent as a form, when not nil and there is no Body.
+	Form url.Values
+}
+
+// answer is what came back from a call that was answered at all.
+type answer struct {
+	method, host string
+	status       int
+	raw          []byte
 }
 
 // JSON makes a call and reads the answer as JSON into out, which may be nil
 // to ignore it.
 func (c *Client) JSON(ctx context.Context, call Call, out any) error {
+	got, err := c.send(ctx, call)
+	if err != nil {
+		return err
+	}
+	switch {
+	case got.status == http.StatusUnauthorized || got.status == http.StatusForbidden:
+		return fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrRefused)
+	case got.status < 200 || got.status > 299:
+		return fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrUnreachable)
+	}
+	return got.decode(out)
+}
+
+func (a answer) decode(out any) error {
+	if out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(a.raw, out); err != nil {
+		return fmt.Errorf("outside: %s %s did not send the JSON that was asked for: %w", a.method, a.host, ErrUnreachable)
+	}
+	return nil
+}
+
+// send makes a call and reads what came back, whatever its status.
+func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	target, err := url.Parse(call.URL)
 	if err != nil || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
-		return fmt.Errorf("outside: %q is not an address: %w", call.URL, ErrNotConfigured)
+		return answer{}, fmt.Errorf("outside: %q is not an address: %w", call.URL, ErrNotConfigured)
 	}
-	method := call.Method
-	if method == "" {
-		method = http.MethodGet
+	got := answer{method: call.Method, host: target.Host}
+	if got.method == "" {
+		got.method = http.MethodGet
 	}
-	var body io.Reader
-	if call.Body != nil {
+	var (
+		body        io.Reader
+		contentType string
+	)
+	switch {
+	case call.Body != nil:
 		raw, err := json.Marshal(call.Body)
 		if err != nil {
-			return fmt.Errorf("outside: encode request to %s: %w", target.Host, err)
+			return got, fmt.Errorf("outside: encode request to %s: %w", got.host, err)
 		}
-		body = bytes.NewReader(raw)
+		body, contentType = bytes.NewReader(raw), "application/json"
+	case call.Form != nil:
+		body, contentType = strings.NewReader(call.Form.Encode()), "application/x-www-form-urlencoded"
 	}
-	req, err := http.NewRequestWithContext(ctx, method, target.String(), body)
+	req, err := http.NewRequestWithContext(ctx, got.method, c.routed(target.String()), body)
 	if err != nil {
-		return fmt.Errorf("outside: build request to %s: %w", target.Host, err)
+		return got, fmt.Errorf("outside: build request to %s: %w", got.host, err)
 	}
 	for name, values := range call.Header {
 		req.Header[name] = values
 	}
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", c.userAgent)
-	if call.Body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	if call.Bearer.IsSet() {
 		req.Header.Set("Authorization", "Bearer "+call.Bearer.Reveal())
 	}
 
+	began := time.Now()
+	made := Made{Method: got.method, Host: target.Host, Path: target.Path}
+	defer func() {
+		made.Took = time.Since(began)
+		record(ctx, made)
+	}()
 	res, err := c.http.Do(req)
 	if err != nil {
 		// The transport's error can quote the URL, and a URL can carry a
 		// key in its query. Say where and no more.
-		return fmt.Errorf("outside: %s %s did not answer: %w", method, target.Host, ErrUnreachable)
+		return got, fmt.Errorf("outside: %s %s did not answer: %w", got.method, got.host, ErrUnreachable)
 	}
 	defer func() { _ = res.Body.Close() }()
-	switch {
-	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
-		return fmt.Errorf("outside: %s %s answered %d: %w", method, target.Host, res.StatusCode, ErrRefused)
-	case res.StatusCode < 200 || res.StatusCode > 299:
-		return fmt.Errorf("outside: %s %s answered %d: %w", method, target.Host, res.StatusCode, ErrUnreachable)
+	got.status, made.Status = res.StatusCode, res.StatusCode
+	got.raw, err = io.ReadAll(io.LimitReader(res.Body, maxBody+1))
+	if got.status > 299 && err == nil {
+		made.Note = reasonIn(got.raw, call.Bearer)
 	}
-	if out == nil {
-		return nil
+	if err != nil || len(got.raw) > maxBody {
+		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", got.method, got.host, ErrUnreachable)
 	}
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBody+1))
-	if err != nil || len(raw) > maxBody {
-		return fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", method, target.Host, ErrUnreachable)
+	return got, nil
+}
+
+// routed is where a call really goes: its own address, unless a test has
+// stood a server in for the start of it.
+func (c *Client) routed(address string) string {
+	for from, to := range c.routes {
+		if rest, ok := strings.CutPrefix(address, from); ok {
+			return to + rest
+		}
 	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("outside: %s %s did not send the JSON that was asked for: %w", method, target.Host, ErrUnreachable)
-	}
-	return nil
+	return address
 }

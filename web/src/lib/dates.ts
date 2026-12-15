@@ -115,3 +115,50 @@ export function daySpan(from: Day, to: Day): string {
   const end = write(to, isOneMonth ? { day: 'numeric' } : { month: 'long', day: 'numeric' });
   return `${start} to ${end}`;
 }
+
+/**
+The day an instant the API sent falls on, in a zone.
+*/
+export function dayOf(instant: string, timeZone: string): Day {
+  return dayIn(new Date(instant), timeZone);
+}
+
+/**
+Minutes since midnight at an instant the API sent, in a zone.
+*/
+export function minutesOf(instant: string, timeZone: string): number {
+  return minutesIn(new Date(instant), timeZone);
+}
+
+/**
+An instant the API sent, in words, in a zone: "Dec 14, 10:05 AM".
+*/
+export function whenWords(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    timeZone,
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(instant));
+}
+
+/**
+An instant the API sent, to the millisecond, in a zone, as a log shows it:
+"Dec 14 10:05:12.473".
+*/
+export function stampWords(instant: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat(LOCALE, {
+    timeZone,
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((each) => each.type === type)?.value ?? '';
+  return `${part('month')} ${part('day')} ${part('hour')}:${part('minute')}:${part('second')}.${part('fractionalSecond')}`;
+}

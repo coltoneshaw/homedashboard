@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
+import { refuse, stubApi } from '@/test/stubApi';
+import { personList, session } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -14,8 +16,12 @@ function renderAdmin(route: string) {
   );
 }
 
+function parent() {
+  return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+}
+
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the fourteen sections', () => {
+  it('opens on an overview with a card and a menu entry for each of the fifteen sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -23,7 +29,7 @@ describe('AdminPage', () => {
       '/today',
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(14);
+    expect(within(menu).getAllByRole('link')).toHaveLength(15);
     // The family first, then what the modules bring, then the dashboard's own.
     expect(
       within(menu)
@@ -44,6 +50,7 @@ describe('AdminPage', () => {
       'Devices and tokens',
       'Webhooks',
       'Integrations',
+      'Logs',
     ]);
     expect(screen.getByRole('heading', { name: 'Our year' })).toBeVisible();
     expect(screen.getByText('Jobs, who does them, how often, and their stars.')).toBeVisible();
@@ -62,5 +69,40 @@ describe('AdminPage', () => {
   it('says so when the address is not a section', () => {
     renderAdmin('/admin/nowhere');
     expect(screen.getByText('There is no Admin page here.')).toBeVisible();
+  });
+
+  it('asks for a PIN when no parent is signed in, and opens once one is given', async () => {
+    let isParent = false;
+    stubApi({
+      'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
+      'POST /session/pin': () => {
+        isParent = true;
+        return parent();
+      },
+    });
+    renderAdmin('/admin');
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Admin' })).not.toBeInTheDocument();
+    for (const digit of ['1', '2', '3', '4']) {
+      await userEvent.click(screen.getByRole('button', { name: digit }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Admin needs a parent' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the PIN again when a parent sign-in has run out under an open page', async () => {
+    let isParent = true;
+    stubApi({
+      'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
+      'GET /people': () => personList(),
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => {
+        // The server is the first to know.
+        isParent = false;
+        return refuse(403, 'This needs a parent.');
+      },
+    });
+    renderAdmin('/admin/integrations');
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
   });
 });

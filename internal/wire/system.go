@@ -44,9 +44,10 @@ type Integration struct {
 	// Module is the id of the module that uses it, "" while it is planned.
 	Module string `json:"module"`
 	// State is planned (no module has built it), needs_setup (a secret or a
-	// required field is missing), ready (set up, not tried yet), connected
-	// or failing.
-	State string `json:"state" enum:"planned,needs_setup,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'ready' | 'connected' | 'failing'"`
+	// required field is missing), needs_connecting (set up, and no parent
+	// has given it their permission), ready (set up, not tried yet),
+	// connected or failing.
+	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing'"`
 	// MissingEnv names the environment variables the server was not started
 	// with. The names say what to set, never what it is.
 	MissingEnv []string `json:"missingEnv"`
@@ -60,6 +61,85 @@ type Integration struct {
 	OKAt *time.Time `json:"okAt,omitempty"`
 	// Failure says why the last try failed, "" when it did not.
 	Failure string `json:"failure"`
+	// Failures is how many tries in a row have failed.
+	Failures int `json:"failures"`
+	// CanSync is true when it is read on a timer, and so can be read now.
+	CanSync bool `json:"canSync"`
+	// NextSyncAt is when the timer will next read it, when it is set up.
+	NextSyncAt *time.Time `json:"nextSyncAt,omitempty"`
+	// IsPerPerson is true when each parent connects it for themselves.
+	IsPerPerson bool `json:"isPerPerson"`
+	// IsShared means one connection serves the household: connecting
+	// another replaces it.
+	IsShared bool `json:"isShared"`
+	// HoldsLabel names what it has brought in: "Calendars". "" when it
+	// lists nothing.
+	HoldsLabel string `json:"holdsLabel"`
+	// Holds is each of them. CanOpenHolds is true when one can be looked
+	// into, with GET /integrations/{key}/holds/{id}.
+	Holds        []IntegrationHeld `json:"holds"`
+	CanOpenHolds bool              `json:"canOpenHolds"`
+	// Accounts are the people who have connected it, when it is per person.
+	Accounts []IntegrationAccount `json:"accounts"`
+}
+
+// IntegrationAccount is one person's own connection to an outside system.
+// It never carries what they authorized it with.
+type IntegrationAccount struct {
+	PersonID int64 `json:"personId"`
+	// State is ready (connected, not tried yet), connected or failing.
+	State        string     `json:"state" enum:"ready,connected,failing" tstype:"'ready' | 'connected' | 'failing'"`
+	AuthorizedAt time.Time  `json:"authorizedAt"`
+	CheckedAt    *time.Time `json:"checkedAt,omitempty"`
+	OKAt         *time.Time `json:"okAt,omitempty"`
+	// Failure says why the last try as this person failed, "" when it did
+	// not.
+	Failure string `json:"failure"`
+	// Label is which account it is, as the outside system names it: an
+	// email address. "" until it has been read once.
+	Label string `json:"label"`
+}
+
+// IntegrationHeld is one thing an integration has brought in.
+type IntegrationHeld struct {
+	ID string `json:"id"`
+	// Name is what it is called: "Family".
+	Name string `json:"name"`
+	// Detail is how much of it is kept, or when it is.
+	Detail string `json:"detail"`
+	// SyncedAt is when it was last read. Left out when it has not been.
+	SyncedAt *time.Time `json:"syncedAt,omitempty"`
+}
+
+// IntegrationHeldList is what is inside one thing an integration has
+// brought in: the answer from GET /api/v1/integrations/{key}/holds/{id}.
+type IntegrationHeldList struct {
+	Items []IntegrationHeld `json:"items"`
+}
+
+// IntegrationAuthorizeInput says whose account is being connected.
+type IntegrationAuthorizeInput struct {
+	// PersonID is the profile the account will belong to. Left out, it is
+	// the parent who is asking.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+}
+
+// IntegrationChoice is one thing a choice field can be set to.
+type IntegrationChoice struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+// IntegrationChoiceList is the answer from
+// GET /api/v1/integrations/{key}/fields/{field}/choices.
+type IntegrationChoiceList struct {
+	Choices []IntegrationChoice `json:"choices"`
+}
+
+// IntegrationAuthorize is where to send a parent so they can give an
+// outside system's permission to the dashboard.
+type IntegrationAuthorize struct {
+	URL string `json:"url"`
 }
 
 // IntegrationField is one thing a parent sets for an integration.
@@ -72,6 +152,9 @@ type IntegrationField struct {
 	Value string `json:"value"`
 	// IsRequired means the integration is not set up without it.
 	IsRequired bool `json:"isRequired"`
+	// Kind is text for something typed, or choice for one of a list the
+	// outside system gives, asked for when the settings are opened.
+	Kind string `json:"kind" enum:"text,choice" tstype:"'text' | 'choice'"`
 }
 
 // IntegrationInput is what a parent sets for an integration: a value for

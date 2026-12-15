@@ -7,8 +7,12 @@
 //     or a screen; the type prints as "[secret]".
 //   - Conn: one outside system as a module is given it, with what a parent
 //     set for it in Admin (an address, which calendars) and its secrets.
-//   - Client: the one HTTP client, with a timeout, a size limit and the three
+//   - Client: the one HTTP client, with a timeout, a size limit and the
 //     errors a caller can tell apart.
+//   - OAuth: sending a person to the system to give their permission, and
+//     trading what comes back for tokens.
+//   - Runtime: what the process holds between calls: the key lasting
+//     permissions are sealed with, access tokens, who is watching.
 //
 // A module declares the system it uses as a home.Integration, and reaches it
 // with kit.Connect or, from a job, kit.Sync. docs/integrations.md is the
@@ -16,6 +20,7 @@
 package outside
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"regexp"
@@ -39,6 +44,10 @@ var (
 	// ErrUnreachable means there was no usable answer: no route, a timeout,
 	// a 500, a body that is not what was asked for.
 	ErrUnreachable = errors.New("outside: unreachable")
+	// ErrRevoked means the lasting permission a person gave is gone: they
+	// took it back, it lapsed, or it cannot be read with the key the server
+	// now has. Only connecting again mends it.
+	ErrRevoked = errors.New("outside: permission revoked")
 )
 
 // Secret is a token or a password. It can be compared and sent, and it
@@ -140,6 +149,13 @@ type Conn struct {
 	Key string
 	// HTTP is the client to reach it with.
 	HTTP *Client
+	// AccountID and PersonID say whose connection this is, for a system
+	// each person authorizes for themselves. Zero for one the household
+	// reaches with a token.
+	AccountID, PersonID int64
+
+	// access gives the person's access token, a new one when fresh is set.
+	access func(ctx context.Context, fresh bool) (Secret, error)
 
 	settings map[string]string
 	secrets  Secrets
@@ -151,6 +167,38 @@ func NewConn(key string, settings map[string]string, secrets Secrets, client *Cl
 	return &Conn{Key: key, HTTP: client, settings: settings, secrets: secrets}
 }
 
+// As returns the connection as one person's: calls made with JSON carry the
+// access token access gives. kit.Connect is its caller.
+func (c *Conn) As(accountID, personID int64, access func(ctx context.Context, fresh bool) (Secret, error)) *Conn {
+	mine := *c
+	mine.AccountID, mine.PersonID, mine.access = accountID, personID, access
+	return &mine
+}
+
+// JSON makes a call as whoever the connection is. For a system a person
+// authorized it carries their access token, and when the system refuses it
+// once (it expired early, or was taken back and given again) it asks for a
+// new one and tries a second time. For any other system it is HTTP.JSON.
+func (c *Conn) JSON(ctx context.Context, call Call, out any) error {
+	if c.access == nil {
+		return c.HTTP.JSON(ctx, call, out)
+	}
+	token, err := c.access(ctx, false)
+	if err != nil {
+		return err
+	}
+	call.Bearer = token
+	err = c.HTTP.JSON(ctx, call, out)
+	if !errors.Is(err, ErrRefused) {
+		return err
+	}
+	if token, err = c.access(ctx, true); err != nil {
+		return err
+	}
+	call.Bearer = token
+	return c.HTTP.JSON(ctx, call, out)
+}
+
 // Setting returns what a parent set for one of the integration's fields in
 // Admin, or its default: an address, a calendar's name. Never a secret.
 func (c *Conn) Setting(field string) string { return c.settings[field] }
@@ -160,4 +208,13 @@ func (c *Conn) Setting(field string) string { return c.settings[field] }
 func (c *Conn) Secret(name string) Secret {
 	secret, _ := c.secrets.Get(c.Key, name)
 	return secret
+}
+
+// Clip keeps at most so many characters of words an outside system sent, so
+// a name of any length fits the column a module keeps it in.
+func Clip(words string, most int) string {
+	if runes := []rune(words); len(runes) > most {
+		return string(runes[:most])
+	}
+	return words
 }

@@ -61,11 +61,12 @@ const noMantineLooks = {
     'Card',
     'ActionIcon',
     'Modal',
+    'Drawer',
     'Table',
     'Anchor',
   ],
   message:
-    "Use the base from '@/shared/ds' (Button, Badge, Callout, Text, Title, Panel, IconButton, Dialog, DataTable, TextLink): say what it is for and the look follows.",
+    "Use the base from '@/shared/ds' (Button, Badge, Callout, Text, Title, Panel, IconButton, Dialog, SidePanel, DataTable, TextLink): say what it is for and the look follows.",
 };
 
 export default tseslint.config(

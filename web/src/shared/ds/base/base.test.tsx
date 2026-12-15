@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,10 +9,13 @@ import { Button } from './Button';
 import { Callout } from './Callout';
 import { DataTable } from './DataTable';
 import { ConfirmDialog } from './Dialog';
+import { Expander } from './Expander';
+import { Filters } from './Filters';
 import { Form } from './Form';
 import type { FormField } from './Form';
 import { IconButton } from './IconButton';
 import { Panel } from './Panel';
+import { SidePanel } from './SidePanel';
 import { Text } from './Text';
 import { Title } from './Title';
 
@@ -109,6 +112,93 @@ describe('the bases', () => {
     expect(screen.getByText('Nothing here yet.')).toBeVisible();
   });
 
+  it('opens a row of a table, and lets the reader choose the columns of one with a name', async () => {
+    const opened = vi.fn();
+    renderUi(
+      <DataTable
+        name="test-stock"
+        columns={[
+          { header: 'What', cell: (item: { name: string }) => item.name, isRowHeader: true },
+          { header: 'Where', cell: () => 'Fridge' },
+          { header: 'Since', cell: () => 'Monday', isHiddenAtFirst: true },
+        ]}
+        rows={[{ name: 'Milk' }]}
+        rowKey={(item) => item.name}
+        minWidth={200}
+        onOpen={opened}
+        toolbar={<Text>Over the table</Text>}
+      />,
+    );
+    expect(screen.getByText('Over the table')).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Since' })).toBeNull();
+    await userEvent.click(screen.getByRole('rowheader', { name: 'Milk' }));
+    expect(opened).toHaveBeenCalledWith({ name: 'Milk' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Since, hidden' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Where, shown' }));
+    expect(screen.getByRole('columnheader', { name: 'Since' })).toBeVisible();
+    expect(screen.queryByRole('columnheader', { name: 'Where' })).toBeNull();
+  });
+
+  it('narrows with words, one choice or several, and clears when it can', async () => {
+    const narrowed = vi.fn();
+    const cleared = vi.fn();
+    renderUi(
+      <Filters
+        fields={[
+          { kind: 'search', key: 'q', label: 'Search' },
+          {
+            kind: 'pick',
+            key: 'shop',
+            label: 'Shop',
+            any: 'Every shop',
+            options: [{ value: 'market', label: 'The market' }],
+          },
+          {
+            kind: 'many',
+            key: 'aisle',
+            label: 'Aisle',
+            options: [
+              { value: 'fridge', label: 'Fridge' },
+              { value: 'pantry', label: 'Pantry' },
+            ],
+          },
+        ]}
+        value={{ q: '', shop: '', aisle: ['fridge'] }}
+        onChange={narrowed}
+        onClear={cleared}
+      />,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'm');
+    expect(narrowed).toHaveBeenLastCalledWith('q', 'm');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Shop' }), 'The market');
+    expect(narrowed).toHaveBeenLastCalledWith('shop', 'market');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Aisle' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Pantry', hidden: true }));
+    expect(narrowed).toHaveBeenLastCalledWith('aisle', ['fridge', 'pantry']);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(cleared).toHaveBeenCalledOnce();
+  });
+
+  it('shows one thing beside the page in a panel that is resized and closed', async () => {
+    const closed = vi.fn();
+    renderUi(
+      <SidePanel name="test-panel" opened onClose={closed} title="Milk">
+        Two in the fridge.
+      </SidePanel>,
+    );
+    const panel = await screen.findByRole('dialog', { name: 'Milk' });
+    expect(panel).toHaveTextContent('Two in the fridge.');
+    const edge = screen.getByRole('separator', { name: 'Resize the panel' });
+    const before = Number(edge.getAttribute('aria-valuenow'));
+    edge.focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(Number(edge.getAttribute('aria-valuenow'))).toBeGreaterThan(before);
+    await userEvent.click(screen.getByRole('button', { name: 'Close the panel' }));
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
   it('asks before it does, and does only on yes', async () => {
     const onConfirm = vi.fn();
     const onClose = vi.fn();
@@ -187,5 +277,20 @@ describe('the bases', () => {
     await userEvent.click(screen.getByRole('button', { name: /Winston/ }));
     expect(onPick).toHaveBeenCalledWith(4);
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('folds a list away under its heading until it is asked for', async () => {
+    renderUi(
+      <Expander label="Calendars" count={2}>
+        <p>Family</p>
+      </Expander>,
+    );
+    const heading = screen.getByRole('button', { name: /Calendars\s*2/ });
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(screen.getByText('Family')).toBeVisible();
+    });
   });
 });

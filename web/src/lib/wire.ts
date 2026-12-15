@@ -54,6 +54,152 @@ export interface BoardInput {
 }
 
 //////////
+// source: calendar.go
+
+/**
+ * CalendarEvent is one thing on the calendar, repeats already written out.
+ */
+export interface CalendarEvent {
+  /**
+   * ID names the event among the ones in the same answer.
+   */
+  id: string;
+  /**
+   * Title is what it is, or "Busy" for an event of a calendar that only
+   * shows its times.
+   */
+  title: string;
+  start: string /* RFC3339 */;
+  end: string /* RFC3339 */;
+  /**
+   * IsAllDay events run from midnight to midnight where the household
+   * lives.
+   */
+  isAllDay: boolean;
+  /**
+   * IsFamily is true for an event that is everyone's.
+   */
+  isFamily: boolean;
+  /**
+   * IsMasked is true when the words were left out.
+   */
+  isMasked: boolean;
+  /**
+   * PersonIDs are whose it is; empty for everyone's.
+   */
+  personIds: number /* int64 */[];
+  /**
+   * Kind is event, travel, special_date or goal.
+   */
+  kind: 'event' | 'travel' | 'special_date' | 'goal';
+  /**
+   * TimeLabel is when, in words: "9:30 to 10:15", or "All day".
+   */
+  timeLabel: string;
+  /**
+   * EntryID is what to change or remove it by. Left out for a date
+   * another feature contributes.
+   */
+  entryId?: number /* int64 */;
+  /**
+   * IsEditable is true for an event of a calendar the dashboard may
+   * write to.
+   */
+  isEditable: boolean;
+  /**
+   * IsRepeating is true for one occurrence of an event that repeats.
+   * Changing or removing it leaves the others alone.
+   */
+  isRepeating: boolean;
+}
+/**
+ * CalendarEventInput is an event as someone writes it. It is written to
+ * the calendar it belongs to, where it lives.
+ */
+export interface CalendarEventInput {
+  /**
+   * FeedID is the calendar to add it to. Needed to add one; an event
+   * stays on its calendar when it is changed.
+   */
+  feedId?: number /* int64 */;
+  title: string;
+  /**
+   * Start and End are when. For an all-day event only their days count,
+   * where the household lives, and End is the last day it covers.
+   */
+  start: string /* RFC3339 */;
+  end: string /* RFC3339 */;
+  isAllDay: boolean;
+  /**
+   * Repeats makes a new event repeat from its start. Left out, it
+   * happens once. Only when adding.
+   */
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /**
+   * RepeatCount is how many times it happens in all. Left out, it goes
+   * on.
+   */
+  repeatCount?: number /* int */;
+}
+/**
+ * CalendarEventList is the answer from GET /api/v1/calendar/events.
+ */
+export interface CalendarEventList {
+  events: CalendarEvent[];
+}
+/**
+ * CalendarFeed is one calendar the wall can be fed from, as a parent
+ * arranges it in Admin.
+ */
+export interface CalendarFeed {
+  id: number /* int64 */;
+  name: string;
+  /**
+   * CanWrite is true for a calendar events can be added to: one the
+   * connected parent may change.
+   */
+  canWrite: boolean;
+  /**
+   * PersonID is whose it is on the wall. Left out, everyone's.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Shows is everything, busy (its times without its words) or hidden
+   * (kept off the wall, and not read).
+   */
+  shows: 'everything' | 'busy' | 'hidden';
+  /**
+   * ReadAsPersonID is the parent whose connection it is read through.
+   * Left out when that parent has disconnected.
+   */
+  readAsPersonId?: number /* int64 */;
+  /**
+   * EventCount is how many of its events are kept.
+   */
+  eventCount: number /* int */;
+  /**
+   * SyncedAt is when its events were last read.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
+/**
+ * CalendarFeedList is the answer from GET /api/v1/calendar/feeds.
+ */
+export interface CalendarFeedList {
+  feeds: CalendarFeed[];
+}
+/**
+ * CalendarFeedInput is what a parent sets for a calendar.
+ */
+export interface CalendarFeedInput {
+  /**
+   * PersonID is whose it is on the wall. Left out, everyone's.
+   */
+  personId?: number /* int64 */;
+  shows: 'everything' | 'busy' | 'hidden';
+}
+
+//////////
 // source: devices.go
 
 /**
@@ -135,6 +281,178 @@ export interface ApiTokenCreated {
    * Secret is shown once; only its hash is stored.
    */
   secret: string;
+}
+
+//////////
+// source: log.go
+
+/**
+ * LogEntry is one thing the dashboard did, as the log keeps it: a change
+ * made through the API, a read of an outside system, a module's own work.
+ * It is the same record on the screen and in the export.
+ */
+export interface LogEntry {
+  id: number /* int64 */;
+  time: string /* RFC3339 */;
+  /**
+   * Level is debug for what worked and changed nothing, info for what
+   * worked, warn for what was refused and error for what failed.
+   */
+  level: 'debug' | 'info' | 'warn' | 'error';
+  /**
+   * Message says what was done.
+   */
+  message: string;
+  /**
+   * Code is why it did not work, in one word from a fixed list
+   * (docs/api.md): forbidden, upstream_unreachable. "" when it worked.
+   */
+  code: string;
+  /**
+   * Error is the error as it was, "" when it worked.
+   */
+  error: string;
+  /**
+   * Detail says how it went, in a sentence; "" when there is no more to
+   * say.
+   */
+  detail: string;
+  /**
+   * Source is api for a request, sync for a read of an outside system and
+   * service for a module's own work.
+   */
+  source: 'api' | 'sync' | 'service';
+  /**
+   * Module wrote it, and ModuleName is what a parent knows the module as.
+   */
+  module: string;
+  moduleName: string;
+  /**
+   * Kind is the caller inside the module: an operation's id, "sync".
+   * Caller is the two together, "calendar.sync"; the platform's own are
+   * the kind alone, "update-settings".
+   */
+  kind: string;
+  caller: string;
+  /**
+   * Method, Path and Status are the request's, for an entry whose source
+   * is api: "POST", "/api/v1/settings", 403. "" and 0 for anything else.
+   */
+  method: string;
+  path: string;
+  status: number /* int */;
+  /**
+   * Subject is which thing it was about: an integration's key.
+   */
+  subject: string;
+  /**
+   * Actor is who did it.
+   */
+  actor: LogActor;
+  /**
+   * PersonID is whose thing it was about, when it was one person's.
+   */
+  personId?: number /* int64 */;
+  /**
+   * IP is the address the request came from, "" outside one.
+   */
+  ip: string;
+  /**
+   * RequestID is the X-Request-Id of the request it was part of.
+   */
+  requestId: string;
+  /**
+   * DurationMs is how long it took, in milliseconds.
+   */
+  durationMs: number /* int64 */;
+  /**
+   * Fields are the few values kept with it: what a read fetched, the
+   * operation a request was.
+   */
+  fields: { [key: string]: string};
+  /**
+   * Calls are the calls it made to an outside system, in order.
+   */
+  calls: LogCall[];
+  /**
+   * Changes are what a read of an outside system changed, thing by
+   * thing. Empty for anything else.
+   */
+  changes: LogChange[];
+}
+/**
+ * LogChange is one thing a log entry changed.
+ */
+export interface LogChange {
+  /**
+   * Did is added, changed or removed; more for the last line of a long
+   * list, whose name says how many were left out.
+   */
+  did: 'added' | 'changed' | 'removed' | 'more';
+  /**
+   * What is the kind of thing, in a word: "event".
+   */
+  what: string;
+  /**
+   * Name is which one, and In what it belongs to: the calendar.
+   */
+  name: string;
+  in: string;
+  /**
+   * How says what about it changed, in a word or two: "renamed". ""
+   * when that is not known.
+   */
+  how: string;
+}
+/**
+ * LogActor is who did something in the log.
+ */
+export interface LogActor {
+  /**
+   * Kind is system for the dashboard on its own, person for someone
+   * signed in, device for a screen nobody is signed in on, token for a
+   * service token and anonymous for a request that proved nothing.
+   */
+  kind: 'system' | 'person' | 'device' | 'token' | 'anonymous';
+  /**
+   * Name is the person's or the screen's, "" when there is none.
+   */
+  name: string;
+  personId?: number /* int64 */;
+  deviceId?: number /* int64 */;
+}
+/**
+ * LogCall is one call a log entry made to an outside system.
+ */
+export interface LogCall {
+  /**
+   * Request is its method, host and path. Never a query.
+   */
+  request: string;
+  /**
+   * Status is how it was answered: a status code, or "no answer".
+   */
+  status: string;
+  isOk: boolean;
+  durationMs: number /* int64 */;
+  /**
+   * Note is the outside system's own reason, when it said no.
+   */
+  note: string;
+}
+/**
+ * LogList is the answer from GET /api/v1/logs.
+ */
+export interface LogList {
+  entries: LogEntry[];
+  /**
+   * HasMore says there are older ones than these: ask with a higher limit.
+   */
+  hasMore: boolean;
+  /**
+   * Codes is every code an entry can carry, for a filter.
+   */
+  codes: string[];
 }
 
 //////////
@@ -690,10 +1008,11 @@ export interface Integration {
   module: string;
   /**
    * State is planned (no module has built it), needs_setup (a secret or a
-   * required field is missing), ready (set up, not tried yet), connected
-   * or failing.
+   * required field is missing), needs_connecting (set up, and no parent
+   * has given it their permission), ready (set up, not tried yet),
+   * connected or failing.
    */
-  state: 'planned' | 'needs_setup' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
   /**
    * MissingEnv names the environment variables the server was not started
    * with. The names say what to set, never what it is.
@@ -719,6 +1038,122 @@ export interface Integration {
    * Failure says why the last try failed, "" when it did not.
    */
   failure: string;
+  /**
+   * Failures is how many tries in a row have failed.
+   */
+  failures: number /* int */;
+  /**
+   * CanSync is true when it is read on a timer, and so can be read now.
+   */
+  canSync: boolean;
+  /**
+   * NextSyncAt is when the timer will next read it, when it is set up.
+   */
+  nextSyncAt?: string /* RFC3339 */;
+  /**
+   * IsPerPerson is true when each parent connects it for themselves.
+   */
+  isPerPerson: boolean;
+  /**
+   * IsShared means one connection serves the household: connecting
+   * another replaces it.
+   */
+  isShared: boolean;
+  /**
+   * HoldsLabel names what it has brought in: "Calendars". "" when it
+   * lists nothing.
+   */
+  holdsLabel: string;
+  /**
+   * Holds is each of them. CanOpenHolds is true when one can be looked
+   * into, with GET /integrations/{key}/holds/{id}.
+   */
+  holds: IntegrationHeld[];
+  canOpenHolds: boolean;
+  /**
+   * Accounts are the people who have connected it, when it is per person.
+   */
+  accounts: IntegrationAccount[];
+}
+/**
+ * IntegrationAccount is one person's own connection to an outside system.
+ * It never carries what they authorized it with.
+ */
+export interface IntegrationAccount {
+  personId: number /* int64 */;
+  /**
+   * State is ready (connected, not tried yet), connected or failing.
+   */
+  state: 'ready' | 'connected' | 'failing';
+  authorizedAt: string /* RFC3339 */;
+  checkedAt?: string /* RFC3339 */;
+  okAt?: string /* RFC3339 */;
+  /**
+   * Failure says why the last try as this person failed, "" when it did
+   * not.
+   */
+  failure: string;
+  /**
+   * Label is which account it is, as the outside system names it: an
+   * email address. "" until it has been read once.
+   */
+  label: string;
+}
+/**
+ * IntegrationHeld is one thing an integration has brought in.
+ */
+export interface IntegrationHeld {
+  id: string;
+  /**
+   * Name is what it is called: "Family".
+   */
+  name: string;
+  /**
+   * Detail is how much of it is kept, or when it is.
+   */
+  detail: string;
+  /**
+   * SyncedAt is when it was last read. Left out when it has not been.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
+/**
+ * IntegrationHeldList is what is inside one thing an integration has
+ * brought in: the answer from GET /api/v1/integrations/{key}/holds/{id}.
+ */
+export interface IntegrationHeldList {
+  items: IntegrationHeld[];
+}
+/**
+ * IntegrationAuthorizeInput says whose account is being connected.
+ */
+export interface IntegrationAuthorizeInput {
+  /**
+   * PersonID is the profile the account will belong to. Left out, it is
+   * the parent who is asking.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * IntegrationChoice is one thing a choice field can be set to.
+ */
+export interface IntegrationChoice {
+  value: string;
+  label: string;
+}
+/**
+ * IntegrationChoiceList is the answer from
+ * GET /api/v1/integrations/{key}/fields/{field}/choices.
+ */
+export interface IntegrationChoiceList {
+  choices: IntegrationChoice[];
+}
+/**
+ * IntegrationAuthorize is where to send a parent so they can give an
+ * outside system's permission to the dashboard.
+ */
+export interface IntegrationAuthorize {
+  url: string;
 }
 /**
  * IntegrationField is one thing a parent sets for an integration.
@@ -738,6 +1173,11 @@ export interface IntegrationField {
    * IsRequired means the integration is not set up without it.
    */
   isRequired: boolean;
+  /**
+   * Kind is text for something typed, or choice for one of a list the
+   * outside system gives, asked for when the settings are opened.
+   */
+  kind: 'text' | 'choice';
 }
 /**
  * IntegrationInput is what a parent sets for an integration: a value for

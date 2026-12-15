@@ -1,0 +1,17 @@
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--mantine-spacing-xs);
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+
+.handle:hover,
+.handle:focus-visible,
+.handle[data-dragging='true'] {
+  background: var(--mantine-primary-color-light);
+  outline: none;
+}

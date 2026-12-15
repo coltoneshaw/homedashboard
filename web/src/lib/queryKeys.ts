@@ -35,6 +35,7 @@ export const qk = {
   devices: keysFor('devices'),
   tokens: keysFor('tokens'),
   integrations: keysFor('integrations'),
+  logs: keysFor('logs'),
   themes: keysFor('themes'),
   dashboard: keysFor('dashboard'),
   modules: keysFor('modules'),

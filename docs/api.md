@@ -14,7 +14,7 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | The parts every route is built from | `internal/kit`: `kit.Op`, `kit.Status`, `kit.Describe`, `kit.OwnedBy`, `kit.Fail` |
 | What a handler reads and writes with | `internal/kit`: `kit.IDPath`, `kit.DayRange` (`from`, `to`) and `kit.ForPerson` (`personId`) as inputs; `kit.ParseDate`, `kit.Date`, `kit.DatePtr`, `kit.Ptr` |
 | How a table and a query are written | `docs/sql.md` |
-| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Settings` (the module's settings) |
+| What a service asks the platform for | `internal/kit`: `kit.Raise` and `kit.Clear` (notices), `kit.Record` (the log), `kit.Settings` (the module's settings) |
 | A whole module's service to copy | `internal/example`, walked through in `docs/building-a-module.md` |
 | The list of modules | `internal/modules` |
 | Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
@@ -132,7 +132,7 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 | Option | For | The handler |
 |---|---|---|
 | `kit.Tells(event, topics...)` | nearly every write | publishes nothing. The platform does, after success, and a refused write tells nobody |
-| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
+| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync`, `kit.Check` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
 | `kit.Quiet(why)` | a write that changes nothing another screen shows: signing in | publishes nothing, and says why |
 
 - The event is `thing.happened`. It is what a webhook subscribes to.
@@ -141,7 +141,7 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 - An event leaves the house as a webhook only when it has a body. A handler gives its operation's event one with `kit.Says(ctx, payload)`; most do not.
 - A job has no request, so it publishes on the bus itself: `s.deps.Bus.Publish(ctx, events.Event{Type: ..., Topics: ...})`.
 
-**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 7 marks where it goes.
+**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 9 marks where it goes.
 
 ### Whose an endpoint is
 
@@ -178,6 +178,11 @@ POST /api/v1/notices
 - `kind` is `standing` (a count that stays: dock and face) or `event` (a moment: drawn over every screen).
 - `level` is `attention` or `urgent`. Urgent is drawn over every screen whatever its kind.
 - `personId` makes it one person's. `count` is how many things it stands for.
+- **The log** is the record beside the notices, and the audit of who did what. `GET /logs` (parents) is newest first, narrowed with `level` (the least to include: `debug`, `info`, `warn`, `error`), `code`, `source`, `module`, `kind`, `subject`, `q` and `limit`; `GET /logs/export` is the same entries as a JSON Lines file, oldest first. Three things write to it, all through `kit.Record`, and no endpoint does: the server, for every change made through the API (and any request that ends in a 5xx), refused ones included; the platform, for every read of an outside system; a module, for its own work. A notice asks for attention, a log entry keeps a record.
+  - Every entry is one record, the same on the screen and in the export: `time`, `level`, `message`, `code`, `error`, `source` (`api`, `sync`, `service`), `module`, `kind` and the two as `caller` (`calendar.sync`, `platform.update-settings`), `actor` (`system`, `person`, `device`, `token` or `anonymous`, with the person and the screen), `ip`, `requestId`, `durationMs`, `fields` and `calls`.
+  - `debug` is something that worked and changed nothing, `info` something that worked, `warn` something that was refused, `error` something that failed. A `warn` or an `error` always has a `code`, and nothing else has one.
+  - The codes are fixed, in `internal/kit/codes.go`: `invalid`, `unauthenticated`, `forbidden`, `not_found`, `conflict`, `locked`, `rate_limited`, `not_configured`, `upstream_refused`, `upstream_revoked`, `upstream_unreachable`, `timed_out`, `internal`. Filter on these, never on the words of a message. A new kind of failure gets a new code there, not a string in a module.
+  - Nothing a request carried is kept (no body, query or header), and a query is cut from an error's message. An error built from a secret would still be kept, so never build one.
 - A module's own service raises one with `kit.Raise` and takes it down with `kit.Clear`; the endpoint is the same function behind a handler.
 - The same `type`, `subject` and `personId` again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
@@ -209,7 +214,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Start(ctx) error`, `Stop(ctx) error` | what it does when its module comes on and goes off: at boot, at shutdown, and the moment a parent flips the switch. The log names each (`starting module module=goals`) |
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
-| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect` (`docs/integrations.md`) |
+| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, log and failure notice from the platform (`docs/integrations.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |

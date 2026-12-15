@@ -1,12 +1,13 @@
 # Outside systems
 
-How the dashboard talks to anything that is not it: Home Assistant, a calendar, a budget. One scheme, so no module invents its own secrets, HTTP client or "is it connected" page. The worked example is the almanac in `internal/example`, driven by `TestTheExampleModuleReadsAnOutsideSystem`.
+How the dashboard talks to anything that is not it: Home Assistant, a calendar, a budget. One scheme, so no module invents its own secrets, HTTP client or "is it connected" page. The worked example is the almanac in `internal/example`, driven by `TestTheExampleModuleReadsAnOutsideSystem`; the two real ones are the budget and Google Calendar (section 8).
 
 ## 1. The three places things live
 
 | What | Where | Why |
 |---|---|---|
-| Secrets: tokens, passwords, client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>` | a secret never reaches the database, a backup, a log line or a screen. On the cluster it is a Kubernetes secret |
+| Secrets: tokens, passwords, client ids and client secrets | the server's environment, `INTEGRATION_<KEY>_<NAME>` | a secret never reaches the database, a backup, a log line or a screen. On the cluster it is a Kubernetes secret |
+| The permission a parent gives with OAuth (a refresh token) | `integration_accounts`, sealed with a key that is only in the environment (`INTEGRATIONS_SEAL_KEY`) | it is the one secret the server has to write while it runs. Without the key it is noise (section 6) |
 | Settings that are not secret: an address, which calendar, how often | the `integrations` table, set by a parent in Admin | a parent can change them without a redeploy |
 | What the system is and what it needs | the module's code, as a `home.Integration` | Admin, the checks and `kit.Connect` all read the one declaration |
 
@@ -36,7 +37,10 @@ func (s *Service) Integrations() []home.Integration {
 - `Key` is lower-case words joined by underscores. It names the integration in the environment, the database and the URL.
 - `Secrets` are names, never values. Each must be in the environment before the integration counts as set up.
 - `Fields` are what Admin asks a parent for. Every field is text; `Default` is what it is until someone sets it, and `Required` means there is no default worth having.
+- A field with `Choices` is a choice from a list the system itself gives (which budget). Admin asks for the list when a parent opens the settings, so nothing is typed from an address bar.
 - `Check` asks the system something cheap. Admin's "Check now" runs it. Leave it nil for a system that cannot be asked.
+- `Sync` is the work that reads it on a timer, and how often (section 4). Leave it nil for a system that is only reached when someone asks.
+- `OAuth` is set for a system a parent gives their own permission to (section 6).
 
 Declaring one puts it in Admin under Integrations, in place of the "planned" entry with the same key if the plan named it (`home.PlannedIntegrations`).
 
@@ -48,40 +52,46 @@ if err != nil {
 	return err // outside.ErrNotConfigured, naming what is missing
 }
 var states []state
-err = conn.HTTP.JSON(ctx, outside.Call{
+err = conn.JSON(ctx, outside.Call{
 	URL:    conn.Setting("url") + "/api/states",
 	Bearer: conn.Secret("TOKEN"),
 }, &states)
 ```
 
 - `conn.Setting(key)` is a field's value or its default. `conn.Secret(name)` is an `outside.Secret`: it can be sent, and it cannot be printed. Formatting, logging and JSON all give `[secret]`.
-- `conn.HTTP` is the one client (`internal/outside/client.go`): the caller's context, a ten-second timeout, a bounded body, JSON in and out. A system that wants its key under another header takes it in `Call.Header`.
-- A call fails as one of three errors, wrapped with the host and the status and never the body or the credentials: `outside.ErrNotConfigured` (nothing was sent), `ErrRefused` (401 or 403: the token is wrong), `ErrUnreachable` (everything else).
+- `conn.JSON` makes the call with the one client (`internal/outside/client.go`): the caller's context, a ten-second timeout, a bounded body, JSON in and out. A system that wants its key under another header takes it in `Call.Header`. For a system a parent authorized it also carries their access token, so the module sets no `Bearer`.
+- A call fails as one of four errors, wrapped with the host and the status and never the body or the credentials: `outside.ErrNotConfigured` (nothing was sent), `ErrRefused` (401 or 403: the token is wrong), `ErrRevoked` (the permission a parent gave is gone, and only connecting again mends it), `ErrUnreachable` (everything else).
 
 No module imports `net/http` to make a call, reads `os.Getenv`, or builds its own client.
 
-## 4. A job that reads from one: `kit.Sync`
+## 4. Reading one on a timer: `Sync`
 
-Most integrations are a job that pulls on a timer. It is `kit.Sync` around the work:
+Most integrations pull on a timer. The module declares the work and the pace; the platform does everything around it.
 
 ```go
-worker.Job{Name: "calendar.sync", Every: 5 * time.Minute, Run: func(ctx context.Context) error {
-	return kit.Sync(ctx, s.deps, "google_calendar", s.pull)
-}}
+Sync: &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
+
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	// read from the system into the module's own tables, in a transaction
+	return home.SyncReport{Fetched: read, Changed: written}, nil
+}
 ```
 
-`kit.Sync` does the parts every sync would otherwise repeat:
+From that one declaration:
 
-| When | It |
+| The platform | How |
 |---|---|
-| the integration is not set up | does nothing and returns nil. Admin already says what it needs |
-| the work succeeds | records it, takes down the failure notice if one was up |
-| the work fails | records why, raises one `admin.integration` notice for the parents (the same notice however often it repeats), and returns the error for the job's log line |
-| the state changes (began failing, came back) | tells open Admin screens to read the list again |
+| makes the job | `<key>.sync`, in the registry's jobs. It wakes every minute and runs the work when it is due. When it last ran is in the database, so a restart does not read everything again. A module writes no job for it |
+| picks the pace | `Every` normally; `WatchedEvery` for five minutes after the module calls `kit.Watching(deps, key)`, which it does from the read its own screen makes. The calendar is read every fifteen minutes, and every minute while a calendar screen is open |
+| does nothing until it is set up | Admin already says what it needs |
+| writes the log | every run is an entry in Admin's Logs: when, why, as whom, how it went, how many things were fetched and how many rows changed, and each call it made (method, host and path, the status, how long, and the system's own reason when it said no). A run that worked and changed nothing is marked routine. Two weeks are kept |
+| keeps its health | when it last answered, how many runs in a row have failed, when it is read next |
+| raises one notice while it fails | `admin.integration`, for the parents, the same notice however often it repeats; the next clean run takes it down |
+| tells the screens | Admin when the state turns; the module's own topic when a run changed rows (`integration.synced`), so the module publishes nothing |
 
-What a screen is told about a failure is one of three fixed sentences ("It did not answer."). The error itself, which may name an address, stays in the log.
+A module that needs it read right now (a parent just changed what a sync reads) calls `kit.Sync(ctx, deps, key, kit.CauseManual)`. A handler that needs the system itself (a parent presses "turn the lights off") uses `kit.Connect` and answers a missing set-up with `kit.When(err, outside.ErrNotConfigured, "Home Assistant is not set up yet.")`.
 
-A handler that needs the system right now (a parent presses "turn the lights off") uses `kit.Connect` and answers a missing set-up with `kit.When(err, outside.ErrNotConfigured, "Home Assistant is not set up yet.")`.
+The work must be safe to run again and should change only what differs, so `Changed` means something. What a screen is told about a failure is one of four fixed sentences ("It did not answer.", "It needs connecting again."). The error itself, which may name an address, stays in the log.
 
 ## 5. What Admin shows
 
@@ -91,31 +101,80 @@ A handler that needs the system right now (a parent presses "turn the lights off
 |---|---|
 | `planned` | the plan names it and no module has built it |
 | `needs_setup` | a secret is missing from the environment (`missingEnv` names the variables) or a required field is empty |
+| `needs_connecting` | it is set up and takes OAuth, and no parent has connected yet |
 | `ready` | set up, not tried yet |
 | `connected` | it answered the last time it was tried |
-| `failing` | it did not; `failure` says why in a sentence |
+| `failing` | it did not; `failure` says why in a sentence, and `failures` how many times in a row |
 
-`PUT /integrations/{key}` sets its fields. `POST /integrations/{key}/check` runs its `Check` now and answers with the integration as it is afterwards. There is no endpoint that takes or returns a secret.
+| Endpoint | Does |
+|---|---|
+| `PUT /integrations/{key}` | sets its fields |
+| `POST /integrations/{key}/check` | runs its `Check` now and answers with the integration as it is afterwards |
+| `POST /integrations/{key}/sync` | runs its `Sync` now, the same |
+| `GET /integrations/{key}/fields/{field}/choices` | what a choice field can be set to, asked of the system |
+| `GET /logs?subject={key}&level=debug` | its entries in the log (`docs/api.md`, the log) |
+| `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
+| `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
 
-## 6. Testing one
+There is no endpoint that takes or returns a secret.
+
+**A module that is switched off uses nothing.** Its integrations leave the list, every endpoint above answers 404 for them, the job rests without asking the system anything, and a failure notice that was up comes down. What was read, the settings and the connections are kept, so switching it back on picks up where it was. All of that is the platform's (`declared` in `routes_integrations.go`, `whileOn` in the registry): a module never checks its own switch.
+
+## 6. OAuth: a parent gives their own permission
+
+Google and YNAB do not hand out a token to paste. A parent is sent to them, says yes, and is sent back with a code that the server trades for tokens.
+
+```go
+Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
+OAuth: &outside.OAuth{
+	AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
+	TokenURL: "https://oauth2.googleapis.com/token",
+	Scopes:   []string{"https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.events"},
+	Params:   map[string]string{"access_type": "offline", "prompt": "consent"},
+},
+```
+
+- **What changed, and what is held.** A run names what it added, changed and removed in `SyncReport.Changes` (`home.Added("event", title, calendarName)`, `home.Altered`, `home.Removed`); the platform keeps them with the run's line in the log, 150 at most. Never an amount of money, and never the words of something kept private. `Holds` is what it has brought in so far, read from the module's own tables: a `Label` ("Calendars"), a `List`, and an `Open` when one can be looked into (a calendar's events). Admin folds the list under the label and opens one beside the page; a module draws nothing for it.
+- **An account is connected for a profile.** A parent starts it from Admin, Integrations and says whose it is (any of the family: a kid's school calendar is a kid's); whoever signs in at the system is the one giving the permission. It is a row in `integration_accounts`. `Check` and `Sync.Run` then run once per connected person, with `conn.PersonID` and `conn.AccountID` saying whose turn it is. A run that returns `SyncReport.Account` (an email address) names the connection, so a parent can tell which account is on which profile. `Shared: true` is for a system one connection serves the household for (the budget): connecting again replaces it.
+- **The flow.** `POST /integrations/{key}/authorize` answers with the address to send the browser to, carrying a random `state` that is kept only as a hash, for ten minutes, good once. The system sends the browser back to `GET /integrations/{key}/authorize/callback`. That request has no session (it came from another site), so the state is what proves who was sent. The code is traded, the refresh token is sealed and kept, the integration is read once, and the browser goes back to Admin.
+- **The redirect address** to register with the system is `PUBLIC_URL` + `/api/v1/integrations/<key>/authorize/callback`. Google only accepts `https` or `localhost` there.
+- **The refresh token** is sealed with AES-256-GCM under `INTEGRATIONS_SEAL_KEY` (32 random bytes in base64: `openssl rand -base64 32`) and bound to its integration and person, so a sealed value copied to another row does not open. An OAuth integration lists the variable as missing until the server has it. Change the key and every connection reads "It needs connecting again."
+- **The access token** is never kept. It is held in memory until a minute before it runs out; `conn.JSON` buys a new one with the refresh token when it has, and once more if the system refuses one early. A system that hands back a new refresh token each time (YNAB) has it sealed and kept in place of the old one.
+- **Scopes** that were granted are kept with the connection. When a build asks for more (the day the calendar is written to), Admin shows that parent as needing to connect again.
+- **A permission taken back**, at the system or by a changed seal key, is `outside.ErrRevoked`: that person's connection fails with "It needs connecting again." and the others go on working.
+
+## 7. Testing one
 
 The outside system is an `httptest.Server` the test runs; nothing reaches the internet.
 
 ```go
-env := moduletest.New(t, apitest.WithModules(listed),
-	apitest.WithSecrets(map[string]map[string]string{"example_almanac": {"TOKEN": "sesame"}}))
+env := moduletest.New(t,
+	apitest.WithOutside("https://api.ynab.com", fake.URL), // calls to the real address go to the fake
+	apitest.WithSecrets(map[string]map[string]string{"budget": {"CLIENT_ID": "id", "CLIENT_SECRET": "secret"}}))
+
+apitest.Authorize(t, env.AsParent(t), "budget", "a-code") // a parent connecting, as a browser would
 ```
 
-Set its address through the endpoint as a parent would, run the job from `env.Modules.Jobs()`, and assert on `GET /integrations` and the notices. Make the fake answer 502 to see `failing`, and assert that no sentence a screen gets contains the token or the address.
+A system whose address a parent sets (the example's almanac) is pointed at the fake through its field instead. Run the job from `env.Modules.Jobs()` and move `env.Clock` to make it due; assert on `GET /integrations`, the log and the notices. Make the fake answer 502 to see `failing`, refuse a refresh token to see "It needs connecting again.", and assert that no sentence a screen gets contains a secret, a token or the address, and that no call in the log carries a secret or a query. `internal/money/money_test.go` and `internal/calendar/calendar_test.go` are the worked ones.
 
-## 7. Where this grows
+## 8. The integrations there are
+
+| Key | Module | Reads | Pace |
+|---|---|---|---|
+| `budget` | money | YNAB, OAuth, read-only, one connection for the household: this month's categories with what was set aside and spent, into `money_categories`. Amounts are kept and never sent to a screen | hourly |
+| `google_calendar` | calendar | Google Calendar, OAuth, both ways (it reads which calendars there are, and reads and writes their events; an event added, changed or removed on the dashboard is written to Google first, as the parent whose connection reads that calendar, and never to one that is hidden, read-only or shows only its times), each parent's own account: the calendars they can see into `calendar_feeds` (hidden until a parent shows one), and the events of the shown ones for a year back and two ahead into `calendar_events` | 15 minutes; 1 while a calendar screen is open |
+
+A calendar two parents can both see is one feed, read through one of them; if that parent disconnects, the other's next sync takes it over with its settings. Between whole reads of the window (every six hours) only what changed is read.
+
+## 9. Where this grows
 
 These are not built. Each has a place to go, so a module that needs one extends the kit instead of working around it.
 
 | Need | Where it goes |
 |---|---|
-| OAuth (Google, Strava): a refresh token that changes | the client id and secret stay in the environment. The refresh token is the one secret that must be written at run time, so it needs a column of its own on `integrations`, encrypted with a key from the environment, and a `/integrations/{key}/authorize` pair of endpoints. Do not put it in `settings` |
-| A field that is not text (a choice, a switch) | a `Kind` on `home.Field`, drawn by Admin with the `Form` base's field kinds |
+| Writing to a system (an event onto a calendar) | the module's own endpoint, through `kit.ConnectAs(ctx, deps, key, personID)` and `conn.JSON` with a `Method` and a `Body`. Widen `OAuth.Scopes`; Admin then asks each parent to connect again. `calendar_feeds.can_write` and `calendar_events.etag` are already kept for it |
+| A field that is a switch or a number | a kind on `home.Field` beside `Choices`, drawn by Admin with the `Form` base's field kinds |
+| More than one account for one profile | `integration_accounts` is unique on the integration and the person; drop that and key a connection by the account's own name |
 | Retries and backoff | inside `outside.Client`, once, with the retry count in `Call`. A job already runs again on its timer, so nothing needs it yet |
 | A system that pushes to us (a webhook in) | an endpoint the module registers, authenticated with a secret declared in `Secrets`, that ends in the same store calls the sync uses |
 | Pushing live state to screens (a light changing many times a minute) | a second message type on the event stream that carries the data, for the module's own screens to write into their cache. `docs/api.md` section 6 says when |

@@ -19,10 +19,24 @@ import type {
   GoalStatus,
   GoalViz,
   Health,
+  CalendarEvent,
+  CalendarFeed,
   Integration,
+  IntegrationAccount,
+  IntegrationAuthorize,
+  IntegrationAuthorizeInput,
+  IntegrationChoice,
+  IntegrationChoiceList,
   IntegrationField,
+  IntegrationHeld,
+  IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  LogEntry,
+  LogActor,
+  LogCall,
+  LogChange,
+  LogList,
   LiveChange,
   LiveHello,
   LivePing,
@@ -86,6 +100,160 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failures: 0,
+    canSync: false,
+    isPerPerson: false,
+    isShared: false,
+    holdsLabel: '',
+    holds: [],
+    canOpenHolds: false,
+    accounts: [],
+    ...overrides,
+  };
+}
+
+export function integrationHeld(overrides: Partial<IntegrationHeld> = {}): IntegrationHeld {
+  return { id: '1', name: 'Family', detail: '88 events', syncedAt: NOW, ...overrides };
+}
+
+export function integrationHeldList(
+  overrides: Partial<IntegrationHeldList> = {},
+): IntegrationHeldList {
+  return { items: [integrationHeld()], ...overrides };
+}
+
+export function integrationAccount(
+  overrides: Partial<IntegrationAccount> = {},
+): IntegrationAccount {
+  return {
+    personId: 1,
+    state: 'connected',
+    authorizedAt: NOW,
+    checkedAt: NOW,
+    okAt: NOW,
+    failure: '',
+    label: '',
+    ...overrides,
+  };
+}
+
+export function integrationAuthorizeInput(
+  overrides: Partial<IntegrationAuthorizeInput> = {},
+): IntegrationAuthorizeInput {
+  return { personId: 1, ...overrides };
+}
+
+export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
+  return { value: 'family', label: 'Family', ...overrides };
+}
+
+export function integrationChoiceList(
+  overrides: Partial<IntegrationChoiceList> = {},
+): IntegrationChoiceList {
+  return { choices: [integrationChoice()], ...overrides };
+}
+
+// ── The log ─────────────────────────────────────────
+
+export function logActor(overrides: Partial<LogActor> = {}): LogActor {
+  return { kind: 'system', name: '', ...overrides };
+}
+
+export function logCall(overrides: Partial<LogCall> = {}): LogCall {
+  return {
+    request: 'GET ha.local/api/states',
+    status: '200',
+    isOk: true,
+    durationMs: 120,
+    note: '',
+    ...overrides,
+  };
+}
+
+export function logChange(overrides: Partial<LogChange> = {}): LogChange {
+  return {
+    did: 'added',
+    what: 'event',
+    name: 'Soccer practice',
+    in: 'Family',
+    how: '',
+    ...overrides,
+  };
+}
+
+export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
+  return {
+    id: 1,
+    time: NOW,
+    level: 'info',
+    message: 'Read Home Assistant',
+    code: '',
+    error: '',
+    detail: '',
+    source: 'sync',
+    module: 'house',
+    moduleName: 'House',
+    kind: 'sync',
+    caller: 'house.sync',
+    subject: 'home_assistant',
+    method: '',
+    path: '',
+    status: 0,
+    actor: logActor(),
+    ip: '',
+    requestId: '',
+    durationMs: 420,
+    fields: { why: 'timer', fetched: '12', changed: '2' },
+    calls: [logCall()],
+    changes: [logChange()],
+    ...overrides,
+  };
+}
+
+export function logList(overrides: Partial<LogList> = {}): LogList {
+  return {
+    entries: [logEntry()],
+    hasMore: false,
+    codes: ['forbidden', 'upstream_refused', 'upstream_unreachable', 'internal'],
+    ...overrides,
+  };
+}
+
+export function integrationAuthorize(
+  overrides: Partial<IntegrationAuthorize> = {},
+): IntegrationAuthorize {
+  return { url: 'https://accounts.example.test/authorize?state=abc', ...overrides };
+}
+
+// ── Calendar ────────────────────────────────────────
+
+export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
+  return {
+    id: 'feed-1',
+    title: 'Soccer practice',
+    start: '2026-12-14T23:00:00Z',
+    end: '2026-12-15T00:00:00Z',
+    isAllDay: false,
+    isFamily: true,
+    isMasked: false,
+    personIds: [],
+    kind: 'event',
+    timeLabel: '5:00 to 6:00',
+    isEditable: false,
+    isRepeating: false,
+    ...overrides,
+  };
+}
+
+export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFeed {
+  return {
+    id: 1,
+    canWrite: true,
+    eventCount: 0,
+    name: 'Family',
+    shows: 'everything',
+    readAsPersonId: 1,
+    syncedAt: NOW,
     ...overrides,
   };
 }
@@ -97,6 +265,7 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     help: 'Where Home Assistant answers.',
     value: 'http://ha.local:8123',
     isRequired: true,
+    kind: 'text',
     ...overrides,
   };
 }
@@ -119,6 +288,14 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failures: 0,
+    canSync: false,
+    isPerPerson: false,
+    isShared: false,
+    holdsLabel: '',
+    holds: [],
+    canOpenHolds: false,
+    accounts: [],
     ...overrides,
   };
 }
