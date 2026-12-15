@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // APIToken is a service token for another system. Revoking is soft, and every
@@ -31,7 +29,7 @@ type APITokenParams struct {
 
 const apiTokenColumns = `id, name, scope, last_used_at, created_at` //nolint:gosec // G101: column names, not a credential
 
-func scanAPIToken(row pgx.Row) (APIToken, error) {
+func scanAPIToken(row Row) (APIToken, error) {
 	var t APIToken
 	err := row.Scan(&t.ID, &t.Name, &t.Scope, &t.LastUsedAt, &t.CreatedAt)
 	return t, err
@@ -39,20 +37,20 @@ func scanAPIToken(row pgx.Row) (APIToken, error) {
 
 // APITokenList returns the live service tokens by name.
 func (db *DB) APITokenList(ctx context.Context) ([]APIToken, error) {
-	return queryAll(ctx, db.pool, "list api tokens", scanAPIToken, `
+	return QueryAll(ctx, db, "list api tokens", scanAPIToken, `
 		SELECT `+apiTokenColumns+` FROM api_tokens WHERE revoked_at IS NULL ORDER BY name, id`)
 }
 
 // APITokenByHash returns the live service token with this hash.
 func (db *DB) APITokenByHash(ctx context.Context, tokenHash string) (APIToken, error) {
-	return queryOne(ctx, db.pool, "get api token", scanAPIToken, `
+	return QueryOne(ctx, db, "get api token", scanAPIToken, `
 		SELECT `+apiTokenColumns+` FROM api_tokens WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
 }
 
 // APITokenCreate adds a service token. ErrConflict when a live token has the
 // name.
 func (db *DB) APITokenCreate(ctx context.Context, p APITokenParams) (APIToken, error) {
-	return queryOne(ctx, db.pool, "create api token", scanAPIToken, `
+	return QueryOne(ctx, db, "create api token", scanAPIToken, `
 		INSERT INTO api_tokens (name, token_hash, scope, created_at)
 		VALUES ($1, $2, $3, $4)
 		RETURNING `+apiTokenColumns, p.Name, p.TokenHash, p.Scope, db.timeOr(p.CreatedAt))
@@ -60,12 +58,12 @@ func (db *DB) APITokenCreate(ctx context.Context, p APITokenParams) (APIToken, e
 
 // APITokenRevoke retires a service token.
 func (db *DB) APITokenRevoke(ctx context.Context, id int64) error {
-	return execOne(ctx, db.pool, fmt.Sprintf("revoke api token %d", id),
-		`UPDATE api_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, db.now())
+	return ExecOne(ctx, db, fmt.Sprintf("revoke api token %d", id),
+		`UPDATE api_tokens SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL`, id, db.Now())
 }
 
 // APITokenTouch records that a service token was just used.
 func (db *DB) APITokenTouch(ctx context.Context, id int64) error {
-	return exec(ctx, db.pool, fmt.Sprintf("touch api token %d", id),
-		`UPDATE api_tokens SET last_used_at = $2 WHERE id = $1`, id, db.now())
+	return Exec(ctx, db, fmt.Sprintf("touch api token %d", id),
+		`UPDATE api_tokens SET last_used_at = $2 WHERE id = $1`, id, db.Now())
 }

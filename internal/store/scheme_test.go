@@ -189,41 +189,66 @@ func schemeProblems(t *testing.T, db *store.DB) (int, []string) {
 	return seen, problems
 }
 
-// rawCall is SQL run without one of the four helpers in query.go.
+// rawCall is SQL run on the pool or a transaction directly.
 var rawCall = regexp.MustCompile(`\b(pool|tx\.tx)\.(Query|QueryRow|Exec|SendBatch|CopyFrom)\(`)
 
 // selectStar is a query that takes whatever columns the table has today.
 var selectStar = regexp.MustCompile(`(?i)\b(SELECT|RETURNING)\s+(\w+\.)?\*`)
 
-func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
-	t.Parallel()
-	files, err := filepath.Glob("*.go")
+// usesTheDriver is a file that could run SQL without the helpers.
+var usesTheDriver = regexp.MustCompile(`"github\.com/jackc/(pgx|pgconn)|"database/sql"`)
+
+// goSources returns every non-test Go file under internal/, by its path
+// from there.
+func goSources(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel("..", path)
+		if err != nil {
+			return err
+		}
+		out[filepath.ToSlash(rel)] = string(src)
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The files that are the machinery itself.
-	machinery := map[string]bool{"query.go": true, "store.go": true, "migrate.go": true}
-	read := 0
-	for _, name := range files {
-		if strings.HasSuffix(name, "_test.go") || machinery[name] {
-			continue
+	if len(out) < 60 {
+		t.Fatalf("read %d files: the test is not seeing the code", len(out))
+	}
+	return out
+}
+
+// TestEveryQueryGoesThroughTheHelpers reads every package. SQL is run only
+// by the helpers in query.go, whoever wrote it: this package for the
+// platform's tables, a module for its own.
+func TestEveryQueryGoesThroughTheHelpers(t *testing.T) {
+	t.Parallel()
+	// The only places the driver may be named: the store's machinery, the
+	// tests' scratch databases, and the date type that scans itself.
+	driver := map[string]bool{
+		"store/query.go": true, "store/store.go": true, "store/migrate.go": true,
+		"storetest/storetest.go": true, "dates/dates.go": true,
+	}
+	for name, src := range goSources(t) {
+		if usesTheDriver.MatchString(src) && !driver[name] {
+			t.Errorf("%s imports the database driver; run SQL with store.QueryOne, QueryAll, ExecOne or Exec (docs/sql.md)", name)
 		}
-		src, err := os.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		read++
-		for i, line := range strings.Split(string(src), "\n") {
-			if m := rawCall.FindString(line); m != "" {
-				t.Errorf("%s:%d: %s...) runs SQL by hand; use queryOne, queryAll, execOne or exec (docs/sql.md)",
-					name, i+1, m)
+		for i, line := range strings.Split(src, "\n") {
+			if m := rawCall.FindString(line); m != "" && !driver[name] {
+				t.Errorf("%s:%d: %s...) runs SQL by hand; use the store's helpers (docs/sql.md)", name, i+1, m)
 			}
 			if selectStar.MatchString(line) {
 				t.Errorf("%s:%d: name the columns (the table's ...Columns constant), never *", name, i+1)
 			}
 		}
-	}
-	if read < 10 {
-		t.Fatalf("read %d files: the test is not seeing the store", read)
 	}
 }

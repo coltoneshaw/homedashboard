@@ -234,7 +234,7 @@ Done, on `worktree-dashboard`:
 - Screens keep each other current: `useLiveUpdates` listens to the event stream and refetches the areas a change names.
 - From Step 4: a switch per module. `internal/modules` lists them (a test holds it to the frontend's folders), `GET /api/v1/modules` and `PUT /api/v1/modules/{id}`, the registry drops what is off (dock, pages, tiles, Admin sections), and Admin has a Modules page. Today, People and Admin stay on.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
-- SQL has one scheme, `docs/sql.md`: how a table is shaped and how a query is written. Every query in the store goes through four helpers (`queryOne`, `queryAll`, `execOne`, `exec`), and two tests read the schema and the source and refuse a table or query that departs from it.
+- SQL has one scheme, `docs/sql.md`: how a table is shaped and how a query is written. A module's queries live in its own package and the platform's in `internal/store`; all of them run through four helpers (`store.QueryOne`, `QueryAll`, `ExecOne`, `Exec`), which are the only way to reach the database, and tests read the schema and every package and refuse a table or query that departs from it. Themes is the first module to own its SQL.
 - A module tests itself from its own package: `moduletest.New(t)` is the real server over a database cloned from a migrated template, and every Go test runs in parallel. Every request has an id that is in its log lines and sent back to the client; a module's logger names it; `kit.Refuse`, `kit.Invalid` and `kit.When` are how a module says no. A migration that has shipped cannot be edited without a test refusing it.
 
 Not done:
@@ -257,7 +257,7 @@ A module owns its data from the table to the tile:
 |---|---|
 | Tables | its own migration files, tables named for the module |
 | Domain | `internal/<module>/` |
-| Storage | `internal/store/<module>.go` (SQL stays in `store`) |
+| Storage | `internal/<module>/queries.go`, run through the store's helpers (`docs/sql.md`) |
 | Wire | `internal/wire/<module>.go`, generated into `web/src/lib/wire.ts` |
 | Screen | `web/src/modules/<module>/` |
 

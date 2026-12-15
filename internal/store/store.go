@@ -76,16 +76,11 @@ type DB struct {
 	clk  clock.Clock
 }
 
-// now is the instant every write binds. Postgres never supplies the time:
-// no SQL here says now() or CURRENT_DATE (TestNoSQLAsksPostgresForTheTime
-// reads the source to make sure), so a fixed clock and the stored rows agree.
-func (db *DB) now() time.Time { return db.clk.Now() }
-
 // timeOr is t, or the store clock's now when t is zero. Insert params carry
 // an explicit time so seeds can back-date; everything else leaves it zero.
 func (db *DB) timeOr(t time.Time) time.Time {
 	if t.IsZero() {
-		return db.now()
+		return db.Now()
 	}
 	return t
 }

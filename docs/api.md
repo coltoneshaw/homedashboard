@@ -7,7 +7,7 @@ How the JSON API is shaped, and how to add to it. The machine-readable half is `
 | What | Where |
 |---|---|
 | Tables | `internal/store/migrations/0000N_name.sql`, Up and a Down that runs |
-| SQL and stored types | `internal/store/<area>.go`, and nowhere else |
+| SQL and stored types | a module's in `internal/<module>/queries.go`, the platform's in `internal/store/<area>.go`; both run only through the store's helpers |
 | Request and response bodies | `internal/wire/<area>.go` |
 | A module's routes and handlers | in the module's own package (`internal/<feature>/`), as a `Routes(api huma.API)` method on its service |
 | The platform's routes | `internal/httpapi/routes_<area>.go`, listed in `areas()` in `routes.go` |
@@ -189,7 +189,7 @@ A service is built from `home.Deps` (the store, the clock, the bus, the logger) 
 ## 8. Adding an endpoint
 
 1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
-2. **Store.** Types and functions in `internal/store/<area>.go`. Errors wrap with `store: what failed: %w` through `pgErr`. A round-trip seeder in the test file, so the migration test has rows in the new tables.
+2. **Queries.** Types and functions in the module's `queries.go` (the platform's are in `internal/store/<area>.go`), each one of the store's four helpers, as `docs/sql.md` lays out. Test them against a real database with `storetest.Open(t)`. Add a round-trip seeder for the new tables beside the migration tests (`registerRoundTrip` in `internal/store`, as `themes_test.go` does), so the test that rolls every migration down has rows in them.
 3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
 4. **Routes.** For a module: a `Routes(api huma.API)` method on its service, in its own package, registering with `kit.Op`. That is all; the server finds it. For the platform: `routes_<area>.go` with a `register<Area>`, added to `areas()` in `routes.go`. A new module is one entry in `modules.New`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
 5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.

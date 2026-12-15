@@ -14,8 +14,8 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 
 - Tool versions are pinned in the Makefile only, installed into `./.tools`. Never `go install` a tool globally or name a version in CI.
 - Every package has a doc comment. Every exported identifier has a doc comment.
-- Errors wrap with `%w` and a `pkg: what failed` prefix. `pgx.ErrNoRows` never leaves `internal/store`; return `store.ErrNotFound`.
-- SQL lives only in `internal/store`. Handlers convert store types to `internal/wire` types; store types never go on the wire.
+- Errors wrap with `%w` and a `pkg: what failed` prefix. No driver error leaves `internal/store`: the helpers return `store.ErrNotFound`, `ErrConflict` or `ErrReferenced`.
+- A module's SQL is in its own package (`internal/<module>/queries.go`) and the platform's is in `internal/store`; both run only through the store's helpers, and no other package imports the database driver. Handlers convert query types to `internal/wire` types; a query's type never goes on the wire.
 - Every outbound call and query takes a `context.Context` from the caller. No `context.Background()` on a request path.
 - A handler ends in `kit.Fail(ctx, log, err)` and never writes a status code; a module says no with `kit.Refuse`, `kit.Invalid` or `kit.When`. A 500 never carries the underlying error to the client. Inside a request, log through `kit.Log(ctx, log)`.
 - Imports: stdlib, third party, then this module, enforced by goimports.
@@ -34,7 +34,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - Migrations are `internal/store/migrations/0000N_name.sql` with both `-- +goose Up` and a `-- +goose Down` that actually runs. `TestMigrationsRollAllTheWayDown` checks it with rows present.
 - Never edit a migration that has shipped; add a new one. `migrations.lock` holds each one's hash and a test refuses a change; `make migrations-lock` records a new one.
 - Put invariants in the schema (`NOT NULL`, `CHECK`, foreign keys) as well as in huma validation.
-- `docs/sql.md` is the scheme for tables and queries. Every query is `queryOne`, `queryAll`, `execOne` or `exec` (`internal/store/query.go`) with named columns; two tests in `internal/store/scheme_test.go` read the schema and the source and refuse anything else.
+- `docs/sql.md` is the scheme for tables and queries. Every query is `store.QueryOne`, `QueryAll`, `ExecOne` or `Exec` (`internal/store/query.go`) with named columns; tests in `internal/store/scheme_test.go` read the schema and every package's source and refuse anything else.
 - The dev server never migrates on start. Apply with `make migrate`.
 
 ## Frontend

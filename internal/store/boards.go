@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // BoardItem is one tile on a board.
@@ -27,7 +25,7 @@ type Board struct {
 	UpdatedAt time.Time
 }
 
-func scanBoardItem(row pgx.Row) (BoardItem, error) {
+func scanBoardItem(row Row) (BoardItem, error) {
 	var it BoardItem
 	err := row.Scan(&it.ID, &it.Widget, &it.Cols, &it.Rows, &it.Settings)
 	return it, err
@@ -36,12 +34,12 @@ func scanBoardItem(row pgx.Row) (BoardItem, error) {
 // BoardGet returns a board's arrangement, or ErrNotFound for a board nobody
 // has arranged.
 func (db *DB) BoardGet(ctx context.Context, key string) (Board, error) {
-	updatedAt, err := queryOne(ctx, db.pool, "get board", scanValue[time.Time],
+	updatedAt, err := QueryOne(ctx, db, "get board", Value[time.Time],
 		`SELECT updated_at FROM boards WHERE key = $1`, key)
 	if err != nil {
 		return Board{}, err
 	}
-	items, err := queryAll(ctx, db.pool, "list board items", scanBoardItem, `
+	items, err := QueryAll(ctx, db, "list board items", scanBoardItem, `
 		SELECT item_id, widget, cols, rows, settings
 		FROM board_items WHERE board_key = $1 ORDER BY position`, key)
 	if err != nil {
@@ -59,19 +57,19 @@ func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem) (Boar
 	}
 	err := db.InTx(ctx, func(tx Tx) error {
 		var err error
-		b.UpdatedAt, err = queryOne(ctx, tx.tx, "put board", scanValue[time.Time], `
+		b.UpdatedAt, err = QueryOne(ctx, tx, "put board", Value[time.Time], `
 			INSERT INTO boards (key, updated_at) VALUES ($1, $2)
 			ON CONFLICT (key) DO UPDATE SET updated_at = EXCLUDED.updated_at
-			RETURNING updated_at`, key, db.now())
+			RETURNING updated_at`, key, db.Now())
 		if err != nil {
 			return err
 		}
-		err = exec(ctx, tx.tx, "clear board items", `DELETE FROM board_items WHERE board_key = $1`, key)
+		err = Exec(ctx, tx, "clear board items", `DELETE FROM board_items WHERE board_key = $1`, key)
 		if err != nil {
 			return err
 		}
 		for i, it := range items {
-			err := exec(ctx, tx.tx, "put board item", `
+			err := Exec(ctx, tx, "put board item", `
 				INSERT INTO board_items (board_key, position, item_id, widget, cols, rows, settings)
 				VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 				key, i, it.ID, it.Widget, it.Cols, it.Rows, it.Settings)
@@ -90,5 +88,5 @@ func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem) (Boar
 // BoardDelete forgets a board's arrangement, so its screen shows its starting
 // layout again. ErrNotFound when it was never arranged.
 func (db *DB) BoardDelete(ctx context.Context, key string) error {
-	return execOne(ctx, db.pool, "delete board", `DELETE FROM boards WHERE key = $1`, key)
+	return ExecOne(ctx, db, "delete board", `DELETE FROM boards WHERE key = $1`, key)
 }

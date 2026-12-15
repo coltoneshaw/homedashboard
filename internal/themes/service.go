@@ -61,14 +61,14 @@ func (s *Service) Routes(api huma.API) {
 // Seed gives Christmas its run. The seed command's --theme is shown over
 // the dates, so screenshots match whatever day they are taken on.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
-	run := store.ThemeRun{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
-	if err := env.DB.ThemeRunSet(ctx, run); err != nil {
+	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
+	if err := setRun(ctx, env.DB, christmas, env.DB.Now()); err != nil {
 		return fmt.Errorf("themes: seed: %w", err)
 	}
 	if !slices.Contains(Keys, env.ForceTheme) {
 		return nil
 	}
-	if err := env.DB.ThemeShow(ctx, env.ForceTheme); err != nil {
+	if err := showTheme(ctx, env.DB, env.ForceTheme, env.DB.Now()); err != nil {
 		return fmt.Errorf("themes: seed: %w", err)
 	}
 	return nil
@@ -76,7 +76,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 
 // contains reports whether a day of the year is in a run, both ends
 // included. A run whose start is after its end crosses the new year.
-func contains(r *store.ThemeRun, day dates.Date) bool {
+func contains(r *run, day dates.Date) bool {
 	at := int(day.Month)*100 + day.Day
 	from, to := r.FromMonth*100+r.FromDay, r.ToMonth*100+r.ToDay
 	if from <= to {
@@ -88,7 +88,7 @@ func contains(r *store.ThemeRun, day dates.Date) bool {
 // active is the theme to draw with on a day: the one a parent is showing,
 // or the first whose run the day is in, or Everyday. A key this build does
 // not know, left by an older one, is passed over.
-func active(day dates.Date, shown string, runs []store.ThemeRun) string {
+func active(day dates.Date, shown string, runs []run) string {
 	if slices.Contains(Keys, shown) {
 		return shown
 	}
@@ -109,11 +109,11 @@ func (s *Service) state(ctx context.Context) (*themesOutput, error) {
 	if err != nil {
 		return nil, fmt.Errorf("themes: %w", err)
 	}
-	shown, err := s.deps.DB.ThemeShown(ctx)
+	shown, err := shownTheme(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("themes: %w", err)
 	}
-	runs, err := s.deps.DB.ThemeRuns(ctx)
+	runs, err := listRuns(ctx, s.deps.DB)
 	if err != nil {
 		return nil, fmt.Errorf("themes: %w", err)
 	}
@@ -171,14 +171,14 @@ func (s *Service) show(ctx context.Context, in *showInput) (*themesOutput, error
 	if !slices.Contains(Keys, in.Body.Theme) {
 		return nil, huma.Error422UnprocessableEntity("there is no theme called " + in.Body.Theme)
 	}
-	if err := s.deps.DB.ThemeShow(ctx, in.Body.Theme); err != nil {
+	if err := showTheme(ctx, s.deps.DB, in.Body.Theme, s.deps.Clock.Now()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return s.changed(ctx)
 }
 
 func (s *Service) follow(ctx context.Context, _ *struct{}) (*struct{}, error) {
-	if err := s.deps.DB.ThemeShow(ctx, ""); err != nil {
+	if err := showTheme(ctx, s.deps.DB, "", s.deps.Clock.Now()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if _, err := s.changed(ctx); err != nil {
@@ -208,11 +208,11 @@ func (s *Service) setRun(ctx context.Context, in *runInput) (*themesOutput, erro
 	if !isDay(in.Body.From) || !isDay(in.Body.To) {
 		return nil, huma.Error422UnprocessableEntity("that month does not have that day")
 	}
-	err := s.deps.DB.ThemeRunSet(ctx, store.ThemeRun{
+	err := setRun(ctx, s.deps.DB, run{
 		Theme:     in.Key,
 		FromMonth: in.Body.From.Month, FromDay: in.Body.From.Day,
 		ToMonth: in.Body.To.Month, ToDay: in.Body.To.Day,
-	})
+	}, s.deps.Clock.Now())
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -227,7 +227,7 @@ func (s *Service) deleteRun(ctx context.Context, in *runKey) (*struct{}, error) 
 	if err := known(in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if err := s.deps.DB.ThemeRunDelete(ctx, in.Key); err != nil {
+	if err := deleteRun(ctx, s.deps.DB, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if _, err := s.changed(ctx); err != nil {

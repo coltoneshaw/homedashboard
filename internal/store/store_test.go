@@ -22,17 +22,26 @@ var asksPostgresForTheTime = regexp.MustCompile(
 	`(?i)\b(now\s*\(|current_date\b|current_timestamp\b|current_time\b|clock_timestamp\s*\(|` +
 		`statement_timestamp\s*\(|transaction_timestamp\s*\(|localtimestamp\b|localtime\b|timeofday\s*\()`)
 
+// runsSQL is a file outside the store that uses its helpers.
+var runsSQL = regexp.MustCompile(`\bstore\.(QueryOne|QueryAll|ExecOne|Exec|ExecCount)\(`)
+
 // TestNoSQLAsksPostgresForTheTime reads every string literal in the store's
 // Go files. The store binds its clock's time into every write and every
 // comparison with the present; one query that asked Postgres instead would
 // disagree with a fixed clock (a PIN session failing its CHECK, a webhook
 // that is never due), and would only show up on the day a test ran at the
-// wrong moment. It reads feature files too, as they land.
+// wrong moment. It reads a module's queries too, wherever they live.
 func TestNoSQLAsksPostgresForTheTime(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// And every file elsewhere that runs SQL of its own: a module's queries.
+	for name, src := range goSources(t) {
+		if runsSQL.MatchString(src) {
+			files = append(files, filepath.Join("..", name))
+		}
 	}
 	fset := token.NewFileSet()
 	literals := 0
@@ -56,7 +65,7 @@ func TestNoSQLAsksPostgresForTheTime(t *testing.T) {
 			}
 			literals++
 			if m := asksPostgresForTheTime.FindString(text); m != "" {
-				t.Errorf("%s: SQL asks Postgres for the time (%q); bind db.now() as a parameter instead",
+				t.Errorf("%s: SQL asks Postgres for the time (%q); bind the clock's time as a parameter instead",
 					fset.Position(lit.Pos()), m)
 			}
 			return true

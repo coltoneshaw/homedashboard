@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
-	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 var presetKey = regexp.MustCompile(`(?m)^  key: '([a-z][a-z0-9-]*)',$`)
@@ -36,22 +35,22 @@ func TestTheKeysMatchTheDesignSystem(t *testing.T) {
 
 func TestActive(t *testing.T) {
 	t.Parallel()
-	christmas := store.ThemeRun{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
-	gone := store.ThemeRun{Theme: "retired", FromMonth: 1, FromDay: 1, ToMonth: 12, ToDay: 31}
+	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
+	gone := run{Theme: "retired", FromMonth: 1, FromDay: 1, ToMonth: 12, ToDay: 31}
 	boxingDay := dates.New(2026, 12, 26)
 	for _, c := range []struct {
 		name  string
 		day   dates.Date
 		shown string
-		runs  []store.ThemeRun
+		runs  []run
 		want  string
 	}{
 		{"nothing set", boxingDay, "", nil, Everyday},
-		{"in a run", boxingDay, "", []store.ThemeRun{christmas}, "christmas"},
-		{"outside it", dates.New(2026, 6, 1), "", []store.ThemeRun{christmas}, Everyday},
-		{"a pick beats the dates", boxingDay, Everyday, []store.ThemeRun{christmas}, Everyday},
-		{"a pick this build cannot draw is passed over", boxingDay, "retired", []store.ThemeRun{christmas}, "christmas"},
-		{"so is a run for one", boxingDay, "", []store.ThemeRun{gone}, Everyday},
+		{"in a run", boxingDay, "", []run{christmas}, "christmas"},
+		{"outside it", dates.New(2026, 6, 1), "", []run{christmas}, Everyday},
+		{"a pick beats the dates", boxingDay, Everyday, []run{christmas}, Everyday},
+		{"a pick this build cannot draw is passed over", boxingDay, "retired", []run{christmas}, "christmas"},
+		{"so is a run for one", boxingDay, "", []run{gone}, Everyday},
 	} {
 		if got := active(c.day, c.shown, c.runs); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)

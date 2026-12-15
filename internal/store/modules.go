@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-
-	"github.com/jackc/pgx/v5"
 )
 
 type moduleSwitch struct {
@@ -12,7 +10,7 @@ type moduleSwitch struct {
 	enabled bool
 }
 
-func scanModuleSwitch(row pgx.Row) (moduleSwitch, error) {
+func scanModuleSwitch(row Row) (moduleSwitch, error) {
 	var s moduleSwitch
 	err := row.Scan(&s.id, &s.enabled)
 	return s, err
@@ -21,7 +19,7 @@ func scanModuleSwitch(row pgx.Row) (moduleSwitch, error) {
 // ModuleSwitches returns whether each module a parent has ever switched is
 // on. A module that is not in the map has never been switched, and is on.
 func (db *DB) ModuleSwitches(ctx context.Context) (map[string]bool, error) {
-	switches, err := queryAll(ctx, db.pool, "list module switches", scanModuleSwitch,
+	switches, err := QueryAll(ctx, db, "list module switches", scanModuleSwitch,
 		`SELECT module_id, enabled FROM module_switches`)
 	if err != nil {
 		return nil, err
@@ -35,16 +33,16 @@ func (db *DB) ModuleSwitches(ctx context.Context) (map[string]bool, error) {
 
 // ModuleSwitch records that a module is on or off.
 func (db *DB) ModuleSwitch(ctx context.Context, id string, enabled bool) error {
-	return exec(ctx, db.pool, "switch module", `
+	return Exec(ctx, db, "switch module", `
 		INSERT INTO module_switches (module_id, enabled, updated_at) VALUES ($1, $2, $3)
 		ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = EXCLUDED.updated_at`,
-		id, enabled, db.now())
+		id, enabled, db.Now())
 }
 
 // ModuleSettings returns what a parent has set for one module, as the JSON
 // object the module keeps. A module nobody has set anything for has "{}".
 func (db *DB) ModuleSettings(ctx context.Context, id string) ([]byte, error) {
-	settings, err := queryOne(ctx, db.pool, "read module settings", scanValue[[]byte],
+	settings, err := QueryOne(ctx, db, "read module settings", Value[[]byte],
 		`SELECT settings FROM module_settings WHERE module_id = $1`, id)
 	if errors.Is(err, ErrNotFound) {
 		return []byte("{}"), nil
@@ -55,8 +53,8 @@ func (db *DB) ModuleSettings(ctx context.Context, id string) ([]byte, error) {
 // ModuleSettingsSet replaces what a parent has set for one module. The
 // settings must be a JSON object.
 func (db *DB) ModuleSettingsSet(ctx context.Context, id string, settings []byte) error {
-	return exec(ctx, db.pool, "set module settings", `
+	return Exec(ctx, db, "set module settings", `
 		INSERT INTO module_settings (module_id, settings, updated_at) VALUES ($1, $2, $3)
 		ON CONFLICT (module_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = EXCLUDED.updated_at`,
-		id, settings, db.now())
+		id, settings, db.Now())
 }

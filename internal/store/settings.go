@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 )
 
@@ -44,7 +42,7 @@ type SettingsParams struct {
 
 const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, updated_at`
 
-func scanSettings(row pgx.Row) (Settings, error) {
+func scanSettings(row Row) (Settings, error) {
 	var s Settings
 	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &s.UpdatedAt)
 	return s, err
@@ -53,16 +51,16 @@ func scanSettings(row pgx.Row) (Settings, error) {
 // SettingsGet returns the household settings. The row always exists: the
 // migration inserts it.
 func (db *DB) SettingsGet(ctx context.Context) (Settings, error) {
-	return queryOne(ctx, db.pool, "get settings", scanSettings,
+	return QueryOne(ctx, db, "get settings", scanSettings,
 		`SELECT `+settingsColumns+` FROM household_settings WHERE id = 1`)
 }
 
 // SettingsUpdate replaces the household settings.
 func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, error) {
-	return queryOne(ctx, db.pool, "update settings", scanSettings, `
+	return QueryOne(ctx, db, "update settings", scanSettings, `
 		UPDATE household_settings
 		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, updated_at = $5
 		WHERE id = 1
 		RETURNING `+settingsColumns,
-		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, db.now())
+		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, db.Now())
 }
