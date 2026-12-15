@@ -117,9 +117,12 @@ export function integrationAccount(
 export function integrationRun(overrides: Partial<IntegrationRun> = {}): IntegrationRun {
   return {
     id: 1,
+    key: 'home_assistant',
+    name: 'Home Assistant',
     cause: 'timer',
     startedAt: NOW,
     finishedAt: NOW,
+    tookMs: 420,
     isOk: true,
     failure: '',
     fetched: 12,
@@ -131,7 +134,7 @@ export function integrationRun(overrides: Partial<IntegrationRun> = {}): Integra
 export function integrationRunList(
   overrides: Partial<IntegrationRunList> = {},
 ): IntegrationRunList {
-  return { runs: [integrationRun()], ...overrides };
+  return { runs: [integrationRun()], hasMore: false, ...overrides };
 }
 
 export function integrationAuthorize(

@@ -39,9 +39,10 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Describe("Runs its sync without waiting for the timer and answers with the integration as it is "+
 			"afterwards. 409 when it is not set up or is not read on a timer."),
 		kit.Touches("integrations")), s.syncIntegration)
-	huma.Register(api, kit.Op("list-integration-runs", http.MethodGet, "/integrations/{key}/runs",
-		"The fetch log of an outside system", "Integrations", auth.CapParent,
-		kit.Describe("Its latest attempts, newest first: when, why, how it went and how much it brought.")),
+	huma.Register(api, kit.Op("list-integration-runs", http.MethodGet, "/integration-runs",
+		"The fetch log of the outside systems", "Integrations", auth.CapParent,
+		kit.Describe("Every attempt to reach an outside system, newest first: when, why, as whom, how it went and how "+
+			"much it brought. Narrow it to one integration, one cause or one result. Two weeks are kept.")),
 		s.listIntegrationRuns)
 	huma.Register(api, kit.Op("authorize-integration", http.MethodPost, "/integrations/{key}/authorize",
 		"Begin connecting your own account to an outside system", "Integrations", auth.CapParent,
@@ -168,7 +169,7 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 		}
 		out.Body.Integrations = append(out.Body.Integrations, wire.Integration{
 			Key: p.Key, Name: p.Name, Detail: p.Detail, State: kit.IntegrationPlanned,
-			MissingEnv: []string{}, Fields: []wire.IntegrationField{},
+			MissingEnv: []string{}, Fields: []wire.IntegrationField{}, Accounts: []wire.IntegrationAccount{},
 		})
 	}
 	return out, nil
@@ -290,15 +291,22 @@ type integrationRunsOutput struct {
 	Body wire.IntegrationRunList
 }
 
-func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationKey) (*integrationRunsOutput, error) {
-	if _, err := s.declared(ctx, in.Key); err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	runs, err := s.db.IntegrationRuns(ctx, in.Key, 50)
+type integrationRunsInput struct {
+	Key    string `query:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"Only this integration's."`
+	Cause  string `query:"cause" enum:"timer,manual,check" doc:"Only attempts made for this reason."`
+	Result string `query:"result" enum:"ok,failed" doc:"Only attempts that went this way."`
+	Limit  int    `query:"limit" minimum:"1" maximum:"500" default:"50" doc:"The most to return."`
+}
+
+func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationRunsInput) (*integrationRunsOutput, error) {
+	// One more than asked for says whether there are older ones.
+	runs, err := s.db.IntegrationRuns(ctx, store.IntegrationRunFilter{
+		Key: in.Key, Cause: in.Cause, Result: in.Result, Limit: in.Limit + 1,
+	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	accounts, err := s.db.IntegrationAccounts(ctx, in.Key)
+	accounts, err := s.db.IntegrationAccounts(ctx, "")
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -307,10 +315,20 @@ func (s *Server) listIntegrationRuns(ctx context.Context, in *integrationKey) (*
 		personOf[accounts[i].ID] = accounts[i].PersonID
 	}
 	out := &integrationRunsOutput{Body: wire.IntegrationRunList{Runs: make([]wire.IntegrationRun, 0, len(runs))}}
+	if len(runs) > in.Limit {
+		runs, out.Body.HasMore = runs[:in.Limit], true
+	}
 	for i := range runs {
 		run := wire.IntegrationRun{
-			ID: runs[i].ID, Cause: runs[i].Cause, StartedAt: runs[i].StartedAt, FinishedAt: runs[i].FinishedAt,
+			ID: runs[i].ID, Key: runs[i].Key, Name: runs[i].Key, Cause: runs[i].Cause,
+			StartedAt: runs[i].StartedAt, FinishedAt: runs[i].FinishedAt,
 			IsOK: runs[i].Failure == "", Failure: runs[i].Failure, Fetched: runs[i].Fetched, Changed: runs[i].Changed,
+			TookMs: runs[i].FinishedAt.Sub(runs[i].StartedAt).Milliseconds(),
+		}
+		// The log outlives a module being switched off, so the name comes
+		// from what is declared, not from what Admin lists.
+		if declared, ok := kit.IntegrationOf(s.home, runs[i].Key); ok {
+			run.Name = declared.Name
 		}
 		if runs[i].AccountID != nil {
 			if person, ok := personOf[*runs[i].AccountID]; ok {

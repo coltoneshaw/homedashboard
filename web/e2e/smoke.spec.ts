@@ -24,3 +24,20 @@ wall('an enrolled wall opens on today, and a parent reaches Admin', async ({ pag
   await page.goto('/admin/people');
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
 });
+
+// The screens that draw what the real server sends about outside systems. A
+// component test answers with fixtures, so a list the server sends as null
+// only shows here.
+wall('a parent sees the integrations, the logs and the calendars', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
+  await page.goto('/admin/integrations');
+  const built = page.getByRole('list', { name: 'Integrations' });
+  await expect(built.getByRole('listitem', { name: 'Google Calendar' })).toBeVisible();
+  await expect(built.getByRole('listitem', { name: 'Budget' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
+  await page.getByRole('link', { name: 'See everything that was fetched' }).click();
+  await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
+  await expect(page.getByText('Nothing has been fetched yet.')).toBeVisible();
+  await page.goto('/admin/calendar');
+  await expect(page.getByText('No calendars yet.')).toBeVisible();
+});

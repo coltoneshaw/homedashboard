@@ -110,7 +110,7 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `PUT /integrations/{key}` | sets its fields |
 | `POST /integrations/{key}/check` | runs its `Check` now and answers with the integration as it is afterwards |
 | `POST /integrations/{key}/sync` | runs its `Sync` now, the same |
-| `GET /integrations/{key}/runs` | the fetch log, newest first |
+| `GET /integration-runs` | the fetch log of every integration, newest first; narrowed with `key`, `cause`, `result` and `limit`. Admin, Logs is this |
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
 

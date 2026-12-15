@@ -5,14 +5,14 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import {
   integration,
   integrationAccount,
-  integrationRun,
   personList,
   plannedIntegration,
+  session,
 } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 describe('IntegrationsAdmin', () => {
-  it('says what each needs, and never asks for a secret', async () => {
+  it('says what each needs, never asks for a secret, and lists the planned ones apart', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
@@ -23,20 +23,20 @@ describe('IntegrationsAdmin', () => {
       }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    const list = await screen.findByRole('list', { name: 'Integrations' });
-    const home = within(within(list).getByRole('listitem', { name: 'Home Assistant' }));
+    const list = within(await screen.findByRole('list', { name: 'Integrations' }));
+    // Only what a module has built is a row to work in.
+    expect(list.getAllByRole('listitem')).toHaveLength(1);
+    const home = within(list.getByRole('listitem', { name: 'Home Assistant' }));
     expect(home.getByText('Needs setting up')).toBeVisible();
     expect(home.getByText('INTEGRATION_HOME_ASSISTANT_TOKEN')).toBeVisible();
     expect(home.getByRole('button', { name: 'Check now' })).toBeDisabled();
-    // The only thing to type is the address.
-    expect(home.getAllByRole('textbox')).toHaveLength(1);
+    expect(home.queryByRole('textbox')).toBeNull();
 
-    const strava = within(within(list).getByRole('listitem', { name: 'Strava' }));
-    expect(strava.getByText('Planned')).toBeVisible();
-    expect(strava.queryByRole('button')).toBeNull();
+    const planned = screen.getByRole('rowheader', { name: 'Strava' }).closest('tr');
+    expect(planned).toHaveTextContent('Phase 8: fitness.');
   });
 
-  it('saves a field, then checks and shows why it is failing', async () => {
+  it('saves a setting from its dialog, then checks and shows why it is failing', async () => {
     let kept = integration({ state: 'ready' });
     const saved: unknown[] = [];
     stubApi({
@@ -57,12 +57,15 @@ describe('IntegrationsAdmin', () => {
       },
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    const address = await screen.findByRole('textbox', { name: /Address/ });
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Home Assistant settings' }));
+    const address = dialog.getByRole('textbox', { name: /Address/ });
     await userEvent.clear(address);
     await userEvent.type(address, 'https://ha.home:8123');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByDisplayValue('https://ha.home:8123')).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
     expect(saved).toEqual([['home_assistant', { url: 'https://ha.home:8123' }]]);
 
     await userEvent.click(screen.getByRole('button', { name: 'Check now' }));
@@ -123,7 +126,39 @@ describe('IntegrationsAdmin', () => {
     expect(asked).toEqual(['google_calendar', 'forget 2']);
   });
 
-  it('says how it has been doing, syncs on request and shows the fetch log', async () => {
+  it('offers one thing to do: nothing more to connect once my account is', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
+      'GET /session': () => session({ personId: 1 }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'google_calendar',
+            name: 'Google Calendar',
+            fields: [],
+            isPerPerson: true,
+            canSync: true,
+            accounts: [integrationAccount({ personId: 1 })],
+          }),
+        ],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const card = within(await screen.findByRole('listitem', { name: 'Google Calendar' }));
+    expect(card.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+    await waitFor(() => {
+      expect(card.queryByRole('button', { name: /Connect my account/ })).toBeNull();
+    });
+    // A sync asks the same thing a check would, so there is one button.
+    expect(card.queryByRole('button', { name: 'Check now' })).toBeNull();
+    expect(card.getByRole('link', { name: 'Logs' })).toHaveAttribute(
+      'href',
+      '/admin/logs?integration=google_calendar',
+    );
+  });
+
+  it('says how it has been doing and syncs on request', async () => {
     let budget = integration({
       key: 'budget',
       name: 'Budget',
@@ -142,35 +177,14 @@ describe('IntegrationsAdmin', () => {
         budget = { ...budget, state: 'connected', failure: '', failures: 0 };
         return budget;
       },
-      'GET /integrations/{key}/runs': () => ({
-        runs: [
-          integrationRun({
-            id: 2,
-            isOk: false,
-            failure: 'It did not answer.',
-            fetched: 0,
-            changed: 0,
-          }),
-          integrationRun({ id: 1, cause: 'manual', fetched: 31, changed: 4 }),
-        ],
-      }),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const card = within(await screen.findByRole('listitem', { name: 'Budget' }));
-    expect(card.getByText(/It has failed 3 times in a row\./)).toBeVisible();
-    expect(card.getByText(/Last answered Dec 14, 9:00 AM\./)).toBeVisible();
-    expect(card.getByText(/Read next Dec 14, 11:00 AM\./)).toBeVisible();
-
-    await userEvent.click(card.getByRole('button', { name: 'Fetch log' }));
-    const log = within(await screen.findByRole('dialog', { name: 'Fetch log: Budget' }));
-    const rows = await log.findAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent('On its timer');
-    expect(rows[1]).toHaveTextContent('It did not answer.');
-    expect(rows[2]).toHaveTextContent('Asked for');
-    expect(rows[2]).toHaveTextContent('Worked');
-    expect(rows[2]).toHaveTextContent('31');
-    await userEvent.keyboard('{Escape}');
+    expect(
+      card.getByText(
+        'Last answered Dec 14, 9:00 AM · Failed 3 times in a row · Read next Dec 14, 11:00 AM',
+      ),
+    ).toBeVisible();
 
     await userEvent.click(card.getByRole('button', { name: 'Sync now' }));
     expect(await card.findByText('Connected')).toBeVisible();

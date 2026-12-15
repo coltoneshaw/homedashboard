@@ -16,14 +16,29 @@ export function useIntegrations() {
 }
 
 /**
-One system's fetch log: its latest attempts, newest first. Read only while
-someone has it open.
+What narrows the fetch log; a part left out does not narrow.
 */
-export function useIntegrationRuns(key: string | undefined) {
+export interface FetchLogFilter {
+  key?: string;
+  cause?: 'timer' | 'manual' | 'check';
+  result?: 'ok' | 'failed';
+  limit: number;
+}
+
+/**
+How often an open log asks again, so a run that just finished turns up.
+*/
+const ASK_EVERY = 30_000;
+
+/**
+The fetch log: every attempt to reach an outside system, newest first.
+*/
+export function useFetchLog(filter: FetchLogFilter) {
   return useQuery({
-    queryKey: qk.integrations.sub('runs', { key: key ?? '' }),
-    queryFn: () => api('GET /integrations/{key}/runs', { path: { key: key ?? '' } }),
-    enabled: key !== undefined,
+    queryKey: qk.integrations.sub('runs', { ...filter }),
+    queryFn: () => api('GET /integration-runs', { query: { ...filter } }),
+    placeholderData: (before) => before,
+    refetchInterval: ASK_EVERY,
     retry: false,
   });
 }

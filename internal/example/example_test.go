@@ -318,7 +318,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	// attempt, newest first, saying why and how it went.
 	synced := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+example.Almanac+"/sync", nil)
 	apitest.WantStatus(t, synced, http.StatusOK)
-	logged := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/"+example.Almanac+"/runs", nil)
+	logged := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key="+example.Almanac, nil)
 	apitest.WantStatus(t, logged, http.StatusOK)
 	runs := apitest.Decode[wire.IntegrationRunList](t, logged).Runs
 	causes := make([]string, 0, len(runs))
@@ -332,8 +332,29 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		runs[4].Fetched != 1 || runs[4].Changed != 1 {
 		t.Fatalf("the fetch log: %+v", runs)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/integrations/"+example.Almanac+"/runs", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/integration-runs?key="+example.Almanac, nil),
 		http.StatusForbidden)
+	// The log narrows: to what failed, to one cause, and to so many.
+	narrowed := func(query string) wire.IntegrationRunList {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?"+query, nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.IntegrationRunList](t, resp)
+	}
+	if got := narrowed("result=failed"); len(got.Runs) != 2 || got.Runs[0].IsOK || got.Runs[0].Name != "Almanac" || got.HasMore {
+		t.Fatalf("the failed runs: %+v", got)
+	}
+	if got := narrowed("cause=check&result=ok"); len(got.Runs) != 1 || got.Runs[0].Cause != "check" {
+		t.Fatalf("the checks that worked: %+v", got)
+	}
+	if got := narrowed("limit=2"); len(got.Runs) != 2 || !got.HasMore || got.Runs[0].Cause != "manual" {
+		t.Fatalf("the newest two: %+v", got)
+	}
+	if got := narrowed("key=nothing_by_this_name"); len(got.Runs) != 0 || got.Runs == nil {
+		t.Fatalf("an integration nobody declares: %+v", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?result=maybe", nil),
+		http.StatusUnprocessableEntity)
 
 	// Switched off while it is failing: the notice comes down, Admin no
 	// longer lists it, nothing about it answers and its job asks nothing.
@@ -354,7 +375,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		}
 	}
 	for _, call := range [][2]string{
-		{http.MethodPost, "/sync"}, {http.MethodPost, "/check"}, {http.MethodGet, "/runs"}, {http.MethodPost, "/authorize"},
+		{http.MethodPost, "/sync"}, {http.MethodPost, "/check"}, {http.MethodPost, "/authorize"},
 	} {
 		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), call[0], "/api/v1/integrations/"+example.Almanac+call[1], nil),
 			http.StatusNotFound)

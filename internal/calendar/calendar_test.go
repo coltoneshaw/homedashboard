@@ -435,7 +435,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	// Nothing a screen was given names a secret, a token, a calendar's
 	// address or where Google is.
 	runs := apitest.Decode[wire.IntegrationRunList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/google_calendar/runs", nil)).Runs
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key=google_calendar", nil)).Runs
 	said := make([]string, 0, len(runs)+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {

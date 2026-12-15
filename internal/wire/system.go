@@ -91,6 +91,9 @@ type IntegrationAccount struct {
 // log.
 type IntegrationRun struct {
 	ID int64 `json:"id"`
+	// Key is the integration's, and Name what a parent knows it as.
+	Key  string `json:"key"`
+	Name string `json:"name"`
 	// PersonID is whose connection it was, for a system each parent
 	// connects.
 	PersonID *int64 `json:"personId,omitempty"`
@@ -106,11 +109,15 @@ type IntegrationRun struct {
 	Fetched int `json:"fetched"`
 	// Changed is how many of those were new or different.
 	Changed int `json:"changed"`
+	// TookMs is how long it took, in milliseconds.
+	TookMs int64 `json:"tookMs"`
 }
 
-// IntegrationRunList is the answer from GET /api/v1/integrations/{key}/runs.
+// IntegrationRunList is the answer from GET /api/v1/integration-runs.
 type IntegrationRunList struct {
 	Runs []IntegrationRun `json:"runs"`
+	// HasMore says there are older ones than these: ask with a higher limit.
+	HasMore bool `json:"hasMore"`
 }
 
 // IntegrationAuthorize is where to send a parent so they can give an

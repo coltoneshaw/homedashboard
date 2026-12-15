@@ -259,7 +259,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// Nothing a screen is given names a secret, a token or where YNAB is,
 	// and the fetch log carries counts, never an amount.
 	runs := apitest.Decode[wire.IntegrationRunList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/runs", nil)).Runs
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integration-runs?key=budget", nil)).Runs
 	said := make([]string, 0, len(runs)+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {

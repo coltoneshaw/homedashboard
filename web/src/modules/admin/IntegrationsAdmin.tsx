@@ -1,8 +1,8 @@
-import { Code, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Code, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { whenWords } from '@/lib/dates';
-import type { Integration, IntegrationAccount, IntegrationRun } from '@/lib/wire';
+import type { Integration, IntegrationAccount } from '@/lib/wire';
 import { useAdminPeople } from '@/shared/admin';
 import { useNow, useSession } from '@/shared/board';
 import {
@@ -12,31 +12,23 @@ import {
   ConfirmDialog,
   DataTable,
   Dialog,
+  Form,
   Panel,
   Text,
+  TextLink,
   Title,
 } from '@/shared/ds';
+import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { stateWords } from './integrationWords';
 import {
   useAuthorizeIntegration,
   useCheckIntegration,
   useDisconnectIntegration,
-  useIntegrationRuns,
   useIntegrations,
   useSetIntegration,
   useSyncIntegration,
 } from './useIntegrations';
-
-const states = {
-  planned: { words: 'Planned', tone: 'plain' },
-  needs_setup: { words: 'Needs setting up', tone: 'attention' },
-  needs_connecting: { words: 'Needs connecting', tone: 'attention' },
-  ready: { words: 'Not tried yet', tone: 'plain' },
-  connected: { words: 'Connected', tone: 'good' },
-  failing: { words: 'Not answering', tone: 'urgent' },
-} as const;
-
-const causes = { timer: 'On its timer', manual: 'Asked for', check: 'A check' } as const;
 
 /**
 Where to send the browser: off the app, to the system a parent connects.
@@ -46,22 +38,22 @@ function leaveFor(address: string) {
 }
 
 /**
-How an integration has been doing: when it last answered, how long it has
-been failing, and when it is read next.
+How an integration has been doing, in one line: when it last answered, how
+long it has been failing, and when it is read next.
 */
 function Health({ integration }: { integration: Integration }) {
   const { timezone } = useNow();
-  const lines = [
-    integration.okAt === undefined ? '' : `Last answered ${whenWords(integration.okAt, timezone)}.`,
-    integration.failures > 1 ? `It has failed ${String(integration.failures)} times in a row.` : '',
+  const parts = [
+    integration.okAt === undefined ? '' : `Last answered ${whenWords(integration.okAt, timezone)}`,
+    integration.failures > 1 ? `Failed ${String(integration.failures)} times in a row` : '',
     integration.nextSyncAt === undefined
       ? ''
-      : `Read next ${whenWords(integration.nextSyncAt, timezone)}.`,
-  ].filter((line) => line !== '');
-  if (lines.length === 0) return null;
+      : `Read next ${whenWords(integration.nextSyncAt, timezone)}`,
+  ].filter((part) => part !== '');
+  if (parts.length === 0) return null;
   return (
     <Text size="sm" tone="quiet">
-      {lines.join(' ')}
+      {parts.join(' · ')}
     </Text>
   );
 }
@@ -78,18 +70,26 @@ function Accounts({ integration }: { integration: Integration }) {
   const nameOf = (personId: number) =>
     people.find((person) => person.id === String(personId))?.name ?? 'Someone';
   return (
-    <Stack gap="xs" role="list" aria-label={`Connected to ${integration.name}`}>
-      {integration.accounts.map((account) => (
-        <Stack key={account.personId} gap={2} role="listitem">
-          <Group justify="space-between" wrap="nowrap">
-            <Group gap="xs">
-              <Text>{nameOf(account.personId)}</Text>
-              <Badge tone={states[account.state].tone} size="sm">
-                {states[account.state].words}
-              </Badge>
-            </Group>
+    <Stack gap="xs">
+      <Text kind="label">Connected as</Text>
+      <Stack gap="xs" role="list" aria-label={`Connected to ${integration.name}`}>
+        {integration.accounts.map((account) => (
+          <Group key={account.personId} justify="space-between" wrap="nowrap" role="listitem">
+            <Stack gap={0}>
+              <Group gap="xs">
+                <Text kind="strong">{nameOf(account.personId)}</Text>
+                <Badge tone={stateWords[account.state].tone} size="sm">
+                  {stateWords[account.state].words}
+                </Badge>
+              </Group>
+              {account.failure ? (
+                <Text size="sm" tone="quiet">
+                  {account.failure}
+                </Text>
+              ) : null}
+            </Stack>
             <Button
-              kind="quiet"
+              kind="soft-danger"
               size="compact-sm"
               onClick={() => {
                 setLeaving(account);
@@ -98,13 +98,8 @@ function Accounts({ integration }: { integration: Integration }) {
               Disconnect
             </Button>
           </Group>
-          {account.failure ? (
-            <Text size="sm" tone="quiet">
-              {account.failure}
-            </Text>
-          ) : null}
-        </Stack>
-      ))}
+        ))}
+      </Stack>
       <ConfirmDialog
         opened={leaving !== undefined}
         title={`Disconnect ${leaving ? nameOf(leaving.personId) : ''}?`}
@@ -123,105 +118,158 @@ function Accounts({ integration }: { integration: Integration }) {
 }
 
 /**
-The fetch log of one integration: every recent attempt, newest first.
+The fields a parent sets for one integration, in a dialog of their own so
+the list stays a list.
 */
-function FetchLog({
+function Settings({
   integration,
+  isOpen,
   onClose,
 }: {
-  integration: Integration | undefined;
+  integration: Integration;
+  isOpen: boolean;
   onClose: () => void;
 }) {
-  const runs = useIntegrationRuns(integration?.key);
-  const people = useAdminPeople();
-  const { timezone } = useNow();
+  const set = useSetIntegration();
+  const kept = Object.fromEntries(integration.fields.map((field) => [field.key, field.value]));
+  const [draft = kept, setDraft] = useState<Record<string, string>>();
+  const fields: readonly FormField<Record<string, string>>[] = integration.fields.map((field) => ({
+    kind: 'text',
+    key: field.key,
+    label: field.label,
+    description: field.help,
+    isRequired: field.isRequired,
+  }));
+  const close = () => {
+    setDraft(undefined);
+    onClose();
+  };
   return (
-    <Dialog
-      opened={integration !== undefined}
-      onClose={onClose}
-      title={`Fetch log: ${integration?.name ?? ''}`}
-      size="xl"
-    >
-      <QueryState query={runs} errorTitle="Could not load the fetch log">
-        {(log) => (
-          <DataTable<IntegrationRun>
-            rows={log.runs}
-            rowKey={(run) => run.id}
-            minWidth={560}
-            isPlain
-            empty="Nothing has been tried yet."
-            columns={[
-              {
-                header: 'When',
-                cell: (run) => whenWords(run.startedAt, timezone),
-                isRowHeader: true,
-              },
-              { header: 'Why', cell: (run) => causes[run.cause] },
-              {
-                header: 'As',
-                cell: (run) =>
-                  people.find((person) => person.id === String(run.personId ?? ''))?.name ?? '',
-              },
-              {
-                header: 'How it went',
-                cell: (run) =>
-                  run.isOk ? (
-                    <Badge tone="good" size="sm">
-                      Worked
-                    </Badge>
-                  ) : (
-                    run.failure
-                  ),
-              },
-              { header: 'Fetched', cell: (run) => run.fetched },
-              { header: 'Changed', cell: (run) => run.changed },
-            ]}
-          />
-        )}
-      </QueryState>
+    <Dialog opened={isOpen} onClose={close} title={`${integration.name} settings`}>
+      <Form
+        fields={fields}
+        value={draft}
+        onChange={setDraft}
+        onCancel={close}
+        error={set.error?.message}
+        isBusy={set.isPending}
+        onSubmit={(settings) => {
+          set.mutate({ key: integration.key, settings }, { onSuccess: close });
+        }}
+      />
     </Dialog>
   );
 }
 
 /**
-One outside system: what it brings, how it is doing, what the server still
-needs to be started with, the fields a parent fills in, and who has
-connected.
+What a parent can do with one integration. One button is the main thing to
+do next: connect, set it up, or read it now.
 */
-function IntegrationCard({
-  integration,
-  onOpenLog,
-}: {
-  integration: Integration;
-  onOpenLog: () => void;
-}) {
-  const set = useSetIntegration();
+function Actions({ integration }: { integration: Integration }) {
   const check = useCheckIntegration();
   const sync = useSyncIntegration();
   const authorize = useAuthorizeIntegration();
   const session = useSession();
-  const [typed, setTyped] = useState<Record<string, string>>({});
-  const state = states[integration.state];
-  const valueOf = (key: string, kept: string) => typed[key] ?? kept;
-  const isChanged = integration.fields.some(
-    (field) => valueOf(field.key, field.value) !== field.value,
-  );
-  const error = set.error ?? check.error ?? sync.error ?? authorize.error;
+  const [isSetting, setIsSetting] = useState(false);
+  const mine = integration.accounts.find((account) => account.personId === session.data?.personId);
   const isSetUp = integration.state !== 'needs_setup';
-  const canAsk = isSetUp && integration.state !== 'needs_connecting' && !isChanged;
-  const isMine = integration.accounts.some(
-    (account) => account.personId === session.data?.personId,
-  );
+  const canAsk = isSetUp && integration.state !== 'needs_connecting';
+  const shouldConnect = integration.isPerPerson && (mine === undefined || mine.state === 'failing');
+  const shouldSet = integration.fields.some((field) => field.isRequired && field.value === '');
+  const error = check.error ?? sync.error ?? authorize.error;
   return (
-    <Panel kind="outlined" p="md" role="listitem" aria-label={integration.name}>
-      <Stack gap="sm">
-        <Group justify="space-between" wrap="nowrap" align="flex-start">
-          <Title order={3} size="h4">
-            {integration.name}
-          </Title>
-          <Badge tone={state.tone}>{state.words}</Badge>
+    <Stack gap="xs" align="flex-end">
+      <Group gap="sm" justify="flex-end">
+        {shouldConnect ? (
+          <Button
+            disabled={!isSetUp || authorize.isPending}
+            onClick={() => {
+              authorize.mutate(integration.key, {
+                onSuccess: (answer) => {
+                  leaveFor(answer.url);
+                },
+              });
+            }}
+          >
+            {mine === undefined ? 'Connect my account' : 'Connect my account again'}
+          </Button>
+        ) : null}
+        {integration.fields.length > 0 ? (
+          <Button
+            kind={shouldSet ? 'primary' : 'quiet'}
+            onClick={() => {
+              setIsSetting(true);
+            }}
+          >
+            Settings
+          </Button>
+        ) : null}
+        {integration.canSync ? (
+          <Button
+            kind={shouldConnect || shouldSet ? 'quiet' : 'primary'}
+            disabled={!canAsk}
+            loading={sync.isPending}
+            onClick={() => {
+              sync.mutate(integration.key);
+            }}
+          >
+            Sync now
+          </Button>
+        ) : null}
+        {integration.canCheck && !integration.canSync ? (
+          <Button
+            kind="quiet"
+            disabled={!canAsk}
+            loading={check.isPending}
+            onClick={() => {
+              check.mutate(integration.key);
+            }}
+          >
+            Check now
+          </Button>
+        ) : null}
+        <TextLink component={Link} to={`/admin/logs?integration=${integration.key}`} size="sm">
+          Logs
+        </TextLink>
+      </Group>
+      {error ? (
+        <Text size="sm" tone="attention" role="alert">
+          {error.message}
+        </Text>
+      ) : null}
+      <Settings
+        integration={integration}
+        isOpen={isSetting}
+        onClose={() => {
+          setIsSetting(false);
+        }}
+      />
+    </Stack>
+  );
+}
+
+/**
+One outside system a module has built: what it brings, how it is doing,
+what it still needs, who has connected, and what to do next.
+*/
+function IntegrationRow({ integration }: { integration: Integration }) {
+  const state = stateWords[integration.state];
+  return (
+    <Panel kind="outlined" p="lg" role="listitem" aria-label={integration.name}>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-start" gap="lg">
+          <Stack gap={4} flex={1} miw={240}>
+            <Group gap="sm">
+              <Title order={3} size="h4">
+                {integration.name}
+              </Title>
+              <Badge tone={state.tone}>{state.words}</Badge>
+            </Group>
+            <Text tone="quiet">{integration.detail}</Text>
+            <Health integration={integration} />
+          </Stack>
+          <Actions integration={integration} />
         </Group>
-        <Text tone="quiet">{integration.detail}</Text>
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
             {integration.failure}
@@ -239,91 +287,7 @@ function IntegrationCard({
             </Stack>
           </Callout>
         ) : null}
-        <Health integration={integration} />
-        {integration.fields.map((field) => (
-          <TextInput
-            key={field.key}
-            label={field.label}
-            description={field.help}
-            required={field.isRequired}
-            value={valueOf(field.key, field.value)}
-            onChange={(event) => {
-              setTyped({ ...typed, [field.key]: event.currentTarget.value });
-            }}
-          />
-        ))}
         <Accounts integration={integration} />
-        {error ? (
-          <Callout kind="error" title="That did not work">
-            {error.message}
-          </Callout>
-        ) : null}
-        {integration.state === 'planned' ? null : (
-          <Group gap="sm">
-            {integration.fields.length > 0 ? (
-              <Button
-                disabled={!isChanged || set.isPending}
-                onClick={() => {
-                  const settings = Object.fromEntries(
-                    integration.fields.map((field) => [field.key, valueOf(field.key, field.value)]),
-                  );
-                  set.mutate(
-                    { key: integration.key, settings },
-                    {
-                      onSuccess: () => {
-                        setTyped({});
-                      },
-                    },
-                  );
-                }}
-              >
-                Save
-              </Button>
-            ) : null}
-            {integration.isPerPerson ? (
-              <Button
-                kind={isMine ? 'quiet' : 'primary'}
-                disabled={!isSetUp || authorize.isPending}
-                onClick={() => {
-                  authorize.mutate(integration.key, {
-                    onSuccess: (answer) => {
-                      leaveFor(answer.url);
-                    },
-                  });
-                }}
-              >
-                {isMine ? 'Connect my account again' : 'Connect my account'}
-              </Button>
-            ) : null}
-            {integration.canSync ? (
-              <Button
-                kind="quiet"
-                disabled={!canAsk || sync.isPending}
-                onClick={() => {
-                  sync.mutate(integration.key);
-                }}
-              >
-                Sync now
-              </Button>
-            ) : null}
-            {integration.canCheck ? (
-              <Button
-                kind="quiet"
-                disabled={!canAsk || check.isPending}
-                onClick={() => {
-                  check.mutate(integration.key);
-                }}
-              >
-                Check now
-              </Button>
-            ) : null}
-            {integration.canSync || integration.canCheck ? (
-              <Button kind="quiet" onClick={onOpenLog}>
-                Fetch log
-              </Button>
-            ) : null}
-          </Group>
-        )}
       </Stack>
     </Panel>
   );
@@ -356,42 +320,55 @@ function CameBack({ integrations }: { integrations: readonly Integration[] }) {
 }
 
 /**
-Admin, Integrations: the outside systems the dashboard reads from. Each is
-declared by the module that uses it; the ones the plan names and nobody has
-built yet are listed as planned.
+Admin, Integrations: the outside systems the dashboard reads from. The ones
+a module has built come first, each with what to do next; the ones the plan
+names and nobody has built yet are a short list underneath.
 */
 export function IntegrationsAdmin() {
   const integrations = useIntegrations();
-  const [logOf, setLogOf] = useState<string>();
   return (
     <Stack gap="md">
-      <Stack gap={0}>
-        <Title order={2}>Integrations</Title>
-        <Text tone="quiet">Outside services the dashboard reads from.</Text>
-      </Stack>
+      <Group justify="space-between" align="flex-end">
+        <Stack gap={0}>
+          <Title order={2}>Integrations</Title>
+          <Text tone="quiet">Outside services the dashboard reads from.</Text>
+        </Stack>
+        <TextLink component={Link} to="/admin/logs">
+          See everything that was fetched
+        </TextLink>
+      </Group>
       <QueryState query={integrations} errorTitle="Could not load the integrations">
-        {(list) => (
-          <>
-            <CameBack integrations={list.integrations} />
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} role="list" aria-label="Integrations">
-              {list.integrations.map((integration) => (
-                <IntegrationCard
-                  key={integration.key}
-                  integration={integration}
-                  onOpenLog={() => {
-                    setLogOf(integration.key);
-                  }}
-                />
-              ))}
-            </SimpleGrid>
-            <FetchLog
-              integration={list.integrations.find((each) => each.key === logOf)}
-              onClose={() => {
-                setLogOf(undefined);
-              }}
-            />
-          </>
-        )}
+        {(list) => {
+          const built = list.integrations.filter((each) => each.state !== 'planned');
+          const planned = list.integrations.filter((each) => each.state === 'planned');
+          return (
+            <>
+              <CameBack integrations={list.integrations} />
+              <Stack gap="md" role="list" aria-label="Integrations">
+                {built.map((integration) => (
+                  <IntegrationRow key={integration.key} integration={integration} />
+                ))}
+              </Stack>
+              {planned.length > 0 ? (
+                <Stack gap="xs">
+                  <Title order={3} size="h4">
+                    Planned
+                  </Title>
+                  <DataTable<Integration>
+                    rows={planned}
+                    rowKey={(integration) => integration.key}
+                    minWidth={480}
+                    isPlain
+                    columns={[
+                      { header: 'Service', cell: (each) => each.name, isRowHeader: true },
+                      { header: 'What it will bring', cell: (each) => each.detail },
+                    ]}
+                  />
+                </Stack>
+              ) : null}
+            </>
+          );
+        }}
       </QueryState>
     </Stack>
   );

@@ -251,6 +251,10 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			}
 			continue
 		}
+		// A list a screen walks is never null, built or planned.
+		if i.Accounts == nil || i.Fields == nil || i.MissingEnv == nil {
+			t.Errorf("%s has a null list: %+v", i.Key, i)
+		}
 		if i.State != "planned" || i.Module != "" || !strings.Contains(i.Detail, "Phase ") {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}

@@ -6,6 +6,7 @@ import type { AdminSection } from '@/shared/board';
 import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
+import { LogsAdmin } from './LogsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
 import { NoticesAdmin } from './NoticesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
@@ -63,6 +64,12 @@ const last: readonly AdminSection[] = [
     label: 'Integrations',
     about: 'Outside services and what each will feed.',
     Component: IntegrationsAdmin,
+  },
+  {
+    path: 'logs',
+    label: 'Logs',
+    about: 'Every fetch from an outside service, and what failed.',
+    Component: LogsAdmin,
   },
 ];
 

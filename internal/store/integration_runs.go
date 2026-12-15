@@ -52,11 +52,25 @@ func (db *DB) IntegrationRunAdd(ctx context.Context, r IntegrationRun) error {
 		r.Key, r.AccountID, r.Cause, r.StartedAt, now, r.Failure, max(r.Fetched, 0), max(r.Changed, 0))
 }
 
-// IntegrationRuns returns an outside system's latest attempts, newest
-// first.
-func (db *DB) IntegrationRuns(ctx context.Context, key string, limit int) ([]IntegrationRun, error) {
-	return QueryAll(ctx, db, "list runs of integration "+key, scanIntegrationRun, `
+// IntegrationRunFilter narrows the fetch log. A zero field does not narrow.
+type IntegrationRunFilter struct {
+	// Key is one integration's.
+	Key string
+	// Cause is "timer", "manual" or "check".
+	Cause string
+	// Result is "ok" or "failed".
+	Result string
+	// Limit is the most rows to return.
+	Limit int
+}
+
+// IntegrationRuns returns the latest attempts to reach outside systems,
+// newest first.
+func (db *DB) IntegrationRuns(ctx context.Context, f IntegrationRunFilter) ([]IntegrationRun, error) {
+	return QueryAll(ctx, db, "list runs of integrations", scanIntegrationRun, `
 		SELECT `+integrationRunColumns+` FROM integration_runs
-		WHERE integration_key = $1
-		ORDER BY id DESC LIMIT $2`, key, limit)
+		WHERE ($1 = '' OR integration_key = $1)
+		  AND ($2 = '' OR cause = $2)
+		  AND ($3 = '' OR ($3 = 'failed') = (failure <> ''))
+		ORDER BY id DESC LIMIT $4`, f.Key, f.Cause, f.Result, f.Limit)
 }

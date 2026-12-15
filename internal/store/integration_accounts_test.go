@@ -109,7 +109,7 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if _, err := db.IntegrationAccountDelete(ctx, "google_calendar", parent.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("deleted twice: %v", err)
 	}
-	runs, err := db.IntegrationRuns(ctx, "google_calendar", 2)
+	runs, err := db.IntegrationRuns(ctx, store.IntegrationRunFilter{Key: "google_calendar", Limit: 2})
 	if err != nil || len(runs) != 2 || runs[0].Failure == "" || runs[0].AccountID != nil || !runs[0].StartedAt.After(runs[1].StartedAt) {
 		t.Fatalf("runs: %+v, %v", runs, err)
 	}
@@ -119,7 +119,7 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if err := db.IntegrationRunAdd(ctx, store.IntegrationRun{Key: "google_calendar", Cause: "manual", StartedAt: clk.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if runs, err = db.IntegrationRuns(ctx, "google_calendar", 50); err != nil || len(runs) != 1 || runs[0].Cause != "manual" {
+	if runs, err = db.IntegrationRuns(ctx, store.IntegrationRunFilter{Key: "google_calendar", Limit: 50}); err != nil || len(runs) != 1 || runs[0].Cause != "manual" {
 		t.Fatalf("after pruning: %+v, %v", runs, err)
 	}
 }

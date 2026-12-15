@@ -174,7 +174,7 @@ func failureSentence(err error) string {
 	case errors.Is(err, outside.ErrRevoked):
 		return "It needs connecting again."
 	case errors.Is(err, outside.ErrRefused):
-		return "It answered and refused the token it was given."
+		return "It answered and would not allow it. Check its token, and that it is switched on for this account."
 	case errors.Is(err, outside.ErrUnreachable):
 		return "It did not answer."
 	default:

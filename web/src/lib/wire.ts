@@ -860,6 +860,11 @@ export interface IntegrationAccount {
 export interface IntegrationRun {
   id: number /* int64 */;
   /**
+   * Key is the integration's, and Name what a parent knows it as.
+   */
+  key: string;
+  name: string;
+  /**
    * PersonID is whose connection it was, for a system each parent
    * connects.
    */
@@ -884,12 +889,20 @@ export interface IntegrationRun {
    * Changed is how many of those were new or different.
    */
   changed: number /* int */;
+  /**
+   * TookMs is how long it took, in milliseconds.
+   */
+  tookMs: number /* int64 */;
 }
 /**
- * IntegrationRunList is the answer from GET /api/v1/integrations/{key}/runs.
+ * IntegrationRunList is the answer from GET /api/v1/integration-runs.
  */
 export interface IntegrationRunList {
   runs: IntegrationRun[];
+  /**
+   * HasMore says there are older ones than these: ask with a higher limit.
+   */
+  hasMore: boolean;
 }
 /**
  * IntegrationAuthorize is where to send a parent so they can give an
