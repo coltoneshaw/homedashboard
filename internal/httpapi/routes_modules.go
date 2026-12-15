@@ -78,7 +78,7 @@ func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*modu
 	if m.Core && !in.Body.IsEnabled {
 		return nil, kit.Fail(ctx, s.log, home.Refused{Msg: m.Name + " cannot be switched off"})
 	}
-	if err := s.db.ModuleSwitch(ctx, m.ID, in.Body.IsEnabled); err != nil {
+	if err := s.mods.Switch(ctx, m.ID, in.Body.IsEnabled); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	s.publish(ctx, events.Event{Type: "module.updated", Topics: []string{"modules"}})

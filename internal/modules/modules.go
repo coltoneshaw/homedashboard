@@ -8,6 +8,8 @@
 //   - Router: its endpoints, served under the module and off when it is off.
 //   - Jobber: its background jobs, which rest while the module is off.
 //   - Seeder: its sample rows.
+//   - Starter and Stopper: what it does when its module comes on and goes
+//     off, at boot, at shutdown and when a parent flips the switch.
 //   - events.Sink: it hears every event before the screens do.
 //   - the interfaces in internal/home (TodoSource, DateContributor,
 //     GoalSource, ...): what it offers the screens that show several modules
@@ -22,6 +24,8 @@ package modules
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -33,6 +37,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/tasks"
 	"github.com/coltoneshaw/homedashboard/internal/themes"
 	"github.com/coltoneshaw/homedashboard/internal/today"
@@ -75,10 +80,30 @@ type Seeder interface {
 	Seed(ctx context.Context, env *seed.Env) error
 }
 
+// Starter is a service with something to do when its module comes on: open
+// a connection, warm a cache, begin listening. It is called at boot for a
+// module that is on, and when a parent switches the module on.
+type Starter interface {
+	Start(ctx context.Context) error
+}
+
+// Stopper is a service with something to undo when its module goes off. It
+// is called at shutdown for a module that is running, and when a parent
+// switches the module off.
+type Stopper interface {
+	Stop(ctx context.Context) error
+}
+
 // Registry is the modules, built once over the shared dependencies.
 type Registry struct {
 	deps home.Deps
 	list []Module
+	log  *slog.Logger
+
+	// mu guards running, and keeps one module from being started and
+	// stopped at the same moment.
+	mu      sync.Mutex
+	running map[string]bool
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -131,7 +156,11 @@ func Of(deps home.Deps, list []Module) *Registry {
 	if deps.Src == nil {
 		deps.Src = &home.Sources{}
 	}
-	r := &Registry{deps: deps, list: list}
+	log := deps.Log
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	r := &Registry{deps: deps, list: list, log: log, running: map[string]bool{}}
 	r.connect()
 	return r
 }
@@ -209,6 +238,113 @@ func (r *Registry) Enabled(ctx context.Context, id string) (bool, error) {
 	}
 	on, switched := switches[id]
 	return !switched || on, nil
+}
+
+// Start brings up every module that is switched on, in list order, and says
+// so in the log. A module that is off is named and left alone. It stops at
+// the first module that will not start.
+func (r *Registry) Start(ctx context.Context) error {
+	for _, m := range r.list {
+		on, err := r.Enabled(ctx, m.ID)
+		if err != nil {
+			return err
+		}
+		if !on {
+			r.log.Info("module is switched off, not starting it", "module", m.ID)
+			continue
+		}
+		if err := r.start(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Stop brings down every module that is running, last started first. It
+// goes on past a module that will not stop and returns the first error.
+func (r *Registry) Stop(ctx context.Context) error {
+	var first error
+	for i := len(r.list) - 1; i >= 0; i-- {
+		if err := r.stop(ctx, r.list[i]); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// Switch records that a module is on or off and starts or stops it to
+// match, at once: no restart. Switching a module to what it already is
+// changes nothing. The switch is written first, so a module that will not
+// start is still on, and is tried again the next time the server starts.
+// store.ErrNotFound when there is no such module.
+func (r *Registry) Switch(ctx context.Context, id string, on bool) error {
+	m, ok := r.Find(id)
+	if !ok {
+		return fmt.Errorf("modules: switch %q: %w", id, store.ErrNotFound)
+	}
+	if err := r.deps.DB.ModuleSwitch(ctx, id, on); err != nil {
+		return fmt.Errorf("modules: switch %s: %w", id, err)
+	}
+	if on || m.Core {
+		return r.start(ctx, m)
+	}
+	return r.stop(ctx, m)
+}
+
+// Running says whether a module has been started and not stopped.
+func (r *Registry) Running(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.running[id]
+}
+
+func (r *Registry) start(ctx context.Context, m Module) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.running[m.ID] {
+		return nil
+	}
+	r.log.Info("starting module", "module", m.ID)
+	for _, svc := range m.Services {
+		v, ok := svc.(Starter)
+		if !ok {
+			continue
+		}
+		if err := v.Start(ctx); err != nil {
+			r.log.Error("module did not start", "module", m.ID, "service", fmt.Sprintf("%T", svc), "error", err)
+			return fmt.Errorf("modules: start %s: %w", m.ID, err)
+		}
+	}
+	r.running[m.ID] = true
+	r.log.Info("module started", "module", m.ID)
+	return nil
+}
+
+func (r *Registry) stop(ctx context.Context, m Module) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !r.running[m.ID] {
+		return nil
+	}
+	r.log.Info("stopping module", "module", m.ID)
+	var first error
+	// Its services stop in the reverse of the order they started.
+	for i := len(m.Services) - 1; i >= 0; i-- {
+		v, ok := m.Services[i].(Stopper)
+		if !ok {
+			continue
+		}
+		if err := v.Stop(ctx); err != nil {
+			r.log.Error("module service did not stop", "module", m.ID,
+				"service", fmt.Sprintf("%T", m.Services[i]), "error", err)
+			if first == nil {
+				first = fmt.Errorf("modules: stop %s: %w", m.ID, err)
+			}
+		}
+	}
+	r.running[m.ID] = false
+	r.log.Info("module stopped", "module", m.ID)
+	return first
 }
 
 // Jobs collects every module's background jobs, after the platform's own.

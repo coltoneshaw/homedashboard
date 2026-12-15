@@ -113,8 +113,8 @@ func (a *App) EnsureSchema(ctx context.Context) error {
 	return nil
 }
 
-// Run serves on ln and runs the background jobs until ctx ends, then shuts
-// both down, giving in-flight requests the configured time to finish.
+// Run starts the modules that are switched on, serves on ln and runs the
+// background jobs until ctx ends, then shuts all three down, giving in-flight requests the configured time to finish.
 func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	// Building the handler calls nothing that waits; each request brings its
 	// own context, taken from BaseContext below.
@@ -123,6 +123,10 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	// Requests inherit the process context, so an open event stream ends when
 	// the server is told to stop instead of holding the shutdown open.
 	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+
+	if err := a.Modules.Start(ctx); err != nil {
+		return err
+	}
 
 	jobsDone := make(chan struct{})
 	go func() {
@@ -150,6 +154,9 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	<-jobsDone
+	if err := a.Modules.Stop(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
+	}
 	return nil
 }
 

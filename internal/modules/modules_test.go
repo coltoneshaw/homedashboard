@@ -2,6 +2,7 @@ package modules_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
@@ -248,3 +250,116 @@ func TestJobsRestWhileTheirModuleIsOff(t *testing.T) {
 type feeder struct{ job worker.Job }
 
 func (f feeder) Jobs() []worker.Job { return []worker.Job{f.job} }
+
+// engine is a service that is started and stopped, and says so.
+type engine struct {
+	name string
+	said *[]string
+	fail error
+}
+
+func (e engine) Start(context.Context) error {
+	*e.said = append(*e.said, "start "+e.name)
+	return e.fail
+}
+
+func (e engine) Stop(context.Context) error {
+	*e.said = append(*e.said, "stop "+e.name)
+	return nil
+}
+
+// A module is started at boot when it is on, started and stopped as a parent
+// flips its switch, and stopped at shutdown, and the log says each.
+func TestModulesStartAndStopWithTheirSwitch(t *testing.T) {
+	db := storetest.Open(t)
+	ctx := t.Context()
+	var said []string
+	var logged strings.Builder
+	log := slog.New(slog.NewTextHandler(&logged, nil))
+	registry := modules.Of(home.Deps{DB: db, Log: log}, []modules.Module{
+		{ID: "today", Name: "Today", About: "The wall.", Core: true, Services: []any{engine{"today", &said, nil}}},
+		{ID: "goals", Name: "Goals", About: "The year.", Services: []any{
+			engine{"goals", &said, nil}, engine{"year", &said, nil},
+		}},
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{engine{"movies", &said, nil}}},
+	})
+	if err := db.ModuleSwitch(ctx, "movies", false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := registry.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(said, []string{"start today", "start goals", "start year"}) {
+		t.Fatalf("at boot: %v", said)
+	}
+	if !registry.Running("goals") || registry.Running("movies") {
+		t.Fatal("goals should be running and movies not")
+	}
+	for _, line := range []string{`msg="starting module" module=goals`, `msg="module started" module=goals`, "switched off, not starting it\" module=movies"} {
+		if !strings.Contains(logged.String(), line) {
+			t.Errorf("the log does not say %s:\n%s", line, logged.String())
+		}
+	}
+
+	said = nil
+	steps := []struct {
+		id   string
+		on   bool
+		want []string
+	}{
+		{"goals", false, []string{"stop year", "stop goals"}}, // the reverse of how it started
+		{"goals", false, nil}, // already off
+		{"movies", true, []string{"start movies"}},
+		{"movies", true, nil}, // already on
+		{"goals", true, []string{"start goals", "start year"}},
+		{"today", false, nil}, // core: it stays up whatever is asked
+	}
+	for _, step := range steps {
+		said = nil
+		if err := registry.Switch(ctx, step.id, step.on); err != nil {
+			t.Fatalf("switch %s to %v: %v", step.id, step.on, err)
+		}
+		if !slices.Equal(said, step.want) {
+			t.Errorf("switch %s to %v: %v, want %v", step.id, step.on, said, step.want)
+		}
+	}
+	if !strings.Contains(logged.String(), `msg="stopping module" module=goals`) {
+		t.Errorf("the log does not say goals was stopped:\n%s", logged.String())
+	}
+	if err := registry.Switch(ctx, "garden", true); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a module that is not there: %v", err)
+	}
+
+	said = nil
+	if err := registry.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(said, []string{"stop movies", "stop year", "stop goals", "stop today"}) {
+		t.Fatalf("at shutdown: %v", said)
+	}
+}
+
+// A module that will not start says why, stays switched on, and is not
+// counted as running.
+func TestAModuleThatWillNotStart(t *testing.T) {
+	db := storetest.Open(t)
+	ctx := t.Context()
+	var said []string
+	boom := errors.New("the projector is unplugged")
+	registry := modules.Of(home.Deps{DB: db}, []modules.Module{
+		{ID: "movies", Name: "Movies", About: "Family night.", Services: []any{engine{"movies", &said, boom}}},
+	})
+	if err := registry.Start(ctx); !errors.Is(err, boom) {
+		t.Fatalf("at boot: %v", err)
+	}
+	if err := registry.Switch(ctx, "movies", true); !errors.Is(err, boom) {
+		t.Fatalf("switching it on: %v", err)
+	}
+	if registry.Running("movies") {
+		t.Error("it is counted as running")
+	}
+	if on, err := registry.Enabled(ctx, "movies"); err != nil || !on {
+		t.Errorf("it should still be switched on: %v, %v", on, err)
+	}
+}
