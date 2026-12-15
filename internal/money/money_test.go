@@ -37,6 +37,8 @@ type fakeYNAB struct {
 	tokenCalls []string
 	apiCalls   int
 	month      string
+	// olderCalls counts the reads of a month before this one.
+	olderCalls int
 }
 
 func (f *fakeYNAB) set(change func(*fakeYNAB)) {
@@ -82,8 +84,19 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"data":{"budgets":[{"id":"family","name":"Family"}]}}`))
 	case r.URL.Path == "/v1/user":
 		_, _ = w.Write([]byte(`{"data":{"user":{"id":"u"}}}`))
+	case r.URL.Path == "/v1/budgets/last-used/months", r.URL.Path == "/v1/budgets/family/months":
+		// The budget began in October. A month before the year that is
+		// kept, and one that has not come, are YNAB's to list and not ours
+		// to read.
+		_, _ = w.Write([]byte(`{"data":{"months":[{"month":"2027-01-01"},{"month":"2026-12-01"},{"month":"2026-11-01"},
+			{"month":"2026-10-01"},{"month":"2025-11-01"}]}}`))
 	case r.URL.Path == "/v1/budgets/last-used/months/2026-12-01", r.URL.Path == "/v1/budgets/family/months/2026-12-01":
 		_, _ = w.Write([]byte(f.month))
+	case strings.HasSuffix(r.URL.Path, "/months/2026-11-01"), strings.HasSuffix(r.URL.Path, "/months/2026-10-01"):
+		f.olderCalls++
+		_, _ = w.Write([]byte(`{"data":{"month":{"categories":[
+		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":700000,"activity":-650000,
+		 "balance":50000,"goal_type":"NEED","goal_target":700000,"goal_percentage_complete":100}]}}}`))
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
@@ -206,8 +219,32 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("a tick before it is due: %v, %d calls", err, fake.apiCalls-before)
 	}
 	env.Clock.Advance(2 * time.Minute)
-	if err := tick(t, env); err != nil || fake.apiCalls != before+1 || len(fake.tokenCalls) != 1 {
-		t.Fatalf("a tick when it is due: %v, %d calls, tokens %v", err, fake.apiCalls-before, fake.tokenCalls)
+	// A read is the list of months, this month and the last (three reads so
+	// far, each asking for November). October was
+	// read once, when it was found missing, and is not asked for again.
+	if err := tick(t, env); err != nil || fake.apiCalls != before+3 || len(fake.tokenCalls) != 1 || fake.olderCalls != 4 {
+		t.Fatalf("a tick when it is due: %v, %d calls (%d of older months), tokens %v", err, fake.apiCalls-before,
+			fake.olderCalls, fake.tokenCalls)
+	}
+	// The year that is kept: the three months the budget has, with what is
+	// left and the target of each category, and nothing from before it.
+	for _, older := range []string{"2026-11-01", "2026-10-01"} {
+		rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, dates.MustParse(older))
+		if err != nil || len(rows) != 1 || rows[0].BalanceMilli != 50000 || rows[0].GoalType != "NEED" ||
+			rows[0].GoalTargetMilli != 700000 || rows[0].GoalPercent != 100 {
+			t.Fatalf("kept for %s: %+v, %v", older, rows, err)
+		}
+	}
+	if rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, dates.MustParse("2025-11-01")); err != nil || len(rows) != 0 {
+		t.Fatalf("a month before the year that is kept: %+v, %v", rows, err)
+	}
+	holds := find(t, env).Holds
+	held := make([]string, 0, len(holds))
+	for _, h := range holds {
+		held = append(held, h.Name+": "+h.Detail)
+	}
+	if !slices.Equal(held, []string{"December 2026: 2 categories", "November 2026: 1 category", "October 2026: 1 category"}) {
+		t.Fatalf("what the budget holds: %v", held)
 	}
 
 	// The access token runs out after two hours. The next syncs buy a new
@@ -312,14 +349,14 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	first := runs[len(runs)-1]
 	facts := first.Fields
 	if runs[0].Kind != "check" || runs[0].Level != "error" || runs[0].Code != "upstream_revoked" || first.Kind != "sync" ||
-		facts["fetched"] != "2" || facts["changed"] != "2" ||
+		facts["fetched"] != "4" || facts["changed"] != "4" ||
 		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
-		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
+		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/budgets/last-used/months/2026-10-01" {
 		t.Fatalf("the log: %+v", runs)
 	}
 	// What the first read changed is named, category by category, and never
 	// with a number.
-	if len(first.Changes) != 2 || first.Changes[0].Did != "added" || first.Changes[0].What != "category" ||
+	if len(first.Changes) != 4 || first.Changes[3].In != "October 2026, Everyday" || first.Changes[0].Did != "added" || first.Changes[0].What != "category" ||
 		first.Changes[0].Name == "" || strings.ContainsAny(first.Changes[0].Name+first.Changes[0].In, "0123456789") {
 		t.Fatalf("what the first read changed: %+v", first.Changes)
 	}
