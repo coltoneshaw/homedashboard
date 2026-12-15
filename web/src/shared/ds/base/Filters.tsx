@@ -1,4 +1,4 @@
-import { Checkbox, Group, NativeSelect, TextInput } from '@mantine/core';
+import { Group, MultiSelect, NativeSelect, TextInput } from '@mantine/core';
 import { Button } from './Button';
 
 interface Option {
@@ -24,8 +24,8 @@ interface PickFilter {
   options: readonly Option[];
 }
 
-interface ChecksFilter {
-  kind: 'checks';
+interface ManyFilter {
+  kind: 'many';
   key: string;
   label: string;
   options: readonly Option[];
@@ -33,13 +33,13 @@ interface ChecksFilter {
 
 /**
 One thing a list can be narrowed by: words to find, one of a few choices,
-or any of a few choices ticked.
+or several of them at once.
 */
-export type FilterField = SearchFilter | PickFilter | ChecksFilter;
+export type FilterField = SearchFilter | PickFilter | ManyFilter;
 
 /**
 What a list is narrowed to, by each field's key. A search or a pick is a
-string, '' when it does not narrow; checks are the values ticked.
+string, '' when it does not narrow; many is the values chosen.
 */
 export type FilterValues = Readonly<Record<string, string | readonly string[]>>;
 
@@ -107,20 +107,15 @@ export function Filters({
           );
         }
         return (
-          <Checkbox.Group
+          <MultiSelect
             key={field.key}
             label={field.label}
+            data={[...field.options]}
             value={ticked(value[field.key])}
             onChange={(next) => {
               onChange(field.key, next);
             }}
-          >
-            <Group gap="md" py="xs" align="center">
-              {field.options.map((option) => (
-                <Checkbox key={option.value} value={option.value} label={option.label} />
-              ))}
-            </Group>
-          </Checkbox.Group>
+          />
         );
       })}
       {onClear ? (

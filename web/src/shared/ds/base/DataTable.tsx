@@ -1,4 +1,4 @@
-import { Checkbox, Group, Popover, Stack, Table } from '@mantine/core';
+import { Group, Menu, Stack, Table } from '@mantine/core';
 import { useLocalStorage } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
@@ -11,6 +11,10 @@ interface DataColumn<Row> {
   The column that names the row; read out as its heading.
   */
   isRowHeader?: boolean;
+  /**
+  Left out of a table the reader can choose columns in, until they ask.
+  */
+  isHiddenAtFirst?: boolean;
 }
 
 interface DataTableProperties<Row> {
@@ -51,113 +55,14 @@ interface DataTableProperties<Row> {
   openKey?: string | number | undefined;
   /**
   A name for this table, lower-case. Given one, whoever is reading can
-  choose which columns show and in what order, and it is remembered.
+  choose which columns show, and it is remembered.
   */
   name?: string;
-}
-
-interface Arrangement {
   /**
-  The headers in the order chosen. One not named comes after, as declared.
+  What sits over the table on the same line as the column chooser: its
+  filters.
   */
-  order: string[];
-  hidden: string[];
-}
-
-const asDeclared: Arrangement = { order: [], hidden: [] };
-
-/**
-The columns in the order someone chose, the hidden ones included.
-*/
-function arranged<Row>(columns: readonly DataColumn<Row>[], { order }: Arrangement) {
-  const place = (column: DataColumn<Row>) => {
-    const chosen = order.indexOf(column.header);
-    return chosen === -1 ? order.length + columns.indexOf(column) : chosen;
-  };
-  return columns.toSorted((a, b) => place(a) - place(b));
-}
-
-/**
-The button over a table that opens the list of its columns: tick the ones to
-show, move one earlier or later.
-*/
-function ColumnChooser<Row>({
-  columns,
-  arrangement,
-  onArrange,
-}: {
-  columns: readonly DataColumn<Row>[];
-  arrangement: Arrangement;
-  onArrange: (next: Arrangement) => void;
-}) {
-  const inOrder = arranged(columns, arrangement).map((column) => column.header);
-  const move = (header: string, by: number) => {
-    const from = inOrder.indexOf(header);
-    const order = inOrder.filter((each) => each !== header);
-    order.splice(from + by, 0, header);
-    onArrange({ ...arrangement, order });
-  };
-  return (
-    <Popover position="bottom-end" shadow="md" withArrow>
-      <Popover.Target>
-        <Button kind="quiet" size="xs">
-          Columns
-        </Button>
-      </Popover.Target>
-      <Popover.Dropdown>
-        <Stack gap="xs" role="group" aria-label="Columns">
-          {inOrder.map((header, index) => (
-            <Group key={header} gap="xs" wrap="nowrap" justify="space-between">
-              <Checkbox
-                label={header}
-                checked={!arrangement.hidden.includes(header)}
-                onChange={(event) => {
-                  const hidden = arrangement.hidden.filter((each) => each !== header);
-                  onArrange({
-                    ...arrangement,
-                    hidden: event.currentTarget.checked ? hidden : [...hidden, header],
-                  });
-                }}
-              />
-              <Group gap="xs" wrap="nowrap">
-                <Button
-                  kind="bare"
-                  size="compact-xs"
-                  aria-label={`Move ${header} earlier`}
-                  disabled={index === 0}
-                  onClick={() => {
-                    move(header, -1);
-                  }}
-                >
-                  ←
-                </Button>
-                <Button
-                  kind="bare"
-                  size="compact-xs"
-                  aria-label={`Move ${header} later`}
-                  disabled={index === inOrder.length - 1}
-                  onClick={() => {
-                    move(header, 1);
-                  }}
-                >
-                  →
-                </Button>
-              </Group>
-            </Group>
-          ))}
-          <Button
-            kind="bare"
-            size="xs"
-            onClick={() => {
-              onArrange(asDeclared);
-            }}
-          >
-            Put them back
-          </Button>
-        </Stack>
-      </Popover.Dropdown>
-    </Popover>
-  );
+  toolbar?: ReactNode;
 }
 
 /**
@@ -177,17 +82,16 @@ export function DataTable<Row>({
   onOpen,
   openKey,
   name,
+  toolbar,
 }: DataTableProperties<Row>) {
-  const [arrangement, setArrangement] = useLocalStorage<Arrangement>({
-    key: `table:${name ?? ''}`,
-    defaultValue: asDeclared,
+  const [chosen, setChosen] = useLocalStorage<string[] | null>({
+    key: `table-columns:${name ?? ''}`,
+    defaultValue: null,
   });
+  const shown =
+    chosen ?? declared.filter((column) => !column.isHiddenAtFirst).map((column) => column.header);
   const columns =
-    name === undefined
-      ? declared
-      : arranged(declared, arrangement).filter(
-          (column) => !arrangement.hidden.includes(column.header),
-        );
+    name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
   const table = (
     <Table.ScrollContainer minWidth={minWidth}>
       <Table
@@ -251,8 +155,35 @@ export function DataTable<Row>({
   if (name === undefined) return table;
   return (
     <Stack gap="xs">
-      <Group justify="flex-end">
-        <ColumnChooser columns={declared} arrangement={arrangement} onArrange={setArrangement} />
+      <Group justify="space-between" align="flex-end" wrap="nowrap">
+        {toolbar ?? <span />}
+        <Menu closeOnItemClick={false} position="bottom-end" shadow="md">
+          <Menu.Target>
+            <Button kind="quiet">Columns</Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            {declared.map(({ header }) => (
+              <Menu.Item
+                key={header}
+                aria-label={`${header}, ${shown.includes(header) ? 'shown' : 'hidden'}`}
+                leftSection={
+                  <Text size="sm" w="1em">
+                    {shown.includes(header) ? '✓' : ''}
+                  </Text>
+                }
+                onClick={() => {
+                  setChosen(
+                    shown.includes(header)
+                      ? shown.filter((each) => each !== header)
+                      : [...shown, header],
+                  );
+                }}
+              >
+                {header}
+              </Menu.Item>
+            ))}
+          </Menu.Dropdown>
+        </Menu>
       </Group>
       {table}
     </Stack>

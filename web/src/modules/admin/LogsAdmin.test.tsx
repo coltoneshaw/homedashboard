@@ -108,13 +108,10 @@ describe('LogsAdmin', () => {
       'Level',
       'Message',
       'Method',
-      'Endpoint',
-      'Status',
       'Code',
       'Caller',
       'Who',
       'IP',
-      'Took',
     ]);
     const [failed, refused, worked] = screen.getAllByRole('row').slice(1);
     const cells = (row: HTMLElement | undefined) =>
@@ -124,14 +121,11 @@ describe('LogsAdmin', () => {
     expect(cells(failed)).toEqual([
       expect.stringMatching(/^Dec 14 /),
       'error',
-      '',
-      '',
-      '',
+      ' ',
       'upstream_refused',
       'calendar.sync',
       'system',
       '',
-      '10.20 s',
     ]);
     expect(within(failed ?? document.body).getByRole('rowheader')).toHaveTextContent(
       'Read Google Calendaroutside: GET www.googleapis.com answered 403: outside: refused',
@@ -139,16 +133,14 @@ describe('LogsAdmin', () => {
     expect(cells(refused)).toEqual([
       expect.stringMatching(/^Dec 14 /),
       'warn',
-      'PUT',
-      '/api/v1/settings',
-      '403',
+      'PUT /api/v1/settings',
       'forbidden',
       'update-settings',
       'Kitchen wall',
       '192.168.1.20',
-      '420 ms',
     ]);
-    expect(cells(worked).slice(1, 8)).toEqual(['info', '', '', '', '', 'money.sync', 'Haley']);
+    expect(cells(worked).slice(1, 5)).toEqual(['info', ' ', '', 'money.sync']);
+    expect(worked).toHaveTextContent('Haley');
   });
 
   it('opens a line beside the list: its attributes, its calls and the record as JSON', async () => {
@@ -184,13 +176,15 @@ describe('LogsAdmin', () => {
     stubLogs(asked);
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
     expect(await shown()).toHaveLength(3);
-    // Everything but debug is ticked to begin with.
-    const level = (name: string) => screen.getByRole('checkbox', { name });
-    expect(level('debug')).not.toBeChecked();
-    expect(level('error')).toBeChecked();
-
-    await userEvent.click(level('info'));
-    await userEvent.click(level('warn'));
+    // Everything but debug is chosen to begin with. Choosing one in the
+    // list takes it out or puts it in.
+    const levels = screen.getByRole('combobox', { name: 'Level' });
+    const toggle = async (name: string) => {
+      await userEvent.click(levels);
+      await userEvent.click(await screen.findByRole('option', { name, hidden: true }));
+    };
+    await toggle('info');
+    await toggle('warn');
     await screen.findByRole('button', { name: 'Clear filters' });
     await screen.findByRole('columnheader', { name: 'Message' });
     expect(asked).toContain('level=error&limit=100');
@@ -199,7 +193,7 @@ describe('LogsAdmin', () => {
     expect(failures[0]).toContain('Read Google Calendar');
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    await userEvent.click(level('debug'));
+    await toggle('debug');
     await screen.findByText('Read Budget again');
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Error code' }),
@@ -220,32 +214,28 @@ describe('LogsAdmin', () => {
     expect(await shown()).toEqual(['Read Budget']);
   });
 
-  it('lets the reader hide a column and move one, and puts them back', async () => {
+  it('lets the reader choose the columns from a list', async () => {
     stubLogs();
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
     const headers = async () => {
       const found = await screen.findAllByRole('columnheader');
       return found.map((header) => header.textContent);
     };
-    expect(await headers()).toHaveLength(11);
+    expect(await headers()).toHaveLength(8);
     await userEvent.click(screen.getByRole('button', { name: 'Columns' }));
-    const chooser = within(await screen.findByRole('group', { name: 'Columns' }));
-    await userEvent.click(chooser.getByRole('checkbox', { name: 'IP' }));
-    await userEvent.click(chooser.getByRole('button', { name: 'Move Caller earlier' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'IP, shown' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Took, hidden' }));
+    expect(screen.getByRole('menuitem', { name: 'Took, shown' })).toBeVisible();
     expect(await headers()).toEqual([
       'Time',
       'Level',
       'Message',
       'Method',
-      'Endpoint',
-      'Status',
-      'Caller',
       'Code',
+      'Caller',
       'Who',
       'Took',
     ]);
-    await userEvent.click(chooser.getByRole('button', { name: 'Put them back' }));
-    expect(await headers()).toHaveLength(11);
   });
 
   it('says so when nothing matches', async () => {

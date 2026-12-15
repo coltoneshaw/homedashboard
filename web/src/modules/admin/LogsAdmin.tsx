@@ -106,7 +106,7 @@ function Record({
           {
             header: 'Value',
             cell: ([name, value]) => (
-              <Text size="sm" kind="code" tone={name === 'error' ? toneOf(entry.level) : 'plain'}>
+              <Text size="xs" kind="code" tone={name === 'error' ? toneOf(entry.level) : 'plain'}>
                 {value}
               </Text>
             ),
@@ -138,7 +138,7 @@ function Record({
               {
                 header: 'Request',
                 cell: (call) => (
-                  <Text size="sm" kind="code">
+                  <Text size="xs" kind="code">
                     {call.request}
                   </Text>
                 ),
@@ -224,7 +224,7 @@ export function LogsAdmin() {
   const fields: FilterField[] = [
     { kind: 'search', key: 'q', label: 'Search', placeholder: 'Words, an address or a request id' },
     {
-      kind: 'checks',
+      kind: 'many',
       key: 'level',
       label: 'Level',
       options: levels.map((each) => ({ value: each, label: each })),
@@ -251,6 +251,22 @@ export function LogsAdmin() {
       ],
     },
   ];
+  const filters = (
+    <Filters
+      fields={fields}
+      value={{ q: words, level: shownLevels, code, source, from: moduleId }}
+      onChange={narrow}
+      onClear={
+        isNarrowed
+          ? () => {
+              setParameters({}, { replace: true });
+              setLimit(PAGE);
+            }
+          : undefined
+      }
+      clearLabel={subject === '' ? 'Clear filters' : `Showing only ${subject}. Clear filters`}
+    />
+  );
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
@@ -265,34 +281,23 @@ export function LogsAdmin() {
           Export as JSON Lines
         </TextLink>
       </Group>
-      <Filters
-        fields={fields}
-        value={{ q: words, level: shownLevels, code, source, from: moduleId }}
-        onChange={narrow}
-        onClear={
-          isNarrowed
-            ? () => {
-                setParameters({}, { replace: true });
-                setLimit(PAGE);
-              }
-            : undefined
-        }
-        clearLabel={subject === '' ? 'Clear filters' : `Showing only ${subject}. Clear filters`}
-      />
       <QueryState query={log} errorTitle="Could not load the logs">
         {(list) =>
           list.entries.length === 0 ? (
-            <Panel kind="outlined" p="lg">
-              <Text tone="quiet">
-                {isNarrowed ? 'Nothing matches.' : 'Nothing has been recorded yet.'}
-              </Text>
-            </Panel>
+            <Stack gap="md">
+              {filters}
+              <Panel kind="outlined" p="lg">
+                <Text tone="quiet">
+                  {isNarrowed ? 'Nothing matches.' : 'Nothing has been recorded yet.'}
+                </Text>
+              </Panel>
+            </Stack>
           ) : (
             <Stack gap="md">
               <DataTable<LogEntry>
                 rows={list.entries}
                 rowKey={(entry) => entry.id}
-                minWidth={1400}
+                minWidth={960}
                 isDense
                 isPlain
                 onOpen={(entry) => {
@@ -300,11 +305,12 @@ export function LogsAdmin() {
                 }}
                 openKey={openId}
                 name="logs"
+                toolbar={filters}
                 columns={[
                   {
                     header: 'Time',
                     cell: (entry) => (
-                      <Text size="sm" kind="code" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
+                      <Text size="xs" kind="code" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
                         {stampWords(entry.time, timezone)}
                       </Text>
                     ),
@@ -312,7 +318,7 @@ export function LogsAdmin() {
                   {
                     header: 'Level',
                     cell: (entry) => (
-                      <Text size="sm" kind="code" tone={toneOf(entry.level)}>
+                      <Text size="xs" kind="code" tone={toneOf(entry.level)}>
                         {entry.level}
                       </Text>
                     ),
@@ -322,7 +328,7 @@ export function LogsAdmin() {
                     isRowHeader: true,
                     cell: (entry) => (
                       <Stack gap={0}>
-                        <Text size="sm" kind="strong">
+                        <Text size="sm" style={{ overflowWrap: 'anywhere' }}>
                           {entry.message}
                         </Text>
                         {entry.error === '' ? null : (
@@ -336,31 +342,15 @@ export function LogsAdmin() {
                   {
                     header: 'Method',
                     cell: (entry) => (
-                      <Text size="sm" kind="code">
-                        {entry.method}
-                      </Text>
-                    ),
-                  },
-                  {
-                    header: 'Endpoint',
-                    cell: (entry) => (
-                      <Text size="sm" kind="code">
-                        {entry.path}
-                      </Text>
-                    ),
-                  },
-                  {
-                    header: 'Status',
-                    cell: (entry) => (
-                      <Text size="sm" kind="code">
-                        {entry.status === 0 ? '' : entry.status}
+                      <Text size="xs" kind="code" style={{ whiteSpace: 'nowrap' }}>
+                        {entry.method} {entry.path}
                       </Text>
                     ),
                   },
                   {
                     header: 'Code',
                     cell: (entry) => (
-                      <Text size="sm" kind="code" tone={toneOf(entry.level)}>
+                      <Text size="xs" kind="code" tone={toneOf(entry.level)}>
                         {entry.code}
                       </Text>
                     ),
@@ -368,22 +358,35 @@ export function LogsAdmin() {
                   {
                     header: 'Caller',
                     cell: (entry) => (
-                      <Text size="sm" kind="code" style={{ whiteSpace: 'nowrap' }}>
+                      <Text size="xs" kind="code" style={{ whiteSpace: 'nowrap' }}>
                         {entry.caller}
                       </Text>
                     ),
                   },
                   {
                     header: 'Who',
+                    cell: (entry) => <Text size="sm">{actorWords(entry)}</Text>,
+                  },
+                  {
+                    header: 'IP',
                     cell: (entry) => (
-                      <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
-                        {actorWords(entry)}
+                      <Text size="xs" kind="code">
+                        {entry.ip}
                       </Text>
                     ),
                   },
-                  { header: 'IP', cell: (entry) => entry.ip },
+                  {
+                    header: 'Status',
+                    isHiddenAtFirst: true,
+                    cell: (entry) => (
+                      <Text size="xs" kind="code">
+                        {entry.status === 0 ? '' : entry.status}
+                      </Text>
+                    ),
+                  },
                   {
                     header: 'Took',
+                    isHiddenAtFirst: true,
                     cell: (entry) => (
                       <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
                         {tookWords(entry.durationMs)}
