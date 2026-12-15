@@ -346,9 +346,9 @@ func (l *ledger) scheduled(ctx context.Context) error {
 // pullLedger reads the accounts, payees, transactions since a day and what
 // is scheduled.
 func (s *Service) pullLedger(
-	ctx context.Context, conn *outside.Conn, plan string, from dates.Date, reads map[string]read, report *home.SyncReport,
+	ctx context.Context, conn *outside.Conn, plan, id string, from dates.Date, reads map[string]read, report *home.SyncReport,
 ) error {
-	l := &ledger{s: s, conn: conn, plan: plan, budget: conn.Setting("budget"), reads: reads, report: report}
+	l := &ledger{s: s, conn: conn, plan: plan, budget: id, reads: reads, report: report}
 	accounts, err := l.accounts(ctx)
 	if err != nil {
 		return err

@@ -174,15 +174,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "guests": {
-            "items": {
-              "$ref": "#/components/schemas/CalendarGuest"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
           "id": {
             "type": "string"
           },
@@ -208,15 +199,6 @@
               "special_date",
               "goal"
             ],
-            "type": "string"
-          },
-          "link": {
-            "type": "string"
-          },
-          "location": {
-            "type": "string"
-          },
-          "notes": {
             "type": "string"
           },
           "personIds": {
@@ -252,7 +234,37 @@
           "kind",
           "timeLabel",
           "isEditable",
-          "isRepeating",
+          "isRepeating"
+        ],
+        "type": "object"
+      },
+      "CalendarEventDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "guests": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarGuest"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "link": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
           "location",
           "notes",
           "link",
@@ -2802,7 +2814,7 @@
         ]
       },
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAn event of a calendar that is on the wall, as it is kept, to change it from.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nAn event of a calendar that is on the wall with all its calendar says about it: where, the notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.",
         "operationId": "get-calendar-event",
         "parameters": [
           {
@@ -2823,7 +2835,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CalendarEvent"
+                  "$ref": "#/components/schemas/CalendarEventDetail"
                 }
               }
             },

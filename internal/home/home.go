@@ -180,17 +180,6 @@ type Event struct {
 	Kind      string
 	DayLabel  string
 	TimeLabel string
-	// Location, Notes and Link are where it is, what its calendar says
-	// about it and its page there; Guests who is invited. All empty for an
-	// event whose words are left out.
-	Location, Notes, Link string
-	Guests                []Guest
-}
-
-// Guest is someone invited to an event and what they answered: yes, no,
-// maybe or waiting.
-type Guest struct {
-	Name, Response string
 }
 
 // EventSource is the calendar: stored entries expanded, masked for the

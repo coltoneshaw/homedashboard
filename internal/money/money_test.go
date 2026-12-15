@@ -42,6 +42,8 @@ type fakeYNAB struct {
 	// ledgerCalls are the reads of the ledger: the kind, then how far the
 	// caller said it had read and from which day.
 	ledgerCalls []string
+	// plans, when set, is what YNAB answers for the list of budgets.
+	plans string
 	// later is what each kind has changed since its first read.
 	later map[string]string
 }
@@ -86,16 +88,20 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Header.Get("Authorization") != fmt.Sprintf("Bearer access-%d", f.issued):
 		w.WriteHeader(http.StatusUnauthorized)
 	case r.URL.Path == "/v1/plans":
+		if f.plans != "" {
+			_, _ = w.Write([]byte(f.plans))
+			return
+		}
 		_, _ = w.Write([]byte(`{"data":{"plans":[{"id":"family","name":"Family"}]}}`))
 	case r.URL.Path == "/v1/user":
 		_, _ = w.Write([]byte(`{"data":{"user":{"id":"u"}}}`))
-	case r.URL.Path == "/v1/plans/last-used/months", r.URL.Path == "/v1/plans/family/months":
+	case r.URL.Path == "/v1/plans/family/months":
 		// The budget began in October. A month before the year that is
 		// kept, and one that has not come, are YNAB's to list and not ours
 		// to read.
 		_, _ = w.Write([]byte(`{"data":{"months":[{"month":"2027-01-01"},{"month":"2026-12-01"},{"month":"2026-11-01"},
 			{"month":"2026-10-01"},{"month":"2025-11-01"}]}}`))
-	case r.URL.Path == "/v1/plans/last-used/months/2026-12-01", r.URL.Path == "/v1/plans/family/months/2026-12-01":
+	case r.URL.Path == "/v1/plans/family/months/2026-12-01":
 		_, _ = w.Write([]byte(f.month))
 	case strings.HasSuffix(r.URL.Path, "/months/2026-11-01"), strings.HasSuffix(r.URL.Path, "/months/2026-10-01"):
 		f.olderCalls++
@@ -270,7 +276,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// far, each asking for November), then the accounts, the payees, the
 	// transactions and what is scheduled. October was read once, when it
 	// was found missing, and is not asked for again.
-	if err := tick(t, env); err != nil || fake.apiCalls != before+7 || len(fake.tokenCalls) != 1 || fake.olderCalls != 4 {
+	if err := tick(t, env); err != nil || fake.apiCalls != before+8 || len(fake.tokenCalls) != 1 || fake.olderCalls != 4 {
 		t.Fatalf("a tick when it is due: %v, %d calls (%d of older months), tokens %v", err, fake.apiCalls-before,
 			fake.olderCalls, fake.tokenCalls)
 	}
@@ -346,6 +352,18 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("the transactions after a change: %+v\nlines: %+v", paid, lines)
 	}
 	fake.set(func(f *fakeYNAB) { f.later = nil })
+	// With two budgets and none picked it reads neither, and says what to
+	// do; picked, it reads that one.
+	fake.set(func(f *fakeYNAB) {
+		f.plans = `{"data":{"plans":[{"id":"family","name":"Family"},{"id":"work","name":"Work"}]}}`
+	})
+	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusConflict); got != "Pick which budget to read, under Admin, Integrations." {
+		t.Fatalf("two budgets and none picked: %q", got)
+	}
+	fake.set(func(f *fakeYNAB) { f.plans = "" })
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+		http.StatusOK)
 	// What a parent can look into names who was paid and when, never how
 	// much.
 	heldResp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/holds/transactions", nil)
@@ -459,7 +477,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	if runs[0].Kind != "check" || runs[0].Level != "error" || runs[0].Code != "upstream_revoked" || first.Kind != "sync" ||
 		facts["fetched"] != "11" || facts["changed"] != "10" ||
 		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
-		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/plans/last-used/scheduled_transactions" {
+		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/plans/family/scheduled_transactions" {
 		t.Fatalf("the log: %+v", runs)
 	}
 	// What the first read changed is named, category by category, and never

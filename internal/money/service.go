@@ -20,6 +20,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -68,8 +69,8 @@ func (s *Service) Integrations() []home.Integration {
 			Shared: true,
 		},
 		Fields: []home.Field{{
-			Key: "budget", Label: "Budget", Default: lastUsed,
-			Help:    "Which of your YNAB budgets to read.",
+			Key: "budget", Label: "Budget",
+			Help:    "Which YNAB budget to read. With only one, it is that one.",
 			Choices: s.budgets,
 		}},
 		Check: s.check,
@@ -87,9 +88,6 @@ func (s *Service) check(ctx context.Context, conn *outside.Conn) error {
 	return nil
 }
 
-// lastUsed is YNAB's own name for whichever budget was opened last.
-const lastUsed = "last-used"
-
 // budgets asks YNAB which budgets the connection can read, for a parent to
 // choose from.
 func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choice, error) {
@@ -104,11 +102,29 @@ func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choic
 	if err := conn.JSON(ctx, outside.Call{URL: ynab + "/plans"}, &answer); err != nil {
 		return nil, fmt.Errorf("money: list budgets: %w", err)
 	}
-	choices := []home.Choice{{Value: lastUsed, Label: "Whichever was opened last"}}
+	choices := make([]home.Choice, 0, len(answer.Data.Budgets))
 	for _, budget := range answer.Data.Budgets {
 		choices = append(choices, home.Choice{Value: budget.ID, Label: outside.Clip(budget.Name, 120)})
 	}
 	return choices, nil
+}
+
+// budgetID is the id of the budget to read: the one a parent picked in
+// Admin, or the only one the connection has. With several and none picked
+// it reads nothing, and says so.
+func (s *Service) budgetID(ctx context.Context, conn *outside.Conn) (string, error) {
+	if picked := conn.Setting("budget"); picked != "" {
+		return picked, nil
+	}
+	choices, err := s.budgets(ctx, conn)
+	if err != nil {
+		return "", err
+	}
+	if len(choices) != 1 {
+		return "", fmt.Errorf("money: %d budgets and none picked: %w", len(choices),
+			kit.Refuse("Pick which budget to read, under Admin, Integrations."))
+	}
+	return choices[0].Value, nil
 }
 
 // monthAnswer is YNAB's answer for one month of one budget.
@@ -248,15 +264,22 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	}
 	this := local.Today.MonthStart()
 	oldest := this.AddMonths(-monthsKept)
+	// Which budget: the one a parent picked, or the only one there is. It
+	// is always named by its own id, never as "whichever was opened last",
+	// so what is kept is known to be one budget's.
+	id, err := s.budgetID(ctx, conn)
+	if err != nil {
+		return report, err
+	}
 	// YNAB calls a budget a plan.
-	budget := ynab + "/plans/" + url.PathEscape(conn.Setting("budget"))
+	budget := ynab + "/plans/" + url.PathEscape(id)
 	// What was read from another budget is not this one's.
 	reads, err := listReads(ctx, s.deps.DB)
 	if err != nil {
 		return report, fmt.Errorf("money: pull budget: %w", err)
 	}
 	for _, r := range reads {
-		if r.Budget != conn.Setting("budget") {
+		if r.Budget != id {
 			if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error { return deleteEverything(ctx, tx) }); err != nil {
 				return report, fmt.Errorf("money: forget the other budget: %w", err)
 			}
@@ -295,7 +318,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return report, fmt.Errorf("money: pull budget: %w", err)
 	}
 	report.Changed += gone
-	if err := s.pullLedger(ctx, conn, budget, oldest, reads, &report); err != nil {
+	if err := s.pullLedger(ctx, conn, budget, id, oldest, reads, &report); err != nil {
 		return report, err
 	}
 	return report, nil

@@ -84,11 +84,6 @@ func shown(e *event, local home.Local) home.Event {
 	}
 	if e.Shows == showsBusy {
 		out.Title, out.Masked = "Busy", true
-	} else {
-		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
-		for _, g := range e.Guests {
-			out.Guests = append(out.Guests, home.Guest{Name: g.Name, Response: g.Response})
-		}
 	}
 	if out.Title == "" {
 		out.Title = "No title"
@@ -120,8 +115,10 @@ func (s *Service) Routes(api huma.API) {
 			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
 		kit.Tells("calendar.event_changed", ID)), s.addEvent)
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
-		"One event", "Calendar", auth.CapParent,
-		kit.Describe("An event of a calendar that is on the wall, as it is kept, to change it from.")), s.getEvent)
+		"One event", "Calendar", auth.CapWall,
+		kit.Describe("An event of a calendar that is on the wall with all its calendar says about it: where, the "+
+			"notes as words alone, its page and who is invited. None of that for a calendar that shows only its times.")),
+		s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
 		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own, or every "+
@@ -170,15 +167,10 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	if people == nil {
 		people = []int64{}
 	}
-	guests := make([]wire.CalendarGuest, 0, len(e.Guests))
-	for _, g := range e.Guests {
-		guests = append(guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
-	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
-		Location: e.Location, Notes: e.Notes, Link: e.Link, Guests: guests,
 	}
 }
 

@@ -183,7 +183,11 @@ func (s *Service) editable(ctx context.Context, id int64) (event, feed, *outside
 	return e, f, conn, err
 }
 
-func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventOutput, error) {
+type eventDetailOutput struct {
+	Body wire.CalendarEventDetail
+}
+
+func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOutput, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -193,7 +197,14 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventOutput, e
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	shownAs := shown(&e, local)
-	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
+	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
+	if !shownAs.Masked {
+		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
+		for _, g := range e.Guests {
+			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
+		}
+	}
+	return &eventDetailOutput{Body: out}, nil
 }
 
 type setEventInput struct {
@@ -258,11 +269,12 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 }
 
 // move takes an event to another calendar and answers with that calendar,
-// the connection to it and what the event is called there. Between two
-// calendars of one account Google moves it, guests and all. Between two
-// parents' accounts there is no such thing: it is added to the one and then
-// removed from the other, and its guests are not carried over. Should the
-// removal fail it is on both, and the next read shows both.
+// the connection to it and what the event is called there. Google moves
+// it, guests and all, for an account that may write to both calendars,
+// which is always so for two of one parent's and is so for another
+// parent's that is shared with them. Only when Google will not is it added
+// to the one and then removed from the other, without its guests. Should
+// that removal fail it is on both, and the next read shows both.
 func (s *Service) move(
 	ctx context.Context, e *event, from *feed, conn *outside.Conn, in *wire.CalendarEventInput, body *googleWrite,
 ) (feed, *outside.Conn, string, error) {
@@ -272,12 +284,11 @@ func (s *Service) move(
 	}
 	here := eventsAddress(from) + "/" + url.PathEscape(e.Ref)
 	var got googleEvent
-	if *from.AccountID == *to.AccountID {
-		call := outside.Call{Method: http.MethodPost, URL: here + "/move?destination=" + url.QueryEscape(to.Ref)}
-		if err := conn.JSON(ctx, call, &got); err != nil {
+	call := outside.Call{Method: http.MethodPost, URL: here + "/move?destination=" + url.QueryEscape(to.Ref)}
+	if err := conn.JSON(ctx, call, &got); err != nil {
+		if *from.AccountID == *to.AccountID {
 			return to, nil, "", refusedWords(fmt.Errorf("calendar: move event: %w", err))
 		}
-	} else {
 		whole := *body
 		whole.Location, whole.Description = &in.Location, &in.Notes
 		if err := toConn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&to), Body: whole}, &got); err != nil {

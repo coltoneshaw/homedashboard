@@ -33,9 +33,15 @@ type CalendarEvent struct {
 	// IsRepeating is true for one occurrence of an event that repeats.
 	// Changing or removing it leaves the others alone.
 	IsRepeating bool `json:"isRepeating"`
-	// Location is where it is, Notes what its calendar says about it and
-	// Link its page in that calendar. All empty when the words were left
-	// out.
+}
+
+// CalendarEventDetail is one event with all its calendar says about it, the
+// answer from GET /api/v1/calendar/events/{id}.
+type CalendarEventDetail struct {
+	Event CalendarEvent `json:"event"`
+	// Location is where it is, Notes what its calendar says about it, as
+	// words alone, and Link its page in that calendar. All empty when the
+	// words were left out.
 	Location string `json:"location"`
 	Notes    string `json:"notes"`
 	Link     string `json:"link"`

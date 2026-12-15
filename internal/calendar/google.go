@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -231,14 +232,17 @@ func (g *googleEvent) kept(f *feed, starts, ends time.Time, allDay bool) event {
 	e := event{
 		FeedID: f.ID, Ref: g.ID, Etag: outside.Clip(g.Etag, 200), Title: outside.Clip(g.Summary, 300),
 		SeriesRef: g.RecurringEventID, StartsAt: starts, EndsAt: ends, AllDay: allDay,
-		Location: outside.Clip(g.Location, 500), Notes: outside.Clip(g.Description, 4000),
+		Location: outside.Clip(g.Location, 500), Notes: outside.Clip(plain(g.Description), 4000),
 	}
 	if len(g.HTMLLink) <= 600 {
 		e.Link = g.HTMLLink
 	}
 	answers := map[string]string{"accepted": "yes", "declined": "no", "tentative": "maybe"}
 	for _, a := range g.Attendees {
-		name := cmp.Or(a.DisplayName, a.Email)
+		// Someone Google has no name for is known by the front of their
+		// address; the address itself is not kept.
+		mailbox, _, _ := strings.Cut(a.Email, "@")
+		name := cmp.Or(a.DisplayName, mailbox)
 		if a.Resource || name == "" || len(e.Guests) == maxGuests {
 			continue
 		}

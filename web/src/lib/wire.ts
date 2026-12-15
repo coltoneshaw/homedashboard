@@ -111,10 +111,17 @@ export interface CalendarEvent {
    * Changing or removing it leaves the others alone.
    */
   isRepeating: boolean;
+}
+/**
+ * CalendarEventDetail is one event with all its calendar says about it, the
+ * answer from GET /api/v1/calendar/events/{id}.
+ */
+export interface CalendarEventDetail {
+  event: CalendarEvent;
   /**
-   * Location is where it is, Notes what its calendar says about it and
-   * Link its page in that calendar. All empty when the words were left
-   * out.
+   * Location is where it is, Notes what its calendar says about it, as
+   * words alone, and Link its page in that calendar. All empty when the
+   * words were left out.
    */
   location: string;
   notes: string;

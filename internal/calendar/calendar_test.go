@@ -710,8 +710,8 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	}
 
 	// Read on its own, to change it from.
-	if got := apitest.Decode[wire.CalendarEvent](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
-		fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID), nil)); got.Title != "Picnic" || !got.IsEditable {
+	if got := apitest.Decode[wire.CalendarEventDetail](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID), nil)).Event; got.Title != "Picnic" || !got.IsEditable {
 		t.Fatalf("the event read on its own: %+v", got)
 	}
 
@@ -844,7 +844,13 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	resp = add("Colton", party)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	thrown := apitest.Decode[wire.CalendarEvent](t, resp)
-	if thrown.Location != "The park" || thrown.Notes != "Bring a cake" ||
+	about := func(id int64) wire.CalendarEventDetail {
+		t.Helper()
+		one := apitest.Do(t, env.AsDevice(t), http.MethodGet, fmt.Sprintf("/api/v1/calendar/events/%d", id), nil)
+		apitest.WantStatus(t, one, http.StatusOK)
+		return apitest.Decode[wire.CalendarEventDetail](t, one)
+	}
+	if got := about(thrown.EntryID); got.Location != "The park" || got.Notes != "Bring a cake" || got.Event.Title != "Party" ||
 		!strings.Contains(last(), `"location":"The park"`) || !strings.Contains(last(), `"description":"Bring a cake"`) {
 		t.Fatalf("an event with a place: %+v, %s", thrown, last())
 	}
@@ -905,7 +911,9 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	// times.
 	fake.set(func(f *fakeGoogle) {
 		f.changes["family@group.example.test"] = `{"id":"e-dinner","status":"confirmed","etag":"\"1\"","summary":"Dinner",
-			"location":"Luigi's","description":"Table for six","htmlLink":"https://calendar.example.test/e-dinner",
+			"location":"Luigi's",
+			"description":"<p>Table for <b>six</b> &amp; a high chair</p><ul><li>Bring wine</li></ul><a href=\"https://menu.example.test\">Menu</a><script>alert(1)</script>",
+			"htmlLink":"https://calendar.example.test/e-dinner",
 			"start":{"dateTime":"2026-12-20T18:00:00-06:00"},"end":{"dateTime":"2026-12-20T20:00:00-06:00"},
 			"attendees":[{"displayName":"Haley","email":"haley@example.test","responseStatus":"accepted"},
 				{"email":"sam@example.test","responseStatus":"needsAction"},
@@ -924,12 +932,15 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		t.Fatalf("dinner is not on the wall: %+v", lessons())
 		return wire.CalendarEvent{}
 	}
-	if got := dinner(); got.Location != "Luigi's" || got.Notes != "Table for six" || got.Link == "" ||
-		!slices.Equal(got.Guests, []wire.CalendarGuest{{Name: "Haley", Response: "yes"}, {Name: "sam@example.test", Response: "waiting"}}) {
+	// The notes are words alone, whatever markup Google held them in, and
+	// a guest Google has no name for goes by the front of their address.
+	if got := about(dinner().EntryID); got.Location != "Luigi's" || got.Link == "" ||
+		got.Notes != "Table for six & a high chair\n\n- Bring wine\nMenu (https://menu.example.test)" ||
+		!slices.Equal(got.Guests, []wire.CalendarGuest{{Name: "Haley", Response: "yes"}, {Name: "sam", Response: "waiting"}}) {
 		t.Fatalf("what is read about an event: %+v", got)
 	}
 	show("Family", "busy")
-	if got := dinner(); got.Location+got.Notes+got.Link != "" || len(got.Guests) != 0 || got.Title != "Busy" {
+	if got := about(dinner().EntryID); got.Location+got.Notes+got.Link != "" || len(got.Guests) != 0 || got.Event.Title != "Busy" {
 		t.Fatalf("a calendar that shows only its times said more: %+v", got)
 	}
 }
