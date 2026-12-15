@@ -6,15 +6,13 @@ import {
   Button,
   goalStanding,
   GoalStatus,
-  PageBar,
   PersonAvatar,
   samplePeople,
-  SchemeToggle,
   Text,
   Tile,
   Title,
 } from '@/shared/ds';
-import { Screen, WidgetSlot } from '@/shared/board';
+import { Page, WidgetSlot } from '@/shared/board';
 import { sampleNextWeek } from './resetFixtures';
 import { logLabel, useGoals } from './goalsStore';
 
@@ -39,24 +37,13 @@ export function ResetPage() {
   );
 
   return (
-    <Screen
-      active="/goals"
-      people={samplePeople}
-      header={
-        <PageBar
-          title="Sunday reset"
-          onBack={() => {
-            void navigate('/goals');
-          }}
-          actions={
-            <>
-              <Badge tone="plain" size="lg">
-                15 to 20 minutes, all together
-              </Badge>
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      status={
+        <>
+          <Badge tone="plain" size="lg">
+            15 to 20 minutes, all together
+          </Badge>
+        </>
       }
     >
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1}>
@@ -170,6 +157,6 @@ export function ResetPage() {
           </Stack>
         </Tile>
       </SimpleGrid>
-    </Screen>
+    </Page>
   );
 }

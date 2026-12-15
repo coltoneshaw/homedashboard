@@ -10,6 +10,17 @@ One page a module answers.
 export interface ModuleRoute {
   path: string;
   Component: ComponentType;
+  /**
+  What the page is called, at its top and in the trail of the pages under
+  it. Left out, the module's name.
+  */
+  title?: string;
+  /**
+  The address of the page this one is reached from: "/goals" for
+  "/goals/year". It is where back goes and what comes before this page in
+  the trail. Left out for a module's first page.
+  */
+  parent?: string;
 }
 
 /**

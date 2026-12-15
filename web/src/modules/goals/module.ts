@@ -23,8 +23,8 @@ export const goalsModule = defineModule({
   name: 'Goals',
   nav: { to: '/goals', label: 'Goals', icon: IconTarget },
   routes: [
-    { path: '/goals/year', Component: YearPage },
-    { path: '/goals/reset', Component: ResetPage },
+    { path: '/goals/year', Component: YearPage, title: 'Our year', parent: '/goals' },
+    { path: '/goals/reset', Component: ResetPage, title: 'Sunday reset', parent: '/goals' },
     { path: '/goals/:personId?', Component: GoalsPage },
   ],
   widgets: [yearWidget, goalWidget, keptWidget, myGoalsWidget, moneyGoalsWidget],

@@ -154,6 +154,27 @@ function PlantsTile() {
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
+### A page that is not a board
+
+A module's first page is usually a board. A page under it (a plan, a step to work through, a list) is free in its body and standard in its frame. The route says where it sits, once, in the manifest:
+
+```ts
+routes: [
+  { path: '/goals/:personId?', Component: GoalsPage },
+  { path: '/goals/year', Component: YearPage, title: 'Our year', parent: '/goals' },
+],
+```
+
+and the page is `Page` from `@/shared/board` around its own content:
+
+```tsx
+<Page status={<Badge tone="family">Draft until the retreat</Badge>} actions={<Button>Start</Button>}>
+  …tiles, panels, tables, anything from the design system…
+</Page>
+```
+
+`Page` draws the title, the trail of pages above it ("Goals › Our year"), the back arrow to `parent`, the module's place lit in the dock, the light and dark switch, kid lock and the theme. A page never navigates back by hand, names its place in the dock or adds the switch itself. A page about one thing passes its own `title`. A full-screen view another module can open is a sheet (`defineSheet`), not a page.
+
 ### What a screen is drawn with
 
 A module draws nothing from scratch. From the bottom up:

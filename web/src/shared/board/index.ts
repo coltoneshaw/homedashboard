@@ -12,6 +12,7 @@ export { useFrame } from './frame';
 export type { Metric } from './metric';
 export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
+export { Page } from './Page';
 export { OffBoard } from './OffBoard';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';

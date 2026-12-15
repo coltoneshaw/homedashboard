@@ -3,16 +3,14 @@ import { useNavigate } from 'react-router';
 import {
   Badge,
   Button,
-  PageBar,
   PersonAvatar,
   samplePeople,
-  SchemeToggle,
   Segments,
   Text,
   Tile,
   Title,
 } from '@/shared/ds';
-import { Screen } from '@/shared/board';
+import { Page } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
 
@@ -40,27 +38,16 @@ export function YearPage() {
   const { goals } = useGoals();
 
   return (
-    <Screen
-      active="/goals"
-      people={samplePeople}
-      header={
-        <PageBar
-          title="Our year"
-          onBack={() => {
-            void navigate('/goals');
-          }}
-          actions={
-            <>
-              <Badge tone="plain" size="lg" visibleFrom="md">
-                {`${sampleYear.year} · ${sampleYear.name}`}
-              </Badge>
-              <Badge tone="family" size="lg">
-                Draft until the retreat
-              </Badge>
-              <SchemeToggle />
-            </>
-          }
-        />
+    <Page
+      status={
+        <>
+          <Badge tone="plain" size="lg" visibleFrom="md">
+            {`${sampleYear.year} · ${sampleYear.name}`}
+          </Badge>
+          <Badge tone="family" size="lg">
+            Draft until the retreat
+          </Badge>
+        </>
       }
     >
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1}>
@@ -172,6 +159,6 @@ export function YearPage() {
           </Tile>
         </Stack>
       </SimpleGrid>
-    </Screen>
+    </Page>
   );
 }
