@@ -1,5 +1,6 @@
-import { ActionIcon, Box, Group, Paper } from '@mantine/core';
+import { ActionIcon, Box, Group, Paper, Popover } from '@mantine/core';
 import {
+  IconAdjustmentsHorizontal,
   IconArrowLeft,
   IconArrowRight,
   IconArrowsDiagonal,
@@ -50,6 +51,21 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
         >
           <IconArrowRight aria-hidden />
         </ActionIcon>
+        {frame.settingsPanel === undefined ? null : (
+          <Popover position="bottom" withArrow>
+            <Popover.Target>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                c="var(--mantine-color-text)"
+                aria-label={`Settings for ${name}`}
+              >
+                <IconAdjustmentsHorizontal aria-hidden />
+              </ActionIcon>
+            </Popover.Target>
+            <Popover.Dropdown>{frame.settingsPanel}</Popover.Dropdown>
+          </Popover>
+        )}
         {frame.onRemove ? (
           <ActionIcon
             variant="subtle"

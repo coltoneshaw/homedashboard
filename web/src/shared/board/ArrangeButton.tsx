@@ -1,12 +1,10 @@
 import { Badge, Box, Button, Group, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
-import { useState } from 'react';
 import { pick } from '@/shared/ds';
 import classes from './ArrangeButton.module.css';
 import type { BoardLayout } from './boardStore';
-import { ParentGate } from './ParentGate';
 import { useRegistry } from './registry';
-import { useSession } from './useSession';
+import { useAskParent } from './useAskParent';
 import type { Widget } from './widget';
 
 interface ArrangeButtonProperties {
@@ -76,12 +74,10 @@ export function ArrangeButton({
   isParentsBoard = false,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
-  const session = useSession();
-  const [isAsking, setIsAsking] = useState(false);
   // An enrolled screen nobody has unlocked is the wall the children use. A
   // screen with no server, or one that was never enrolled, has nothing to
   // unlock: it arranges for itself, and the board says it was not saved.
-  const isLocked = session.data?.authenticated === true && !session.data.canAdmin;
+  const parent = useAskParent('arrange this page');
   const offered = registry.widgets.filter(
     (widget) =>
       (!palette || palette.includes(widget.id)) &&
@@ -137,8 +133,12 @@ export function ArrangeButton({
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
         leftSection={<IconLayoutDashboard aria-hidden />}
         onClick={() => {
-          if (!isArranging && isLocked) setIsAsking(true);
-          else onChange(!isArranging);
+          if (isArranging) onChange(false);
+          else {
+            parent.ask(() => {
+              onChange(true);
+            });
+          }
         }}
       >
         {isArranging ? 'Done' : 'Arrange'}
@@ -148,16 +148,7 @@ export function ArrangeButton({
           </Box>
         ) : null}
       </Button>
-      <ParentGate
-        purpose="arrange this page"
-        isOpen={isAsking}
-        onClose={() => {
-          setIsAsking(false);
-        }}
-        onUnlocked={() => {
-          onChange(true);
-        }}
-      />
+      {parent.gate}
     </>
   );
 }

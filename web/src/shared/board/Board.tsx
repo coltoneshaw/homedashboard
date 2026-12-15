@@ -112,6 +112,11 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
+      ...(widget.renderSettings && {
+        settingsPanel: widget.renderSettings(placement, (next) => {
+          layout.configure(placement.id, next);
+        }),
+      }),
       onGrab: grabOf(placement.id),
       ...(!layout.isFollowing && {
         onRemove: () => {

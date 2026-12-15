@@ -31,7 +31,7 @@ export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
       label={goal.pillar}
       title={goal.title}
       {...(owners.length === 0 ? { owner: 'family' as const } : {})}
-      actions={<GoalStatus status={goal.status} />}
+      status={<GoalStatus status={goal.status} />}
       settings={<GoalTileSettings goal={goal} />}
     >
       <GoalCardContent

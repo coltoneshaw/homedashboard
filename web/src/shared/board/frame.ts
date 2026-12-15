@@ -1,5 +1,5 @@
 import { createContext, use } from 'react';
-import type { PointerEvent } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import type { TileSize } from '@/shared/ds';
 import type { Placement } from './widget';
 
@@ -23,6 +23,11 @@ export interface Frame {
   onBack?: () => void;
   onForward?: () => void;
   onResize: (size: TileSize) => void;
+  /**
+  The widget's settings panel for this tile, wired to keep what it gives.
+  Absent for a widget with nothing to set.
+  */
+  settingsPanel?: ReactNode;
   /**
   Picks the tile up to drag it somewhere else: what its grip does when pressed.
   */

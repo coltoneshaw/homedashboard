@@ -84,9 +84,24 @@ interface WidgetSpec<Settings> {
   */
   notices?: readonly string[];
   /**
+  The panel a parent changes this tile's settings in, while arranging. It is
+  given the settings as `parse` read them and calls `onChange` with the new
+  ones, which the board keeps with the tile. Leave out for a widget with
+  nothing to set.
+  */
+  Settings?: ComponentType<SettingsProperties<Settings>>;
+  /**
   Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
   */
   Component: ComponentType<WidgetProperties<Settings>>;
+}
+
+/**
+What a widget's settings panel is given.
+*/
+export interface SettingsProperties<Settings> {
+  settings: Settings;
+  onChange: (next: Settings) => void;
 }
 
 /**
@@ -101,13 +116,17 @@ export interface Widget {
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
+  /**
+  Draws the settings panel for one tile. Absent for a widget with nothing to set.
+  */
+  renderSettings?: (placement: Placement, onChange: (next: unknown) => void) => ReactNode;
 }
 
 /**
 Declares something a module can put in a tile.
 */
 export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
-  const { Component, parse } = spec;
+  const { Component, Settings, parse } = spec;
   const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
   return {
     id: spec.id,
@@ -119,6 +138,10 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),
+    ...(Settings && {
+      renderSettings: (placement, onChange) =>
+        createElement(Settings, { settings: parse(placement.settings), onChange }),
+    }),
   };
 }
 

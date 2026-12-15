@@ -85,6 +85,10 @@ export interface BoardLayout {
   moveBefore: (id: string, beforeId?: string) => void;
   resize: (id: string, size: TileSize) => void;
   /**
+  Keeps a tile's own settings: whatever its widget's settings panel gave.
+  */
+  configure: (id: string, settings: unknown) => void;
+  /**
   Why the last change did not reach the server, when it did not. The change
   still shows on this screen until it is reloaded.
   */
@@ -152,6 +156,11 @@ export function useBoardLayout(key: string, { defaults, follows }: LayoutOptions
     },
     resize: (id, size) => {
       write(items.map((placement) => (placement.id === id ? { ...placement, size } : placement)));
+    },
+    configure: (id, settings) => {
+      write(
+        items.map((placement) => (placement.id === id ? { ...placement, settings } : placement)),
+      );
     },
   };
 }
