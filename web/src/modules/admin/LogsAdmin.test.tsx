@@ -152,6 +152,9 @@ describe('LogsAdmin', () => {
       'upstream_refused',
     );
     expect(panel.getByRole('rowheader', { name: 'fetched' }).closest('tr')).toHaveTextContent('12');
+    expect(
+      panel.getByRole('rowheader', { name: 'Soccer practice' }).closest('tr'),
+    ).toHaveTextContent('addedeventSoccer practiceFamily');
     const call = panel.getByRole('rowheader', {
       name: 'GET www.googleapis.com/calendar/v3/users/me/calendarList',
     });

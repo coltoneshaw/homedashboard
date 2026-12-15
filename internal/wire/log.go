@@ -54,6 +54,21 @@ type LogEntry struct {
 	Fields map[string]string `json:"fields"`
 	// Calls are the calls it made to an outside system, in order.
 	Calls []LogCall `json:"calls"`
+	// Changes are what a read of an outside system changed, thing by
+	// thing. Empty for anything else.
+	Changes []LogChange `json:"changes"`
+}
+
+// LogChange is one thing a log entry changed.
+type LogChange struct {
+	// Did is added, changed or removed; more for the last line of a long
+	// list, whose name says how many were left out.
+	Did string `json:"did" enum:"added,changed,removed,more" tstype:"'added' | 'changed' | 'removed' | 'more'"`
+	// What is the kind of thing, in a word: "event".
+	What string `json:"what"`
+	// Name is which one, and In what it belongs to: the calendar.
+	Name string `json:"name"`
+	In   string `json:"in"`
 }
 
 // LogActor is who did something in the log.

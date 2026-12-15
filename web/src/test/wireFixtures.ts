@@ -35,6 +35,7 @@ import type {
   LogEntry,
   LogActor,
   LogCall,
+  LogChange,
   LogList,
   LiveChange,
   LiveHello,
@@ -169,6 +170,10 @@ export function logCall(overrides: Partial<LogCall> = {}): LogCall {
   };
 }
 
+export function logChange(overrides: Partial<LogChange> = {}): LogChange {
+  return { did: 'added', what: 'event', name: 'Soccer practice', in: 'Family', ...overrides };
+}
+
 export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
   return {
     id: 1,
@@ -193,6 +198,7 @@ export function logEntry(overrides: Partial<LogEntry> = {}): LogEntry {
     durationMs: 420,
     fields: { why: 'timer', fetched: '12', changed: '2' },
     calls: [logCall()],
+    changes: [logChange()],
     ...overrides,
   };
 }

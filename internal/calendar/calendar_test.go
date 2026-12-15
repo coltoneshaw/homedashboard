@@ -715,4 +715,25 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		logged[0].Calls[0].Request != "POST www.googleapis.com/calendar/v3/calendars/family@group.example.test/events" {
 		t.Fatalf("the write in the log: %+v", logged)
 	}
+
+	// And each read says what it changed, thing by thing: the calendars it
+	// found, then the event of the one that was shown. It was shown with
+	// only its times first, so its words stay out of the log.
+	said := []string{}
+	for _, entry := range apitest.Decode[wire.LogList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/logs?module=calendar&kind=sync&level=info,debug&limit=500", nil)).Entries {
+		for _, c := range entry.Changes {
+			said = append(said, c.Did+" "+c.What+" "+c.Name+" in "+c.In)
+		}
+	}
+	for _, want := range []string{
+		"added calendar Family in ", "added calendar Holidays in ", "added event Busy in Family",
+	} {
+		if !slices.Contains(said, want) {
+			t.Fatalf("the reads changed %v, without %q", said, want)
+		}
+	}
+	if slices.Contains(said, "added event Soccer practice in Family") {
+		t.Fatalf("the read of a busy calendar named its events: %v", said)
+	}
 }

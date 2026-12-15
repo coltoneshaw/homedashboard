@@ -299,6 +299,12 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/budgets/last-used/months/2026-12-01" {
 		t.Fatalf("the log: %+v", runs)
 	}
+	// What the first read changed is named, category by category, and never
+	// with a number.
+	if len(first.Changes) != 2 || first.Changes[0].Did != "added" || first.Changes[0].What != "category" ||
+		first.Changes[0].Name == "" || strings.ContainsAny(first.Changes[0].Name+first.Changes[0].In, "0123456789") {
+		t.Fatalf("what the first read changed: %+v", first.Changes)
+	}
 
 	// Recovered: the other parent connects. The budget is the household's,
 	// so hers replaces his; Admin says connected and the notice comes down.

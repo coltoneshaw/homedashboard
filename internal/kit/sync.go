@@ -149,7 +149,7 @@ func attempt(
 		entry := Entry{
 			Source: SourceSync, Module: integration.Module, Kind: kindSync, Subject: key, Title: "Read " + integration.Name,
 			Err: runErr, Detail: failureSentence(runErr), Quiet: report.Changed == 0,
-			PersonID: conn.PersonID, Started: started, Calls: calls,
+			PersonID: conn.PersonID, Started: started, Calls: calls, Changes: report.Changes,
 			Facts: []Fact{{"why", cause}, Count("fetched", report.Fetched), Count("changed", report.Changed)},
 		}
 		if cause == CauseCheck {

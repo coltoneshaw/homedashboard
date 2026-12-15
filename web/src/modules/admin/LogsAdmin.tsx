@@ -2,7 +2,7 @@ import { Code, CopyButton, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { stampWords } from '@/lib/dates';
-import type { LogCall, LogEntry } from '@/lib/wire';
+import type { LogCall, LogChange, LogEntry } from '@/lib/wire';
 import { useNow, useRegistry } from '@/shared/board';
 import {
   Badge,
@@ -124,6 +124,24 @@ function Record({
             Show everything from this request
           </Button>
         </Group>
+      )}
+      {entry.changes.length === 0 ? null : (
+        <Stack gap="xs">
+          <Text kind="label">Changes</Text>
+          <DataTable<LogChange>
+            rows={entry.changes}
+            rowKey={(change) => String(entry.changes.indexOf(change))}
+            minWidth={360}
+            isPlain
+            isDense
+            columns={[
+              { header: 'Did', cell: (change) => change.did },
+              { header: 'What', cell: (change) => change.what },
+              { header: 'Name', cell: (change) => change.name, isRowHeader: true },
+              { header: 'In', cell: (change) => change.in },
+            ]}
+          />
+        </Stack>
       )}
       {entry.calls.length === 0 ? null : (
         <Stack gap="xs">

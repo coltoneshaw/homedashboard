@@ -63,6 +63,8 @@ type Entry struct {
 	Started time.Time
 	// Facts are the few numbers or words worth keeping with it, in order.
 	Facts []Fact
+	// Changes are what it changed, thing by thing: a sync's report.
+	Changes []home.Change
 	// Calls are the calls it made to an outside system, from kit.Traced.
 	Calls *outside.Trace
 	// Source is SourceService unless set.
@@ -72,6 +74,9 @@ type Entry struct {
 	// known.
 	Actor *auth.Principal
 }
+
+// maxChanges is the most changes kept with one entry; the rest are counted.
+const maxChanges = 150
 
 // Fact is one labelled value of an entry: {"Fetched", "12"}.
 type Fact struct {
@@ -171,6 +176,15 @@ func Record(ctx context.Context, d home.Deps, e Entry) error {
 	}
 	if dropped > 0 {
 		row.Steps = append(row.Steps, store.LogStep{Label: "and " + strconv.Itoa(dropped) + " more calls", IsOK: true})
+	}
+	for n, change := range e.Changes {
+		if n == maxChanges {
+			row.Changes = append(row.Changes, store.LogChange{Did: "more", Name: strconv.Itoa(len(e.Changes)-n) + " more"})
+			break
+		}
+		row.Changes = append(row.Changes, store.LogChange{
+			Did: change.Did, What: outside.Clip(change.What, 40), Name: outside.Clip(change.Name, 120), In: outside.Clip(change.In, 80),
+		})
 	}
 	if err := d.DB.LogAdd(ctx, &row); err != nil {
 		return fmt.Errorf("kit: record %s: %w", Caller(e.Module, e.Kind), err)

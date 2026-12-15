@@ -181,6 +181,27 @@ func listFeedEvents(ctx context.Context, q store.Querier, feedID int64, from tim
 		ORDER BY e.starts_at, e.id LIMIT $3`, feedID, from, limit)
 }
 
+// keptTitle is the title an event of a feed is kept under.
+type keptTitle struct {
+	Ref, Title string
+}
+
+// listEventTitles returns the title of every kept event of a feed, by the
+// outside system's id for it.
+func listEventTitles(ctx context.Context, q store.Querier, feedID int64) (map[string]string, error) {
+	kept, err := store.QueryAll(ctx, q, fmt.Sprintf("list event titles of calendar feed %d", feedID),
+		func(row store.Row) (keptTitle, error) {
+			var k keptTitle
+			err := row.Scan(&k.Ref, &k.Title)
+			return k, err
+		}, `SELECT outside_ref, title FROM calendar_events WHERE feed_id = $1`, feedID)
+	out := make(map[string]string, len(kept))
+	for _, k := range kept {
+		out[k.Ref] = k.Title
+	}
+	return out, err
+}
+
 // getFeed returns one feed.
 func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar feed %d", id), scanFeed,

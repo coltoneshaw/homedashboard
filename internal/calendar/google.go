@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -297,6 +298,7 @@ func (s *Service) pullFeeds(ctx context.Context, conn *outside.Conn, report *hom
 				}
 				mine = append(mine, made)
 				report.Changed++
+				report.Changes = append(report.Changes, home.Added("calendar", made.Name, ""))
 			case was.AccountID != nil && *was.AccountID != conn.AccountID:
 				// Another parent's connection reads it.
 			case was.AccountID == nil || was.Name != got.name || was.CanWrite != got.canWrite:
@@ -306,8 +308,14 @@ func (s *Service) pullFeeds(ctx context.Context, conn *outside.Conn, report *hom
 				}
 				mine = append(mine, updated)
 				report.Changed++
+				report.Changes = append(report.Changes, home.Altered("calendar", updated.Name, ""))
 			default:
 				mine = append(mine, *was)
+			}
+		}
+		for i := range kept {
+			if kept[i].AccountID != nil && *kept[i].AccountID == conn.AccountID && !slices.Contains(refs, kept[i].Ref) {
+				report.Changes = append(report.Changes, home.Removed("calendar", kept[i].Name, ""))
 			}
 		}
 		gone, err := deleteFeedsGone(ctx, tx, conn.AccountID, refs)
@@ -372,24 +380,53 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 		}
 	}
 
-	return s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+	// What changed is named in the log as the wall would name it: a
+	// calendar that shows only its times keeps its words there too.
+	named := func(title string) string {
+		switch {
+		case f.Shows == showsBusy:
+			return "Busy"
+		case title == "":
+			return "No title"
+		}
+		return title
+	}
+	var changes []home.Change
+	changed := 0
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		changes, changed = nil, 0
+		before, err := listEventTitles(ctx, tx, f.ID)
+		if err != nil {
+			return err
+		}
 		refs := make([]string, 0, len(keep))
 		for i := range keep {
 			refs = append(refs, keep[i].Ref)
-			changed, err := saveEvent(ctx, tx, &keep[i], asOf)
+			saved, err := saveEvent(ctx, tx, &keep[i], asOf)
 			if err != nil {
 				return err
 			}
-			if changed {
-				report.Changed++
+			if !saved {
+				continue
+			}
+			changed++
+			if _, was := before[keep[i].Ref]; was {
+				changes = append(changes, home.Altered("event", named(keep[i].Title), f.Name))
+			} else {
+				changes = append(changes, home.Added("event", named(keep[i].Title), f.Name))
 			}
 		}
 		if whole {
+			for ref, title := range before {
+				if !slices.Contains(refs, ref) {
+					changes = append(changes, home.Removed("event", named(title), f.Name))
+				}
+			}
 			gone, err := deleteEventsExcept(ctx, tx, f.ID, refs)
 			if err != nil {
 				return err
 			}
-			report.Changed += gone
+			changed += gone
 		}
 		for _, ref := range drop {
 			gone, err := deleteEvent(ctx, tx, f.ID, ref)
@@ -397,11 +434,15 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 				return err
 			}
 			if gone {
-				report.Changed++
+				changed++
+				changes = append(changes, home.Removed("event", named(before[ref]), f.Name))
 			}
 		}
 		return markFeedPulled(ctx, tx, f.ID, asOf, whole)
 	})
+	report.Changed += changed
+	report.Changes = append(report.Changes, changes...)
+	return err
 }
 
 // span reads when an event is. An all-day event is given as days, the last

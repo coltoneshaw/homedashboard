@@ -12,6 +12,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -157,6 +158,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 
 	report := home.SyncReport{}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		report = home.SyncReport{}
 		kept, err := listCategories(ctx, tx, month)
 		if err != nil {
 			return err
@@ -176,13 +178,25 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 				Ref: got.ID, Month: month, Group: outside.Clip(got.GroupName, 120), Name: outside.Clip(got.Name, 120), Hidden: got.Hidden,
 				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order,
 			}
-			if was, ok := before[got.ID]; ok && was.same(&next) {
+			was, had := before[got.ID]
+			if had && was.same(&next) {
 				continue
 			}
 			if _, err := saveCategory(ctx, tx, &next, s.deps.Clock.Now()); err != nil {
 				return err
 			}
 			report.Changed++
+			// Which category, never how much.
+			if had {
+				report.Changes = append(report.Changes, home.Altered("category", next.Name, next.Group))
+			} else {
+				report.Changes = append(report.Changes, home.Added("category", next.Name, next.Group))
+			}
+		}
+		for i := range kept {
+			if !slices.Contains(refs, kept[i].Ref) {
+				report.Changes = append(report.Changes, home.Removed("category", kept[i].Name, kept[i].Group))
+			}
 		}
 		gone, err := deleteCategoriesExcept(ctx, tx, month, refs)
 		report.Changed += gone

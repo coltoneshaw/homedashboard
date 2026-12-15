@@ -114,6 +114,7 @@ func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wi
 			Subject: e.Subject, PersonID: e.PersonID, IP: e.IP, RequestID: e.RequestID, DurationMs: e.TookMs,
 			Actor:  wire.LogActor{Kind: e.Actor, PersonID: e.ActorPersonID, DeviceID: e.ActorDeviceID},
 			Fields: make(map[string]string, len(e.Facts)), Calls: make([]wire.LogCall, 0, len(e.Steps)),
+			Changes: make([]wire.LogChange, 0, len(e.Changes)),
 		}
 		if m, ok := s.mods.Find(e.Module); ok {
 			entry.ModuleName = m.Name
@@ -146,6 +147,9 @@ func (s *Server) toWireLogs(ctx context.Context, entries []store.LogEntry) ([]wi
 			entry.Calls = append(entry.Calls, wire.LogCall{
 				Request: step.Label, Status: step.Result, IsOK: step.IsOK, DurationMs: step.TookMs, Note: step.Note,
 			})
+		}
+		for _, c := range e.Changes {
+			entry.Changes = append(entry.Changes, wire.LogChange{Did: c.Did, What: c.What, Name: c.Name, In: c.In})
 		}
 		out = append(out, entry)
 	}

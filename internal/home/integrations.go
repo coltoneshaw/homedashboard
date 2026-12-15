@@ -97,9 +97,46 @@ type SyncReport struct {
 	// Summary says what the run found, in a sentence for the log, when
 	// there is more to say than the two counts: "3 of 11 calendars shown."
 	Summary string
+	// Changes are what it added, changed and removed, thing by thing, for
+	// the log: home.Added("event", "Soccer practice", "Family"). Never an
+	// amount of money, and never the words of something kept private.
+	Changes []Change
 	// Account names whose account the connection turned out to be, as the
 	// system knows it: an email address. Admin shows it beside the person.
 	Account string
+}
+
+// What a sync did to one thing.
+const (
+	DidAdded   = "added"
+	DidChanged = "changed"
+	DidRemoved = "removed"
+)
+
+// Change is one thing a sync changed.
+type Change struct {
+	// Did is DidAdded, DidChanged or DidRemoved.
+	Did string
+	// What is the kind of thing, in a word: "event".
+	What string
+	// Name is which one; In is what it belongs to, when that helps: the
+	// calendar an event is on.
+	Name, In string
+}
+
+// Added is a Change for something new.
+func Added(what, name, in string) Change {
+	return Change{Did: DidAdded, What: what, Name: name, In: in}
+}
+
+// Altered is a Change for something that was there and is different now.
+func Altered(what, name, in string) Change {
+	return Change{Did: DidChanged, What: what, Name: name, In: in}
+}
+
+// Removed is a Change for something that is gone.
+func Removed(what, name, in string) Change {
+	return Change{Did: DidRemoved, What: what, Name: name, In: in}
 }
 
 // Field is one thing a parent sets for an integration.

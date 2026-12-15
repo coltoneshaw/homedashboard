@@ -37,6 +37,18 @@ type LogStep struct {
 	Note string `json:"note,omitempty"`
 }
 
+// LogChange is one thing a log entry changed: the event it added.
+type LogChange struct {
+	// Did is "added", "changed" or "removed"; "more" for the line that
+	// says how many were left out.
+	Did string `json:"did"`
+	// What is the kind of thing, in a word: "event".
+	What string `json:"what"`
+	// Name is which one; In is what it belongs to, when that helps.
+	Name string `json:"name"`
+	In   string `json:"in,omitempty"`
+}
+
 // LogEntry is one thing the dashboard did: a change made through the API, a
 // read of an outside system, a module's own work.
 type LogEntry struct {
@@ -71,22 +83,24 @@ type LogEntry struct {
 	TookMs    int64
 	Facts     []LogFact
 	Steps     []LogStep
+	// Changes are what it changed, thing by thing.
+	Changes []LogChange
 }
 
 // IsOK reports whether it worked.
 func (e *LogEntry) IsOK() bool { return e.Level == LogDebug || e.Level == LogInfo }
 
 const logEntryColumns = `id, level, code, source, module, kind, subject, title, detail, error, person_id,
-	actor, actor_person_id, actor_device_id, ip, request_id, started_at, took_ms, facts, steps`
+	actor, actor_person_id, actor_device_id, ip, request_id, started_at, took_ms, facts, steps, changes`
 
 func scanLogEntry(row Row) (LogEntry, error) {
 	var (
-		e            LogEntry
-		facts, steps []byte
+		e                     LogEntry
+		facts, steps, changes []byte
 	)
 	if err := row.Scan(&e.ID, &e.Level, &e.Code, &e.Source, &e.Module, &e.Kind, &e.Subject, &e.Title, &e.Detail, &e.Error,
 		&e.PersonID, &e.Actor, &e.ActorPersonID, &e.ActorDeviceID, &e.IP, &e.RequestID, &e.StartedAt, &e.TookMs,
-		&facts, &steps); err != nil {
+		&facts, &steps, &changes); err != nil {
 		return e, err
 	}
 	// What was kept is what this package wrote; one that does not read back
@@ -96,6 +110,9 @@ func scanLogEntry(row Row) (LogEntry, error) {
 	}
 	if json.Unmarshal(steps, &e.Steps) != nil || e.Steps == nil {
 		e.Steps = []LogStep{}
+	}
+	if json.Unmarshal(changes, &e.Changes) != nil || e.Changes == nil {
+		e.Changes = []LogChange{}
 	}
 	return e, nil
 }
@@ -111,6 +128,10 @@ func (db *DB) LogAdd(ctx context.Context, e *LogEntry) error {
 	if err != nil {
 		return fmt.Errorf("store: log %s.%s: %w", e.Module, e.Kind, err)
 	}
+	changes, err := json.Marshal(append([]LogChange{}, e.Changes...))
+	if err != nil {
+		return fmt.Errorf("store: log %s.%s: %w", e.Module, e.Kind, err)
+	}
 	if err := Exec(ctx, db, "prune the log",
 		`DELETE FROM log_entries WHERE started_at < $1`, db.Now().Add(-logKeptFor)); err != nil {
 		return err
@@ -118,10 +139,10 @@ func (db *DB) LogAdd(ctx context.Context, e *LogEntry) error {
 	return Exec(ctx, db, "log "+e.Module+"."+e.Kind, `
 		INSERT INTO log_entries
 			(level, code, source, module, kind, subject, title, detail, error, person_id,
-			 actor, actor_person_id, actor_device_id, ip, request_id, started_at, took_ms, facts, steps)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+			 actor, actor_person_id, actor_device_id, ip, request_id, started_at, took_ms, facts, steps, changes)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
 		e.Level, e.Code, e.Source, e.Module, e.Kind, e.Subject, e.Title, e.Detail, e.Error, e.PersonID,
-		e.Actor, e.ActorPersonID, e.ActorDeviceID, e.IP, e.RequestID, e.StartedAt, max(e.TookMs, 0), facts, steps)
+		e.Actor, e.ActorPersonID, e.ActorDeviceID, e.IP, e.RequestID, e.StartedAt, max(e.TookMs, 0), facts, steps, changes)
 }
 
 // LogFilter narrows the log. A zero field does not narrow.

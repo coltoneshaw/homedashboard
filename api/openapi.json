@@ -1182,6 +1182,36 @@
         ],
         "type": "object"
       },
+      "LogChange": {
+        "additionalProperties": false,
+        "properties": {
+          "did": {
+            "enum": [
+              "added",
+              "changed",
+              "removed",
+              "more"
+            ],
+            "type": "string"
+          },
+          "in": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "did",
+          "what",
+          "name",
+          "in"
+        ],
+        "type": "object"
+      },
       "LogEntry": {
         "additionalProperties": false,
         "properties": {
@@ -1194,6 +1224,15 @@
           "calls": {
             "items": {
               "$ref": "#/components/schemas/LogCall"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/LogChange"
             },
             "type": [
               "array",
@@ -1302,7 +1341,8 @@
           "requestId",
           "durationMs",
           "fields",
-          "calls"
+          "calls",
+          "changes"
         ],
         "type": "object"
       },

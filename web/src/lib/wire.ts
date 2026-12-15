@@ -359,6 +359,30 @@ export interface LogEntry {
    * Calls are the calls it made to an outside system, in order.
    */
   calls: LogCall[];
+  /**
+   * Changes are what a read of an outside system changed, thing by
+   * thing. Empty for anything else.
+   */
+  changes: LogChange[];
+}
+/**
+ * LogChange is one thing a log entry changed.
+ */
+export interface LogChange {
+  /**
+   * Did is added, changed or removed; more for the last line of a long
+   * list, whose name says how many were left out.
+   */
+  did: 'added' | 'changed' | 'removed' | 'more';
+  /**
+   * What is the kind of thing, in a word: "event".
+   */
+  what: string;
+  /**
+   * Name is which one, and In what it belongs to: the calendar.
+   */
+  name: string;
+  in: string;
 }
 /**
  * LogActor is who did something in the log.

@@ -289,6 +289,7 @@ describe('IntegrationsAdmin', () => {
           integration({
             key: 'google_calendar',
             name: 'Google Calendar',
+            module: 'calendar',
             holdsLabel: 'Calendars',
             canOpenHolds: true,
             holds: [
@@ -310,6 +311,10 @@ describe('IntegrationsAdmin', () => {
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const heading = await screen.findByRole('button', { name: /Calendars\s*2/ });
+    // It links to where its module is set up.
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: 'Calendar' }),
+    ).toHaveAttribute('href', '/admin/calendar');
     expect(heading).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(heading);
     const family = await screen.findByRole('row', { name: /Family/ });

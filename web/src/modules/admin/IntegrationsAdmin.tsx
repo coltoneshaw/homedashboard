@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router';
 import { whenWords } from '@/lib/dates';
 import type { Integration, IntegrationAccount, IntegrationHeld } from '@/lib/wire';
 import { useAdminPeople } from '@/shared/admin';
-import { useFamily, useNow, useSession } from '@/shared/board';
+import { useFamily, useNow, useRegistry, useSession } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -292,6 +292,8 @@ function Actions({
   error: string | undefined;
 }) {
   const check = useCheckIntegration();
+  // Where its module is set up, when the module has an Admin page.
+  const section = useRegistry().modules.find((each) => each.id === integration.module)?.admin?.[0];
   const sync = useSyncIntegration();
   const family = useFamily();
   const [isSetting, setIsSetting] = useState(false);
@@ -356,6 +358,11 @@ function Actions({
           >
             Check now
           </Button>
+        ) : null}
+        {section ? (
+          <TextLink component={Link} to={`/admin/${section.path}`} size="sm">
+            {section.label}
+          </TextLink>
         ) : null}
         <TextLink component={Link} to={`/admin/logs?about=${integration.key}`} size="sm">
           Logs
