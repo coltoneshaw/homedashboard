@@ -1,6 +1,6 @@
-import { Affix, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Affix, Group, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconBell } from '@tabler/icons-react';
-import { Button, pick } from '@/shared/ds';
+import { Button, Panel, pick, Text, Title } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useClearNotice, useNotices } from './useNotices';
 
@@ -22,13 +22,13 @@ export function AlertHost() {
         {shown.map((notice) => {
           const isUrgent = notice.level === 'urgent';
           return (
-            <Paper
+            <Panel
               key={notice.id}
               className={pick(classes, 'alert')}
               shadow="md"
               p="md"
               role={isUrgent ? 'alert' : 'status'}
-              {...(isUrgent ? { variant: 'fill', bg: 'coral' } : {})}
+              kind={isUrgent ? 'urgent' : 'plain'}
             >
               <Group gap="md" wrap="nowrap" justify="space-between">
                 <Group gap="md" wrap="nowrap">
@@ -53,7 +53,7 @@ export function AlertHost() {
                   Got it
                 </Button>
               </Group>
-            </Paper>
+            </Panel>
           );
         })}
       </Stack>

@@ -1,4 +1,4 @@
-import { Grid, Group, Paper, SimpleGrid, Stack, Text, Title, Box } from '@mantine/core';
+import { Grid, Group, SimpleGrid, Stack, Box } from '@mantine/core';
 import { IconSnowflake } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -21,6 +21,7 @@ import {
   Notice,
   PaceBar,
   PageBar,
+  Panel,
   PersonAvatar,
   PersonCard,
   PinPad,
@@ -33,10 +34,12 @@ import {
   StarBank,
   StarRow,
   TaskListBlock,
+  Text,
   ThemedMantine,
   TickRow,
   Tile,
   TileGrid,
+  Title,
   WallHeader,
   WeekAhead,
   WeekStrip,
@@ -73,6 +76,18 @@ const samplePrizes = [
   'Bike ride',
 ] as const;
 const textSizes = ['xs', 'sm', 'md', 'lg', 'xl'] as const;
+const panelKinds = [
+  'outlined',
+  'surface',
+  'accent',
+  'contrast',
+  'fill',
+  'lane',
+  'dashed',
+  'group',
+  'urgent',
+] as const;
+
 const headingOrders = [1, 2, 3, 4, 5] as const;
 const [colton, haley, philip, winston] = samplePeople;
 
@@ -101,7 +116,9 @@ export function DesignPage() {
         <Group justify="space-between" align="center">
           <Stack gap={0}>
             <Title order={2}>Design system</Title>
-            <Text c="dimmed">The parts every wall screen is built from, and when to use each.</Text>
+            <Text tone="quiet">
+              The parts every wall screen is built from, and when to use each.
+            </Text>
           </Stack>
           <SchemeToggle />
         </Group>
@@ -327,12 +344,12 @@ export function DesignPage() {
               use="Reach a number or stay under a limit. The tick is where on pace would be. Never shows an amount."
             >
               <Group justify="space-between">
-                <Text fw={700}>Summer camp fund</Text>
+                <Text kind="strong">Summer camp fund</Text>
                 <Badge tone="family">Needs a push</Badge>
               </Group>
               <PaceBar value={42} pace={48} label="Summer camp fund" />
               <Group justify="space-between">
-                <Text fw={700}>Eating out this month</Text>
+                <Text kind="strong">Eating out this month</Text>
                 <Badge tone="attention">Limit reached</Badge>
               </Group>
               <PaceBar value={100} pace={45} label="Eating out this month" color="coral" />
@@ -400,13 +417,13 @@ export function DesignPage() {
               use="The container every area of a screen sits in. It owns the outline, the background, the shape and the count. Raised (the shadow) is for the one or two things to see first; plain is outlined; quiet has no outline."
             >
               <Tile isRaised>
-                <Text fw={700}>Raised: the thing to see first</Text>
+                <Text kind="strong">Raised: the thing to see first</Text>
               </Tile>
               <Tile>
-                <Text fw={700}>Plain: most tiles</Text>
+                <Text kind="strong">Plain: most tiles</Text>
               </Tile>
               <Tile tone="quiet">
-                <Text fw={700}>Quiet: supporting detail</Text>
+                <Text kind="strong">Quiet: supporting detail</Text>
               </Tile>
             </Specimen>
           </Tile>
@@ -424,29 +441,53 @@ export function DesignPage() {
               <Tile color={winston.color}>
                 <Title order={4}>Winston</Title>
               </Tile>
-              <Paper variant="dashed" p="lg">
-                <Text c="dimmed" ta="center">
+              <Panel kind="dashed" p="lg">
+                <Text tone="quiet" ta="center">
                   Dashed: nothing here yet
                 </Text>
-              </Paper>
+              </Panel>
             </Specimen>
           </Tile>
           <Tile label="Type">
             <Specimen
-              name="Title and Text"
-              use="Five headings and five text sizes; nothing in between. Heading 1 is the clock and big numbers."
+              name="Title"
+              use="Five headings; nothing in between. The order is the heading's place in the page. Heading 1 is the clock and big numbers."
             >
               {headingOrders.map((order) => (
                 <Title key={order} order={order}>
                   Heading {order}
                 </Title>
               ))}
+            </Specimen>
+            <Specimen
+              name="Text"
+              use="Five sizes. Say how heavy with kind (body, strong, label) and how loud with tone (plain, quiet, attention); never a colour or a weight."
+            >
               {textSizes.map((size) => (
                 <Text key={size} size={size}>
                   Text {size}: feed the dogs
                 </Text>
               ))}
-              <Text variant="label">Tile label</Text>
+              <Text kind="strong">Strong: feed the dogs</Text>
+              <Text size="sm" tone="quiet">
+                Quiet and small: a note under something
+              </Text>
+              <Text kind="strong" tone="attention">
+                Attention: 2 of 5 at their limit
+              </Text>
+              <Text kind="label">Tile label</Text>
+            </Specimen>
+            <Specimen
+              name="Panel"
+              use="A box inside a tile or a page. Say what it is with kind: lane for one among several, accent or surface for the one that is on, dashed for an empty place, urgent when it needs someone now, outlined on a page with no tiles."
+            >
+              <SimpleGrid cols={2} spacing="sm">
+                {panelKinds.map((kind) => (
+                  <Panel key={kind} kind={kind} p="md">
+                    <Text kind="strong">{kind}</Text>
+                  </Panel>
+                ))}
+              </SimpleGrid>
             </Specimen>
           </Tile>
         </SimpleGrid>

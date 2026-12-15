@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Group, List, Stack, Text, Title } from '@mantine/core';
+import { Box, SimpleGrid, Group, List, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import {
   Badge,
@@ -8,7 +8,9 @@ import {
   samplePeople,
   SchemeToggle,
   Segments,
+  Text,
   Tile,
+  Title,
 } from '@/shared/ds';
 import { Screen } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
@@ -71,7 +73,7 @@ export function YearPage() {
             </Tile>
           </Box>
           <Stack gap="xs" mt="auto">
-            <Text fw={700}>How we decide</Text>
+            <Text kind="strong">How we decide</Text>
             <List spacing="xs">
               {sampleYear.decide.map((rule) => (
                 <List.Item key={rule}>{rule}</List.Item>
@@ -121,7 +123,7 @@ export function YearPage() {
                     </Badge>
                   ))}
                 </Group>
-                {kept > 0 ? <Text c="dimmed">{`${kept} more behind the parent PIN`}</Text> : null}
+                {kept > 0 ? <Text tone="quiet">{`${kept} more behind the parent PIN`}</Text> : null}
               </Tile>
             );
           })}
@@ -131,8 +133,8 @@ export function YearPage() {
             {sampleYear.rhythm.map((beat) => (
               <Group key={beat.name} justify="space-between" wrap="nowrap">
                 <Stack gap={0}>
-                  <Text fw={700}>{beat.name}</Text>
-                  <Text c="dimmed" size="sm">
+                  <Text kind="strong">{beat.name}</Text>
+                  <Text tone="quiet" size="sm">
                     {beat.detail}
                   </Text>
                 </Stack>
@@ -158,13 +160,13 @@ export function YearPage() {
               filled={sampleYear.retreat.done}
               label="Retreat sessions done"
             />
-            <Text c="dimmed">{`Next: ${sampleYear.retreat.next}`}</Text>
+            <Text tone="quiet">{`Next: ${sampleYear.retreat.next}`}</Text>
           </Tile>
           <Tile label={`${sampleYear.year} dates to protect`} h="100%">
             {sampleYear.dates.map((date) => (
               <Group key={date.what} justify="space-between" wrap="nowrap">
-                <Text fw={700}>{date.what}</Text>
-                <Text c="dimmed">{date.when}</Text>
+                <Text kind="strong">{date.what}</Text>
+                <Text tone="quiet">{date.when}</Text>
               </Group>
             ))}
           </Tile>

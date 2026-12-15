@@ -1,8 +1,16 @@
-import { Group, Stack, Text } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, GoalForm, GoalSheet, goalStanding, GoalStatus, samplePeople } from '@/shared/ds';
+import {
+  Button,
+  GoalForm,
+  GoalSheet,
+  goalStanding,
+  GoalStatus,
+  samplePeople,
+  Text,
+} from '@/shared/ds';
 import { displayOf } from './goalDisplay';
 import { GOAL_SHEET } from './goalsBoard';
 import { pillars } from './goalsFixtures';
@@ -47,10 +55,10 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                     .map((goal) => (
                       <Group key={goal.id} justify="space-between" wrap="nowrap" gap="sm">
                         <Stack gap={0}>
-                          <Text fw={700} lineClamp={1}>
+                          <Text kind="strong" lineClamp={1}>
                             {goal.title}
                           </Text>
-                          <Text size="sm" c="dimmed">
+                          <Text size="sm" tone="quiet">
                             {goalStanding(goal.progress)}
                           </Text>
                         </Stack>
@@ -70,7 +78,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                       </Group>
                     ))}
                   {under.length === 0 ? (
-                    <Text c="dimmed">
+                    <Text tone="quiet">
                       Nothing sits under this yet. Open a goal and choose this one under &quot;Sits
                       under&quot;.
                     </Text>

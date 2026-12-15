@@ -161,7 +161,8 @@ A module draws nothing from scratch. From the bottom up:
 | Need | Take | From |
 |---|---|---|
 | A button, a badge, a message about what the page just did | `Button kind=`, `Badge tone=`, `Callout kind=` | `@/shared/ds` (Mantine's own are refused by lint) |
-| Text, headings, layout, inputs | `Text`, `Title`, `Group`, `Stack`, `TextInput`, ... | `@mantine/core`, themed |
+| Words, a heading, a box inside a tile or page | `Text kind= tone=`, `Title order=`, `Panel kind=` | `@/shared/ds`, the same way |
+| Layout, inputs | `Group`, `Stack`, `SimpleGrid`, `TextInput`, ... | `@mantine/core`, themed |
 | A block with nothing in it, loading or broken | `Notice`, or `WidgetTile` given the query | `@/shared/ds`, `@/shared/board` |
 | A face, a tick row, a progress drawing, a day's schedule | the parts on `/design` | `@/shared/ds` |
 | A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |

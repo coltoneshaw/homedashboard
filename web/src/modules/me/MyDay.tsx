@@ -1,5 +1,5 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
-import { Badge, pick, Tile } from '@/shared/ds';
+import { Group, Stack } from '@mantine/core';
+import { Badge, pick, Text, Tile, Title } from '@/shared/ds';
 import type { DayEvent } from './meFixtures';
 import classes from './MyDay.module.css';
 import { clockOf, nextOf, stateOf, timeOf } from './personDay';
@@ -28,14 +28,14 @@ export function MyDay({ events, now, date, isBig }: MyDayProperties) {
   const next = nextOf(events, now);
   return (
     <Tile label="My day" hint={date}>
-      {events.length === 0 ? <Text c="dimmed">Nothing on today.</Text> : null}
+      {events.length === 0 ? <Text tone="quiet">Nothing on today.</Text> : null}
       <Stack gap={isBig ? 'md' : 'sm'} flex={1} justify="space-evenly">
         {events.map((event) => {
           const state = stateOf(event, now);
           return (
             <Group key={event.id} gap="md" wrap="nowrap" justify="space-between">
               <Stack gap={0} {...(state === 'past' ? { c: 'dimmed' } : {})}>
-                <Text size={isBig ? 'xl' : 'lg'} fw={700}>
+                <Text size={isBig ? 'xl' : 'lg'} kind="strong">
                   {event.title}
                 </Text>
                 <Text size={isBig ? 'lg' : 'md'}>{timeOf(event)}</Text>

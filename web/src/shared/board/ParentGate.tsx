@@ -1,5 +1,5 @@
-import { Modal, Stack, Text } from '@mantine/core';
-import { PinPad } from '@/shared/ds';
+import { Modal, Stack } from '@mantine/core';
+import { PinPad, Text } from '@/shared/ds';
 import { useStartPin } from './useSession';
 
 interface ParentGateProperties {
@@ -39,7 +39,7 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
       size="lg"
     >
       <Stack gap="lg" align="center">
-        <Text fw={700}>Tap your PIN</Text>
+        <Text kind="strong">Tap your PIN</Text>
         <PinPad
           {...(start.error ? { error: start.error.message } : {})}
           onComplete={(pin) => {

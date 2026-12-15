@@ -4,6 +4,9 @@ import { renderUi } from '@/test/renderUi';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Callout } from './Callout';
+import { Panel } from './Panel';
+import { Text } from './Text';
+import { Title } from './Title';
 
 function drawn(text: string) {
   return screen.getByText(text).closest('[data-variant]');
@@ -50,5 +53,19 @@ describe('the bases', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent('That PIN is already taken.');
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
+  });
+
+  it('draws words, a heading and a box, and a box that is a link stays a link', () => {
+    renderUi(
+      <Panel kind="outlined" component="a" href="/admin/people">
+        <Title order={3}>People</Title>
+        <Text size="sm" tone="quiet">
+          Names and PINs.
+        </Text>
+      </Panel>,
+    );
+    expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/people');
+    expect(screen.getByRole('heading', { level: 3, name: 'People' })).toBeVisible();
+    expect(screen.getByText('Names and PINs.')).toBeVisible();
   });
 });

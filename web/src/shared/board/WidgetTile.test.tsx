@@ -1,9 +1,8 @@
-import { Text } from '@mantine/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Button } from '@/shared/ds';
+import { Button, Text } from '@/shared/ds';
 import { json, renderUi, stubApi } from '@/test/renderUi';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';

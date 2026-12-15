@@ -1,6 +1,6 @@
-import { Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
-import { Badge, Button, Callout, Notice } from '@/shared/ds';
+import { Badge, Button, Callout, Notice, Panel, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 
 const kindWords = { standing: 'Stays until dealt with', event: 'A moment' } as const;
@@ -29,7 +29,7 @@ export function NoticesAdmin() {
     <Stack gap="md">
       <Stack gap={4}>
         <Title order={2}>Notices</Title>
-        <Text c="dimmed">
+        <Text tone="quiet">
           What the dashboard is telling the family. A count sits on the dock and on a face; a moment
           is drawn over every screen until someone taps Got it.
         </Text>
@@ -66,15 +66,15 @@ export function NoticesAdmin() {
           ) : (
             <Stack gap="xs" role="list" aria-label="Notices that are up">
               {list.notices.map((notice) => (
-                <Paper key={notice.id} withBorder p="md" role="listitem">
+                <Panel key={notice.id} kind="outlined" p="md" role="listitem">
                   <Group justify="space-between" wrap="nowrap">
                     <Stack gap={2}>
                       <Group gap="xs">
-                        <Text fw={700}>{notice.title}</Text>
+                        <Text kind="strong">{notice.title}</Text>
                         {notice.level === 'urgent' ? <Badge tone="urgent">Urgent</Badge> : null}
                         {notice.count > 1 ? <Badge tone="plain">{notice.count}</Badge> : null}
                       </Group>
-                      <Text size="sm" c="dimmed">
+                      <Text size="sm" tone="quiet">
                         {`${notice.type} · ${kindWords[notice.kind]}`}
                       </Text>
                     </Stack>
@@ -88,7 +88,7 @@ export function NoticesAdmin() {
                       Take down
                     </Button>
                   </Group>
-                </Paper>
+                </Panel>
               ))}
             </Stack>
           )

@@ -1,6 +1,6 @@
-import { Box, Group, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Box, Group, Popover, Stack, VisuallyHidden } from '@mantine/core';
 import { IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
-import { Badge, Button, pick } from '@/shared/ds';
+import { Badge, Button, pick, Text } from '@/shared/ds';
 import classes from './ArrangeButton.module.css';
 import type { BoardLayout } from './boardStore';
 import { useRegistry } from './registry';
@@ -111,7 +111,7 @@ export function ArrangeButton({
                 <Text size="sm">This page shows what it has; nothing can be added by hand.</Text>
               ) : (
                 <Box className={pick(classes, 'offers')}>
-                  <Text variant="label">Not on this page</Text>
+                  <Text kind="label">Not on this page</Text>
                   <Group gap="xs" mt="xs">
                     {offered.map((widget) => (
                       <Offers key={widget.id} widget={widget} layout={layout} />
@@ -122,7 +122,7 @@ export function ArrangeButton({
                   </Text>
                 </Box>
               )}
-              <Text size="sm" c="dimmed">
+              <Text size="sm" tone="quiet">
                 Drag a tile to move it (with a finger, by its grip), drag its corner to resize it,
                 or use the arrows on its handle.
               </Text>

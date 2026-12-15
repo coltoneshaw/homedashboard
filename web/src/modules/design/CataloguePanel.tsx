@@ -1,5 +1,5 @@
-import { Group, Stack, Table, Text, Title } from '@mantine/core';
-import { Badge } from '@/shared/ds';
+import { Group, Stack, Table } from '@mantine/core';
+import { Badge, Text, Title } from '@/shared/ds';
 import { catalogueOf, useRegistry } from '@/shared/board';
 
 /**
@@ -13,7 +13,7 @@ export function CataloguePanel() {
     <Stack gap="md">
       <Stack gap="xs">
         <Title order={3}>Modules and their widgets</Title>
-        <Text c="dimmed">
+        <Text tone="quiet">
           Everything a board can hold, by the module that owns it. The first shape is the one a tile
           starts in.
         </Text>
@@ -33,8 +33,8 @@ export function CataloguePanel() {
             {catalogueOf(modules).map((entry) => (
               <Table.Tr key={entry.id}>
                 <Table.Th scope="row">
-                  <Text fw={700}>{entry.name}</Text>
-                  <Text size="sm" c="dimmed">
+                  <Text kind="strong">{entry.name}</Text>
+                  <Text size="sm" tone="quiet">
                     {entry.id}
                   </Text>
                 </Table.Th>
@@ -42,10 +42,10 @@ export function CataloguePanel() {
                   <Stack gap="xs">
                     {entry.widgets.map((widget) => (
                       <Group key={widget.id} gap="xs">
-                        <Text size="sm" fw={700}>
+                        <Text size="sm" kind="strong">
                           {widget.name}
                         </Text>
-                        <Text size="sm" c="dimmed">
+                        <Text size="sm" tone="quiet">
                           {widget.id}
                         </Text>
                         {widget.sizes.map((size) => (

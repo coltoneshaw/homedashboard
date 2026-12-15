@@ -1,4 +1,4 @@
-import { ActionIcon, Box, Group, Paper, Popover } from '@mantine/core';
+import { ActionIcon, Box, Group, Popover } from '@mantine/core';
 import {
   IconAdjustmentsHorizontal,
   IconArrowLeft,
@@ -9,7 +9,7 @@ import {
 } from '@tabler/icons-react';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
-import { pick, tileSpan } from '@/shared/ds';
+import { Panel, pick, tileSpan } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import type { Frame } from './frame';
 
@@ -20,7 +20,7 @@ in the middle of the tile, over what is in it, so nothing moves to make room.
 */
 export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
   return (
-    <Paper className={pick(classes, 'handle')} radius="xl" shadow="sm" data-own-drag>
+    <Panel className={pick(classes, 'handle')} radius="xl" shadow="sm" data-own-drag>
       <Group gap={0} wrap="nowrap">
         <Box
           className={pick(classes, 'grip')}
@@ -78,7 +78,7 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
           </ActionIcon>
         ) : null}
       </Group>
-    </Paper>
+    </Panel>
   );
 }
 

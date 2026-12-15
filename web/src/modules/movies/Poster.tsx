@@ -1,4 +1,4 @@
-import { Center, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Center, Stack, UnstyledButton } from '@mantine/core';
 import {
   IconAnchor,
   IconBike,
@@ -13,7 +13,7 @@ import {
   IconTractor,
   IconTrain,
 } from '@tabler/icons-react';
-import { Badge } from '@/shared/ds';
+import { Badge, Panel, Text, Title } from '@/shared/ds';
 import type { Film } from './moviesFixtures';
 
 const pictures = {
@@ -61,8 +61,8 @@ for, on one of the wall's tones. No studio artwork is ever shown.
 export function Poster({ film, word, onPress, isPictureOnly = false }: PosterProperties) {
   const Picture = pictures[film.picture];
   const block = (
-    <Paper
-      variant={variants[film.tone]}
+    <Panel
+      kind={variants[film.tone]}
       radius="md"
       p="sm"
       h="100%"
@@ -82,13 +82,13 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
             <Title order={4} lineClamp={2}>
               {film.title}
             </Title>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" tone="quiet">
               {film.rating}
             </Text>
           </Stack>
         )}
       </Stack>
-    </Paper>
+    </Panel>
   );
   if (!onPress) return block;
   return (

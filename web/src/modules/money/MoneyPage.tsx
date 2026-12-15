@@ -1,9 +1,18 @@
-import { Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Stack, ThemeIcon } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
 import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { Button, PageBar, PinPad, samplePeople, SchemeToggle, Tile } from '@/shared/ds';
+import {
+  Button,
+  PageBar,
+  PinPad,
+  samplePeople,
+  SchemeToggle,
+  Text,
+  Tile,
+  Title,
+} from '@/shared/ds';
 import { sampleMonth } from './moneyFixtures';
 
 /**
@@ -83,14 +92,14 @@ export function MoneyPage() {
               </ThemeIcon>
               <Stack gap="xs">
                 <Title order={2}>Money is for parents</Title>
-                <Text c="dimmed">Tap the parent PIN to open it.</Text>
+                <Text tone="quiet">Tap the parent PIN to open it.</Text>
               </Stack>
               <PinPad
                 onComplete={() => {
                   setIsUnlocked(true);
                 }}
               />
-              <Text size="sm" c="dimmed">
+              <Text size="sm" tone="quiet">
                 Sample screen: any four numbers open it
               </Text>
             </Stack>

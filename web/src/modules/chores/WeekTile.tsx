@@ -1,5 +1,5 @@
-import { Group, Progress, Stack, Text, Title } from '@mantine/core';
-import { Badge, PersonAvatar, Tile } from '@/shared/ds';
+import { Group, Progress, Stack } from '@mantine/core';
+import { Badge, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
 import { useChores } from './choresStore';
 
 /**
@@ -24,7 +24,7 @@ export function WeekTile() {
     <Tile label="Jobs this week">
       <Group align="baseline" gap="sm">
         <Title order={1}>{`${done} of ${total}`}</Title>
-        <Text size="lg" fw={700}>
+        <Text size="lg" kind="strong">
           jobs done
         </Text>
       </Group>
@@ -33,7 +33,7 @@ export function WeekTile() {
         {rows.map((person) => (
           <Group key={person.id} wrap="nowrap" gap="md">
             <PersonAvatar name={person.name} color={person.color} size="md" />
-            <Text fw={700} w="6em">
+            <Text kind="strong" w="6em">
               {person.name}
             </Text>
             <Progress
@@ -43,7 +43,7 @@ export function WeekTile() {
               color={person.color}
               aria-label={`${person.name}: ${person.done} of ${person.total} jobs done`}
             />
-            <Text fw={700}>{`${person.done}/${person.total}`}</Text>
+            <Text kind="strong">{`${person.done}/${person.total}`}</Text>
           </Group>
         ))}
       </Stack>

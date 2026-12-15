@@ -1,6 +1,6 @@
-import { Group, Modal, Stack, Text } from '@mantine/core';
+import { Group, Modal, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { Badge, Button } from '@/shared/ds';
+import { Badge, Button, Text } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
 import { deviceKinds } from './adminFixtures';
 import type { DeviceRow } from './adminFixtures';

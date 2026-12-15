@@ -1,9 +1,9 @@
-import { Box, Group, Stack, Text, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Screen, useBoardLayout, useFamily } from '@/shared/board';
 import type { FamilyPerson, Placement } from '@/shared/board';
-import { Button, FacePicker, PageBar, PersonAvatar, SchemeToggle, Tile } from '@/shared/ds';
+import { Button, FacePicker, PageBar, PersonAvatar, SchemeToggle, Text, Tile } from '@/shared/ds';
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -59,7 +59,7 @@ function PersonBoard({
                     aria-label="Switch to someone else"
                     visibleFrom="sm"
                   >
-                    <Text size="sm" fw={700} visibleFrom="lg">
+                    <Text size="sm" kind="strong" visibleFrom="lg">
                       Switch to
                     </Text>
                     {people

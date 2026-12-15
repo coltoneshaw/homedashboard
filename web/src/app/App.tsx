@@ -1,10 +1,10 @@
-import { AppShell, Group, Title } from '@mantine/core';
+import { AppShell, Group } from '@mantine/core';
 import { Route, Routes } from 'react-router';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import { RegistryProvider, useRegistry } from '@/shared/board';
-import { ThemedMantine } from '@/shared/ds';
+import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
 

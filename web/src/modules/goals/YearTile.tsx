@@ -1,5 +1,6 @@
-import { Stack, Text, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
+import { Text, Title } from '@/shared/ds';
 import { WidgetTile } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
 

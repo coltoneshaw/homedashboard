@@ -1,20 +1,9 @@
-import {
-  Anchor,
-  AppShell,
-  Burger,
-  Card,
-  Group,
-  NavLink,
-  SimpleGrid,
-  Stack,
-  Text,
-  Title,
-} from '@mantine/core';
+import { Anchor, AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import { useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
-import { ThemedMantine } from '@/shared/ds';
+import { Panel, Text, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
@@ -92,16 +81,22 @@ function Overview() {
     <Stack gap="md">
       <Stack gap={0}>
         <Title order={2}>Admin</Title>
-        <Text c="dimmed">Everything the wall shows is set up here.</Text>
+        <Text tone="quiet">Everything the wall shows is set up here.</Text>
       </Stack>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         {adminSections.map((section) => (
-          <Card key={section.path} withBorder component={Link} to={`/admin/${section.path}`}>
+          <Panel
+            key={section.path}
+            kind="outlined"
+            p="md"
+            component={Link}
+            to={`/admin/${section.path}`}
+          >
             <Title order={3} size="h4">
               {section.label}
             </Title>
-            <Text c="dimmed">{section.about}</Text>
-          </Card>
+            <Text tone="quiet">{section.about}</Text>
+          </Panel>
         ))}
       </SimpleGrid>
     </Stack>

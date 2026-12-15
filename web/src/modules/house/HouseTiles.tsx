@@ -1,4 +1,4 @@
-import { ActionIcon, Group, Paper, SimpleGrid, Stack, Switch, Text, Title } from '@mantine/core';
+import { ActionIcon, Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
   IconCarGarage,
   IconDoor,
@@ -18,7 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, Notice, Sheet, Tile } from '@/shared/ds';
+import { Button, Notice, Panel, Sheet, Text, Tile, Title } from '@/shared/ds';
 import {
   sampleCameras,
   sampleInside,
@@ -93,7 +93,7 @@ export function ScenesTile() {
             size="lg"
             h="100%"
             mih="4em"
-            {...(scene === each.id ? { color: 'sun', variant: 'filled' } : { variant: 'default' })}
+            kind={scene === each.id ? 'family' : 'quiet'}
             aria-pressed={scene === each.id}
             leftSection={sceneIcons[each.id]}
             onClick={() => {
@@ -142,12 +142,12 @@ export function CamerasTile() {
     <Tile label="Cameras" hint="No pictures yet">
       <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
         {sampleCameras.map((camera) => (
-          <Paper key={camera} variant="contrast" p="md" mih="5em">
+          <Panel key={camera} kind="contrast" p="md" mih="5em">
             <Stack gap="xs" h="100%" align="center" justify="center">
               <IconVideoOff size="1.75em" aria-hidden />
-              <Text fw={700}>{camera}</Text>
+              <Text kind="strong">{camera}</Text>
             </Stack>
-          </Paper>
+          </Panel>
         ))}
       </SimpleGrid>
     </Tile>
@@ -331,7 +331,7 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
     >
       <SimpleGrid cols={{ base: 1, xs: 2, lg: 4 }} spacing="md">
         {sampleRooms.map((room) => (
-          <Paper key={room.id} p="lg">
+          <Panel key={room.id} p="lg">
             <Stack gap="lg">
               <Title order={3}>{room.name}</Title>
               {room.lights.map((light) => (
@@ -348,7 +348,7 @@ export function LightsSheet({ subject, onClose }: SheetProperties) {
                 />
               ))}
             </Stack>
-          </Paper>
+          </Panel>
         ))}
       </SimpleGrid>
     </Sheet>

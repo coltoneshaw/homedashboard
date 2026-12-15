@@ -217,8 +217,8 @@ export default tseslint.config(
     },
   },
 
-  // The bases. Outside the design system a button, a badge and a message say
-  // what they are for (`kind`, `tone`) and the look follows; nobody picks a
+  // The bases. Outside the design system a button, a badge, a message, words,
+  // a heading and a box say what they are for (`kind`, `tone`) and the look follows; nobody picks a
   // colour or a variant for one. The query rule is repeated because a later
   // block replaces the rule whole.
   {
@@ -236,9 +236,9 @@ export default tseslint.config(
             },
             {
               name: '@mantine/core',
-              importNames: ['Button', 'Badge', 'Alert'],
+              importNames: ['Button', 'Badge', 'Alert', 'Text', 'Title', 'Paper', 'Card'],
               message:
-                "Use Button, Badge and Callout from '@/shared/ds': say what it is for and the look follows.",
+                "Use Button, Badge, Callout, Text, Title and Panel from '@/shared/ds': say what it is for and the look follows.",
             },
           ],
         },

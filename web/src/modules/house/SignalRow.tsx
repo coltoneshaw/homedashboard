@@ -1,5 +1,6 @@
-import { Group, Paper, Stack, Text } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Panel, Text } from '@/shared/ds';
 
 interface SignalRowProperties {
   icon: ReactNode;
@@ -27,24 +28,19 @@ heating, the laundry. Coral when it needs attention, quiet when it is fine.
 */
 export function SignalRow({ icon, title, status, isUrgent = false, action }: SignalRowProperties) {
   return (
-    <Paper
-      variant={isUrgent ? 'fill' : 'lane'}
-      {...(isUrgent ? { bg: 'var(--mantine-color-coral-filled)' } : {})}
-      p="md"
-      flex={1}
-    >
+    <Panel kind={isUrgent ? 'urgent' : 'lane'} p="md" flex={1}>
       <Group wrap="nowrap" gap="md" h="100%" align="center">
         {icon}
         <Stack gap={0} flex={1} miw={0}>
-          <Text size="lg" fw={700}>
+          <Text size="lg" kind="strong">
             {title}
           </Text>
-          <Text size="sm" {...(isUrgent ? { fw: 700 } : { c: 'dimmed' })}>
+          <Text size="sm" kind={isUrgent ? 'strong' : 'body'} tone={isUrgent ? 'plain' : 'quiet'}>
             {status}
           </Text>
         </Stack>
         {action}
       </Group>
-    </Paper>
+    </Panel>
   );
 }

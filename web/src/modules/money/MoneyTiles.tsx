@@ -1,4 +1,4 @@
-import { Box, Flex, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, Flex, Group, Stack } from '@mantine/core';
 import {
   Badge,
   Button,
@@ -7,7 +7,9 @@ import {
   PaceBar,
   PersonAvatar,
   samplePeople,
+  Text,
   Tile,
+  Title,
 } from '@/shared/ds';
 import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
 import { sampleCategories, sampleCheckIn, sampleEatingOutYear, sampleMonth } from './moneyFixtures';
@@ -25,8 +27,8 @@ function Asked({ approval }: { approval: Approval }) {
     <Group gap="md" wrap="nowrap" flex={1} miw={0}>
       {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}
       <Stack gap={0} miw={0}>
-        <Text fw={700}>{approval.what}</Text>
-        <Text size="sm" c="dimmed">
+        <Text kind="strong">{approval.what}</Text>
+        <Text size="sm" tone="quiet">
           {asker ? `${asker.name} · ${approval.detail}` : approval.detail}
         </Text>
       </Stack>
@@ -46,7 +48,7 @@ export function BudgetTile() {
       label="This month's budget"
       hint={`Day ${sampleMonth.day} of ${sampleMonth.days} · the line is today`}
     >
-      <Text c={over > 0 ? 'coral' : 'dimmed'} fw={700}>
+      <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
         {over > 0
           ? `${over} of ${categories.length} at their limit`
           : 'Every category has room left'}
@@ -55,9 +57,9 @@ export function BudgetTile() {
         {categories.map((category) => (
           <Box key={category.id} role="listitem">
             <Group justify="space-between" wrap="nowrap" gap="sm">
-              <Text fw={700}>{category.name}</Text>
+              <Text kind="strong">{category.name}</Text>
               <Group gap="sm" wrap="nowrap">
-                <Text size="sm" c="dimmed" visibleFrom="xs">
+                <Text size="sm" tone="quiet" visibleFrom="xs">
                   {paceWords(category, sampleMonth.gone)}
                 </Text>
                 <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
@@ -89,7 +91,7 @@ export function YearSoFarTile() {
       <Group gap="lg" justify="space-between" align="center">
         <Stack gap={0}>
           <Title order={3}>{`${monthsUnder} of 12 months under`}</Title>
-          <Text c="dimmed">Coral is a month that went over.</Text>
+          <Text tone="quiet">Coral is a month that went over.</Text>
         </Stack>
         <Box flex={1} miw="60%">
           <MarkRow marks={sampleEatingOutYear} label="Months under the eating out limit" />

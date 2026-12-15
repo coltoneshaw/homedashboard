@@ -15,6 +15,9 @@ export type { WallPreset } from './theme/presets';
 export { Badge } from './base/Badge';
 export { Button } from './base/Button';
 export { Callout } from './base/Callout';
+export { Panel } from './base/Panel';
+export { Text } from './base/Text';
+export { Title } from './base/Title';
 
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';

@@ -1,18 +1,8 @@
-import {
-  ColorSwatch,
-  Group,
-  Modal,
-  NativeSelect,
-  NumberInput,
-  Stack,
-  Table,
-  Text,
-  Title,
-} from '@mantine/core';
+import { ColorSwatch, Group, Modal, NativeSelect, NumberInput, Stack, Table } from '@mantine/core';
 import { useState } from 'react';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
 import { useThemes } from '@/shared/board';
-import { Badge, Button, Callout, presetOf, presets } from '@/shared/ds';
+import { Badge, Button, Callout, presetOf, presets, Text, Title } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useThemeAdmin } from './useThemeAdmin';
@@ -109,7 +99,7 @@ function RunEditor({ preset, run, onClose }: RunEditorProperties) {
   return (
     <Modal opened onClose={onClose} title={`When ${preset.name} runs`} centered>
       <Stack gap="md">
-        <Text size="sm" c="dimmed">
+        <Text size="sm" tone="quiet">
           Every year, both days included. A run from December to January crosses the new year.
         </Text>
         <DayField
@@ -168,7 +158,7 @@ export function ThemesAdmin() {
     <Stack gap="md">
       <Stack gap={0}>
         <Title order={2}>Themes</Title>
-        <Text c="dimmed">
+        <Text tone="quiet">
           A theme changes the banner, the colours and the decoration. It never moves anything or
           changes a person’s colour.
         </Text>

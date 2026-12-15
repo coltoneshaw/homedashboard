@@ -1,5 +1,5 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
-import { Badge, StarRow, TickRow, Tile } from '@/shared/ds';
+import { Group, Stack } from '@mantine/core';
+import { Badge, StarRow, Text, TickRow, Tile, Title } from '@/shared/ds';
 
 interface Job {
   id: string;
@@ -27,7 +27,7 @@ function JobRows({
   if (jobs.length === 0) return null;
   return (
     <Stack gap="xs">
-      <Text variant="label">{label}</Text>
+      <Text kind="label">{label}</Text>
       {jobs.map((job) => (
         <TickRow
           key={job.id}
@@ -52,8 +52,8 @@ export function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
   return (
     <Tile color={color} name="My jobs">
       <Group justify="space-between" wrap="nowrap">
-        <Text variant="label">My jobs</Text>
-        <Text size="sm" fw={700}>
+        <Text kind="label">My jobs</Text>
+        <Text size="sm" kind="strong">
           {left === 0 ? 'All done' : `${left} to go`}
         </Text>
       </Group>

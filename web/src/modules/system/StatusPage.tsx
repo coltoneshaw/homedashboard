@@ -1,6 +1,6 @@
-import { Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
-import { Button } from '@/shared/ds';
+import { Button, Panel, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHealth } from './useHealth';
 
@@ -28,22 +28,22 @@ export function StatusPage() {
       </Group>
       <QueryState query={health} errorTitle="Could not reach the API">
         {({ status, version, database }) => (
-          <Card withBorder padding="md">
+          <Panel kind="outlined" p="md">
             <Stack gap="xs">
               <Group justify="space-between">
-                <Text fw={600}>API</Text>
+                <Text kind="strong">API</Text>
                 <Text>{status === 'ok' ? 'Running' : 'Degraded'}</Text>
               </Group>
               <Group justify="space-between">
-                <Text fw={600}>Database</Text>
+                <Text kind="strong">Database</Text>
                 <Text>{database}</Text>
               </Group>
               <Group justify="space-between">
-                <Text fw={600}>Version</Text>
+                <Text kind="strong">Version</Text>
                 <Text>{version}</Text>
               </Group>
             </Stack>
-          </Card>
+          </Panel>
         )}
       </QueryState>
     </Stack>

@@ -1,4 +1,4 @@
-import { Box, SimpleGrid, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, SimpleGrid, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
@@ -10,7 +10,9 @@ import {
   PersonAvatar,
   samplePeople,
   SchemeToggle,
+  Text,
   Tile,
+  Title,
 } from '@/shared/ds';
 import { Screen, WidgetSlot } from '@/shared/board';
 import { sampleNextWeek } from './resetFixtures';
@@ -60,7 +62,7 @@ export function ResetPage() {
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1}>
         <Tile label="1 · How did last week go?" isRaised h="100%">
           <WidgetSlot widget="chores.week" isEmbedded />
-          <Text mt="auto" fw={700}>
+          <Text mt="auto" kind="strong">
             {sampleNextWeek.streak}
           </Text>
         </Tile>
@@ -70,10 +72,10 @@ export function ResetPage() {
             return (
               <Group key={goal.id} justify="space-between" gap="sm">
                 <Stack gap={0}>
-                  <Text fw={700} lineClamp={1}>
+                  <Text kind="strong" lineClamp={1}>
                     {goal.title}
                   </Text>
-                  <Text c="dimmed" size="sm">
+                  <Text tone="quiet" size="sm">
                     {goalStanding(goal.progress)}
                   </Text>
                 </Stack>
@@ -96,7 +98,7 @@ export function ResetPage() {
             );
           })}
           <Group mt="auto" gap="sm">
-            <Text fw={700}>Then each of us:</Text>
+            <Text kind="strong">Then each of us:</Text>
             {samplePeople.map((person) => (
               <Button
                 key={person.id}
@@ -119,10 +121,10 @@ export function ResetPage() {
                 <Tile>
                   <Group justify="space-between" gap="sm">
                     <Stack gap={0}>
-                      <Text fw={700} size="lg">
+                      <Text kind="strong" size="lg">
                         {item.title}
                       </Text>
-                      <Text c="dimmed">{item.detail}</Text>
+                      <Text tone="quiet">{item.detail}</Text>
                     </Stack>
                     {isSet ? (
                       <Badge tone="plain" size="lg">

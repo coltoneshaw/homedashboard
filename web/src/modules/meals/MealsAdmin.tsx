@@ -1,5 +1,6 @@
-import { ActionIcon, Group, Stack, Table, Text, Title } from '@mantine/core';
+import { ActionIcon, Group, Stack, Table } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
+import { Text, Title } from '@/shared/ds';
 import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
 import { useRecipeRows } from './recipesStore';
 import type { RecipeRow } from './recipesStore';
@@ -57,7 +58,7 @@ export function MealsAdmin() {
       <Stack gap="xs" mt="lg">
         <Stack gap={0}>
           <Title order={3}>In the house</Title>
-          <Text c="dimmed">The same counts the wall shows. At none, it leaves the list.</Text>
+          <Text tone="quiet">The same counts the wall shows. At none, it leaves the list.</Text>
         </Stack>
         <Table.ScrollContainer minWidth={420}>
           <Table verticalSpacing="sm" striped>

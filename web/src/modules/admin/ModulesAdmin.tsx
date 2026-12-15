@@ -1,5 +1,5 @@
-import { Group, Paper, Stack, Switch, Text, Title } from '@mantine/core';
-import { Badge, Callout } from '@/shared/ds';
+import { Group, Stack, Switch } from '@mantine/core';
+import { Badge, Callout, Panel, Text, Title } from '@/shared/ds';
 import { useModuleSwitches, useSwitchModule } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -15,7 +15,7 @@ export function ModulesAdmin() {
     <Stack gap="md">
       <Stack gap={4}>
         <Title order={2}>Modules</Title>
-        <Text c="dimmed">
+        <Text tone="quiet">
           Switch off what this family does not use. It leaves the wall; nothing it holds is lost.
         </Text>
       </Stack>
@@ -28,14 +28,14 @@ export function ModulesAdmin() {
         {(list) => (
           <Stack gap="xs">
             {list.modules.map((module) => (
-              <Paper key={module.id} withBorder p="md">
+              <Panel key={module.id} kind="outlined" p="md">
                 <Group justify="space-between" wrap="nowrap">
                   <Stack gap={2}>
                     <Group gap="xs">
-                      <Text fw={700}>{module.name}</Text>
+                      <Text kind="strong">{module.name}</Text>
                       {module.isCore ? <Badge tone="plain">Always on</Badge> : null}
                     </Group>
-                    <Text size="sm" c="dimmed">
+                    <Text size="sm" tone="quiet">
                       {module.about}
                     </Text>
                   </Stack>
@@ -48,7 +48,7 @@ export function ModulesAdmin() {
                     }}
                   />
                 </Group>
-              </Paper>
+              </Panel>
             ))}
           </Stack>
         )}

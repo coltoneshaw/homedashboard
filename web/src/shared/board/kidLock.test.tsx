@@ -1,9 +1,8 @@
-import { Text } from '@mantine/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createSampleStore } from '@/lib/sampleStore';
-import { Button, PageBar } from '@/shared/ds';
+import { Button, PageBar, Text } from '@/shared/ds';
 import { json, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { Screen } from './Screen';

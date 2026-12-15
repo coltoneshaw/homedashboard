@@ -86,10 +86,19 @@
   <Tile size="full">…</Tile>
 </TileGrid>
 
-### Title and Text
+### Title
 <Title order={3}>Dinner tonight</Title>
-<Text size="sm" c="dimmed">Saturday</Text>
-<Text variant="label">Tile label</Text>
+
+### Text
+<Text kind="strong">Feed the dogs</Text>
+<Text size="sm" tone="quiet">Saturday</Text>
+<Text kind="label">Tile label</Text>
+<Text kind="strong" tone="attention">2 of 5 at their limit</Text>
+
+### Panel
+<Panel kind="lane" p="md">…</Panel>
+<Panel kind={isOn ? 'accent' : 'lane'} p="md">…</Panel>
+<Panel kind="urgent" p="md">…</Panel>
 
 ### Button
 <Button size="lg">Spin the wheel</Button>

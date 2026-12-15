@@ -1,15 +1,4 @@
-import {
-  Box,
-  Flex,
-  Group,
-  Modal,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Box, Flex, Group, Modal, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { OffBoard, useOpenSheet } from '@/shared/board';
@@ -19,10 +8,13 @@ import {
   Button,
   FacePicker,
   Notice,
+  Panel,
   PersonAvatar,
   samplePeople,
   Sheet,
+  Text,
   Tile,
+  Title,
 } from '@/shared/ds';
 import type { filmState } from './filmState';
 import { stateWord } from './filmState';
@@ -90,7 +82,7 @@ export function FridayTile() {
           centered
         >
           <Stack gap="md">
-            <Text c="dimmed">Ready to watch at home, and good for the whole family.</Text>
+            <Text tone="quiet">Ready to watch at home, and good for the whole family.</Text>
             <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
               {familyFilms.map((film) => (
                 <Poster
@@ -119,24 +111,17 @@ export function WaitingTile() {
   const waiting = sampleFilms.filter((film) => stateOf(film) === 'waiting');
   return (
     <Tile label="Waiting for a parent">
-      {waiting.length === 0 ? <Text c="dimmed">Nobody is waiting.</Text> : null}
+      {waiting.length === 0 ? <Text tone="quiet">Nobody is waiting.</Text> : null}
       {waiting.map((film) => {
         const by = asker(film);
         return (
-          <Paper
-            key={film.id}
-            variant="lane"
-            radius="md"
-            p="sm"
-            role="group"
-            aria-label={film.title}
-          >
+          <Panel key={film.id} kind="lane" radius="md" p="sm" role="group" aria-label={film.title}>
             <Stack gap="sm">
               <Group gap="sm" wrap="nowrap">
                 {by ? <PersonAvatar name={by.name} color={by.color} /> : null}
                 <Stack gap={0}>
-                  <Text fw={700}>{film.title}</Text>
-                  <Text size="sm" c="dimmed">
+                  <Text kind="strong">{film.title}</Text>
+                  <Text size="sm" tone="quiet">
                     {by ? `${by.name} asked · ${film.rating}` : film.rating}
                   </Text>
                 </Stack>
@@ -160,7 +145,7 @@ export function WaitingTile() {
                 </Button>
               </Group>
             </Stack>
-          </Paper>
+          </Panel>
         );
       })}
     </Tile>
@@ -175,15 +160,15 @@ export function ComingTile() {
   const coming = sampleFilms.filter((film) => stateOf(film) === 'coming');
   return (
     <Tile label="On its way">
-      {coming.length === 0 ? <Text c="dimmed">Nothing on its way.</Text> : null}
+      {coming.length === 0 ? <Text tone="quiet">Nothing on its way.</Text> : null}
       {coming.map((film) => {
         const by = asker(film);
         return (
           <Group key={film.id} gap="sm" wrap="nowrap" role="group" aria-label={film.title}>
             {by ? <PersonAvatar name={by.name} color={by.color} /> : null}
             <Stack gap={0}>
-              <Text fw={700}>{film.title}</Text>
-              <Text size="sm" c="dimmed">
+              <Text kind="strong">{film.title}</Text>
+              <Text size="sm" tone="quiet">
                 {by ? `${by.name} asked · a parent said yes` : 'A parent said yes'}
               </Text>
             </Stack>
@@ -219,7 +204,7 @@ function Shelf({ films }: { films: readonly Film[] }) {
   const { search, fridayId, stateOf } = useMovies();
   const { open } = useOpenSheet();
   return films.length === 0 ? (
-    <Text c="dimmed">{`Nothing here called "${search.trim()}".`}</Text>
+    <Text tone="quiet">{`Nothing here called "${search.trim()}".`}</Text>
   ) : (
     <SimpleGrid cols={shelfColumns} spacing="md" flex={1} style={{ gridAutoRows: '1fr' }}>
       {films.map((film) => {
@@ -381,11 +366,11 @@ function FilmAction({
 }: FilmActionProperties) {
   switch (state) {
     case 'home': {
-      if (isFriday) return <Text fw={700}>This is the film for Friday.</Text>;
-      if (!isFamily) return <Text fw={700}>Ready to watch. One for after bedtime.</Text>;
+      if (isFriday) return <Text kind="strong">This is the film for Friday.</Text>;
+      if (!isFamily) return <Text kind="strong">Ready to watch. One for after bedtime.</Text>;
       return (
         <Stack gap="sm" align="flex-start">
-          <Text fw={700}>Ready to watch.</Text>
+          <Text kind="strong">Ready to watch.</Text>
           <Button size="lg" kind="family" onClick={onFriday}>
             Pick it for Friday
           </Button>
@@ -395,7 +380,7 @@ function FilmAction({
     case 'available': {
       return (
         <Stack gap="sm" align="flex-start">
-          <Text fw={700}>Not at home yet. A parent has to say yes.</Text>
+          <Text kind="strong">Not at home yet. A parent has to say yes.</Text>
           <Button size="lg" kind="family" onClick={onAsk}>
             Ask for it
           </Button>
@@ -405,7 +390,7 @@ function FilmAction({
     case 'waiting': {
       return (
         <Stack gap="sm" align="flex-start">
-          <Text fw={700}>
+          <Text kind="strong">
             {askerName ? `${askerName} asked. Waiting for a parent.` : 'Waiting for a parent.'}
           </Text>
           <Group gap="sm">
@@ -433,11 +418,13 @@ function FilmAction({
     }
     case 'coming': {
       return (
-        <Text fw={700}>{askerName ? `On its way. ${askerName} asked for it.` : 'On its way.'}</Text>
+        <Text kind="strong">
+          {askerName ? `On its way. ${askerName} asked for it.` : 'On its way.'}
+        </Text>
       );
     }
     case 'declined': {
-      return <Text fw={700}>A parent said not this one.</Text>;
+      return <Text kind="strong">A parent said not this one.</Text>;
     }
   }
 }

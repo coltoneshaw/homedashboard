@@ -1,6 +1,6 @@
-import { Box, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { Button, TickRow, Tile } from '@/shared/ds';
+import { Button, Text, TickRow, Tile } from '@/shared/ds';
 
 interface QuickTodosProperties {
   todos: readonly { id: string; title: string; isDone: boolean }[];
@@ -16,7 +16,7 @@ export function QuickTodos({ todos, onToggle, onAdd }: QuickTodosProperties) {
   const left = todos.filter((todo) => !todo.isDone).length;
   return (
     <Tile label="Quick to-dos" hint={left === 0 ? 'All done' : `${left} to go`}>
-      {todos.length === 0 ? <Text c="dimmed">Nothing on the list.</Text> : null}
+      {todos.length === 0 ? <Text tone="quiet">Nothing on the list.</Text> : null}
       <Stack gap="xs">
         {todos.map((todo) => (
           <TickRow

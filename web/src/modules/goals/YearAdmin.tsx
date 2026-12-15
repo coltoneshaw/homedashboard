@@ -1,7 +1,7 @@
-import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack, Textarea, TextInput } from '@mantine/core';
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
-import { Button, Callout } from '@/shared/ds';
+import { Button, Callout, Text, Title } from '@/shared/ds';
 import { useYearWords } from './yearStore';
 
 const pillarLabels = ['First pillar', 'Second pillar', 'Third pillar'] as const;
@@ -37,7 +37,7 @@ export function YearAdmin() {
     <Stack gap="md" maw={720}>
       <Stack gap={0}>
         <Title order={2}>Our year</Title>
-        <Text c="dimmed">The words at the top of Goals. Every goal sits under one pillar.</Text>
+        <Text tone="quiet">The words at the top of Goals. Every goal sits under one pillar.</Text>
       </Stack>
       <form noValidate onSubmit={submit}>
         <Stack gap="md">

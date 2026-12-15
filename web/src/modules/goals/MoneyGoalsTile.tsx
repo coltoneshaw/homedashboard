@@ -1,5 +1,5 @@
-import { Group, Stack, Text } from '@mantine/core';
-import { GoalDrawing, goalStanding, Notice, Tile } from '@/shared/ds';
+import { Group, Stack } from '@mantine/core';
+import { GoalDrawing, goalStanding, Notice, Text, Tile } from '@/shared/ds';
 import { useGoals } from './goalsStore';
 
 /**
@@ -19,8 +19,8 @@ export function MoneyGoalsTile() {
           {moneyGoals.map((goal) => (
             <Stack key={goal.id} gap={0}>
               <Group justify="space-between" wrap="nowrap">
-                <Text fw={700}>{goal.title}</Text>
-                <Text size="sm" c="dimmed">
+                <Text kind="strong">{goal.title}</Text>
+                <Text size="sm" tone="quiet">
                   {goalStanding(goal.progress)}
                 </Text>
               </Group>

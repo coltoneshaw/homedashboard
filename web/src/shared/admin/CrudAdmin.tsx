@@ -10,15 +10,13 @@ import {
   Stack,
   Switch,
   Table,
-  Text,
   Textarea,
   TextInput,
-  Title,
 } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
-import { Button } from '@/shared/ds';
+import { Button, Text, Title } from '@/shared/ds';
 
 type KeysOf<Row, Value> = {
   [Key in keyof Row]-?: Row[Key] extends Value ? Key : never;
@@ -289,7 +287,7 @@ export function CrudAdmin<Row extends { id: string }>({
       <Group justify="space-between" align="flex-start">
         <Stack gap={0}>
           <Title order={2}>{title}</Title>
-          <Text c="dimmed">{about}</Text>
+          <Text tone="quiet">{about}</Text>
         </Stack>
         <Button
           leftSection={<IconPlus size={16} />}
@@ -315,7 +313,7 @@ export function CrudAdmin<Row extends { id: string }>({
             {rows.length === 0 && (
               <Table.Tr>
                 <Table.Td colSpan={columns.length + 1}>
-                  <Text c="dimmed">Nothing here yet.</Text>
+                  <Text tone="quiet">Nothing here yet.</Text>
                 </Table.Td>
               </Table.Tr>
             )}
@@ -437,7 +435,7 @@ export function PersonCell({
 }) {
   if (!person)
     return (
-      <Text size="sm" c="dimmed">
+      <Text size="sm" tone="quiet">
         {nobody}
       </Text>
     );

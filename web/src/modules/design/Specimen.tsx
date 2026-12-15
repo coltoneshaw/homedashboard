@@ -1,6 +1,7 @@
-import { Code, Spoiler, Stack, Text, Title } from '@mantine/core';
+import { Code, Spoiler, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { fromMantine, usage } from './usage';
+import { Text, Title } from '@/shared/ds';
+import { usage } from './usage';
 
 interface SpecimenProperties {
   /**
@@ -23,14 +24,12 @@ export function Specimen({ name, use, children }: SpecimenProperties) {
   const snippet = usage.get(name);
   if (snippet === undefined) throw new Error(`No usage snippet for "${name}" in usage.ts`);
   const [imported = name] = name.split(/[ ,]/, 1);
-  const source = fromMantine.has(name)
-    ? "import { Text, Title } from '@mantine/core';"
-    : `import { ${imported} } from '@/shared/ds';`;
+  const source = `import { ${imported} } from '@/shared/ds';`;
   return (
     <Stack gap="sm">
       <Stack gap={0}>
         <Title order={4}>{name}</Title>
-        <Text size="sm" c="dimmed">
+        <Text size="sm" tone="quiet">
           {use}
         </Text>
       </Stack>
