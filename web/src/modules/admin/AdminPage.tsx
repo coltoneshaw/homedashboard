@@ -1,7 +1,7 @@
 import { AppShell, Burger, Group, NavLink, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import { useRegistry } from '@/shared/board';
+import { ParentOnly, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
 import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
@@ -162,13 +162,15 @@ export function AdminPage() {
           </AppShell.Section>
         </AppShell.Navbar>
         <AppShell.Main>
-          <Routes>
-            <Route index element={<Overview />} />
-            {adminSections.map((section) => (
-              <Route key={section.path} path={section.path} element={<section.Component />} />
-            ))}
-            <Route path="*" element={<Text>There is no Admin page here.</Text>} />
-          </Routes>
+          <ParentOnly name="Admin">
+            <Routes>
+              <Route index element={<Overview />} />
+              {adminSections.map((section) => (
+                <Route key={section.path} path={section.path} element={<section.Component />} />
+              ))}
+              <Route path="*" element={<Text>There is no Admin page here.</Text>} />
+            </Routes>
+          </ParentOnly>
         </AppShell.Main>
       </AppShell>
     </ThemedMantine>

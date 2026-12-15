@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
+import { stubApi } from '@/test/stubApi';
+import { session } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -12,6 +14,10 @@ function renderAdmin(route: string) {
     </Routes>,
     { route, surface: 'admin' },
   );
+}
+
+function parent() {
+  return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
 }
 
 describe('AdminPage', () => {
@@ -63,5 +69,24 @@ describe('AdminPage', () => {
   it('says so when the address is not a section', () => {
     renderAdmin('/admin/nowhere');
     expect(screen.getByText('There is no Admin page here.')).toBeVisible();
+  });
+
+  it('asks for a PIN when no parent is signed in, and opens once one is given', async () => {
+    let isParent = false;
+    stubApi({
+      'GET /session': () => (isParent ? parent() : session({ kind: 'device', canAdmin: false })),
+      'POST /session/pin': () => {
+        isParent = true;
+        return parent();
+      },
+    });
+    renderAdmin('/admin');
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Admin' })).not.toBeInTheDocument();
+    for (const digit of ['1', '2', '3', '4']) {
+      await userEvent.click(screen.getByRole('button', { name: digit }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Admin' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Admin needs a parent' })).not.toBeInTheDocument();
   });
 });

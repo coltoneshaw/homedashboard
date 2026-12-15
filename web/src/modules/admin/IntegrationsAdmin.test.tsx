@@ -167,7 +167,7 @@ describe('IntegrationsAdmin', () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /people': () => personList(),
-      'GET /session': () => session({ personId: 1 }),
+      'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
       'GET /integrations': () => ({ integrations: [budget] }),
       'POST /integrations/{key}/authorize': ({ body }) => {
         asked.push(body.personId);
