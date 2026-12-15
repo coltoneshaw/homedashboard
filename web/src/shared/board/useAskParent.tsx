@@ -5,7 +5,7 @@ import { useSession } from './useSession';
 
 /**
 Runs something only a grown-up does. On an enrolled wall nobody has
-unlocked it first asks which parent is there and for their PIN, then runs
+unlocked it first asks for a parent's PIN, then runs
 it. A screen a parent is already on, a screen with no server, and one that
 was never enrolled run it at once: the server is what refuses anyone else.
 
