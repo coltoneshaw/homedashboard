@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { json, renderUi, stubApi } from '@/test/renderUi';
 import { HousePage } from './HousePage';
 
 describe('HousePage', () => {
@@ -74,5 +74,32 @@ describe('HousePage', () => {
     await userEvent.click(porch);
     expect(porch).toBeChecked();
     expect(within(sheet).getByText('8 of 16 on')).toBeVisible();
+  });
+
+  it('carries what is up for a tile as its count, and nothing from a module that is off', async () => {
+    const notice = {
+      subject: '',
+      kind: 'standing',
+      level: 'attention',
+      detail: '',
+      createdAt: '2026-12-14T08:00:00Z',
+    };
+    stubApi({
+      'GET /api/v1/modules': () => json({ modules: [] }),
+      'GET /api/v1/notices': () =>
+        json({
+          notices: [
+            { ...notice, id: 1, type: 'house.doorbell', module: 'house', title: 'Bell', count: 2 },
+            { ...notice, id: 2, type: 'house.garage', module: 'house', title: 'Garage', count: 1 },
+            { ...notice, id: 3, type: 'garden.gnome', module: 'garden', title: 'Gnome', count: 9 },
+          ],
+        }),
+    });
+    renderUi(<HousePage />, { route: '/house' });
+    expect(await screen.findByText('2 to do')).toBeInTheDocument();
+    expect(screen.getByText('1 to do')).toBeInTheDocument();
+    // The dock adds up the house's own, and a module nobody has says nothing.
+    expect(screen.getByRole('link', { name: /House/ })).toHaveTextContent('3 to look at');
+    expect(screen.queryByText(/9 to/)).not.toBeInTheDocument();
   });
 });

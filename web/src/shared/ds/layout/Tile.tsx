@@ -97,7 +97,7 @@ export function Tile({
   color,
   isRaised = false,
   onOpen,
-  count = 0,
+  count: ownCount = 0,
   countLabel = 'to do',
   size: ownSize,
   actions,
@@ -115,6 +115,7 @@ export function Tile({
     );
   }
   const arranging = frame?.arranging;
+  const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   return (
     <Indicator

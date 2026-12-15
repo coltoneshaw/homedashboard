@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiJson, apiVoid } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Notice, NoticeInput, NoticeList } from '@/lib/wire';
+import { useRegistry } from './registry';
 
 const none: readonly Notice[] = [];
 
@@ -20,10 +21,14 @@ export function useNoticeList() {
 /**
 Everything the dashboard is telling the family right now. It is the one
 feed: the dock, the faces and the alerts over the screen all read it, so
-they cannot disagree. With no server there is nothing to tell.
+they cannot disagree. With no server there is nothing to tell, and a module
+that is switched off tells nothing.
 */
 export function useNotices(): readonly Notice[] {
-  return useNoticeList().data?.notices ?? none;
+  const { modules } = useRegistry();
+  const notices = useNoticeList().data?.notices ?? none;
+  // A module that is switched off says nothing.
+  return notices.filter((notice) => modules.some((module) => module.id === notice.module));
 }
 
 /**

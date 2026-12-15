@@ -4,6 +4,7 @@ import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import { FrameContext } from './frame';
+import { useNotices } from './useNotices';
 import type { Frame } from './frame';
 import { useRegistry } from './registry';
 import { useTileDrag } from './useTileDrag';
@@ -44,9 +45,21 @@ shape and, while arranging, its controls.
 */
 function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Drag }) {
   const choices = widget.useChoices();
+  const notices = useNotices();
   if (choices.every((choice) => choice.id !== frame.placement.id)) return null;
+  // What is up of the widget's own notice types. On one person's board,
+  // only theirs and the whole family's.
+  let noticed = 0;
+  for (const notice of notices) {
+    const isTheirs =
+      frame.personId === undefined ||
+      notice.personId === undefined ||
+      notice.personId === frame.personId;
+    if (isTheirs && widget.notices.includes(notice.type)) noticed += notice.count;
+  }
   const place: TileFrame = {
     size: frame.placement.size,
+    ...(noticed > 0 && { noticed }),
     ...(frame.isArranging && {
       arranging: {
         drag,

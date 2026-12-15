@@ -26,6 +26,10 @@ export interface CatalogueEntry {
     True for a widget offered only on a board behind the parent PIN.
     */
     isParentsOnly: boolean;
+    /**
+    The notice types whose count the tile carries.
+    */
+    notices: readonly string[];
   }[];
   sheets: readonly string[];
   metrics: readonly { id: string; name: string }[];
@@ -53,6 +57,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       sizes: widget.sizes,
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
+      notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
     metrics: (module.metrics ?? []).map((metric) => ({ id: metric.id, name: metric.name })),

@@ -15,6 +15,11 @@ export interface TileFrame {
   */
   isEmbedded?: boolean;
   /**
+  How many more things the dashboard is saying about this tile, beyond what
+  the tile counts for itself. Added to the tile's coral count.
+  */
+  noticed?: number;
+  /**
   Present while the board is being arranged.
   */
   arranging?: {

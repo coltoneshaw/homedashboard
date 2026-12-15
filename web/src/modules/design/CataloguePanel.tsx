@@ -54,6 +54,11 @@ export function CataloguePanel() {
                         ))}
                         {widget.isPersonal ? <Badge size="sm">One person</Badge> : null}
                         {widget.isParentsOnly ? <Badge size="sm">Parents only</Badge> : null}
+                        {widget.notices.map((type) => (
+                          <Badge key={type} size="sm" variant="default">
+                            {type}
+                          </Badge>
+                        ))}
                       </Group>
                     ))}
                   </Stack>

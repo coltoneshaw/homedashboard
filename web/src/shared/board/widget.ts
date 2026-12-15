@@ -78,6 +78,12 @@ interface WidgetSpec<Settings> {
   */
   isParentsOnly?: boolean;
   /**
+  The notice types that are this tile's own, such as `house.doorbell`. What
+  is up of those types is added to the tile's coral count. Name a type only
+  when the tile does not already count the same things itself.
+  */
+  notices?: readonly string[];
+  /**
   Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
   */
   Component: ComponentType<WidgetProperties<Settings>>;
@@ -92,6 +98,7 @@ export interface Widget {
   sizes: readonly [TileSize, ...TileSize[]];
   isPersonal: boolean;
   isParentsOnly: boolean;
+  notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
 }
@@ -108,6 +115,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     sizes: spec.sizes,
     isPersonal: spec.isPersonal ?? false,
     isParentsOnly: spec.isParentsOnly ?? false,
+    notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),

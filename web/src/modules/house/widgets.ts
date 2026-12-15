@@ -37,6 +37,7 @@ export const camerasWidget = defineWidget({
   id: 'house.cameras',
   name: 'Cameras',
   sizes: ['1x1', '2x1', '2x2'],
+  notices: ['house.doorbell'],
   parse: noSettings,
   Component: CamerasTile,
 });
@@ -45,6 +46,7 @@ export const aroundWidget = defineWidget({
   id: 'house.around',
   name: 'Around the house',
   sizes: ['2x3', '2x2', '1x3', '1x2'],
+  notices: ['house.garage'],
   parse: noSettings,
   Component: AroundTile,
 });
