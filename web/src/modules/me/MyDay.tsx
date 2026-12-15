@@ -1,7 +1,7 @@
 import { Badge, Group, Stack, Text, Title } from '@mantine/core';
-import { Tile } from '@/shared/ds';
+import { Tile, pick } from '@/shared/ds';
 import type { DayEvent } from './meFixtures';
-import { pick } from './personStyles';
+import classes from './MyDay.module.css';
 import { clockOf, nextOf, stateOf, timeOf } from './personDay';
 
 interface MyDayProperties {
@@ -62,7 +62,7 @@ export function WhatsNext({ events, now }: Pick<MyDayProperties, 'events' | 'now
   return (
     <Tile label="What's next" tone="dark" isRaised>
       <Stack gap="xs" flex={1} justify="center">
-        <Title order={1} className={pick('huge')}>
+        <Title order={1} className={pick(classes, 'huge')}>
           {next ? next.title : 'All done'}
         </Title>
         <Title order={2}>{next ? `at ${clockOf(next.start)}` : 'Nothing else today'}</Title>

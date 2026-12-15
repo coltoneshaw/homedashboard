@@ -15,6 +15,7 @@ const variants = {
   dark: 'contrast',
   sun: 'accent',
   empty: 'dashed',
+  group: 'group',
 } as const;
 
 interface TileProperties extends Pick<PaperProps, 'h'> {
@@ -35,6 +36,7 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   The background. plain: white with the outline. quiet: a soft panel with no
   outline, for supporting detail. dark: the one loud tile on a screen. sun:
   the family yellow, for today or tonight. empty: dashed, nothing here yet.
+  group: no surface of its own, for a tile that is a label over other tiles.
   */
   tone?: keyof typeof variants;
   /**
@@ -124,7 +126,7 @@ export function Tile({
       {...drag}
     >
       <Paper
-        p="lg"
+        p={tone === 'group' && !color ? 0 : 'lg'}
         h="100%"
         variant={color ? 'fill' : variants[tone]}
         {...(color ? { bg: color } : {})}

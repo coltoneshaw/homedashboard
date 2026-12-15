@@ -1,81 +1,45 @@
 import { Box, Button, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
+import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
+import type { Placement } from '@/shared/board';
 import { FacePicker, PageBar, PersonAvatar, samplePeople, SchemeToggle, Tile } from '@/shared/ds';
-import { Screen } from '@/shared/board';
-import { sampleChores, sampleChoresDone } from '@/modules/chores/choresFixtures';
-import { useGoals } from '@/modules/goals/goalsStore';
-import { sampleDate, sampleNowMinutes, samplePersonDays } from './meFixtures';
-import { MyDay, WhatsNext } from './MyDay';
-import { MyGoals } from './MyGoals';
-import { MyJobs, MyStars } from './MyJobs';
-import { MANY_GOALS, pick } from './personStyles';
-import { QuickTodos } from './QuickTodos';
-import { useTodos } from './todosStore';
 
 /**
-One person's own dashboard, reached by tapping their face in the dock:
-their day, their jobs and stars, and their goals. A kid gets it bigger with
-the very next thing in huge type; a grown-up gets a quick to-do list and
-the way into Admin. Drafted on sample data: ticks and to-dos last only on
-this screen, goals are shared with the Goals screen.
+What a grown-up's dashboard shows until it is arranged: their day and quick
+list, their jobs and stars, and their goals. The tiles that belong to other
+modules are named here only by id.
 */
-export function PersonPage() {
-  const navigate = useNavigate();
-  const { personId } = useParams();
-  const [done, setDone] = useState<Readonly<Record<string, boolean>>>(sampleChoresDone);
-  const { todos, toggle: toggleTodo, add: addTodo } = useTodos();
-  const { goals } = useGoals();
+const grownUp: readonly Placement[] = [
+  { id: 'me.day', widget: 'me.day', size: '2x2' },
+  { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
+  { id: 'goals.mine', widget: 'goals.mine', size: '2x3' },
+  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
+  { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
+];
 
-  const dock = sampleChores.map((each) => ({
-    id: each.id,
-    name: each.name,
-    color: each.color,
-    left: [...each.weekly, ...each.monthly].filter((chore) => done[chore.id] !== true).length,
-  }));
+/**
+A kid's starts with the very next thing in huge type, and has no quick list.
+*/
+const kid: readonly Placement[] = [
+  { id: 'me.next', widget: 'me.next', size: '2x1' },
+  { id: 'chores.mine', widget: 'chores.mine', size: '2x2' },
+  { id: 'goals.mine', widget: 'goals.mine', size: '2x3' },
+  { id: 'me.day', widget: 'me.day', size: '2x2' },
+  { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
+];
 
-  const person = samplePeople.find((candidate) => String(candidate.id) === personId);
-  const day = samplePersonDays.find((candidate) => candidate.id === person?.id);
-  const chores = sampleChores.find((candidate) => candidate.id === person?.id);
+type Person = (typeof samplePeople)[number];
 
-  if (!person || !day || !chores) {
-    return (
-      <Screen
-        active=""
-        people={dock}
-        header={<PageBar title="Nobody here by that name" actions={<SchemeToggle />} />}
-      >
-        <Stack flex={1} justify="center">
-          <Tile label="Who are you?" hint="Tap your face" h="auto">
-            <Box py="xl">
-              <FacePicker
-                people={samplePeople}
-                onPick={(id) => {
-                  void navigate(`/me/${id}`);
-                }}
-              />
-            </Box>
-          </Tile>
-        </Stack>
-      </Screen>
-    );
-  }
-
-  const { isKid } = day;
-  const weekly = chores.weekly.map((chore) => ({ ...chore, isDone: done[chore.id] ?? false }));
-  const monthly = chores.monthly.map((chore) => ({ ...chore, isDone: done[chore.id] ?? false }));
-  const jobs = [...weekly, ...monthly];
-  const stars = jobs.filter((job) => job.isDone).reduce((sum, job) => sum + job.stars, 0);
-  const starsToEarn = jobs.reduce((sum, job) => sum + job.stars, 0);
-  const mine = todos[person.id] ?? [];
-  const goalCount = goals.filter(
-    (goal) => goal.ownerIds.includes(person.id) && goal.isParentsOnly !== true,
-  ).length;
-
+/**
+One person's board, with the way to someone else's and back to Today.
+*/
+function PersonBoard({ person }: { person: Person }) {
+  const [isArranging, setIsArranging] = useState(false);
+  const layout = useBoardLayout(`me.${person.id}`, { defaults: person.isKid ? kid : grownUp });
   return (
     <Screen
       active=""
-      people={dock}
       header={
         <Group gap="md" wrap="nowrap" align="center">
           <PersonAvatar name={person.name} color={person.color} size="xl" />
@@ -107,10 +71,13 @@ export function PersonPage() {
                         </UnstyledButton>
                       ))}
                   </Group>
-                  {isKid ? null : (
-                    <Button component={Link} to="/admin" variant="default">
-                      Admin
-                    </Button>
+                  {person.isKid ? null : (
+                    <>
+                      <ArrangeButton isArranging={isArranging} onChange={setIsArranging} />
+                      <Button component={Link} to="/admin" variant="default">
+                        Admin
+                      </Button>
+                    </>
                   )}
                   <Button component={Link} to="/today">
                     Back to Today
@@ -123,54 +90,51 @@ export function PersonPage() {
         </Group>
       }
     >
-      <Box className={pick('fit')}>
-        <Box className={pick('columns')} data-goals={goalCount > MANY_GOALS ? 'many' : 'few'}>
-          <Box className={pick('column')}>
-            {isKid ? (
-              <Box className={pick('share')}>
-                <WhatsNext events={day.events} now={sampleNowMinutes} />
-              </Box>
-            ) : null}
-            <Box className={pick('share')}>
-              <MyDay events={day.events} now={sampleNowMinutes} date={sampleDate} isBig={isKid} />
-            </Box>
-            {isKid ? null : (
-              <Box className={pick('share')}>
-                <QuickTodos
-                  todos={mine}
-                  onToggle={toggleTodo}
-                  onAdd={(title) => {
-                    addTodo(person.id, title);
-                  }}
-                />
-              </Box>
-            )}
-          </Box>
-          <Box className={pick('column')}>
-            <Box className={pick('share')}>
-              <MyJobs
-                color={person.color}
-                weekly={weekly}
-                monthly={monthly}
-                onToggle={(id, isDone) => {
-                  setDone((previous) => ({ ...previous, [id]: isDone }));
+      <Board
+        layout={layout}
+        isArranging={isArranging}
+        personId={person.id}
+        rows="fit"
+        columns={{ base: 1, sm: 2, lg: 6 }}
+      />
+    </Screen>
+  );
+}
+
+/**
+One person's own dashboard, reached by tapping their face in the dock: a
+board of their day, their jobs and stars, and their goals. A kid gets the
+very next thing in huge type; a grown-up gets a quick to-do list, the way
+into Admin and can arrange the board. What is on it comes from the other
+modules as widgets that show whoever the board is for.
+*/
+export function PersonPage() {
+  const navigate = useNavigate();
+  const { personId } = useParams();
+  const person = samplePeople.find((candidate) => String(candidate.id) === personId);
+
+  if (!person) {
+    return (
+      <Screen
+        active=""
+        header={<PageBar title="Nobody here by that name" actions={<SchemeToggle />} />}
+      >
+        <Stack flex={1} justify="center">
+          <Tile label="Who are you?" hint="Tap your face" h="auto">
+            <Box py="xl">
+              <FacePicker
+                people={samplePeople}
+                onPick={(id) => {
+                  void navigate(`/me/${id}`);
                 }}
               />
             </Box>
-            <Box>
-              <MyStars
-                label={isKid ? 'Stars I earned this week' : 'My stars this week'}
-                color={person.color}
-                earned={stars}
-                total={starsToEarn}
-              />
-            </Box>
-          </Box>
-          <Box className={pick('column')}>
-            <MyGoals person={person} />
-          </Box>
-        </Box>
-      </Box>
-    </Screen>
-  );
+          </Tile>
+        </Stack>
+      </Screen>
+    );
+  }
+
+  // A board per person: switching to someone else starts their own arranging.
+  return <PersonBoard key={person.id} person={person} />;
 }

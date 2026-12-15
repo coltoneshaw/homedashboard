@@ -11,9 +11,10 @@ import {
   Tile,
 } from '@/shared/ds';
 import { Screen } from '@/shared/board';
+import { useChores } from './choresStore';
 import { GrabsList } from './GrabsList';
 import { useGrabs } from './grabsStore';
-import { sampleChores, sampleChoresDone, samplePrizes, sampleRewards } from './choresFixtures';
+import { samplePrizes, sampleRewards } from './choresFixtures';
 
 const spinId = 'r-spin';
 
@@ -24,21 +25,11 @@ job ticked lights a star in that person's colour. Ticks and spending last
 only on this screen until the Chores endpoints exist.
 */
 export function ChoresPage() {
-  const [done, setDone] = useState<Readonly<Record<string, boolean>>>(sampleChoresDone);
+  const { people: columns, toggle } = useChores();
   const { tasks: grabs } = useGrabs();
   const [spent, setSpent] = useState(0);
   const [isWheelOpen, setIsWheelOpen] = useState(false);
   const [turn, setTurn] = useState(0);
-
-  const toggle = (id: string, isDone: boolean) => {
-    setDone((previous) => ({ ...previous, [id]: isDone }));
-  };
-
-  const columns = sampleChores.map((person) => ({
-    ...person,
-    weekly: person.weekly.map((chore) => ({ ...chore, isDone: done[chore.id] ?? false })),
-    monthly: person.monthly.map((chore) => ({ ...chore, isDone: done[chore.id] ?? false })),
-  }));
 
   // One star per star earned, in the colour of whoever earned it.
   const earned = [

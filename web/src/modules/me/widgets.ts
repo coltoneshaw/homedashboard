@@ -1,5 +1,6 @@
-import { defineWidget } from '@/shared/board';
+import { defineWidget, noSettings } from '@/shared/board';
 import { sampleCards } from './cardFixtures';
+import { MyDayTile, QuickTodosTile, WhatsNextTile } from './MineTiles';
 import { PersonTile } from './PersonTile';
 
 const PERSON_TILE = 'me.person';
@@ -29,4 +30,31 @@ export const personWidget = defineWidget({
   parse: parsePerson,
   useChoices: () => choices,
   Component: PersonTile,
+});
+
+export const myDayWidget = defineWidget({
+  id: 'me.day',
+  name: 'My day',
+  sizes: ['2x2', '2x3', '1x2', '1x3', '2x1'],
+  isPersonal: true,
+  parse: noSettings,
+  Component: MyDayTile,
+});
+
+export const whatsNextWidget = defineWidget({
+  id: 'me.next',
+  name: "What's next",
+  sizes: ['2x1', '1x1', '2x2'],
+  isPersonal: true,
+  parse: noSettings,
+  Component: WhatsNextTile,
+});
+
+export const quickTodosWidget = defineWidget({
+  id: 'me.todos',
+  name: 'Quick to-dos',
+  sizes: ['2x1', '2x2', '1x2', '1x1'],
+  isPersonal: true,
+  parse: noSettings,
+  Component: QuickTodosTile,
 });

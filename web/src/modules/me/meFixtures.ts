@@ -29,16 +29,14 @@ The sample day, in words.
 export const sampleDate = 'Monday, December 14';
 
 /**
-Each person's day and whether they get the kid version of the dashboard.
+Each person's day.
 */
 export const samplePersonDays: readonly {
   id: number;
-  isKid: boolean;
   events: readonly DayEvent[];
 }[] = [
   {
     id: 1,
-    isKid: false,
     events: [
       { id: 'c-gym', title: 'Gym', start: at(6, 30), end: at(7, 15) },
       { id: 'c-pickup', title: 'School pickup', start: at(15), end: at(15, 30) },
@@ -48,7 +46,6 @@ export const samplePersonDays: readonly {
   },
   {
     id: 2,
-    isKid: false,
     events: [
       { id: 'h-dropoff', title: 'School drop-off', start: at(7, 45), end: at(8, 15) },
       { id: 'h-run', title: 'Run, 3 miles', start: at(12), end: at(12, 45) },
@@ -58,7 +55,6 @@ export const samplePersonDays: readonly {
   },
   {
     id: 3,
-    isKid: true,
     events: [
       { id: 'p-school', title: 'School', start: at(8), end: at(15) },
       { id: 'p-bjj', title: 'BJJ', start: at(17), end: at(17, 30) },
@@ -68,7 +64,6 @@ export const samplePersonDays: readonly {
   },
   {
     id: 4,
-    isKid: true,
     events: [
       { id: 'w-school', title: 'School', start: at(8), end: at(15) },
       { id: 'w-bjj', title: 'BJJ', start: at(17), end: at(17, 30) },

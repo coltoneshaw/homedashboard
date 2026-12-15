@@ -50,7 +50,7 @@ One person's chores on their own colour: this week's, then this month's. A tap c
 export function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
   const left = [...weekly, ...monthly].filter((job) => !job.isDone).length;
   return (
-    <Tile color={color}>
+    <Tile color={color} name="My jobs">
       <Group justify="space-between" wrap="nowrap">
         <Text variant="label">My jobs</Text>
         <Text size="sm" fw={700}>

@@ -1,8 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetGoals } from '@/modules/goals/goalsStore';
+import { describe, expect, it } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { PersonPage } from './PersonPage';
 
@@ -13,10 +12,6 @@ const page = (
 );
 
 describe('PersonPage', () => {
-  beforeEach(() => {
-    resetGoals();
-  });
-
   it('gives a kid the next thing in big type, and switches to someone else', async () => {
     renderUi(page, { route: '/me/3' });
     expect(screen.getByRole('heading', { name: "Philip's day" })).toBeVisible();

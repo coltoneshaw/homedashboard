@@ -113,7 +113,10 @@ export function Board({
   const registry = useRegistry();
   const [draggedId, setDraggedId] = useState<string>();
   const { items } = layout;
-  const offered = registry.widgets.filter((widget) => !palette || palette.includes(widget.id));
+  const offered = registry.widgets.filter(
+    (widget) =>
+      (!palette || palette.includes(widget.id)) && (!widget.isPersonal || personId !== undefined),
+  );
 
   const dragOf = (placement: Placement): Drag => ({
     draggable: true,

@@ -35,4 +35,10 @@
     background: transparent;
     border-style: dashed;
   }
+
+  /* A group has no surface of its own: only what is inside it shows. */
+  &[data-variant='group'] {
+    background: transparent;
+    border-color: transparent;
+  }
 }

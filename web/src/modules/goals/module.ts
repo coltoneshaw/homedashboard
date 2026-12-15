@@ -2,7 +2,7 @@ import { IconTarget } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
-import { goalSheet, goalWidget, keptWidget, yearWidget } from './widgets';
+import { goalSheet, goalWidget, keptWidget, myGoalsWidget, yearWidget } from './widgets';
 import { YearPage } from './YearPage';
 
 /**
@@ -18,6 +18,6 @@ export const goalsModule = defineModule({
     { path: '/goals/reset', Component: ResetPage },
     { path: '/goals/:personId?', Component: GoalsPage },
   ],
-  widgets: [yearWidget, goalWidget, keptWidget],
+  widgets: [yearWidget, goalWidget, keptWidget, myGoalsWidget],
   sheets: [goalSheet],
 });

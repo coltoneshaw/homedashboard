@@ -68,6 +68,11 @@ interface WidgetSpec<Settings> {
   */
   useChoices?: () => readonly WidgetChoice[];
   /**
+  It shows one person's things, so it is only offered on a board that is
+  one person's. It reads who from `useFrame().personId`.
+  */
+  isPersonal?: boolean;
+  /**
   Draws the tile. It returns one WidgetTile, or nothing when it has nothing to say.
   */
   Component: ComponentType<WidgetProperties<Settings>>;
@@ -80,6 +85,7 @@ export interface Widget {
   id: string;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
+  isPersonal: boolean;
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
 }
@@ -94,6 +100,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     id: spec.id,
     name: spec.name,
     sizes: spec.sizes,
+    isPersonal: spec.isPersonal ?? false,
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),
