@@ -41,7 +41,8 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.getByRole('rowheader').first().click();
   await expect(page.getByLabel('The record as JSON')).toBeVisible();
   await page.getByRole('button', { name: 'Close the panel' }).click();
-  await page.getByRole('combobox', { name: 'Level' }).selectOption('error');
+  await page.getByRole('checkbox', { name: 'info' }).click();
+  await page.getByRole('checkbox', { name: 'warn' }).click();
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
   await expect(page.getByText('No calendars yet.')).toBeVisible();

@@ -3612,24 +3612,29 @@
     },
     "/logs": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first. Each entry has a level, a code when it did not work, the module and the caller inside it, who did it and from where, the error, and the calls it made. Debug entries (it worked and nothing came of it) are left out unless level is debug. Two weeks are kept.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first. Each entry has a level, a code when it did not work, the module and the caller inside it, who did it and from where, the error, and the calls it made. Debug entries (it worked and nothing came of it) are left out unless level names debug. Two weeks are kept.",
         "operationId": "list-logs",
         "parameters": [
           {
-            "description": "The least level to include.",
+            "description": "The levels to include, with commas between. Left out, everything but debug.",
             "explode": false,
             "in": "query",
             "name": "level",
             "schema": {
-              "default": "info",
-              "description": "The least level to include.",
-              "enum": [
-                "debug",
-                "info",
-                "warn",
-                "error"
-              ],
-              "type": "string"
+              "description": "The levels to include, with commas between. Left out, everything but debug.",
+              "items": {
+                "enum": [
+                  "debug",
+                  "info",
+                  "warn",
+                  "error"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
             }
           },
           {
@@ -3762,20 +3767,25 @@
         "operationId": "export-logs",
         "parameters": [
           {
-            "description": "The least level to include.",
+            "description": "The levels to include, with commas between. Left out, everything but debug.",
             "explode": false,
             "in": "query",
             "name": "level",
             "schema": {
-              "default": "info",
-              "description": "The least level to include.",
-              "enum": [
-                "debug",
-                "info",
-                "warn",
-                "error"
-              ],
-              "type": "string"
+              "description": "The levels to include, with commas between. Left out, everything but debug.",
+              "items": {
+                "enum": [
+                  "debug",
+                  "info",
+                  "warn",
+                  "error"
+                ],
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
             }
           },
           {

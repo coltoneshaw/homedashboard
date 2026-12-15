@@ -19,9 +19,6 @@ const (
 	LogError = "error"
 )
 
-// logRank orders the levels, for "this level and up".
-var logRank = map[string]int{LogDebug: 0, LogInfo: 1, LogWarn: 2, LogError: 3}
-
 // LogFact is one labelled value of a log entry: "Fetched", "12".
 type LogFact struct {
 	Label string `json:"label"`
@@ -130,9 +127,9 @@ func (db *DB) LogAdd(ctx context.Context, e *LogEntry) error {
 // LogFilter narrows the log. A zero field does not narrow.
 type LogFilter struct {
 	Module, Kind, Subject, Source string
-	// Level is the least level let in: LogInfo when left empty, which
-	// leaves out the routine.
-	Level string
+	// Levels are the levels let in. Left empty it is everything but
+	// debug: the routine is left out until asked for.
+	Levels []string
 	// Code is one reason for not working.
 	Code string
 	// Search is words to find in what an entry says.
@@ -143,9 +140,9 @@ type LogFilter struct {
 
 // LogEntries returns the latest entries of the log, newest first.
 func (db *DB) LogEntries(ctx context.Context, f LogFilter) ([]LogEntry, error) {
-	rank, ok := logRank[f.Level]
-	if !ok {
-		rank = logRank[LogInfo]
+	levels := f.Levels
+	if len(levels) == 0 {
+		levels = []string{LogInfo, LogWarn, LogError}
 	}
 	// The words are matched as they are: % and _ find themselves.
 	search := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(f.Search))
@@ -155,10 +152,10 @@ func (db *DB) LogEntries(ctx context.Context, f LogFilter) ([]LogEntry, error) {
 		  AND ($2 = '' OR kind = $2)
 		  AND ($3 = '' OR subject = $3)
 		  AND ($4 = '' OR source = $4)
-		  AND (CASE level WHEN 'debug' THEN 0 WHEN 'info' THEN 1 WHEN 'warn' THEN 2 ELSE 3 END) >= $5
+		  AND level = ANY($5)
 		  AND ($6 = '' OR code = $6)
 		  AND ($7 = '' OR title ILIKE '%' || $7 || '%' OR detail ILIKE '%' || $7 || '%' OR error ILIKE '%' || $7 || '%'
 		       OR subject ILIKE '%' || $7 || '%' OR kind ILIKE '%' || $7 || '%' OR ip ILIKE '%' || $7 || '%'
 		       OR request_id = $7)
-		ORDER BY id DESC LIMIT $8`, f.Module, f.Kind, f.Subject, f.Source, rank, f.Code, search, f.Limit)
+		ORDER BY id DESC LIMIT $8`, f.Module, f.Kind, f.Subject, f.Source, levels, f.Code, search, f.Limit)
 }

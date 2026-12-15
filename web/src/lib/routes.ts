@@ -76,7 +76,7 @@ export interface Routes {
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
-  'GET /logs': { query?: { code?: string; kind?: string; level?: 'debug' | 'info' | 'warn' | 'error'; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };

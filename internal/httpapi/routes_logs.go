@@ -26,7 +26,7 @@ func (s *Server) registerLogs(api huma.API) {
 		auth.CapParent,
 		kit.Describe("Newest first. Each entry has a level, a code when it did not work, the module and the caller "+
 			"inside it, who did it and from where, the error, and the calls it made. Debug entries (it worked and "+
-			"nothing came of it) are left out unless level is debug. Two weeks are kept.")),
+			"nothing came of it) are left out unless level names debug. Two weeks are kept.")),
 		s.listLogs)
 	export := kit.Op("export-logs", http.MethodGet, "/logs/export", "The log as JSON Lines", "Logs",
 		auth.CapParent,
@@ -43,24 +43,24 @@ func (s *Server) registerLogs(api huma.API) {
 // The two inputs name the same filters: huma reads a parameter only from
 // the input's own fields.
 type listLogsInput struct {
-	Level   string `query:"level" enum:"debug,info,warn,error" default:"info" doc:"The least level to include."`
-	Code    string `query:"code" pattern:"^[a-z][a-z_]{0,39}$" doc:"Only what did not work for this reason."`
-	Source  string `query:"source" enum:"api,sync,service" doc:"Only requests, reads of outside systems, or modules' own work."`
-	Module  string `query:"module" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"Only this module's."`
-	Kind    string `query:"kind" pattern:"^[a-z][a-z0-9_-]{0,59}$" doc:"Only this caller inside the module."`
-	Subject string `query:"subject" maxLength:"120" doc:"Only about this: an integration's key."`
-	Search  string `query:"q" maxLength:"80" doc:"Words to find in what an entry says, or a request's id."`
-	Limit   int    `query:"limit" minimum:"1" maximum:"500" default:"100" doc:"The most to return."`
+	Levels  []string `query:"level" enum:"debug,info,warn,error" doc:"The levels to include, with commas between. Left out, everything but debug."`
+	Code    string   `query:"code" pattern:"^[a-z][a-z_]{0,39}$" doc:"Only what did not work for this reason."`
+	Source  string   `query:"source" enum:"api,sync,service" doc:"Only requests, reads of outside systems, or modules' own work."`
+	Module  string   `query:"module" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"Only this module's."`
+	Kind    string   `query:"kind" pattern:"^[a-z][a-z0-9_-]{0,59}$" doc:"Only this caller inside the module."`
+	Subject string   `query:"subject" maxLength:"120" doc:"Only about this: an integration's key."`
+	Search  string   `query:"q" maxLength:"80" doc:"Words to find in what an entry says, or a request's id."`
+	Limit   int      `query:"limit" minimum:"1" maximum:"500" default:"100" doc:"The most to return."`
 }
 
 type exportLogsInput struct {
-	Level   string `query:"level" enum:"debug,info,warn,error" default:"info" doc:"The least level to include."`
-	Code    string `query:"code" pattern:"^[a-z][a-z_]{0,39}$" doc:"Only what did not work for this reason."`
-	Source  string `query:"source" enum:"api,sync,service" doc:"Only requests, reads of outside systems, or modules' own work."`
-	Module  string `query:"module" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"Only this module's."`
-	Kind    string `query:"kind" pattern:"^[a-z][a-z0-9_-]{0,59}$" doc:"Only this caller inside the module."`
-	Subject string `query:"subject" maxLength:"120" doc:"Only about this: an integration's key."`
-	Search  string `query:"q" maxLength:"80" doc:"Words to find in what an entry says, or a request's id."`
+	Levels  []string `query:"level" enum:"debug,info,warn,error" doc:"The levels to include, with commas between. Left out, everything but debug."`
+	Code    string   `query:"code" pattern:"^[a-z][a-z_]{0,39}$" doc:"Only what did not work for this reason."`
+	Source  string   `query:"source" enum:"api,sync,service" doc:"Only requests, reads of outside systems, or modules' own work."`
+	Module  string   `query:"module" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"Only this module's."`
+	Kind    string   `query:"kind" pattern:"^[a-z][a-z0-9_-]{0,59}$" doc:"Only this caller inside the module."`
+	Subject string   `query:"subject" maxLength:"120" doc:"Only about this: an integration's key."`
+	Search  string   `query:"q" maxLength:"80" doc:"Words to find in what an entry says, or a request's id."`
 }
 
 type logsOutput struct {
@@ -70,7 +70,7 @@ type logsOutput struct {
 func (s *Server) listLogs(ctx context.Context, in *listLogsInput) (*logsOutput, error) {
 	// One more than asked for says whether there are older ones.
 	entries, err := s.db.LogEntries(ctx, store.LogFilter{
-		Module: in.Module, Kind: in.Kind, Subject: in.Subject, Source: in.Source, Level: in.Level, Code: in.Code,
+		Module: in.Module, Kind: in.Kind, Subject: in.Subject, Source: in.Source, Levels: in.Levels, Code: in.Code,
 		Search: in.Search, Limit: in.Limit + 1,
 	})
 	if err != nil {
@@ -160,7 +160,7 @@ type exportLogsOutput struct {
 
 func (s *Server) exportLogs(ctx context.Context, in *exportLogsInput) (*exportLogsOutput, error) {
 	found, err := s.db.LogEntries(ctx, store.LogFilter{
-		Module: in.Module, Kind: in.Kind, Subject: in.Subject, Source: in.Source, Level: in.Level, Code: in.Code,
+		Module: in.Module, Kind: in.Kind, Subject: in.Subject, Source: in.Source, Levels: in.Levels, Code: in.Code,
 		Search: in.Search, Limit: maxExport,
 	})
 	if err != nil {

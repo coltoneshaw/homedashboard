@@ -163,6 +163,7 @@ func TestTheLog(t *testing.T) {
 		Facts: []store.LogFact{{Label: "status", Value: "403"}},
 	})
 
+	everyLevel := []string{store.LogDebug, store.LogInfo, store.LogWarn, store.LogError}
 	list := func(f store.LogFilter) []store.LogEntry {
 		t.Helper()
 		f.Limit = 50
@@ -187,13 +188,13 @@ func TestTheLog(t *testing.T) {
 		first.Actor != "system" || first.ActorPersonID != nil {
 		t.Fatalf("an entry with its parts: %+v", first)
 	}
-	if all := list(store.LogFilter{Level: store.LogDebug}); len(all) != 4 || all[2].Level != store.LogDebug {
+	if all := list(store.LogFilter{Levels: everyLevel}); len(all) != 4 || all[2].Level != store.LogDebug {
 		t.Fatalf("with the routine ones: %+v", all)
 	}
-	if got := list(store.LogFilter{Level: store.LogWarn}); len(got) != 2 {
+	if got := list(store.LogFilter{Levels: []string{store.LogWarn, store.LogError}}); len(got) != 2 {
 		t.Fatalf("warnings and up: %+v", got)
 	}
-	if got := list(store.LogFilter{Level: store.LogError}); len(got) != 1 || got[0].Subject != "budget" {
+	if got := list(store.LogFilter{Levels: []string{store.LogError}}); len(got) != 1 || got[0].Subject != "budget" {
 		t.Fatalf("what failed: %+v", got)
 	}
 	if got := list(store.LogFilter{Code: "forbidden"}); len(got) != 1 || got[0].Source != "api" {
@@ -202,10 +203,10 @@ func TestTheLog(t *testing.T) {
 	if got := list(store.LogFilter{Code: "locked"}); len(got) != 0 {
 		t.Fatalf("a code nothing has: %+v", got)
 	}
-	if got := list(store.LogFilter{Source: "sync", Level: store.LogDebug}); len(got) != 3 {
+	if got := list(store.LogFilter{Source: "sync", Levels: everyLevel}); len(got) != 3 {
 		t.Fatalf("by source: %+v", got)
 	}
-	if got := list(store.LogFilter{Module: "calendar", Kind: "sync", Subject: "google_calendar", Level: store.LogDebug}); len(got) != 2 {
+	if got := list(store.LogFilter{Module: "calendar", Kind: "sync", Subject: "google_calendar", Levels: everyLevel}); len(got) != 2 {
 		t.Fatalf("narrowed every way: %+v", got)
 	}
 	// Words are found wherever an entry says them, a request by its id,
@@ -245,7 +246,7 @@ func TestTheLog(t *testing.T) {
 	// Old entries are pruned as new ones are written.
 	clk.Advance(15 * 24 * time.Hour)
 	add(store.LogEntry{Module: "money", Kind: "sync", Subject: "budget", Title: "Read Budget"})
-	if got := list(store.LogFilter{Level: store.LogDebug}); len(got) != 1 || !got[0].IsOK() {
+	if got := list(store.LogFilter{Levels: everyLevel}); len(got) != 1 || !got[0].IsOK() {
 		t.Fatalf("after pruning: %+v", got)
 	}
 }

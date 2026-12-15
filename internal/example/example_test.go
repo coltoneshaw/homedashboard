@@ -334,7 +334,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		return apitest.Decode[wire.LogList](t, resp)
 	}
-	all := logs("level=debug&subject=" + example.Almanac).Entries
+	all := logs("level=debug,info,warn,error&subject=" + example.Almanac).Entries
 	said := make([]string, 0, len(all))
 	for _, e := range all {
 		said = append(said, e.Kind+" "+e.Fields["why"]+" "+e.Actor.Kind)
@@ -390,7 +390,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if got := logs("source=sync&kind=check&q=almanac"); len(got.Entries) != 1 || got.Entries[0].Message != "Checked Almanac" {
 		t.Fatalf("the checks that worked: %+v", got)
 	}
-	if got := logs("source=sync&level=debug&limit=2"); len(got.Entries) != 2 || !got.HasMore {
+	if got := logs("source=sync&level=debug,info,warn,error&limit=2"); len(got.Entries) != 2 || !got.HasMore {
 		t.Fatalf("the newest two: %+v", got)
 	}
 	if got := logs("subject=nothing_by_this_name"); len(got.Entries) != 0 || got.Entries == nil {
@@ -402,7 +402,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 
 	// The audit: every change made through the API is in the log with who
 	// made it, from where and how it was answered; a read is not.
-	audit := logs("source=api&level=debug").Entries
+	audit := logs("source=api&level=debug,info,warn,error").Entries
 	byKind := map[string]wire.LogEntry{}
 	for _, e := range audit {
 		if e.Method == http.MethodGet {
@@ -420,12 +420,12 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		t.Fatalf("a parent asking for a read: %+v (of %d)", syncAsked, len(audit))
 	}
 	// The same request's id finds what it did and what was done for it.
-	if got := logs("level=debug&q=" + syncAsked.RequestID).Entries; len(got) != 2 || got[0].Source != "api" || got[1].Source != "sync" {
+	if got := logs("level=debug,info,warn,error&q=" + syncAsked.RequestID).Entries; len(got) != 2 || got[0].Source != "api" || got[1].Source != "sync" {
 		t.Fatalf("one request, followed by its id: %+v", got)
 	}
 	// What was refused is a warning with a code, and names who tried: the
 	// screen nobody was signed in on, a moment ago.
-	refused := logs("source=api&code=forbidden&level=warn").Entries
+	refused := logs("source=api&code=forbidden&level=warn,error").Entries
 	if len(refused) == 0 || refused[0].Level != "warn" || refused[0].Actor.Kind != "device" || refused[0].Actor.DeviceID == nil ||
 		refused[0].Error == "" || refused[0].Status != http.StatusForbidden || refused[0].Message != "Request refused" {
 		t.Fatalf("what was refused: %+v", refused)
@@ -433,7 +433,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 
 	// Exported, it is a file a log collector reads: one JSON object a
 	// line, oldest first, each the record the screen is given.
-	exported := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs/export?level=debug&subject="+example.Almanac, nil)
+	exported := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs/export?level=debug,info,warn,error&subject="+example.Almanac, nil)
 	apitest.WantStatus(t, exported, http.StatusOK)
 	if got := exported.Header.Get("Content-Type"); got != "application/x-ndjson" {
 		t.Fatalf("the export is %q", got)

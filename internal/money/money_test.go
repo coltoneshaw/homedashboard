@@ -261,7 +261,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// Nothing a screen is given names a secret, a token or where YNAB is,
 	// and the log carries counts, never an amount.
 	runs := apitest.Decode[wire.LogList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug&subject=budget", nil)).Entries
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug,info,warn,error&subject=budget", nil)).Entries
 	said := make([]string, 0, len(runs)*2+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {

@@ -1,10 +1,21 @@
-import { Code, CopyButton, Group, NativeSelect, Stack, TextInput } from '@mantine/core';
+import { Code, CopyButton, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { stampWords } from '@/lib/dates';
 import type { LogCall, LogEntry } from '@/lib/wire';
 import { useNow, useRegistry } from '@/shared/board';
-import { Badge, Button, DataTable, Panel, SidePanel, Text, TextLink, Title } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  DataTable,
+  Filters,
+  Panel,
+  SidePanel,
+  Text,
+  TextLink,
+  Title,
+} from '@/shared/ds';
+import type { FilterField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { exportAddress, useLogs } from './useLogs';
 import type { LogFilter } from './useLogs';
@@ -14,19 +25,18 @@ const MOST = 500;
 
 type Level = LogEntry['level'];
 
-const levels: { value: Level; label: string }[] = [
-  { value: 'info', label: 'Info and above' },
-  { value: 'debug', label: 'Everything, with debug' },
-  { value: 'warn', label: 'Warnings and errors' },
-  { value: 'error', label: 'Errors only' },
-];
+const levels: Level[] = ['debug', 'info', 'warn', 'error'];
 
-const sources: { value: '' | LogEntry['source']; label: string }[] = [
-  { value: '', label: 'Every source' },
+/**
+What shows until someone ticks otherwise: everything but the routine.
+*/
+const usualLevels: Level[] = ['info', 'warn', 'error'];
+
+const sources = [
   { value: 'api', label: 'API requests' },
   { value: 'sync', label: 'Syncs' },
   { value: 'service', label: 'Services' },
-];
+] as const;
 
 /**
 The tone of a line's level and of what went wrong: only a failure stands out.
@@ -181,14 +191,16 @@ export function LogsAdmin() {
   const [openId, setOpenId] = useState<number>();
   const { modules } = useRegistry();
   const { timezone } = useNow();
-  const level = levels.find((each) => each.value === parameters.get('level'))?.value ?? 'info';
+  const asked = parameters.get('level');
+  const shownLevels =
+    asked === null ? usualLevels : levels.filter((each) => asked.split(',').includes(each));
   const source = sources.find((each) => each.value === parameters.get('source'))?.value ?? '';
   const code = parameters.get('code') ?? '';
   const moduleId = parameters.get('from') ?? '';
   const subject = parameters.get('about') ?? '';
   const words = parameters.get('q') ?? '';
   const filter: LogFilter = {
-    level,
+    level: shownLevels.join(','),
     ...(code !== '' && { code }),
     ...(source !== '' && { source }),
     ...(moduleId !== '' && { module: moduleId }),
@@ -196,16 +208,49 @@ export function LogsAdmin() {
     ...(words.trim() !== '' && { q: words.trim() }),
   };
   const log = useLogs(filter, limit);
-  const narrow = (name: string, value: string) => {
+  const narrow = (name: string, value: string | string[]) => {
     const next = new URLSearchParams(parameters);
-    if (value === '') next.delete(name);
-    else next.set(name, value);
+    const said = typeof value === 'string' ? value : value.join(',');
+    // The levels are always said, so that none ticked is not the usual ones.
+    if (said === '' && name !== 'level') next.delete(name);
+    else next.set(name, said);
+    if (name === 'level' && said === usualLevels.join(',')) next.delete(name);
     setParameters(next, { replace: true });
     setLimit(PAGE);
   };
-  const isNarrowed = Object.keys(filter).length > 1 || level !== 'info';
+  const isNarrowed = Object.keys(filter).length > 1 || asked !== null;
   const codes = log.data?.codes ?? [];
   const open = log.data?.entries.find((entry) => entry.id === openId);
+  const fields: FilterField[] = [
+    { kind: 'search', key: 'q', label: 'Search', placeholder: 'Words, an address or a request id' },
+    {
+      kind: 'checks',
+      key: 'level',
+      label: 'Level',
+      options: levels.map((each) => ({ value: each, label: each })),
+    },
+    {
+      kind: 'pick',
+      key: 'code',
+      label: 'Error code',
+      any: 'Any',
+      options: [...new Set([...codes, ...(code === '' ? [] : [code])])].map((each) => ({
+        value: each,
+        label: each,
+      })),
+    },
+    { kind: 'pick', key: 'source', label: 'Source', any: 'Every source', options: sources },
+    {
+      kind: 'pick',
+      key: 'from',
+      label: 'Module',
+      any: 'Every module',
+      options: [
+        { value: 'platform', label: 'Platform' },
+        ...modules.map((each) => ({ value: each.id, label: each.name })),
+      ],
+    },
+  ];
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
@@ -220,66 +265,20 @@ export function LogsAdmin() {
           Export as JSON Lines
         </TextLink>
       </Group>
-      <Group gap="md" align="flex-end">
-        <TextInput
-          label="Search"
-          placeholder="Words, an address or a request id"
-          value={words}
-          onChange={(event) => {
-            narrow('q', event.currentTarget.value);
-          }}
-        />
-        <NativeSelect
-          label="Level"
-          value={level}
-          data={levels}
-          onChange={(event) => {
-            narrow('level', event.currentTarget.value === 'info' ? '' : event.currentTarget.value);
-          }}
-        />
-        <NativeSelect
-          label="Error code"
-          value={code}
-          data={[
-            { value: '', label: 'Any' },
-            ...new Set([...codes, ...(code === '' ? [] : [code])]),
-          ]}
-          onChange={(event) => {
-            narrow('code', event.currentTarget.value);
-          }}
-        />
-        <NativeSelect
-          label="Source"
-          value={source}
-          data={sources}
-          onChange={(event) => {
-            narrow('source', event.currentTarget.value);
-          }}
-        />
-        <NativeSelect
-          label="Module"
-          value={moduleId}
-          data={[
-            { value: '', label: 'Every module' },
-            { value: 'platform', label: 'Platform' },
-            ...modules.map((each) => ({ value: each.id, label: each.name })),
-          ]}
-          onChange={(event) => {
-            narrow('from', event.currentTarget.value);
-          }}
-        />
-        {isNarrowed ? (
-          <Button
-            kind="bare"
-            onClick={() => {
-              setParameters({}, { replace: true });
-              setLimit(PAGE);
-            }}
-          >
-            {subject === '' ? 'Clear filters' : `Showing only ${subject}. Clear filters`}
-          </Button>
-        ) : null}
-      </Group>
+      <Filters
+        fields={fields}
+        value={{ q: words, level: shownLevels, code, source, from: moduleId }}
+        onChange={narrow}
+        onClear={
+          isNarrowed
+            ? () => {
+                setParameters({}, { replace: true });
+                setLimit(PAGE);
+              }
+            : undefined
+        }
+        clearLabel={subject === '' ? 'Clear filters' : `Showing only ${subject}. Clear filters`}
+      />
       <QueryState query={log} errorTitle="Could not load the logs">
         {(list) =>
           list.entries.length === 0 ? (
@@ -300,6 +299,7 @@ export function LogsAdmin() {
                   setOpenId(entry.id === openId ? undefined : entry.id);
                 }}
                 openKey={openId}
+                name="logs"
                 columns={[
                   {
                     header: 'Time',
@@ -318,11 +318,19 @@ export function LogsAdmin() {
                     ),
                   },
                   {
-                    header: 'Caller',
+                    header: 'Message',
+                    isRowHeader: true,
                     cell: (entry) => (
-                      <Text size="sm" kind="code" style={{ whiteSpace: 'nowrap' }}>
-                        {entry.caller}
-                      </Text>
+                      <Stack gap={0}>
+                        <Text size="sm" kind="strong">
+                          {entry.message}
+                        </Text>
+                        {entry.error === '' ? null : (
+                          <Text size="sm" tone={entry.level === 'error' ? 'urgent' : 'quiet'}>
+                            {entry.error}
+                          </Text>
+                        )}
+                      </Stack>
                     ),
                   },
                   {
@@ -358,19 +366,11 @@ export function LogsAdmin() {
                     ),
                   },
                   {
-                    header: 'Message',
-                    isRowHeader: true,
+                    header: 'Caller',
                     cell: (entry) => (
-                      <Stack gap={0}>
-                        <Text size="sm" kind="strong">
-                          {entry.message}
-                        </Text>
-                        {entry.error === '' ? null : (
-                          <Text size="sm" tone={entry.level === 'error' ? 'urgent' : 'quiet'}>
-                            {entry.error}
-                          </Text>
-                        )}
-                      </Stack>
+                      <Text size="sm" kind="code" style={{ whiteSpace: 'nowrap' }}>
+                        {entry.caller}
+                      </Text>
                     ),
                   },
                   {

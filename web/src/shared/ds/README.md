@@ -51,9 +51,10 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `Title`                   | `order`                                                                                                                           | `Title`                             |
 | `TextLink`                | `kind`: link, plain                                                                                                               | `Anchor`                            |
 | `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's | `Paper`, `Card`                     |
-| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`                                                                                   | `Table`                             |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`, `onOpen`; `name` lets the reader choose and order columns                                  | `Table`                             |
 | `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                          | `Modal`                             |
 | `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                          | `Drawer`                            |
+| `Filters`                 | `fields` (search, pick, checks), what it is narrowed to (`value`, `onChange`), `onClear`                                          | selects and checkboxes in a row     |
 | `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand |
 
 The rule holds inside the design system too: every part outside `base/` and

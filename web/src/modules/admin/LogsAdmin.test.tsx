@@ -5,8 +5,6 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { logActor, logCall, logEntry, logList, personList } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
-const order = ['debug', 'info', 'warn', 'error'];
-
 const everything = [
   logEntry({
     id: 4,
@@ -77,7 +75,7 @@ function stubLogs(asked: string[] = []) {
       asked.push(query.toString());
       const entries = everything.filter(
         (entry) =>
-          order.indexOf(entry.level) >= order.indexOf(query.get('level') ?? 'info') &&
+          (query.get('level') ?? '').split(',').includes(entry.level) &&
           (query.get('code') ?? entry.code) === entry.code &&
           (query.get('source') ?? entry.source) === entry.source &&
           (query.get('module') ?? entry.module) === entry.module &&
@@ -108,12 +106,12 @@ describe('LogsAdmin', () => {
     expect(headers.map((header) => header.textContent)).toEqual([
       'Time',
       'Level',
-      'Caller',
+      'Message',
       'Method',
       'Endpoint',
       'Status',
       'Code',
-      'Message',
+      'Caller',
       'Who',
       'IP',
       'Took',
@@ -126,11 +124,11 @@ describe('LogsAdmin', () => {
     expect(cells(failed)).toEqual([
       expect.stringMatching(/^Dec 14 /),
       'error',
-      'calendar.sync',
       '',
       '',
       '',
       'upstream_refused',
+      'calendar.sync',
       'system',
       '',
       '10.20 s',
@@ -141,16 +139,16 @@ describe('LogsAdmin', () => {
     expect(cells(refused)).toEqual([
       expect.stringMatching(/^Dec 14 /),
       'warn',
-      'update-settings',
       'PUT',
       '/api/v1/settings',
       '403',
       'forbidden',
+      'update-settings',
       'Kitchen wall',
       '192.168.1.20',
       '420 ms',
     ]);
-    expect(cells(worked).slice(1, 8)).toEqual(['info', 'money.sync', '', '', '', '', 'Haley']);
+    expect(cells(worked).slice(1, 8)).toEqual(['info', '', '', '', '', 'money.sync', 'Haley']);
   });
 
   it('opens a line beside the list: its attributes, its calls and the record as JSON', async () => {
@@ -181,22 +179,27 @@ describe('LogsAdmin', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('narrows by level, code, source, module and words, and clears', async () => {
+  it('narrows by ticking levels, by code, source, module and words, and clears', async () => {
     const asked: string[] = [];
     stubLogs(asked);
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
     expect(await shown()).toHaveLength(3);
+    // Everything but debug is ticked to begin with.
+    const level = (name: string) => screen.getByRole('checkbox', { name });
+    expect(level('debug')).not.toBeChecked();
+    expect(level('error')).toBeChecked();
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'Errors only');
+    await userEvent.click(level('info'));
+    await userEvent.click(level('warn'));
     await screen.findByRole('button', { name: 'Clear filters' });
+    await screen.findByRole('columnheader', { name: 'Message' });
+    expect(asked).toContain('level=error&limit=100');
     const failures = await shown();
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain('Read Google Calendar');
 
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Level' }),
-      'Everything, with debug',
-    );
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await userEvent.click(level('debug'));
     await screen.findByText('Read Budget again');
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Error code' }),
@@ -206,13 +209,43 @@ describe('LogsAdmin', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Module' }), 'Platform');
     await userEvent.click(await screen.findByRole('button', { name: 'Show older' }));
     expect(await shown()).toEqual(['Request refusedForbidden']);
-    expect(asked).toContain('level=debug&code=forbidden&source=api&module=platform&limit=200');
+    expect(asked).toContain(
+      'level=debug%2Cinfo%2Cwarn%2Cerror&code=forbidden&source=api&module=platform&limit=200',
+    );
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'budget');
     await screen.findByRole('button', { name: 'Clear filters' });
-    expect(asked).toContain('level=info&q=budget&limit=100');
+    expect(asked).toContain('level=info%2Cwarn%2Cerror&q=budget&limit=100');
     expect(await shown()).toEqual(['Read Budget']);
+  });
+
+  it('lets the reader hide a column and move one, and puts them back', async () => {
+    stubLogs();
+    renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
+    const headers = async () => {
+      const found = await screen.findAllByRole('columnheader');
+      return found.map((header) => header.textContent);
+    };
+    expect(await headers()).toHaveLength(11);
+    await userEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    const chooser = within(await screen.findByRole('group', { name: 'Columns' }));
+    await userEvent.click(chooser.getByRole('checkbox', { name: 'IP' }));
+    await userEvent.click(chooser.getByRole('button', { name: 'Move Caller earlier' }));
+    expect(await headers()).toEqual([
+      'Time',
+      'Level',
+      'Message',
+      'Method',
+      'Endpoint',
+      'Status',
+      'Caller',
+      'Code',
+      'Who',
+      'Took',
+    ]);
+    await userEvent.click(chooser.getByRole('button', { name: 'Put them back' }));
+    expect(await headers()).toHaveLength(11);
   });
 
   it('says so when nothing matches', async () => {
@@ -227,13 +260,13 @@ describe('LogsAdmin', () => {
     renderUi(<AdminPage />, { route: '/logs?about=google_calendar', surface: 'admin' });
     expect(await screen.findByText('Read Google Calendar')).toBeVisible();
     expect(screen.queryByText('Read Budget')).toBeNull();
-    expect(asked).toEqual(['level=info&subject=google_calendar&limit=100']);
+    expect(asked).toEqual(['level=info%2Cwarn%2Cerror&subject=google_calendar&limit=100']);
     expect(
       screen.getByRole('button', { name: 'Showing only google_calendar. Clear filters' }),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'Export as JSON Lines' })).toHaveAttribute(
       'href',
-      '/api/v1/logs/export?level=info&subject=google_calendar',
+      '/api/v1/logs/export?level=info%2Cwarn%2Cerror&subject=google_calendar',
     );
   });
 });

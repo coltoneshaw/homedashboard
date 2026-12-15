@@ -17,6 +17,8 @@ export { Button } from './base/Button';
 export { Callout } from './base/Callout';
 export { DataTable } from './base/DataTable';
 export { ConfirmDialog, Dialog } from './base/Dialog';
+export { Filters } from './base/Filters';
+export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
 export { Form } from './base/Form';
 export type { FormField } from './base/Form';

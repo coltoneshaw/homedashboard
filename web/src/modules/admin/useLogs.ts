@@ -8,9 +8,9 @@ What narrows the log; a part left out does not narrow.
 */
 export interface LogFilter {
   /**
-  The least level let in.
+  The levels let in, with commas between.
   */
-  level: LogEntry['level'];
+  level: string;
   code?: string;
   source?: LogEntry['source'];
   module?: string;
