@@ -9,6 +9,7 @@
 package money
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -107,19 +108,22 @@ func (s *Service) budgets(ctx context.Context, conn *outside.Conn) ([]home.Choic
 type monthAnswer struct {
 	Data struct {
 		Month struct {
-			Categories []struct {
-				ID        string `json:"id"`
-				GroupName string `json:"category_group_name"`
-				Name      string `json:"name"`
-				Hidden    bool   `json:"hidden"`
-				Deleted   bool   `json:"deleted"`
-				// Budgeted is what was set aside and Activity what moved,
-				// in milliunits. Spending is negative activity.
-				Budgeted int64 `json:"budgeted"`
-				Activity int64 `json:"activity"`
-			} `json:"categories"`
+			Categories []monthCategory `json:"categories"`
 		} `json:"month"`
 	} `json:"data"`
+}
+
+// monthCategory is one category of a month as YNAB sends it.
+type monthCategory struct {
+	ID        string `json:"id"`
+	GroupName string `json:"category_group_name"`
+	Name      string `json:"name"`
+	Hidden    bool   `json:"hidden"`
+	Deleted   bool   `json:"deleted"`
+	// Budgeted is what was set aside and Activity what moved, in
+	// milliunits. Spending is negative activity.
+	Budgeted int64 `json:"budgeted"`
+	Activity int64 `json:"activity"`
 }
 
 // holds says how much of this month's budget is kept. Never an amount.
@@ -156,6 +160,13 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, fmt.Errorf("money: pull budget: %w", err)
 	}
 
+	// YNAB sends a month's categories in no steady order, so where one
+	// comes in its answer says nothing: they are kept by group, then name.
+	got := answer.Data.Month.Categories
+	slices.SortStableFunc(got, func(a, b monthCategory) int {
+		return cmp.Or(cmp.Compare(a.GroupName, b.GroupName), cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+	})
+
 	report := home.SyncReport{}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		report = home.SyncReport{}
@@ -168,7 +179,7 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 			before[kept[i].Ref] = &kept[i]
 		}
 		refs := []string{}
-		for order, got := range answer.Data.Month.Categories {
+		for order, got := range got {
 			if got.Deleted || got.ID == "" || got.Name == "" {
 				continue
 			}

@@ -42,7 +42,7 @@ func scanCategory(row store.Row) (category, error) {
 	return c, err
 }
 
-// listCategories returns a month's categories in the budget's own order.
+// listCategories returns a month's categories by group, then name.
 func listCategories(ctx context.Context, q store.Querier, month dates.Date) ([]category, error) {
 	return store.QueryAll(ctx, q, fmt.Sprintf("list money categories of %s", month), scanCategory, `
 		SELECT `+categoryColumns+` FROM money_categories

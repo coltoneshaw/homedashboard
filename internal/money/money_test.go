@@ -178,9 +178,24 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("after connecting: %+v", connected)
 	}
 	rows := kept(t, env)
-	if len(rows) != 2 || rows[0].Name != "Groceries" || rows[0].BudgetedMilli != 800000 || rows[0].SpentMilli != 412340 ||
-		rows[1].Name != "Eating out" || rows[1].Group != "Everyday" {
+	// Kept by group then name: YNAB's own order is not steady.
+	if len(rows) != 2 || rows[1].Name != "Groceries" || rows[1].BudgetedMilli != 800000 || rows[1].SpentMilli != 412340 ||
+		rows[0].Name != "Eating out" || rows[0].Group != "Everyday" {
 		t.Fatalf("kept after the first sync: %+v", rows)
+	}
+
+	// The same month sent in another order is no change at all.
+	fake.set(func(f *fakeYNAB) {
+		f.month = `{"data":{"month":{"month":"2026-12-01","categories":[
+		{"id":"c-eating","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
+		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340}]}}}`
+	})
+	env.Clock.Advance(time.Minute)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil), http.StatusOK)
+	for _, row := range kept(t, env) {
+		if !row.UpdatedAt.Equal(rows[0].UpdatedAt) {
+			t.Fatalf("a month in another order rewrote %s", row.Name)
+		}
 	}
 
 	// It is hourly, and the access token it was given is used while it
