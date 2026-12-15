@@ -15,6 +15,9 @@ import (
 // What a call is held to unless the client says otherwise.
 const (
 	defaultTimeout = 10 * time.Second
+	// largeTimeout is how long a call that said its answer would be large
+	// is given.
+	largeTimeout = 90 * time.Second
 	// maxBody is the most of an answer that is read. An outside system that
 	// sends more is not answering the question that was asked.
 	maxBody = 4 << 20
@@ -33,6 +36,17 @@ type Client struct {
 	// routes sends calls somewhere else by the start of their address. Only
 	// a test sets it, to stand a server of its own in for the real one.
 	routes map[string]string
+}
+
+// client is the HTTP client for a call: the one with the longer limit for
+// a large answer.
+func (c *Client) client(large bool) *http.Client {
+	if !large {
+		return c.http
+	}
+	patient := *c.http
+	patient.Timeout = largeTimeout
+	return &patient
 }
 
 // NewClient builds the client. version names the build in the User-Agent.
@@ -153,7 +167,14 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		made.Took = time.Since(began)
 		record(ctx, made)
 	}()
-	res, err := c.http.Do(req)
+	if call.Large {
+		// The client's own limit stays the ceiling for every other call.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, largeTimeout)
+		defer cancel()
+		req = req.WithContext(ctx)
+	}
+	res, err := c.client(call.Large).Do(req)
 	if err != nil {
 		// The transport's error can quote the URL, and a URL can carry a
 		// key in its query. Say where and no more.
