@@ -175,6 +175,17 @@ export interface ModuleList {
 export interface ModuleInput {
   isEnabled: boolean;
 }
+/**
+ * ModuleSettings is what a parent has set for one module: the response of
+ * GET and the body of PUT /api/v1/modules/{id}/settings.
+ */
+export interface ModuleSettings {
+  /**
+   * Settings is one JSON object whose shape is the module's own. The server
+   * keeps it and hands it back; the module reads it through its own parser.
+   */
+  settings: unknown;
+}
 
 //////////
 // source: notices.go

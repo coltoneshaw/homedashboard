@@ -680,6 +680,16 @@
         ],
         "type": "object"
       },
+      "ModuleSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {}
+        },
+        "required": [
+          "settings"
+        ],
+        "type": "object"
+      },
       "Notice": {
         "additionalProperties": false,
         "properties": {
@@ -2303,6 +2313,126 @@
           }
         ],
         "summary": "Switch a module on or off",
+        "tags": [
+          "Modules"
+        ]
+      }
+    },
+    "/modules/{id}/settings": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.",
+        "operationId": "get-module-settings",
+        "parameters": [
+          {
+            "description": "The module, such as meals",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module, such as meals",
+              "pattern": "^[a-z][a-z0-9]{0,29}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What a parent has set for a module",
+        "tags": [
+          "Modules"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole object. It is for configuration that does not deserve a table of its own.",
+        "operationId": "update-module-settings",
+        "parameters": [
+          {
+            "description": "The module, such as meals",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The module, such as meals",
+              "pattern": "^[a-z][a-z0-9]{0,29}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set a module's settings",
         "tags": [
           "Modules"
         ]

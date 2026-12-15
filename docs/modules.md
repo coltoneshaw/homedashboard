@@ -207,6 +207,7 @@ Done, on `worktree-dashboard`:
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test. `docs/catalogue.json`, written by `make catalogue` from the module list and held current the same way, and drawn at the foot of `/design`.
 - On an enrolled wall, Arrange asks which parent is there and for their PIN (`ParentGate`). A screen with no server, or never enrolled, arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed there yet.
+- From the kit (section 14): a settings object per module. `module_settings`, `GET` and `PUT /api/v1/modules/{id}/settings` (a parent sets them), and `useModuleSettings(id, parse)` with `useSaveModuleSettings`. No module keeps a setting in it yet, so the hooks are not yet exported from `shared/board`: the first module that needs one adds that line.
 - From Step 5: notices. One table and one feed (`GET /api/v1/notices`); a source raises one by type, subject and person (`POST`), and raising it again changes it in place; it comes down by id, by type and subject, or by running out. `Screen` reads the feed once: a count on the module's dock icon, a count added to the person's face, and `AlertHost` drawing every moment and every urgent notice over whatever screen is showing until someone taps Got it. A new notice goes to webhooks as `notice.raised`, which is the road to a phone. Admin has a Notices page with what is up and a test of each level.
 - Every wall screen is a board: Today, each person's page, Goals, Chores, Meals, Calendar, House, Movies and Money. Each module's screen state lives in its store, so its tiles can go on any board.
 - A widget can be `isParentsOnly`: it is offered only on a board that is itself behind the parent PIN. Every Money widget and the money goals are.
@@ -220,7 +221,7 @@ Not done:
 - The Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`. Held back on purpose while another agent works in those files on main. Until then a module that is off is hidden on screen and its endpoints still answer.
 - Step 5 is not finished. No module raises a notice of its own yet (they do when their real data lands in Step 6), a tile's own dot still comes from the widget and not from the feed, there is no setting per type for level or channel, and nothing has been sent to a real phone: the event is there for a webhook to ntfy or n8n to pick up.
 - The urgent look is a first guess for the family to react to: the same card as any alert, filled coral, with a warning mark. It makes no sound and does not take over the screen.
-- The rest of Step 4b (section 14), then Step 6.
+- The rest of the kit in section 14: the helper for a plain list a parent edits in Admin, and one set of list parameters. Then Step 6.
 
 ## 14. Data, and the backend every module builds on
 

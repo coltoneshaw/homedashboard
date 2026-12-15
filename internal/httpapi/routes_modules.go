@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -21,6 +22,14 @@ func (s *Server) registerModules(api huma.API) {
 		"Modules", auth.CapParent,
 		describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
 			"Its data is kept. Today, People and Admin cannot be switched off.")), s.updateModule)
+	huma.Register(api, op("get-module-settings", http.MethodGet, "/modules/{id}/settings",
+		"What a parent has set for a module", "Modules", auth.CapWall,
+		describe("One JSON object whose shape is the module's own. A module nothing has been set for answers `{}`.")),
+		s.getModuleSettings)
+	huma.Register(api, op("update-module-settings", http.MethodPut, "/modules/{id}/settings",
+		"Set a module's settings", "Modules", auth.CapParent,
+		describe("Replaces the whole object. It is for configuration that does not deserve a table of its own.")),
+		s.updateModuleSettings)
 }
 
 type moduleListOutput struct {
@@ -77,4 +86,58 @@ func (s *Server) updateModule(ctx context.Context, in *updateModuleInput) (*modu
 		return nil, s.fail(ctx, err)
 	}
 	return &moduleListOutput{Body: list}, nil
+}
+
+// maxModuleSettings is the most JSON one module may keep as settings. The
+// schema holds a looser bound on the stored size.
+const maxModuleSettings = 8192
+
+type moduleSettingsInput struct {
+	ID string `path:"id" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"The module, such as meals"`
+}
+
+type moduleSettingsOutput struct {
+	Body wire.ModuleSettings
+}
+
+func (s *Server) getModuleSettings(ctx context.Context, in *moduleSettingsInput) (*moduleSettingsOutput, error) {
+	m, ok := modules.Find(in.ID)
+	if !ok {
+		return nil, huma.Error404NotFound("Not found")
+	}
+	settings, err := s.db.ModuleSettings(ctx, m.ID)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
+}
+
+type updateModuleSettingsInput struct {
+	ID   string `path:"id" pattern:"^[a-z][a-z0-9]{0,29}$" doc:"The module, such as meals"`
+	Body wire.ModuleSettings
+}
+
+func (s *Server) updateModuleSettings(
+	ctx context.Context, in *updateModuleSettingsInput,
+) (*moduleSettingsOutput, error) {
+	m, ok := modules.Find(in.ID)
+	if !ok {
+		return nil, huma.Error404NotFound("Not found")
+	}
+	if len(in.Body.Settings) > maxModuleSettings {
+		return nil, huma.Error422UnprocessableEntity("the settings are too long")
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(in.Body.Settings, &object); err != nil || object == nil {
+		return nil, huma.Error422UnprocessableEntity("settings must be a JSON object")
+	}
+	if err := s.db.ModuleSettingsSet(ctx, m.ID, in.Body.Settings); err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	s.publish(ctx, events.Event{Type: "module.settings.updated", Topics: []string{"modules"}})
+	settings, err := s.db.ModuleSettings(ctx, m.ID)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &moduleSettingsOutput{Body: wire.ModuleSettings{Settings: settings}}, nil
 }

@@ -95,6 +95,17 @@ s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}
 - A refused write publishes nothing. The tests check both.
 - An event that should leave the house carries `Data`, and only then is it offered to webhooks. `notice.raised` does; `notice.updated` and `notice.cleared` do not, so a count ticking up does not buzz a phone twice.
 
+### A module's settings
+
+Configuration that does not deserve a table goes in the module's settings object, not in a new endpoint:
+
+```
+PUT /api/v1/modules/meals/settings
+{ "settings": { "store": "Costco" } }
+```
+
+The server keeps the object and hands it back; its shape is the module's. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognise. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
+
 ### Notices
 
 Anything that wants the family's attention is a notice, raised through one endpoint so the dock, the faces and the alerts all agree:

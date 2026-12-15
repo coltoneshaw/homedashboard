@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -74,4 +76,77 @@ func TestModules(t *testing.T) {
 	if !find(list, "movies").IsEnabled || !find(list, "today").IsEnabled {
 		t.Fatalf("after switching back on: %+v", list.Modules)
 	}
+}
+
+func TestModuleSettings(t *testing.T) {
+	ts := newTestServer(t)
+	parent := ts.asParent(t)
+	wall := ts.asDevice(t)
+	events := ts.published(t)
+
+	read := func(id string) string {
+		t.Helper()
+		resp := do(t, wall, http.MethodGet, "/api/v1/modules/"+id+"/settings", nil)
+		wantStatus(t, resp, http.StatusOK)
+		return compactJSON(t, decode[wire.ModuleSettings](t, resp).Settings)
+	}
+	if got := read("meals"); got != "{}" {
+		t.Fatalf("before anything is set: %s", got)
+	}
+
+	set := func(c *testClient, id, settings string) *http.Response {
+		t.Helper()
+		return do(t, c, http.MethodPut, "/api/v1/modules/"+id+"/settings",
+			map[string]json.RawMessage{"settings": json.RawMessage(settings)})
+	}
+	// Only a parent sets them.
+	wantStatus(t, set(wall, "meals", `{"store":"Costco"}`), http.StatusForbidden)
+	resp := set(parent, "meals", `{"store":"Costco","days":[1,4]}`)
+	wantStatus(t, resp, http.StatusOK)
+	if got := compactJSON(t, decode[wire.ModuleSettings](t, resp).Settings); got != `{"days":[1,4],"store":"Costco"}` {
+		t.Fatalf("what came back: %s", got)
+	}
+	if got := events(); !slices.Equal(got, []string{"module.settings.updated: modules"}) {
+		t.Fatalf("events: %v", got)
+	}
+	// The whole object is replaced, and each module keeps its own.
+	wantStatus(t, set(parent, "meals", `{"store":"Trader Joe's"}`), http.StatusOK)
+	if got := read("meals"); got != `{"store":"Trader Joe's"}` {
+		t.Fatalf("after replacing: %s", got)
+	}
+	if got := read("chores"); got != "{}" {
+		t.Fatalf("another module's settings: %s", got)
+	}
+	events()
+
+	for name, settings := range map[string]string{
+		"a list":   `[1,2]`,
+		"a string": `"x"`,
+		"null":     `null`,
+		"too long": `{"x":"` + strings.Repeat("a", 9000) + `"}`,
+	} {
+		if resp := set(parent, "meals", settings); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
+		}
+	}
+	wantStatus(t, set(parent, "garden", `{}`), http.StatusNotFound)
+	wantStatus(t, do(t, wall, http.MethodGet, "/api/v1/modules/garden/settings", nil), http.StatusNotFound)
+	if got := events(); len(got) != 0 {
+		t.Fatalf("refused settings published %v", got)
+	}
+}
+
+// compactJSON is JSON with its keys in order and no spaces, so two spellings
+// of the same object compare equal.
+func compactJSON(t *testing.T, raw json.RawMessage) string {
+	t.Helper()
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		t.Fatalf("not JSON: %s", raw)
+	}
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }

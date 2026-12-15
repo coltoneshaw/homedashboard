@@ -17,6 +17,38 @@ func init() {
 	})
 }
 
+func init() {
+	registerRoundTrip("06_module_settings", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		if err := db.ModuleSettingsSet(ctx, "meals", []byte(`{"store":"Costco"}`)); err != nil {
+			t.Errorf("set module settings: %v", err)
+		}
+	})
+}
+
+func TestModuleSettings(t *testing.T) {
+	db := storetest.Open(t)
+	ctx := t.Context()
+
+	got, err := db.ModuleSettings(ctx, "meals")
+	if err != nil || string(got) != "{}" {
+		t.Fatalf("before anything is set: %s, %v", got, err)
+	}
+	if err := db.ModuleSettingsSet(ctx, "meals", []byte(`{"store":"Costco"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ModuleSettingsSet(ctx, "meals", []byte(`{"store":"Aldi"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = db.ModuleSettings(ctx, "meals"); err != nil || string(got) != `{"store": "Aldi"}` {
+		t.Fatalf("after setting twice: %s, %v", got, err)
+	}
+	// The schema keeps it an object.
+	if err := db.ModuleSettingsSet(ctx, "meals", []byte(`[1]`)); err == nil {
+		t.Fatal("a list should be refused by the schema")
+	}
+}
+
 func TestModuleSwitches(t *testing.T) {
 	db := storetest.Open(t)
 	ctx := t.Context()

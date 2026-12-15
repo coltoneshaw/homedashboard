@@ -108,6 +108,7 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.Module{},
 		wire.ModuleList{},
 		wire.ModuleInput{},
+		wire.ModuleSettings{},
 		wire.Notice{},
 		wire.NoticeList{},
 		wire.NoticeInput{},
