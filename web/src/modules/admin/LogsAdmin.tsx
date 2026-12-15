@@ -293,7 +293,7 @@ export function LogsAdmin() {
               <DataTable<LogEntry>
                 rows={list.entries}
                 rowKey={(entry) => entry.id}
-                minWidth={1280}
+                minWidth={1400}
                 isDense
                 isPlain
                 onOpen={(entry) => {
@@ -320,7 +320,7 @@ export function LogsAdmin() {
                   {
                     header: 'Caller',
                     cell: (entry) => (
-                      <Text size="sm" kind="code">
+                      <Text size="sm" kind="code" style={{ whiteSpace: 'nowrap' }}>
                         {entry.caller}
                       </Text>
                     ),
@@ -373,7 +373,14 @@ export function LogsAdmin() {
                       </Stack>
                     ),
                   },
-                  { header: 'Who', cell: (entry) => actorWords(entry) },
+                  {
+                    header: 'Who',
+                    cell: (entry) => (
+                      <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
+                        {actorWords(entry)}
+                      </Text>
+                    ),
+                  },
                   { header: 'IP', cell: (entry) => entry.ip },
                   {
                     header: 'Took',
