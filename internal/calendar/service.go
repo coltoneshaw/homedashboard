@@ -76,6 +76,7 @@ func shown(e *event, local home.Local) home.Event {
 		Start: e.StartsAt.In(local.Loc), End: e.EndsAt.In(local.Loc), AllDay: e.AllDay,
 		Family: e.PersonID == nil, ShowInWeek: true, Display: "normal", Kind: "event",
 		Editable:  e.CanWrite && e.Shows == showsEverything,
+		Repeating: e.SeriesRef != "",
 		PersonIDs: []int64{},
 	}
 	if e.PersonID != nil {
@@ -109,7 +110,8 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells("calendar.feed_changed", ID)), s.setFeed)
 	huma.Register(api, kit.Op("add-calendar-event", http.MethodPost, "/calendar/events",
 		"Add an event to a calendar", "Calendar", auth.CapParent,
-		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. 409 "+
+		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. One "+
+			"that repeats answers with its first occurrence. 409 "+
 			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
 		kit.Tells("calendar.event_changed", ID)), s.addEvent)
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
@@ -121,7 +123,8 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells("calendar.event_changed", ID)), s.setEvent)
 	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
 		"Remove an event", "Calendar", auth.CapParent,
-		kit.Describe("Removes it in Google. One occurrence of a repeating event is removed on its own."),
+		kit.Describe("Removes it in Google. One occurrence of a repeating event is removed on its own, unless "+
+			"series is true: then every occurrence goes."),
 		kit.Tells("calendar.event_changed", ID)), s.removeEvent)
 }
 
@@ -164,7 +167,7 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
-		EntryID: e.EntryID, IsEditable: e.Editable,
+		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
 	}
 }
 

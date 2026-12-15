@@ -102,11 +102,13 @@ type event struct {
 	ID     int64
 	FeedID int64
 	// Ref is the outside system's own id for it; Etag changes when it does.
-	Ref, Etag string
-	Title     string
-	StartsAt  time.Time
-	EndsAt    time.Time
-	AllDay    bool
+	// SeriesRef is the repeating event it is an occurrence of, "" for one
+	// that happens once.
+	Ref, Etag, SeriesRef string
+	Title                string
+	StartsAt             time.Time
+	EndsAt               time.Time
+	AllDay               bool
 	// PersonID, Shows and CanWrite are its feed's, read with it for the
 	// wall.
 	PersonID *int64
@@ -115,12 +117,12 @@ type event struct {
 }
 
 // shownEventColumns are an event with what its feed says about showing it.
-const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.title, e.starts_at, e.ends_at, e.all_day,
+const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
 	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
-	err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay, &e.PersonID, &e.Shows, &e.CanWrite)
+	err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay, &e.PersonID, &e.Shows, &e.CanWrite)
 	return e, err
 }
 
@@ -202,6 +204,23 @@ func listEventTitles(ctx context.Context, q store.Querier, feedID int64) (map[st
 	return out, err
 }
 
+// getFirstOfSeries returns the earliest kept occurrence of a repeating
+// event of a feed.
+func getFirstOfSeries(ctx context.Context, q store.Querier, feedID int64, seriesRef string) (event, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get the first of a series of calendar feed %d", feedID), scanShownEvent, `
+		SELECT `+shownEventColumns+`
+		FROM calendar_events e JOIN calendar_feeds f ON f.id = e.feed_id
+		WHERE e.feed_id = $1 AND e.series_ref = $2
+		ORDER BY e.starts_at, e.id LIMIT 1`, feedID, seriesRef)
+}
+
+// deleteSeries removes every kept occurrence of a repeating event of a
+// feed, and says how many.
+func deleteSeries(ctx context.Context, q store.Querier, feedID int64, seriesRef string) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("delete a series of calendar feed %d", feedID),
+		`DELETE FROM calendar_events WHERE feed_id = $1 AND series_ref = $2`, feedID, seriesRef)
+}
+
 // getFeed returns one feed.
 func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get calendar feed %d", id), scanFeed,
@@ -213,15 +232,17 @@ func getFeed(ctx context.Context, q store.Querier, id int64) (feed, error) {
 // count what was new.
 func saveEvent(ctx context.Context, q store.Querier, e *event, at time.Time) (bool, error) {
 	n, err := store.ExecCount(ctx, q, "save calendar event", `
-		INSERT INTO calendar_events (feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+		INSERT INTO calendar_events
+			(feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at, series_ref)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, $9)
 		ON CONFLICT (feed_id, outside_ref) DO UPDATE
 		SET etag = EXCLUDED.etag, title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
-		    all_day = EXCLUDED.all_day, updated_at = EXCLUDED.updated_at
+		    all_day = EXCLUDED.all_day, updated_at = EXCLUDED.updated_at, series_ref = EXCLUDED.series_ref
 		WHERE (calendar_events.etag, calendar_events.title, calendar_events.starts_at, calendar_events.ends_at,
-		       calendar_events.all_day)
-		      IS DISTINCT FROM (EXCLUDED.etag, EXCLUDED.title, EXCLUDED.starts_at, EXCLUDED.ends_at, EXCLUDED.all_day)`,
-		e.FeedID, e.Ref, e.Etag, e.Title, e.StartsAt, e.EndsAt, e.AllDay, at)
+		       calendar_events.all_day, calendar_events.series_ref)
+		      IS DISTINCT FROM (EXCLUDED.etag, EXCLUDED.title, EXCLUDED.starts_at, EXCLUDED.ends_at, EXCLUDED.all_day,
+		                        EXCLUDED.series_ref)`,
+		e.FeedID, e.Ref, e.Etag, e.Title, e.StartsAt, e.EndsAt, e.AllDay, at, e.SeriesRef)
 	return n > 0, err
 }
 

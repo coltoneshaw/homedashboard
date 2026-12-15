@@ -240,6 +240,7 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     kind: 'event',
     timeLabel: '5:00 to 6:00',
     isEditable: false,
+    isRepeating: false,
     ...overrides,
   };
 }

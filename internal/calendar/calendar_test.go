@@ -80,6 +80,23 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 		eventID = fmt.Sprintf("made-%d", len(f.writes))
 	}
 	body["id"], body["status"], body["etag"] = eventID, "confirmed", fmt.Sprintf(`"w%d"`, len(f.writes))
+	if _, repeats := body["recurrence"]; repeats {
+		// Google writes a repeating event out as its occurrences: two here,
+		// a week apart, each naming the event it is one of.
+		start, _ := body["start"].(map[string]any)
+		end, _ := body["end"].(map[string]any)
+		from, _ := time.Parse(time.RFC3339, fmt.Sprint(start["dateTime"]))
+		to, _ := time.Parse(time.RFC3339, fmt.Sprint(end["dateTime"]))
+		items := ""
+		for n := range 2 {
+			shift := time.Duration(n) * 7 * 24 * time.Hour
+			items += fmt.Sprintf(`,{"id":"%s_%d","status":"confirmed","etag":"\"i\"","summary":%q,"recurringEventId":%q,`+
+				`"start":{"dateTime":%q},"end":{"dateTime":%q}}`, eventID, n+1, fmt.Sprint(body["summary"]), eventID,
+				from.Add(shift).Format(time.RFC3339), to.Add(shift).Format(time.RFC3339))
+		}
+		f.events[calendarID] = strings.TrimPrefix(f.events[calendarID]+items, ",")
+		f.changes[calendarID] = strings.TrimPrefix(items, ",")
+	}
 	_ = json.NewEncoder(w).Encode(body)
 }
 
@@ -741,5 +758,46 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	}
 	if slices.Contains(said, "added event Soccer practice in Family") {
 		t.Fatalf("the read of a busy calendar named its events: %v", said)
+	}
+
+	// An event that repeats is written with its rule and where the household
+	// lives, and comes back as its occurrences. One is removed on its own;
+	// the series goes whole when that is what was asked.
+	fake.set(func(f *fakeGoogle) {
+		f.events["family@group.example.test"], f.changes["family@group.example.test"] = "", ""
+	})
+	weekly := picnic
+	weekly.Title, weekly.Repeats, weekly.RepeatCount = "Swim lesson", "weekly", 2
+	resp = add("Family", weekly)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	first := apitest.Decode[wire.CalendarEvent](t, resp)
+	if !first.IsRepeating || first.Title != "Swim lesson" || !first.Start.Equal(picnic.Start) {
+		t.Fatalf("the first of the series: %+v", first)
+	}
+	var rule string
+	fake.set(func(f *fakeGoogle) { rule = f.writes[len(f.writes)-1] })
+	if !strings.Contains(rule, `"recurrence":["RRULE:FREQ=WEEKLY;COUNT=2"]`) || !strings.Contains(rule, `"timeZone":"America/Chicago"`) {
+		t.Fatalf("what Google was given for a series: %s", rule)
+	}
+	lessons := func() []wire.CalendarEvent {
+		t.Helper()
+		return apitest.Decode[wire.CalendarEventList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet,
+			"/api/v1/calendar/events?from=2026-12-14&to=2027-01-10", nil)).Events
+	}
+	both := lessons()
+	if len(both) != 2 || !both[1].IsRepeating || both[1].Start.Sub(both[0].Start) != 7*24*time.Hour {
+		t.Fatalf("the series on the wall: %+v", both)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/calendar/events/%d", both[0].EntryID), nil), http.StatusNoContent)
+	fake.set(func(f *fakeGoogle) { rule = f.writes[len(f.writes)-1] })
+	if !strings.HasSuffix(rule, "_1 ") || len(lessons()) != 1 {
+		t.Fatalf("after removing one occurrence: %s, %+v", rule, lessons())
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
+		fmt.Sprintf("/api/v1/calendar/events/%d?series=true", both[1].EntryID), nil), http.StatusNoContent)
+	fake.set(func(f *fakeGoogle) { rule = f.writes[len(f.writes)-1] })
+	if strings.Contains(rule, "_") || !strings.HasPrefix(rule, "DELETE ") || len(lessons()) != 0 {
+		t.Fatalf("after removing the series: %s, %+v", rule, lessons())
 	}
 }

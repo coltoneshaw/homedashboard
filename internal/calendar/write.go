@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -65,6 +67,14 @@ func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, err
 	if in.End.Before(in.Start) {
 		return out, kit.Invalid("It cannot end before it starts.")
 	}
+	if in.Repeats != "" {
+		rule := "RRULE:FREQ=" + strings.ToUpper(in.Repeats)
+		if in.RepeatCount > 0 {
+			rule += ";COUNT=" + strconv.Itoa(in.RepeatCount)
+		}
+		out.Recurrence = []string{rule}
+		out.Start.TimeZone, out.End.TimeZone = loc.String(), loc.String()
+	}
 	if in.IsAllDay {
 		first := in.Start.In(loc).Format(time.DateOnly)
 		after := in.End.In(loc).AddDate(0, 0, 1).Format(time.DateOnly)
@@ -84,7 +94,7 @@ func (s *Service) keep(ctx context.Context, f *feed, got *googleEvent, local hom
 	}
 	if _, err := saveEvent(ctx, s.deps.DB, &event{
 		FeedID: f.ID, Ref: got.ID, Etag: outside.Clip(got.Etag, 200), Title: outside.Clip(got.Summary, 300),
-		StartsAt: starts, EndsAt: ends, AllDay: allDay,
+		StartsAt: starts, EndsAt: ends, AllDay: allDay, SeriesRef: got.RecurringEventID,
 	}, s.deps.Clock.Now()); err != nil {
 		return nil, err
 	}
@@ -128,11 +138,38 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
 	}
+	if in.Body.Repeats != "" {
+		return s.keepSeries(ctx, &f, &got)
+	}
 	out, err := s.keep(ctx, &f, &got, local)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return out, nil
+}
+
+// keepSeries reads a repeating event that was just made back from Google,
+// which is what writes its occurrences out one by one, and answers with the
+// first of them.
+func (s *Service) keepSeries(ctx context.Context, f *feed, got *googleEvent) (*eventOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	if got.ID == "" {
+		return nil, kit.Fail(ctx, s.deps.Log,
+			fmt.Errorf("calendar: google answered with an event that cannot be read: %w", outside.ErrUnreachable))
+	}
+	if err := kit.Sync(ctx, s.deps, Google, kit.CauseManual); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("calendar: read the new series: %w", err))
+	}
+	first, err := getFirstOfSeries(ctx, s.deps.DB, f.ID, got.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrNotFound,
+			"It was added in Google, and none of it falls in the two years the wall keeps."))
+	}
+	shownAs := shown(&first, local)
+	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
 }
 
 // editable returns a kept event that may be changed, its feed and the
@@ -176,6 +213,9 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID {
 		return nil, kit.Invalid("An event stays on its calendar.")
 	}
+	if in.Body.Repeats != "" {
+		return nil, kit.Invalid("How an event repeats is set when it is added.")
+	}
 	body, err := asGoogle(&in.Body, local.Loc)
 	if err != nil {
 		return nil, err
@@ -192,16 +232,33 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	return out, nil
 }
 
-func (s *Service) removeEvent(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
+type removeEventInput struct {
+	ID     int64 `path:"id" minimum:"1" doc:"The id of the event."`
+	Series bool  `query:"series" doc:"Remove every occurrence of a repeating event, not just this one."`
+}
+
+func (s *Service) removeEvent(ctx context.Context, in *removeEventInput) (*struct{}, error) {
 	e, f, conn, err := s.editable(ctx, in.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	call := outside.Call{Method: http.MethodDelete, URL: eventsAddress(&f) + "/" + url.PathEscape(e.Ref)}
+	ref := e.Ref
+	if in.Series {
+		if e.SeriesRef == "" {
+			return nil, kit.Invalid("That event does not repeat.")
+		}
+		ref = e.SeriesRef
+	}
+	call := outside.Call{Method: http.MethodDelete, URL: eventsAddress(&f) + "/" + url.PathEscape(ref)}
 	if err := conn.JSON(ctx, call, nil); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: remove event: %w", err)))
 	}
-	if _, err := deleteEvent(ctx, s.deps.DB, f.ID, e.Ref); err != nil {
+	if in.Series {
+		_, err = deleteSeries(ctx, s.deps.DB, f.ID, e.SeriesRef)
+	} else {
+		_, err = deleteEvent(ctx, s.deps.DB, f.ID, e.Ref)
+	}
+	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return nil, nil

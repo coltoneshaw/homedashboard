@@ -63,7 +63,7 @@ export interface Routes {
   'PUT /boards/{key}': { path: { key: string }; body: BoardInput; response: Board };
   'GET /calendar/events': { query?: { from?: string; to?: string }; response: CalendarEventList };
   'POST /calendar/events': { body: CalendarEventInput; response: CalendarEvent };
-  'DELETE /calendar/events/{id}': { path: { id: number }; response: void };
+  'DELETE /calendar/events/{id}': { path: { id: number }; query?: { series?: boolean }; response: void };
   'GET /calendar/events/{id}': { path: { id: number }; response: CalendarEvent };
   'PUT /calendar/events/{id}': { path: { id: number }; body: CalendarEventInput; response: CalendarEvent };
   'GET /calendar/feeds': { response: CalendarFeedList };

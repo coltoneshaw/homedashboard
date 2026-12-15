@@ -106,6 +106,11 @@ export interface CalendarEvent {
    * write to.
    */
   isEditable: boolean;
+  /**
+   * IsRepeating is true for one occurrence of an event that repeats.
+   * Changing or removing it leaves the others alone.
+   */
+  isRepeating: boolean;
 }
 /**
  * CalendarEventInput is an event as someone writes it. It is written to
@@ -125,6 +130,16 @@ export interface CalendarEventInput {
   start: string /* RFC3339 */;
   end: string /* RFC3339 */;
   isAllDay: boolean;
+  /**
+   * Repeats makes a new event repeat from its start. Left out, it
+   * happens once. Only when adding.
+   */
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /**
+   * RepeatCount is how many times it happens in all. Left out, it goes
+   * on.
+   */
+  repeatCount?: number /* int */;
 }
 /**
  * CalendarEventList is the answer from GET /api/v1/calendar/events.

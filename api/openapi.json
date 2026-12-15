@@ -189,6 +189,9 @@
           "isMasked": {
             "type": "boolean"
           },
+          "isRepeating": {
+            "type": "boolean"
+          },
           "kind": {
             "enum": [
               "event",
@@ -230,7 +233,8 @@
           "personIds",
           "kind",
           "timeLabel",
-          "isEditable"
+          "isEditable",
+          "isRepeating"
         ],
         "type": "object"
       },
@@ -248,6 +252,21 @@
           },
           "isAllDay": {
             "type": "boolean"
+          },
+          "repeatCount": {
+            "format": "int64",
+            "maximum": 730,
+            "minimum": 2,
+            "type": "integer"
+          },
+          "repeats": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ],
+            "type": "string"
           },
           "start": {
             "format": "date-time",
@@ -2610,7 +2629,7 @@
         "x-module": "calendar"
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWritten to the calendar in Google as the parent whose connection reads it, then kept. 409 for a calendar that is hidden or cannot be written to, or when that parent has to connect again.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWritten to the calendar in Google as the parent whose connection reads it, then kept. One that repeats answers with its first occurrence. 409 for a calendar that is hidden or cannot be written to, or when that parent has to connect again.",
         "operationId": "add-calendar-event",
         "requestBody": {
           "content": {
@@ -2668,19 +2687,29 @@
     },
     "/calendar/events/{id}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves it in Google. One occurrence of a repeating event is removed on its own.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves it in Google. One occurrence of a repeating event is removed on its own, unless series is true: then every occurrence goes.",
         "operationId": "remove-calendar-event",
         "parameters": [
           {
-            "description": "The id of the thing.",
+            "description": "The id of the event.",
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "description": "The id of the thing.",
+              "description": "The id of the event.",
               "format": "int64",
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Remove every occurrence of a repeating event, not just this one.",
+            "explode": false,
+            "in": "query",
+            "name": "series",
+            "schema": {
+              "description": "Remove every occurrence of a repeating event, not just this one.",
+              "type": "boolean"
             }
           }
         ],

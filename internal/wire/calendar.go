@@ -30,6 +30,9 @@ type CalendarEvent struct {
 	// IsEditable is true for an event of a calendar the dashboard may
 	// write to.
 	IsEditable bool `json:"isEditable"`
+	// IsRepeating is true for one occurrence of an event that repeats.
+	// Changing or removing it leaves the others alone.
+	IsRepeating bool `json:"isRepeating"`
 }
 
 // CalendarEventInput is an event as someone writes it. It is written to
@@ -44,6 +47,12 @@ type CalendarEventInput struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	IsAllDay bool      `json:"isAllDay"`
+	// Repeats makes a new event repeat from its start. Left out, it
+	// happens once. Only when adding.
+	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
+	// RepeatCount is how many times it happens in all. Left out, it goes
+	// on.
+	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
 }
 
 // CalendarEventList is the answer from GET /api/v1/calendar/events.

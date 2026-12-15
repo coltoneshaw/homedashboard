@@ -175,6 +175,8 @@ type googleWrite struct {
 	Summary string        `json:"summary"`
 	Start   googleWhenOut `json:"start"`
 	End     googleWhenOut `json:"end"`
+	// Recurrence makes it repeat: one RRULE. Only when it is added.
+	Recurrence []string `json:"recurrence,omitempty"`
 }
 
 // googleWhenOut is a start or an end as it is written: a day or an instant,
@@ -182,6 +184,9 @@ type googleWrite struct {
 type googleWhenOut struct {
 	Date     *string `json:"date"`
 	DateTime *string `json:"dateTime"`
+	// TimeZone is where the household lives. Google needs it to know when
+	// a repeating event repeats.
+	TimeZone string `json:"timeZone,omitempty"`
 }
 
 // googleEvents is one page of a calendar's events.
@@ -192,12 +197,14 @@ type googleEvents struct {
 
 // googleEvent is one event as Google gives it, and as it is given one.
 type googleEvent struct {
-	ID      string     `json:"id,omitempty"`
-	Status  string     `json:"status,omitempty"`
-	Etag    string     `json:"etag,omitempty"`
-	Summary string     `json:"summary"`
-	Start   googleWhen `json:"start"`
-	End     googleWhen `json:"end"`
+	ID     string `json:"id,omitempty"`
+	Status string `json:"status,omitempty"`
+	Etag   string `json:"etag,omitempty"`
+	// RecurringEventID is the repeating event this is one occurrence of.
+	RecurringEventID string     `json:"recurringEventId,omitempty"`
+	Summary          string     `json:"summary"`
+	Start            googleWhen `json:"start"`
+	End              googleWhen `json:"end"`
 }
 
 // pull makes the module's tables match what one parent's Google account
@@ -377,7 +384,8 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 			}
 			keep = append(keep, event{
 				FeedID: f.ID, Ref: item.ID, Etag: outside.Clip(item.Etag, 200), Title: outside.Clip(item.Summary, 300),
-				StartsAt: starts, EndsAt: ends, AllDay: allDay,
+				SeriesRef: item.RecurringEventID,
+				StartsAt:  starts, EndsAt: ends, AllDay: allDay,
 			})
 		}
 		if token = page.NextPageToken; token == "" {
