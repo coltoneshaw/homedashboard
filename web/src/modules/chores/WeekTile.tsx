@@ -1,5 +1,5 @@
-import { Badge, Group, Progress, Stack, Text, Title } from '@mantine/core';
-import { PersonAvatar, Tile } from '@/shared/ds';
+import { Group, Progress, Stack, Text, Title } from '@mantine/core';
+import { Badge, PersonAvatar, Tile } from '@/shared/ds';
 import { useChores } from './choresStore';
 
 /**
@@ -28,7 +28,7 @@ export function WeekTile() {
           jobs done
         </Text>
       </Group>
-      <Badge color="sun" size="lg">{`${stars} stars added to the bank`}</Badge>
+      <Badge tone="family" size="lg">{`${stars} stars added to the bank`}</Badge>
       <Stack gap="md" mt="md">
         {rows.map((person) => (
           <Group key={person.id} wrap="nowrap" gap="md">

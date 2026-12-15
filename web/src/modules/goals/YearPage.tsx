@@ -1,15 +1,24 @@
-import { Badge, Box, Button, SimpleGrid, Group, List, Stack, Text, Title } from '@mantine/core';
+import { Box, SimpleGrid, Group, List, Stack, Text, Title } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { PageBar, PersonAvatar, samplePeople, SchemeToggle, Segments, Tile } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  PageBar,
+  PersonAvatar,
+  samplePeople,
+  SchemeToggle,
+  Segments,
+  Tile,
+} from '@/shared/ds';
 import { Screen } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
 
-const chips = {
-  'on-track': { variant: 'default' },
-  push: { color: 'sun' },
-  behind: { color: 'coral' },
-  done: {},
+const tones = {
+  'on-track': 'plain',
+  push: 'family',
+  behind: 'attention',
+  done: 'strong',
 } as const;
 
 const words = {
@@ -40,10 +49,10 @@ export function YearPage() {
           }}
           actions={
             <>
-              <Badge variant="default" size="lg" visibleFrom="md">
+              <Badge tone="plain" size="lg" visibleFrom="md">
                 {`${sampleYear.year} · ${sampleYear.name}`}
               </Badge>
-              <Badge color="sun" size="lg">
+              <Badge tone="family" size="lg">
                 Draft until the retreat
               </Badge>
               <SchemeToggle />
@@ -90,7 +99,7 @@ export function YearPage() {
                     <Badge
                       key={goal.id}
                       size="lg"
-                      {...chips[goal.status]}
+                      tone={tones[goal.status]}
                       leftSection={
                         <Group gap={0} wrap="nowrap">
                           {samplePeople
@@ -127,12 +136,12 @@ export function YearPage() {
                     {beat.detail}
                   </Text>
                 </Stack>
-                <Badge variant="default">{`Next: ${beat.next}`}</Badge>
+                <Badge tone="plain">{`Next: ${beat.next}`}</Badge>
               </Group>
             ))}
             <Button
               mt="auto"
-              color="sun"
+              kind="family"
               onClick={() => {
                 void navigate('/goals/reset');
               }}

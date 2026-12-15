@@ -1,7 +1,16 @@
-import { Box, Button } from '@mantine/core';
+import { Box } from '@mantine/core';
 import { Link } from 'react-router';
 import { useFrame, useOpenSheet } from '@/shared/board';
-import { GoalCard, GoalDrawing, goalStanding, Notice, pick, samplePeople, Tile } from '@/shared/ds';
+import {
+  Button,
+  GoalCard,
+  GoalDrawing,
+  goalStanding,
+  Notice,
+  pick,
+  samplePeople,
+  Tile,
+} from '@/shared/ds';
 import { GOAL_SHEET } from './goalsBoard';
 import { useGoals } from './goalsStore';
 import classes from './MyGoalsTile.module.css';
@@ -33,7 +42,7 @@ export function MyGoalsTile() {
           kind="empty"
           title="No goals yet"
           action={
-            <Button component={Link} to={`/goals/${personId}`} variant="default">
+            <Button component={Link} to={`/goals/${personId}`} kind="quiet">
               Add one on Goals
             </Button>
           }

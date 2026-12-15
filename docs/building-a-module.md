@@ -154,6 +154,21 @@ function PlantsTile() {
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
+### What a screen is drawn with
+
+A module draws nothing from scratch. From the bottom up:
+
+| Need | Take | From |
+|---|---|---|
+| A button, a badge, a message about what the page just did | `Button kind=`, `Badge tone=`, `Callout kind=` | `@/shared/ds` (Mantine's own are refused by lint) |
+| Text, headings, layout, inputs | `Text`, `Title`, `Group`, `Stack`, `TextInput`, ... | `@mantine/core`, themed |
+| A block with nothing in it, loading or broken | `Notice`, or `WidgetTile` given the query | `@/shared/ds`, `@/shared/board` |
+| A face, a tick row, a progress drawing, a day's schedule | the parts on `/design` | `@/shared/ds` |
+| A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
+| An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
+
+A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`, "Adding a base" and "Adding a part") and shown on `/design`, not styled in the module.
+
 ### Calling the API
 
 A hook calls `api('GET /plants')` from `lib/api.ts`. The route is a key of the generated table (`lib/routes.ts`), so what it takes and what it answers are typed from the server: `api('PUT /plants/{name}/watered', { path: { name } })`. After adding or changing an endpoint, `make types` then `make openapi` regenerate both halves.

@@ -1,4 +1,4 @@
-import { Badge } from '@mantine/core';
+import { Badge } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
 import { useRewardRows } from './choresAdminStore';
 import type { RewardRow } from './choresAdminStore';
@@ -28,7 +28,7 @@ export function RewardsAdmin() {
             reward.isOnWheel ? (
               <Badge>On the wheel</Badge>
             ) : (
-              <Badge variant="default">Not on the wheel</Badge>
+              <Badge tone="plain">Not on the wheel</Badge>
             ),
         },
       ]}

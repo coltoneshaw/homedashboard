@@ -6,6 +6,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 
 | Folder      | What is in it                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `base/`     | `Button`, `Badge`, `Callout`: what every screen is built from                                                                        |
 | `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                 |
 | `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`                                 |
 | `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                 |
@@ -18,9 +19,15 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 ## Rules
 
 - **Mantine first.** Before drawing anything, look for it in Mantine: `@mantine/core`, `@mantine/dates` and `@mantine/schedule` are installed. The schedule and month views, stars (`Rating`), the PIN display (`PinInput`) and dots (`ColorSwatch`) are Mantine components with the wall's styles.
-- **Then compose.** A part is a Mantine component styled by the theme, or a
-  composition of them. Buttons, pills, text and headings are plain Mantine:
-  `<Button size="lg">`, `<Badge color="coral">`, `<Title order={3}>`.
+- **Bases say what they are for.** A button, a badge and a message come from
+  here, not from Mantine (lint-enforced outside this folder): `<Button
+  kind="family">`, `<Badge tone="attention">`, `<Callout kind="error">`. The
+  kind or tone is the meaning; the colour and variant follow from it, so a
+  change of look is made once, in `base/`. Each is Mantine underneath and
+  takes its other props (`size`, `leftSection`, `component={Link}`).
+- **Then compose.** A part is a base or a Mantine component styled by the
+  theme, or a composition of them. Text, headings and layout are plain
+  Mantine: `<Title order={3}>`, `<Text size="sm" c="dimmed">`, `<Group>`.
 - **Values live in `theme/tokens.ts` only.** Components use theme keys
   (`md`, `sun`) and CSS variables. `yarn lint` fails on a raw colour, a raw
   length or a numeric size prop anywhere else.
@@ -29,6 +36,14 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 - **Colour means something.** Dark is the one most important thing on a
   screen, yellow is the whole family, a person's colour is that person, coral
   is "needs attention" and nothing else.
+
+## Adding a base
+
+When two screens style the same Mantine component the same way by hand, that
+is a base waiting to be named. Add it to `base/` with a prop that says what
+it is for (never a colour), a map from that to Mantine's props, and its
+entry on `/design`; then add its Mantine name to the restricted imports in
+`eslint.config.js`, so the next screen has one way to write it.
 
 ## Adding a part
 

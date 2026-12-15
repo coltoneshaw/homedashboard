@@ -1,6 +1,6 @@
-import { Affix, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Affix, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { IconAlertTriangle, IconBell } from '@tabler/icons-react';
-import { pick } from '@/shared/ds';
+import { Button, pick } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useClearNotice, useNotices } from './useNotices';
 
@@ -44,7 +44,7 @@ export function AlertHost() {
                 </Group>
                 <Button
                   flex="none"
-                  variant="default"
+                  kind="quiet"
                   aria-label={`Got it: ${notice.title}`}
                   onClick={() => {
                     clear.mutate(notice.id);

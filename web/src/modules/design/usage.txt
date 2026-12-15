@@ -93,13 +93,21 @@
 
 ### Button
 <Button size="lg">Spin the wheel</Button>
-<Button color="sun">Add a goal</Button>
-<Button variant="default">Our year</Button>
+<Button kind="family">Add a goal</Button>
+<Button kind="quiet">Our year</Button>
+<Button kind="soft-danger" size="compact-sm">Revoke</Button>
+<Button kind="danger">Yes, revoke it</Button>
 
 ### Badge
-<Badge variant="default">On track</Badge>
-<Badge color="sun">Needs a push</Badge>
-<Badge color="coral">Behind</Badge>
+<Badge tone="plain">On track</Badge>
+<Badge tone="family">Needs a push</Badge>
+<Badge tone="attention">Behind</Badge>
+<Badge tone="good">Done</Badge>
+<Badge personColor={haley.color}>Haley</Badge>
+
+### Callout
+<Callout kind="error" title="That did not save">{error.message}</Callout>
+<Callout kind="success" title="Saved" />
 
 ### PersonAvatar
 <PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />

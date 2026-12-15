@@ -1,4 +1,5 @@
-import { Alert, Badge, Group, Paper, Stack, Switch, Text, Title } from '@mantine/core';
+import { Group, Paper, Stack, Switch, Text, Title } from '@mantine/core';
+import { Badge, Callout } from '@/shared/ds';
 import { useModuleSwitches, useSwitchModule } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 
@@ -19,9 +20,9 @@ export function ModulesAdmin() {
         </Text>
       </Stack>
       {change.error ? (
-        <Alert color="red" title="That did not change" role="alert">
+        <Callout kind="error" title="That did not change">
           {change.error.message}
-        </Alert>
+        </Callout>
       ) : null}
       <QueryState query={switches} errorTitle="Could not load the modules">
         {(list) => (
@@ -32,7 +33,7 @@ export function ModulesAdmin() {
                   <Stack gap={2}>
                     <Group gap="xs">
                       <Text fw={700}>{module.name}</Text>
-                      {module.isCore ? <Badge variant="default">Always on</Badge> : null}
+                      {module.isCore ? <Badge tone="plain">Always on</Badge> : null}
                     </Group>
                     <Text size="sm" c="dimmed">
                       {module.about}

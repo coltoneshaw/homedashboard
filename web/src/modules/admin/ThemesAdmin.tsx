@@ -1,7 +1,4 @@
 import {
-  Alert,
-  Badge,
-  Button,
   ColorSwatch,
   Group,
   Modal,
@@ -15,7 +12,7 @@ import {
 import { useState } from 'react';
 import type { MonthDay, ThemeRun, Themes } from '@/lib/wire';
 import { useThemes } from '@/shared/board';
-import { presetOf, presets } from '@/shared/ds';
+import { Badge, Button, Callout, presetOf, presets } from '@/shared/ds';
 import type { WallPreset } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useThemeAdmin } from './useThemeAdmin';
@@ -130,13 +127,13 @@ function RunEditor({ preset, run, onClose }: RunEditorProperties) {
           }}
         />
         {admin.error ? (
-          <Alert color="red" title="That did not save" role="alert">
+          <Callout kind="error" title="That did not save">
             {admin.error.message}
-          </Alert>
+          </Callout>
         ) : null}
         <Group justify="space-between">
           <Button
-            variant="default"
+            kind="quiet"
             disabled={admin.isBusy || run === undefined}
             onClick={() => {
               admin.stopRun.mutate(preset.key, done);
@@ -177,20 +174,20 @@ export function ThemesAdmin() {
         </Text>
       </Stack>
       {editing === undefined && admin.error ? (
-        <Alert color="red" title="That did not work" role="alert">
+        <Callout kind="error" title="That did not work">
           {admin.error.message}
-        </Alert>
+        </Callout>
       ) : null}
       <QueryState query={themes} errorTitle="Could not load the themes">
         {(state) => (
           <>
-            <Alert role="status" title={`The wall is showing ${presetOf(state.active).name}`}>
+            <Callout kind="info" title={`The wall is showing ${presetOf(state.active).name}`}>
               <Group justify="space-between" gap="sm">
                 <Text size="sm">{reason(state)}</Text>
                 {state.shown === '' ? null : (
                   <Button
                     size="compact-sm"
-                    variant="default"
+                    kind="quiet"
                     disabled={admin.isBusy}
                     onClick={() => {
                       admin.follow.mutate();
@@ -200,7 +197,7 @@ export function ThemesAdmin() {
                   </Button>
                 )}
               </Group>
-            </Alert>
+            </Callout>
             <Table.ScrollContainer minWidth={720}>
               <Table verticalSpacing="sm" striped>
                 <Table.Thead>
@@ -240,7 +237,7 @@ export function ThemesAdmin() {
                             {index === 0 ? null : (
                               <Button
                                 size="compact-sm"
-                                variant="default"
+                                kind="quiet"
                                 aria-label={`Change when ${preset.name} runs`}
                                 onClick={() => {
                                   setEditing(preset.key);
@@ -250,11 +247,11 @@ export function ThemesAdmin() {
                               </Button>
                             )}
                             {preset.key === state.active ? (
-                              <Badge color="green">Showing now</Badge>
+                              <Badge tone="good">Showing now</Badge>
                             ) : (
                               <Button
                                 size="compact-sm"
-                                variant="light"
+                                kind="soft"
                                 aria-label={`Show ${preset.name} now`}
                                 disabled={admin.isBusy}
                                 onClick={() => {

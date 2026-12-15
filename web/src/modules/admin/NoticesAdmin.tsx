@@ -1,6 +1,6 @@
-import { Alert, Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
-import { Notice } from '@/shared/ds';
+import { Badge, Button, Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 
 const kindWords = { standing: 'Stays until dealt with', event: 'A moment' } as const;
@@ -36,7 +36,7 @@ export function NoticesAdmin() {
       </Stack>
       <Group gap="sm">
         <Button
-          variant="default"
+          kind="quiet"
           disabled={raise.isPending}
           onClick={() => {
             test('attention');
@@ -45,7 +45,7 @@ export function NoticesAdmin() {
           Send a test
         </Button>
         <Button
-          variant="default"
+          kind="quiet"
           disabled={raise.isPending}
           onClick={() => {
             test('urgent');
@@ -55,9 +55,9 @@ export function NoticesAdmin() {
         </Button>
       </Group>
       {(raise.error ?? clear.error) ? (
-        <Alert color="red" title="That did not work" role="alert">
+        <Callout kind="error" title="That did not work">
           {(raise.error ?? clear.error)?.message}
-        </Alert>
+        </Callout>
       ) : null}
       <QueryState query={notices} errorTitle="Could not load the notices">
         {(list) =>
@@ -71,15 +71,15 @@ export function NoticesAdmin() {
                     <Stack gap={2}>
                       <Group gap="xs">
                         <Text fw={700}>{notice.title}</Text>
-                        {notice.level === 'urgent' ? <Badge color="red">Urgent</Badge> : null}
-                        {notice.count > 1 ? <Badge variant="default">{notice.count}</Badge> : null}
+                        {notice.level === 'urgent' ? <Badge tone="urgent">Urgent</Badge> : null}
+                        {notice.count > 1 ? <Badge tone="plain">{notice.count}</Badge> : null}
                       </Group>
                       <Text size="sm" c="dimmed">
                         {`${notice.type} · ${kindWords[notice.kind]}`}
                       </Text>
                     </Stack>
                     <Button
-                      variant="default"
+                      kind="quiet"
                       aria-label={`Take down: ${notice.title}`}
                       onClick={() => {
                         clear.mutate(notice.id);

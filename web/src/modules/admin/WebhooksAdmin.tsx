@@ -1,4 +1,5 @@
-import { Badge, Code } from '@mantine/core';
+import { Code } from '@mantine/core';
+import { Badge } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
 import { webhookEvents } from './adminFixtures';
 import type { WebhookRow } from './adminFixtures';
@@ -26,7 +27,7 @@ export function WebhooksAdmin() {
         {
           header: 'State',
           cell: (webhook) =>
-            webhook.isOn ? <Badge color="green">On</Badge> : <Badge variant="default">Off</Badge>,
+            webhook.isOn ? <Badge tone="good">On</Badge> : <Badge tone="plain">Off</Badge>,
         },
       ]}
       fields={[

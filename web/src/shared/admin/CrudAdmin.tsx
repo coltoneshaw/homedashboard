@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Button,
   ColorInput,
   ColorSwatch,
   Group,
@@ -19,6 +18,7 @@ import {
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
+import { Button } from '@/shared/ds';
 
 type KeysOf<Row, Value> = {
   [Key in keyof Row]-?: Row[Key] extends Value ? Key : never;
@@ -377,7 +377,7 @@ export function CrudAdmin<Row extends { id: string }>({
               ))}
               <Group justify="flex-end">
                 <Button
-                  variant="default"
+                  kind="quiet"
                   onClick={() => {
                     setDraft(undefined);
                   }}
@@ -402,7 +402,7 @@ export function CrudAdmin<Row extends { id: string }>({
           <Text>This cannot be undone.</Text>
           <Group justify="flex-end">
             <Button
-              variant="default"
+              kind="quiet"
               onClick={() => {
                 setRemoving(undefined);
               }}
@@ -410,7 +410,7 @@ export function CrudAdmin<Row extends { id: string }>({
               Keep it
             </Button>
             <Button
-              color="red"
+              kind="danger"
               onClick={() => {
                 if (removing) onRemove(removing.id);
                 setRemoving(undefined);

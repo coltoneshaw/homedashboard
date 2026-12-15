@@ -1,5 +1,5 @@
-import { Badge, Group, Stack, Text, Title } from '@mantine/core';
-import { Tile, pick } from '@/shared/ds';
+import { Group, Stack, Text, Title } from '@mantine/core';
+import { Badge, pick, Tile } from '@/shared/ds';
 import type { DayEvent } from './meFixtures';
 import classes from './MyDay.module.css';
 import { clockOf, nextOf, stateOf, timeOf } from './personDay';
@@ -42,7 +42,7 @@ export function MyDay({ events, now, date, isBig }: MyDayProperties) {
               </Stack>
               {state === 'now' ? <Badge size="lg">Now</Badge> : null}
               {event.id === next?.id ? (
-                <Badge size="lg" color="sun">
+                <Badge size="lg" tone="family">
                   Next
                 </Badge>
               ) : null}

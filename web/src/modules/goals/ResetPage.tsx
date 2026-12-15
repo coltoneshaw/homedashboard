@@ -1,9 +1,11 @@
-import { Badge, Box, Button, SimpleGrid, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, SimpleGrid, Group, Stack, Text, Title } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
-  GoalStatus,
+  Badge,
+  Button,
   goalStanding,
+  GoalStatus,
   PageBar,
   PersonAvatar,
   samplePeople,
@@ -46,7 +48,7 @@ export function ResetPage() {
           }}
           actions={
             <>
-              <Badge variant="default" size="lg">
+              <Badge tone="plain" size="lg">
                 15 to 20 minutes, all together
               </Badge>
               <SchemeToggle />
@@ -80,7 +82,7 @@ export function ResetPage() {
                   {label === undefined ? null : (
                     <Button
                       size="compact-md"
-                      variant="default"
+                      kind="quiet"
                       aria-label={`${label}: ${goal.title}`}
                       onClick={() => {
                         log(goal.id);
@@ -98,7 +100,7 @@ export function ResetPage() {
             {samplePeople.map((person) => (
               <Button
                 key={person.id}
-                variant="default"
+                kind="quiet"
                 leftSection={<PersonAvatar name={person.name} color={person.color} size="sm" />}
                 onClick={() => {
                   void navigate(`/goals/${person.id}`);
@@ -123,7 +125,7 @@ export function ResetPage() {
                       <Text c="dimmed">{item.detail}</Text>
                     </Stack>
                     {isSet ? (
-                      <Badge variant="default" size="lg">
+                      <Badge tone="plain" size="lg">
                         {item.done}
                       </Badge>
                     ) : (

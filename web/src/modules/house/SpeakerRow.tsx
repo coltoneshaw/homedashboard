@@ -1,5 +1,6 @@
-import { ActionIcon, Badge, Group, Paper, Slider, Stack, Text } from '@mantine/core';
+import { ActionIcon, Group, Paper, Slider, Stack, Text } from '@mantine/core';
 import { IconPlayerPauseFilled, IconPlayerPlayFilled, IconVolume } from '@tabler/icons-react';
+import { Badge } from '@/shared/ds';
 import type { Speaker } from './houseFixtures';
 
 interface SpeakerRowProperties {
@@ -41,9 +42,7 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
               {artist}
             </Text>
           </Stack>
-          <Badge variant={isPlaying ? 'filled' : 'default'}>
-            {isPlaying ? 'Playing' : 'Paused'}
-          </Badge>
+          <Badge tone={isPlaying ? 'strong' : 'plain'}>{isPlaying ? 'Playing' : 'Paused'}</Badge>
         </Group>
         <Group wrap="nowrap" gap="md">
           <IconVolume size="1.5em" aria-hidden />

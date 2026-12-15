@@ -1,14 +1,4 @@
-import {
-  ActionIcon,
-  Button,
-  Group,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Switch,
-  Text,
-  Title,
-} from '@mantine/core';
+import { ActionIcon, Group, Paper, SimpleGrid, Stack, Switch, Text, Title } from '@mantine/core';
 import {
   IconCarGarage,
   IconDoor,
@@ -28,7 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Notice, Sheet, Tile } from '@/shared/ds';
+import { Button, Notice, Sheet, Tile } from '@/shared/ds';
 import {
   sampleCameras,
   sampleInside,
@@ -192,7 +182,7 @@ export function AroundTile() {
           isUrgent={!signals.isFrontLocked}
           action={
             <Button
-              variant="default"
+              kind="quiet"
               aria-label={signals.isFrontLocked ? 'Unlock the front door' : 'Lock the front door'}
               onClick={() => {
                 change({ isFrontLocked: !signals.isFrontLocked });
@@ -209,7 +199,7 @@ export function AroundTile() {
           isUrgent={!signals.isBackLocked}
           action={
             <Button
-              variant="default"
+              kind="quiet"
               aria-label={signals.isBackLocked ? 'Unlock the back door' : 'Lock the back door'}
               onClick={() => {
                 change({ isBackLocked: !signals.isBackLocked });
@@ -226,7 +216,7 @@ export function AroundTile() {
           isUrgent={signals.isGarageOpen}
           action={
             <Button
-              variant="default"
+              kind="quiet"
               aria-label={signals.isGarageOpen ? 'Close the garage' : 'Open the garage'}
               onClick={() => {
                 change({ isGarageOpen: !signals.isGarageOpen });
@@ -272,7 +262,7 @@ export function AroundTile() {
             ? {
                 action: (
                   <Button
-                    variant="default"
+                    kind="quiet"
                     onClick={() => {
                       moveWash();
                     }}
@@ -297,7 +287,7 @@ export function AroundTile() {
             : {
                 action: (
                   <Button
-                    variant="default"
+                    kind="quiet"
                     onClick={() => {
                       change({ areBinsOut: true });
                     }}

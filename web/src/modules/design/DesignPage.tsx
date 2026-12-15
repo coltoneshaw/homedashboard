@@ -1,53 +1,45 @@
-import {
-  Badge,
-  Button,
-  Grid,
-  Group,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  Title,
-  Box,
-} from '@mantine/core';
+import { Grid, Group, Paper, SimpleGrid, Stack, Text, Title, Box } from '@mantine/core';
 import { IconSnowflake } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
-  presets,
-  ThemedMantine,
-  Tile,
+  Badge,
+  Button,
+  Callout,
+  ComingUp,
   Countdown,
+  DaySchedule,
   DinnerBlock,
-  FacePicker,
-  TaskListBlock,
-  WallHeader,
   Dock,
+  FacePicker,
+  GoalCard,
   Ladder,
   MarkRow,
+  MealCard,
+  MealWeek,
   MonthGrid,
+  Notice,
   PaceBar,
-  samplePeople,
+  PageBar,
   PersonAvatar,
   PersonCard,
+  PinPad,
+  presets,
+  RewardTile,
+  samplePeople,
   SchemeToggle,
   Segments,
-  StarRow,
-  TickRow,
-  WeekStrip,
-  ComingUp,
-  GoalCard,
-  Notice,
-  PageBar,
-  PinPad,
-  RewardTile,
   SpinWheel,
   StarBank,
-  DaySchedule,
-  MealWeek,
-  WeekAhead,
-  MealCard,
+  StarRow,
+  TaskListBlock,
+  ThemedMantine,
+  TickRow,
+  Tile,
   TileGrid,
+  WallHeader,
+  WeekAhead,
+  WeekStrip,
 } from '@/shared/ds';
 import { useRegistry } from '@/shared/board';
 import {
@@ -290,7 +282,7 @@ export function DesignPage() {
                   toggle('run', isDone);
                 }}
                 color={haley.color}
-                aside={<Badge color="sun">Weekly</Badge>}
+                aside={<Badge tone="family">Weekly</Badge>}
               />
             </Specimen>
             <Specimen
@@ -336,12 +328,12 @@ export function DesignPage() {
             >
               <Group justify="space-between">
                 <Text fw={700}>Summer camp fund</Text>
-                <Badge color="sun">Needs a push</Badge>
+                <Badge tone="family">Needs a push</Badge>
               </Group>
               <PaceBar value={42} pace={48} label="Summer camp fund" />
               <Group justify="space-between">
                 <Text fw={700}>Eating out this month</Text>
-                <Badge color="coral">Limit reached</Badge>
+                <Badge tone="attention">Limit reached</Badge>
               </Group>
               <PaceBar value={100} pace={45} label="Eating out this month" color="coral" />
             </Specimen>
@@ -570,7 +562,7 @@ export function DesignPage() {
               <PageBar
                 title="Goals"
                 onBack={() => undefined}
-                actions={<Button color="sun">Add a goal</Button>}
+                actions={<Button kind="family">Add a goal</Button>}
               />
             </Specimen>
             <Specimen
@@ -602,7 +594,7 @@ export function DesignPage() {
                 kind="error"
                 title="Could not load the calendar"
                 detail="Showing what we had at 9:40."
-                action={<Button variant="default">Try again</Button>}
+                action={<Button kind="quiet">Try again</Button>}
               />
               <Notice
                 kind="not-connected"
@@ -618,7 +610,7 @@ export function DesignPage() {
           <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">
             <Specimen
               name="Button"
-              use="Small in a row or list, medium by default, large for the main action on a screen. Dark is the main action, yellow is a family action, white is everything else."
+              use="Say what it is for with kind: primary is the main action, family is something we do together, quiet is everything else, soft sits beside a row, danger removes something. Small in a row or list, medium by default, large for the main action on a screen."
             >
               <Group gap="sm">
                 <Button size="sm">Recipe</Button>
@@ -627,13 +619,18 @@ export function DesignPage() {
               </Group>
               <Group gap="sm">
                 <Button>Sunday reset</Button>
-                <Button color="sun">Add a goal</Button>
-                <Button variant="default">Our year</Button>
+                <Button kind="family">Add a goal</Button>
+                <Button kind="quiet">Our year</Button>
+              </Group>
+              <Group gap="sm">
+                <Button kind="soft">Show it now</Button>
+                <Button kind="soft-danger">Revoke</Button>
+                <Button kind="danger">Yes, revoke it</Button>
               </Group>
             </Specimen>
             <Specimen
               name="Badge"
-              use="A status or a count, never a button. Small inside a row, medium on a card, large in the header."
+              use="A status or a count, never a button. Say what it means with tone: strong, plain, family, good, attention, urgent; or a person's colour when it is about them. Small inside a row, medium on a card, large in the header."
             >
               <Group gap="sm">
                 <Badge size="sm">2 left</Badge>
@@ -641,11 +638,25 @@ export function DesignPage() {
                 <Badge size="lg">2 left</Badge>
               </Group>
               <Group gap="sm">
-                <Badge variant="default">On track</Badge>
-                <Badge color="sun">Needs a push</Badge>
-                <Badge color="coral">Behind</Badge>
-                <Badge color={haley.color}>Haley</Badge>
+                <Badge tone="plain">On track</Badge>
+                <Badge tone="family">Needs a push</Badge>
+                <Badge tone="attention">Behind</Badge>
+                <Badge tone="good">Done</Badge>
+                <Badge tone="urgent">Urgent</Badge>
+                <Badge personColor={haley.color}>Haley</Badge>
               </Group>
+            </Specimen>
+            <Specimen
+              name="Callout"
+              use="A message in the flow of a page about what it just did: an error in the server's own words, or that it saved. For an empty block use Notice."
+            >
+              <Callout kind="error" title="That did not save">
+                That PIN is already taken.
+              </Callout>
+              <Callout kind="success" title="Saved" />
+              <Callout kind="info" title="Nothing is connected yet">
+                The wall runs on sample content until each service is connected.
+              </Callout>
             </Specimen>
             <Specimen
               name="PersonAvatar"

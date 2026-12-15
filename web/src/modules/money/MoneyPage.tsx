@@ -1,9 +1,9 @@
-import { Button, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Stack, Text, ThemeIcon, Title } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
 import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { PageBar, PinPad, samplePeople, SchemeToggle, Tile } from '@/shared/ds';
+import { Button, PageBar, PinPad, samplePeople, SchemeToggle, Tile } from '@/shared/ds';
 import { sampleMonth } from './moneyFixtures';
 
 /**

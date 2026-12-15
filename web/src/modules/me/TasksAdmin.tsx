@@ -1,4 +1,4 @@
-import { Badge } from '@mantine/core';
+import { Badge } from '@/shared/ds';
 import { CrudAdmin, personChoices, PersonCell, rowActions, useAdminPeople } from '@/shared/admin';
 import { useTaskRows } from './tasksStore';
 import type { TaskRow } from './tasksStore';
@@ -33,11 +33,7 @@ export function TasksAdmin() {
         {
           header: 'Done',
           cell: (task) =>
-            task.isDone ? (
-              <Badge color="green">Done</Badge>
-            ) : (
-              <Badge variant="default">To do</Badge>
-            ),
+            task.isDone ? <Badge tone="good">Done</Badge> : <Badge tone="plain">To do</Badge>,
         },
       ]}
       fields={[

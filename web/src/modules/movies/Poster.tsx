@@ -1,4 +1,4 @@
-import { Badge, Center, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Center, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import {
   IconAnchor,
   IconBike,
@@ -13,6 +13,7 @@ import {
   IconTractor,
   IconTrain,
 } from '@tabler/icons-react';
+import { Badge } from '@/shared/ds';
 import type { Film } from './moviesFixtures';
 
 const pictures = {
@@ -69,7 +70,7 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
     >
       <Stack gap="xs" h="100%">
         {isPictureOnly ? null : (
-          <Badge variant="default" style={{ visibility: word ? 'visible' : 'hidden' }}>
+          <Badge tone="plain" style={{ visibility: word ? 'visible' : 'hidden' }}>
             {word ?? 'None'}
           </Badge>
         )}

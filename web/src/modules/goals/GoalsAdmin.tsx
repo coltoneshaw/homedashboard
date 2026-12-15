@@ -1,6 +1,6 @@
-import { Badge, Group } from '@mantine/core';
+import { Group } from '@mantine/core';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
-import { samplePeople } from '@/shared/ds';
+import { Badge, samplePeople } from '@/shared/ds';
 import type { GoalStatusName } from '@/shared/ds';
 import type { Goal } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -117,7 +117,7 @@ export function GoalsAdmin() {
         {
           header: 'How it is going',
           cell: (row) => (
-            <Badge variant="default">
+            <Badge tone="plain">
               {statuses.find((status) => status.value === row.status)?.label}
             </Badge>
           ),

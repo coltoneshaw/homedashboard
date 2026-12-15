@@ -17,4 +17,4 @@ export const usage: ReadonlyMap<string, string> = new Map(
 /**
 Parts that are plain Mantine, themed: imported from Mantine, not from the design system.
 */
-export const fromMantine: ReadonlySet<string> = new Set(['Title and Text', 'Button', 'Badge']);
+export const fromMantine: ReadonlySet<string> = new Set(['Title and Text']);

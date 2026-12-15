@@ -1,16 +1,7 @@
-import {
-  Alert,
-  Button,
-  Group,
-  SimpleGrid,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-  Title,
-} from '@mantine/core';
+import { Group, SimpleGrid, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useState } from 'react';
 import type { SyntheticEvent } from 'react';
+import { Button, Callout } from '@/shared/ds';
 import { useYearWords } from './yearStore';
 
 const pillarLabels = ['First pillar', 'Second pillar', 'Third pillar'] as const;
@@ -98,7 +89,7 @@ export function YearAdmin() {
               />
             ))}
           </SimpleGrid>
-          {isSaved && <Alert color="green" title="Saved" />}
+          {isSaved && <Callout kind="success" title="Saved" />}
           <Group>
             <Button type="submit">Save our year</Button>
           </Group>

@@ -1,5 +1,6 @@
-import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core';
+import { Group, Modal, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
+import { Badge, Button } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
 import { deviceKinds } from './adminFixtures';
 import type { DeviceRow } from './adminFixtures';
@@ -31,9 +32,9 @@ export function DevicesAdmin() {
             header: 'Token',
             cell: (device) =>
               device.isRevoked ? (
-                <Badge variant="default">Revoked</Badge>
+                <Badge tone="plain">Revoked</Badge>
               ) : (
-                <Badge color="green">Active</Badge>
+                <Badge tone="good">Active</Badge>
               ),
           },
         ]}
@@ -45,8 +46,7 @@ export function DevicesAdmin() {
           device.isRevoked ? undefined : (
             <Button
               size="compact-sm"
-              variant="light"
-              color="red"
+              kind="soft-danger"
               aria-label={`Revoke ${device.name}`}
               onClick={() => {
                 setRevoking(device);
@@ -69,7 +69,7 @@ export function DevicesAdmin() {
           <Text>It is signed out straight away and has to be added again to get back in.</Text>
           <Group justify="flex-end">
             <Button
-              variant="default"
+              kind="quiet"
               onClick={() => {
                 setRevoking(undefined);
               }}
@@ -77,7 +77,7 @@ export function DevicesAdmin() {
               Keep it
             </Button>
             <Button
-              color="red"
+              kind="danger"
               onClick={() => {
                 if (revoking) actions.onSave({ ...revoking, isRevoked: true });
                 setRevoking(undefined);

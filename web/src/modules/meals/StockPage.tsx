@@ -1,5 +1,4 @@
 import {
-  Button,
   Checkbox,
   Group,
   NumberInput,
@@ -11,7 +10,7 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useWallPreset } from '@/shared/board';
-import { PageBar, SchemeToggle, StockList, ThemedMantine, Tile } from '@/shared/ds';
+import { Button, PageBar, SchemeToggle, StockList, ThemedMantine, Tile } from '@/shared/ds';
 import { places, useStock } from './stockStore';
 
 /**

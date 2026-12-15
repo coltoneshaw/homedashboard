@@ -1,5 +1,14 @@
-import { Badge, Box, Button, Flex, Group, Stack, Text, Title } from '@mantine/core';
-import { MarkRow, Notice, PaceBar, PersonAvatar, samplePeople, Tile } from '@/shared/ds';
+import { Box, Flex, Group, Stack, Text, Title } from '@mantine/core';
+import {
+  Badge,
+  Button,
+  MarkRow,
+  Notice,
+  PaceBar,
+  PersonAvatar,
+  samplePeople,
+  Tile,
+} from '@/shared/ds';
 import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
 import { sampleCategories, sampleCheckIn, sampleEatingOutYear, sampleMonth } from './moneyFixtures';
 import type { Approval } from './moneyFixtures';
@@ -51,10 +60,7 @@ export function BudgetTile() {
                 <Text size="sm" c="dimmed" visibleFrom="xs">
                   {paceWords(category, sampleMonth.gone)}
                 </Text>
-                <Badge
-                  variant={isOverLimit(category) ? 'filled' : 'default'}
-                  {...(isOverLimit(category) ? { color: 'coral' } : {})}
-                >
+                <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
                   {usedWords(category)}
                 </Badge>
               </Group>
@@ -115,7 +121,7 @@ export function ApprovalsTile() {
               <Asked approval={approval} />
               <Group gap="sm" wrap="nowrap">
                 <Button
-                  color="sun"
+                  kind="family"
                   onClick={() => {
                     decide(approval, 'yes');
                   }}
@@ -123,7 +129,7 @@ export function ApprovalsTile() {
                   Yes
                 </Button>
                 <Button
-                  variant="default"
+                  kind="quiet"
                   onClick={() => {
                     decide(approval, 'not-now');
                   }}
@@ -150,7 +156,7 @@ export function DecidedTile() {
         {decided.map((decision) => (
           <Group key={decision.id} gap="sm" wrap="nowrap" role="listitem">
             <Asked approval={decision} />
-            <Badge variant={decision.answer === 'yes' ? 'filled' : 'default'}>
+            <Badge tone={decision.answer === 'yes' ? 'strong' : 'plain'}>
               {answerWords[decision.answer]}
             </Badge>
           </Group>
@@ -173,7 +179,7 @@ export function CheckInTile() {
           <Text>{isCheckedIn ? 'Next one in a month.' : sampleCheckIn.detail}</Text>
         </Stack>
         <Button
-          variant="default"
+          kind="quiet"
           onClick={() => {
             toggleCheckIn();
           }}

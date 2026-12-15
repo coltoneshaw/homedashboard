@@ -1,4 +1,5 @@
-import { Badge, Group, Stack, Table, Text, Title } from '@mantine/core';
+import { Group, Stack, Table, Text, Title } from '@mantine/core';
+import { Badge } from '@/shared/ds';
 import { catalogueOf, useRegistry } from '@/shared/board';
 
 /**
@@ -48,14 +49,14 @@ export function CataloguePanel() {
                           {widget.id}
                         </Text>
                         {widget.sizes.map((size) => (
-                          <Badge key={size} variant="default" size="sm">
+                          <Badge key={size} tone="plain" size="sm">
                             {size}
                           </Badge>
                         ))}
                         {widget.isPersonal ? <Badge size="sm">One person</Badge> : null}
                         {widget.isParentsOnly ? <Badge size="sm">Parents only</Badge> : null}
                         {widget.notices.map((type) => (
-                          <Badge key={type} size="sm" variant="default">
+                          <Badge key={type} size="sm" tone="plain">
                             {type}
                           </Badge>
                         ))}

@@ -1,8 +1,7 @@
-import { Badge, Button } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Screen } from '@/shared/board';
-import { GoalForm, Notice, PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
+import { Badge, Button, GoalForm, Notice, PageBar, samplePeople, SchemeToggle } from '@/shared/ds';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
 import { pillars, sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -59,7 +58,7 @@ export function GoalsPage() {
             : {})}
           actions={
             <>
-              <Badge variant="default" size="lg" visibleFrom="md">
+              <Badge tone="plain" size="lg" visibleFrom="md">
                 Draft until the retreat
               </Badge>
               <ArrangeButton
@@ -69,7 +68,7 @@ export function GoalsPage() {
                 {...(person ? { personId: person.id } : {})}
               />
               <Button
-                variant="default"
+                kind="quiet"
                 onClick={() => {
                   void navigate('/goals/year');
                 }}
@@ -77,7 +76,7 @@ export function GoalsPage() {
                 Our year
               </Button>
               <Button
-                variant="default"
+                kind="quiet"
                 onClick={() => {
                   void navigate('/goals/reset');
                 }}
@@ -85,7 +84,7 @@ export function GoalsPage() {
                 Sunday reset
               </Button>
               <Button
-                color="sun"
+                kind="family"
                 onClick={() => {
                   setIsAdding(true);
                 }}

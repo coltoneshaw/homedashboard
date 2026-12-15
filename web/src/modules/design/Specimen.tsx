@@ -24,7 +24,7 @@ export function Specimen({ name, use, children }: SpecimenProperties) {
   if (snippet === undefined) throw new Error(`No usage snippet for "${name}" in usage.ts`);
   const [imported = name] = name.split(/[ ,]/, 1);
   const source = fromMantine.has(name)
-    ? "import { Badge, Button, Text, Title } from '@mantine/core';"
+    ? "import { Text, Title } from '@mantine/core';"
     : `import { ${imported} } from '@/shared/ds';`;
   return (
     <Stack gap="sm">

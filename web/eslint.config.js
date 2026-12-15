@@ -78,7 +78,12 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['error', { allowConstantExport: true }],
+      // createPolymorphicComponent is Mantine's wrapper that types `component=`;
+      // what it returns is a component, which is what this option is for.
+      'react-refresh/only-export-components': [
+        'error',
+        { allowConstantExport: true, extraHOCs: ['createPolymorphicComponent'] },
+      ],
       'import-x/order': [
         'error',
         {
@@ -205,6 +210,35 @@ export default tseslint.config(
               name: '@tanstack/react-query',
               importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
               message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
+            },
+          ],
+        },
+      ],
+    },
+  },
+
+  // The bases. Outside the design system a button, a badge and a message say
+  // what they are for (`kind`, `tone`) and the look follows; nobody picks a
+  // colour or a variant for one. The query rule is repeated because a later
+  // block replaces the rule whole.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/shared/ds/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@tanstack/react-query',
+              importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
+              message: 'Wrap the query in a named hook in a .ts module (see useNotes).',
+            },
+            {
+              name: '@mantine/core',
+              importNames: ['Button', 'Badge', 'Alert'],
+              message:
+                "Use Button, Badge and Callout from '@/shared/ds': say what it is for and the look follows.",
             },
           ],
         },

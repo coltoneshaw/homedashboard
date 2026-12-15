@@ -1,5 +1,5 @@
-import { Badge, Group, Stack, Text, Title } from '@mantine/core';
-import { StarRow, TickRow, Tile } from '@/shared/ds';
+import { Group, Stack, Text, Title } from '@mantine/core';
+import { Badge, StarRow, TickRow, Tile } from '@/shared/ds';
 
 interface Job {
   id: string;
@@ -37,7 +37,7 @@ function JobRows({
           onChange={(isDone) => {
             onToggle(job.id, isDone);
           }}
-          aside={<Badge color="sun" size="lg">{`${job.stars} ★`}</Badge>}
+          aside={<Badge tone="family" size="lg">{`${job.stars} ★`}</Badge>}
         />
       ))}
     </Stack>

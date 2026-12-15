@@ -1,7 +1,5 @@
 import {
-  Badge,
   Box,
-  Button,
   Flex,
   Group,
   Modal,
@@ -16,7 +14,16 @@ import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
 import { OffBoard, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { FacePicker, Notice, PersonAvatar, samplePeople, Sheet, Tile } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  FacePicker,
+  Notice,
+  PersonAvatar,
+  samplePeople,
+  Sheet,
+  Tile,
+} from '@/shared/ds';
 import type { filmState } from './filmState';
 import { stateWord } from './filmState';
 import { sampleFilms } from './moviesFixtures';
@@ -136,7 +143,7 @@ export function WaitingTile() {
               </Group>
               <Group gap="sm">
                 <Button
-                  color="sun"
+                  kind="family"
                   onClick={() => {
                     answer(film.id, 'coming');
                   }}
@@ -144,7 +151,7 @@ export function WaitingTile() {
                   Yes
                 </Button>
                 <Button
-                  variant="default"
+                  kind="quiet"
                   onClick={() => {
                     answer(film.id, 'declined');
                   }}
@@ -296,10 +303,10 @@ export function FilmSheet({ subject, onClose }: SheetProperties) {
             </Box>
             <Stack gap="xl" justify="center" flex={1} maw="calc(var(--mantine-spacing-xl) * 28)">
               <Group gap="sm">
-                <Badge size="lg" variant="default">
+                <Badge size="lg" tone="plain">
                   {open.rating}
                 </Badge>
-                <Badge size="lg" variant="default">
+                <Badge size="lg" tone="plain">
                   {open.length}
                 </Badge>
               </Group>
@@ -379,7 +386,7 @@ function FilmAction({
       return (
         <Stack gap="sm" align="flex-start">
           <Text fw={700}>Ready to watch.</Text>
-          <Button size="lg" color="sun" onClick={onFriday}>
+          <Button size="lg" kind="family" onClick={onFriday}>
             Pick it for Friday
           </Button>
         </Stack>
@@ -389,7 +396,7 @@ function FilmAction({
       return (
         <Stack gap="sm" align="flex-start">
           <Text fw={700}>Not at home yet. A parent has to say yes.</Text>
-          <Button size="lg" color="sun" onClick={onAsk}>
+          <Button size="lg" kind="family" onClick={onAsk}>
             Ask for it
           </Button>
         </Stack>
@@ -404,7 +411,7 @@ function FilmAction({
           <Group gap="sm">
             <Button
               size="lg"
-              color="sun"
+              kind="family"
               onClick={() => {
                 onAnswer('coming');
               }}
@@ -413,7 +420,7 @@ function FilmAction({
             </Button>
             <Button
               size="lg"
-              variant="default"
+              kind="quiet"
               onClick={() => {
                 onAnswer('declined');
               }}

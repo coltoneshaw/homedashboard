@@ -1,8 +1,7 @@
-import { Button } from '@mantine/core';
 import { useState } from 'react';
 import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { PageBar, SchemeToggle } from '@/shared/ds';
+import { Button, PageBar, SchemeToggle } from '@/shared/ds';
 
 /**
 How the Meals screen starts: the week's dinners across the top, then the
@@ -31,7 +30,7 @@ export function MealsPage() {
           title="Meals · December 14 to 20"
           actions={
             <>
-              <Button color="sun">Plan next week</Button>
+              <Button kind="family">Plan next week</Button>
               <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
               <SchemeToggle />
             </>

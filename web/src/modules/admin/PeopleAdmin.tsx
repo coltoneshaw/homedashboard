@@ -1,10 +1,9 @@
-import { Alert, Badge, Button } from '@mantine/core';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell, useServerRows } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { samplePeople } from '@/shared/ds';
+import { Badge, Button, Callout, samplePeople } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 
@@ -103,9 +102,9 @@ export function PeopleAdmin() {
               header: 'PIN',
               cell: (person) =>
                 person.hasPin ? (
-                  <Badge color="green">PIN set</Badge>
+                  <Badge tone="good">PIN set</Badge>
                 ) : (
-                  <Badge variant="default">No PIN</Badge>
+                  <Badge tone="plain">No PIN</Badge>
                 ),
             },
           ]}
@@ -143,7 +142,7 @@ export function PeopleAdmin() {
             canRemovePin(person) ? (
               <Button
                 size="compact-sm"
-                variant="default"
+                kind="quiet"
                 aria-label={`Remove the PIN of ${person.name}`}
                 disabled={people.isSaving}
                 onClick={() => {
@@ -161,9 +160,9 @@ export function PeopleAdmin() {
           onRemove={people.onRemove}
         >
           {people.error ? (
-            <Alert color="red" title="That did not save" role="alert">
+            <Callout kind="error" title="That did not save">
               {people.error.message}
-            </Alert>
+            </Callout>
           ) : null}
         </CrudAdmin>
       )}

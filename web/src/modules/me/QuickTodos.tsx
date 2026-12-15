@@ -1,6 +1,6 @@
-import { Box, Button, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { TickRow, Tile } from '@/shared/ds';
+import { Button, TickRow, Tile } from '@/shared/ds';
 
 interface QuickTodosProperties {
   todos: readonly { id: string; title: string; isDone: boolean }[];
@@ -51,7 +51,7 @@ export function QuickTodos({ todos, onToggle, onAdd }: QuickTodosProperties) {
               setDraft(event.currentTarget.value);
             }}
           />
-          <Button type="submit" size="md" color="sun">
+          <Button type="submit" size="md" kind="family">
             Add
           </Button>
         </Group>

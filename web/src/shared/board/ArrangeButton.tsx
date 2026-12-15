@@ -1,6 +1,6 @@
-import { Badge, Box, Button, Group, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Box, Group, Popover, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
-import { pick } from '@/shared/ds';
+import { Badge, Button, pick } from '@/shared/ds';
 import classes from './ArrangeButton.module.css';
 import type { BoardLayout } from './boardStore';
 import { useRegistry } from './registry';
@@ -41,7 +41,7 @@ function Offers({ widget, layout }: { widget: Widget; layout: BoardLayout }) {
     .map((choice) => (
       <Button
         key={choice.id}
-        variant="default"
+        kind="quiet"
         size="compact-sm"
         aria-label={`Put ${choice.label} on this page`}
         onClick={() => {
@@ -90,7 +90,7 @@ export function ArrangeButton({
   return (
     <>
       {isArranging && layout.saveError !== undefined ? (
-        <Badge color="coral" size="lg" role="alert">
+        <Badge tone="attention" size="lg" role="alert">
           Only on this screen
           <VisuallyHidden>{`. It could not be saved for the others: ${layout.saveError}`}</VisuallyHidden>
         </Badge>
@@ -98,7 +98,7 @@ export function ArrangeButton({
       {isArranging ? (
         <Popover position="bottom-end" withArrow width={360}>
           <Popover.Target>
-            <Button variant="default" aria-label="Add a tile">
+            <Button kind="quiet" aria-label="Add a tile">
               <IconPlus aria-hidden />
               <Box component="span" visibleFrom="sm" ml="xs">
                 Add a tile
@@ -131,7 +131,7 @@ export function ArrangeButton({
         </Popover>
       ) : null}
       <Button
-        variant={isArranging ? 'filled' : 'default'}
+        kind={isArranging ? 'primary' : 'quiet'}
         aria-pressed={isArranging}
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
         leftSection={<IconLayoutDashboard aria-hidden />}

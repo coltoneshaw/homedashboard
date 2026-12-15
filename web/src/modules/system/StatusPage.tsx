@@ -1,5 +1,6 @@
-import { Button, Card, Group, Stack, Text, Title } from '@mantine/core';
+import { Card, Group, Stack, Text, Title } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
+import { Button } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHealth } from './useHealth';
 
@@ -15,7 +16,7 @@ export function StatusPage() {
       <Group justify="space-between">
         <Title order={2}>Home dashboard</Title>
         <Button
-          variant="light"
+          kind="soft"
           leftSection={<IconRefresh size={16} />}
           loading={health.isFetching}
           onClick={() => {

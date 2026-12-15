@@ -1,6 +1,7 @@
-import { Button, Text } from '@mantine/core';
+import { Text } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
+import { Button } from '@/shared/ds';
 import { useFrame, WidgetTile } from '@/shared/board';
 import { useGoals } from './goalsStore';
 
@@ -23,7 +24,7 @@ export function KeptTile() {
         {kept === 1 ? '1 goal kept for the parents' : `${kept} goals kept for the parents`}
       </Text>
       <Button
-        variant="default"
+        kind="quiet"
         mt="auto"
         leftSection={<IconLock aria-hidden />}
         onClick={() => {

@@ -10,6 +10,12 @@ export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
 
+// Bases: what every screen is built from. A screen says what a thing is
+// for, and the look follows.
+export { Badge } from './base/Badge';
+export { Button } from './base/Button';
+export { Callout } from './base/Callout';
+
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';

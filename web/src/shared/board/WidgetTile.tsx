@@ -1,8 +1,8 @@
-import { ActionIcon, Button, Group, Menu, Popover } from '@mantine/core';
+import { ActionIcon, Group, Menu, Popover } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ComponentType, ReactNode } from 'react';
-import { Notice, pick, Tile } from '@/shared/ds';
+import { Button, Notice, pick, Tile } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
@@ -117,7 +117,7 @@ function body<Data>(content: Content<Data>): ReactNode {
         detail={query.error.message}
         action={
           <Button
-            variant="default"
+            kind="quiet"
             onClick={() => {
               void query.refetch();
             }}
@@ -154,7 +154,7 @@ function Actions({ actions, title }: { actions: readonly TileAction[]; title: st
             <Button
               key={action.label}
               size="compact-sm"
-              variant="default"
+              kind="quiet"
               leftSection={action.icon ? <action.icon aria-hidden /> : undefined}
               onClick={() => {
                 run(action);

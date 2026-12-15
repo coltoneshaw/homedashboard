@@ -1,4 +1,5 @@
-import { Badge, Tooltip } from '@mantine/core';
+import { Tooltip } from '@mantine/core';
+import { Badge } from '@/shared/ds';
 import { useHealth } from './useHealth';
 
 /**
@@ -8,27 +9,19 @@ export function HealthBadge() {
   const health = useHealth();
 
   if (health.isPending) {
-    return (
-      <Badge color="gray" variant="light">
-        API …
-      </Badge>
-    );
+    return <Badge tone="plain">API …</Badge>;
   }
   if (health.isError) {
     return (
       <Tooltip label={health.error.message}>
-        <Badge color="red" variant="light">
-          API down
-        </Badge>
+        <Badge tone="urgent">API down</Badge>
       </Tooltip>
     );
   }
   const isOk = health.data.status === 'ok';
   return (
     <Tooltip label={`version ${health.data.version}, database ${health.data.database}`}>
-      <Badge color={isOk ? 'teal' : 'orange'} variant="light">
-        {isOk ? 'API ok' : 'API degraded'}
-      </Badge>
+      <Badge tone={isOk ? 'good' : 'attention'}>{isOk ? 'API ok' : 'API degraded'}</Badge>
     </Tooltip>
   );
 }

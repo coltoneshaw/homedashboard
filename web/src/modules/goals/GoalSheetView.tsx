@@ -1,8 +1,8 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Group, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { GoalForm, GoalSheet, GoalStatus, goalStanding, samplePeople } from '@/shared/ds';
+import { Button, GoalForm, GoalSheet, goalStanding, GoalStatus, samplePeople } from '@/shared/ds';
 import { displayOf } from './goalDisplay';
 import { GOAL_SHEET } from './goalsBoard';
 import { pillars } from './goalsFixtures';
@@ -57,7 +57,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                         <Group gap="xs" wrap="nowrap">
                           <GoalStatus status={goal.status} />
                           <Button
-                            variant="default"
+                            kind="quiet"
                             size="compact-md"
                             aria-label={`Open ${goal.title} from the group`}
                             onClick={() => {

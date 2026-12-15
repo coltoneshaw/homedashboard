@@ -1,4 +1,5 @@
-import { Alert, Badge, Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Card, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Badge, Callout } from '@/shared/ds';
 import { sampleIntegrations } from './adminFixtures';
 
 /**
@@ -11,9 +12,9 @@ export function IntegrationsAdmin() {
         <Title order={2}>Integrations</Title>
         <Text c="dimmed">Outside services the dashboard reads from.</Text>
       </Stack>
-      <Alert title="Nothing is connected yet">
+      <Callout kind="info" title="Nothing is connected yet">
         The wall runs on sample content until each service is connected here.
-      </Alert>
+      </Callout>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         {sampleIntegrations.map((service) => (
           <Card key={service.name} withBorder>
@@ -22,7 +23,7 @@ export function IntegrationsAdmin() {
                 <Title order={3} size="h4">
                   {service.name}
                 </Title>
-                <Badge variant="default">Not connected</Badge>
+                <Badge tone="plain">Not connected</Badge>
               </Group>
               <Text c="dimmed">{service.feeds}</Text>
             </Stack>
