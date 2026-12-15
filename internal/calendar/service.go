@@ -112,6 +112,9 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. 409 "+
 			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
 		kit.Tells("calendar.event_changed", ID)), s.addEvent)
+	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
+		"One event", "Calendar", auth.CapParent,
+		kit.Describe("An event of a calendar that is on the wall, as it is kept, to change it from.")), s.getEvent)
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
 		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own."),

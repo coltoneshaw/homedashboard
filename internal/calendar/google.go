@@ -51,7 +51,7 @@ func (s *Service) Integrations() []home.Integration {
 	return []home.Integration{{
 		Key:     Google,
 		Name:    "Google Calendar",
-		Detail:  "Each parent's calendars on the wall, both ways: read from Google, and what is added or changed here is written back. Pick which to show under Admin, Calendar.",
+		Detail:  "Each parent's calendars, read and written.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
 		//nolint:gosec // G101: these are Google's public addresses, not a credential
 		OAuth: &outside.OAuth{
@@ -121,7 +121,12 @@ func (s *Service) heldEvents(ctx context.Context, id string) ([]home.Held, error
 	out := make([]home.Held, 0, len(kept))
 	for i := range kept {
 		e := shown(&kept[i], local)
-		out = append(out, home.Held{ID: e.ID, Name: e.Title, Detail: e.DayLabel + ", " + e.TimeLabel})
+		day := e.DayLabel
+		if e.Start.Year() != local.Today.Year {
+			// Next year's are told from this year's.
+			day += " " + strconv.Itoa(e.Start.Year())
+		}
+		out = append(out, home.Held{ID: e.ID, Name: e.Title, Detail: day + ", " + e.TimeLabel})
 	}
 	return out, nil
 }

@@ -146,6 +146,19 @@ func (s *Service) editable(ctx context.Context, id int64) (event, feed, *outside
 	return e, f, conn, err
 }
 
+func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	e, err := getShownEvent(ctx, s.deps.DB, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	shownAs := shown(&e, local)
+	return &eventOutput{Body: toWireEvent(&shownAs)}, nil
+}
+
 type setEventInput struct {
 	kit.IDPath
 	Body wire.CalendarEventInput

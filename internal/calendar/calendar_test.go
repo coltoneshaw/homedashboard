@@ -667,6 +667,12 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 		}
 	}
 
+	// Read on its own, to change it from.
+	if got := apitest.Decode[wire.CalendarEvent](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID), nil)); got.Title != "Picnic" || !got.IsEditable {
+		t.Fatalf("the event read on its own: %+v", got)
+	}
+
 	// Changed, to two whole days: Google is given days, the last not
 	// included, and the wall has the new words.
 	change := fmt.Sprintf("/api/v1/calendar/events/%d", made.EntryID)
