@@ -35,8 +35,14 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await expect(built.getByRole('listitem', { name: 'Google Calendar' })).toBeVisible();
   await expect(built.getByRole('listitem', { name: 'Budget' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
-  await page.getByRole('link', { name: 'See everything that was fetched' }).click();
+  // An integration's own link narrows the log to it.
+  await built
+    .getByRole('listitem', { name: 'Google Calendar' })
+    .getByRole('link', { name: 'Logs' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
+  await expect(page).toHaveURL(/about=google_calendar/);
+  await page.goto('/admin/logs');
   // Signing in as a parent was a change made through the API: it is here.
   await page.getByRole('rowheader').first().click();
   await expect(page.getByLabel('The record as JSON')).toBeVisible();
