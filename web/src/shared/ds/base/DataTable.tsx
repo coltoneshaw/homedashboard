@@ -35,6 +35,18 @@ interface DataTableProperties<Row> {
   Rows light up under the pointer: each row is something to act on.
   */
   isHoverable?: boolean;
+  /**
+  Close rows, for a long list that is scanned: a log.
+  */
+  isDense?: boolean;
+  /**
+  Makes each row something to open, by a press or by Enter on it.
+  */
+  onOpen?: (row: Row) => void;
+  /**
+  The row that is open now, by its key.
+  */
+  openKey?: string | number | undefined;
 }
 
 /**
@@ -50,10 +62,17 @@ export function DataTable<Row>({
   empty,
   isPlain = false,
   isHoverable = false,
+  isDense = false,
+  onOpen,
+  openKey,
 }: DataTableProperties<Row>) {
   return (
     <Table.ScrollContainer minWidth={minWidth}>
-      <Table verticalSpacing="sm" striped={!isPlain} highlightOnHover={isHoverable}>
+      <Table
+        verticalSpacing={isDense ? 6 : 'sm'}
+        striped={!isPlain}
+        highlightOnHover={isHoverable || onOpen !== undefined}
+      >
         <Table.Thead>
           <Table.Tr>
             {columns.map((column) => (
@@ -71,7 +90,20 @@ export function DataTable<Row>({
             </Table.Tr>
           ) : null}
           {rows.map((row, index) => (
-            <Table.Tr key={rowKey(row)}>
+            <Table.Tr
+              key={rowKey(row)}
+              {...(onOpen && {
+                tabIndex: 0,
+                style: { cursor: 'pointer' },
+                'aria-selected': rowKey(row) === openKey,
+                onClick: () => {
+                  onOpen(row);
+                },
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
+                },
+              })}
+            >
               {columns.map((column) =>
                 column.isRowHeader ? (
                   <Table.Th key={column.header} scope="row">

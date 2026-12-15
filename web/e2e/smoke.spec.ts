@@ -38,9 +38,9 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.getByRole('link', { name: 'See everything that was fetched' }).click();
   await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
   // Signing in as a parent was a change made through the API: it is here.
-  await expect(
-    page.getByRole('list', { name: 'Log entries' }).getByRole('listitem').first(),
-  ).toBeVisible();
+  await page.getByRole('rowheader').first().click();
+  await expect(page.getByLabel('The record as JSON')).toBeVisible();
+  await page.getByRole('button', { name: 'Close the panel' }).click();
   await page.getByRole('combobox', { name: 'Level' }).selectOption('error');
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');

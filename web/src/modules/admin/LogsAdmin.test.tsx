@@ -79,7 +79,9 @@ function stubLogs(asked: string[] = []) {
           (query.get('source') ?? entry.source) === entry.source &&
           (query.get('module') ?? entry.module) === entry.module &&
           (query.get('subject') ?? entry.subject) === entry.subject &&
-          entry.message.toLowerCase().includes((query.get('q') ?? '').toLowerCase()),
+          `${entry.message} ${entry.requestId}`
+            .toLowerCase()
+            .includes((query.get('q') ?? '').toLowerCase()),
       );
       // Pretend there is always an older page until 200 are asked for.
       return logList({ entries, hasMore: Number(query.get('limit')) < 200 });
@@ -87,56 +89,85 @@ function stubLogs(asked: string[] = []) {
   });
 }
 
+/**
+The message of each line shown, top to bottom.
+*/
+async function shown() {
+  await screen.findByRole('columnheader', { name: 'Message' });
+  return screen.getAllByRole('rowheader').map((cell) => cell.textContent);
+}
+
 describe('LogsAdmin', () => {
-  it('lists what happened newest first: level, what, the error, who and from where', async () => {
+  it('lists what happened newest first, a column each: when, level, caller, what, who, where', async () => {
     stubLogs();
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    const lines = within(await screen.findByRole('list', { name: 'Log entries' })).getAllByRole(
-      'listitem',
-    );
-    expect(lines.map((line) => line.getAttribute('aria-label'))).toEqual([
-      'error Read Google Calendar',
-      'warn Change the settings',
-      'info Read Budget',
+    const headers = await screen.findAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Time',
+      'Level',
+      'Caller',
+      'Message',
+      'Who',
+      'IP',
+      'Took',
     ]);
-    expect(lines[0]).toHaveTextContent(
-      'upstream_refused: outside: GET www.googleapis.com answered 403: outside: refused',
+    const [failed, refused, worked] = screen.getAllByRole('row').slice(1);
+    expect(failed).toHaveTextContent('error');
+    expect(failed).toHaveTextContent('calendar.sync');
+    expect(failed).toHaveTextContent(
+      'Read Google Calendarupstream_refused: outside: GET www.googleapis.com answered 403: outside: refused',
     );
-    expect(lines[0]).toHaveTextContent('calendar.sync · system · 10200 ms');
-    expect(lines[1]).toHaveTextContent('forbidden: Forbidden');
-    expect(lines[1]).toHaveTextContent('platform.update-settings · Kitchen wall · 192.168.1.20');
-    expect(lines[2]).toHaveTextContent('money.sync · Haley');
+    expect(failed).toHaveTextContent('system');
+    expect(failed).toHaveTextContent('10.20 s');
+    expect(refused).toHaveTextContent('warn');
+    expect(refused).toHaveTextContent('platform.update-settings');
+    expect(refused).toHaveTextContent('forbidden: Forbidden');
+    expect(refused).toHaveTextContent('Kitchen wall');
+    expect(refused).toHaveTextContent('192.168.1.20');
+    expect(worked).toHaveTextContent('money.sync');
+    expect(worked).toHaveTextContent('Haley');
+    expect(worked).toHaveTextContent('420 ms');
   });
 
-  it('opens a line to its whole record as JSON', async () => {
+  it('opens a line beside the list: its attributes, its calls and the record as JSON', async () => {
     stubLogs();
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Show the record of Change the settings' }),
+    await userEvent.click(await screen.findByRole('rowheader', { name: /Read Google Calendar/ }));
+    const panel = within(await screen.findByRole('dialog', { name: 'Read Google Calendar' }));
+    expect(panel.getByRole('rowheader', { name: 'code' }).closest('tr')).toHaveTextContent(
+      'upstream_refused',
     );
-    const record = screen.getByLabelText('The record of Change the settings');
-    expect(JSON.parse(record.textContent)).toEqual(everything[1]);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Hide the record of Change the settings' }),
+    expect(panel.getByRole('rowheader', { name: 'fetched' }).closest('tr')).toHaveTextContent('12');
+    const call = panel.getByRole('rowheader', {
+      name: 'GET www.googleapis.com/calendar/v3/users/me/calendarList',
+    });
+    expect(call.closest('tr')).toHaveTextContent('403');
+    expect(call.closest('tr')).toHaveTextContent('PERMISSION_DENIED');
+    expect(JSON.parse(panel.getByLabelText('The record as JSON').textContent)).toEqual(
+      everything[0],
     );
-    expect(screen.queryByLabelText('The record of Change the settings')).toBeNull();
+    expect(panel.getByRole('separator', { name: 'Resize the panel' })).toBeVisible();
+
+    // Another line takes its place; the cross closes it.
+    await userEvent.click(screen.getByRole('rowheader', { name: /Change the settings/ }));
+    const next = within(await screen.findByRole('dialog', { name: 'Change the settings' }));
+    await userEvent.click(next.getByRole('button', { name: 'Show everything from this request' }));
+    expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue('abc123def456');
+    await userEvent.click(screen.getByRole('button', { name: 'Close the panel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('narrows by level, code, source, module and words, and clears', async () => {
     const asked: string[] = [];
     stubLogs(asked);
     renderUi(<AdminPage />, { route: '/logs', surface: 'admin' });
-    const shown = async () => {
-      const list = await screen.findByRole('list', { name: 'Log entries' });
-      return within(list)
-        .getAllByRole('listitem')
-        .map((line) => line.getAttribute('aria-label'));
-    };
     expect(await shown()).toHaveLength(3);
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Level' }), 'Errors only');
     await screen.findByRole('button', { name: 'Clear filters' });
-    expect(await shown()).toEqual(['error Read Google Calendar']);
+    const failures = await shown();
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('Read Google Calendar');
 
     await userEvent.selectOptions(
       screen.getByRole('combobox', { name: 'Level' }),
@@ -150,14 +181,14 @@ describe('LogsAdmin', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Source' }), 'API requests');
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Module' }), 'Platform');
     await userEvent.click(await screen.findByRole('button', { name: 'Show older' }));
-    expect(await shown()).toEqual(['warn Change the settings']);
+    expect(await shown()).toEqual(['Change the settingsforbidden: Forbidden']);
     expect(asked).toContain('level=debug&code=forbidden&source=api&module=platform&limit=200');
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Search' }), 'budget');
     await screen.findByRole('button', { name: 'Clear filters' });
     expect(asked).toContain('level=info&q=budget&limit=100');
-    expect(await shown()).toEqual(['info Read Budget']);
+    expect(await shown()).toEqual(['Read Budget']);
   });
 
   it('says so when nothing matches', async () => {

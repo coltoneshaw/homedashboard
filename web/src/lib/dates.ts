@@ -142,3 +142,23 @@ export function whenWords(instant: string, timeZone: string): string {
     minute: '2-digit',
   }).format(new Date(instant));
 }
+
+/**
+An instant the API sent, to the millisecond, in a zone, as a log shows it:
+"Dec 14 10:05:12.473".
+*/
+export function stampWords(instant: string, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat(LOCALE, {
+    timeZone,
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((each) => each.type === type)?.value ?? '';
+  return `${part('month')} ${part('day')} ${part('hour')}:${part('minute')}:${part('second')}.${part('fractionalSecond')}`;
+}

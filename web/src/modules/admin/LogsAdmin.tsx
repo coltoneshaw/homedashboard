@@ -1,10 +1,10 @@
-import { Code, Divider, Group, NativeSelect, Stack, TextInput } from '@mantine/core';
-import { Fragment, useState } from 'react';
+import { Code, CopyButton, Group, NativeSelect, Stack, TextInput } from '@mantine/core';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { whenWords } from '@/lib/dates';
-import type { LogEntry } from '@/lib/wire';
+import { stampWords } from '@/lib/dates';
+import type { LogCall, LogEntry } from '@/lib/wire';
 import { useNow, useRegistry } from '@/shared/board';
-import { Badge, Button, Panel, Text, TextLink, Title } from '@/shared/ds';
+import { Badge, Button, DataTable, Panel, SidePanel, Text, TextLink, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { exportAddress, useLogs } from './useLogs';
 import type { LogFilter } from './useLogs';
@@ -36,53 +36,126 @@ Who did it, in a few words.
 function actorWords({ actor }: LogEntry): string {
   if (actor.kind === 'system') return 'system';
   if (actor.kind === 'anonymous') return 'not signed in';
-  if (actor.kind === 'token') return 'a service token';
-  return actor.name === '' ? `a ${actor.kind}` : actor.name;
+  if (actor.kind === 'token') return 'service token';
+  return actor.name === '' ? actor.kind : actor.name;
+}
+
+function tookWords(milliseconds: number): string {
+  return milliseconds < 1000
+    ? `${String(milliseconds)} ms`
+    : `${(milliseconds / 1000).toFixed(2)} s`;
 }
 
 /**
-One line of the log: when, its level, what was done and by what, the error
-when there was one, and a button that opens the whole record.
+One entry looked at closely: its attributes by name, what it carried, the
+calls it made, and the record itself as JSON to copy.
 */
-function Line({ entry, timezone }: { entry: LogEntry; timezone: string }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const about = [entry.caller, actorWords(entry), entry.ip, `${String(entry.durationMs)} ms`];
+function Record({
+  entry,
+  timezone,
+  onFollow,
+}: {
+  entry: LogEntry;
+  timezone: string;
+  onFollow: (requestId: string) => void;
+}) {
+  const record = JSON.stringify(entry, null, 2);
+  const attributes: [string, string][] = [
+    ['time', stampWords(entry.time, timezone)],
+    ['level', entry.level],
+    ['code', entry.code],
+    ['error', entry.error],
+    ['detail', entry.detail],
+    ['caller', entry.caller],
+    ['source', entry.source],
+    ['subject', entry.subject],
+    ['actor', `${actorWords(entry)} (${entry.actor.kind})`],
+    ['ip', entry.ip],
+    ['requestId', entry.requestId],
+    ['duration', tookWords(entry.durationMs)],
+    ...Object.entries(entry.fields).map(([name, value]): [string, string] => [name, value]),
+  ];
   return (
-    <Stack gap="xs" role="listitem" aria-label={`${entry.level} ${entry.message}`} px="md" py="sm">
-      <Group gap="md" wrap="nowrap" align="flex-start">
-        <Text size="sm" tone="quiet" miw={132}>
-          {whenWords(entry.time, timezone)}
-        </Text>
-        <Badge tone={tones[entry.level]} size="sm" miw={64}>
-          {entry.level}
-        </Badge>
-        <Stack gap={0} flex={1} miw={0}>
-          <Text kind="strong">{entry.message}</Text>
-          {entry.code === '' ? null : (
-            <Text size="sm" tone="attention">
-              {entry.code}: {entry.error}
-            </Text>
-          )}
-          <Text size="sm" tone="quiet">
-            {about.filter((part) => part !== '').join(' · ')}
-          </Text>
+    <Stack gap="lg">
+      <DataTable<[string, string]>
+        rows={attributes.filter(([, value]) => value !== '')}
+        rowKey={([name]) => name}
+        minWidth={280}
+        isPlain
+        isDense
+        columns={[
+          { header: 'Attribute', cell: ([name]) => name, isRowHeader: true },
+          {
+            header: 'Value',
+            cell: ([name, value]) => (
+              <Text size="sm" kind="code" tone={name === 'error' ? 'attention' : 'plain'}>
+                {value}
+              </Text>
+            ),
+          },
+        ]}
+      />
+      {entry.requestId === '' ? null : (
+        <Group>
+          <Button
+            kind="quiet"
+            onClick={() => {
+              onFollow(entry.requestId);
+            }}
+          >
+            Show everything from this request
+          </Button>
+        </Group>
+      )}
+      {entry.calls.length === 0 ? null : (
+        <Stack gap="xs">
+          <Text kind="label">Outside calls</Text>
+          <DataTable<LogCall>
+            rows={entry.calls}
+            rowKey={(call) => `${String(entry.calls.indexOf(call))} ${call.request}`}
+            minWidth={360}
+            isPlain
+            isDense
+            columns={[
+              {
+                header: 'Request',
+                cell: (call) => (
+                  <Text size="sm" kind="code">
+                    {call.request}
+                  </Text>
+                ),
+                isRowHeader: true,
+              },
+              {
+                header: 'Status',
+                cell: (call) =>
+                  call.status === '' ? null : (
+                    <Badge tone={call.isOk ? 'good' : 'urgent'} size="sm">
+                      {call.status}
+                    </Badge>
+                  ),
+              },
+              { header: 'Took', cell: (call) => tookWords(call.durationMs) },
+              { header: 'Note', cell: (call) => call.note },
+            ]}
+          />
         </Stack>
-        <Button
-          kind="bare"
-          aria-expanded={isOpen}
-          aria-label={`${isOpen ? 'Hide' : 'Show'} the record of ${entry.message}`}
-          onClick={() => {
-            setIsOpen(!isOpen);
-          }}
-        >
-          {isOpen ? 'Hide' : 'Details'}
-        </Button>
-      </Group>
-      {isOpen ? (
-        <Code block aria-label={`The record of ${entry.message}`}>
-          {JSON.stringify(entry, null, 2)}
+      )}
+      <Stack gap="xs">
+        <Group justify="space-between">
+          <Text kind="label">Record</Text>
+          <CopyButton value={record}>
+            {({ copied, copy }) => (
+              <Button kind="bare" onClick={copy}>
+                {copied ? 'Copied' : 'Copy JSON'}
+              </Button>
+            )}
+          </CopyButton>
+        </Group>
+        <Code block aria-label="The record as JSON">
+          {record}
         </Code>
-      ) : null}
+      </Stack>
     </Stack>
   );
 }
@@ -90,13 +163,14 @@ function Line({ entry, timezone }: { entry: LogEntry; timezone: string }) {
 /**
 Admin, Logs: everything the dashboard did, newest first, one line each: a
 change made through the API, a read of an outside service, a module's own
-work. Each line opens to its whole record as JSON, and the same records
-download as a file. What it is narrowed to is in the address, so a link can
+work. A line opens beside the list with its whole record, and the same
+records download as a file. What it is narrowed to is in the address, so a link can
 open it already narrowed.
 */
 export function LogsAdmin() {
   const [parameters, setParameters] = useSearchParams();
   const [limit, setLimit] = useState(PAGE);
+  const [openId, setOpenId] = useState<number>();
   const { modules } = useRegistry();
   const { timezone } = useNow();
   const level = levels.find((each) => each.value === parameters.get('level'))?.value ?? 'info';
@@ -123,6 +197,7 @@ export function LogsAdmin() {
   };
   const isNarrowed = Object.keys(filter).length > 1 || level !== 'info';
   const codes = log.data?.codes ?? [];
+  const open = log.data?.entries.find((entry) => entry.id === openId);
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-end">
@@ -207,14 +282,69 @@ export function LogsAdmin() {
             </Panel>
           ) : (
             <Stack gap="md">
-              <Panel kind="outlined" p={0} role="list" aria-label="Log entries">
-                {list.entries.map((entry, index) => (
-                  <Fragment key={entry.id}>
-                    {index === 0 ? null : <Divider />}
-                    <Line entry={entry} timezone={timezone} />
-                  </Fragment>
-                ))}
-              </Panel>
+              <DataTable<LogEntry>
+                rows={list.entries}
+                rowKey={(entry) => entry.id}
+                minWidth={980}
+                isDense
+                isPlain
+                onOpen={(entry) => {
+                  setOpenId(entry.id === openId ? undefined : entry.id);
+                }}
+                openKey={openId}
+                columns={[
+                  {
+                    header: 'Time',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code" tone="quiet" style={{ whiteSpace: 'nowrap' }}>
+                        {stampWords(entry.time, timezone)}
+                      </Text>
+                    ),
+                  },
+                  {
+                    header: 'Level',
+                    cell: (entry) => (
+                      <Badge tone={tones[entry.level]} size="sm">
+                        {entry.level}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    header: 'Caller',
+                    cell: (entry) => (
+                      <Text size="sm" kind="code">
+                        {entry.caller}
+                      </Text>
+                    ),
+                  },
+                  {
+                    header: 'Message',
+                    isRowHeader: true,
+                    cell: (entry) => (
+                      <Stack gap={0}>
+                        <Text size="sm" kind="strong">
+                          {entry.message}
+                        </Text>
+                        {entry.code === '' ? null : (
+                          <Text size="sm" kind="code" tone="attention">
+                            {entry.code}: {entry.error}
+                          </Text>
+                        )}
+                      </Stack>
+                    ),
+                  },
+                  { header: 'Who', cell: (entry) => actorWords(entry) },
+                  { header: 'IP', cell: (entry) => entry.ip },
+                  {
+                    header: 'Took',
+                    cell: (entry) => (
+                      <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
+                        {tookWords(entry.durationMs)}
+                      </Text>
+                    ),
+                  },
+                ]}
+              />
               {list.hasMore && limit < MOST ? (
                 <Group justify="center">
                   <Button
@@ -231,6 +361,24 @@ export function LogsAdmin() {
           )
         }
       </QueryState>
+      <SidePanel
+        name="log"
+        opened={open !== undefined}
+        onClose={() => {
+          setOpenId(undefined);
+        }}
+        title={open?.message ?? ''}
+      >
+        {open ? (
+          <Record
+            entry={open}
+            timezone={timezone}
+            onFollow={(requestId) => {
+              narrow('q', requestId);
+            }}
+          />
+        ) : null}
+      </SidePanel>
     </Stack>
   );
 }

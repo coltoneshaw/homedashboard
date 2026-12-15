@@ -7,8 +7,9 @@ How heavy the words are.
 - body: a sentence.
 - strong: the name of the thing, or the number that matters.
 - label: a small heading over a group of things.
+- code: something a machine wrote, read letter by letter: an id, an address.
 */
-type TextKind = 'body' | 'strong' | 'label';
+type TextKind = 'body' | 'strong' | 'label' | 'code';
 
 /**
 How loud the words are.
@@ -19,10 +20,11 @@ How loud the words are.
 */
 type TextTone = 'plain' | 'quiet' | 'attention';
 
-const kinds: Record<TextKind, Pick<MantineTextProperties, 'fw' | 'variant'>> = {
+const kinds: Record<TextKind, Pick<MantineTextProperties, 'fw' | 'ff' | 'variant'>> = {
   body: {},
   strong: { fw: 700 },
   label: { variant: 'label' },
+  code: { ff: 'monospace' },
 };
 
 const tones: Record<TextTone, Pick<MantineTextProperties, 'c'>> = {
