@@ -1,16 +1,10 @@
-import {
-  Button,
-  Group,
-  Indicator,
-  Paper,
-  Stack,
-  Text,
-  UnstyledButton,
-  VisuallyHidden,
-} from '@mantine/core';
+import { Group, Indicator, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconMicrophone, IconVolume } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { Link } from 'react-router';
+import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
@@ -82,7 +76,7 @@ export function Dock({
   faces,
 }: DockProperties) {
   return (
-    <Paper component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
+    <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
       <Group justify="space-between" gap="sm">
         <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')} maw="100%">
           {items.map((item) => (
@@ -101,7 +95,7 @@ export function Dock({
               >
                 <Stack gap={0} align="center">
                   <item.icon className={pick(classes, 'icon')} aria-hidden />
-                  <Text size="sm" fw={700} inherit={false}>
+                  <Text size="sm" kind="strong" inherit={false}>
                     {item.label}
                   </Text>
                 </Stack>
@@ -115,7 +109,7 @@ export function Dock({
         <Group gap="sm" wrap="nowrap" visibleFrom="sm">
           <Button
             size="lg"
-            color="sun"
+            kind="family"
             leftSection={<IconMicrophone aria-hidden />}
             onClick={onTalk}
           >
@@ -123,7 +117,7 @@ export function Dock({
           </Button>
           <Button
             size="lg"
-            variant={isReading ? 'filled' : 'default'}
+            kind={isReading ? 'primary' : 'quiet'}
             leftSection={<IconVolume aria-hidden />}
             aria-pressed={isReading}
             onClick={onToggleReading}
@@ -132,7 +126,7 @@ export function Dock({
           </Button>
         </Group>
         <Group gap="sm" wrap="nowrap">
-          <Text size="sm" fw={700} visibleFrom="lg">
+          <Text size="sm" kind="strong" visibleFrom="lg">
             Tap your face
           </Text>
           {people.map((person) => (
@@ -149,6 +143,6 @@ export function Dock({
           ))}
         </Group>
       </Group>
-    </Paper>
+    </Panel>
   );
 }

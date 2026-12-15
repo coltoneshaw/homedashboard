@@ -1,5 +1,7 @@
-import { Group, Text, Title, UnstyledButton } from '@mantine/core';
+import { Group, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { Tile } from '../layout/Tile';
 import type { TileSize } from '../layout/tileSize';
@@ -64,7 +66,7 @@ export function GoalCardContent({
         )}
       </Group>
       {standing ? (
-        <Text size="sm" c="dimmed">
+        <Text size="sm" tone="quiet">
           {standing}
         </Text>
       ) : null}

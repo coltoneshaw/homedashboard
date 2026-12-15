@@ -13,6 +13,7 @@ import {
   DinnerBlock,
   Dock,
   FacePicker,
+  Form,
   GoalCard,
   IconButton,
   Ladder,
@@ -47,6 +48,7 @@ import {
   WeekAhead,
   WeekStrip,
 } from '@/shared/ds';
+import type { FormField } from '@/shared/ds';
 import { useRegistry } from '@/shared/board';
 import {
   sampleLadder,
@@ -97,6 +99,20 @@ const panelKinds = [
 ] as const;
 
 const headingOrders = [1, 2, 3, 4, 5] as const;
+
+interface PlantDraft {
+  name: string;
+  room: string;
+  dryAfterDays: number;
+  isIndoors: boolean;
+}
+
+const plantFields: readonly FormField<PlantDraft>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+  { kind: 'select', key: 'room', label: 'Room', options: ['Kitchen', 'Porch', 'Office'] },
+  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+  { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
+];
 const [colton, haley, philip, winston] = samplePeople;
 
 /**
@@ -110,6 +126,12 @@ export function DesignPage() {
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
   const [isReading, setIsReading] = useState(false);
+  const [plant, setPlant] = useState<PlantDraft>({
+    name: '',
+    room: 'Kitchen',
+    dryAfterDays: 3,
+    isIndoors: true,
+  });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
 
@@ -751,6 +773,26 @@ export function DesignPage() {
               </Text>
             </Specimen>
             <Specimen
+              name="Form"
+              use="An add or an edit, described as a list of fields. It draws each input, checks what was typed on submit and says what is wrong under the field. CrudAdmin is this in a dialog over a table."
+            >
+              <Form
+                fields={plantFields}
+                value={plant}
+                onChange={setPlant}
+                onSubmit={setPlant}
+                submitLabel="Add the plant"
+              />
+            </Specimen>
+            <Specimen
+              name="WhoDialog"
+              use="Asks which of the family something is for, with faces to tap: who did the job, who is asking for the film. One tap and it closes."
+            >
+              <Text size="sm" tone="quiet">
+                Opens over the page: see Chores, tick a job that is up for grabs.
+              </Text>
+            </Specimen>
+            <Specimen
               name="Callout"
               use="A message in the flow of a page about what it just did: an error in the server's own words, or that it saved. For an empty block use Notice."
             >
@@ -761,6 +803,8 @@ export function DesignPage() {
               <Callout kind="info" title="Nothing is connected yet">
                 The wall runs on sample content until each service is connected.
               </Callout>
+              <Callout kind="attention" title="3 to buy before you can cook this" />
+              <Callout kind="family" title="Ready to cook" />
             </Specimen>
             <Specimen
               name="PersonAvatar"

@@ -1,4 +1,7 @@
-import { Button, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Button } from '../base/Button';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { AheadPill } from './AheadPill';
@@ -70,10 +73,10 @@ export function MealCard({
     return (
       <Tile tone="empty">
         <Title order={5}>{day}</Title>
-        <Text c="dimmed">Not planned yet</Text>
+        <Text tone="quiet">Not planned yet</Text>
         {onPick ? (
           <Group mt="auto">
-            <Button color="sun" size="sm" onClick={onPick}>
+            <Button kind="family" size="sm" onClick={onPick}>
               Pick a dinner
             </Button>
           </Group>
@@ -91,7 +94,7 @@ export function MealCard({
           <Text size="sm">with {meal.sides.join(', ')}</Text>
         ) : null}
         {meal.note ? (
-          <Text size="sm" c="dimmed">
+          <Text size="sm" tone="quiet">
             {meal.note}
           </Text>
         ) : null}
@@ -123,7 +126,7 @@ export function MealCard({
           />
         ) : null}
         {onChange ? (
-          <Button variant="default" size="xs" ml="auto" onClick={onChange}>
+          <Button kind="quiet" size="xs" ml="auto" onClick={onChange}>
             Change
           </Button>
         ) : null}

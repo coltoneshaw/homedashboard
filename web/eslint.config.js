@@ -223,7 +223,7 @@ export default tseslint.config(
   // block replaces the rule whole.
   {
     files: ['src/**/*.tsx'],
-    ignores: ['src/shared/ds/**'],
+    ignores: ['src/shared/ds/base/**', 'src/shared/ds/theme/**'],
     rules: {
       'no-restricted-imports': [
         'error',

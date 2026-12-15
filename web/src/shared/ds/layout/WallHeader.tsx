@@ -1,5 +1,8 @@
-import { Badge, Group, Stack, Text, Title, useMantineTheme } from '@mantine/core';
+import { Group, Stack, useMantineTheme } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Badge } from '../base/Badge';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { useHeaderTools } from './headerTools';
 import { Lights } from './Lights';
 

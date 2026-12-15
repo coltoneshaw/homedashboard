@@ -13,6 +13,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
@@ -491,15 +492,15 @@ func TestDayJobPublishesOncePerLocalMidnight(t *testing.T) {
 	}
 }
 
-func TestIntegrations(t *testing.T) {
+func TestPlannedIntegrations(t *testing.T) {
 	t.Parallel()
-	list := home.Integrations()
+	list := home.PlannedIntegrations()
 	if len(list) != 9 {
-		t.Fatalf("%d integrations, want 9", len(list))
+		t.Fatalf("%d planned integrations, want 9", len(list))
 	}
 	seen := map[string]bool{}
 	for _, i := range list {
-		if i.Key == "" || i.Name == "" || i.Detail == "" || i.Connected || seen[i.Key] {
+		if !outside.ValidKey(i.Key) || i.Name == "" || i.Detail == "" || seen[i.Key] {
 			t.Errorf("integration: %+v", i)
 		}
 		seen[i.Key] = true

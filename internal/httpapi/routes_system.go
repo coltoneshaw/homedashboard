@@ -11,7 +11,6 @@ import (
 	"github.com/danielgtaylor/huma/v2/sse"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
-	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -19,7 +18,7 @@ import (
 // connection. A variable so a test can shorten it.
 var pingEvery = 20 * time.Second
 
-// registerSystem wires health, the live event stream and the integrations
+// registerSystem wires health and the live event stream
 // list.
 func (s *Server) registerSystem(api huma.API) {
 	huma.Register(api, kit.Op("get-health", http.MethodGet, "/health", "Service health", "System", auth.CapPublic,
@@ -38,9 +37,6 @@ func (s *Server) registerSystem(api huma.API) {
 			"change": wire.LiveChange{},
 			"ping":   wire.LivePing{},
 		}, s.streamEvents)
-
-	huma.Register(api, kit.Op("list-integrations", http.MethodGet, "/integrations", "Outside systems and whether each is connected",
-		"System", auth.CapWall), s.listIntegrations)
 }
 
 type healthOutput struct {
@@ -99,19 +95,4 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 			}
 		}
 	}
-}
-
-type integrationsOutput struct {
-	Body wire.IntegrationList
-}
-
-func (s *Server) listIntegrations(context.Context, *struct{}) (*integrationsOutput, error) {
-	list := home.Integrations()
-	out := &integrationsOutput{Body: wire.IntegrationList{Integrations: make([]wire.Integration, 0, len(list))}}
-	for _, i := range list {
-		out.Body.Integrations = append(out.Body.Integrations, wire.Integration{
-			Key: i.Key, Name: i.Name, Connected: i.Connected, Detail: i.Detail,
-		})
-	}
-	return out, nil
 }

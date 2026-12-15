@@ -14,6 +14,8 @@ import {
   goalViz,
   health,
   integration,
+  integrationField,
+  integrationInput,
   integrationList,
   liveChange,
   liveHello,
@@ -59,6 +61,8 @@ const builders = {
   GoalViz: goalViz,
   Health: health,
   Integration: integration,
+  IntegrationField: integrationField,
+  IntegrationInput: integrationInput,
   IntegrationList: integrationList,
   LiveChange: liveChange,
   LiveHello: liveHello,
@@ -175,8 +179,11 @@ describe('wire fixtures', () => {
     expect(liveHello().version).toBe(health().version);
     expect(liveChange().topics).toContain('todos');
     expect(isTimestamp(livePing().at)).toBe(true);
-    expect(integration().connected).toBe(false);
-    expect(integrationList().integrations.every((item) => !item.connected)).toBe(true);
+    expect(integration().state).toBe('connected');
+    expect(integration().fields.every((field) => field.value !== '')).toBe(true);
+    expect(integrationList().integrations.map((item) => item.state)).toContain('planned');
+    expect(integrationField().key).toBe('url');
+    expect(integrationInput().settings).toEqual({ url: integrationField().value });
 
     // Session and settings.
     const wall = session();

@@ -1,4 +1,8 @@
-import { Box, Button, Group, Paper, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
+import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 
 interface MealDay {
@@ -48,8 +52,8 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
         {days.map((day) => {
           const { dinner } = day;
           const row = (
-            <Paper
-              variant={dinner ? (day.isToday ? 'accent' : 'lane') : 'dashed'}
+            <Panel
+              kind={dinner ? (day.isToday ? 'accent' : 'lane') : 'dashed'}
               radius="sm"
               px="sm"
               py="xs"
@@ -58,11 +62,11 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                 <Title order={5} miw="3ch">
                   {day.weekday}
                 </Title>
-                <Text fw={700} flex={1} truncate {...(dinner ? {} : { c: 'dimmed' })}>
+                <Text kind="strong" flex={1} truncate {...(dinner ? {} : { c: 'dimmed' })}>
                   {dinner?.title ?? 'Not planned yet'}
                 </Text>
               </Group>
-            </Paper>
+            </Panel>
           );
           return onPlanDay && (!dinner || day.canChange) ? (
             <UnstyledButton
@@ -83,7 +87,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
       </Stack>
       {onPlan ? (
         <Group mt="auto">
-          <Button variant="default" size="sm" onClick={onPlan}>
+          <Button kind="quiet" size="sm" onClick={onPlan}>
             Plan meals
           </Button>
         </Group>

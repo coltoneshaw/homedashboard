@@ -7,7 +7,6 @@ import {
   Badge,
   Button,
   Dialog,
-  FacePicker,
   Notice,
   Panel,
   PersonAvatar,
@@ -15,6 +14,7 @@ import {
   Text,
   Tile,
   Title,
+  WhoDialog,
 } from '@/shared/ds';
 import type { filmState } from './filmState';
 import { stateWord } from './filmState';
@@ -318,24 +318,17 @@ export function FilmSheet({ subject, onClose }: SheetProperties) {
           </Flex>
         ) : null}
       </Sheet>
-      <Dialog
+      <WhoDialog
         opened={askingId !== undefined}
+        title="Who is asking?"
+        people={family}
+        onPick={(personId) => {
+          if (askingId !== undefined) movies.ask(askingId, personId);
+        }}
         onClose={() => {
           setAskingId(undefined);
         }}
-        title="Who is asking?"
-        size="xl"
-        centered
-      >
-        <FacePicker
-          people={family}
-          onPick={(personId) => {
-            if (askingId === undefined) return;
-            movies.ask(askingId, personId);
-            setAskingId(undefined);
-          }}
-        />
-      </Dialog>
+      />
     </>
   );
 }

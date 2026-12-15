@@ -198,6 +198,12 @@ func (r *Registry) connect() {
 			if v, ok := svc.(home.YearSource); ok {
 				src.Year = v
 			}
+			if v, ok := svc.(home.Integrator); ok {
+				for _, integration := range v.Integrations() {
+					integration.Module = m.ID
+					src.Integrations = append(src.Integrations, integration)
+				}
+			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
 				r.deps.Bus.AddSink(v)
 			}

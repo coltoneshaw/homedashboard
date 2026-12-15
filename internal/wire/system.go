@@ -33,14 +33,51 @@ type LivePing struct {
 	At time.Time `json:"at"`
 }
 
-// Integration is one outside system the dashboard can be connected to.
+// Integration is one outside system the dashboard can be connected to, and
+// how that is going. It never carries a secret: tokens are given to the
+// server in its environment.
 type Integration struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
-	// Connected is false for everything in this build.
-	Connected bool `json:"connected"`
-	// Detail says what it will bring and in which phase of the plan.
+	// Detail says what it brings to the wall.
 	Detail string `json:"detail"`
+	// Module is the id of the module that uses it, "" while it is planned.
+	Module string `json:"module"`
+	// State is planned (no module has built it), needs_setup (a secret or a
+	// required field is missing), ready (set up, not tried yet), connected
+	// or failing.
+	State string `json:"state" enum:"planned,needs_setup,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'ready' | 'connected' | 'failing'"`
+	// MissingEnv names the environment variables the server was not started
+	// with. The names say what to set, never what it is.
+	MissingEnv []string `json:"missingEnv"`
+	// Fields are what a parent sets for it, with what is set now.
+	Fields []IntegrationField `json:"fields"`
+	// CanCheck is true when Admin can ask it whether it is answering.
+	CanCheck bool `json:"canCheck"`
+	// CheckedAt is when it was last tried.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	// OKAt is when it last answered.
+	OKAt *time.Time `json:"okAt,omitempty"`
+	// Failure says why the last try failed, "" when it did not.
+	Failure string `json:"failure"`
+}
+
+// IntegrationField is one thing a parent sets for an integration.
+type IntegrationField struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	// Help says what to type.
+	Help string `json:"help"`
+	// Value is what it is now: what a parent set, or its default.
+	Value string `json:"value"`
+	// IsRequired means the integration is not set up without it.
+	IsRequired bool `json:"isRequired"`
+}
+
+// IntegrationInput is what a parent sets for an integration: a value for
+// each field, by the field's key. A field left out goes back to its default.
+type IntegrationInput struct {
+	Settings map[string]string `json:"settings" maxProperties:"20"`
 }
 
 // IntegrationList is the answer from GET /api/v1/integrations.

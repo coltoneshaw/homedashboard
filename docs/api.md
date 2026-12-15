@@ -118,16 +118,30 @@ Every response carries `X-Request-Id`. The same id is on the request's log line 
 
 ## 6. Events
 
-A write that other screens should see publishes once, after it has succeeded:
+Every open screen holds one stream (`GET /events`, server-sent events). When something changes, the server says which areas changed, never what changed; each screen reads those areas again with its own permissions. So a kid's wall and a parent's phone both stay current, and neither is sent anything it may not see.
+
+A write says what it tells on its own operation, and the platform publishes it once the handler has answered without an error:
 
 ```go
-s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
+kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered", "Plants",
+	auth.CapWall, kit.Tells("example.watered", "example"))
 ```
 
-- `Type` is `thing.happened`.
-- `Topics` are query-key roots from `web/src/lib/queryKeys.ts`. Every screen refetches what it holds under those roots, so a topic is chosen by asking "which queries are now stale".
-- A refused write publishes nothing. The tests check both.
-- An event that should leave the house carries `Data`, and only then is it offered to webhooks. `notice.raised` does; `notice.updated` and `notice.cleared` do not, so a count ticking up does not buzz a phone twice.
+Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one that has not said:
+
+| Option | For | The handler |
+|---|---|---|
+| `kit.Tells(event, topics...)` | nearly every write | publishes nothing. The platform does, after success, and a refused write tells nobody |
+| `kit.Touches(topics...)` | a write whose event depends on what happened: raising a notice is `notice.raised` or only `notice.updated` | publishes for itself (through `kit.Raise`, `kit.Clear`, `kit.Sync` or the bus). `Touches` names the areas so the screen that made the change still reads them again |
+| `kit.Quiet(why)` | a write that changes nothing another screen shows: signing in | publishes nothing, and says why |
+
+- The event is `thing.happened`. It is what a webhook subscribes to.
+- A topic is the root of a query key on the frontend. A module's topic is its own id; the platform's are in `web/src/lib/queryKeys.ts`. Choose it by asking "which queries are now stale".
+- The topics are generated into `web/src/lib/routes.ts` (`routeTopics`) by `make openapi`, and `useChange` reads them: a change made at one screen refetches the same areas there that the stream refetches everywhere else. Nobody pairs a write with query keys by hand.
+- An event leaves the house as a webhook only when it has a body. A handler gives its operation's event one with `kit.Says(ctx, payload)`; most do not.
+- A job has no request, so it publishes on the bus itself: `s.deps.Bus.Publish(ctx, events.Event{Type: ..., Topics: ...})`.
+
+**When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 7 marks where it goes.
 
 ### Whose an endpoint is
 
@@ -195,21 +209,22 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Start(ctx) error`, `Stop(ctx) error` | what it does when its module comes on and goes off: at boot, at shutdown, and the moment a parent flips the switch. The log names each (`starting module module=goals`) |
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
+| `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect` (`docs/integrations.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
 
-A service is built from `home.Deps` (the store, the clock, the bus, the logger) and reads other modules only through `deps.Src`, never by importing them.
+A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
 
 ## 8. Adding an endpoint
 
 1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
 2. **Queries.** Types and functions in the module's `queries.go` (the platform's are in `internal/store/<area>.go`), each one of the store's four helpers, as `docs/sql.md` lays out. Test them against a real database with `storetest.Open(t)`. Add a round-trip seeder for the new tables beside the migration tests (`registerRoundTrip` in `internal/store`, as `themes_test.go` does), so the test that rolls every migration down has rows in them.
 3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
-4. **Routes.** For a module: a `Routes(api huma.API)` method on its service, in its own package, registering with `kit.Op`. That is all; the server finds it. For the platform: `routes_<area>.go` with a `register<Area>`, added to `areas()` in `routes.go`. A new module is one entry in `modules.New`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
+4. **Routes.** For a module: a `Routes(api huma.API)` method on its service, in its own package, registering with `kit.Op`, and every write saying what it tells (`kit.Tells`, section 6). That is all; the server finds it. For the platform: `routes_<area>.go` with a `register<Area>`, added to `areas()` in `routes.go`. A new module is one entry in `modules.New`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
 5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.
 6. **Generate.** `make types` and `make openapi`. Commit `wire.ts` and `api/openapi.json` with the change.
-7. **Frontend.** A key under a root in `queryKeys.ts`, a named hook in a `.ts` file using `lib/api.ts`, drawn through `QueryState`.
+7. **Frontend.** A read is a named hook in a `.ts` file using `api()` with the module's own keys (`keysFor`); a write is `useChange`. Drawn through `QueryState` or `WidgetTile`.
 8. `make check`.
 
 ## 9. Changing an endpoint

@@ -1,5 +1,5 @@
-import { Badge } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
+import { Badge } from '../base/Badge';
 import { pick } from '../internal/pick';
 import classes from './AheadPill.module.css';
 
@@ -22,7 +22,7 @@ Tapping it ticks it off, and a ticked one goes quiet.
 export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
   if (!onToggle) {
     return (
-      <Badge size="sm" color="coral">
+      <Badge size="sm" tone="attention">
         {note}
       </Badge>
     );

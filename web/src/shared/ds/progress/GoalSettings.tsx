@@ -1,4 +1,5 @@
-import { NativeSelect, SegmentedControl, Stack, Switch, Text } from '@mantine/core';
+import { NativeSelect, SegmentedControl, Stack, Switch } from '@mantine/core';
+import { Text } from '../base/Text';
 import type { TileSize } from '../layout/tileSize';
 import { displayLabels } from './goalProgress';
 import type { GoalDisplay } from './goalProgress';
@@ -82,7 +83,7 @@ export function GoalSettings({
     <Stack gap="md">
       {size ? (
         <Stack gap="xs">
-          <Text fw={700}>How big</Text>
+          <Text kind="strong">How big</Text>
           <SegmentedControl
             aria-label={`Size of ${title}`}
             data={[...sizes]}
@@ -96,7 +97,7 @@ export function GoalSettings({
       ) : null}
       {displays.length > 1 ? (
         <Stack gap="xs">
-          <Text fw={700}>Show it as</Text>
+          <Text kind="strong">Show it as</Text>
           <SegmentedControl
             aria-label={`Show ${title} as`}
             data={displays.map((each) => ({ value: each, label: displayLabels[each] }))}

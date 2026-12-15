@@ -1,4 +1,6 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 import { StarRow } from '../progress/StarRow';
 

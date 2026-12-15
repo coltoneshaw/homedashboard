@@ -1,5 +1,6 @@
-import { Checkbox, Group, Stack, Text } from '@mantine/core';
+import { Checkbox, Group, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './TickRow.module.css';
 
@@ -52,7 +53,7 @@ export function TickRow({
       <Group wrap="nowrap" gap={size === 'lg' ? 'lg' : 'sm'}>
         <Checkbox.Indicator size={size} {...(color ? { color } : {})} />
         <Stack gap={0} flex={1}>
-          <Text className={pick(classes, 'label')} size={size === 'lg' ? 'xl' : 'md'} fw={700}>
+          <Text className={pick(classes, 'label')} size={size === 'lg' ? 'xl' : 'md'} kind="strong">
             {label}
           </Text>
           {detail ? (

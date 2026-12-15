@@ -1,4 +1,6 @@
-import { Badge, Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Text } from '../base/Text';
 import { Tile } from '../layout/Tile';
 import { TickRow } from './TickRow';
 
@@ -70,7 +72,7 @@ export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockPr
       tone={kind === 'get-ahead' ? 'sun' : 'plain'}
       {...(onOpen ? { onOpen } : {})}
     >
-      {tasks.length === 0 ? <Text c="dimmed">{empty}</Text> : null}
+      {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
       <Stack gap="xs">
         {tasks.map((task) => (
           <TickRow
@@ -81,7 +83,7 @@ export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockPr
               onToggle(task.id, isDone);
             }}
             {...detailOf(task)}
-            {...(task.stars ? { aside: <Badge color="sun">{`${task.stars} ★`}</Badge> } : {})}
+            {...(task.stars ? { aside: <Badge tone="family">{`${task.stars} ★`}</Badge> } : {})}
           />
         ))}
       </Stack>

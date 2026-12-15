@@ -1,4 +1,6 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import classes from './Countdown.module.css';
 
@@ -23,7 +25,7 @@ export function BigNumber({ big, small }: BigNumberProperties) {
         {big}
       </Title>
       <Stack gap={0}>
-        <Text fw={700}>{small}</Text>
+        <Text kind="strong">{small}</Text>
       </Stack>
     </Group>
   );

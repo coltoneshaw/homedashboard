@@ -1,4 +1,5 @@
-import { Group, Stack, Title, UnstyledButton } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Title } from '../base/Title';
 import { PersonAvatar } from './PersonAvatar';
 
 interface FacePickerProperties {

@@ -18,6 +18,8 @@ import type {
   EnrollDevice,
   GoalSlice,
   Health,
+  Integration,
+  IntegrationInput,
   IntegrationList,
   ModuleInput,
   ModuleList,
@@ -56,6 +58,8 @@ export interface Routes {
   'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
+  'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
+  'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
@@ -104,6 +108,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
   'POST /goals/{id}/quick-log': ['goals', 'todos'],
+  'PUT /integrations/{key}': ['integrations'],
+  'POST /integrations/{key}/check': ['integrations'],
   'PUT /modules/{id}': ['modules'],
   'PUT /modules/{id}/settings': ['modules'],
   'DELETE /notices': ['notices'],

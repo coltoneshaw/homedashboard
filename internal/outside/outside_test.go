@@ -1,0 +1,124 @@
+package outside_test
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+)
+
+func TestASecretCannotBePrinted(t *testing.T) {
+	t.Parallel()
+	secret := outside.NewSecret("sesame")
+	raw, err := json.Marshal(map[string]any{"token": secret})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logged strings.Builder
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("connecting", "token", secret)
+	for name, text := range map[string]string{
+		"%v": fmt.Sprintf("%v", secret), "%+v": fmt.Sprintf("%+v", struct{ T outside.Secret }{secret}),
+		"%#v": fmt.Sprintf("%#v", secret), "String": secret.String(), "padded": fmt.Sprintf("%10s|%q", secret, secret),
+		"json": string(raw), "slog": logged.String(),
+	} {
+		if strings.Contains(text, "sesame") {
+			t.Errorf("%s shows the secret: %s", name, text)
+		}
+	}
+	if secret.Reveal() != "sesame" || !secret.IsSet() || outside.NewSecret("").IsSet() {
+		t.Fatal("a secret does not give its value to the one caller that asks")
+	}
+}
+
+func TestSecretsComeFromTheEnvironmentByName(t *testing.T) {
+	t.Parallel()
+	secrets := outside.SecretsFromEnv([]string{
+		"INTEGRATION_HOME_ASSISTANT_TOKEN=sesame",
+		"INTEGRATION_STRAVA_CLIENT_SECRET=",
+		"DATABASE_URL=postgres://elsewhere",
+		"malformed",
+	})
+	if got, ok := secrets.Get("home_assistant", "TOKEN"); !ok || got.Reveal() != "sesame" {
+		t.Fatalf("home assistant's token: %v, %v", got, ok)
+	}
+	if _, ok := secrets.Get("strava", "CLIENT_SECRET"); ok {
+		t.Fatal("an empty variable counts as given")
+	}
+	missing := secrets.Missing("strava", []string{"CLIENT_SECRET", "CLIENT_ID"})
+	if !slices.Equal(missing, []string{"INTEGRATION_STRAVA_CLIENT_ID", "INTEGRATION_STRAVA_CLIENT_SECRET"}) {
+		t.Fatalf("missing: %v", missing)
+	}
+	if got := secrets.Missing("home_assistant", []string{"TOKEN"}); got != nil {
+		t.Fatalf("missing for one that has everything: %v", got)
+	}
+	if !outside.ValidKey("home_assistant") || outside.ValidKey("Home Assistant") || outside.ValidKey("") {
+		t.Fatal("ValidKey")
+	}
+}
+
+func TestTheClientTellsThreeFailuresApartAndNamesNoSecret(t *testing.T) {
+	t.Parallel()
+	system := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ok":
+			if r.Header.Get("Authorization") != "Bearer sesame" || r.Header.Get("User-Agent") != "homedashboard/test" ||
+				r.Header.Get("X-Api-Key") != "second" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_, _ = w.Write([]byte(`{"temperature": 21}`))
+		case "/words":
+			_, _ = w.Write([]byte(`not json`))
+		case "/broken":
+			w.WriteHeader(http.StatusBadGateway)
+		default:
+			w.WriteHeader(http.StatusForbidden)
+		}
+	}))
+	t.Cleanup(system.Close)
+	client := outside.NewClient("test")
+	conn := outside.NewConn("home_assistant", map[string]string{"url": system.URL},
+		outside.SecretsOf(map[string]map[string]string{"home_assistant": {"TOKEN": "sesame"}}), client)
+	ctx := t.Context()
+
+	var reading struct {
+		Temperature int `json:"temperature"`
+	}
+	err := conn.HTTP.JSON(ctx, outside.Call{
+		URL: conn.Setting("url") + "/ok", Bearer: conn.Secret("TOKEN"), Header: http.Header{"X-Api-Key": {"second"}},
+	}, &reading)
+	if err != nil || reading.Temperature != 21 {
+		t.Fatalf("a good call: %+v, %v", reading, err)
+	}
+
+	for path, want := range map[string]error{
+		"/words": outside.ErrUnreachable, "/broken": outside.ErrUnreachable, "/who?key=sesame": outside.ErrRefused,
+	} {
+		err := client.JSON(ctx, outside.Call{URL: system.URL + path, Bearer: conn.Secret("TOKEN")}, &reading)
+		if !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", path, err, want)
+		}
+		if strings.Contains(err.Error(), "sesame") {
+			t.Errorf("%s: the error names the secret: %v", path, err)
+		}
+	}
+
+	// Nobody there, and an address that is not one.
+	system.Close()
+	if err := client.JSON(ctx, outside.Call{URL: system.URL + "/ok?key=sesame"}, nil); !errors.Is(err, outside.ErrUnreachable) ||
+		strings.Contains(err.Error(), "sesame") {
+		t.Errorf("a dead system: %v", err)
+	}
+	for _, address := range []string{"", "ha.local", "ftp://ha.local"} {
+		if err := client.JSON(ctx, outside.Call{URL: address}, nil); !errors.Is(err, outside.ErrNotConfigured) {
+			t.Errorf("%q: %v, want ErrNotConfigured", address, err)
+		}
+	}
+}

@@ -1,4 +1,4 @@
-import { Box, Divider, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Box, Divider, Group, Stack } from '@mantine/core';
 import {
   IconCloud,
   IconCloudRain,
@@ -6,6 +6,9 @@ import {
   IconSnowflake,
   IconSun,
 } from '@tabler/icons-react';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { Tile } from '../layout/Tile';
 import { PersonDots } from '../people/PersonDots';
@@ -102,8 +105,8 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
                 <NowIcon className={pick(classes, 'nowIcon')} aria-hidden />
                 <Title order={1}>{now.temperature}°</Title>
               </Group>
-              <Text fw={700}>{now.summary}</Text>
-              {now.note ? <Text c="dimmed">{now.note}</Text> : null}
+              <Text kind="strong">{now.summary}</Text>
+              {now.note ? <Text tone="quiet">{now.note}</Text> : null}
             </Stack>
             <Divider orientation="vertical" />
           </>
@@ -114,9 +117,9 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
               {days.map((day) => {
                 const SkyIcon = day.weather ? skies[day.weather.sky] : undefined;
                 return (
-                  <Paper
+                  <Panel
                     key={day.date}
-                    variant={day.isToday ? 'accent' : 'lane'}
+                    kind={day.isToday ? 'accent' : 'lane'}
                     radius="sm"
                     px="sm"
                     py="xs"
@@ -129,26 +132,26 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
                       {SkyIcon && day.weather ? (
                         <Group gap="xs" wrap="nowrap">
                           <SkyIcon className={pick(classes, 'sky')} aria-label={day.weather.sky} />
-                          <Text size="sm" fw={700}>
+                          <Text size="sm" kind="strong">
                             {day.weather.high}°
                           </Text>
-                          <Text size="sm" c="dimmed">
+                          <Text size="sm" tone="quiet">
                             {day.weather.low}°
                           </Text>
                         </Group>
                       ) : null}
                     </Stack>
-                  </Paper>
+                  </Panel>
                 );
               })}
             </Box>
             {bars.length > 0 ? (
               <Box className={pick(classes, 'row')}>
                 {bars.map((bar) => (
-                  <Paper
+                  <Panel
                     key={bar.id}
-                    variant="fill"
-                    bg={bar.color}
+                    kind="fill"
+                    personColor={bar.color}
                     radius="xl"
                     px="sm"
                     className={pick(classes, 'bar')}
@@ -157,10 +160,10 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
                       '--bar-length': String(bar.length),
                     }}
                   >
-                    <Text size="sm" fw={700} truncate>
+                    <Text size="sm" kind="strong" truncate>
                       {bar.title}
                     </Text>
-                  </Paper>
+                  </Panel>
                 ))}
               </Box>
             ) : null}
@@ -178,7 +181,7 @@ export function WeekAhead({ now, days, spans = [], maxLines = 2, onOpen }: WeekA
                       </Group>
                     ))}
                   {day.lines.length > maxLines ? (
-                    <Text size="sm" c="dimmed">
+                    <Text size="sm" tone="quiet">
                       {`+${day.lines.length - maxLines + 1} more`}
                     </Text>
                   ) : null}

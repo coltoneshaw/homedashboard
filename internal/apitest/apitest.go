@@ -27,6 +27,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
@@ -75,6 +76,7 @@ type config struct {
 	auth    []func(*auth.Config)
 	modules func(home.Deps) []modules.Module
 	log     *slog.Logger
+	secrets outside.Secrets
 }
 
 // Option adjusts an Env before its server is built.
@@ -91,6 +93,12 @@ func WithAuth(adjust func(*auth.Config)) Option {
 // that is listed needs no option.
 func WithModules(list func(home.Deps) []modules.Module) Option {
 	return func(c *config) { c.modules = list }
+}
+
+// WithSecrets starts the server with secrets for outside systems, as the
+// environment would give them: integration key, then name, then value.
+func WithSecrets(values map[string]map[string]string) Option {
+	return func(c *config) { c.secrets = outside.SecretsOf(values) }
 }
 
 // WithLog sends what the server logs somewhere a test can read it. Left
@@ -111,7 +119,10 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	db := storetest.OpenAt(t, clk)
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
-	deps := home.Deps{DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test"}
+	deps := home.Deps{
+		DB: db, Clock: clk, Bus: bus, Log: cfg.log, Src: src, PublicURL: PublicURL, Version: "test",
+		Secrets: cfg.secrets,
+	}
 	set := modules.New(deps)
 	if cfg.modules != nil {
 		set = modules.Of(deps, cfg.modules(deps))

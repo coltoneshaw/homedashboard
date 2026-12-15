@@ -1,4 +1,6 @@
-import { Badge, Group, Stack, Text } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import type { GoalStatusName } from './GoalStatus';
 import classes from './GroupList.module.css';
@@ -23,10 +25,10 @@ The goals under an overarching goal, each with how it is going.
 export function GroupList({ parts }: GroupListProperties) {
   return (
     <Stack gap="xs" className={pick(classes, 'list')}>
-      {parts.length === 0 ? <Text c="dimmed">Nothing under it yet</Text> : null}
+      {parts.length === 0 ? <Text tone="quiet">Nothing under it yet</Text> : null}
       {parts.map((part) => (
         <Group key={part.id} justify="space-between" wrap="nowrap" gap="sm">
-          <Text fw={700} lineClamp={1}>
+          <Text kind="strong" lineClamp={1}>
             {part.title}
           </Text>
           <Badge size="sm" {...marks[part.status].badge}>

@@ -1,4 +1,6 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import classes from './Countdown.module.css';
 
@@ -28,7 +30,7 @@ export function Countdown({ count, unit, until }: CountdownProperties) {
       </Title>
       <Stack gap={0}>
         <Title order={3}>{unit}</Title>
-        <Text c="dimmed">{until}</Text>
+        <Text tone="quiet">{until}</Text>
       </Stack>
     </Group>
   );

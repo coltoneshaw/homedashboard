@@ -1,4 +1,6 @@
-import { Badge, Button, Group, SimpleGrid } from '@mantine/core';
+import { Group, SimpleGrid } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
@@ -59,7 +61,7 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
               {...(item.store
                 ? {
                     aside: (
-                      <Badge size="sm" variant="default">
+                      <Badge size="sm" tone="plain">
                         {item.store}
                       </Badge>
                     ),
@@ -72,12 +74,12 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
       {onAdd || onSend ? (
         <Group gap="sm" mt="auto">
           {onAdd ? (
-            <Button color="sun" size="sm" onClick={onAdd}>
+            <Button kind="family" size="sm" onClick={onAdd}>
               Add something
             </Button>
           ) : null}
           {onSend ? (
-            <Button variant="default" size="sm" onClick={onSend}>
+            <Button kind="quiet" size="sm" onClick={onSend}>
               Send to my phone
             </Button>
           ) : null}

@@ -1,6 +1,8 @@
-import { Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './DaySchedule.module.css';
@@ -100,12 +102,12 @@ export function DaySchedule({ date, people, fromHour, toHour, now }: DaySchedule
                 const source = person.events.find((candidate) => candidate.id === event.id);
                 if (!source) return event.title;
                 return source.end - source.start < roomyMinutes ? (
-                  <Text size="xs" fw={700} truncate lh="xs">
+                  <Text size="xs" kind="strong" truncate lh="xs">
                     {event.title} {reads(source.start)}
                   </Text>
                 ) : (
                   <Stack gap={0}>
-                    <Text size="sm" fw={700} truncate lh="xs">
+                    <Text size="sm" kind="strong" truncate lh="xs">
                       {event.title}
                     </Text>
                     <Text size="xs" truncate lh="xs">

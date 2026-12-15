@@ -1,5 +1,8 @@
-import { Group, Modal, Text, Title } from '@mantine/core';
+// eslint-disable-next-line no-restricted-imports -- Sheet is the full-screen shell itself, built on the same part Dialog is; Dialog is the small one
+import { Group, Modal } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { TileFrameContext } from './tileFrame';
 import classes from './Sheet.module.css';
@@ -43,7 +46,7 @@ export function Sheet({ isOpen, onClose, title, lead, aside, children }: SheetPr
           {lead}
           <Title order={1}>{title}</Title>
           {aside ? (
-            <Text size="xl" c="dimmed">
+            <Text size="xl" tone="quiet">
               {aside}
             </Text>
           ) : null}

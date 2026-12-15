@@ -75,7 +75,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 
 	// The capabilities the contract gives Foundation's operations.
 	want := map[string]auth.Cap{
-		"get-health": auth.CapPublic, "stream-events": auth.CapWall, "list-integrations": auth.CapWall,
+		"get-health": auth.CapPublic, "stream-events": auth.CapWall, "list-integrations": auth.CapParent,
 		"get-session": auth.CapPublic, "enroll-device": auth.CapPublic,
 		"start-pin-session": auth.CapWall, "end-pin-session": auth.CapWall,
 		"get-settings": auth.CapWall, "update-settings": auth.CapParent,

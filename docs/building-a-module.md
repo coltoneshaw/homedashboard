@@ -111,13 +111,28 @@ defineWidget({
 
 ## 6. Telling the screens
 
-After a change, publish an event with a topic:
+A write says what it tells on its own operation. The platform publishes it once the handler has answered without an error; the handler publishes nothing:
 
 ```go
-s.deps.Bus.Publish(ctx, events.Event{Type: "example.watered", Topics: []string{"example"}})
+huma.Register(api, kit.Op("water-plant", http.MethodPut, "/plants/{name}/watered", "Say a plant was watered",
+	"Plants", auth.CapWall, kit.Tells("example.watered", "example")), s.water)
 ```
 
-A topic is the root of a query key in `web/src/lib/queryKeys.ts`. Every open screen refetches what is under that root, so the wall and a phone agree without a reload. The type is what a webhook subscribes to. Publish after the write has succeeded, never before.
+The event (`example.watered`) is what a webhook subscribes to. The topic (`example`) is the module's id and the root of its query keys: every open screen reads what it holds under it again, so the wall and a phone agree without a reload. The frontend reads the same declaration, so a change made with `useChange` refetches it on the screen that made it (section 7).
+
+Every write is `kit.Tells`, `kit.Touches` (its handler publishes for itself, because what it says depends on what happened) or `kit.Quiet` (it changes nothing another screen shows); a test refuses one that has not said. `docs/api.md` section 6 has the table and when "read it again" is the wrong tool. A job has no request, so it publishes on `s.deps.Bus` itself.
+
+### An outside system
+
+A module that reads from Home Assistant, a calendar or anything else that is not the dashboard declares it and reaches it through the kit: the token comes from the environment, the address from Admin, and the job is `kit.Sync` around the work.
+
+```go
+func (s *Service) Integrations() []home.Integration { ... }     // what it is and what it needs
+
+kit.Sync(ctx, s.deps, "example_almanac", s.readAlmanac)        // a job: records how it went, raises one notice while failing
+```
+
+`docs/integrations.md` is the scheme, and the example's almanac is the worked one. A module never reads `os.Getenv`, builds an HTTP client or keeps a token in the database.
 
 ## 7. The screens
 
@@ -154,6 +169,22 @@ function PlantsTile() {
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
+### A page that is a board
+
+A module's first page is nearly always a board, and that is one component: the frame, the tiles the family arranged (or the ones it starts with) and the Arrange button behind a parent's PIN.
+
+```tsx
+const defaults: readonly Placement[] = [
+  { id: 'plants.list', widget: 'plants.list', size: '2x2' },
+];
+
+export function PlantsPage() {
+  return <BoardPage board="plants" defaults={defaults} title="Plants" />;
+}
+```
+
+It takes everything `Page` does (`actions`, `people`, `lead`), plus `personId` for one person's board and `isFixed` for one nobody arranges. A page that needs more than a board in its body (a gate in front, a layout that follows something) composes `Page`, `Board` and `useBoardLayout` itself, as Money and Goals do.
+
 ### A page
 
 Every page of a module is `Page` from `@/shared/board`: its first one, usually a board, and any under it (a plan, a step to work through, a list). The body is the page's own; the frame is standard. A page under another says where it sits, once, in the manifest:
@@ -188,13 +219,61 @@ A module draws nothing from scratch. From the bottom up:
 | A block with nothing in it, loading or broken | `Notice`, or `WidgetTile` given the query | `@/shared/ds`, `@/shared/board` |
 | A face, a tick row, a progress drawing, a day's schedule | the parts on `/design` | `@/shared/ds` |
 | A tile on a board | `defineWidget` and `WidgetTile` | `@/shared/board` |
+| An add or an edit anywhere | `Form` with a list of `FormField`s | `@/shared/ds` |
+| "Which of you?" with faces to tap | `WhoDialog` | `@/shared/ds` |
 | An Admin section | `CrudAdmin`, `rowActions` or `useServerRows` | `@/shared/admin` |
+| The family | `useFamily()` | `@/shared/board` |
+| Today, the time, the household's zone | `useNow()`, and `lib/dates` to move and write a day | `@/shared/board`, `@/lib/dates` |
 
 A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`: "The bases" lists them, "Adding a base" and "Adding a part" are the steps) and shown on `/design`, not styled in the module.
 
 ### Calling the API
 
-A hook calls `api('GET /plants')` from `lib/api.ts`. The route is a key of the generated table (`lib/routes.ts`), so what it takes and what it answers are typed from the server: `api('PUT /plants/{name}/watered', { path: { name } })`. After adding or changing an endpoint, `make types` then `make openapi` regenerate both halves.
+A read is a named hook in a `.ts` file. Its keys are the module's own, under its id, which is also its topic:
+
+```ts
+const keys = keysFor('plants');                       // lib/queryKeys.ts
+
+export function usePlants() {
+  return useQuery({ queryKey: keys.list(), queryFn: () => api('GET /plants') });
+}
+```
+
+A write is `useChange`, named by its route like `api()`:
+
+```ts
+export function useWaterPlant() {
+  return useChange('PUT /plants/{name}/watered', (name: string) => ({ path: { name } }));
+}
+```
+
+- The route is a key of the generated table (`lib/routes.ts`), so what it takes and what it answers are typed from the server. After adding or changing an endpoint, `make types` then `make openapi` regenerate both halves.
+- What the write makes stale is not written here. Its operation's `kit.Tells` names the topics, `make openapi` writes them into `routeTopics`, and `useChange` reads every query under them again once the change settles.
+- For a change that should feel instant (a tick), pass `meanwhile: { key, apply }`: the query shows the change at once and is put back if the server refuses. `shared/board/useNotices.ts` is the worked one.
+- Nothing in a module appends to `lib/queryKeys.ts`, calls `invalidateQueries` after a write, or uses `useMutation` directly.
+
+### People and time
+
+- **The family** is `useFamily()`: the people the server keeps, in the order a parent gave them, and the sample family with no server. A component never imports the sample people; only a fixtures file does, for its sample rows.
+- **Now** is `useNow()`: `today` (`"2026-12-14"`, what a module asks the server about and marks as today), `date`, `time`, `minutes` and `timezone`. The clock is the server's, read in the household's zone, so a phone in another zone and a wall with a wrong clock agree with the backend. A module never calls `new Date()` or `Date.now()`.
+- **Days** are the strings the API sends. `lib/dates.ts` moves them and writes them: `addDays`, `weekOf` (Monday first, as the API numbers it), `longDay` ("Monday, December 14"), `shortDay`, `daySpan` ("December 14 to 20").
+
+### A form
+
+Any add or edit is a `Form`: a list of fields, a draft the screen owns, and what to do with a draft that is right.
+
+```tsx
+const fields: readonly FormField<Plant>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+];
+
+<Form fields={fields} value={draft} onChange={setDraft} onSubmit={save} error={saving.error?.message} />
+```
+
+The kinds are `text`, `textarea`, `secret`, `color`, `select`, `number` and `switch`. A module does not lay out `TextInput`s and write its own checks. When a form needs an input that is not one of these (a date, a person, a time of day), add a `kind` to `shared/ds/base/Form.tsx` (`shared/ds/README.md`, "Adding a field kind"); every form then has it.
+
+"Which of you?" is `WhoDialog`, inside `OffBoard` when a tile opens it.
 
 ### A list a parent edits in Admin
 
@@ -222,7 +301,17 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 
 **Logging.** The logger a service is given (`s.deps.Log`) already names its module on every line. Inside a request, log through `kit.Log(ctx, s.deps.Log)`: it adds the request's id, who is asking and on which device. Every response carries that id as `X-Request-Id`, the request's own log line has it, and so does the line `kit.Fail` writes for a 500, so a failure someone reports can be found. An expected refusal (a 404, a 409) is not logged. A job's failure is logged by the worker with the job's name. Never log a PIN, a token, or what someone typed into a private field.
 
-**Who is asking.** The capability on `kit.Op` (`auth.CapWall`, `auth.CapParent`) is checked before the handler runs, and so is kid lock; a handler does neither. When what a handler answers depends on who asked, `auth.From(ctx)` is the principal: `.Parent()`, `.Is(personID)`, `.PersonID` (zero for a wall nobody has signed in on). A wall is usually nobody, so anything a child does there takes the person in the request rather than from the session. A job has no principal.
+**Who is asking.** The capability on `kit.Op` (`auth.CapWall`, `auth.CapParent`) is checked before the handler runs, and so is kid lock; a handler does neither. That settles whether the caller may use the endpoint. Whether they may touch this person's thing is the next question, and it has one answer for every module (`internal/kit/who.go`):
+
+| Ask | With | It says |
+|---|---|---|
+| may this request change something that is this person's? | `kit.ActFor(ctx, personID)` | yes for a parent, for the wall with nobody signed in, and for a token; a kid who has signed in only for themselves. `home.ErrForbidden` otherwise, which `kit.Fail` answers as 403 |
+| may this request see or change something private to its owner? | `kit.OnlyOwner(ctx, ownerID)`, or `kit.IsOwner` to leave a row out of a list | only the owner, signed in as themselves: not the other parent, the wall or a token |
+| who did it, to write down? | `kit.Actor(ctx)` | the person signed in, or nobody for the wall and a token |
+
+The wall is the family's shared screen, so with nobody signed in it may act for anyone, and anything a child does there takes the person from the request, not the session. Kid lock is what closes a wall, and it is the platform's. A job has no principal.
+
+A rule that is not one of these three is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
 
 ## 9. Testing a module
 

@@ -1,6 +1,8 @@
-import { Box, Button, PinInput, SimpleGrid, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Box, PinInput, SimpleGrid, Stack, VisuallyHidden } from '@mantine/core';
 import { IconBackspace } from '@tabler/icons-react';
 import { useState } from 'react';
+import { Button } from '../base/Button';
+import { Text } from '../base/Text';
 
 interface PinPadProperties {
   /**
@@ -47,7 +49,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
       />
       <VisuallyHidden role="status">{`${typed.length} of ${length} digits typed`}</VisuallyHidden>
       {error ? (
-        <Text c="coral" fw={700} role="alert">
+        <Text tone="attention" kind="strong" role="alert">
           {error}
         </Text>
       ) : null}
@@ -55,7 +57,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
         {digits.map((digit) => (
           <Button
             key={digit}
-            variant="default"
+            kind="quiet"
             size="lg"
             onClick={() => {
               press(digit);
@@ -66,7 +68,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
         ))}
         <Box />
         <Button
-          variant="default"
+          kind="quiet"
           size="lg"
           onClick={() => {
             press('0');
@@ -75,7 +77,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
           0
         </Button>
         <Button
-          variant="subtle"
+          kind="bare"
           size="lg"
           aria-label="Delete"
           onClick={() => {

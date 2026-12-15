@@ -1,5 +1,6 @@
 import { AreaChart } from '@mantine/charts';
-import { Box, Text } from '@mantine/core';
+import { Box } from '@mantine/core';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Trend.module.css';
 

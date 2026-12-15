@@ -1,4 +1,9 @@
-import { Badge, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 
 interface RewardTileProperties {
   title: string;
@@ -24,15 +29,15 @@ stars; otherwise it says how many more are needed.
 export function RewardTile({ title, detail, cost, balance, onRedeem }: RewardTileProperties) {
   const short = cost - balance;
   return (
-    <Paper p="lg" h="100%">
+    <Panel p="lg" h="100%">
       <Stack gap="sm" h="100%" justify="space-between">
         <Stack gap="xs">
           <Group justify="space-between" wrap="nowrap" align="flex-start">
             <Title order={4}>{title}</Title>
-            <Badge color="sun">{`${cost} ★`}</Badge>
+            <Badge tone="family">{`${cost} ★`}</Badge>
           </Group>
           {detail ? (
-            <Text size="sm" c="dimmed">
+            <Text size="sm" tone="quiet">
               {detail}
             </Text>
           ) : null}
@@ -40,14 +45,14 @@ export function RewardTile({ title, detail, cost, balance, onRedeem }: RewardTil
         {short > 0 ? (
           <Text
             size="sm"
-            c="dimmed"
+            tone="quiet"
           >{`${short} more ${short === 1 ? 'star' : 'stars'} to go`}</Text>
         ) : (
-          <Button color="sun" onClick={onRedeem}>
+          <Button kind="family" onClick={onRedeem}>
             Get it
           </Button>
         )}
       </Stack>
-    </Paper>
+    </Panel>
   );
 }

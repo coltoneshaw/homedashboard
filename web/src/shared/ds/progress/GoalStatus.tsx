@@ -1,4 +1,4 @@
-import { Badge } from '@mantine/core';
+import { Badge } from '../base/Badge';
 
 const statuses = {
   'on-track': { label: 'On track', badge: { variant: 'default' } },

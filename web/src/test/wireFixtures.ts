@@ -20,6 +20,8 @@ import type {
   GoalViz,
   Health,
   Integration,
+  IntegrationField,
+  IntegrationInput,
   IntegrationList,
   LiveChange,
   LiveHello,
@@ -75,19 +77,55 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
   return {
     key: 'home_assistant',
     name: 'Home Assistant',
-    connected: false,
-    detail: 'Phase 3: calendar and house signals',
+    detail: 'Weather, sensors and controls.',
+    module: 'house',
+    state: 'connected',
+    missingEnv: [],
+    fields: [integrationField()],
+    canCheck: true,
+    checkedAt: NOW,
+    okAt: NOW,
+    failure: '',
+    ...overrides,
+  };
+}
+
+export function integrationField(overrides: Partial<IntegrationField> = {}): IntegrationField {
+  return {
+    key: 'url',
+    label: 'Address',
+    help: 'Where Home Assistant answers.',
+    value: 'http://ha.local:8123',
+    isRequired: true,
+    ...overrides,
+  };
+}
+
+export function integrationInput(overrides: Partial<IntegrationInput> = {}): IntegrationInput {
+  return { settings: { url: 'http://ha.local:8123' }, ...overrides };
+}
+
+/**
+One the plan names and no module has built: what most of Admin's list is.
+*/
+export function plannedIntegration(overrides: Partial<Integration> = {}): Integration {
+  return {
+    key: 'strava',
+    name: 'Strava',
+    detail: 'Runs and workouts that tick goal steps by themselves. Phase 8: fitness.',
+    module: '',
+    state: 'planned',
+    missingEnv: [],
+    fields: [],
+    canCheck: false,
+    failure: '',
     ...overrides,
   };
 }
 
 export function integrationList(overrides: Partial<IntegrationList> = {}): IntegrationList {
   return {
-    integrations: [
-      integration(),
-      integration({ key: 'google_calendar', name: 'Google Calendar' }),
-      integration({ key: 'strava', name: 'Strava', detail: 'Phase 5: goals' }),
-    ],
+    integrations: [integration(), plannedIntegration()],
     ...overrides,
   };
 }

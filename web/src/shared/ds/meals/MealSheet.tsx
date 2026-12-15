@@ -1,17 +1,11 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Checkbox,
-  Grid,
-  Group,
-  Paper,
-  Stack,
-  Stepper,
-  Text,
-} from '@mantine/core';
+import { Checkbox, Grid, Group, Stack, Stepper } from '@mantine/core';
 import { IconCheck, IconShoppingCart } from '@tabler/icons-react';
 import { useState } from 'react';
+import { Callout } from '../base/Callout';
+import { Badge } from '../base/Badge';
+import { Button } from '../base/Button';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { Notice } from '../layout/Notice';
 import { Sheet } from '../layout/Sheet';
@@ -96,7 +90,7 @@ function IngredientRow({
 }) {
   const [quantity = '', ...unit] = (item.amount ?? '').split(' ');
   return (
-    <Paper variant={item.isHave ? 'lane' : 'surface'} radius="sm" px="sm" py="xs">
+    <Panel kind={item.isHave ? 'lane' : 'surface'} radius="sm" px="sm" py="xs">
       <Group gap="sm" wrap="nowrap">
         <Checkbox
           size="md"
@@ -108,18 +102,18 @@ function IngredientRow({
           label={item.name}
         />
         {!item.isHave && item.store ? (
-          <Badge size="sm" variant="default">
+          <Badge size="sm" tone="plain">
             {item.store}
           </Badge>
         ) : null}
-        <Text fw={700} className={pick(classes, 'quantity')}>
+        <Text kind="strong" className={pick(classes, 'quantity')}>
           {quantity}
         </Text>
-        <Text size="sm" c="dimmed" className={pick(classes, 'unit')}>
+        <Text size="sm" tone="quiet" className={pick(classes, 'unit')}>
           {unit.join(' ')}
         </Text>
       </Group>
-    </Paper>
+    </Panel>
   );
 }
 
@@ -152,23 +146,23 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
       {meal ? (
         <Stack gap="md" h="100%">
           {missing.length > 0 ? (
-            <Alert
-              color="coral"
+            <Callout
+              kind="attention"
               icon={<IconShoppingCart aria-hidden />}
               title={`${missing.length} to buy before you can cook this`}
             >
               {missing.map((item) => item.name).join(', ')}
-            </Alert>
+            </Callout>
           ) : (
-            <Alert
-              color="sun"
+            <Callout
+              kind="family"
               icon={<IconCheck aria-hidden />}
               title={meal.ingredients.length > 0 ? 'Ready to cook' : 'Nothing to get ready'}
             >
               {meal.ingredients.length > 0
                 ? 'Everything it needs is in the house.'
                 : 'There is nothing to buy or cook for this one.'}
-            </Alert>
+            </Callout>
           )}
 
           <Grid
@@ -185,7 +179,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                 ) : null}
                 <Group gap="xs">
                   {(meal.facts ?? []).map((fact) => (
-                    <Badge key={fact} size="lg" variant="default">
+                    <Badge key={fact} size="lg" tone="plain">
                       {fact}
                     </Badge>
                   ))}
@@ -199,7 +193,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                 </Group>
                 {onSend ? (
                   <Group>
-                    <Button variant="default" onClick={onSend}>
+                    <Button kind="quiet" onClick={onSend}>
                       Send to my phone
                     </Button>
                   </Group>
@@ -219,7 +213,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                 ) : null}
                 {missing.length > 0 ? (
                   <Stack gap="xs">
-                    <Text fw={700} c="coral.7">
+                    <Text kind="strong" tone="attention">
                       To buy · on the grocery list
                     </Text>
                     {missing.map((item) => (
@@ -229,7 +223,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                 ) : null}
                 {have.length > 0 ? (
                   <Stack gap="xs">
-                    <Text fw={700}>In the house</Text>
+                    <Text kind="strong">In the house</Text>
                     {have.map((item) => (
                       <IngredientRow key={item.id} item={item} onHave={onHave} />
                     ))}
@@ -264,7 +258,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                     </Stepper>
                     <Group mt="auto" gap="sm">
                       <Button
-                        variant="default"
+                        kind="quiet"
                         size="lg"
                         disabled={step === 0}
                         onClick={() => {
@@ -274,7 +268,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
                         Back a step
                       </Button>
                       <Button
-                        color="sun"
+                        kind="family"
                         size="lg"
                         disabled={step >= steps.length}
                         onClick={() => {

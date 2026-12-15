@@ -673,19 +673,78 @@ export interface LivePing {
   at: string /* RFC3339 */;
 }
 /**
- * Integration is one outside system the dashboard can be connected to.
+ * Integration is one outside system the dashboard can be connected to, and
+ * how that is going. It never carries a secret: tokens are given to the
+ * server in its environment.
  */
 export interface Integration {
   key: string;
   name: string;
   /**
-   * Connected is false for everything in this build.
-   */
-  connected: boolean;
-  /**
-   * Detail says what it will bring and in which phase of the plan.
+   * Detail says what it brings to the wall.
    */
   detail: string;
+  /**
+   * Module is the id of the module that uses it, "" while it is planned.
+   */
+  module: string;
+  /**
+   * State is planned (no module has built it), needs_setup (a secret or a
+   * required field is missing), ready (set up, not tried yet), connected
+   * or failing.
+   */
+  state: 'planned' | 'needs_setup' | 'ready' | 'connected' | 'failing';
+  /**
+   * MissingEnv names the environment variables the server was not started
+   * with. The names say what to set, never what it is.
+   */
+  missingEnv: string[];
+  /**
+   * Fields are what a parent sets for it, with what is set now.
+   */
+  fields: IntegrationField[];
+  /**
+   * CanCheck is true when Admin can ask it whether it is answering.
+   */
+  canCheck: boolean;
+  /**
+   * CheckedAt is when it was last tried.
+   */
+  checkedAt?: string /* RFC3339 */;
+  /**
+   * OKAt is when it last answered.
+   */
+  okAt?: string /* RFC3339 */;
+  /**
+   * Failure says why the last try failed, "" when it did not.
+   */
+  failure: string;
+}
+/**
+ * IntegrationField is one thing a parent sets for an integration.
+ */
+export interface IntegrationField {
+  key: string;
+  label: string;
+  /**
+   * Help says what to type.
+   */
+  help: string;
+  /**
+   * Value is what it is now: what a parent set, or its default.
+   */
+  value: string;
+  /**
+   * IsRequired means the integration is not set up without it.
+   */
+  isRequired: boolean;
+}
+/**
+ * IntegrationInput is what a parent sets for an integration: a value for
+ * each field, by the field's key. A field left out goes back to its default.
+ */
+export interface IntegrationInput {
+  settings: { [key: string]: string};
 }
 /**
  * IntegrationList is the answer from GET /api/v1/integrations.

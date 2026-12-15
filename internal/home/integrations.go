@@ -1,20 +1,72 @@
 package home
 
-// Integration is one outside system the dashboard can be connected to.
+import (
+	"context"
+
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+)
+
+// Integration is one outside system, declared by the module that uses it:
+// what it is, what it needs, and how to tell whether it is answering. A
+// service lists its own by implementing Integrator; Admin shows every one
+// with its state, and kit.Connect and kit.Sync reach it.
 type Integration struct {
+	// Key names it everywhere: in the environment, in the database, in the
+	// URL. Lower-case words joined by underscores: "home_assistant".
+	Key string
+	// Name is what Admin calls it.
+	Name string
+	// Detail says what it brings to the wall, in a sentence.
+	Detail string
+	// Secrets are the names of the secrets it needs. Each is read from the
+	// environment as INTEGRATION_<KEY>_<NAME> and from nowhere else:
+	// "TOKEN" for home_assistant is INTEGRATION_HOME_ASSISTANT_TOKEN.
+	Secrets []string
+	// Fields are what a parent sets for it in Admin and what is kept in the
+	// database: an address, the name of a calendar. Never a secret.
+	Fields []Field
+	// Check asks the system something cheap and returns an error when it
+	// does not answer as it should. Admin runs it when a parent asks, and
+	// kit.Sync records how each run went. Nil for a system that cannot be
+	// asked.
+	Check func(ctx context.Context, conn *outside.Conn) error
+	// Module is the id of the module that declared it. The registry fills
+	// it in.
+	Module string
+}
+
+// Field is one thing a parent sets for an integration.
+type Field struct {
+	// Key names it in what is kept and in Conn.Setting.
+	Key string
+	// Label is what Admin asks for.
+	Label string
+	// Help says what to type, in a sentence.
+	Help string
+	// Default is what it is until a parent sets it.
+	Default string
+	// Required means the integration is not set up until it has a value.
+	Required bool
+}
+
+// Integrator is a service that uses outside systems.
+type Integrator interface {
+	Integrations() []Integration
+}
+
+// Planned is one outside system the plan names and no module has built yet.
+type Planned struct {
 	Key, Name string
-	Connected bool
 	// Detail says what it will bring and which phase of the plan it belongs
 	// to.
 	Detail string
 }
 
-// Integrations is the fixed list of outside systems, the same for every
-// viewer. Nothing is connected in this build: each one says which phase of
-// the plan brings it. Home Assistant's weather is not connected whatever a
-// parent has typed in by hand.
-func Integrations() []Integration {
-	return []Integration{
+// PlannedIntegrations is the outside systems the plan names, the same for
+// every viewer. Each is shown as planned until a module declares an
+// Integration with its key, which then takes its place.
+func PlannedIntegrations() []Planned {
+	return []Planned{
 		{
 			Key: "home_assistant", Name: "Home Assistant",
 			Detail: "Weather, sensors and controls. Phase 3: calendar and house signals, then Phase 6: home and speakers.",

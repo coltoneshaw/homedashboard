@@ -133,6 +133,7 @@ Environment only, read in `internal/config`:
 | `AUTH_SSO_USER_HEADER` | `X-authentik-username` | The header that carries the username |
 | `AUTH_SSO_GROUPS_HEADER` | `X-authentik-groups` | The header that carries the groups, separated by `\|` |
 | `AUTH_SSO_PARENT_GROUP` | `dashboard-parents` | Members of this group are parents |
+| `INTEGRATION_<KEY>_<NAME>` | none | A secret for an outside system: `INTEGRATION_HOME_ASSISTANT_TOKEN`. Admin, under Integrations, names the ones a module needs and has not been given. Secrets are only ever read from here (`docs/integrations.md`) |
 
 With `MIGRATE_ON_START=false` the server refuses to start against a schema with pending migrations, naming the fix, instead of failing later in whatever query first touches a missing column.
 

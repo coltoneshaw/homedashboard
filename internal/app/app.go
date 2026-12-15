@@ -69,6 +69,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		Src:       &home.Sources{},
 		PublicURL: cfg.PublicURL,
 		Version:   version,
+		Secrets:   cfg.Secrets,
 	})
 	authSvc := auth.New(db, clk, log, auth.Config{
 		CookieSecure:    cfg.CookieSecure,

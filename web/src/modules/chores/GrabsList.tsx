@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { OffBoard, useFamily } from '@/shared/board';
-import { Dialog, FacePicker, TaskListBlock } from '@/shared/ds';
+import { TaskListBlock, WhoDialog } from '@/shared/ds';
 import { useGrabs } from './grabsStore';
 
 /**
@@ -22,23 +22,17 @@ export function GrabsList({ onOpen }: { onOpen?: () => void }) {
         {...(onOpen ? { onOpen } : {})}
       />
       <OffBoard>
-        <Dialog
+        <WhoDialog
           opened={asking !== undefined}
+          title="Who did it?"
+          people={people}
+          onPick={(personId) => {
+            if (asking !== undefined) credit(asking, personId);
+          }}
           onClose={() => {
             setAsking(undefined);
           }}
-          title="Who did it?"
-          size="xl"
-          centered
-        >
-          <FacePicker
-            people={people}
-            onPick={(personId) => {
-              if (asking !== undefined) credit(asking, personId);
-              setAsking(undefined);
-            }}
-          />
-        </Dialog>
+        />
       </OffBoard>
     </>
   );

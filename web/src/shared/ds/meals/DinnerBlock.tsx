@@ -1,4 +1,7 @@
-import { Box, Button, Group, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
+import { Button } from '../base/Button';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { Tile } from '../layout/Tile';
 import { PersonAvatar } from '../people/PersonAvatar';
@@ -67,15 +70,15 @@ export function DinnerBlock({
             {cook ? <PersonAvatar name={cook.name} color={cook.color} size="md" /> : null}
           </Group>
           {sides.length > 0 ? <Text size="lg">with {sides.join(', ')}</Text> : null}
-          {facts.length > 0 ? <Text c="dimmed">{facts.join(' · ')}</Text> : null}
+          {facts.length > 0 ? <Text tone="quiet">{facts.join(' · ')}</Text> : null}
           <Group gap="sm" mt="auto" align="center">
             {title && onRecipe ? (
-              <Button color="sun" onClick={onRecipe}>
+              <Button kind="family" onClick={onRecipe}>
                 Recipe
               </Button>
             ) : null}
             {!title && onPlan ? (
-              <Button color="sun" onClick={onPlan}>
+              <Button kind="family" onClick={onPlan}>
                 Pick a dinner
               </Button>
             ) : null}

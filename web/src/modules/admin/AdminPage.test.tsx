@@ -56,8 +56,7 @@ describe('AdminPage', () => {
     expect(screen.getByRole('heading', { name: 'Devices and tokens' })).toBeVisible();
     expect(screen.getByRole('row', { name: /Kitchen wall/ })).toBeVisible();
     await userEvent.click(within(menu).getByRole('link', { name: 'Integrations' }));
-    expect(screen.getAllByText('Not connected')).toHaveLength(6);
-    expect(screen.getByText(/as percentages and words/)).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Integrations' })).toBeVisible();
   });
 
   it('says so when the address is not a section', () => {

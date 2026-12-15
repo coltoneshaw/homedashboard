@@ -100,6 +100,8 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.LivePing{},
 		wire.Integration{},
 		wire.IntegrationList{},
+		wire.IntegrationField{},
+		wire.IntegrationInput{},
 		wire.Session{},
 		wire.EnrollDevice{},
 		wire.StartPinSession{},

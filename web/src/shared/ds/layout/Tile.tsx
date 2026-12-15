@@ -1,17 +1,11 @@
-import {
-  ActionIcon,
-  Box,
-  Group,
-  Indicator,
-  Paper,
-  Stack,
-  Text,
-  VisuallyHidden,
-} from '@mantine/core';
+import { Box, Group, Indicator, Stack, VisuallyHidden } from '@mantine/core';
 import { IconArrowsMaximize } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { Panel } from '../base/Panel';
+import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
 import classes from './Tile.module.css';
 import { TileFrameContext } from './tileFrame';
@@ -135,10 +129,10 @@ export function Tile({
         : {})}
       {...arranging?.drag}
     >
-      <Paper
+      <Panel
         p={tone === 'group' && !color ? 0 : 'lg'}
         h="100%"
-        variant={color ? 'fill' : variants[tone]}
+        kind={color ? 'fill' : variants[tone]}
         {...(color ? { bg: color } : {})}
         {...(isRaised && tone !== 'dark' ? { shadow: 'md' } : {})}
       >
@@ -147,27 +141,25 @@ export function Tile({
           <Stack gap="md" h="100%">
             {label ? (
               <Group justify="space-between" wrap="nowrap">
-                <Text variant="label">{label}</Text>
+                <Text kind="label">{label}</Text>
                 <Group gap="sm" wrap="nowrap">
                   {hint ? (
-                    <Text size="sm" c="dimmed">
+                    <Text size="sm" tone="quiet">
                       {hint}
                     </Text>
                   ) : null}
                   {actions}
                   {onOpen ? (
                     // Kept, and switched off, while arranging: a tile is the same size either way.
-                    <ActionIcon
+                    <IconButton
                       disabled={arranging !== undefined}
-                      variant="subtle"
-                      color="gray"
-                      c="var(--mantine-color-text)"
+                      kind="ghost"
                       my="calc(var(--mantine-spacing-sm) * -1)"
-                      aria-label={`Open ${name} full screen`}
+                      label={`Open ${name} full screen`}
                       onClick={onOpen}
                     >
                       <IconArrowsMaximize aria-hidden />
-                    </ActionIcon>
+                    </IconButton>
                   ) : null}
                 </Group>
               </Group>
@@ -185,7 +177,7 @@ export function Tile({
             {arranging?.corner(name)}
           </Stack>
         </TileFrameContext>
-      </Paper>
+      </Panel>
     </Indicator>
   );
 }

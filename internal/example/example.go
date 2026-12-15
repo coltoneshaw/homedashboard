@@ -12,6 +12,7 @@
 //   - Seed: what make seed writes for it.
 //   - its settings, read with kit.Settings over defaults.
 //   - telling the screens something changed, with kit.Tells on the write.
+//   - an outside system: declared as an Integration, reached with kit.Sync.
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -33,6 +34,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
@@ -50,6 +52,10 @@ const (
 	topic         = ID
 	eventWatered  = ID + ".watered"
 )
+
+// Almanac is the key of the outside system the module reads a tip from. Its
+// token is the environment's INTEGRATION_EXAMPLE_ALMANAC_TOKEN.
+const Almanac = "example_almanac"
 
 // Settings is what a parent can set for the module. The zero value is never
 // used: defaults fills every field, and Valid has the last word.
@@ -81,6 +87,8 @@ type Plant struct {
 // rows under a plural name, so it can grow a field without breaking anyone.
 type PlantList struct {
 	Plants []Plant `json:"plants"`
+	// Tip is the almanac's advice for the season, "" until it has been read.
+	Tip string `json:"tip"`
 }
 
 // Service is the example module's backend. It is built from the shared
@@ -88,9 +96,10 @@ type PlantList struct {
 type Service struct {
 	deps home.Deps
 
-	// mu guards watered, which is nil while the module is off.
+	// mu guards watered, which is nil while the module is off, and tip.
 	mu      sync.Mutex
 	watered map[string]time.Time
+	tip     string
 }
 
 // New builds the service. It does nothing else: whatever needs the module
@@ -130,7 +139,49 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 // Jobs are what the module does without being asked. The registry rests
 // them while the module is off, so a job never checks the switch itself.
 func (s *Service) Jobs() []worker.Job {
-	return []worker.Job{{Name: ID + ".check", Every: time.Hour, Run: s.Check}}
+	return []worker.Job{
+		{Name: ID + ".check", Every: time.Hour, Run: s.Check},
+		// A job that reads an outside system is kit.Sync around the work.
+		// It does nothing until the integration is set up, records how each
+		// run went for Admin, and raises one notice while it is failing.
+		{Name: ID + ".almanac", Every: 6 * time.Hour, Run: func(ctx context.Context) error {
+			return kit.Sync(ctx, s.deps, Almanac, s.readAlmanac)
+		}},
+	}
+}
+
+// Integrations are the outside systems the module uses. Declaring one puts
+// it in Admin with its state, says which secrets it needs from the
+// environment and which fields a parent fills in, and makes it reachable
+// with kit.Connect and kit.Sync. The module never reads the environment or
+// builds an HTTP client.
+func (s *Service) Integrations() []home.Integration {
+	return []home.Integration{{
+		Key:     Almanac,
+		Name:    "Almanac",
+		Detail:  "A tip for the season, shown over the plants.",
+		Secrets: []string{"TOKEN"},
+		Fields: []home.Field{
+			{Key: "url", Label: "Address", Help: "Where the almanac answers, such as https://almanac.example.", Required: true},
+		},
+		Check: s.readAlmanac,
+	}}
+}
+
+// readAlmanac asks the almanac for its tip and keeps it. It is both the
+// sync and the check: the cheapest thing that proves the system answers.
+func (s *Service) readAlmanac(ctx context.Context, conn *outside.Conn) error {
+	var answer struct {
+		Tip string `json:"tip"`
+	}
+	err := conn.HTTP.JSON(ctx, outside.Call{URL: conn.Setting("url") + "/tip", Bearer: conn.Secret("TOKEN")}, &answer)
+	if err != nil {
+		return fmt.Errorf("example: read almanac: %w", err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.tip = answer.Tip
+	return nil
 }
 
 // Check raises a notice for every plant that has gone dry. Raising the same
@@ -177,7 +228,10 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &listOutput{Body: PlantList{Plants: plants}}, nil
+	s.mu.Lock()
+	tip := s.tip
+	s.mu.Unlock()
+	return &listOutput{Body: PlantList{Plants: plants, Tip: tip}}, nil
 }
 
 type waterInput struct {

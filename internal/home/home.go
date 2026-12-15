@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -40,6 +41,9 @@ type Deps struct {
 	// Version is the build version: the webhook User-Agent, the live stream's
 	// hello.
 	Version string
+	// Secrets are the tokens for outside systems, read from the environment
+	// at start. A module reaches one through kit.Connect, never from here.
+	Secrets outside.Secrets
 }
 
 // For returns the dependencies as one module is given them: the same
@@ -66,6 +70,9 @@ func (r Refused) Error() string { return r.Msg }
 // Sources is every module as the shared screens see it. modules.New fills
 // it from what each module's services implement.
 type Sources struct {
+	// Integrations are the outside systems the modules declared, each with
+	// the id of its module.
+	Integrations []Integration
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
 	// TodoModule says which module a to-do source belongs to, by the

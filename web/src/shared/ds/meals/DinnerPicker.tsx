@@ -1,14 +1,9 @@
-import {
-  Badge,
-  Button,
-  Group,
-  Modal,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  UnstyledButton,
-} from '@mantine/core';
+import { Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Button } from '../base/Button';
+import { Dialog } from '../base/Dialog';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
 import { MealPicture } from './MealPicture';
 import { StockAdder } from './StockAdder';
 
@@ -80,7 +75,7 @@ export function DinnerPicker({
   onClose,
 }: DinnerPickerProperties) {
   return (
-    <Modal
+    <Dialog
       opened={day !== undefined}
       onClose={onClose}
       title={day ? `Pick a dinner for ${day}` : ''}
@@ -89,20 +84,20 @@ export function DinnerPicker({
     >
       <Stack gap="md">
         {current && onClear ? (
-          <Paper variant="lane" radius="sm" px="sm" py="xs">
+          <Panel kind="lane" radius="sm" px="sm" py="xs">
             <Group gap="sm" justify="space-between">
               <Text>
                 Planned now: <b>{current}</b>
               </Text>
-              <Button variant="default" size="sm" onClick={onClear}>
+              <Button kind="quiet" size="sm" onClick={onClear}>
                 Take it off the plan
               </Button>
             </Group>
-          </Paper>
+          </Panel>
         ) : null}
         <Stack gap="xs">
-          <Text variant="label">In the house</Text>
-          {stock.length === 0 ? <Text c="dimmed">Nothing in stock yet.</Text> : null}
+          <Text kind="label">In the house</Text>
+          {stock.length === 0 ? <Text tone="quiet">Nothing in stock yet.</Text> : null}
           <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="xs">
             {stock.map((meal) => (
               <UnstyledButton
@@ -111,14 +106,14 @@ export function DinnerPicker({
                   onPick({ title: meal.name, stockId: meal.id });
                 }}
               >
-                <Paper variant="accent" radius="sm" px="sm" py="xs">
+                <Panel kind="accent" radius="sm" px="sm" py="xs">
                   <Group gap="sm" wrap="nowrap" justify="space-between">
-                    <Text fw={700} truncate>
+                    <Text kind="strong" truncate>
                       {meal.name}
                     </Text>
-                    <Badge variant="default">{`${meal.count} left`}</Badge>
+                    <Badge tone="plain">{`${meal.count} left`}</Badge>
                   </Group>
-                </Paper>
+                </Panel>
               </UnstyledButton>
             ))}
           </SimpleGrid>
@@ -126,7 +121,7 @@ export function DinnerPicker({
         </Stack>
 
         <Stack gap="xs">
-          <Text variant="label">Usual dinners</Text>
+          <Text kind="label">Usual dinners</Text>
           <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">
             {options.map((option) => (
               <UnstyledButton
@@ -135,27 +130,27 @@ export function DinnerPicker({
                   onPick({ title: option.title });
                 }}
               >
-                <Paper p="sm" h="100%">
+                <Panel p="sm" h="100%">
                   <Stack gap="xs">
                     <MealPicture
                       title={option.title}
                       {...(option.photo ? { src: option.photo } : {})}
                     />
                     <Stack gap={0}>
-                      <Text fw={700}>{option.title}</Text>
+                      <Text kind="strong">{option.title}</Text>
                       {option.note ? (
-                        <Text size="sm" c="dimmed">
+                        <Text size="sm" tone="quiet">
                           {option.note}
                         </Text>
                       ) : null}
                     </Stack>
                   </Stack>
-                </Paper>
+                </Panel>
               </UnstyledButton>
             ))}
           </SimpleGrid>
         </Stack>
       </Stack>
-    </Modal>
+    </Dialog>
   );
 }

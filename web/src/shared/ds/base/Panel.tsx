@@ -34,6 +34,10 @@ interface PanelProperties extends Omit<
   'variant' | 'withBorder' | 'bg' | 'c' | 'bd'
 > {
   kind?: PanelKind;
+  /**
+  A person's colour, for a `fill` that is theirs: their bar across a week.
+  */
+  personColor?: string;
 }
 
 const looks: Record<PanelKind, MantinePaperProperties> = {
@@ -49,9 +53,16 @@ const looks: Record<PanelKind, MantinePaperProperties> = {
   urgent: { variant: 'fill', bg: 'coral' },
 };
 
-function KindOfPanel({ kind = 'plain', className, ...rest }: PanelProperties) {
+function KindOfPanel({ kind = 'plain', personColor, className, ...rest }: PanelProperties) {
   const root = pick(classes, 'root');
-  return <Paper {...looks[kind]} className={className ? `${root} ${className}` : root} {...rest} />;
+  return (
+    <Paper
+      {...looks[kind]}
+      {...(personColor ? { bg: personColor } : {})}
+      className={className ? `${root} ${className}` : root}
+      {...rest}
+    />
+  );
 }
 
 /**

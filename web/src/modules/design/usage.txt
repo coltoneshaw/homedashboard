@@ -212,6 +212,18 @@
   actions={(item) => <IconButton label={`One more ${item.name}`}>…</IconButton>}
 />
 
+### Form
+const fields: readonly FormField<Plant>[] = [
+  { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+];
+<Form fields={fields} value={draft} onChange={setDraft} onSubmit={save} onCancel={close} error={saving.error?.message} />
+
+### WhoDialog
+<OffBoard>
+  <WhoDialog opened={asking !== undefined} title="Who did it?" people={people} onPick={credit} onClose={close} />
+</OffBoard>
+
 ### Dialog
 <Dialog opened={isOpen} onClose={close} title="Who did it?" centered>…</Dialog>
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>

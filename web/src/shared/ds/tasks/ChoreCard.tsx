@@ -1,4 +1,7 @@
-import { Badge, Group, Stack, Text, Title } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { TickRow } from './TickRow';
@@ -39,7 +42,7 @@ function ChoreRows({
   if (chores.length === 0) return null;
   return (
     <Stack gap="xs">
-      <Text variant="label">{label}</Text>
+      <Text kind="label">{label}</Text>
       {chores.map((chore) => (
         <TickRow
           key={chore.id}
@@ -48,7 +51,7 @@ function ChoreRows({
           onChange={(isDone) => {
             onToggle(chore.id, isDone);
           }}
-          aside={<Badge color="sun">{`${chore.stars} ★`}</Badge>}
+          aside={<Badge tone="family">{`${chore.stars} ★`}</Badge>}
         />
       ))}
     </Stack>

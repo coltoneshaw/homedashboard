@@ -79,33 +79,3 @@ export const webhookEvents = [
   'Dinner needs a head start',
   'A goal is logged',
 ] as const;
-
-/**
-Outside services the dashboard will read from. None is connected in this build.
-*/
-export const sampleIntegrations = [
-  {
-    name: 'Google Calendar',
-    feeds: 'Everyone’s events on Today and Calendar.',
-  },
-  {
-    name: 'Home Assistant',
-    feeds: 'Lights, doors and temperature on House.',
-  },
-  {
-    name: 'YNAB',
-    feeds: 'How the month is going on Money, as percentages and words.',
-  },
-  {
-    name: 'Strava',
-    feeds: 'Runs and rides, logged to Physical goals.',
-  },
-  {
-    name: 'Movie library',
-    feeds: 'What is ready to watch and movie requests on Movies.',
-  },
-  {
-    name: 'Recipes',
-    feeds: 'Recipes, ingredients and steps on Meals.',
-  },
-] as const;

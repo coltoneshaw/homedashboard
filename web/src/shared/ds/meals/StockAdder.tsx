@@ -1,5 +1,6 @@
-import { Button, Group, TextInput } from '@mantine/core';
+import { Group, TextInput } from '@mantine/core';
 import { useState } from 'react';
+import { Button } from '../base/Button';
 
 interface StockAdderProperties {
   /**
@@ -34,7 +35,7 @@ export function StockAdder({ onAdd }: StockAdderProperties) {
           if (event.key === 'Enter') add();
         }}
       />
-      <Button color="sun" onClick={add} disabled={name.trim() === ''}>
+      <Button kind="family" onClick={add} disabled={name.trim() === ''}>
         Add
       </Button>
     </Group>

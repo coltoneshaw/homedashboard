@@ -1,5 +1,9 @@
-import { ActionIcon, Badge, Box, Group, Paper, Stack, Text } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
+import { Badge } from '../base/Badge';
+import { IconButton } from '../base/IconButton';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
 import { Notice } from '../layout/Notice';
 import { Tile } from '../layout/Tile';
 import { StockAdder } from './StockAdder';
@@ -59,36 +63,36 @@ export function StockList({
       ) : (
         <Stack gap="xs">
           {items.map((item) => (
-            <Paper key={item.id} variant="lane" radius="sm" px="sm" py="xs">
+            <Panel key={item.id} kind="lane" radius="sm" px="sm" py="xs">
               <Group gap="sm" wrap="nowrap">
-                <Text fw={700} flex={1} truncate>
+                <Text kind="strong" flex={1} truncate>
                   {item.name}
                 </Text>
-                <Badge variant="default">{`${item.count} left`}</Badge>
+                <Badge tone="plain">{`${item.count} left`}</Badge>
                 {onUse ? (
-                  <ActionIcon
-                    variant="default"
-                    aria-label={`Use one ${item.name}`}
+                  <IconButton
+                    kind="quiet"
+                    label={`Use one ${item.name}`}
                     onClick={() => {
                       onUse(item.id);
                     }}
                   >
                     <IconMinus aria-hidden />
-                  </ActionIcon>
+                  </IconButton>
                 ) : null}
                 {onMore ? (
-                  <ActionIcon
-                    variant="default"
-                    aria-label={`One more ${item.name}`}
+                  <IconButton
+                    kind="quiet"
+                    label={`One more ${item.name}`}
                     onClick={() => {
                       onMore(item.id);
                     }}
                   >
                     <IconPlus aria-hidden />
-                  </ActionIcon>
+                  </IconButton>
                 ) : null}
               </Group>
-            </Paper>
+            </Panel>
           ))}
         </Stack>
       )}

@@ -1,6 +1,8 @@
-import { ActionIcon, Breadcrumbs, Group, Stack, Title, UnstyledButton } from '@mantine/core';
+import { Breadcrumbs, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { IconButton } from '../base/IconButton';
+import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { useHeaderTools } from './headerTools';
 
@@ -30,9 +32,9 @@ export function PageBar({ title, onBack, crumbs = [], actions }: PageBarProperti
     <Group justify="space-between" align="center" gap="lg">
       <Group gap="md" wrap="nowrap">
         {onBack ? (
-          <ActionIcon variant="default" size="lg" aria-label="Back" onClick={onBack}>
+          <IconButton kind="quiet" size="lg" label="Back" onClick={onBack}>
             <IconArrowLeft aria-hidden />
-          </ActionIcon>
+          </IconButton>
         ) : null}
         <Stack gap={0}>
           {crumbs.length > 0 ? (

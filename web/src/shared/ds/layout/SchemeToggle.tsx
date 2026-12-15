@@ -1,6 +1,7 @@
-import { ActionIcon, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { useColorScheme } from '@mantine/hooks';
 import { IconMoon, IconSun } from '@tabler/icons-react';
+import { IconButton } from '../base/IconButton';
 
 /**
 A quiet sun or moon that flips the screen between light and dark. It shows
@@ -16,16 +17,16 @@ export function SchemeToggle() {
   const scheme = useComputedColorScheme('light');
   const next = scheme === 'dark' ? 'light' : 'dark';
   return (
-    <ActionIcon
-      variant="subtle"
+    <IconButton
+      kind="soft"
       size="md"
-      aria-label={next === 'dark' ? 'Switch to dark' : 'Switch to light'}
+      label={next === 'dark' ? 'Switch to dark' : 'Switch to light'}
       onClick={() => {
         if (next === deviceScheme) clearColorScheme();
         else setColorScheme(next);
       }}
     >
       {next === 'dark' ? <IconMoon aria-hidden /> : <IconSun aria-hidden />}
-    </ActionIcon>
+    </IconButton>
   );
 }

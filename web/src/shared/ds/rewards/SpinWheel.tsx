@@ -1,5 +1,7 @@
-import { Box, Button, Stack, Text } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import { IconTriangleInvertedFilled } from '@tabler/icons-react';
+import { Button } from '../base/Button';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './SpinWheel.module.css';
 
@@ -49,7 +51,7 @@ export function SpinWheel({ prizes, turn, onSpin, isSpinning = false }: SpinWhee
               className={pick(classes, 'spoke')}
               __vars={{ '--spoke-angle': `${(index + 0.5) * slice}deg` }}
             >
-              <Text className={pick(classes, 'prize')} size="sm" fw={700}>
+              <Text className={pick(classes, 'prize')} size="sm" kind="strong">
                 {prize}
               </Text>
             </Box>

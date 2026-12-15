@@ -41,23 +41,28 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 
 ## The bases
 
-| Base                      | A screen says                                                                         | Instead of Mantine's |
-| ------------------------- | ------------------------------------------------------------------------------------- | -------------------- |
-| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger                             | `Button`             |
-| `IconButton`              | `label` (always), `kind`: primary, quiet, soft, soft-danger, ghost                    | `ActionIcon`         |
-| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`              | `Badge`              |
-| `Callout`                 | `kind`: error, success, info                                                          | `Alert`              |
-| `Text`                    | `kind`: body, strong, label; `tone`: plain, quiet, attention                          | `Text`               |
-| `Title`                   | `order`                                                                               | `Title`              |
-| `TextLink`                | `kind`: link, plain                                                                   | `Anchor`             |
-| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent | `Paper`, `Card`      |
-| `DataTable`               | `columns`, `rows`, `actions`, `empty`                                                 | `Table`              |
-| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                              | `Modal`              |
+| Base                      | A screen says                                                                                                                     | Instead of Mantine's                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `Button`                  | `kind`: primary, family, quiet, soft, danger, soft-danger, bare                                                                   | `Button`                            |
+| `IconButton`              | `label` (always), `kind`: primary, quiet, soft, soft-danger, ghost                                                                | `ActionIcon`                        |
+| `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                          | `Badge`                             |
+| `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                               | `Alert`                             |
+| `Text`                    | `kind`: body, strong, label; `tone`: plain, quiet, attention                                                                      | `Text`                              |
+| `Title`                   | `order`                                                                                                                           | `Title`                             |
+| `TextLink`                | `kind`: link, plain                                                                                                               | `Anchor`                            |
+| `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's | `Paper`, `Card`                     |
+| `DataTable`               | `columns`, `rows`, `actions`, `empty`                                                                                             | `Table`                             |
+| `Dialog`, `ConfirmDialog` | `title`; for a yes or no, `confirmLabel` and `onConfirm`                                                                          | `Modal`                             |
+| `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand |
+
+The rule holds inside the design system too: every part outside `base/` and
+`theme/` is built from the bases, and lint refuses Mantine's own there as it
+does in a module. `Sheet` is the one exception, marked on its import.
 
 Still plain Mantine, on purpose: layout (`Group`, `Stack`, `SimpleGrid`,
-`Box`, `Grid`), which carries spacing and no meaning; form inputs
-(`TextInput`, `NumberInput`, `Switch`, ...), which `CrudAdmin` already wraps
-for Admin; and `UnstyledButton`, which has no look to choose.
+`Box`, `Grid`), which carries spacing and no meaning; a single input that is
+the whole control (a search box, a slider on a speaker); and `UnstyledButton`,
+which has no look to choose. Two or more inputs with a submit is a `Form`.
 
 ## Adding a base
 
@@ -85,6 +90,34 @@ variant to get what it means. Then:
 Adding a meaning to a base that exists is steps 1 and 2 only: a new key in
 its map. A new look for an existing meaning is a change to the map, and every
 screen follows.
+
+## Adding a field kind
+
+`Form` draws one input per field, and a field's `kind` picks the input. The
+kinds are text, textarea, secret, color, select, number and switch. A new one
+(a date, a time of day, a person, several people) is four edits in
+`base/Form.tsx`, and every form on the wall and in Admin then has it:
+
+1. **A field type**: an interface with its `kind`, the `key` typed to the
+   values it fills (`KeysOf<Values, string>` for a day, `KeysOf<Values,
+   number>` for a person's id), its `label`, and whatever it needs to know
+   (the earliest day, the people to offer). Add it to the `FormField` union.
+2. **Its check** in `problemWith`: the sentence to show when what was typed
+   is wrong, or `undefined`. The switch is exhaustive, so the compiler names
+   this step if it is missed.
+3. **Its input** in `FieldInput`: the Mantine input, given the label, the
+   value, the error and `write`. A person field offers faces, not a list of
+   names; take the people as a property of the field, since `shared/ds`
+   cannot read the family itself.
+4. **Show it** in the Form specimen on `/design` and add a case to
+   `base/base.test.tsx`.
+
+Not built yet, and where each goes when a module needs it: a **date** and a
+**time of day** (the day as the API's string, written with `lib/dates`), a
+**person** and **people** (ids), and a **field shown only when another has a
+value** (an `isShown: (values) => boolean` on every field type, checked in
+`Form` before `problemWith`). A form too particular for fields (the PIN pad)
+is a part of its own, not a `Form`.
 
 ## Adding a part
 

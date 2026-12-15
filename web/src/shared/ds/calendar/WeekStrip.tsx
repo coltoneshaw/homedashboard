@@ -1,4 +1,8 @@
-import { Badge, Group, Paper, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { PersonDots } from '../people/PersonDots';
 
 interface WeekLine {
@@ -50,12 +54,12 @@ export function WeekStrip({ days }: WeekStripProperties) {
   return (
     <SimpleGrid cols={{ base: 2, sm: 4, lg: 7 }} spacing="sm">
       {days.map((day) => (
-        <Paper key={day.date} variant={day.isToday ? 'accent' : 'lane'} radius="md" p="md">
+        <Panel key={day.date} kind={day.isToday ? 'accent' : 'lane'} radius="md" p="md">
           <Stack gap="md" h="100%" justify="space-between">
             <Stack gap="xs">
               <Group gap="xs" align="baseline" wrap="nowrap">
                 <Title order={4}>{day.weekday}</Title>
-                <Text c="dimmed">{day.day}</Text>
+                <Text tone="quiet">{day.day}</Text>
               </Group>
               {day.lines.map((line) => (
                 <Group key={line.id} gap="xs" wrap="nowrap" align="center">
@@ -65,18 +69,18 @@ export function WeekStrip({ days }: WeekStripProperties) {
               ))}
             </Stack>
             <Stack gap="xs" align="flex-start">
-              <Text size="xs" c="dimmed">
+              <Text size="xs" tone="quiet">
                 Dinner
               </Text>
               <Title order={5}>{day.dinner?.title ?? 'Not planned yet'}</Title>
               {day.dinner?.tag && day.dinner.isAhead ? (
-                <Badge size="sm" color="coral">
+                <Badge size="sm" tone="attention">
                   {day.dinner.tag}
                 </Badge>
               ) : null}
             </Stack>
           </Stack>
-        </Paper>
+        </Panel>
       ))}
     </SimpleGrid>
   );

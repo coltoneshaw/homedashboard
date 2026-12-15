@@ -1,6 +1,9 @@
-import { Box, Button, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Button } from '../base/Button';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Notice } from '../layout/Notice';
 import { Sheet } from '../layout/Sheet';
 import { Tile } from '../layout/Tile';
@@ -134,7 +137,7 @@ export function GoalSheet({
             </Stack>
             {logLabel && onLog ? (
               <Group mt="auto">
-                <Button color="sun" size="lg" onClick={onLog}>
+                <Button kind="family" size="lg" onClick={onLog}>
                   {logLabel}
                 </Button>
               </Group>
@@ -182,8 +185,8 @@ export function GoalSheet({
                   <Stack gap="sm">
                     {goal.log.map((entry) => (
                       <Group key={entry.id} justify="space-between" wrap="nowrap" gap="md">
-                        <Text fw={700}>{entry.text}</Text>
-                        <Text size="sm" c="dimmed">
+                        <Text kind="strong">{entry.text}</Text>
+                        <Text size="sm" tone="quiet">
                           {entry.when}
                         </Text>
                       </Group>
@@ -199,12 +202,12 @@ export function GoalSheet({
               <Stack gap="sm">
                 <Group gap="sm">
                   {goal.owners.length === 0 ? (
-                    <Text fw={700}>The whole family</Text>
+                    <Text kind="strong">The whole family</Text>
                   ) : (
                     goal.owners.map((owner) => (
                       <Group key={owner.name} gap="xs" wrap="nowrap">
                         <PersonAvatar name={owner.name} color={owner.color} size="sm" />
-                        <Text fw={700}>{owner.name}</Text>
+                        <Text kind="strong">{owner.name}</Text>
                       </Group>
                     ))
                   )}
@@ -214,10 +217,10 @@ export function GoalSheet({
                   <Text>{`Follows ${goal.follows.name} in ${goal.follows.place}`}</Text>
                 ) : null}
                 {goal.group ? <Text>{`Part of ${goal.group}`}</Text> : null}
-                {goal.why ? <Text c="dimmed">{goal.why}</Text> : null}
+                {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
               </Stack>
               <Group mt="auto" gap="sm">
-                <Button variant="default" onClick={onEdit}>
+                <Button kind="quiet" onClick={onEdit}>
                   Edit this goal
                 </Button>
                 {isRemoving ? (
@@ -232,7 +235,7 @@ export function GoalSheet({
                   </Button>
                 ) : (
                   <Button
-                    variant="default"
+                    kind="quiet"
                     onClick={() => {
                       setIsRemoving(true);
                     }}

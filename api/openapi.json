@@ -536,24 +536,115 @@
       "Integration": {
         "additionalProperties": false,
         "properties": {
-          "connected": {
+          "canCheck": {
             "type": "boolean"
+          },
+          "checkedAt": {
+            "format": "date-time",
+            "type": "string"
           },
           "detail": {
             "type": "string"
           },
+          "failure": {
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrationField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "key": {
             "type": "string"
           },
+          "missingEnv": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "module": {
+            "type": "string"
+          },
           "name": {
+            "type": "string"
+          },
+          "okAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "needs_setup",
+              "ready",
+              "connected",
+              "failing"
+            ],
             "type": "string"
           }
         },
         "required": [
           "key",
           "name",
-          "connected",
-          "detail"
+          "detail",
+          "module",
+          "state",
+          "missingEnv",
+          "fields",
+          "canCheck",
+          "failure"
+        ],
+        "type": "object"
+      },
+      "IntegrationField": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "value",
+          "isRequired"
+        ],
+        "type": "object"
+      },
+      "IntegrationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "settings": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 20,
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
         ],
         "type": "object"
       },
@@ -2306,7 +2397,7 @@
     },
     "/integrations": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
         "operationId": "list-integrations",
         "responses": {
           "200": {
@@ -2343,7 +2434,136 @@
         ],
         "summary": "Outside systems and whether each is connected",
         "tags": [
-          "System"
+          "Integrations"
+        ]
+      }
+    },
+    "/integrations/{key}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are not set here: they are environment variables named INTEGRATION_<KEY>_<NAME>, and the list says which are missing.",
+        "operationId": "set-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set an outside system up",
+        "tags": [
+          "Integrations"
+        ],
+        "x-event": "integration.changed",
+        "x-topics": [
+          "integrations"
+        ]
+      }
+    },
+    "/integrations/{key}/check": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers with the integration as it is afterwards: connected, or failing with why. 409 when it is not set up or cannot be asked.",
+        "operationId": "check-integration",
+        "parameters": [
+          {
+            "description": "The integration's key.",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The integration's key.",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Ask an outside system whether it is answering",
+        "tags": [
+          "Integrations"
+        ],
+        "x-topics": [
+          "integrations"
         ]
       }
     },

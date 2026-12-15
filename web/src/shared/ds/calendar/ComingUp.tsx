@@ -1,4 +1,7 @@
-import { Badge, Group, SimpleGrid, Stack, Text, Title } from '@mantine/core';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
+import { Badge } from '../base/Badge';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 import { PersonDots } from '../people/PersonDots';
 
@@ -36,11 +39,11 @@ export function ComingUp({ days }: ComingUpProperties) {
                 <Text size="sm">{line.text}</Text>
               </Group>
             ))}
-            <Text size="sm" c="dimmed">
+            <Text size="sm" tone="quiet">
               {day.dinner?.title ?? 'Dinner not planned'}
             </Text>
             {day.dinner?.tag && day.dinner.isAhead ? (
-              <Badge size="sm" color="coral">
+              <Badge size="sm" tone="attention">
                 {day.dinner.tag}
               </Badge>
             ) : null}

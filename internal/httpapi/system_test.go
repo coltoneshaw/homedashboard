@@ -233,25 +233,29 @@ func TestEventStreamEndsWhenItFallsBehind(t *testing.T) {
 	}
 }
 
-func TestIntegrationsAreTheSameForEveryone(t *testing.T) {
+// With no module using an outside system yet, Admin lists what the plan
+// names, each as planned. The list is the parents': a wall is refused.
+func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	device := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/integrations", nil))
-	parent := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/integrations", nil))
-	if len(device.Integrations) != 9 || !slices.Equal(device.Integrations, parent.Integrations) {
-		t.Fatalf("device sees %d, parent sees %d", len(device.Integrations), len(parent.Integrations))
-	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/integrations", nil), http.StatusForbidden)
+	list := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/integrations", nil))
 	keys := make([]string, 0, 9)
-	for _, i := range device.Integrations {
+	for _, i := range list.Integrations {
 		keys = append(keys, i.Key)
-		if i.Connected || !strings.Contains(i.Detail, "Phase ") {
-			t.Errorf("%s: connected %v, detail %q", i.Key, i.Connected, i.Detail)
+		if i.State != "planned" || i.Module != "" || !strings.Contains(i.Detail, "Phase ") {
+			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
 	want := []string{"home_assistant", "google_calendar", "gmail", "budget", "immich", "strava", "plex_seerr", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}
+	// One nobody has built cannot be set up or asked.
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/integrations/gmail",
+		wire.IntegrationInput{Settings: map[string]string{}}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPost, "/api/v1/integrations/gmail/check", nil),
+		http.StatusNotFound)
 }
 
 func TestHealthIsDegradedWhenTheDatabaseIsGone(t *testing.T) {

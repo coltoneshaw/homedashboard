@@ -1,6 +1,9 @@
-import { Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { Loader, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconMoodSmile, IconPlugConnectedX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { Panel } from '../base/Panel';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 
 interface NoticeProperties {
   /**
@@ -32,13 +35,13 @@ words; an error is never a blank space.
 */
 export function Notice({ kind, title, detail, action }: NoticeProperties) {
   return (
-    <Paper variant="dashed" p="xl" role={kind === 'error' ? 'alert' : 'status'}>
+    <Panel kind="dashed" p="xl" role={kind === 'error' ? 'alert' : 'status'}>
       <Stack gap="xs" align="center" ta="center">
         {icons[kind]}
         <Title order={4}>{title}</Title>
-        {detail ? <Text c="dimmed">{detail}</Text> : null}
+        {detail ? <Text tone="quiet">{detail}</Text> : null}
         {action}
       </Stack>
-    </Paper>
+    </Panel>
   );
 }

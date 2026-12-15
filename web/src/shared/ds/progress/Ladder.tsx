@@ -1,4 +1,5 @@
-import { Box, Text } from '@mantine/core';
+import { Box } from '@mantine/core';
+import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Ladder.module.css';
 
@@ -45,7 +46,12 @@ export function Ladder({ steps, label, color }: LadderProperties) {
             data-state={step.state}
             __vars={{ '--ladder-height': `${(step.height / tallest) * 100}%` }}
           />
-          <Text size="xs" fw={700} ta="center" {...(step.state === 'open' ? { c: 'dimmed' } : {})}>
+          <Text
+            size="xs"
+            kind="strong"
+            ta="center"
+            {...(step.state === 'open' ? { c: 'dimmed' } : {})}
+          >
             {step.label}
           </Text>
         </Box>

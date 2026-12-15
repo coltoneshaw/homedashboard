@@ -1,17 +1,17 @@
 import {
-  Button,
   Checkbox,
   Chip,
   Group,
-  Modal,
   NativeSelect,
   NumberInput,
   SegmentedControl,
   Stack,
-  Text,
   TextInput,
 } from '@mantine/core';
 import { useState } from 'react';
+import { Button } from '../base/Button';
+import { Dialog } from '../base/Dialog';
+import { Text } from '../base/Text';
 import type { GoalStatusName } from './GoalStatus';
 import { goalTypes } from './goalTypes';
 import type { GoalLinkOption, GoalTypeId } from './goalTypes';
@@ -124,7 +124,7 @@ function Fields({
         }}
       />
       <Stack gap="xs">
-        <Text fw={700}>Whose is it</Text>
+        <Text kind="strong">Whose is it</Text>
         <Group gap="md">
           {people.map((person) => (
             <Checkbox
@@ -141,12 +141,12 @@ function Fields({
             />
           ))}
         </Group>
-        <Text size="sm" c="dimmed">
+        <Text size="sm" tone="quiet">
           Tick nobody for a goal the whole family shares.
         </Text>
       </Stack>
       <Stack gap="xs">
-        <Text fw={700}>Part of life</Text>
+        <Text kind="strong">Part of life</Text>
         <SegmentedControl
           aria-label="Part of life"
           data={[...pillars]}
@@ -157,7 +157,7 @@ function Fields({
       {editing ? null : (
         <>
           <Stack gap="xs">
-            <Text fw={700}>What kind of goal</Text>
+            <Text kind="strong">What kind of goal</Text>
             {/* Chips wrap onto a second line, so every type stays in reach as the list grows. */}
             <Chip.Group
               value={kind}
@@ -176,7 +176,7 @@ function Fields({
                 ))}
               </Group>
             </Chip.Group>
-            <Text size="sm" c="dimmed">
+            <Text size="sm" tone="quiet">
               {type?.hint}
             </Text>
           </Stack>
@@ -258,7 +258,7 @@ function Fields({
       </Group>
       {editing ? (
         <Stack gap="xs">
-          <Text fw={700}>How is it going</Text>
+          <Text kind="strong">How is it going</Text>
           <SegmentedControl
             aria-label="How is it going"
             data={statuses.map((each) => ({ ...each }))}
@@ -272,7 +272,7 @@ function Fields({
       ) : null}
       <Group justify="flex-end">
         <Button
-          color="sun"
+          kind="family"
           size="lg"
           disabled={title.trim() === ''}
           onClick={() => {
@@ -305,7 +305,7 @@ needs. Leave nobody ticked for a family goal.
 */
 export function GoalForm({ isOpen, onClose, editing, ...fields }: GoalFormProperties) {
   return (
-    <Modal
+    <Dialog
       opened={isOpen}
       onClose={onClose}
       title={editing ? 'Edit this goal' : 'Add a goal'}
@@ -313,6 +313,6 @@ export function GoalForm({ isOpen, onClose, editing, ...fields }: GoalFormProper
       centered
     >
       {isOpen ? <Fields {...fields} {...(editing ? { editing } : {})} /> : null}
-    </Modal>
+    </Dialog>
   );
 }

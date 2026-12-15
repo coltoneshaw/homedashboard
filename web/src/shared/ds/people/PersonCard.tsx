@@ -1,5 +1,7 @@
-import { Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
 import { Tile } from '../layout/Tile';
 import { TickRow } from '../tasks/TickRow';
 import { PersonAvatar } from './PersonAvatar';

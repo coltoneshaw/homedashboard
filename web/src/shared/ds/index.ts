@@ -17,6 +17,8 @@ export { Button } from './base/Button';
 export { Callout } from './base/Callout';
 export { DataTable } from './base/DataTable';
 export { ConfirmDialog, Dialog } from './base/Dialog';
+export { Form } from './base/Form';
+export type { FormField } from './base/Form';
 export { IconButton } from './base/IconButton';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
@@ -42,6 +44,7 @@ export { WallScreen } from './layout/WallScreen';
 
 // People.
 export { FacePicker } from './people/FacePicker';
+export { WhoDialog } from './people/WhoDialog';
 export { PersonAvatar } from './people/PersonAvatar';
 export { PersonCard } from './people/PersonCard';
 export { PinPad } from './people/PinPad';

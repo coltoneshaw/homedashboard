@@ -10,8 +10,9 @@ What a button is for. The look follows from it, in every theme.
 - soft: a small action beside a row that should not shout.
 - danger: it removes or revokes something; the confirming button.
 - soft-danger: the same, beside a row, before it is confirmed.
+- bare: only its words or its icon until it is pressed: a key on a pad.
 */
-type ButtonKind = 'primary' | 'family' | 'quiet' | 'soft' | 'danger' | 'soft-danger';
+type ButtonKind = 'primary' | 'family' | 'quiet' | 'soft' | 'danger' | 'soft-danger' | 'bare';
 
 const looks: Record<ButtonKind, Pick<MantineButtonProperties, 'color' | 'variant'>> = {
   primary: {},
@@ -20,6 +21,7 @@ const looks: Record<ButtonKind, Pick<MantineButtonProperties, 'color' | 'variant
   soft: { variant: 'light' },
   danger: { color: 'red' },
   'soft-danger': { color: 'red', variant: 'light' },
+  bare: { variant: 'subtle' },
 };
 
 interface ButtonProperties extends Omit<MantineButtonProperties, 'color' | 'variant'> {

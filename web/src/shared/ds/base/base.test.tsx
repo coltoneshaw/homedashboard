@@ -1,12 +1,16 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
+import { WhoDialog } from '../people/WhoDialog';
 import { Badge } from './Badge';
 import { Button } from './Button';
 import { Callout } from './Callout';
 import { DataTable } from './DataTable';
 import { ConfirmDialog } from './Dialog';
+import { Form } from './Form';
+import type { FormField } from './Form';
 import { IconButton } from './IconButton';
 import { Panel } from './Panel';
 import { Text } from './Text';
@@ -125,5 +129,63 @@ describe('the bases', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('checks a form only once it is submitted, and hands back a draft that is right', async () => {
+    interface Plant {
+      name: string;
+      days: number;
+    }
+    const fields: readonly FormField<Plant>[] = [
+      { kind: 'text', key: 'name', label: 'Name', isRequired: true },
+      { kind: 'number', key: 'days', label: 'Days', min: 1, max: 30 },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      const [draft, setDraft] = useState<Plant>({ name: '', days: 3 });
+      return (
+        <Form
+          fields={fields}
+          value={draft}
+          onChange={setDraft}
+          onSubmit={onSubmit}
+          submitLabel="Add the plant"
+          error="There is already a plant called Fern."
+        />
+      );
+    }
+    renderUi(<Sample />);
+    // Nothing is marked wrong before the first try.
+    expect(screen.queryByText('Name is needed')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent('There is already a plant called Fern.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add the plant' }));
+    expect(screen.getByText('Name is needed')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'Fig');
+    await userEvent.click(screen.getByRole('button', { name: 'Add the plant' }));
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Fig', days: 3 });
+  });
+
+  it('asks who with faces, and closes on a tap', async () => {
+    const onPick = vi.fn();
+    const onClose = vi.fn();
+    renderUi(
+      <WhoDialog
+        opened
+        title="Who did it?"
+        people={[
+          { id: 3, name: 'Philip', color: '#9be7b8' },
+          { id: 4, name: 'Winston', color: '#cbb8ff' },
+        ]}
+        onPick={onPick}
+        onClose={onClose}
+      />,
+    );
+    expect(await screen.findByRole('dialog', { name: 'Who did it?' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /Winston/ }));
+    expect(onPick).toHaveBeenCalledWith(4);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

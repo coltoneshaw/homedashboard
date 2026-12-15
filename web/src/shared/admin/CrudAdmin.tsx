@@ -1,208 +1,18 @@
-import {
-  ColorInput,
-  ColorSwatch,
-  Group,
-  NativeSelect,
-  NumberInput,
-  PasswordInput,
-  Stack,
-  Switch,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
+import { ColorSwatch, Group, Stack } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
-import type { ReactNode, SyntheticEvent } from 'react';
-import { Button, ConfirmDialog, DataTable, Dialog, IconButton, Text, Title } from '@/shared/ds';
-
-type KeysOf<Row, Value> = {
-  [Key in keyof Row]-?: Row[Key] extends Value ? Key : never;
-}[keyof Row] &
-  string;
-
-interface WordsField<Row> {
-  kind: 'text' | 'textarea' | 'secret' | 'color';
-  key: KeysOf<Row, string>;
-  label: string;
-  description?: string;
-  isRequired?: boolean;
-  /**
-  What a filled-in value has to look like, and what to say when it does not.
-  */
-  pattern?: RegExp;
-  patternError?: string;
-  swatches?: readonly string[];
-}
-
-interface ChoiceField<Row> {
-  kind: 'select';
-  key: KeysOf<Row, string>;
-  label: string;
-  options: readonly (string | { value: string; label: string })[];
-}
-
-interface NumberField<Row> {
-  kind: 'number';
-  key: KeysOf<Row, number>;
-  label: string;
-  min: number;
-  max: number;
-}
-
-interface SwitchField<Row> {
-  kind: 'switch';
-  key: KeysOf<Row, boolean>;
-  label: string;
-  description?: string;
-}
-
-/**
-One input of a section's add and edit form.
-*/
-export type AdminField<Row> =
-  | WordsField<Row>
-  | ChoiceField<Row>
-  | NumberField<Row>
-  | SwitchField<Row>;
-
-function problemWith<Row>(field: AdminField<Row>, value: unknown): string | undefined {
-  switch (field.kind) {
-    case 'text':
-    case 'textarea':
-    case 'secret':
-    case 'color': {
-      const words = typeof value === 'string' ? value.trim() : '';
-      if (words === '') return field.isRequired ? `${field.label} is needed` : undefined;
-      if (field.pattern && !field.pattern.test(words)) return field.patternError ?? 'Check this';
-      return undefined;
-    }
-    case 'number': {
-      const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
-      return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
-    }
-    case 'select':
-    case 'switch': {
-      return undefined;
-    }
-  }
-}
-
-interface FieldInputProperties<Row> {
-  field: AdminField<Row>;
-  draft: Row;
-  error: string | undefined;
-  onChange: (next: Row) => void;
-}
-
-function FieldInput<Row>({ field, draft, error, onChange }: FieldInputProperties<Row>) {
-  const value: unknown = draft[field.key];
-  const words = typeof value === 'string' ? value : '';
-  const write = (next: string | number | boolean) => {
-    onChange({ ...draft, [field.key]: next });
-  };
-  switch (field.kind) {
-    case 'text': {
-      return (
-        <TextInput
-          label={field.label}
-          description={field.description}
-          required={field.isRequired === true}
-          value={words}
-          error={error}
-          onChange={(event) => {
-            write(event.currentTarget.value);
-          }}
-        />
-      );
-    }
-    case 'textarea': {
-      return (
-        <Textarea
-          label={field.label}
-          description={field.description}
-          required={field.isRequired === true}
-          autosize
-          minRows={2}
-          value={words}
-          error={error}
-          onChange={(event) => {
-            write(event.currentTarget.value);
-          }}
-        />
-      );
-    }
-    case 'secret': {
-      return (
-        <PasswordInput
-          label={field.label}
-          description={field.description}
-          required={field.isRequired === true}
-          inputMode="numeric"
-          autoComplete="off"
-          value={words}
-          error={error}
-          onChange={(event) => {
-            write(event.currentTarget.value);
-          }}
-        />
-      );
-    }
-    case 'color': {
-      return (
-        <ColorInput
-          label={field.label}
-          description={field.description}
-          required={field.isRequired === true}
-          format="hex"
-          swatches={[...(field.swatches ?? [])]}
-          value={words}
-          error={error}
-          onChange={write}
-        />
-      );
-    }
-    case 'select': {
-      return (
-        <NativeSelect
-          label={field.label}
-          data={[...field.options]}
-          value={words}
-          onChange={(event) => {
-            write(event.currentTarget.value);
-          }}
-        />
-      );
-    }
-    case 'number': {
-      return (
-        <NumberInput
-          label={field.label}
-          required
-          allowDecimal={false}
-          min={field.min}
-          max={field.max}
-          value={typeof value === 'number' && !Number.isNaN(value) ? value : ''}
-          error={error}
-          onChange={(next) => {
-            write(typeof next === 'number' ? next : NaN);
-          }}
-        />
-      );
-    }
-    case 'switch': {
-      return (
-        <Switch
-          label={field.label}
-          description={field.description}
-          checked={value === true}
-          onChange={(event) => {
-            write(event.currentTarget.checked);
-          }}
-        />
-      );
-    }
-  }
-}
+import type { ReactNode } from 'react';
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  Dialog,
+  Form,
+  IconButton,
+  Text,
+  Title,
+} from '@/shared/ds';
+import type { FormField } from '@/shared/ds';
 
 interface CrudAdminProperties<Row extends { id: string }> {
   title: string;
@@ -220,7 +30,7 @@ interface CrudAdminProperties<Row extends { id: string }> {
   */
   blank: Row;
   columns: readonly { header: string; cell: (row: Row) => ReactNode }[];
-  fields: readonly AdminField<Row>[];
+  fields: readonly FormField<Row>[];
   /**
   What a row is called in "Edit ..." and "Remove ...".
   */
@@ -255,29 +65,11 @@ export function CrudAdmin<Row extends { id: string }>({
   children,
 }: CrudAdminProperties<Row>) {
   const [draft, setDraft] = useState<Row>();
-  const [hasTried, setHasTried] = useState(false);
   const [removing, setRemoving] = useState<Row>();
 
-  const open = (row: Row) => {
-    setHasTried(false);
-    setDraft(row);
-  };
-  const problems =
-    draft === undefined ? [] : fields.map((field) => problemWith(field, draft[field.key]));
+  const open = setDraft;
   const isNew = draft?.id === '';
   const editing = rows.find((row) => row.id === draft?.id);
-
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    if (draft === undefined) return;
-    if (problems.some((problem) => problem !== undefined)) {
-      setHasTried(true);
-      return;
-    }
-    if (isNew) onAdd(draft);
-    else onSave(draft);
-    setDraft(undefined);
-  };
 
   return (
     <Stack gap="md">
@@ -338,30 +130,21 @@ export function CrudAdmin<Row extends { id: string }>({
         title={isNew || !editing ? addLabel : `Edit ${nameOf(editing)}`}
       >
         {draft && (
-          <form noValidate onSubmit={submit}>
-            <Stack gap="md">
-              {fields.map((field, index) => (
-                <FieldInput
-                  key={field.key}
-                  field={field}
-                  draft={draft}
-                  error={hasTried ? problems[index] : undefined}
-                  onChange={setDraft}
-                />
-              ))}
-              <Group justify="flex-end">
-                <Button
-                  kind="quiet"
-                  onClick={() => {
-                    setDraft(undefined);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit">Save</Button>
-              </Group>
-            </Stack>
-          </form>
+          <Form
+            // A form opened on another row starts with nothing marked wrong.
+            key={draft.id}
+            fields={fields}
+            value={draft}
+            onChange={setDraft}
+            onSubmit={(row) => {
+              if (isNew) onAdd(row);
+              else onSave(row);
+              setDraft(undefined);
+            }}
+            onCancel={() => {
+              setDraft(undefined);
+            }}
+          />
         )}
       </Dialog>
 
