@@ -17,8 +17,9 @@ How loud the words are.
 - plain: read this.
 - quiet: here if you want it; a detail under something stronger.
 - attention: someone should look at this.
+- urgent: this failed.
 */
-type TextTone = 'plain' | 'quiet' | 'attention';
+type TextTone = 'plain' | 'quiet' | 'attention' | 'urgent';
 
 const kinds: Record<TextKind, Pick<MantineTextProperties, 'fw' | 'ff' | 'variant'>> = {
   body: {},
@@ -31,6 +32,7 @@ const tones: Record<TextTone, Pick<MantineTextProperties, 'c'>> = {
   plain: {},
   quiet: { c: 'dimmed' },
   attention: { c: 'coral' },
+  urgent: { c: 'red' },
 };
 
 interface TextProperties extends Omit<

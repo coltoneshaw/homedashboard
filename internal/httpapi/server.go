@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -318,9 +319,16 @@ func (s *Server) recordRequest(ctx context.Context, req huma.Context, note *kit.
 		module = platformModule
 	}
 	entry := kit.Entry{
-		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Title: op.Summary, Started: started, Actor: &note.Who,
-		Code: kit.CodeOfStatus(status), Refused: status < http.StatusInternalServerError,
-		Facts: []kit.Fact{{Label: "method", Value: method}, {Label: "path", Value: req.URL().Path}, kit.Count("status", status)},
+		Source: kit.SourceAPI, Module: module, Kind: op.OperationID, Started: started, Actor: &note.Who,
+		// As an access log says it: what was asked and how it was answered.
+		Title: method + " " + req.URL().Path + " " + strconv.Itoa(status),
+		Code:  kit.CodeOfStatus(status), Refused: status < http.StatusInternalServerError,
+		Facts: []kit.Fact{
+			{Label: "method", Value: method},
+			{Label: "path", Value: req.URL().Path},
+			kit.Count("status", status),
+			{Label: "operation", Value: op.Summary},
+		},
 	}
 	if entry.Code != "" {
 		entry.Err = note.Err

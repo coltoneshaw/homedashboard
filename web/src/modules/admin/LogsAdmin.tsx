@@ -28,7 +28,12 @@ const sources: { value: '' | LogEntry['source']; label: string }[] = [
   { value: 'service', label: 'Services' },
 ];
 
-const tones = { debug: 'plain', info: 'good', warn: 'attention', error: 'urgent' } as const;
+/**
+The tone of a line's level and of what went wrong: only a failure stands out.
+*/
+function toneOf(level: Level) {
+  return level === 'error' ? 'urgent' : 'plain';
+}
 
 /**
 Who did it, in a few words.
@@ -88,7 +93,7 @@ function Record({
           {
             header: 'Value',
             cell: ([name, value]) => (
-              <Text size="sm" kind="code" tone={name === 'error' ? 'attention' : 'plain'}>
+              <Text size="sm" kind="code" tone={name === 'error' ? toneOf(entry.level) : 'plain'}>
                 {value}
               </Text>
             ),
@@ -304,9 +309,9 @@ export function LogsAdmin() {
                   {
                     header: 'Level',
                     cell: (entry) => (
-                      <Badge tone={tones[entry.level]} size="sm">
+                      <Text size="sm" kind="code" tone={toneOf(entry.level)}>
                         {entry.level}
-                      </Badge>
+                      </Text>
                     ),
                   },
                   {
@@ -326,7 +331,7 @@ export function LogsAdmin() {
                           {entry.message}
                         </Text>
                         {entry.code === '' ? null : (
-                          <Text size="sm" kind="code" tone="attention">
+                          <Text size="sm" kind="code" tone={toneOf(entry.level)}>
                             {entry.code}: {entry.error}
                           </Text>
                         )}

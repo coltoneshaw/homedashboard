@@ -47,7 +47,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `IconButton`              | `label` (always), `kind`: primary, quiet, soft, soft-danger, ghost                                                                | `ActionIcon`                        |
 | `Badge`                   | `tone`: strong, plain, family, good, attention, urgent; or `personColor`                                                          | `Badge`                             |
 | `Callout`                 | `kind`: error, success, info, attention, family; an optional `icon`                                                               | `Alert`                             |
-| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention                                                                | `Text`                              |
+| `Text`                    | `kind`: body, strong, label, code; `tone`: plain, quiet, attention, urgent                                                        | `Text`                              |
 | `Title`                   | `order`                                                                                                                           | `Title`                             |
 | `TextLink`                | `kind`: link, plain                                                                                                               | `Anchor`                            |
 | `Panel`                   | `kind`: plain, outlined, surface, accent, contrast, fill, lane, dashed, group, urgent; `personColor` for a fill that is someone's | `Paper`, `Card`                     |
