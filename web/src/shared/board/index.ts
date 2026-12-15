@@ -19,6 +19,8 @@ export { Screen } from './Screen';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
+export { useFamily } from './useFamily';
+export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
 export { defineWidget, noSettings } from './widget';

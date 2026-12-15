@@ -103,4 +103,41 @@ describe('Screen and the notices', () => {
     expect(screen.getByText('The page')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Alerts' })).not.toBeInTheDocument();
   });
+
+  it('shows the family the server keeps, each with what they have left', async () => {
+    const person = { initial: 'A', role: 'kid', sortOrder: 1, hasPin: false };
+    stubApi({
+      'GET /api/v1/modules': () => json({ modules: [] }),
+      'GET /api/v1/notices': () =>
+        json({
+          notices: [
+            {
+              ...notice,
+              id: 5,
+              type: 'chores.left',
+              module: 'chores',
+              title: 'Jobs',
+              personId: 12,
+            },
+          ],
+        }),
+      'GET /api/v1/people': () =>
+        json({
+          people: [
+            { ...person, id: 11, name: 'Ada', color: '#9ec9ff', role: 'parent', leftCount: 0 },
+            { ...person, id: 12, name: 'Bo', color: '#9be7b8', leftCount: 2 },
+          ],
+        }),
+    });
+    renderUi(
+      <Screen active="/today" header={<h1>Today</h1>}>
+        <p>The page</p>
+      </Screen>,
+      { route: '/today' },
+    );
+    // What Bo has left today, and the one notice that is Bo's.
+    expect(await screen.findByRole('link', { name: "Bo's day" })).toHaveTextContent('3');
+    expect(screen.getByRole('link', { name: "Ada's day" })).toBeVisible();
+    expect(screen.queryByRole('link', { name: "Colton's day" })).not.toBeInTheDocument();
+  });
 });

@@ -1,9 +1,9 @@
 import { Box, Button, Group, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Screen, useBoardLayout } from '@/shared/board';
-import type { Placement } from '@/shared/board';
-import { FacePicker, PageBar, PersonAvatar, samplePeople, SchemeToggle, Tile } from '@/shared/ds';
+import { ArrangeButton, Board, Screen, useBoardLayout, useFamily } from '@/shared/board';
+import type { FamilyPerson, Placement } from '@/shared/board';
+import { FacePicker, PageBar, PersonAvatar, SchemeToggle, Tile } from '@/shared/ds';
 
 /**
 What a grown-up's dashboard shows until it is arranged: their day and quick
@@ -29,12 +29,16 @@ const kid: readonly Placement[] = [
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
 ];
 
-type Person = (typeof samplePeople)[number];
-
 /**
 One person's board, with the way to someone else's and back to Today.
 */
-function PersonBoard({ person }: { person: Person }) {
+function PersonBoard({
+  person,
+  people,
+}: {
+  person: FamilyPerson;
+  people: readonly FamilyPerson[];
+}) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(`me.${person.id}`, { defaults: person.isKid ? kid : grownUp });
   return (
@@ -58,7 +62,7 @@ function PersonBoard({ person }: { person: Person }) {
                     <Text size="sm" fw={700} visibleFrom="lg">
                       Switch to
                     </Text>
-                    {samplePeople
+                    {people
                       .filter((each) => each.id !== person.id)
                       .map((each) => (
                         <UnstyledButton
@@ -116,7 +120,8 @@ modules as widgets that show whoever the board is for.
 export function PersonPage() {
   const navigate = useNavigate();
   const { personId } = useParams();
-  const person = samplePeople.find((candidate) => String(candidate.id) === personId);
+  const { people } = useFamily();
+  const person = people.find((candidate) => String(candidate.id) === personId);
 
   if (!person) {
     return (
@@ -128,7 +133,7 @@ export function PersonPage() {
           <Tile label="Who are you?" hint="Tap your face" h="auto">
             <Box py="xl">
               <FacePicker
-                people={samplePeople}
+                people={people}
                 onPick={(id) => {
                   void navigate(`/me/${id}`);
                 }}
@@ -141,5 +146,5 @@ export function PersonPage() {
   }
 
   // A board per person: switching to someone else starts their own arranging.
-  return <PersonBoard key={person.id} person={person} />;
+  return <PersonBoard key={person.id} person={person} people={people} />;
 }

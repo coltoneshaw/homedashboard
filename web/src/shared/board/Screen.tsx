@@ -1,8 +1,9 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { samplePeople, WallScreen } from '@/shared/ds';
+import { WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import type { Module } from './module';
 import { useRegistry } from './registry';
+import { useFamily } from './useFamily';
 import { useNotices } from './useNotices';
 import { useOpenSheet } from './useOpenSheet';
 
@@ -68,8 +69,8 @@ function RollUp({ modules, counts, children }: RollUpProperties) {
 
 type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people'> & {
   /**
-  The faces in the dock. Left out, the family, each with what the modules
-  say they have left.
+  The faces in the dock. Left out, the family as the server keeps it, each
+  with what they have left today; with no server, the sample family.
   */
   people?: ComponentProps<typeof WallScreen>['people'];
 };
@@ -84,6 +85,7 @@ the alerts over all of it.
 export function Screen({ children, people, ...frame }: Frame) {
   const { nav, modules } = useRegistry();
   const notices = useNotices();
+  const family = useFamily();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
   // What the feed says, by who it is for and by which module's screen it is about.
@@ -113,10 +115,13 @@ export function Screen({ children, people, ...frame }: Frame) {
     </WallScreen>
   );
   if (people) return draw(people);
+  // The server's family comes with what each person really has left. The
+  // sample family gets what the modules' sample data says.
+  if (!family.isSample) return draw(family.people);
   return (
     <RollUp modules={asking} counts={{}}>
       {(counts) =>
-        draw(samplePeople.map((person) => ({ ...person, left: counts[person.id] ?? 0 })))
+        draw(family.people.map((person) => ({ ...person, left: counts[person.id] ?? 0 })))
       }
     </RollUp>
   );

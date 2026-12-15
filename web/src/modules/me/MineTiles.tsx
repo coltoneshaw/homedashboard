@@ -1,5 +1,4 @@
-import { useFrame } from '@/shared/board';
-import { samplePeople } from '@/shared/ds';
+import { useFamily, useFrame } from '@/shared/board';
 import { sampleDate, sampleNowMinutes, samplePersonDays } from './meFixtures';
 import { MyDay, WhatsNext } from './MyDay';
 import { QuickTodos } from './QuickTodos';
@@ -10,7 +9,7 @@ The person a board is for and their day, or nothing on a board that is nobody's.
 */
 function useMine() {
   const personId = useFrame()?.personId;
-  const person = samplePeople.find((candidate) => candidate.id === personId);
+  const person = useFamily().people.find((candidate) => candidate.id === personId);
   const day = samplePersonDays.find((candidate) => candidate.id === personId);
   return person && day ? { person, day } : undefined;
 }
