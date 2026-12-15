@@ -88,7 +88,7 @@ DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 DB_ADMIN := docker compose exec -T db
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check \
+        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate dev-db-name-check \
@@ -172,6 +172,10 @@ types-check: ## Fail if the generated TypeScript is stale
 		rm -f $(WEB_DIR)/src/lib/wire.ts.check; exit 1; \
 	fi
 	@rm -f $(WEB_DIR)/src/lib/wire.ts.check
+
+openapi: ## Rewrite api/openapi.json from the routes (needs `make db-up`); `make test` fails when it is stale
+	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
+	@echo "==> wrote api/openapi.json"
 
 # ── Frontend (yarn berry via corepack) ──────────────
 ui-install: ## Install frontend deps (immutable lockfile)

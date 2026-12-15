@@ -1,0 +1,112 @@
+# The API scheme
+
+How the JSON API is shaped, and how to add to it. The machine-readable half is `api/openapi.json`, which is written from the routes and held current by a test; this is the half that says why and how. The boards endpoints (`internal/httpapi/routes_boards.go`) are the worked example throughout.
+
+## 1. Where things live
+
+| What | Where |
+|---|---|
+| Tables | `internal/store/migrations/0000N_name.sql`, Up and a Down that runs |
+| SQL and stored types | `internal/store/<area>.go`, and nowhere else |
+| Request and response bodies | `internal/wire/<area>.go` |
+| Routes and handlers | `internal/httpapi/routes_<area>.go`, registered in `routes.go` |
+| Generated TypeScript | `web/src/lib/wire.ts` (`make types`) |
+| The OpenAPI document | `api/openapi.json` (`make openapi`) |
+
+An area's types are its own. A handler turns store types into wire types; a store type never goes on the wire, and a wire type never goes into SQL.
+
+## 2. URLs and operations
+
+- Everything is under `/api/v1`. Paths are plural nouns in lower case: `/people`, `/people/{id}`, `/boards/{key}`.
+- Something that belongs to one thing nests one level: `/people/{id}/pin`. No deeper.
+- An action that is not a plain write is a noun under the thing: `/todos/{source}/{id}/done`.
+- The operation id is `verb-noun` in kebab case, and reads as the generated client's function name: `list-people`, `create-person`, `update-person`, `delete-person`, `get-board`, `put-board`.
+- Every operation is built with `op(id, method, path, summary, tag, capability, ...)`. There is no other way to register one, so none exists without a summary, a tag and a capability. The tag is the area's name and groups it in the document.
+
+| Verb | Means | Answers |
+|---|---|---|
+| `GET` | read; never changes anything | 200 |
+| `POST` | make a new thing; the server names it | 201 and the thing |
+| `PUT` | replace the thing at this address, whole | 200 and the thing |
+| `DELETE` | remove it | 204 |
+
+There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant.
+
+## 3. Who may call
+
+Each operation names one capability:
+
+| Capability | Who |
+|---|---|
+| `auth.CapPublic` | anyone |
+| `auth.CapWall` | an enrolled device, a signed-in person, or a service token (a write needs its write scope) |
+| `auth.CapParent` | a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope |
+
+Reading what the wall shows is `CapWall`. Changing how the household is set up is `CapParent`. Something a child does at the wall (ticking a chore) is `CapWall`.
+
+## 4. Payloads
+
+- JSON, camelCase keys.
+- A body is a named struct in `internal/wire` with a doc comment on the type and on any field that is not obvious.
+- Naming: `Thing` is what is read, `ThingInput` is what is written, `ThingList` is a list.
+- **A list answers as an object with one plural key**, never a bare array, so a field can be added beside it later: `{"people": [...]}`. An empty list is `[]`, never `null`.
+- Validation is tags on the wire struct (`minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `maxItems`, `enum`). An `enum` tag carries a matching `tstype` union; a test fails when the two disagree. The same rule is also a constraint in the schema: the tag gives a good answer, the constraint makes it true.
+- A new wire type is added to the list in `internal/wire/wire_test.go`, which builds its schema so a bad tag fails there and not at start-up.
+
+Spellings that are the same everywhere:
+
+| Thing | Spelling |
+|---|---|
+| An id the server made | a positive integer |
+| A key a person or the code chose | lower case, digits, `.`, `_`, `-` (`today`, `me.3`, `goals.goal`) |
+| An instant | RFC 3339 string |
+| A calendar day | `YYYY-MM-DD` |
+| Money | whole cents as an integer, never a float |
+| A yes or no | `isX` or `hasX` |
+| JSON kept for someone else without reading it | `json.RawMessage` in Go, `unknown` in TypeScript; give it a size limit |
+
+"Nothing there yet" is not an error when the screen has a sensible thing to show. `GET /boards/{key}` for a board nobody arranged answers 200 with `isArranged: false`.
+
+## 5. Errors
+
+Every error is the same problem document (`application/problem+json`): `title`, `status`, `detail`, and `errors` listing each field that failed validation. `detail` is a sentence a person at the wall can read.
+
+| Status | When |
+|---|---|
+| 401 | no one is signed in |
+| 403 | signed in, and not allowed |
+| 404 | no such thing |
+| 409 | the request is well formed and the state of the house refuses it: a name taken, a thing still in use, not enough stars |
+| 422 | the request itself is wrong: a field missing, too long, the wrong shape |
+| 500 | ours. The body says `internal error` and nothing else; the cause is in the log |
+
+A handler does not build these by hand. It returns `s.fail(ctx, err)`, the one mapping from a store or domain error to an answer. A rule the tags cannot express (the same tile twice on a board) returns `huma.Error422UnprocessableEntity` with a sentence.
+
+## 6. Events
+
+A write that other screens should see publishes once, after it has succeeded:
+
+```go
+s.publish(ctx, events.Event{Type: "board.updated", Topics: []string{"dashboard"}})
+```
+
+- `Type` is `thing.happened`.
+- `Topics` are query-key roots from `web/src/lib/queryKeys.ts`. Every screen refetches what it holds under those roots, so a topic is chosen by asking "which queries are now stale".
+- A refused write publishes nothing. The tests check both.
+
+## 7. Adding an endpoint
+
+1. **Migration.** A new numbered file. Constraints for every invariant. A Down that works with rows present.
+2. **Store.** Types and functions in `internal/store/<area>.go`. Errors wrap with `store: what failed: %w` through `pgErr`. A round-trip seeder in the test file, so the migration test has rows in the new tables.
+3. **Wire.** Types in `internal/wire/<area>.go` with validation tags. Add them to `wire_test.go`.
+4. **Routes.** `routes_<area>.go` with a `register<Area>` called from `routes.go`. Path parameters are fields on the input struct itself; huma does not read them from an embedded struct.
+5. **Test.** One test through HTTP: the happy path, who is refused, each bad input, and what was published.
+6. **Generate.** `make types` and `make openapi`. Commit `wire.ts` and `api/openapi.json` with the change.
+7. **Frontend.** A key under a root in `queryKeys.ts`, a named hook in a `.ts` file using `lib/api.ts`, drawn through `QueryState`.
+8. `make check`.
+
+## 8. Changing an endpoint
+
+- Adding an optional field, an endpoint or an enum value the client can ignore is free.
+- Removing or renaming a field, tightening validation, or changing what a status means breaks every screen that has not reloaded. The wall is one binary serving its own frontend, so it is allowed, in one change that moves both sides, with the diff of `api/openapi.json` in review saying exactly what moved.
+- `/api/v1` becomes `/api/v2` only if something outside this repository comes to depend on it.

@@ -205,6 +205,7 @@ Done, on `worktree-dashboard`:
 - Steps 1 to 3. The engine is `shared/board`. Goals, Today and each person's page are boards. No module imports another, and lint refuses one that tries.
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
+- From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test.
 - From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
 
 Not done:
@@ -241,7 +242,6 @@ The shared types are a short, closed list in `internal/wire/shared.go`. Adding o
 - `Ref`: a pointer to a thing in another module (`kind`, `id`), which the owner resolves.
 - `Progress` and `Metric`: a number against a target, which goals and tiles read.
 - `Notice`: one notification, with its level (Step 5).
-- `Page`: the envelope every list answers in.
 - `Problem`: the one error shape.
 
 ### The kit
@@ -250,7 +250,7 @@ One package of parts so a module's backend is mostly its own nouns:
 
 - **Storing.** Transactions, the store clock, and the error set (`ErrNotFound`, `ErrConflict`, `ErrReferenced`) as now. Added: a helper for the plain list a parent edits in Admin (list, create, update, delete, reorder), and a small per-module settings row for configuration that does not deserve a table.
 - **Typing.** Wire structs with validation tags, the enum and `tstype` pairing the wire test already checks, and `make types`. Opaque JSON a module keeps for someone else is `json.RawMessage` on the wire and `unknown` in TypeScript.
-- **Querying.** One set of list parameters (person, day range, page, order) and the `Page` envelope, so every list is asked for and answered the same way.
+- **Querying.** One set of list parameters (person, day range, order), and every list answered the way they are now: an object with one plural key.
 - **Routes.** `op`, the capability on each operation, `fail` for the one mapping from error to answer, and `publish` with topics that are the frontend's query-key roots.
 - **The module itself.** A Go `Module` value: its id, its routes, its seeders, and the interfaces it offers. Listed once in `internal/app`, as the frontend lists its half once in `app/modules.ts`. A test checks the two lists name the same modules. This replaces the hand-kept `services.Set`, `routes.go` and `home.Sources`.
 
@@ -260,7 +260,7 @@ One document a person or an agent can follow to add to the API without reading t
 
 - The shape of a URL (`/api/v1/<module>/<things>/{id}`), of an operation id, and which verb means what.
 - Status codes and the `Problem` payload; what a 409 and a 422 are for.
-- Lists: parameters, order, the `Page` envelope.
+- Lists: parameters, order, the one-plural-key envelope.
 - Dates, ids, money, and references to another module's things.
 - Who may call: wall, parent, public.
 - Events: when to publish, and how a topic maps to a query key.
@@ -279,4 +279,3 @@ This goes in as Step 4b, before any more modules get real endpoints: the kit and
 
 1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
 2. Whether a parent-made board is wanted soon enough to pull forward from "later".
-3. "Openspec" is read here as the OpenAPI document plus the component catalogue. If the OpenSpec change-proposal workflow was meant, it sits alongside this and changes nothing above.

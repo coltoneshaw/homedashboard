@@ -24,6 +24,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 - New endpoints register through huma in `internal/httpapi/routes.go` with an `OperationID`, `Summary`, `Tags`, and validation tags (`minLength`, `maximum`, `enum`, ...) on the wire struct.
 - Request and response bodies are types in `internal/wire`. After changing one, run `make types` and commit `web/src/lib/wire.ts` in the same change. Never edit `wire.ts` by hand.
 - Everything JSON lives under `/api/v1`.
+- `docs/api.md` is the scheme: URL and payload shapes, errors, events, and the steps for a new endpoint. `api/openapi.json` is the document itself; after changing a route or a wire type, run `make openapi` and commit it in the same change.
 
 ## Database
 
