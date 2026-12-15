@@ -328,8 +328,74 @@
       "pages": [
         "/house"
       ],
-      "widgets": [],
-      "sheets": [],
+      "widgets": [
+        {
+          "id": "house.lights",
+          "name": "Lights",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "house.scenes",
+          "name": "Scenes",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "house.speakers",
+          "name": "Speakers",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "house.cameras",
+          "name": "Cameras",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "house.around",
+          "name": "Around the house",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "1x3",
+            "1x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "house.notice",
+          "name": "Sample content notice",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "3x1"
+          ],
+          "isPersonal": false
+        }
+      ],
+      "sheets": [
+        "house.lights"
+      ],
       "metrics": [],
       "admin": [],
       "hasAttention": false
@@ -341,8 +407,88 @@
       "pages": [
         "/movies"
       ],
-      "widgets": [],
-      "sheets": [],
+      "widgets": [
+        {
+          "id": "movies.friday",
+          "name": "Family movie night",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "3x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.search",
+          "name": "Search for a film",
+          "sizes": [
+            "4x1",
+            "2x1",
+            "3x1",
+            "6x1"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.home",
+          "name": "Ready to watch at home",
+          "sizes": [
+            "4x1",
+            "4x2",
+            "3x2",
+            "6x1",
+            "2x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.new",
+          "name": "New releases",
+          "sizes": [
+            "4x1",
+            "4x2",
+            "3x2",
+            "6x1",
+            "2x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.waiting",
+          "name": "Films waiting for a parent",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2",
+            "1x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.coming",
+          "name": "Films on their way",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2"
+          ],
+          "isPersonal": false
+        },
+        {
+          "id": "movies.notice",
+          "name": "Sample films notice",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1"
+          ],
+          "isPersonal": false
+        }
+      ],
+      "sheets": [
+        "movies.film"
+      ],
       "metrics": [],
       "admin": [],
       "hasAttention": false
