@@ -12,6 +12,9 @@ packages:
       # Timestamps cross the wire as RFC 3339 strings. Left as `any` they would
       # typecheck against anything, which is the opposite of the point.
       time.Time: "string /* RFC3339 */"
+      # JSON the server keeps without knowing its shape. Whoever reads it
+      # narrows it; `any` would let it through unchecked.
+      json.RawMessage: "unknown"
     frontmatter: |
       /**
        * Generated from internal/wire by `make types`. Do not edit.

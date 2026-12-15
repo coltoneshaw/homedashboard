@@ -1,6 +1,6 @@
 import { Box, Button, Group, Text } from '@mantine/core';
 import type { ComponentProps } from 'react';
-import { pick, Tile, TileFrameContext, TileGrid } from '@/shared/ds';
+import { Notice, pick, Tile, TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
@@ -155,6 +155,13 @@ export function Board({
           Drag a tile to a new place (with a finger, by its grip), drag its corner to resize it, or
           use the arrows. The sliders button changes how it is drawn.
         </Text>
+      ) : null}
+      {isArranging && layout.saveError !== undefined ? (
+        <Notice
+          kind="error"
+          title="This arrangement is only on this screen"
+          detail={`It could not be saved for the others: ${layout.saveError}`}
+        />
       ) : null}
       <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
         {items.map((placement, index) => {

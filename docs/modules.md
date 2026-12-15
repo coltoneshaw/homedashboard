@@ -181,7 +181,7 @@ Each step leaves `make check` green and the wall looking as it does now.
 2. Lift Arrange mode (move, drag, corner resize, settings popover) out of `GoalCard` and `GoalsPage` into the engine.
 3. Generalize sizes from five names to width by height.
 4. Rename `features` to `modules`; add the lint zones; update `CLAUDE.md` and `README.md`.
-5. Layouts live in the browser for now, as Goals does today.
+5. Layouts live in the browser for now, as Goals does today. (They moved to the server in Step 4.)
 
 ### Step 2: Goals, the first module
 It is already a board, so it proves entity tiles, settings and arranging with the least new code. `GoalCard`, `GoalSheet`, `GoalForm` and `GoalSettings` move from the kit into `modules/goals`.
@@ -197,6 +197,23 @@ Types, the feed, roll-up to dock and faces, levels. Then alerts. Then phone push
 
 ### Step 6: the remaining modules
 Chores, meals, calendar, house, movies and money, one at a time, each wired to its real API as its backend lands.
+
+### Where it stands (2026-12-14)
+
+Done, on `worktree-dashboard`:
+
+- Steps 1 to 3. The engine is `shared/board`. Goals, Today and each person's page are boards. No module imports another, and lint refuses one that tries.
+- What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
+- Arranging is drag and drop by mouse or finger, with arrows for the keyboard.
+- From Step 4: `boards` and `board_items`, `GET`, `PUT` and `DELETE /api/v1/boards/{key}`, and `useBoardLayout` saving behind what the screen shows. A screen with no server, or without a parent, keeps the arrangement to itself and says so.
+
+Not done:
+
+- From Step 4: the `modules` table and the Admin switch per module; the Go-side module registry that replaces `services.Set`, `routes.go` and `home.Sources`.
+- The Arrange button is not yet behind the parent PIN on the wall, so on an enrolled wall a save is refused until a parent has unlocked it.
+- A change made on one screen reaches another when that screen next asks; the frontend does not yet listen to the event stream that the server already publishes `board.updated` on.
+- Steps 5 and 6.
+- The drafted screens that are not boards yet (Chores, Meals, Calendar, House, Movies, Money) still lay themselves out by hand.
 
 ## 14. Open
 

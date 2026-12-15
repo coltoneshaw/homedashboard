@@ -1,9 +1,9 @@
 import { Text } from '@mantine/core';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { json, renderUi, stubApi } from '@/test/renderUi';
 import { Board } from './Board';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { defineModule } from './module';
@@ -116,5 +116,50 @@ describe('Board', () => {
       screen.queryByRole('button', { name: 'Take Rex off this page' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Not on this page')).not.toBeInTheDocument();
+  });
+
+  it('shows the arrangement the server keeps, and saves a change to it', async () => {
+    const saved: unknown[] = [];
+    const arranged = {
+      key: 'sample',
+      isArranged: true,
+      items: [
+        { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+        { id: 'sample.clock', widget: 'sample.clock', size: '2x1' },
+        { id: 'sample.old', widget: 'sample.clock', size: '9x9' },
+      ],
+    };
+    stubApi({
+      'GET /api/v1/boards/sample': () => json(arranged),
+      'PUT /api/v1/boards/sample': () => {
+        saved.push('put');
+        return json({ ...arranged, items: [arranged.items[1], arranged.items[0]] });
+      },
+    });
+    renderUi(<SampleBoard />);
+    // The shape this build does not know is left off; the rest is as saved.
+    expect(await screen.findByText('Clock at 2x1')).toBeVisible();
+    expect(labels()).toEqual(['Feed Tom', 'Clock at 2x1']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move Clock earlier' }));
+    expect(labels()).toEqual(['Clock at 2x1', 'Feed Tom']);
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('keeps a change on this screen and says so when it cannot be saved', async () => {
+    stubApi({
+      'GET /api/v1/boards/sample': () => json({ key: 'sample', isArranged: false, items: [] }),
+      'PUT /api/v1/boards/sample': () =>
+        json({ title: 'Forbidden', detail: 'Needs a parent.' }, 403),
+    });
+    renderUi(<SampleBoard />);
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move Rex earlier' }));
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1']);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Needs a parent.');
   });
 });

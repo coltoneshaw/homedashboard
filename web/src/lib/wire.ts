@@ -7,6 +7,53 @@
  */
 
 //////////
+// source: boards.go
+
+/**
+ * BoardItem is one tile on a board: which widget draws it, its shape, and
+ * whatever that widget keeps for it.
+ */
+export interface BoardItem {
+  /**
+   * ID names the tile on its board: the widget's id, or the id of the one
+   * thing it shows, such as "goals.goal:g-camp".
+   */
+  id: string;
+  /**
+   * Widget is the id of the widget that draws it, as "module.name".
+   */
+  widget: string;
+  /**
+   * Size is the tile's shape in cells, across by down: "2x1".
+   */
+  size: string;
+  /**
+   * Settings is the widget's own JSON for this tile. The server keeps it
+   * as given; the widget reads it back through its own parser.
+   */
+  settings?: unknown;
+}
+/**
+ * Board is one dashboard as the family arranged it.
+ */
+export interface Board {
+  key: string;
+  /**
+   * IsArranged is false for a board nobody has arranged: Items is then
+   * empty and the screen shows its own starting layout.
+   */
+  isArranged: boolean;
+  items: BoardItem[];
+}
+/**
+ * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
+ * arrangement, in order.
+ */
+export interface BoardInput {
+  items: BoardItem[];
+}
+
+//////////
 // source: devices.go
 
 /**

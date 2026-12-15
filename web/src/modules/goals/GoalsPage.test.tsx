@@ -67,12 +67,19 @@ describe('GoalsPage', () => {
 
   it('lets a parent arrange the main page', async () => {
     renderUi(page, { route: '/goals' });
+    // There is no server in this test, so the page also says the arrangement is not saved.
     const titles = () =>
-      screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent);
+      screen
+        .getAllByRole('heading', { level: 4 })
+        .filter((heading) => !heading.closest('[role="alert"]'))
+        .map((heading) => heading.textContent);
     expect(titles().slice(0, 2)).toEqual(['Financial health', 'Physical health']);
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
     expect(titles().slice(0, 2)).toEqual(['Physical health', 'Financial health']);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This arrangement is only on this screen',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Put Read 20 books on this page' }));
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));

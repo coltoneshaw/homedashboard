@@ -28,6 +28,12 @@ beforeEach(() => {
     },
   );
   Element.prototype.scrollIntoView = vi.fn();
+  // No server in a test unless it stubs one with stubApi: a request fails the
+  // way an unreachable server does, and the screen shows what it has.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('no server in this test'))),
+  );
 });
 
 // Without vitest globals, testing-library does not register its own cleanup,

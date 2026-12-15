@@ -13,6 +13,7 @@ func (s *Server) registerAPI(api huma.API) {
 	s.registerPeople(api)
 	s.registerDevices(api)
 	s.registerTodos(api)
+	s.registerBoards(api)
 
 	// Features.
 	s.registerChores(api)
