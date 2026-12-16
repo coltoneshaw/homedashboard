@@ -532,6 +532,13 @@ export interface Module {
    * IsCore marks a module that cannot be switched off.
    */
   isCore: boolean;
+  /**
+   * Pages are the addresses of the module's pages that whoever asked may
+   * open, as its manifest writes them: "/goals/year". A page a parent
+   * keeps from them is left out, and so is every page of a module that is
+   * off. The dock and the router are built from this list and nothing else.
+   */
+  pages: string[];
 }
 /**
  * ModuleList is the response of GET /api/v1/modules, in dock order.

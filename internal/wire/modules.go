@@ -14,6 +14,11 @@ type Module struct {
 	IsEnabled bool `json:"isEnabled"`
 	// IsCore marks a module that cannot be switched off.
 	IsCore bool `json:"isCore"`
+	// Pages are the addresses of the module's pages that whoever asked may
+	// open, as its manifest writes them: "/goals/year". A page a parent
+	// keeps from them is left out, and so is every page of a module that is
+	// off. The dock and the router are built from this list and nothing else.
+	Pages []string `json:"pages"`
 }
 
 // ModuleList is the response of GET /api/v1/modules, in dock order.

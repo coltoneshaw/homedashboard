@@ -16,14 +16,15 @@ import (
 func (s *Server) registerVisibility(api huma.API) {
 	huma.Register(api, kit.Op("get-visibility", http.MethodGet, "/visibility", "Who may see what", "Visibility",
 		auth.CapParent, kit.Describe("Everything the modules that are on keep that can be shown to some of the "+
-			"family, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.")),
+			"family, their pages first, and every rule a parent has set. The nearest rule above a thing decides; "+
+			"with none, the thing's own isOpen.")),
 		s.getVisibility)
 	huma.Register(api, kit.Op("put-visibility", http.MethodPut, "/visibility/{thing}", "Say who may see a thing", "Visibility",
-		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", "visibility")),
+		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", "visibility", "modules")),
 		s.putVisibility)
 	huma.Register(api, kit.Op("delete-visibility", http.MethodDelete, "/visibility/{thing}",
 		"Put a thing back to who sees it by default", "Visibility", auth.CapParent,
-		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", "visibility")),
+		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", "visibility", "modules")),
 		s.deleteVisibility)
 }
 
@@ -48,6 +49,21 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	out := wire.Visibility{Things: []wire.VisibleThing{}, Rules: make([]wire.VisibilityRule, 0, len(rules))}
+	// A module's pages come before what it keeps.
+	for _, m := range s.mods.All() {
+		on, err := s.mods.Enabled(ctx, m.ID)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		if !on {
+			continue
+		}
+		for _, t := range m.PageThings() {
+			out.Things = append(out.Things, wire.VisibleThing{
+				ID: t.ID, Name: t.Name, Module: m.ID, Parent: t.Parent, IsOpen: t.Open,
+			})
+		}
+	}
 	for _, from := range s.mods.Deps().Src.Visibles {
 		on, err := s.mods.Enabled(ctx, from.Module)
 		if err != nil {

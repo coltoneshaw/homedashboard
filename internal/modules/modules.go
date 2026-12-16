@@ -27,6 +27,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -62,9 +63,97 @@ type Module struct {
 	// Core modules are always on: without them there is no wall to come
 	// back to, or no way to switch anything back on.
 	Core bool
+	// Pages are the module's screens, each the address the frontend answers
+	// it at: a test holds the two lists equal. The first is the one its dock
+	// entry opens.
+	Pages []Page
 	// Services are the module's backend, in the order they seed and
 	// contribute. Empty for a module that is only screens so far.
 	Services []any
+}
+
+// Page is one screen of a module. A page of a module a parent can switch
+// off is also a thing a parent can show to some of the family and not the
+// rest (docs/visibility.md): someone who may not see it is not told of it,
+// so it is not in their dock and its address is not a page. A core module's
+// pages are everyone's, always: they are the wall, and the way to Admin.
+type Page struct {
+	// Path is the route's path in the module's manifest: "/goals/year".
+	Path string
+	// Key names the page among its module's, in its thing's id:
+	// "goals.page.year". Empty for the module's first page, "goals.page".
+	Key string
+	// Name is what a parent reads in Admin: "Our year". Left out, the
+	// module's own name.
+	Name string
+	// Under is the Path of the page this one is reached from, "" for a
+	// first page. A rule on a page covers the pages under it.
+	Under string
+	// Closed is who sees it when no parent has said: the parents alone.
+	Closed bool
+}
+
+// pageThing is the id a page's rule is kept under.
+func pageThing(module string, p Page) string {
+	if p.Key == "" {
+		return module + ".page"
+	}
+	return module + ".page." + p.Key
+}
+
+// pageChain is a page as kit.Sees is asked about it: itself, then each
+// page it is under, nearest first.
+func (m Module) pageChain(p Page) []string {
+	chain := []string{pageThing(m.ID, p)}
+	// A page under itself would never end; no module is that deep.
+	for range m.Pages {
+		i := slices.IndexFunc(m.Pages, func(each Page) bool { return each.Path == p.Under })
+		if p.Under == "" || i < 0 {
+			break
+		}
+		p = m.Pages[i]
+		chain = append(chain, pageThing(m.ID, p))
+	}
+	return chain
+}
+
+// PageThings lists a module's pages as things, each after the page it is
+// under. A core module has none: its pages cannot be hidden.
+func (m Module) PageThings() []home.Thing {
+	if m.Core {
+		return nil
+	}
+	things := make([]home.Thing, 0, len(m.Pages))
+	var under func(path, parent string)
+	under = func(path, parent string) {
+		for _, p := range m.Pages {
+			// The length is what stops a page that names itself.
+			if p.Under != path || len(things) == len(m.Pages) {
+				continue
+			}
+			name := p.Name
+			if name == "" {
+				name = "The " + m.Name + " page"
+			}
+			id := pageThing(m.ID, p)
+			things = append(things, home.Thing{ID: id, Name: name, Parent: parent, Open: !p.Closed})
+			under(p.Path, id)
+		}
+	}
+	under("", "")
+	return things
+}
+
+// PagesFor returns the paths of the module's pages a viewer may open, in
+// the order they are declared.
+func (m Module) PagesFor(sight kit.Sight) []string {
+	paths := make([]string, 0, len(m.Pages))
+	for _, p := range m.Pages {
+		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) {
+			paths = append(paths, p.Path)
+		}
+	}
+	return paths
 }
 
 // Router is a service with endpoints of its own. It registers them with
@@ -121,38 +210,63 @@ func New(deps home.Deps) *Registry {
 	return Of(deps, []Module{
 		{
 			ID: "today", Name: "Today", About: "The main page of the wall.", Core: true,
+			Pages:    []Page{{Path: "/today"}},
 			Services: []any{today.New(deps.For("today"))},
 		},
 		{
 			ID: "calendar", Name: "Calendar", About: "Everyone's day and the week ahead.",
+			Pages:    []Page{{Path: "/calendar"}},
 			Services: []any{calendar.New(deps.For("calendar")), weather.New(deps.For("calendar"))},
 		},
 		{
 			ID: "chores", Name: "Chores", About: "Jobs, stars and what is up for grabs.",
+			Pages:    []Page{{Path: "/chores"}},
 			Services: []any{chores.New(deps.For("chores")), rewards.New(deps.For("chores"))},
 		},
 		{
 			ID: "meals", Name: "Meals", About: "Dinner tonight, the week's plan and what is in stock.",
+			Pages:    []Page{{Path: "/meals"}, {Path: "/stock", Key: "stock", Name: "What we have", Under: "/meals"}},
 			Services: []any{meals.New(deps.For("meals"))},
 		},
 		{
 			ID: "goals", Name: "Goals", About: "The year's goals, the Sunday reset and the family's word.",
+			Pages: []Page{
+				{Path: "/goals/year", Key: "year", Name: "Our year", Under: "/goals/:personId?"},
+				{Path: "/goals/reset", Key: "reset", Name: "Sunday reset", Under: "/goals/:personId?"},
+				{Path: "/goals/:personId?"},
+			},
 			Services: []any{goals.New(deps.For("goals")), year.New(deps.For("goals"))},
 		},
-		{ID: "house", Name: "House", About: "Lights, doors and the rest of the house."},
-		{ID: "movies", Name: "Movies", About: "What to watch on family night."},
 		{
-			ID: "money", Name: "Money", About: "The parents' page, behind the PIN.",
+			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",
+			Pages: []Page{{Path: "/house"}},
+		},
+		{
+			ID: "movies", Name: "Movies", About: "What to watch on family night.",
+			Pages: []Page{{Path: "/movies"}},
+		},
+		{
+			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
+			// The parents' own page, until one of them shows it to someone.
+			Pages:    []Page{{Path: "/money", Closed: true}},
 			Services: []any{money.New(deps.For("money"))},
 		},
 		{
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
+			Pages:    []Page{{Path: "/me/:personId"}},
 			Services: []any{tasks.New(deps.For("me"))},
 		},
 		{ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress."},
-		{ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from."},
+		{
+			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.",
+			Pages: []Page{
+				{Path: "/design"},
+				{Path: "/design/widgets", Key: "widgets", Name: "Widget playground", Under: "/design"},
+			},
+		},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
+			Pages:    []Page{{Path: "/admin/*"}},
 			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
 		},
 	})

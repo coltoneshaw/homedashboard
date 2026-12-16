@@ -260,7 +260,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	var budget []wire.VisibleThing
 	for _, thing := range apitest.Decode[wire.Visibility](t,
 		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil)).Things {
-		if thing.Module == "money" {
+		// Its page is a thing too; this is what it keeps.
+		if thing.Module == "money" && thing.ID != "money.page" {
 			budget = append(budget, thing)
 		}
 	}

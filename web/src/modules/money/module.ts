@@ -1,4 +1,4 @@
-import { IconLock } from '@tabler/icons-react';
+import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
 import { MoneyPage } from './MoneyPage';
@@ -11,12 +11,14 @@ import {
 } from './widgets';
 
 /**
-The month and the money goals, behind the parent PIN.
+The month's budget, the money goals and what the family asked to buy. Its
+page is the parents' own until one of them shows it to someone (Admin,
+Visibility): the server leaves it out of everyone else's dock.
 */
 export const moneyModule = defineModule({
   id: 'money',
   name: 'Money',
-  nav: { to: '/money', label: 'Money', icon: IconLock },
+  nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
   widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
   metrics: moneyMetrics,

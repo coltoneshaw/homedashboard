@@ -30,6 +30,11 @@ interface BoardPageProperties extends PageFrame {
   */
   grid?: BoardGrid;
   /**
+  True for a board that is the parents' own: while arranging, it is offered
+  the tiles that are for the parents alone.
+  */
+  isParentsBoard?: boolean;
+  /**
   Leave out the Arrange button: a kid's own page.
   */
   isFixed?: boolean;
@@ -48,15 +53,17 @@ interface BoardPageProperties extends PageFrame {
 A page that is a board, which is what a module's first page nearly always
 is: the page's frame, the tiles the family arranged (or the ones it starts
 with), and the Arrange button behind a parent's PIN. A page gives its key
-and its starting tiles and nothing else. A page that needs more than a board
-(a gate in front of it, a layout that follows something) composes `Page`,
-`Board` and `useBoardLayout` itself, as Money and Goals do.
+and its starting tiles and nothing else. Who may open the page is not its
+business: a page a reader may not see is not in the router they are given.
+A page that needs more than a board (a layout that follows something)
+composes `Page`, `Board` and `useBoardLayout` itself, as Goals does.
 */
 export function BoardPage({
   board,
   defaults,
   personId,
   isFixed = false,
+  isParentsBoard = false,
   grid,
   header,
   actions,
@@ -70,6 +77,7 @@ export function BoardPage({
       isArranging={isArranging}
       onChange={setIsArranging}
       layout={layout}
+      isParentsBoard={isParentsBoard}
       {...(personId === undefined ? {} : { personId })}
     />
   );

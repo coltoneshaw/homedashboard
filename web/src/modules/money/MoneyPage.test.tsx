@@ -21,12 +21,9 @@ function wordsOnScreen(): string {
 /**
 The Money page over a server that sends this reader `budget`.
 */
-async function open(budget: MoneyBudget = moneyBudget()) {
+function open(budget: MoneyBudget = moneyBudget()) {
   stubApi({ 'GET /money/budget': () => budget });
   renderUi(<MoneyPage />, { route: '/money' });
-  for (const digit of ['1', '2', '3', '4']) {
-    await userEvent.click(screen.getByRole('button', { name: digit }));
-  }
 }
 
 describe('MoneyPage', () => {
@@ -35,7 +32,7 @@ describe('MoneyPage', () => {
   });
 
   it('lists the limits the server sends, the ones reached first, as percentages', async () => {
-    await open();
+    open();
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
@@ -54,7 +51,7 @@ describe('MoneyPage', () => {
   });
 
   it('shows a reader who was given one category that category and nothing else', async () => {
-    await open(
+    open(
       moneyBudget({
         categories: [moneyCategory({ name: "Philip's pocket money", percent: 25, months: [] })],
       }),
@@ -70,13 +67,13 @@ describe('MoneyPage', () => {
   });
 
   it('says there is no budget to show a reader the server sends none of it', async () => {
-    await open(moneyBudget({ categories: [] }));
+    open(moneyBudget({ categories: [] }));
     expect(await screen.findByText('No budget to show')).toBeVisible();
     expect(screen.queryByRole('list', { name: 'Budget by category' })).toBeNull();
   });
 
   it('shows the year of the limit its tile is set to, a mark a month', async () => {
-    await open();
+    open();
     expect(await screen.findByText('No category picked')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
     await userEvent.click(
@@ -96,7 +93,7 @@ describe('MoneyPage', () => {
   });
 
   it('moves an approval to Decided with the answer it got', async () => {
-    await open();
+    open();
     const waiting = screen.getByRole('list', { name: 'Waiting for a yes' });
     const decided = screen.getByRole('list', { name: 'Decided' });
     const [cleats = waiting, lego = waiting] = within(waiting).getAllByRole('listitem');
@@ -115,7 +112,7 @@ describe('MoneyPage', () => {
   });
 
   it('never shows an amount of money', async () => {
-    await open();
+    open();
     await screen.findByRole('list', { name: 'Budget by category' });
     expect(wordsOnScreen()).not.toMatch(currency);
     for (const labelled of document.body.querySelectorAll('[aria-label]')) {

@@ -6,9 +6,30 @@ import { AdminPage } from './AdminPage';
 
 const list = {
   modules: [
-    { id: 'today', name: 'Today', about: 'The main page.', isEnabled: true, isCore: true },
-    { id: 'chores', name: 'Chores', about: 'Jobs and stars.', isEnabled: true, isCore: false },
-    { id: 'movies', name: 'Movies', about: 'Family night.', isEnabled: true, isCore: false },
+    {
+      id: 'today',
+      name: 'Today',
+      about: 'The main page.',
+      isEnabled: true,
+      isCore: true,
+      pages: ['/today'],
+    },
+    {
+      id: 'chores',
+      name: 'Chores',
+      about: 'Jobs and stars.',
+      isEnabled: true,
+      isCore: false,
+      pages: ['/chores'],
+    },
+    {
+      id: 'movies',
+      name: 'Movies',
+      about: 'Family night.',
+      isEnabled: true,
+      isCore: false,
+      pages: ['/movies'],
+    },
   ],
 };
 

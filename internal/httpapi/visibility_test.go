@@ -38,7 +38,7 @@ func TestVisibility(t *testing.T) {
 	if len(saved.Rules) != 1 || saved.Rules[0].Thing != "c-kids" || !slices.Equal(saved.Rules[0].PersonIDs, []int64{kid.ID}) {
 		t.Fatalf("saved: %+v", saved)
 	}
-	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility"}) {
+	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules"}) {
 		t.Fatalf("events: %v", got)
 	}
 

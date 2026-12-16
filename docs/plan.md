@@ -93,7 +93,7 @@ A dock runs along the bottom of every wall screen: eight destinations, Talk to m
 | Goals | `/goals`, `/goals/:person` | Drafted on the 2027 plan. Family goals first, a face filters to one person [GOL-16]; each goal is a tile that can be resized, opened full screen, logged, edited and removed. Also `/goals/year` (Our year) and `/goals/reset` (Sunday reset). Goals kept behind the parent PIN are counted on the wall and shown only in Money |
 | House | `/house` | Drafted on sample data until Home Assistant is connected: lights by room, scenes, speakers, cameras, doors and other signals |
 | Movies | `/movies` | Drafted on sample data until the movie library is connected: Friday's film, what is at home, new releases, asking and a parent's yes |
-| Money | `/money` | Drafted on sample data until the budget is connected, behind the parent PIN: the month by category, money goals, requests waiting for a yes. Percentages and words only, never an amount |
+| Money | `/money` | The budget read from YNAB, as the server sends it to whoever is asking: the month by category, money goals, requests waiting for a yes (those still sample). The page and each category are the parents' until one of them shows it to someone (`docs/visibility.md`). Percentages and words only, never an amount |
 | A face | `/me/:person` | Drafted on sample data: what's next, my day, my jobs and stars, my goals. Adults also get quick to-dos and a way into Admin |
 | Talk to me | | Says voice is not connected yet |
 | Read to me | | Works on every wall screen: turn it on, tap any words to hear them [PLT-30] |

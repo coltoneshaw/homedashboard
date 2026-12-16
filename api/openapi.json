@@ -1510,6 +1510,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1517,7 +1526,8 @@
           "name",
           "about",
           "isEnabled",
-          "isCore"
+          "isCore",
+          "pages"
         ],
         "type": "object"
       },
@@ -4726,7 +4736,7 @@
     },
     "/modules": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach with the pages of it that whoever asks may open. A page is a thing a parent can show to some of the family (Admin, Visibility): a parent is sent every page, a child theirs, and a screen with nobody signed in only what is for everyone. A page that is left out is not in the dock and its address is not a page.",
         "operationId": "list-modules",
         "responses": {
           "200": {
@@ -6701,7 +6711,7 @@
     },
     "/visibility": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEverything the modules that are on keep that can be shown to some of the family, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEverything the modules that are on keep that can be shown to some of the family, their pages first, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.",
         "operationId": "get-visibility",
         "responses": {
           "200": {
@@ -6791,7 +6801,8 @@
         ],
         "x-event": "visibility.updated",
         "x-topics": [
-          "visibility"
+          "visibility",
+          "modules"
         ]
       },
       "put": {
@@ -6859,7 +6870,8 @@
         ],
         "x-event": "visibility.updated",
         "x-topics": [
-          "visibility"
+          "visibility",
+          "modules"
         ]
       }
     }
