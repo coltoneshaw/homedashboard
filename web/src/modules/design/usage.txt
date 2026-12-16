@@ -265,3 +265,14 @@ const fields: readonly FormField<Plant>[] = [
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>
+
+### ScrollList
+<Tile size="2x3" label="Jobs">
+  <ScrollList
+    label="Everything in here"
+    count={14}
+    resetKey={hereKey}
+    groups={[{ heading: 'Kitchen', href: '/chores', rows: [{ id, people: [alex], name: 'Empty the dishwasher', badge: { tone: 'attention', label: 'Late' }, words: 'Due Friday', control: <Button kind="soft">Done</Button> }] }]}
+    footer="That is everything."
+  />
+</Tile>

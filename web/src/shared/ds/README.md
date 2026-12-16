@@ -8,7 +8,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                              |
 | `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                 |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`                                 |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                   |
 | `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                 |
 | `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                              |
 | `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`                                                                     |
