@@ -698,9 +698,6 @@ func TestValidate(t *testing.T) {
 		{"by a date with no date", func(d *Definition, _ *Track) { d.DueOn = dates.Date{} }, "score: a goal by a date or for a year needs its end date"},
 		{"a year with no date", func(d *Definition, _ *Track) { d.Frame, d.DueOn = FrameYear, dates.Date{} }, "score: a goal by a date or for a year needs its end date"},
 		{"an end before the start", func(d *Definition, _ *Track) { d.DueOn = day("2026-10-31") }, "score: the end date is before the start"},
-		{"a slide half set", func(d *Definition, _ *Track) { d.Slide = Slide{PushAfter: 2} }, "score: the slide needs 1 <= push after < behind after <= 12"},
-		{"a slide out of order", func(d *Definition, _ *Track) { d.Slide = Slide{PushAfter: 3, BehindAfter: 3} }, "score: the slide needs 1 <= push after < behind after <= 12"},
-		{"a slide too long", func(d *Definition, _ *Track) { d.Slide = Slide{PushAfter: 2, BehindAfter: 13} }, "score: the slide needs 1 <= push after < behind after <= 12"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -723,6 +720,9 @@ func TestValidate(t *testing.T) {
 		for name, d := range map[string]Definition{
 			"the slide's defaults":            valid,
 			"a slide in order":                with(valid, func(d *Definition) { d.Slide = Slide{PushAfter: 1, BehindAfter: 12} }),
+			"a slide half set":                with(valid, func(d *Definition) { d.Slide = Slide{PushAfter: 2} }),
+			"a slide out of order":            with(valid, func(d *Definition) { d.Slide = Slide{PushAfter: 3, BehindAfter: 3} }),
+			"a slide too long":                with(valid, func(d *Definition) { d.Slide = Slide{PushAfter: 2, BehindAfter: 13} }),
 			"catch-up on a goal that adds up": with(valid, func(d *Definition) { d.CatchUp = true }),
 			"a habit on fixed days":           mondayAndWednesday(),
 			"a repeating goal with an end":    with(weekly, func(d *Definition) { d.DueOn = day("2027-03-10") }),

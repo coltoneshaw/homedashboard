@@ -77,16 +77,13 @@ func TestCatchingUp(t *testing.T) {
 		plain := with(tenMilesAWeek(), func(d *Definition) { d.Slide = Slide{} })
 		health(Push, ReasonMissedRun)(t, Score(plain, target("10"), nil, milesFrom("10", "9", "7"), nil, nil, day("2027-01-25")))
 
-		// Out of order: Validate refuses it, and rule 2 reads it as 2 and 3.
-		// Score itself gives a refused definition no rule (P2.2), so the
-		// fallback is held on the thresholds rule 2 reads.
-		bad := Slide{PushAfter: 3, BehindAfter: 3}
-		if err := Validate(with(tenMilesAWeek(), func(d *Definition) { d.Slide = bad }), target("10")); err == nil {
-			t.Error("a slide of 3 and 3 is valid")
+		// Out of order: the thresholds are settings with defaults, so Validate
+		// lets it through and Score reads it as 2 and 3, as group B does.
+		bad := with(tenMilesAWeek(), func(d *Definition) { d.Slide = Slide{PushAfter: 3, BehindAfter: 3} })
+		if err := Validate(bad, target("10")); err != nil {
+			t.Errorf("a slide of 3 and 3 is refused: %v", err)
 		}
-		if push, behind := thresholds(bad); push != 2 || behind != 3 {
-			t.Errorf("a slide of 3 and 3 reads %d and %d, want 2 and 3", push, behind)
-		}
+		health(Push, ReasonMissedRun)(t, Score(bad, target("10"), nil, milesFrom("10", "9", "7"), nil, nil, day("2027-01-25")))
 	})
 }
 

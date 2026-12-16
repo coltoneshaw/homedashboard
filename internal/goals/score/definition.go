@@ -207,7 +207,8 @@ type Definition struct {
 	CatchUp    bool              // the goal's own switch; false unless a parent turned it on
 }
 
-// Slide is the two thresholds of rule 2.
+// Slide is the two thresholds of rule 2. A Slide that is not
+// 1 <= PushAfter < BehindAfter <= 12 reads as the defaults.
 type Slide struct {
 	PushAfter   int // misses in a row that read "push"; zero means 2
 	BehindAfter int // misses in a row that read "behind"; zero means 3
@@ -271,12 +272,13 @@ var (
 	errDateTarget    = errors.New("score: a date goal has no target")
 	errNoDueOn       = errors.New("score: a goal by a date or for a year needs its end date")
 	errDueBeforeOpen = errors.New("score: the end date is before the start")
-	errSlide         = errors.New("score: the slide needs 1 <= push after < behind after <= 12")
 )
 
 // Validate reports the first thing about d and t that Score cannot work with.
 // It does not refuse CatchUp on a goal that cannot be caught up: the kernel
-// ignores the switch there.
+// ignores the switch there. It does not refuse a Slide either: the thresholds
+// are settings with defaults, and one that is not in order scores with 2 and 3
+// rather than stop a goal from scoring.
 func Validate(d Definition, t Track) error {
 	if err := validWords(d); err != nil {
 		return err
@@ -291,8 +293,6 @@ func Validate(d Definition, t Track) error {
 		return errNoDueOn
 	case !d.DueOn.IsZero() && d.DueOn.Before(d.StartOn):
 		return errDueBeforeOpen
-	case d.Slide != Slide{} && !d.Slide.valid():
-		return errSlide
 	}
 	return nil
 }

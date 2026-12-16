@@ -247,10 +247,13 @@ func TestScoreByType(t *testing.T) {
 		habitTrack := score.Track{HasTarget: true, Target: q("3")}
 		habitTicks := []score.Entry{tick("2027-01-04"), tick("2027-01-05"), tick("2027-01-06")}
 		habitFacts := score.Score(habit, habitTrack, nil, habitTicks, nil, nil, day("2027-01-14"))
-		// The doc's row also reads on_track and a streak of 1. Both are rule 2,
-		// which the second kernel step writes; they are asserted where it is.
+		// Week 1 is met (three days ticked); week 2 runs with nothing yet, so
+		// no window was missed and only week 1 is in the streak.
 		if habitFacts.Family != score.FamilyStandsAlone || habitFacts.LastOn != day("2027-01-06") {
 			t.Errorf("habit: %s, last on %s, want stands alone, last on 2027-01-06", habitFacts.Family, habitFacts.LastOn)
+		}
+		if habitFacts.Health != score.OnTrack || habitFacts.Streak.Count != 1 {
+			t.Errorf("habit: %s with a streak of %d, want on track with a streak of 1", habitFacts.Health, habitFacts.Streak.Count)
 		}
 
 		measure := defOf(of("measure"), score.FrameByDate, score.RhythmMonth, "2027-01-01", "2027-12-31")

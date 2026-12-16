@@ -419,3 +419,4 @@ A module's screens are tested the same way, from the module's own folder: `rende
 - Draw a banner, a toast or a badge of your own for something that wants attention: raise a notice.
 - Name a colour in a widget, or keep a tile's shape or settings in the module: the board has them.
 - Fail on stored settings. Parse them, with defaults.
+- Import `internal/goals` or name a `goal_*` table. Offer the number as a goal instead (section 6, "Offering something as a goal").
