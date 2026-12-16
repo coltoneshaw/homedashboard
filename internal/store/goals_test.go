@@ -1,0 +1,43 @@
+package store_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+func init() {
+	// 00029_goals.sql: a row in each of its six tables, so the round trip
+	// runs its Down over rows. A list of steps is the one shape that puts a
+	// row in all six: a container, a goal in it, the kid on the goal, the
+	// kid's track, a step, and an entry that ticks the step.
+	registerRoundTrip("29_goals", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_containers (depth, name, created_at, updated_at)
+			VALUES (1, 'Round trip', $1, $1)`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goals (container_id, title, type_key, shape, unit_kind, frame, start_on, due_on, rhythm,
+				audience, tracking, created_at, updated_at)
+			SELECT c.id, 'Round trip list', 'checklist', 'steps', 'none', 'by_date', '2026-12-01', '2026-12-31', 'each',
+				'people', 'each', $1, $1
+			FROM goal_containers c WHERE c.name = 'Round trip'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_people (goal_id, person_id, role, created_at, updated_at)
+			SELECT g.id, p.id, 'owner', $1, $1
+			FROM goals g, people p WHERE g.title = 'Round trip list' AND p.name = 'Round Trip Kid'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_tracks (goal_id, person_id, created_at, updated_at)
+			SELECT gp.goal_id, gp.person_id, $1, $1 FROM goal_people gp`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_steps (goal_id, title, created_at, updated_at)
+			SELECT g.id, 'Pack the bag', $1, $1 FROM goals g WHERE g.title = 'Round trip list'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, step_id, on_date, value_milli, person_id, recorded_by_id,
+				created_at, updated_at)
+			SELECT s.goal_id, tr.id, s.id, '2026-12-14', 1000, tr.person_id, tr.person_id, $1, $1
+			FROM goal_steps s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
+	})
+}
