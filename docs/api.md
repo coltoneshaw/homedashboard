@@ -63,6 +63,15 @@ A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`).
 - The writes it still takes from anyone are signing in, with a PIN or a face, and signing out, marked `kit.EvenLocked()`. Nothing else should be. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
+### Whose thing, and who did it
+
+The capability settles whether the caller may use the endpoint. Two questions in `internal/kit/who.go` come after it, and a module asks them rather than writing its own:
+
+- `kit.ActFor(ctx, personID)`: may this request change something that is this person's? A parent, the wall with nobody signed in and a token may; a signed-in kid only for themselves.
+- `kit.DoneBy(ctx, people, personID)`: for a write that is somebody's act (a logged run, a tick that earns stars), who to write down as having done it, and who entered it. Stricter than `ActFor`: a signed-in kid is themselves whoever is named; a signed-in parent is themselves for `0` and may name anyone else, staying as who entered it (an inactive person is a 409, nobody's id a 404). The wall with nobody signed in is a 409 "Tap your face first.", a proxy sign-in linked to no person a 409 "Link this sign-in to a person in Admin to log.", and a service token a 403. The sentences are the kit's; a module does not word them again.
+
+The person is a field of the write that needs it (`personId`); no header says who is here. On a locked screen a kid's write comes back as the parent's with the kid named, so it is written down as the kid's, entered by the parent.
+
 ## 4. Payloads
 
 - JSON, camelCase keys.
