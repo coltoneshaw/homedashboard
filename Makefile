@@ -175,8 +175,16 @@ lint-fix: $(GOLANGCI_LINT) ## golangci-lint with autofix
 vet: ## go vet
 	@go vet $(PKGS)
 
+# The summary shows a test that the race detector failed, but not the race:
+# the report of which goroutines touched what goes to the package's output,
+# which the summary leaves out. The detector writes each report to a file
+# under RACE_DIR as well, and a failed run prints them.
+RACE_DIR := $(CURDIR)/.tools/races
+
 test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on the shared test Postgres
-	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
+	@rm -rf $(RACE_DIR) && mkdir -p $(RACE_DIR)
+	@GORACE="log_path=$(RACE_DIR)/report" $(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS) || { \
+	  for f in $(RACE_DIR)/report.*; do [ -e "$$f" ] && { echo "==> race report $$f"; cat "$$f"; }; done; exit 1; }
 
 cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
