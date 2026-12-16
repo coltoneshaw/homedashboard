@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { Board, resetBoards, useBoardLayout } from '@/shared/board';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BoardItem } from '@/lib/wire';
+import { Board, resetBoards, resetHere, useBoardLayout } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget } from '@/test/wireFixtures';
+import { moneyBudget, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 const swimming = {
@@ -45,7 +46,7 @@ describe('PlaygroundPage', () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
     // Each is drawn as it would look, with words a family might write.
     expect(within(gallery).getByText('Gran comes on Sunday.')).toBeVisible();
     await userEvent.click(within(gallery).getByRole('button', { name: 'Put A note on this page' }));
@@ -141,5 +142,243 @@ describe('PlaygroundPage', () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(<LinkedBoard />);
     expect(await screen.findByRole('img', { name: 'Swimming lessons: 52 percent' })).toBeVisible();
+  });
+});
+
+// The made-up family: Alex and Jo are parents with PINs, Finn and Wren are
+// kids without.
+const ALEX = 11;
+const FINN = 13;
+const family = [
+  person({ id: ALEX, name: 'Alex', initial: 'A', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
+  person({ id: 12, name: 'Jo', initial: 'J', color: '#ffb3d4', role: 'parent', leftCount: 0 }),
+  person({
+    id: FINN,
+    name: 'Finn',
+    initial: 'F',
+    color: '#9be7b8',
+    role: 'kid',
+    hasPin: false,
+    leftCount: 0,
+  }),
+  person({
+    id: 14,
+    name: 'Wren',
+    initial: 'W',
+    color: '#cbb8ff',
+    role: 'kid',
+    hasPin: false,
+    leftCount: 0,
+  }),
+];
+
+const THING = 'design.thing.1';
+const TEMPLATE = 'design.thing.template';
+
+/**
+The server for the playground: the wall with whoever is here, the two
+boards (the thing's and the template it starts from, neither stored), Money
+on or off, and every board it was sent and every face tapped.
+*/
+function playground({
+  canArrange = true,
+  isMoneyOn = true,
+}: { canArrange?: boolean; isMoneyOn?: boolean } = {}) {
+  const wall: { personId?: number } = {};
+  const stored = new Map<string, BoardItem[]>();
+  const sent = { puts: [] as { key: string; items: BoardItem[] }[], faces: [] as number[] };
+  const who = () => {
+    const here = family.find((each) => each.id === wall.personId);
+    return session(
+      here === undefined
+        ? {}
+        : { kind: 'pin', personId: here.id, role: here.role, canAdmin: here.role === 'parent' },
+    );
+  };
+  stubApi({
+    'GET /session': () => who(),
+    'GET /people': () => ({ people: family }),
+    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /notices': () => ({ notices: [] }),
+    'GET /modules': () => ({
+      modules: [
+        {
+          id: 'money',
+          name: 'Money',
+          about: '',
+          isEnabled: isMoneyOn,
+          isCore: false,
+          pages: ['/money'],
+        },
+      ],
+    }),
+    'GET /money/budget': () => moneyBudget({ categories: [] }),
+    'GET /boards/{key}': ({ path }) => {
+      const key = path['key'] ?? '';
+      const items = stored.get(key);
+      return { key, isArranged: items !== undefined, items: items ?? [], canArrange };
+    },
+    'PUT /boards/{key}': ({ path, body }) => {
+      const key = path['key'] ?? '';
+      sent.puts.push({ key, items: body.items });
+      stored.set(key, body.items);
+      return { key, isArranged: true, items: body.items, canArrange };
+    },
+    'POST /session/face': ({ body }) => {
+      sent.faces.push(body.personId);
+      wall.personId = body.personId;
+      return who();
+    },
+  });
+  return sent;
+}
+
+describe('PlaygroundPage, every part together', () => {
+  beforeEach(() => {
+    resetBoards();
+  });
+  afterEach(() => {
+    resetHere();
+  });
+
+  it('shows someone who may arrange a board for one thing, with its kept tile and the square', async () => {
+    playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    // The thing's own tile is on its board, and the square follows the last tile.
+    expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Add a widget' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    expect(screen.getByRole('button', { name: 'Settings for Books' })).toBeVisible();
+    // Every tile can be taken off but the one the board keeps.
+    expect(screen.getByRole('button', { name: 'Take Books off this page' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Take The camping trip off this page' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the tiles and no square to someone who may not arrange it', async () => {
+    playground({ canArrange: false });
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
+    expect(screen.getByText('read this year')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Arrange' })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Add a widget' })).not.toBeInTheDocument();
+  });
+
+  it('suggests what the page thinks belongs, less what is there', async () => {
+    playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    const group = within(gallery).getByRole('heading', {
+      name: 'Suggested for this page',
+    }).parentElement;
+    if (!group) throw new Error('no suggested group');
+    // Counts and figures is already on the board, so two of the three are offered.
+    expect(
+      within(group)
+        .getAllByRole('button', { name: /^Add the suggested / })
+        .map((each) => each.getAttribute('aria-label')),
+    ).toEqual(['Add the suggested A note', 'Add the suggested A number']);
+    await userEvent.click(within(group).getByRole('button', { name: 'Add the suggested A note' }));
+    expect(await screen.findByText('The tent, the stove, four sleeping bags.')).toBeVisible();
+  });
+
+  it("saves the layout as the template without the thing's own tile", async () => {
+    const sent = playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use this layout for every trip' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Use this layout' }));
+    await waitFor(() => {
+      expect(sent.puts.map((each) => each.key)).toEqual([TEMPLATE]);
+    });
+    const widgets = sent.puts[0]?.items.map((each) => each.widget) ?? [];
+    expect(widgets).toContain('design.list');
+    expect(widgets).not.toContain('design.about');
+  });
+
+  it('opens the thing as a board in a sheet and arranges it there', async () => {
+    const sent = playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open The camping trip full screen' }),
+    );
+    // The sheet is named by its title and the word after it.
+    const sheet = await screen.findByRole('dialog', { name: 'The camping trip June' });
+    expect(within(sheet).getByText('June')).toBeVisible();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add a tile' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
+    await userEvent.click(
+      within(gallery).getByRole('button', { name: 'Add the suggested A number' }),
+    );
+    await waitFor(() => {
+      expect(sent.puts.map((each) => each.key)).toEqual([THING]);
+    });
+    expect(sent.puts[0]?.items.map((each) => each.id)).toContain('basics.number:nights');
+    // The gallery closed and the sheet is still open, with the tile on its board.
+    expect(screen.getByRole('dialog', { name: 'The camping trip June' })).toBeVisible();
+    expect(within(sheet).getByText('under canvas')).toBeVisible();
+  });
+
+  it('hides every figure on the page from the eye', async () => {
+    playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    expect(await screen.findByText('$240')).toBeVisible();
+    const strip = { name: 'Things packed: 14 packed, 1 missing, 9 to pack' };
+    expect(screen.getByRole('img', strip)).toBeVisible();
+    // Books' big number.
+    expect(screen.getByText('12')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
+    // The sentence's figures, the strip's counts and the big number on Books.
+    expect(screen.queryByText('$240')).not.toBeInTheDocument();
+    expect(screen.queryByText('$400')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: 'Things packed: packed, missing, to pack' }),
+    ).toBeVisible();
+    expect(screen.queryByText('12')).not.toBeInTheDocument();
+    expect(screen.getByText('read this year')).toBeVisible();
+    expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThanOrEqual(4);
+    await userEvent.click(screen.getByRole('button', { name: 'Show the numbers' }));
+    expect(screen.getByText('$240')).toBeVisible();
+    expect(screen.getByRole('img', strip)).toBeVisible();
+    expect(screen.queryByRole('img', { name: 'Hidden' })).not.toBeInTheDocument();
+  });
+
+  it('asks who it is, signs a kid in by face, and runs', async () => {
+    const sent = playground();
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    const dock = within(screen.getByRole('navigation', { name: 'Screens' }));
+    await dock.findByRole('button', { name: 'Finn' });
+    await userEvent.click(screen.getByRole('button', { name: 'Water the plants' }));
+    const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await userEvent.click(within(question).getByText('Finn'));
+    expect(await screen.findByText('Finn watered the plants')).toBeVisible();
+    expect(sent.faces).toEqual([FINN]);
+    await waitFor(() => {
+      expect(dock.getByRole('button', { name: 'Finn' })).toHaveAttribute('aria-pressed', 'true');
+    });
+    expect(dock.getByRole('button', { name: 'Done' })).toBeVisible();
+  });
+
+  it('leaves out the tile that needs a module that is off', async () => {
+    playground({ isMoneyOn: false });
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    expect(await screen.findByText(/Three nights by the lake/)).toBeVisible();
+    await waitFor(() => {
+      expect(screen.queryByText('Only here while Money is on.')).not.toBeInTheDocument();
+    });
+    expect(screen.getByText('Not watered yet')).toBeVisible();
+  });
+
+  it('shows the tile that needs a module while it is on', async () => {
+    playground({ isMoneyOn: true });
+    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
+    expect(await screen.findByText('Only here while Money is on.')).toBeVisible();
   });
 });

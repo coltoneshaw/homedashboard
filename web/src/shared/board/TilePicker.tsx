@@ -34,10 +34,16 @@ function Card({
   offer,
   subject,
   onPick,
+  isSuggested = false,
 }: {
   offer: Offer;
   subject: BoardSubject | undefined;
   onPick: (placement: Placement) => void;
+  /**
+  True for a card in the suggested group, which is named apart from the
+  same widget's card under its module.
+  */
+  isSuggested?: boolean;
 }) {
   const { widget, placement, label, shown } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
@@ -49,7 +55,7 @@ function Card({
         component="button"
         type="button"
         className={pick(classes, 'cover')}
-        aria-label={`Put ${label} on this page`}
+        aria-label={isSuggested ? `Add the suggested ${label}` : `Put ${label} on this page`}
         onClick={() => {
           onPick(placement);
         }}
@@ -138,6 +144,7 @@ function Suggestion({
       subject={subject}
       onPick={onPick}
       offer={{ widget, placement, label: choice?.label ?? widget.name }}
+      isSuggested
     />
   );
 }
@@ -210,7 +217,7 @@ export function TilePicker({
       suggested.push({ widget, placement });
   }
   return (
-    <Dialog opened={isOpen} onClose={onClose} title="Add a tile" size="90%">
+    <Dialog opened={isOpen} onClose={onClose} title="Add a widget" size="90%">
       {layout.isFollowing ? (
         <Text>This page shows what it has; nothing can be added by hand.</Text>
       ) : (

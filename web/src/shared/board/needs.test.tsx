@@ -118,7 +118,7 @@ async function drawAndOpenGallery(expected: readonly string[]) {
   });
   await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
   await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-  await screen.findByRole('dialog', { name: 'Add a tile' });
+  await screen.findByRole('dialog', { name: 'Add a widget' });
   return drawn;
 }
 

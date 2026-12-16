@@ -107,7 +107,7 @@ describe('Board', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
     expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await screen.findByRole('dialog', { name: 'Add a tile' });
+    await screen.findByRole('dialog', { name: 'Add a widget' });
     expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
     expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
   });
@@ -703,7 +703,7 @@ function ThingBoard({
 const offered = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
   await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-  const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+  const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
   return within(gallery)
     .queryAllByRole('button', { name: /^Put / })
     .map((each) => each.getAttribute('aria-label'));
@@ -746,7 +746,7 @@ describe('A board for one thing', () => {
     });
 
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+    const gallery = await screen.findByRole('dialog', { name: 'Add a widget' });
     expect(
       within(gallery).getByText('Reader about design.thing 7, person none'),
     ).toBeInTheDocument();
@@ -913,7 +913,7 @@ const square = () => screen.queryByRole('button', { name: 'Add a widget' });
 
 const openGallery = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Add a widget' }));
-  return screen.findByRole('dialog', { name: 'Add a tile' });
+  return screen.findByRole('dialog', { name: 'Add a widget' });
 };
 
 const suggested = (gallery: HTMLElement) =>
@@ -998,12 +998,14 @@ describe('The "Add a widget" square', () => {
     if (!first) throw new Error('no suggested group');
     expect(
       within(first)
-        .getAllByRole('button', { name: /^Put / })
+        .getAllByRole('button', { name: /^Add the suggested / })
         .map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Put A note on this page', 'Put Tom on this page']);
+    ).toEqual(['Add the suggested A note', 'Add the suggested Tom']);
+    // The same widget under its module is a different button.
+    expect(within(gallery).getByRole('button', { name: 'Put A note on this page' })).toBeVisible();
     // The picture is the tile as suggested.
     expect(within(first).getByText('Note: Bins out at 2x1')).toBeInTheDocument();
-    await userEvent.click(within(first).getByRole('button', { name: 'Put A note on this page' }));
+    await userEvent.click(within(first).getByRole('button', { name: 'Add the suggested A note' }));
     expect(await screen.findByText('Note: Bins out at 2x1')).toBeVisible();
     await waitFor(() => {
       expect(puts).toHaveLength(1);
@@ -1024,10 +1026,10 @@ describe('The "Add a widget" square', () => {
     if (!first) throw new Error('no suggested group');
     expect(
       within(first)
-        .getAllByRole('button', { name: /^Put / })
+        .getAllByRole('button', { name: /^Add the suggested / })
         .map((each) => each.getAttribute('aria-label')),
-    ).toEqual(['Put Tom on this page']);
-    await userEvent.click(within(first).getByRole('button', { name: 'Put Tom on this page' }));
+    ).toEqual(['Add the suggested Tom']);
+    await userEvent.click(within(first).getByRole('button', { name: 'Add the suggested Tom' }));
     expect(await screen.findByText('Feed Tom')).toBeVisible();
 
     // With every suggestion on the board, the group is gone.

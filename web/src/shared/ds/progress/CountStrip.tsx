@@ -1,16 +1,11 @@
 import { Box } from '@mantine/core';
 import { Fragment } from 'react';
+import type { BadgeTone } from '../base/Badge';
 import { Figure } from '../base/Figure';
 import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './CountStrip.module.css';
-
-/**
-What a count says, and so how its segment looks: the tones of `Badge`, with
-the same meanings.
-*/
-type CountTone = 'strong' | 'plain' | 'family' | 'good' | 'attention' | 'urgent';
 
 interface CountStripProperties {
   /**
@@ -18,10 +13,11 @@ interface CountStripProperties {
   */
   label: string;
   /**
-  The counts in the order they are drawn, each with its tone and the word
+  The counts in the order they are drawn, each with its tone (a `Badge`
+  tone, with the same meaning) and the word
   said after it: `{ tone: 'good', count: 5, label: 'done' }`.
   */
-  counts: readonly { tone: CountTone; count: number; label: string }[];
+  counts: readonly { tone: BadgeTone; count: number; label: string }[];
 }
 
 /**
