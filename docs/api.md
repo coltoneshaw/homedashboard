@@ -79,6 +79,7 @@ Spellings that are the same everywhere:
 | An instant | RFC 3339 string |
 | A calendar day | `YYYY-MM-DD` |
 | Money | whole cents as an integer, never a float |
+| A goal's value | whole thousandths as an integer, in a field whose name ends `Milli` (`valueMilli`, `targetMilli`); a fraction is a float from 0 to 1 |
 | A yes or no | `isX` or `hasX` |
 | JSON kept for someone else without reading it | `json.RawMessage` in Go, `unknown` in TypeScript; give it a size limit |
 

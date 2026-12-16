@@ -23,7 +23,11 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
+  GoalDetail,
+  GoalEntryList,
+  GoalList,
   GoalSlice,
+  GoalTypeList,
   Health,
   Integration,
   IntegrationAuthorize,
@@ -77,6 +81,12 @@ export interface Routes {
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-types': { response: GoalTypeList };
+  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
+  'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
