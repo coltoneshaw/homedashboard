@@ -114,7 +114,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
-        build build-linux run dev dev-backend dev-frontend \
+        build build-linux run preview dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
@@ -313,6 +313,14 @@ dev-frontend: ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LIST
 run: ## Run the server once against the dev database, on LISTEN_ADDR
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
+
+# make dev sends a page as some 430 files and 30 MB, unminified, which is slow
+# from a phone or a tablet. This is the built page instead (a dozen files,
+# 2.4 MB), served by the Go server itself on VITE_PORT and every address, so
+# the same address and OAuth redirect as make dev work. No hot reload.
+preview: ui-build db-up db-create migrate ## Build the page and serve it like make dev would, quickly enough for another device
+	@$(call port-free,$(VITE_PORT),VITE_PORT)
+	LISTEN_ADDR=0.0.0.0:$(VITE_PORT) PUBLIC_URL=$(DEV_PUBLIC_URL) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
 # The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
