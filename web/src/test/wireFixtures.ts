@@ -41,6 +41,9 @@ import type {
   LiveChange,
   LiveHello,
   LivePing,
+  MoneyBudget,
+  MoneyCategory,
+  MoneyMonth,
   Person,
   PersonDetail,
   PersonDetailList,
@@ -438,6 +441,7 @@ export function personDetail(overrides: Partial<PersonDetail> = {}): PersonDetai
     hasPin: true,
     sortOrder: 1,
     active: true,
+    boardLocked: false,
     ...overrides,
   };
 }
@@ -456,6 +460,7 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
         hasPin: false,
         sortOrder: 3,
         active: true,
+        boardLocked: false,
       },
     ],
     ...overrides,
@@ -738,6 +743,68 @@ export function goalSlice(overrides: Partial<GoalSlice> = {}): GoalSlice {
     footer: 'Next run Wednesday',
     actionLabel: 'I went for a run',
     viz: goalViz(),
+    ...overrides,
+  };
+}
+
+// ── Money ───────────────────────────────────────────
+
+function moneyMonth(overrides: Partial<MoneyMonth> = {}): MoneyMonth {
+  return { month: '2026-12-01', percent: 52, ...overrides };
+}
+
+/**
+Groceries, a little over half used with a little under half the month gone.
+*/
+export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCategory {
+  return {
+    id: 'money.category.c-groceries',
+    name: 'Groceries',
+    group: 'Everyday',
+    kind: 'limit',
+    percent: 52,
+    months: [moneyMonth({ month: '2026-11-01', percent: 88 }), moneyMonth()],
+    ...overrides,
+  };
+}
+
+/**
+December as a parent is sent it: three limits, one of them reached, and a pot.
+*/
+export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
+  return {
+    month: '2026-12-01',
+    day: 14,
+    days: 31,
+    gone: 45,
+    categories: [
+      moneyCategory(),
+      moneyCategory({
+        id: 'money.category.c-eating',
+        name: 'Eating out',
+        percent: 132,
+        months: [
+          moneyMonth({ month: '2026-10-01', percent: 80 }),
+          moneyMonth({ month: '2026-11-01', percent: 115 }),
+          moneyMonth({ percent: 132 }),
+        ],
+      }),
+      moneyCategory({
+        id: 'money.category.c-kids',
+        name: 'Kids activities',
+        group: 'Kids',
+        percent: 72,
+        months: [moneyMonth({ percent: 72 })],
+      }),
+      moneyCategory({
+        id: 'money.category.c-camp',
+        name: 'Summer camp',
+        group: 'Saving',
+        kind: 'pot',
+        percent: 42,
+        months: [moneyMonth({ month: '2026-11-01', percent: 39 }), moneyMonth({ percent: 42 })],
+      }),
+    ],
     ...overrides,
   };
 }

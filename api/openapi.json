@@ -96,6 +96,9 @@
       "Board": {
         "additionalProperties": false,
         "properties": {
+          "canArrange": {
+            "type": "boolean"
+          },
           "grid": {
             "$ref": "#/components/schemas/BoardGrid"
           },
@@ -118,7 +121,8 @@
         "required": [
           "key",
           "isArranged",
-          "items"
+          "items",
+          "canArrange"
         ],
         "type": "object"
       },
@@ -1510,6 +1514,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "pages": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1517,7 +1530,8 @@
           "name",
           "about",
           "isEnabled",
-          "isCore"
+          "isCore",
+          "pages"
         ],
         "type": "object"
       },
@@ -1558,6 +1572,115 @@
         },
         "required": [
           "settings"
+        ],
+        "type": "object"
+      },
+      "MoneyBudget": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCategory"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "days": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 28,
+            "type": "integer"
+          },
+          "gone": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "day",
+          "days",
+          "gone",
+          "categories"
+        ],
+        "type": "object"
+      },
+      "MoneyCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "limit",
+              "pot"
+            ],
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "kind",
+          "percent",
+          "months"
+        ],
+        "type": "object"
+      },
+      "MoneyMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "percent"
         ],
         "type": "object"
       },
@@ -1785,6 +1908,9 @@
             "format": "date",
             "type": "string"
           },
+          "boardLocked": {
+            "type": "boolean"
+          },
           "color": {
             "type": "string"
           },
@@ -1824,7 +1950,8 @@
           "role",
           "hasPin",
           "sortOrder",
-          "active"
+          "active",
+          "boardLocked"
         ],
         "type": "object"
       },
@@ -1855,6 +1982,9 @@
           "birthday": {
             "format": "date",
             "type": "string"
+          },
+          "boardLocked": {
+            "type": "boolean"
           },
           "color": {
             "pattern": "^#[0-9a-f]{6}$",
@@ -2591,7 +2721,7 @@
   "paths": {
     "/boards/{key}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
         "operationId": "delete-board",
         "parameters": [
           {
@@ -2642,7 +2772,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items. canArrange says whether whoever asked may arrange it.",
         "operationId": "get-board",
         "parameters": [
           {
@@ -2696,7 +2826,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole arrangement, in the order given.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nReplaces the whole arrangement, in the order given. A parent arranges any board; a person arranges their own page, me.<their id>, unless a parent has locked it; nobody else arranges anything.",
         "operationId": "put-board",
         "parameters": [
           {
@@ -4617,7 +4747,7 @@
     },
     "/modules": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach with the pages of it that whoever asks may open. A page is a thing a parent can show to some of the family (Admin, Visibility): a parent is sent every page, a child theirs, and a screen with nobody signed in only what is for everyone. A page that is left out is not in the dock and its address is not a page.",
         "operationId": "list-modules",
         "responses": {
           "200": {
@@ -4850,6 +4980,50 @@
         "x-topics": [
           "modules"
         ]
+      }
+    },
+    "/money/budget": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Never an amount. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "operationId": "get-money-budget",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyBudget"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "This month's budget, as shares",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
       }
     },
     "/notices": {
@@ -6548,7 +6722,7 @@
     },
     "/visibility": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEverything the modules that are on keep that can be shown to some of the family, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEverything the modules that are on keep that can be shown to some of the family, their pages first, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.",
         "operationId": "get-visibility",
         "responses": {
           "200": {
@@ -6638,7 +6812,8 @@
         ],
         "x-event": "visibility.updated",
         "x-topics": [
-          "visibility"
+          "visibility",
+          "modules"
         ]
       },
       "put": {
@@ -6706,7 +6881,8 @@
         ],
         "x-event": "visibility.updated",
         "x-topics": [
-          "visibility"
+          "visibility",
+          "modules"
         ]
       }
     }

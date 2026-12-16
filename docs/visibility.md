@@ -1,6 +1,6 @@
 # Who sees what
 
-Some of what the dashboard keeps is not for the whole family: a parent's own calendar, the budget. This is the one place that is decided, for every module. A parent says who sees a thing in Admin under Visibility, the server keeps the answer, and the server leaves out of every answer what its reader may not see. A screen never hides anything for itself.
+Some of what the dashboard keeps is not for the whole family: a parent's own calendar, the budget, the Money page itself. This is the one place that is decided, for every module, for what it keeps and for the pages it has. A parent says who sees a thing in Admin under Visibility, the server keeps the answer, and the server leaves out of every answer what its reader may not see. A screen never hides anything for itself.
 
 ## The rule
 
@@ -14,7 +14,7 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
 ## Making a module's things visible
 
-1. **List them.** The service implements `home.Visibles`: `Things(ctx)` returns every thing, each after the one it is in. An id starts with the module's id, is steady for as long as the thing is the same thing, and matches `^[a-z0-9][a-zA-Z0-9._:-]{0,119}$`. `internal/calendar/service.go` and `internal/money/things.go` are the two there are.
+1. **List them.** The service implements `home.Visibles`: `Things(ctx)` returns every thing, each after the one it is in. An id starts with the module's id, is steady for as long as the thing is the same thing, and matches `^[a-z0-9][a-zA-Z0-9._:-]{0,119}$`. `internal/calendar/service.go` and `internal/money/things.go` are the two there are. Where the thing comes from outside, use the outside system's own id for it and not its name: a budget group is `money.group.<YNAB's id>`, so renaming it in the budget keeps its rule.
 
    ```go
    func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
@@ -35,23 +35,62 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
    A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, so a reader learns nothing about what they were not shown. A source that is handed its viewer and not the request uses `kit.SeesAs`.
 
-3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`).
+3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
 A module never reads `visibility_rules` and never writes this rule again.
+
+## Pages
+
+A page is a thing too, in the same tree, on the same Admin screen, under the same rule. Someone who may not see a page is not told of it: it is not in their dock, and its address is "Page not found", the same as an address nothing answers.
+
+- **The server lists them.** Each module in `internal/modules` declares its `Pages`: the path of each route in its frontend manifest, the page it is `Under`, and whether it is `Closed` (the parents' alone) until a parent says otherwise. A test holds that list equal to the manifests' routes (`TestThePagesMatchTheFrontend`, through `docs/catalogue.json`). A module's first page is the thing `<module>.page`; a page under it is `<module>.page.<key>`, in it, so a rule on Goals covers "Our year" unless that has one of its own.
+- **The server decides.** `GET /modules` answers each module with `pages`: the paths whoever asked may open, already cut down with `kit.Sees`. Nothing is sent about a page that was left out.
+- **The shell draws the answer.** `RegistryProvider` keeps only the routes the server listed, and a module whose first page is not among them has no dock entry. Nothing in the browser decides who sees a page, and a page never checks for itself: `MoneyPage` is a plain `BoardPage`. Until the server answers, the shell uses what it last said to this screen.
+- **A core module's pages are not things.** Today, each person's page and Admin are always there: they are the wall and the way back to these settings.
+- **Adding a page** is one route in the manifest, one `Page` beside it in `internal/modules`, and `make catalogue`. It is open unless it says `Closed`.
+
+A page and what it shows are separate things. Hiding the Money page from a child does not hide a category they were given, which a tile on their own board can still be linked to; and opening the page to them shows them only the categories they were given.
+
+### A parent at the wall
+
+The wall with nobody signed in is everyone, so what is for the parents is not on it and nothing says there is more. The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |
 |---|---|---|
 | Calendars, and each calendar on the wall | Yes | Yes: the calendar's events are left out of every read |
-| The budget: its groups and categories | Yes | Nothing to hold yet: Money has no endpoint that reads them out |
-| Accounts | Yes | The same |
+| The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only their categories, and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
+| Accounts | Yes | Nothing to hold yet: no endpoint reads an account out, because no screen shows one |
+| The pages of every module that can be switched off | Yes | Yes: `GET /modules` sends a reader only their pages, and the dock and the router are built from it |
 
-Money's rules are kept and wait for its endpoints; the screens that draw Money today draw sample numbers.
+Money's page starts closed. Every other page starts open.
+
+The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks.
+
+A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
+
+A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.
+
+## Whose board it is
+
+Who sees something is this document. Who arranges a board is a second, smaller rule, kept beside the boards (`canArrange`, `internal/httpapi/routes_boards.go`) and not a visibility rule:
+
+- **A person's page is theirs.** The board `me.<id>` belongs to that person. Every other board (Today, Money, a module's page) is the whole family's.
+- **A parent arranges any board.** A person arranges their own page, signed in as themselves. Nobody else arranges anything: not a brother or sister, not the wall with nobody signed in, not a token without the admin scope.
+- **A parent can lock a kid's page** (Admin, People, "Can arrange their own page"; `people.board_locked`). Nobody starts locked. A locked kid's page is arranged only by a parent.
+- **The server says and the server holds.** `GET /boards/{key}` answers `canArrange` for whoever asked, and the Arrange button is on the screen only when it is true. `PUT` and `DELETE` are refused with 403 for anyone else.
+- **It is not kid lock.** Kid lock is about the screen: a locked screen answers 423 to any change and asks for a parent's PIN. This is about the person, on any screen.
 
 ## What it does not do yet
 
+- **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall they would need a PIN of their own, and the wall's only PIN prompt takes a parent's.
+
 - **Changing, not seeing.** Who may change a thing is still `kit.ActFor`, `kit.OnlyOwner` and the endpoint's own capability. A second answer beside each rule ("may change") would bring it here.
 - **Roles.** A rule names children one by one. A named group of people would be a fourth `audience`.
-- **What a screen shows of itself.** A dock entry, a page and a widget are not things yet, so the Money icon shows for everyone and the page asks for the PIN. Listing them as things, and one endpoint that tells a screen what its reader sees, would let the shell leave them out.
+- **Widgets.** A page and a dock entry are things; a kind of widget is not. A widget that is for the parents is still `isParentsOnly`, which only decides where the gallery offers it. What it shows is safe either way, because its data is the server's answer to its reader.
+- **A page asked for directly.** The server sends the same app to every address, and the app then draws "Page not found" for a page its reader was not sent. The address is not refused before the app loads, so the browser's address bar still shows it.
+- **A screen that was never enrolled.** It is nobody, and every read refuses it. It is drawn with every page and none of their contents, as it was before.
+- **A child at the wall.** The server signs a child in by their PIN and then answers them as themselves, but the wall's only PIN prompt is worded for a parent and nothing on the screen says which child is there. A child is reliably themselves on a phone signed in through the proxy.
+- **Tiles that are still samples.** What the family asked to buy, what was decided, the monthly check-in and the money goals are kept in the browser, not on the server, so nothing holds them back from a reader: a child a parent opens the Money page to sees those tiles, with their sample rows and their buttons, beside the one category they were given. Each needs its own endpoint that asks `kit.Sees` before the Money page is opened to anyone but the parents. Issue #18 holds that work, with the accounts endpoint.
 - **Goals** keep their own "parents only" switch.

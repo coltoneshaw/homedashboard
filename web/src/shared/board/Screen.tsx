@@ -3,6 +3,7 @@ import { SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { LockButton } from './LockButton';
 import { LockHost } from './LockHost';
+import { ParentButton } from './ParentButton';
 import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
@@ -83,7 +84,8 @@ A wall screen as the shell draws it: the frame from the design system, the
 dock filled from the modules that are switched on, each face with what the
 modules and the notices say that person has left, each dock icon with what
 the notices say about its module, every module's sheets ready to open, the
-alerts over all of it, kid lock at the top and behind every change, and all
+alerts over all of it, a parent's way in and kid lock at the top, the lock
+behind every change, and all
 of it in the theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
@@ -115,6 +117,7 @@ export function Screen({ children, people, ...frame }: Frame) {
       tools={
         <>
           <SchemeToggle />
+          <ParentButton />
           <LockButton />
         </>
       }

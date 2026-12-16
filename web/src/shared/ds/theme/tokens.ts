@@ -109,6 +109,25 @@ export const berry: MantineColorsTuple = [
 ];
 
 /**
+Christmas spruce, what is on in that preset: the blue-green of a fir, well
+away from the banner's red (which sits beside urgent and remove), from the
+family's yellow and from coral. Deeper and less pale than Mint and Aqua, so
+it is nobody's colour, and bluer than the green that says good.
+*/
+export const spruce: MantineColorsTuple = [
+  '#e6f6f1',
+  '#cdeae2',
+  '#9fd6c8',
+  '#6ec2ad',
+  '#47b096',
+  '#2fa487',
+  '#229b7e',
+  '#12866b',
+  '#04765d',
+  '#00664e',
+];
+
+/**
 The colours a person can be. A person picks one of these and nothing else,
 so no one is ever the colour of something the screen is saying: yellow is
 the whole family, coral needs attention, and a theme's `active` is what is

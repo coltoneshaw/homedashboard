@@ -1,21 +1,15 @@
-import { defineWidget, noSettings } from '@/shared/board';
-import {
-  ApprovalsTile,
-  BudgetTile,
-  CheckInTile,
-  DecidedTile,
-  SampleBudgetTile,
-  YearSoFarTile,
-} from './MoneyTiles';
+import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
+import { ApprovalsTile, BudgetTile, CheckInTile, DecidedTile, YearSoFarTile } from './MoneyTiles';
+import type { YearSettings } from './MoneyTiles';
 
-// Every Money widget is for the parents: it is only offered on a board that
-// is itself behind the parent PIN.
+// The budget's own tiles show what the server sends whoever is at the
+// screen, so they go on any board. What the family asked to buy and the
+// monthly sit-down are the parents' own.
 
 export const budgetWidget = defineWidget({
   id: 'money.budget',
   name: "This month's budget",
   sizes: ['2x2', '2x3', '3x2', '1x3'],
-  isParentsOnly: true,
   parse: noSettings,
   Component: BudgetTile,
 });
@@ -24,8 +18,10 @@ export const yearSoFarWidget = defineWidget({
   id: 'money.year',
   name: 'How the year is going',
   sizes: ['2x1', '3x1', '1x1'],
-  isParentsOnly: true,
-  parse: noSettings,
+  ...fieldSettings<YearSettings>({
+    defaults: { follow: '' },
+    fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', types: ['limit'] }],
+  }),
   Component: YearSoFarTile,
 });
 
@@ -54,13 +50,4 @@ export const checkInWidget = defineWidget({
   isParentsOnly: true,
   parse: noSettings,
   Component: CheckInTile,
-});
-
-export const sampleBudgetWidget = defineWidget({
-  id: 'money.notice',
-  name: 'Sample content notice',
-  sizes: ['2x1', '1x1', '3x1'],
-  isParentsOnly: true,
-  parse: noSettings,
-  Component: SampleBudgetTile,
 });

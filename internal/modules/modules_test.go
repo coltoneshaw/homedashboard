@@ -2,6 +2,7 @@ package modules_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"maps"
@@ -26,6 +27,60 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
+
+// The pages the server lists and the routes the frontend answers must be
+// the same addresses: the dock and the router show a reader only the pages
+// the server sends them, so a route the server does not know would never
+// open, and a page the frontend does not have would be a rule over nothing.
+// docs/catalogue.json is the frontend's manifests as data, held current by
+// its own test.
+func TestThePagesMatchTheFrontend(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../docs/catalogue.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var catalogue struct {
+		Modules []struct {
+			ID    string   `json:"id"`
+			Pages []string `json:"pages"`
+		} `json:"modules"`
+	}
+	if err := json.Unmarshal(raw, &catalogue); err != nil {
+		t.Fatal(err)
+	}
+	frontend := map[string][]string{}
+	for _, entry := range catalogue.Modules {
+		frontend[entry.ID] = entry.Pages
+	}
+	things := map[string]bool{}
+	for _, m := range modules.New(home.Deps{}).All() {
+		server := make([]string, 0, len(m.Pages))
+		for _, p := range m.Pages {
+			server = append(server, p.Path)
+			if p.Under != "" && !slices.ContainsFunc(m.Pages, func(each modules.Page) bool { return each.Path == p.Under }) {
+				t.Errorf("%s: %s is under %s, which is not one of its pages", m.ID, p.Path, p.Under)
+			}
+		}
+		if !slices.Equal(server, frontend[m.ID]) {
+			t.Errorf("%s: the server lists the pages %v, its manifest has %v", m.ID, server, frontend[m.ID])
+		}
+		listed := m.PageThings()
+		if want := len(m.Pages); m.Core && len(listed) != 0 || !m.Core && len(listed) != want {
+			t.Errorf("%s: %d pages as %d things", m.ID, want, len(listed))
+		}
+		for i, thing := range listed {
+			if things[thing.ID] || !strings.HasPrefix(thing.ID, m.ID+".page") || thing.Name == "" {
+				t.Errorf("%s: the page thing %+v", m.ID, thing)
+			}
+			things[thing.ID] = true
+			// Each comes after the page it is under.
+			if thing.Parent != "" && !slices.ContainsFunc(listed[:i], func(each home.Thing) bool { return each.ID == thing.Parent }) {
+				t.Errorf("%s: %s is listed before %s", m.ID, thing.ID, thing.Parent)
+			}
+		}
+	}
+}
 
 var moduleID = regexp.MustCompile(`(?m)^  id: '([a-z]+)',$`)
 

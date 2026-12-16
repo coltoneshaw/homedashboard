@@ -108,6 +108,14 @@ export interface BoardLayout {
   True when the tiles follow the board's data, so none can be added or removed.
   */
   isFollowing: boolean;
+  /**
+  Whether whoever is at this screen may arrange the board: the server's
+  answer, never this screen's guess. A parent may arrange any board, and a
+  person their own page unless a parent has locked it. False until the
+  server has said; true on a screen with no server to ask, which arranges
+  for itself and saves nothing.
+  */
+  canArrange: boolean;
   has: (id: string) => boolean;
   add: (placement: Placement) => void;
   remove: (id: string) => void;
@@ -189,6 +197,7 @@ export function useBoardLayout(
       keep({ items, ...(next && { grid: next }) });
     },
     isFollowing: follows !== undefined,
+    canArrange: saved.data ? saved.data.canArrange : saved.isError,
     ...(save.error && { saveError: save.error.message }),
     has: (id) => items.some((placement) => placement.id === id),
     add: (placement) => {

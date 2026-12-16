@@ -1,5 +1,6 @@
 import { Box, Flex, Group, Stack } from '@mantine/core';
-import { useFamily } from '@/shared/board';
+import { useFamily, useFollowed, WidgetTile } from '@/shared/board';
+import type { WidgetProperties } from '@/shared/board';
 import {
   Badge,
   Button,
@@ -9,12 +10,14 @@ import {
   PersonAvatar,
   Text,
   Tile,
+  tileSpan,
   Title,
 } from '@/shared/ds';
 import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
-import { sampleCategories, sampleCheckIn, sampleEatingOutYear, sampleMonth } from './moneyFixtures';
+import { sampleCheckIn } from './moneyFixtures';
 import type { Approval } from './moneyFixtures';
 import { useMoney } from './moneyStore';
+import { useBudget } from './useBudget';
 
 const answerWords = { yes: 'Yes', 'not-now': 'Not now' } as const;
 
@@ -38,67 +41,131 @@ function Asked({ approval }: { approval: Approval }) {
 }
 
 /**
-The month's budget as bars against how much of the month has gone. Never an
-amount: percentages, bars and words only.
+How many categories a tile has room to list, by how many cells tall it is.
 */
-export function BudgetTile() {
-  const categories = byAttention(sampleCategories);
-  const over = categories.filter((category) => isOverLimit(category)).length;
+const ROWS_SHOWN = [3, 7, 11] as const;
+
+/**
+The month's budget as bars against how much of the month has gone: the
+categories the server sends whoever is at this screen, the fullest first.
+Never an amount: percentages, bars and words only.
+*/
+export function BudgetTile({ size }: WidgetProperties<unknown>) {
+  const budget = useBudget();
+  const room = ROWS_SHOWN[tileSpan(size).rows - 1] ?? ROWS_SHOWN[0];
   return (
-    <Tile
+    <WidgetTile
       label="This month's budget"
-      hint={`Day ${sampleMonth.day} of ${sampleMonth.days} · the line is today`}
+      {...(budget.data && {
+        hint: `Day ${budget.data.day} of ${budget.data.days} · the line is today`,
+      })}
+      query={budget}
+      isEmpty={(data) => byAttention(data.categories).length === 0}
+      emptyTitle="No budget to show"
+      emptyDetail="A parent connects the budget in Admin, and says who sees each part of it under Visibility."
     >
-      <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
-        {over > 0
-          ? `${over} of ${categories.length} at their limit`
-          : 'Every category has room left'}
-      </Text>
-      <Stack gap="xs" flex={1} justify="space-between" role="list" aria-label="Budget by category">
-        {categories.map((category) => (
-          <Box key={category.id} role="listitem">
-            <Group justify="space-between" wrap="nowrap" gap="sm">
-              <Text kind="strong">{category.name}</Text>
-              <Group gap="sm" wrap="nowrap">
-                <Text size="sm" tone="quiet" visibleFrom="xs">
-                  {paceWords(category, sampleMonth.gone)}
-                </Text>
-                <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
-                  {usedWords(category)}
-                </Badge>
-              </Group>
-            </Group>
-            <PaceBar
-              value={Math.min(category.used, 100)}
-              pace={sampleMonth.gone}
-              label={`${category.name}, ${usedWords(category)}`}
-              size="lg"
-              {...(isOverLimit(category) ? { color: 'coral' } : {})}
-            />
-          </Box>
-        ))}
-      </Stack>
-    </Tile>
+      {(data) => {
+        const categories = byAttention(data.categories);
+        const over = categories.filter((category) => isOverLimit(category)).length;
+        const shown = categories.slice(0, room);
+        return (
+          <>
+            <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
+              {over > 0
+                ? `${over} of ${categories.length} at their limit`
+                : 'Every category has room left'}
+            </Text>
+            <Stack
+              gap="xs"
+              flex={1}
+              justify="space-between"
+              role="list"
+              aria-label="Budget by category"
+            >
+              {shown.map((category) => (
+                <Box key={category.id} role="listitem">
+                  <Group justify="space-between" wrap="nowrap" gap="sm">
+                    <Text kind="strong">{category.name}</Text>
+                    <Group gap="sm" wrap="nowrap">
+                      <Text size="sm" tone="quiet" visibleFrom="xs">
+                        {paceWords(category, data.gone)}
+                      </Text>
+                      <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
+                        {usedWords(category)}
+                      </Badge>
+                    </Group>
+                  </Group>
+                  <PaceBar
+                    value={Math.min(category.percent, 100)}
+                    pace={data.gone}
+                    label={`${category.name}, ${usedWords(category)}`}
+                    size="lg"
+                    {...(isOverLimit(category) ? { color: 'coral' } : {})}
+                  />
+                </Box>
+              ))}
+            </Stack>
+            {categories.length > shown.length ? (
+              <Text size="sm" tone="quiet">
+                {`And ${categories.length - shown.length} more with more room`}
+              </Text>
+            ) : null}
+          </>
+        );
+      }}
+    </WidgetTile>
   );
 }
 
 /**
-How the year is going on eating out, a mark per month.
+Which budget category the year is shown for.
 */
-export function YearSoFarTile() {
-  const monthsUnder = sampleEatingOutYear.filter((mark) => mark.state === 'done').length;
+export interface YearSettings {
+  /**
+  The id of the category it follows, or '' until a parent picks one.
+  */
+  follow: string;
+}
+
+/**
+How the year is going on one limit, a mark per month: under it, or over.
+*/
+export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
+  const followed = useFollowed(settings.follow);
+  const months = followed?.history ?? [];
+  if (!followed || months.length === 0) {
+    return (
+      <WidgetTile label="How the year is going">
+        <Notice
+          kind="empty"
+          title="No category picked"
+          detail="While arranging, set this tile to one of the budget's limits."
+        />
+      </WidgetTile>
+    );
+  }
+  const stateOf = (value: number, index: number) => {
+    if (index === months.length - 1) return 'now' as const;
+    return value >= 100 ? ('missed' as const) : ('done' as const);
+  };
+  const marks = months.map((month, index) => ({
+    label: month.label.slice(0, 1),
+    state: stateOf(month.value, index),
+  }));
+  const past = marks.length - 1;
+  const monthsUnder = marks.filter((mark) => mark.state === 'done').length;
   return (
-    <Tile label="How the year is going" hint="Eating out">
+    <WidgetTile label="How the year is going" hint={followed.name}>
       <Group gap="lg" justify="space-between" align="center">
         <Stack gap={0}>
-          <Title order={3}>{`${monthsUnder} of 12 months under`}</Title>
+          <Title order={3}>{`${monthsUnder} of ${past} months under`}</Title>
           <Text tone="quiet">Coral is a month that went over.</Text>
         </Stack>
         <Box flex={1} miw="60%">
-          <MarkRow marks={sampleEatingOutYear} label="Months under the eating out limit" />
+          <MarkRow marks={marks} label={`Months under the limit, ${followed.name}`} />
         </Box>
       </Group>
-    </Tile>
+    </WidgetTile>
   );
 }
 
@@ -190,21 +257,6 @@ export function CheckInTile() {
           {isCheckedIn ? 'Undo' : 'We did it'}
         </Button>
       </Group>
-    </Tile>
-  );
-}
-
-/**
-Says the bars are made up until the budget is connected.
-*/
-export function SampleBudgetTile() {
-  return (
-    <Tile tone="group" name="Sample content notice">
-      <Notice
-        kind="not-connected"
-        title="Sample content"
-        detail="These bars are made up until the budget is connected."
-      />
     </Tile>
   );
 }

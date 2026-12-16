@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
-import { renderUi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { moneyBudget } from '@/test/wireFixtures';
 import { GoalsPage } from './GoalsPage';
 import { resetGoals } from './goalsStore';
 
@@ -74,7 +75,7 @@ describe('GoalsPage', () => {
         .filter((heading) => !heading.closest('[role="alert"]'))
         .map((heading) => heading.textContent);
     expect(titles().slice(0, 2)).toEqual(['Financial health', 'Physical health']);
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
     expect(titles().slice(0, 2)).toEqual(['Physical health', 'Financial health']);
     expect(await screen.findByRole('alert')).toHaveTextContent('Only on this screen');
@@ -115,40 +116,43 @@ describe('GoalsPage', () => {
     expect(screen.getByText('0 of 10 lessons')).toBeVisible();
   });
 
-  it('shows a goal that follows a Money pot without anything to log', async () => {
+  it('lets a goal follow a Money pot the server sends, with nothing then to log', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(page, { route: '/goals' });
     await userEvent.click(screen.getByRole('button', { name: 'Open Summer camp fund' }));
     const sheet = await screen.findByRole('dialog', { name: /Summer camp fund/ });
-    expect(within(sheet).getByText('Follows Summer camp savings in Money')).toBeVisible();
+    expect(within(sheet).getByText('What has happened')).toBeVisible();
+    const from = within(sheet).getByRole('combobox', {
+      name: 'Summer camp fund gets its number from',
+    });
+    await userEvent.selectOptions(
+      from,
+      await within(from).findByRole('option', { name: 'Summer camp, from Money' }),
+    );
+    expect(within(sheet).getByText('Follows Summer camp in Money')).toBeVisible();
     expect(within(sheet).getByText('Keeps itself up')).toBeVisible();
+    expect(within(sheet).getByRole('heading', { name: '42% of the way' })).toBeVisible();
     expect(within(sheet).queryByText('What has happened')).not.toBeInTheDocument();
-    await userEvent.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Summer camp fund gets its number from' }),
-      'The reserve, from Money',
-    );
-    expect(within(sheet).getByRole('heading', { name: '55% of the way' })).toBeVisible();
-    await userEvent.selectOptions(
-      within(sheet).getByRole('combobox', { name: 'Summer camp fund gets its number from' }),
-      'We keep it up ourselves',
-    );
+    await userEvent.selectOptions(from, 'We keep it up ourselves');
     expect(within(sheet).getByText('What has happened')).toBeVisible();
   });
 
   it('adds a goal that only needs something to follow', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(page, { route: '/goals' });
     await userEvent.click(screen.getByRole('button', { name: 'Add a goal' }));
     const form = await screen.findByRole('dialog', { name: 'Add a goal' });
     await userEvent.type(
       within(form).getByRole('textbox', { name: 'What is the goal' }),
-      'Spend less on gifts',
+      'Spend less eating out',
     );
     await userEvent.click(within(form).getByRole('radio', { name: 'Stay under' }));
     await userEvent.selectOptions(
       within(form).getByRole('combobox', { name: 'Where the number comes from' }),
-      'Gifts budget, from Money',
+      'Eating out budget, from Money',
     );
     await userEvent.click(within(form).getByRole('button', { name: 'Add this goal' }));
-    expect(screen.getByRole('heading', { name: 'Spend less on gifts' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Spend less eating out' })).toBeVisible();
     expect(screen.getAllByText('Limit reached')).toHaveLength(2);
   });
 

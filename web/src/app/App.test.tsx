@@ -1,0 +1,99 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Module, Session } from '@/lib/wire';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { moneyBudget, personList, session } from '@/test/wireFixtures';
+import { App } from './App';
+
+/**
+What the server says of two modules to a reader who may open Money's page, or may not.
+*/
+function said(canSeeMoney: boolean): { modules: Module[] } {
+  const module = { about: '', isEnabled: true, isCore: false };
+  return {
+    modules: [
+      { ...module, id: 'today', name: 'Today', isCore: true, pages: ['/today'] },
+      { ...module, id: 'money', name: 'Money', pages: canSeeMoney ? ['/money'] : [] },
+    ],
+  };
+}
+
+const wall = () => session({ kind: 'device', canAdmin: false });
+const parent = () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+const child = () => session({ kind: 'sso', canAdmin: false, personId: 3, role: 'kid' });
+
+/**
+The server, answering as whoever `who` says is at the screen now.
+*/
+function server(who: () => Session, canSeeMoney: () => boolean) {
+  stubApi({
+    'GET /session': () => who(),
+    'GET /modules': () => said(canSeeMoney()),
+    'GET /people': () => personList(),
+    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /notices': () => ({ notices: [] }),
+    'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /money/budget': () => moneyBudget(),
+    'POST /session/pin': () => parent(),
+    'DELETE /session/pin': () => new Response(null, { status: 204 }),
+  });
+}
+
+const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
+
+describe('the shell and who sees a page', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('leaves a page the server keeps from the wall out of the dock, and its address is no page', async () => {
+    server(wall, () => false);
+    renderUi(<App />, { route: '/money' });
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+    expect(screen.queryByText("This month's budget")).toBeNull();
+  });
+
+  it('draws the dock from the pages the server sends, for the wall and for a child', async () => {
+    server(child, () => false);
+    renderUi(<App />, { route: '/today' });
+    expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+    await waitFor(() => {
+      expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
+    });
+    // A module the server did not name is left as it is.
+    expect(dock().getByRole('link', { name: 'Calendar' })).toBeVisible();
+  });
+
+  it('opens the page for a reader the server sends it to', async () => {
+    server(parent, () => true);
+    renderUi(<App />, { route: '/money' });
+    expect(await screen.findByRole('heading', { name: 'Money · December' })).toBeVisible();
+    expect(dock().getByRole('link', { name: 'Money' })).toBeVisible();
+    expect(await screen.findByRole('list', { name: 'Budget by category' })).toBeVisible();
+  });
+
+  it('gives a parent the whole wall from their PIN, and takes it back when they sign out', async () => {
+    let who = wall;
+    server(
+      () => who(),
+      () => who === parent,
+    );
+    renderUi(<App />, { route: '/today' });
+    await userEvent.click(await screen.findByRole('button', { name: "A parent's PIN" }));
+    expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
+    const gate = await screen.findByRole('dialog', {
+      name: "A parent's PIN, to see what is for the parents",
+    });
+    who = parent;
+    for (const digit of ['1', '2', '3', '4']) {
+      await userEvent.click(within(gate).getByRole('button', { name: digit }));
+    }
+    expect(await dock().findByRole('link', { name: 'Money' })).toBeVisible();
+
+    who = wall;
+    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    expect(await screen.findByRole('button', { name: "A parent's PIN" })).toBeVisible();
+    expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
+  });
+});

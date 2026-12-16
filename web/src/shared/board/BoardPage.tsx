@@ -30,9 +30,10 @@ interface BoardPageProperties extends PageFrame {
   */
   grid?: BoardGrid;
   /**
-  Leave out the Arrange button: a kid's own page.
+  True for a board that is the parents' own: while arranging, it is offered
+  the tiles that are for the parents alone.
   */
-  isFixed?: boolean;
+  isParentsBoard?: boolean;
   /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
@@ -48,15 +49,16 @@ interface BoardPageProperties extends PageFrame {
 A page that is a board, which is what a module's first page nearly always
 is: the page's frame, the tiles the family arranged (or the ones it starts
 with), and the Arrange button behind a parent's PIN. A page gives its key
-and its starting tiles and nothing else. A page that needs more than a board
-(a gate in front of it, a layout that follows something) composes `Page`,
-`Board` and `useBoardLayout` itself, as Money and Goals do.
+and its starting tiles and nothing else. Who may open the page is not its
+business: a page a reader may not see is not in the router they are given.
+A page that needs more than a board (a layout that follows something)
+composes `Page`, `Board` and `useBoardLayout` itself, as Goals does.
 */
 export function BoardPage({
   board,
   defaults,
   personId,
-  isFixed = false,
+  isParentsBoard = false,
   grid,
   header,
   actions,
@@ -65,11 +67,14 @@ export function BoardPage({
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
-  const arrange = isFixed ? null : (
+  // Someone who may no longer arrange (a parent who signed out) is not left arranging.
+  const isArrangingNow = isArranging && layout.canArrange;
+  const arrange = (
     <ArrangeButton
-      isArranging={isArranging}
+      isArranging={isArrangingNow}
       onChange={setIsArranging}
       layout={layout}
+      isParentsBoard={isParentsBoard}
       {...(personId === undefined ? {} : { personId })}
     />
   );
@@ -89,7 +94,7 @@ export function BoardPage({
     >
       <Board
         layout={layout}
-        isArranging={isArranging}
+        isArranging={isArrangingNow}
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
         {...(personId === undefined ? {} : { personId })}

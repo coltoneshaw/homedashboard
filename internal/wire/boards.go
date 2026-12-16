@@ -34,6 +34,10 @@ type Board struct {
 	// Grid is left out for a board with no grid of its own: its rows share
 	// the height of the screen.
 	Grid *BoardGrid `json:"grid,omitempty"`
+	// CanArrange says whether whoever asked may arrange this board: a parent
+	// any board, and a person their own page unless a parent has locked it.
+	// A screen offers arranging only when it is true.
+	CanArrange bool `json:"canArrange"`
 }
 
 // BoardInput is the request body for PUT /api/v1/boards/{key}: the whole

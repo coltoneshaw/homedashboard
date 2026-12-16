@@ -82,7 +82,6 @@ function PersonBoard({
         </>
       }
       personId={person.id}
-      isFixed={person.isKid}
     />
   );
 }

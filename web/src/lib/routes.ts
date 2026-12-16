@@ -36,6 +36,7 @@ import type {
   ModuleInput,
   ModuleList,
   ModuleSettings,
+  MoneyBudget,
   Notice,
   NoticeInput,
   NoticeList,
@@ -92,6 +93,7 @@ export interface Routes {
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
   'PUT /modules/{id}/settings': { path: { id: string }; body: ModuleSettings; response: ModuleSettings };
+  'GET /money/budget': { response: MoneyBudget };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
@@ -167,6 +169,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility'],
-  'PUT /visibility/{thing}': ['visibility'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules'],
+  'PUT /visibility/{thing}': ['visibility', 'modules'],
 };

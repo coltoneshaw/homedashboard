@@ -38,7 +38,7 @@ A dock runs along the bottom of every screen, because the bottom of a wall-mount
 | Goals | All goals, new goal, Sunday reset |
 | House | Lights, scenes, speakers, cameras |
 | Movies | New releases, search and request, approval queue |
-| Money | Budget and approvals, behind the parent PIN |
+| Money | Budget and approvals, for the parents until they show a part of it to someone |
 | Talk to me | Voice, always in the same place |
 | Read to me | Turn it on, then tap any words to hear them. For the kids. |
 | Faces | Tap yours for your own dashboard. A badge shows how many things are left. |

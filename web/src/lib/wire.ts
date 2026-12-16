@@ -57,6 +57,12 @@ export interface Board {
    * the height of the screen.
    */
   grid?: BoardGrid;
+  /**
+   * CanArrange says whether whoever asked may arrange this board: a parent
+   * any board, and a person their own page unless a parent has locked it.
+   * A screen offers arranging only when it is true.
+   */
+  canArrange: boolean;
 }
 /**
  * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -532,6 +538,13 @@ export interface Module {
    * IsCore marks a module that cannot be switched off.
    */
   isCore: boolean;
+  /**
+   * Pages are the addresses of the module's pages that whoever asked may
+   * open, as its manifest writes them: "/goals/year". A page a parent
+   * keeps from them is left out, and so is every page of a module that is
+   * off. The dock and the router are built from this list and nothing else.
+   */
+  pages: string[];
 }
 /**
  * ModuleList is the response of GET /api/v1/modules, in dock order.
@@ -555,6 +568,80 @@ export interface ModuleSettings {
    * keeps it and hands it back; the module reads it through its own parser.
    */
   settings: unknown;
+}
+
+//////////
+// source: money.go
+
+/**
+ * MoneyMonth is how far one budget category had got in one month.
+ */
+export interface MoneyMonth {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * Percent is the same share as MoneyCategory.Percent, for that month.
+   */
+  percent: number /* int */;
+}
+/**
+ * MoneyCategory is one category of the budget as a share, never an amount.
+ */
+export interface MoneyCategory {
+  /**
+   * ID is the id it has under Admin, Visibility, and the one a tile or a
+   * goal follows it by: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Group is the name of the group the budget keeps it in.
+   */
+  group: string;
+  /**
+   * Kind is limit for money set aside to be spent this month, and pot for
+   * a balance being built up or a debt being paid down.
+   */
+  kind: 'limit' | 'pot';
+  /**
+   * Percent is how much of this month's limit is used (100 or more is
+   * over), or how far along a pot is.
+   */
+  percent: number /* int */;
+  /**
+   * Months is the year that is kept, the oldest month first and this
+   * month last. A month the category had no limit or target in is left out.
+   */
+  months: MoneyMonth[];
+}
+/**
+ * MoneyBudget is the answer from GET /api/v1/money/budget: this month's
+ * budget as its reader may see it. No amount of money is in it.
+ */
+export interface MoneyBudget {
+  /**
+   * Month is the first day of the month the numbers are for, where the
+   * household lives.
+   */
+  month: string;
+  /**
+   * Day is which day of the month today is, and Days how many it has.
+   */
+  day: number /* int */;
+  days: number /* int */;
+  /**
+   * Gone is how much of the month has passed, 0 to 100: where a category
+   * that is spent evenly would be.
+   */
+  gone: number /* int */;
+  /**
+   * Categories are the ones the reader may see, in the budget's own
+   * order. A category the budget hides, or one with neither a limit this
+   * month nor a target, is not among them.
+   */
+  categories: MoneyCategory[];
 }
 
 //////////
@@ -685,6 +772,11 @@ export interface PersonDetail {
   hasPin: boolean;
   sortOrder: number /* int */;
   active: boolean;
+  /**
+   * BoardLocked is true when a parent has said this person may not arrange
+   * their own page.
+   */
+  boardLocked: boolean;
 }
 /**
  * PersonDetailList is the answer from GET /api/v1/people/details.
@@ -705,6 +797,11 @@ export interface PersonInput {
   ssoSubject?: string;
   sortOrder: number /* int */;
   active: boolean;
+  /**
+   * BoardLocked keeps the person from arranging their own page. Left out,
+   * they may.
+   */
+  boardLocked?: boolean;
 }
 /**
  * SetPin is the request body for PUT /api/v1/people/{id}/pin.

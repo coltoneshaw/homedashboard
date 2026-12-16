@@ -27,6 +27,8 @@ export function GoalsPage() {
   const home = useGoalsHome();
   const theirs = usePersonGoals(person?.id, goals);
   const layout = person ? theirs : home;
+  // Someone who may no longer arrange (a parent who signed out) is not left arranging.
+  const isArrangingNow = isArranging && layout.canArrange;
   const hasGoals = layout.items.some(
     (placement) =>
       placement.widget === GOAL_TILE &&
@@ -51,7 +53,7 @@ export function GoalsPage() {
             Draft until the retreat
           </Badge>
           <ArrangeButton
-            isArranging={isArranging}
+            isArranging={isArrangingNow}
             onChange={setIsArranging}
             layout={layout}
             {...(person ? { personId: person.id } : {})}
@@ -85,7 +87,7 @@ export function GoalsPage() {
     >
       <Board
         layout={layout}
-        isArranging={isArranging}
+        isArranging={isArrangingNow}
         {...(person ? { personId: person.id } : {})}
       />
       {hasGoals || hasKept ? null : (

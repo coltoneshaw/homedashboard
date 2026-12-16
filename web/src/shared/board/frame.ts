@@ -24,11 +24,6 @@ export interface Frame {
   The person the board is for, on a board that is one person's.
   */
   personId?: number;
-  /**
-  True on a board that is itself behind the parent PIN: what is for the
-  parents alone can be shown on it.
-  */
-  isParentsBoard?: boolean;
   isArranging: boolean;
   /**
   Move it one place earlier or later. Left out at either end.

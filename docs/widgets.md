@@ -88,7 +88,9 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 
   `types` narrows what is offered: a tile that only makes sense for a budget category offers only those.
 
-- **A module** publishes numbers by listing them in `metrics` on its manifest (`modules/money/metrics.ts`). Each has an id, a name, the screen it lives on, a type and a `read` that gives where it stands now. Anything published is offered to every `follow` field and to goals. A number marked `isParentsOnly`, as all of Money's are, is offered and shown only on a board that says it is the parents' (`isParentsBoard` on `Board`); on any other board a tile linked to it shows what was typed in, and a `follow` field with nothing to offer is not asked. That is a rule for the sample numbers the screens were drafted with. Real ones are decided by the server: see `docs/visibility.md`.
+- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number has an id, a name, the screen it lives on, a type, and where it stands now (`progress`, `status`, and a `history` when it has one). They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
+
+- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows what was typed in, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
 A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`place`, as the hint) and how it is going (`status`, as a `GoalStatus`). `goalStanding` gives the sentence under a figure: "52% of the limit used".
 
@@ -96,12 +98,12 @@ A linked tile should say three things, as the basic tiles do: what it is linked 
 
 | | |
 |---|---|
-| Can | On the Money page, link Progress or A number to any of Money's budget categories and savings pots; see the result before saving; unlink again; leave without keeping anything |
+| Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
 | Can | Publish a count from any module: `progress: { kind: 'number', value, target, unit }` is drawn as "7 of 18 jobs" with no new code |
 | Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
-| Cannot | Read live data. `read` is a plain function over what is already in memory; a number that has to be fetched needs `read` to become a hook, which changes `shared/board/metric.ts` and how Goals reads it. Do this before a second module publishes |
-| Cannot | Give a linked number to some of the family. Money's numbers here are sample data, for the parents' board alone. Who sees a real thing is set in Admin and held by the server (`docs/visibility.md`); a number is under it once its module serves it |
+| Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
+| Cannot | Tell a reader that a tile is linked to something they may not see. The tile falls back to what was typed in, by design: a reader learns nothing about what they were not shown |
 
 ## Narrowing a tile to some people
 

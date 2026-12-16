@@ -20,6 +20,7 @@ function familyServer() {
       hasPin: true,
       sortOrder: 0,
       active: true,
+      boardLocked: false,
     },
     {
       id: 2,
@@ -30,6 +31,7 @@ function familyServer() {
       hasPin: true,
       sortOrder: 0,
       active: true,
+      boardLocked: false,
     },
     {
       id: 3,
@@ -41,12 +43,16 @@ function familyServer() {
       hasPin: false,
       sortOrder: 1,
       active: true,
+      boardLocked: false,
     },
   ];
   const sent: string[] = [];
   const put = (id: number) => (asked: { body: PersonInput }) => {
     const input = asked.body;
-    people = people.map((person) => (person.id === id ? { ...person, ...input } : person));
+    people = people.map((person) =>
+      person.id === id ? { ...person, ...input, boardLocked: input.boardLocked ?? false } : person,
+    );
+    if (input.boardLocked === true) sent.push(`lock the page of ${input.name}`);
     sent.push(`change ${input.name}`);
     return people.find((person) => person.id === id) ?? refuse(404, 'Nobody by that id.');
   };
@@ -55,7 +61,7 @@ function familyServer() {
     'GET /people/details': () => ({ people }),
     'POST /people': ({ body }) => {
       const input = body;
-      const made = { ...input, id: 9, hasPin: false };
+      const made = { ...input, id: 9, hasPin: false, boardLocked: input.boardLocked ?? false };
       people = [...people, made];
       sent.push(
         `add ${input.name} as ${input.role}, ${input.initial}, place ${String(input.sortOrder)}`,
@@ -125,6 +131,24 @@ describe('PeopleAdmin', () => {
     );
     expect(await screen.findByRole('row', { name: /winston/ })).toBeVisible();
     expect(sent).toEqual(['add winston as kid, W, place 3']);
+  });
+
+  it("locks a kid's own page, and offers no lock for an adult", async () => {
+    const sent = familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Philip' }));
+    const form = within(await screen.findByRole('dialog'));
+    // A kid arranges their own page until a parent says otherwise.
+    const lock = form.getByRole('switch', { name: /^Can arrange their own page/ });
+    expect(lock).toBeChecked();
+    await userEvent.click(lock);
+    // An adult always arranges, so there is nothing to switch.
+    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
+    expect(form.queryByRole('switch', { name: /^Can arrange their own page/ })).toBeNull();
+    await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Kid');
+    await userEvent.click(form.getByRole('button', { name: /Save/ }));
+    await screen.findByRole('button', { name: 'Edit Philip' });
+    expect(sent).toEqual(['lock the page of Philip', 'change Philip']);
   });
 
   it('changes a person, removes a PIN and removes a person', async () => {

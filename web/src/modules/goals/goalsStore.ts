@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useRegistry } from '@/shared/board';
+import { useFollowable } from '@/shared/board';
 import type { Metric } from '@/shared/board';
 import { goalPercent } from '@/shared/ds';
 import type { GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
@@ -180,7 +180,9 @@ Gives each goal that follows something its number, status and history from there
 function withLinks(goals: readonly Goal[], metrics: readonly Metric[]): readonly Goal[] {
   return goals.map((goal) => {
     const link = metrics.find((metric) => metric.id === goal.linkId);
-    return link ? { ...goal, ...link.read() } : goal;
+    if (!link) return goal;
+    const { progress, status, history } = link;
+    return { ...goal, progress, status, ...(history && { history }) };
   });
 }
 
@@ -243,7 +245,7 @@ exist: they last while the app is open and start again on reload.
 */
 export function useGoals() {
   const stored = useSyncExternalStore(subscribe, () => state.goals);
-  const { metrics } = useRegistry();
+  const metrics = useFollowable();
   const linkOf = (linkId: string | undefined) => metrics.find((metric) => metric.id === linkId);
   return {
     goals: withGroups(withLinks(stored, metrics)),

@@ -9,7 +9,7 @@
       ],
       "widgets": [],
       "sheets": [],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -76,7 +76,7 @@
       "sheets": [
         "calendar.full"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [
         {
           "path": "calendar",
@@ -199,7 +199,7 @@
         "chores.grabs",
         "chores.wheel"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [
         {
           "path": "chores",
@@ -299,7 +299,7 @@
       "sheets": [
         "meals.dinner"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [
         {
           "path": "meals",
@@ -394,7 +394,7 @@
       "sheets": [
         "goals.goal"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [
         {
           "path": "goals",
@@ -510,7 +510,7 @@
       "sheets": [
         "house.lights"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -631,7 +631,7 @@
       "sheets": [
         "movies.film"
       ],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -655,7 +655,7 @@
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
           "notices": []
         },
         {
@@ -695,9 +695,15 @@
             "1x1"
           ],
           "isRepeatable": false,
-          "settings": [],
+          "settings": [
+            {
+              "key": "follow",
+              "label": "Which limit",
+              "kind": "follow"
+            }
+          ],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
           "notices": []
         },
         {
@@ -713,69 +719,10 @@
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
-        },
-        {
-          "id": "money.notice",
-          "name": "Sample content notice",
-          "sizes": [
-            "2x1",
-            "1x1",
-            "3x1"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
-          "notices": []
         }
       ],
       "sheets": [],
-      "metrics": [
-        {
-          "id": "f-camp",
-          "name": "Summer camp savings"
-        },
-        {
-          "id": "f-debt",
-          "name": "Debt paid down"
-        },
-        {
-          "id": "f-reserve",
-          "name": "The reserve"
-        },
-        {
-          "id": "c-groceries",
-          "name": "Groceries budget"
-        },
-        {
-          "id": "c-eating-out",
-          "name": "Eating out budget"
-        },
-        {
-          "id": "c-gas",
-          "name": "Gas and the car budget"
-        },
-        {
-          "id": "c-kids",
-          "name": "Kids activities budget"
-        },
-        {
-          "id": "c-gifts",
-          "name": "Gifts budget"
-        },
-        {
-          "id": "c-house",
-          "name": "House and yard budget"
-        },
-        {
-          "id": "c-fun",
-          "name": "Family fun budget"
-        },
-        {
-          "id": "c-clothes",
-          "name": "Clothes budget"
-        }
-      ],
+      "hasMetrics": true,
       "admin": [],
       "hasAttention": false
     },
@@ -847,7 +794,7 @@
         }
       ],
       "sheets": [],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [
         {
           "path": "tasks",
@@ -1041,7 +988,7 @@
         }
       ],
       "sheets": [],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -1054,7 +1001,7 @@
       ],
       "widgets": [],
       "sheets": [],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     },
@@ -1066,7 +1013,7 @@
       ],
       "widgets": [],
       "sheets": [],
-      "metrics": [],
+      "hasMetrics": false,
       "admin": [],
       "hasAttention": false
     }

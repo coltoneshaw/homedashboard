@@ -17,7 +17,11 @@ import (
 // registerModules wires which parts of the dashboard this family has on.
 func (s *Server) registerModules(api huma.API) {
 	huma.Register(api, kit.Op("list-modules", http.MethodGet, "/modules", "The parts of the dashboard, on or off",
-		"Modules", auth.CapWall), s.listModules)
+		"Modules", auth.CapWall,
+		kit.Describe("Each with the pages of it that whoever asks may open. A page is a thing a parent can show to "+
+			"some of the family (Admin, Visibility): a parent is sent every page, a child theirs, and a screen with "+
+			"nobody signed in only what is for everyone. A page that is left out is not in the dock and its address "+
+			"is not a page.")), s.listModules)
 	huma.Register(api, kit.Op("update-module", http.MethodPut, "/modules/{id}", "Switch a module on or off",
 		"Modules", auth.CapParent,
 		kit.Describe("A module that is off leaves the dock, its pages do not open and its tiles are not drawn. "+
@@ -41,17 +45,27 @@ func (s *Server) moduleList(ctx context.Context) (wire.ModuleList, error) {
 	if err != nil {
 		return wire.ModuleList{}, err
 	}
+	// Which pages there are is cut down to what whoever asks may see.
+	sight, err := kit.Sees(ctx, s.db)
+	if err != nil {
+		return wire.ModuleList{}, err
+	}
 	all := s.mods.All()
 	out := wire.ModuleList{Modules: make([]wire.Module, 0, len(all))}
 	for _, m := range all {
 		enabled, switched := switches[m.ID]
-		out.Modules = append(out.Modules, wire.Module{
+		each := wire.Module{
 			ID:        m.ID,
 			Name:      m.Name,
 			About:     m.About,
 			IsEnabled: m.Core || !switched || enabled,
 			IsCore:    m.Core,
-		})
+			Pages:     []string{},
+		}
+		if each.IsEnabled {
+			each.Pages = m.PagesFor(sight)
+		}
+		out.Modules = append(out.Modules, each)
 	}
 	return out, nil
 }

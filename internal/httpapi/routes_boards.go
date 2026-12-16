@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-
-	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"strconv"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -22,13 +24,16 @@ const maxBoardSettings = 2048
 // registerBoards wires the arrangement of each dashboard.
 func (s *Server) registerBoards(api huma.API) {
 	huma.Register(api, kit.Op("get-board", http.MethodGet, "/boards/{key}", "How a dashboard is arranged", "Boards",
-		auth.CapWall, kit.Describe("A board nobody has arranged answers with isArranged false and no items.")),
+		auth.CapWall, kit.Describe("A board nobody has arranged answers with isArranged false and no items. "+
+			"canArrange says whether whoever asked may arrange it.")),
 		s.getBoard)
 	huma.Register(api, kit.Op("put-board", http.MethodPut, "/boards/{key}", "Arrange a dashboard", "Boards",
-		auth.CapParent, kit.Describe("Replaces the whole arrangement, in the order given."), kit.Tells("board.updated", "dashboard")),
+		auth.CapWall, kit.Describe("Replaces the whole arrangement, in the order given. A parent arranges any board; "+
+			"a person arranges their own page, me.<their id>, unless a parent has locked it; nobody else arranges anything."),
+		kit.Tells("board.updated", "dashboard")),
 		s.putBoard)
 	huma.Register(api, kit.Op("delete-board", http.MethodDelete, "/boards/{key}",
-		"Put a dashboard back to how it starts", "Boards", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("board.updated", "dashboard")),
+		"Put a dashboard back to how it starts", "Boards", auth.CapWall, kit.Status(http.StatusNoContent), kit.Tells("board.updated", "dashboard")),
 		s.deleteBoard)
 }
 
@@ -40,8 +45,8 @@ type boardOutput struct {
 	Body wire.Board
 }
 
-func toWireBoard(b store.Board) wire.Board {
-	out := wire.Board{Key: b.Key, IsArranged: true, Items: make([]wire.BoardItem, 0, len(b.Items))}
+func toWireBoard(b store.Board, canArrange bool) wire.Board {
+	out := wire.Board{Key: b.Key, IsArranged: true, CanArrange: canArrange, Items: make([]wire.BoardItem, 0, len(b.Items))}
 	if b.Grid != nil {
 		out.Grid = &wire.BoardGrid{Across: b.Grid.Across, Down: b.Grid.Down}
 	}
@@ -57,14 +62,18 @@ func toWireBoard(b store.Board) wire.Board {
 }
 
 func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, error) {
+	can, err := s.canArrange(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	b, err := s.db.BoardGet(ctx, in.Key)
 	if errors.Is(err, store.ErrNotFound) {
-		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}}}, nil
+		return &boardOutput{Body: wire.Board{Key: in.Key, Items: []wire.BoardItem{}, CanArrange: can}}, nil
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: toWireBoard(b)}, nil
+	return &boardOutput{Body: toWireBoard(b, can)}, nil
 }
 
 // putBoardInput names the key itself: huma does not read a path parameter
@@ -75,6 +84,9 @@ type putBoardInput struct {
 }
 
 func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput, error) {
+	if err := s.mayArrange(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	items := make([]store.BoardItem, 0, len(in.Body.Items))
 	seen := make(map[string]bool, len(in.Body.Items))
 	for _, it := range in.Body.Items {
@@ -108,12 +120,70 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &boardOutput{Body: toWireBoard(b)}, nil
+	return &boardOutput{Body: toWireBoard(b, true)}, nil
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
+	if err := s.mayArrange(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if err := s.db.BoardDelete(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
+}
+
+// personBoard is the key of the one board that is a person's own: their
+// page, "me.<their id>". Every other board is the whole family's.
+const personBoard = "me."
+
+// boardOwner is whose board key names: the person's id for "me.<id>", and 0
+// for a board that is the whole family's.
+func boardOwner(key string) int64 {
+	rest, ok := strings.CutPrefix(key, personBoard)
+	if !ok {
+		return 0
+	}
+	id, err := strconv.ParseInt(rest, 10, 64)
+	if err != nil || id <= 0 {
+		return 0
+	}
+	return id
+}
+
+// canArrange is the one rule for who arranges a board. A parent arranges any
+// of them. A person arranges their own page, signed in as themselves, unless
+// a parent has locked it (people.board_locked). Nobody else arranges
+// anything: not a brother or sister, not a screen nobody is signed in at,
+// not a token without the admin scope. This is not kid lock, which is about
+// the screen and is asked before any handler runs.
+func (s *Server) canArrange(ctx context.Context, key string) (bool, error) {
+	who := auth.From(ctx)
+	if who.Parent() {
+		return true, nil
+	}
+	owner := boardOwner(key)
+	if !who.Is(owner) {
+		return false, nil
+	}
+	person, err := s.db.PersonGet(ctx, owner)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return person.Active && !person.BoardLocked, nil
+}
+
+// mayArrange is canArrange for a write: nil, or home.ErrForbidden.
+func (s *Server) mayArrange(ctx context.Context, key string) error {
+	can, err := s.canArrange(ctx, key)
+	if err != nil {
+		return err
+	}
+	if !can {
+		return home.ErrForbidden
+	}
+	return nil
 }

@@ -75,7 +75,9 @@ answers.
   offers only the ones nobody has.
 - **A theme changes four colours and nothing else**: `ground`, `primary`,
   `accent` and `active` on a `WallPreset` (`theme/presets.ts`). A test holds
-  each one legible in both schemes and `active` out of the people's list.
+  each one legible in both schemes, and `active` out of the people's list
+  and well clear of red, coral and yellow: Christmas lights what is on in
+  spruce green, not in its banner's red.
   In CSS, what is on is `var(--wall-active)`; it is set for Admin too.
 - **Words are never pure black.** The wall's are its ink and Admin's a dark
   grey, so nothing drawn beside them has to be black to be seen.

@@ -2,9 +2,7 @@ package money
 
 import (
 	"context"
-	"encoding/hex"
 	"fmt"
-	"hash/fnv"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 )
@@ -15,20 +13,29 @@ const (
 	accountsThing = "money.accounts"
 )
 
-// groupThing names a group of categories. The budget gives a group no id of
-// its own, only its name, so the id is made from the name: renaming a group
-// in the budget makes it a new thing, with no rule.
-func groupThing(name string) string {
-	h := fnv.New64a()
-	_, _ = h.Write([]byte(name))
-	return "money.group." + hex.EncodeToString(h.Sum(nil))
-}
+// groupThing names a group of categories, by the budget's own id for it:
+// renaming the group in the budget leaves its rule where it was.
+func groupThing(ref string) string { return "money.group." + ref }
 
 // categoryThing names one category, by the budget's own id for it.
 func categoryThing(ref string) string { return "money.category." + ref }
 
 // accountThing names one account, by the budget's own id for it.
 func accountThing(ref string) string { return "money.account." + ref }
+
+// chainOf is a category as kit.Sees is asked about it: itself, the group it is
+// in, the budget. A category of a month read before groups were kept by
+// their id has no group to name until that month is read again, and sits in
+// the budget itself.
+func chainOf(ref, groupRef string) []string {
+	if groupRef == "" {
+		return []string{categoryThing(ref), budgetThing}
+	}
+	return []string{categoryThing(ref), groupThing(groupRef), budgetThing}
+}
+
+// chain is the category's own chain.
+func (c *namedCategory) chain() []string { return chainOf(c.Ref, c.GroupRef) }
 
 // Things are the budget as the budget app arranges it (its groups, and the
 // categories in each) and the accounts. Every one is the parents' alone
@@ -45,8 +52,9 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	out := []home.Thing{{ID: budgetThing, Name: "Budget"}}
 	listed := map[string]bool{}
 	for _, c := range categories {
-		group := groupThing(c.Group)
-		if !listed[group] {
+		in := c.chain()
+		// A group is listed once, before the first category in it.
+		if group := in[1]; group != budgetThing && !listed[group] {
 			listed[group] = true
 			name := c.Group
 			if name == "" {
@@ -54,7 +62,7 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 			}
 			out = append(out, home.Thing{ID: group, Name: name, Parent: budgetThing})
 		}
-		out = append(out, home.Thing{ID: categoryThing(c.Ref), Name: c.Name, Parent: group})
+		out = append(out, home.Thing{ID: in[0], Name: c.Name, Parent: in[1]})
 	}
 	out = append(out, home.Thing{ID: accountsThing, Name: "Accounts"})
 	for i := range accounts {

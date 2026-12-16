@@ -20,6 +20,10 @@ interface Profile {
   pin: string;
   hasPin: boolean;
   place: number;
+  /**
+  A kid arranges their own page unless a parent switches this off.
+  */
+  canArrange: boolean;
 }
 
 const blank: Profile = {
@@ -31,6 +35,7 @@ const blank: Profile = {
   pin: '',
   hasPin: false,
   place: 0,
+  canArrange: true,
 };
 
 function profilesOf(list: PersonDetailList): readonly Profile[] {
@@ -43,6 +48,7 @@ function profilesOf(list: PersonDetailList): readonly Profile[] {
     pin: '',
     hasPin: person.hasPin,
     place: person.sortOrder,
+    canArrange: !person.boardLocked,
   }));
 }
 
@@ -56,6 +62,8 @@ function inputOf(profile: Profile): PersonInput {
     ...(profile.birthday !== '' && { birthday: profile.birthday }),
     sortOrder: profile.place,
     active: true,
+    // An adult always arranges, so the lock is only ever a kid's.
+    boardLocked: profile.role === 'Kid' && !profile.canArrange,
   };
 }
 
@@ -134,6 +142,14 @@ export function PeopleAdmin() {
               description: 'As year-month-day, like 2015-05-02',
               pattern: /^\d{4}-\d{2}-\d{2}$/,
               patternError: 'Write it as year-month-day, like 2015-05-02',
+            },
+            {
+              kind: 'switch',
+              key: 'canArrange',
+              label: 'Can arrange their own page',
+              description:
+                'Signed in as themselves, they can move, add and remove the tiles on their page. Off, only a parent can.',
+              isShown: (draft) => draft.role === 'Kid',
             },
             {
               kind: 'secret',
