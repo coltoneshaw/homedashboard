@@ -34,8 +34,8 @@ type category struct {
 	TargetMilli   int64
 	TargetPercent int
 	SortOrder     int
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // same reports whether the budget app's side of two rows agrees.

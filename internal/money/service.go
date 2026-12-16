@@ -191,6 +191,5 @@ func monthWords(month dates.Date) string {
 	return month.Month.String() + " " + strconv.Itoa(month.Year)
 }
 
-
 // words is one of Money's words as a person reads it: "credit card".
 func words(word string) string { return strings.ReplaceAll(word, "_", " ") }

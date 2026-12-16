@@ -41,7 +41,6 @@ func (App) Integration() home.Integration {
 		Name:    "YNAB",
 		Detail:  "The budget from YNAB: a year of months, the accounts and what is scheduled. Never an amount on a screen.",
 		Secrets: []string{"CLIENT_ID", "CLIENT_SECRET"},
-		//nolint:gosec // G101: these are YNAB's public addresses, not a credential
 		OAuth: &outside.OAuth{
 			AuthURL:  web + "/oauth/authorize",
 			TokenURL: web + "/oauth/token",
