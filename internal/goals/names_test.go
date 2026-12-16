@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,5 +132,53 @@ func isUnitKind(spec *ast.ValueSpec) bool {
 		return typ.Sel.Name == "UnitKind"
 	default:
 		return false
+	}
+}
+
+// TestTheOldGoalContractIsGone holds that the contract the goals stub
+// answered before phase 3 (08 part R1) is removed and does not come back:
+// no Go under internal/, no generated or fixture file of the web, and no
+// API document names it. Each name is built from two halves so this file
+// does not find itself, and is matched as a whole word: the plug-in seam's
+// GoalSourceState is another name and stays.
+func TestTheOldGoalContractIsGone(t *testing.T) {
+	t.Parallel()
+	needles := []string{
+		"Goal" + "Source", "Goal" + "Slice", "Goal" + "Viz", "Viz" + "Cell",
+		"Pillar" + "Goals", "Goal" + "Chip", "Goal" + "Checkin", "quick" + "-log",
+	}
+	root := filepath.Join("..", "..")
+	places := []string{"internal", filepath.Join("web", "src", "lib"), filepath.Join("web", "src", "test"), filepath.Join("api", "openapi.json")}
+	for _, needle := range needles {
+		word := regexp.MustCompile(`(^|[^A-Za-z0-9_])` + regexp.QuoteMeta(needle) + `($|[^A-Za-z0-9_])`)
+		t.Run(needle, func(t *testing.T) {
+			t.Parallel()
+			for _, place := range places {
+				err := filepath.WalkDir(filepath.Join(root, place), func(path string, d os.DirEntry, err error) error {
+					if err != nil {
+						return err
+					}
+					// The built screens are copied in here by make build and
+					// ignored by git; the old Goals page in them is phase 4's.
+					if d.IsDir() && filepath.Base(path) == "webui" {
+						return filepath.SkipDir
+					}
+					if d.IsDir() {
+						return nil
+					}
+					body, err := os.ReadFile(path)
+					if err != nil {
+						return err
+					}
+					if word.Match(body) {
+						t.Errorf("%s still names %s", path, needle)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
 }

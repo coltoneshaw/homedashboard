@@ -1732,62 +1732,6 @@ export interface StarBank {
    */
   lights: StarLight[];
 }
-/**
- * GoalStatus is how a goal is going, in one word of tone and a few of text.
- */
-export interface GoalStatus {
-  tone: 'ok' | 'push' | 'over';
-  label: string;
-}
-/**
- * VizCell is one box, day, month or rung of a goal drawing.
- */
-export interface VizCell {
-  label: string;
-  state: 'done' | 'planned' | 'open' | 'yes' | 'no' | 'now' | 'soon' | 'current' | 'upcoming';
-  /**
-   * Height is 0 to 100, for ladders only.
-   */
-  height: number /* int */;
-}
-/**
- * GoalViz is the drawing of a goal's progress, already worked out: the
- * frontend draws it and decides nothing.
- */
-export interface GoalViz {
-  type: 'boxes' | 'days' | 'months' | 'ladder' | 'countdown' | 'text';
-  total: number /* int */;
-  filled: number /* int */;
-  cells: VizCell[];
-  value: string;
-  unit: string;
-  text: string;
-}
-/**
- * GoalSlice is one person's share of one goal, as their dashboard and the
- * Today screen show it.
- */
-export interface GoalSlice {
-  goalId: number /* int64 */;
-  personId: number /* int64 */;
-  kind: 'reach_number' | 'keep_rhythm' | 'follow_plan' | 'stay_under' | 'make_time' | 'look_forward';
-  /**
-   * KindLabel is the kind in words, such as "Keep a rhythm".
-   */
-  kindLabel: string;
-  title: string;
-  shortTitle: string;
-  caption: string;
-  segments: number /* int */;
-  filled: number /* int */;
-  footer: string;
-  /**
-   * ActionLabel is the quick-log button's text; empty when the goal has no
-   * quick action.
-   */
-  actionLabel: string;
-  viz: GoalViz;
-}
 
 //////////
 // source: system.go

@@ -9,7 +9,6 @@ import {
   deviceInput,
   deviceList,
   enrollDevice,
-  goalSlice,
   goalUnit,
   goalPace,
   goalRunning,
@@ -41,8 +40,6 @@ import {
   goalContainerDetail,
   goalEntry,
   goalEntryList,
-  goalStatus,
-  goalViz,
   health,
   integration,
   integrationAccount,
@@ -81,7 +78,6 @@ import {
   todo,
   todoList,
   todoResult,
-  vizCell,
 } from './wireFixtures';
 
 /**
@@ -99,7 +95,6 @@ const builders = {
   DeviceInput: deviceInput,
   DeviceList: deviceList,
   EnrollDevice: enrollDevice,
-  GoalSlice: goalSlice,
   GoalUnit: goalUnit,
   GoalPace: goalPace,
   GoalRunning: goalRunning,
@@ -131,8 +126,6 @@ const builders = {
   GoalContainerDetail: goalContainerDetail,
   GoalEntry: goalEntry,
   GoalEntryList: goalEntryList,
-  GoalStatus: goalStatus,
-  GoalViz: goalViz,
   Health: health,
   Integration: integration,
   IntegrationAccount: integrationAccount,
@@ -171,7 +164,6 @@ const builders = {
   Todo: todo,
   TodoList: todoList,
   TodoResult: todoResult,
-  VizCell: vizCell,
 } satisfies Record<string, () => object>;
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -342,27 +334,5 @@ describe('wire fixtures', () => {
     expect(result.todo.done).toBe(true);
     expect(result.starsAdded).toBe(result.todo.stars);
     expect(result.starBalance).toBe(bank.balance + result.starsAdded);
-  });
-
-  it('draws a goal whose numbers agree with its cells', () => {
-    expect(goalStatus()).toEqual({ tone: 'ok', label: 'On track' });
-    expect(goalStatus({ tone: 'push', label: 'Behind' }).tone).toBe('push');
-    expect(vizCell({ state: 'planned' })).toEqual({ label: 'M', state: 'planned', height: 0 });
-
-    const viz = goalViz();
-    expect(viz.cells).toHaveLength(7);
-    expect(viz.cells.filter((cell) => cell.state === 'done')).toHaveLength(viz.filled);
-    expect(viz.cells.filter((cell) => cell.state !== 'open')).toHaveLength(viz.total);
-    for (const cell of viz.cells) {
-      expect(cell.height).toBeGreaterThanOrEqual(0);
-      expect(cell.height).toBeLessThanOrEqual(100);
-    }
-
-    const slice = goalSlice();
-    expect(slice.viz).toEqual(viz);
-    expect(slice.filled).toBe(viz.filled);
-    expect(slice.segments).toBe(viz.total);
-    expect(slice.filled).toBeLessThanOrEqual(slice.segments);
-    expect(personList().people.some((p) => p.id === slice.personId)).toBe(true);
   });
 });

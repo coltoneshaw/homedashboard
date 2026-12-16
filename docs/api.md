@@ -219,7 +219,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `GoalOffers() []home.GoalOffer` | things that can become goals, and the numbers for them (`docs/building-a-module.md`, "Offering something as a goal"; the seam is `docs/goals/architecture/04-plugin-seam.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
-| `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
+| `home.EventSource`, `WeatherSource`, `DinnerSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
 
