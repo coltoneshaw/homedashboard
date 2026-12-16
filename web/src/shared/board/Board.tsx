@@ -4,9 +4,9 @@ import { TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
-import { FrameContext } from './frame';
+import { FrameContext, framedSubject, subjectOf } from './frame';
 import { useNotices } from './useNotices';
-import type { Frame, TileBox } from './frame';
+import type { BoardSubject, Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { TileEditor } from './TileEditor';
 import { useTileDrag } from './useTileDrag';
@@ -23,7 +23,11 @@ interface BoardProperties {
   */
   isArranging?: boolean;
   /**
-  The person the board is for, passed to every widget on it.
+  The one thing the board is for, passed to every widget on it.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for: short for a subject of kind 'person'.
   */
   personId?: number;
   /**
@@ -89,6 +93,7 @@ board beyond the shape it was given.
 export function Board({
   layout,
   isArranging = false,
+  subject,
   personId,
   rows = 'unit',
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
@@ -97,13 +102,14 @@ export function Board({
   const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
   const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
+  const framed = framedSubject(subjectOf(subject, personId));
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
     return {
       placement,
       sizes: widget.sizes,
-      ...(personId !== undefined && { personId }),
+      ...framed,
       isArranging,
       ...(before && {
         onBack: () => {

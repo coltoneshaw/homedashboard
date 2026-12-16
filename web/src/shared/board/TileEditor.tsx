@@ -41,7 +41,7 @@ export function TileEditor({ widget, frame, box, onSave, onClose }: TileEditorPr
           <TilePreview
             widget={widget}
             placement={drawn}
-            personId={frame.personId}
+            subject={frame.subject}
             {...(box && { box })}
           />
         </Box>

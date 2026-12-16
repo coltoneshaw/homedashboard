@@ -12,6 +12,40 @@ export interface TileBox {
 }
 
 /**
+The one thing a board is for. kind is 'person' or '<module>.<noun>'; id
+is that thing's id, as its module names it.
+*/
+export interface BoardSubject {
+  kind: string;
+  id: string;
+}
+
+/**
+The subject in force for a board given either a subject or, as a
+shorthand, the person it is for.
+*/
+export function subjectOf(
+  subject: BoardSubject | undefined,
+  personId: number | undefined,
+): BoardSubject | undefined {
+  return subject ?? (personId === undefined ? undefined : { kind: 'person', id: String(personId) });
+}
+
+/**
+What the frame says about a board's subject: the subject itself and, on a
+board that is one person's, that person's id.
+*/
+export function framedSubject(
+  subject: BoardSubject | undefined,
+): Pick<Frame, 'subject' | 'personId'> {
+  if (subject === undefined) return {};
+  return {
+    subject,
+    ...(subject.kind === 'person' && { personId: Number(subject.id) }),
+  };
+}
+
+/**
 What a board tells the tile it is drawing: its place, and what arranging can do to it.
 */
 export interface Frame {
@@ -21,7 +55,12 @@ export interface Frame {
   */
   sizes: readonly TileSize[];
   /**
-  The person the board is for, on a board that is one person's.
+  The one thing the board is for, on a board for one thing.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for, on a board that is one person's: set
+  whenever the subject's kind is 'person'.
   */
   personId?: number;
   isArranging: boolean;

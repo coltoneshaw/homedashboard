@@ -115,6 +115,17 @@ A `people` field shows the family's faces and keeps the ids picked. The widget d
 
 A person who has since left the family is still in the stored ids, so filter the family by the ids, not the ids by the family, and fall back to everyone when nobody picked is left.
 
+## A widget for one kind of thing
+
+A widget that shows one thing, a person's day or one plan, says the kind of thing it is for with `subject`, `'person'` or `'<module>.<noun>'`. The gallery then offers it only on a board whose subject is of that kind (`docs/modules.md` section 7), and the tile reads which one from `useFrame().subject`:
+
+```ts
+defineWidget({ id: 'design.thing', name: 'The thing', subject: 'design.thing', ... })
+// in the tile: const id = useFrame()?.subject?.id;
+```
+
+`isPersonal: true` is the same as `subject: 'person'`, and a widget that gives both with another kind is refused when it is declared. A widget with no `subject` is offered on every board and may still read `useFrame()?.subject` to narrow what it shows. A widget for one kind that a page puts on a board with no subject by its `defaults` is drawn with `useFrame()?.subject` undefined, and decides for itself what that means. The catalogue lists each widget's `subject`.
+
 ## The grid a board is on
 
 A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from "Size of the grid": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.
@@ -126,5 +137,5 @@ What that means for a widget: it is scaled, not rearranged. A tile that should s
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.
-- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`.
+- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
 - A widget never names a colour or a theme, and its `parse` never throws.

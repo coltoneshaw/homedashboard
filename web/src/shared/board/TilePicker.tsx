@@ -2,6 +2,7 @@ import { Box, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { Button, Dialog, pick, Text, Title } from '@/shared/ds';
 import type { BoardLayout } from './boardStore';
+import type { BoardSubject } from './frame';
 import type { Module } from './module';
 import classes from './TilePicker.module.css';
 import { TilePreview } from './TilePreview';
@@ -31,18 +32,18 @@ nothing in it can be pressed.
 */
 function Card({
   offer,
-  personId,
+  subject,
   onPick,
 }: {
   offer: Offer;
-  personId: number | undefined;
+  subject: BoardSubject | undefined;
   onPick: (placement: Placement) => void;
 }) {
   const { widget, placement, label, shown } = offer;
   const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
   return (
     <Box className={pick(classes, 'card')}>
-      <TilePreview widget={widget} placement={drawn} personId={personId} isSmall isSample />
+      <TilePreview widget={widget} placement={drawn} subject={subject} isSmall isSample />
       <Text kind="strong">{label}</Text>
       <Box
         component="button"
@@ -60,7 +61,7 @@ function Card({
 interface OffersProperties {
   widget: Widget;
   layout: BoardLayout;
-  personId: number | undefined;
+  subject: BoardSubject | undefined;
   onPick: (placement: Placement) => void;
 }
 
@@ -68,7 +69,7 @@ interface OffersProperties {
 What a widget that is placed once, or once for each thing it shows, could
 still put on the board.
 */
-function Offers({ widget, layout, personId, onPick }: OffersProperties) {
+function Offers({ widget, layout, subject, onPick }: OffersProperties) {
   const [first] = widget.sizes;
   return widget
     .useChoices()
@@ -76,7 +77,7 @@ function Offers({ widget, layout, personId, onPick }: OffersProperties) {
     .map((choice) => (
       <Card
         key={choice.id}
-        personId={personId}
+        subject={subject}
         onPick={onPick}
         offer={{
           widget,
@@ -96,13 +97,13 @@ function Offers({ widget, layout, personId, onPick }: OffersProperties) {
 A widget that can go on the board any number of times: always offered, and
 each one added gets the first id of its own that is free.
 */
-function OfferAnother({ widget, layout, personId, onPick }: OffersProperties) {
+function OfferAnother({ widget, layout, subject, onPick }: OffersProperties) {
   const [first] = widget.sizes;
   let count = 1;
   while (layout.has(`${widget.id}:${count}`)) count += 1;
   return (
     <Card
-      personId={personId}
+      subject={subject}
       onPick={onPick}
       offer={{
         widget,
@@ -126,7 +127,10 @@ interface TilePickerProperties {
   Whether a widget may go on this board at all.
   */
   isOffered: (widget: Widget) => boolean;
-  personId?: number;
+  /**
+  The one thing the board is for, handed to each picture.
+  */
+  subject?: BoardSubject;
 }
 
 /**
@@ -142,7 +146,7 @@ export function TilePicker({
   layout,
   modules,
   isOffered,
-  personId,
+  subject,
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
   const add = (placement: Placement) => {
@@ -202,7 +206,7 @@ export function TilePicker({
                         key={widget.id}
                         widget={widget}
                         layout={layout}
-                        personId={personId}
+                        subject={subject}
                         onPick={add}
                       />
                     ) : (
@@ -210,7 +214,7 @@ export function TilePicker({
                         key={widget.id}
                         widget={widget}
                         layout={layout}
-                        personId={personId}
+                        subject={subject}
                         onPick={add}
                       />
                     ),
