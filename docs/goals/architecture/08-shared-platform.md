@@ -244,6 +244,15 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
 - **Other users.** `basics`, Money, Chores, Workout.
 - **When.** `alongside` the first group of Goals widgets. What each drawing must take is only known when the goal tile is drawn; the rule that holds from the start is that nothing in `shared/ds` imports a wire type or names a goal.
 
+### D6. A many-choice field for `Form`
+
+- **What.** A `Form` field of `kind: 'choices'` that fills a list of strings from its `options` (`{ value, label, group? }`). One pressable row per option, as the `people` field draws a face, inside a group named by the label; options sharing a `group` sit under its heading, ungrouped ones first; a long list scrolls inside a bounded height. Required means at least one. It writes only values among its options, so a stored value no longer offered is dropped on the next change; with no options it says "Nothing to choose from yet."
+- **Why agnostic.** [04](04-plugin-seam.md) section 11 needs it for what an offer lets a parent pick; any form that picks several of a list (rooms, kinds of job) is the same field. It names nothing but values and labels.
+- **Where.** `web/src/shared/ds/base/Form.tsx`; the field kind is listed in `shared/ds/README.md`, "Adding a field kind".
+- **Tests.** `renderUi` in `base/base.test.tsx`: several picked under their groups; required with none; every choice by keyboard; a value no longer offered is dropped; no options. `/design` shows it in the Form specimen.
+- **Other users.** Any add or edit that picks several of a list.
+- **When.** `first` (step P1.11). Searching within a long list is parked.
+
 ### P1. Who is here: a session for a tapped face
 
 - **What.** Tapping a face says "this is me". For a person with no PIN it starts a real, short session on the server at once; for a person with a PIN it asks for the PIN. Either way the server answers that person as themselves, so what they see (`kit.Sees`), what is written down as theirs (`kit.Actor`) and when it ends are one mechanism.
@@ -436,6 +445,7 @@ Before any Goals screen, widget or route that uses them. Each is its own reviewa
 | 16 | P4 idle timer and the Admin field | people | P3 |
 | 17 | S2 the plug-in seam in `internal/home` | values | S1 |
 | 18 | The list for the wall, written into `build/wall-checks.md`; the owner's pass is later and blocks nothing | boards | 3 to 12 |
+| 19 | D6 the many-choice field for `Form` | boards | nothing |
 
 ### Built alongside
 
@@ -474,7 +484,7 @@ A shared part is not done until the scheme it changes says so, in the same chang
 | `docs/widgets.md` | B1 (a widget for one kind of thing), B3, B6 ("Linking a tile to data": `kinds`, `group`, a reading; main has already rewritten the rest), B7 |
 | `docs/visibility.md` | P1 (a kid "who has signed in" includes one whose face was tapped, and what that does and does not prove; that such a kid arranges their own page at the wall), P3 (a parent's own face beside the key; remove "A kid arranging at the wall" and "A child at the wall" from what it does not do yet), D4 (the one bit, and the sentence "nothing says there is more"), S3; remove "Goals keep their own parents-only switch" from what it does not do yet |
 | `docs/api.md` | P1 (the session routes), S2 (section 7), S4 |
-| `web/src/shared/ds/README.md` | D1, D2, D3, D4, D5, R1 |
+| `web/src/shared/ds/README.md` | D1, D2, D3, D4, D5, D6, R1 |
 | `docs/catalogue.json` (`make catalogue`) | B1, B7 |
 | `docs/testing.md` | P3 (how a test says who is here), D3 (asserting the hidden form) |
 

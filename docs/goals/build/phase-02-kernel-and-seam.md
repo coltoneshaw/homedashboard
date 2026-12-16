@@ -272,7 +272,7 @@ func Validate(d Definition, t Track) error
 
 `Entry` has no origin field and must never gain one: where an entry came from is not an input ([04](../architecture/04-plugin-seam.md), section 9, line 12).
 
-`Validate` refuses, with the first failure as its error: an unknown word in any string field; a repeating goal with no period, or a period on any other frame; a rhythm longer than the period (`score: rhythm "year" is longer than period "month"`); `RhythmWhole` with a period; `Weekdays` set on anything but a repeating week with `RhythmEach`; a date goal with a target; a by-date or year goal with no `DueOn`; `DueOn` before `StartOn`; a `Slide` that is set and is not `1 <= PushAfter < BehindAfter <= 12`. It does not refuse `CatchUp` on a goal that cannot be caught up: the kernel ignores the flag there (P2.3).
+`Validate` refuses, with the first failure as its error: an unknown word in any string field; a repeating goal with no period, or a period on any other frame; a rhythm longer than the period (`score: rhythm "year" is longer than period "month"`); `RhythmWhole` with a period; `Weekdays` set on anything but a repeating week with `RhythmEach`; a date goal with a target; a by-date or year goal with no `DueOn`; `DueOn` before `StartOn`. It does not refuse a `Slide`: one that is not `1 <= PushAfter < BehindAfter <= 12` scores with the defaults (P2.3). It does not refuse `CatchUp` on a goal that cannot be caught up: the kernel ignores the flag there (P2.3).
 
 **Builds: `calendar.go`** (all unexported).
 
@@ -1248,7 +1248,7 @@ All Step 2.3. Group B's goal (ten miles a week from Monday 2027-01-04) with `Cat
 | `a_session_count_is_never_caught_up` | Mon 01-25 | group C's habit (counting days), ticks on 3, 2, then 4 days | record hit, missed, hit; `Facts.CatchUp` nil on Mon 01-18 |
 | `a_fixed_day_habit_is_never_caught_up` | Mon 01-25 | Finn's class; week 2 Wednesday only; week 3 Monday, Tuesday, Wednesday | record hit, missed, hit |
 | `a_goal_that_adds_up_ignores_the_switch` | group A's rows | | every expected value of group A unchanged |
-| `the_slide_is_an_input` | Mon 01-25 | 10, 9, 7; `CatchUp` off; `Slide{PushAfter: 3, BehindAfter: 5}` | `on_track`, where group B's `two_misses_in_a_row` reads `push`; with a week of 0 more, `push`; `Slide{}` reads as group B; `Slide{PushAfter: 3, BehindAfter: 3}` fails `Validate` and scores with 2 and 3 |
+| `the_slide_is_an_input` | Mon 01-25 | 10, 9, 7; `CatchUp` off; `Slide{PushAfter: 3, BehindAfter: 5}` | `on_track`, where group B's `two_misses_in_a_row` reads `push`; with a week of 0 more, `push`; `Slide{}` reads as group B; `Slide{PushAfter: 3, BehindAfter: 3}` passes `Validate` and `Score` reads it with 2 and 3 (`push`, as group B) |
 
 ### L. A goal with no status: the streak instead: 7 cases
 
@@ -1296,7 +1296,7 @@ Run on `goals/phase-02` with every step merged. `make test` needs `make db-up`; 
 | 5 | An offer passes its contract | `TestTheWateringsOfferHoldsTheContract` and `TestEveryOfferIsWellFormed` pass. |
 | 6 | Nothing outside the phase changed | `git diff --stat main...goals/phase-02` lists only `internal/quantity/`, `internal/goals/score/`, `internal/goals/types/`, `internal/home/`, `internal/modules/`, `internal/example/`, `web/src/lib/quantity*`, and `docs/`. `internal/goals/service.go` and `internal/year/` are not in it. |
 | 7 | Nothing generated changed | `git diff --quiet main...goals/phase-02 -- api/openapi.json web/src/lib/wire.ts web/src/lib/routes.ts docs/catalogue.json internal/store/migrations/` exits 0. |
-| 8 | No type is named for a module | `git grep -niE '"(routine|running|lifting|savings)"|strava|ynab|budget' internal/goals/score internal/goals/types` finds nothing. |
+| 8 | No type is named for a module | `git grep -niE '"(routine|running|lifting|savings)"|strava|ynab|budget' internal/goals/score internal/goals/types` finds nothing but `{"running", w.Running}` in `registry.go`, the name of the running window's line of `Words` in an error, not a type key. |
 | 9 | The gate | `make check` is green. No `//nolint` was added; if one was, the pull request lists it with its linter and reason. |
 
 The pull request into `main` carries the written result of each row. The owner merges it, and nobody else ever does. Phase 3 does not wait for that merge: once this exit check passes, `goals/phase-03` is cut from `goals/phase-02` and its pull request targets `goals/phase-02` ([README.md](README.md) section 6.2). P8.1 to P8.3 may start as soon as P2.6 is on the phase branch.

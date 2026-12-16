@@ -634,7 +634,7 @@ interface ScrollListProperties {
 | **Runs with** | Everything except P1.16 |
 | **Owns** | `web/src/shared/ds/base/Form.tsx` |
 | **May append to** | `web/src/shared/ds/base/base.test.tsx`, `web/src/shared/ds/README.md`, `DesignPage.tsx`, `usage.txt`; [../architecture/08-shared-platform.md](../architecture/08-shared-platform.md) (the correction below); [../architecture/10-decisions.md](../architecture/10-decisions.md) "Build corrections" |
-| **Must not touch** | `web/src/shared/board/fieldSettings.tsx` (a tile's settings do not need this field yet) |
+| **Must not touch** | `web/src/shared/board/fieldSettings.tsx` (a tile's settings do not need this field yet), except one line: `SettingField` excludes `'choices'` as it excludes `'people'`, since every other `FormField` kind reaches it (corrected in build; P1.6 keeps both sides in a conflict) |
 
 **Builds**
 

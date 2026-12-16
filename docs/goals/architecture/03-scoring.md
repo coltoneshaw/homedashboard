@@ -553,7 +553,7 @@ Recomputed example: the "100 by 31 March" goal changed to pace by the week from 
 | `pushAfter` | 2 | 1 to 11 |
 | `behindAfter` | 3 | 2 to 12, and above `pushAfter` |
 
-- A zero `Slide` means the defaults. `Validate` refuses a `Slide` that is set and is not `1 <= PushAfter < BehindAfter <= 12`; `Score`, which never fails, uses the defaults for one.
+- A zero `Slide` means the defaults, and so does one that is not `1 <= PushAfter < BehindAfter <= 12`: the thresholds are settings with defaults, and a bad one never stops a goal from scoring. `Validate` does not refuse a `Slide`; the settings' own check (the range above) is where a bad pair is refused.
 - The status values and reasons are the same whatever the numbers are.
 - Rule 1's thresholds (one share, two shares) are constants.
 - Catch-up is not a household setting. It is each goal's own switch.
