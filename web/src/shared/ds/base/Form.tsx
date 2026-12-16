@@ -5,13 +5,14 @@ import {
   NativeSelect,
   NumberInput,
   PasswordInput,
+  ScrollArea,
   Stack,
   Switch,
   Textarea,
   TextInput,
 } from '@mantine/core';
 import { IconCheck } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
 import { PersonAvatar } from '../people/PersonAvatar';
 import { Icon } from './Icon';
@@ -84,6 +85,26 @@ interface PeopleField<Values> extends Shown<Values> {
   people: readonly { id: number; name: string; color: string }[];
 }
 
+interface ChoicesField<Values> extends Shown<Values> {
+  kind: 'choices';
+  key: KeysOf<Values, readonly string[]>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+  /**
+  What can be picked, any number of them. Options that share a `group` sit
+  under its heading, in the order given; options with no group come first.
+  The field writes only values that are among these.
+  */
+  options: readonly ChoiceOption[];
+}
+
+interface ChoiceOption {
+  value: string;
+  label: string;
+  group?: string;
+}
+
 /**
 One input of a form: what it asks, which value it fills in, and what makes
 an answer wrong.
@@ -93,7 +114,36 @@ export type FormField<Values> =
   | ChoiceField<Values>
   | NumberField<Values>
   | SwitchField<Values>
-  | PeopleField<Values>;
+  | PeopleField<Values>
+  | ChoicesField<Values>;
+
+/**
+What a many-choice field holds that is still offered: a value no longer among
+its options is not counted and is dropped on the next change.
+*/
+function offeredOf(options: readonly ChoiceOption[], value: unknown): readonly string[] {
+  const held = Array.isArray(value) ? value : [];
+  return options.map((option) => option.value).filter((offered) => held.includes(offered));
+}
+
+/**
+The options in the order they are drawn: those with no group first, then each
+group in the order its first option was given.
+*/
+function groupsOf(options: readonly ChoiceOption[]) {
+  const groups: { heading: string | undefined; options: ChoiceOption[] }[] = [
+    { heading: undefined, options: [] },
+  ];
+  for (const option of options) {
+    const found = groups.find((group) => group.heading === option.group);
+    if (found) {
+      found.options.push(option);
+    } else {
+      groups.push({ heading: option.group, options: [option] });
+    }
+  }
+  return groups.filter((group) => group.options.length > 0);
+}
 
 function problemWith<Values>(field: FormField<Values>, value: unknown): string | undefined {
   switch (field.kind) {
@@ -110,12 +160,92 @@ function problemWith<Values>(field: FormField<Values>, value: unknown): string |
       const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
       return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
     }
+    case 'choices': {
+      const isEmpty = offeredOf(field.options, value).length === 0;
+      return isEmpty && field.isRequired ? `${field.label} is needed` : undefined;
+    }
     case 'select':
     case 'switch':
     case 'people': {
       return undefined;
     }
   }
+}
+
+interface ChoicesInputProperties {
+  field: Omit<ChoicesField<unknown>, 'key' | 'isShown'>;
+  value: unknown;
+  error: string | undefined;
+  write: (next: readonly string[]) => void;
+}
+
+function ChoicesInput({ field, value, error, write }: ChoicesInputProperties) {
+  const headingId = useId();
+  const picked = offeredOf(field.options, value);
+  const toggle = (choice: string) => {
+    const next = picked.includes(choice)
+      ? picked.filter((each) => each !== choice)
+      : [...picked, choice];
+    write(offeredOf(field.options, next));
+  };
+  return (
+    <Input.Wrapper
+      label={field.label}
+      description={field.description}
+      required={field.isRequired === true}
+      error={error}
+    >
+      {field.options.length === 0 ? (
+        <Text size="sm" tone="quiet" mt="xs">
+          Nothing to choose from yet.
+        </Text>
+      ) : (
+        <ScrollArea.Autosize mah="50vh" mt="xs" type="auto" offsetScrollbars>
+          <Stack gap="sm" role="group" aria-label={field.label}>
+            {groupsOf(field.options).map((group, index) => (
+              <Stack
+                key={group.heading ?? ''}
+                gap="xs"
+                {...(group.heading !== undefined && {
+                  role: 'group',
+                  'aria-labelledby': `${headingId}-${String(index)}`,
+                })}
+              >
+                {group.heading === undefined ? null : (
+                  <Text kind="label" size="sm" id={`${headingId}-${String(index)}`}>
+                    {group.heading}
+                  </Text>
+                )}
+                {group.options.map((option) => {
+                  const isPicked = picked.includes(option.value);
+                  return (
+                    <Panel
+                      key={option.value}
+                      component="button"
+                      type="button"
+                      kind={isPicked ? 'accent' : 'outlined'}
+                      p="xs"
+                      aria-pressed={isPicked}
+                      onClick={() => {
+                        toggle(option.value);
+                      }}
+                    >
+                      <Group gap="sm" wrap="nowrap">
+                        <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
+                          {option.label}
+                        </Text>
+                        {isPicked ? <Icon of={IconCheck} /> : null}
+                      </Group>
+                    </Panel>
+                  );
+                })}
+              </Stack>
+            ))}
+          </Stack>
+        </ScrollArea.Autosize>
+      )}
+    </Input.Wrapper>
+  );
 }
 
 interface FieldInputProperties<Values> {
@@ -128,7 +258,7 @@ interface FieldInputProperties<Values> {
 function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
-  const write = (next: string | number | boolean | readonly number[]) => {
+  const write = (next: string | number | boolean | readonly number[] | readonly string[]) => {
     onChange({ ...draft, [field.key]: next });
   };
   switch (field.kind) {
@@ -264,6 +394,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           </Stack>
         </Input.Wrapper>
       );
+    }
+    case 'choices': {
+      return <ChoicesInput field={field} value={value} error={error} write={write} />;
     }
     case 'switch': {
       return (

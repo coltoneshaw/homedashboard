@@ -124,7 +124,7 @@ it is.
 | `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                          | `Drawer`                                 |
 | `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                           | selects and checkboxes in a row          |
 | `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                     | a caret and a collapse by hand           |
-| `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand      |
+| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                  | inputs laid out and checked by hand      |
 
 The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
@@ -165,7 +165,8 @@ screen follows.
 ## Adding a field kind
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
-kinds are text, textarea, secret, color, select, number, switch and people. A
+kinds are text, textarea, secret, color, select, number, switch, people and
+choices. A
 new one (a date, a time of day, one person) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
@@ -189,6 +190,14 @@ Not built yet, and where each goes when a module needs it: a **date** and a
 `isShown: (values) => boolean`, on every kind; a field not asked is not
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.
+
+**Many choices** (`kind: 'choices'`) fills a list of strings from `options`
+(`{ value, label, group? }`): one pressable row per option, like the people
+field, under its group's heading (ungrouped options first), scrolling inside
+a bounded height when the list is long. Required means at least one. It
+writes only values among its options, so a stored value no longer offered is
+dropped on the next change; with no options it says "Nothing to choose from
+yet." Searching within a long list is not built.
 
 ## Adding a part
 

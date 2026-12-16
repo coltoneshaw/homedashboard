@@ -53,7 +53,7 @@ two only a board can fill in, because it knows the family and what every
 module publishes.
 */
 export type SettingField<Settings> =
-  | Exclude<FormField<Settings>, { kind: 'people' }>
+  | Exclude<FormField<Settings>, { kind: 'people' | 'choices' }>
   | FollowField<Settings>
   | FamilyField<Settings>;
 

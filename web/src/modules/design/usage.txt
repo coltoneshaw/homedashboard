@@ -252,6 +252,7 @@ const fields: FilterField[] = [
 const fields: readonly FormField<Plant>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
   { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+  { kind: 'choices', key: 'care', label: 'What it needs', options: [{ value: 'sun', label: 'Full sun', group: 'Where it sits' }] },
 ];
 <Form fields={fields} value={draft} onChange={setDraft} onSubmit={save} onCancel={close} error={saving.error?.message} />
 
