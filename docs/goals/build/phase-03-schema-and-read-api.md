@@ -831,7 +831,7 @@ State: P3.1, P3.2, P3.3 and P3.5 are merged on `goals/phase-03` (pushed; P3.3 on
 
 ## From P3.6 (the old contract) — not yet applied
 - `TestTheOldGoalContractIsGone` matches each name as a whole word: the plug-in seam's `GoalSourceState`, `GoalSourceOK`, `GoalSourcePartial` and `GoalSourceMissing` (`internal/home/goaloffers.go`) share the prefix and stay. It skips `internal/httpapi/webui`, the git-ignored build output, where the old Goals page (phase 4's) still says quick-log.
-- Also changed beyond the table: `kit.OwnedBy`'s comment (it named the quick-log), the quick-log block of `TestModulesSwitchOff…` in `internal/httpapi/areas_test.go`, and `quick-log-goal` in `auth_test.go`'s capability list.
+- Also changed beyond the table: `kit.OwnedBy`'s comment (it named the quick-log), the quick-log block at the end of the switch-off test in `internal/httpapi/areas_test.go`, and `quick-log-goal` in `auth_test.go`'s capability list.
 
 ## From P3.7 (exit) — not yet applied
 - The tests found one defect, fixed on `goals/p3.5-seed-weekdays`: the seed paced "Practice piano" (fixed weekdays) by the week; the kernel requires rhythm `each`, so every scored read of the seed answered 500. The schema does not hold this pairing (`weekdays` needs `period = 'week'` only); a later migration could add `CHECK (weekdays IS NULL OR rhythm = 'each')`. A single goal that fails to score fails the whole list; worth deciding in phase 5 whether a list should skip it and log.
