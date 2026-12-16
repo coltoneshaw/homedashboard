@@ -1078,6 +1078,182 @@
         ],
         "type": "object"
       },
+      "GoalContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "format": "int64",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isPutAway": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "parentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainerRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "putAwayOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/GoalRollup"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "depth",
+          "name",
+          "note",
+          "sortOrder",
+          "isPutAway",
+          "path",
+          "rollup"
+        ],
+        "type": "object"
+      },
+      "GoalContainerDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "depth": {
+            "format": "int64",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isPutAway": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "parentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainerRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "putAwayOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/GoalRollup"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "containers",
+          "goals",
+          "id",
+          "depth",
+          "name",
+          "note",
+          "sortOrder",
+          "isPutAway",
+          "path",
+          "rollup"
+        ],
+        "type": "object"
+      },
+      "GoalContainerList": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "containers",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
       "GoalContainerRef": {
         "additionalProperties": false,
         "properties": {
@@ -5229,6 +5405,209 @@
         "tags": [
           "System"
         ]
+      }
+    },
+    "/goal-containers": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe tree as one flat list, each container after the one it is in, each with how the goals under it stand, in counts. Without state, the containers that are not put away.",
+        "operationId": "list-goal-containers",
+        "parameters": [
+          {
+            "description": "Which containers: those not put away (the default), those put away, or all.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Which containers: those not put away (the default), those put away, or all.",
+              "enum": [
+                "live",
+                "put_away",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainerList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The containers goals are kept in",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-containers/{id}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne container, the containers and goals directly in it, and how each stands. A container the reader may not see is not found.",
+        "operationId": "get-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainerDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One container",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-containers/{id}/entries": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe entries of every goal under a container, at any depth, in a range of days, newest first, each with its goal.",
+        "operationId": "list-goal-container-entries",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first day, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD. Left out, today.",
+              "examples": [
+                "2026-12-14"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, included. Left out, the same day as from.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, included. Left out, the same day as from.",
+              "examples": [
+                "2026-12-20"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalEntryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Entries under a container",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
       }
     },
     "/goal-entries": {

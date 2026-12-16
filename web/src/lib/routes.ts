@@ -23,6 +23,8 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
+  GoalContainerDetail,
+  GoalContainerList,
   GoalDetail,
   GoalEntryList,
   GoalList,
@@ -81,6 +83,9 @@ export interface Routes {
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
+  'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
+  'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
+  'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };

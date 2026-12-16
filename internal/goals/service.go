@@ -48,7 +48,10 @@ func New(deps home.Deps) *Service {
 }
 
 // Routes are the module's endpoints, one call per area.
-func (s *Service) Routes(api huma.API) { s.registerReads(api) }
+func (s *Service) Routes(api huma.API) {
+	s.registerReads(api)
+	s.registerContainerReads(api)
+}
 
 // view is what one request reads the goals through: who is asking, the
 // household's day, the tree and the settings. It is built once per request
