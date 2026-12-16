@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { NumbersHiddenContext, SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
+import { HereHost } from './HereHost';
 import { LockButton } from './LockButton';
 import { LockHost } from './LockHost';
 import { NumbersEye } from './NumbersEye';
@@ -8,6 +9,7 @@ import { ParentButton } from './ParentButton';
 import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
+import { useHere } from './useHere';
 import { useNotices } from './useNotices';
 import { useNumbersHidden } from './useNumbersHidden';
 import { useOpenSheet } from './useOpenSheet';
@@ -73,7 +75,10 @@ function RollUp({ modules, counts, children }: RollUpProperties) {
   );
 }
 
-type Frame = Omit<ComponentProps<typeof WallScreen>, 'nav' | 'people' | 'preset' | 'tools'> & {
+type Frame = Omit<
+  ComponentProps<typeof WallScreen>,
+  'nav' | 'people' | 'preset' | 'tools' | 'here'
+> & {
   /**
   The faces in the dock. Left out, the family as the server keeps it, each
   with what they have left today; with no server, the sample family.
@@ -87,7 +92,8 @@ dock filled from the modules that are switched on, each face with what the
 modules and the notices say that person has left, each dock icon with what
 the notices say about its module, every module's sheets ready to open, the
 alerts over all of it, the eye that hides the numbers, a parent's way in
-and kid lock at the top, the lock behind every change, and all of it in the
+and kid lock at the top, the lock behind every change, who is here (the
+ringed face, what a tap on one does, My page and Done), and all of it in the
 theme the server says is on.
 */
 export function Screen({ children, people, ...frame }: Frame) {
@@ -96,6 +102,7 @@ export function Screen({ children, people, ...frame }: Frame) {
   const family = useFamily();
   const preset = useWallPreset();
   const numbers = useNumbersHidden();
+  const here = useHere();
   const asking = modules.filter((module): module is Asking => module.useAttention !== undefined);
 
   // What the feed says, by who it is for and by which module's screen it is about.
@@ -127,12 +134,21 @@ export function Screen({ children, people, ...frame }: Frame) {
           </>
         }
         people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
+        here={{
+          ...(here.person && { personId: here.person.id }),
+          ...(here.actingFor && { actingForId: here.actingFor.id }),
+          onFace: here.say,
+          onDone: () => {
+            void here.done();
+          },
+        }}
         {...frame}
       >
         {children}
         <SheetHost />
         <AlertHost />
         <LockHost />
+        <HereHost />
       </WallScreen>
     </NumbersHiddenContext>
   );

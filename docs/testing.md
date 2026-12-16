@@ -54,7 +54,7 @@ One builder per wire type (`session()`, `person()`, `todoList()`, ...), each a c
 | `renderModule(module, { at, api, who })` | a module as the shell mounts it: its manifest registered, its routes in the router, the page at `at` on screen |
 | `renderAdmin(module, 'section', { api, who })` | one of its Admin sections |
 
-`renderModule` and `renderAdmin` come with the platform's side of the server already answering, quietly: a signed-in parent (or `who: 'wall'`, `'nobody'`), the seed family, the everyday theme, every module on, no notices, no board arranged. A test passes only its own module's routes in `api`, or one of the platform's to answer it differently. This is the frontend twin of `moduletest.New(t)`, and where a module's tests start:
+`renderModule` and `renderAdmin` come with the platform's side of the server already answering, quietly: a signed-in parent (or `who: 'kid'`, `'wall'`, `'nobody'`), the seed family, the everyday theme, every module on, no notices, no board arranged. A test passes only its own module's routes in `api`, or one of the platform's to answer it differently. This is the frontend twin of `moduletest.New(t)`, and where a module's tests start:
 
 ```ts
 it('adds a plant and waters it', async () => {
@@ -70,6 +70,16 @@ it('adds a plant and waters it', async () => {
   expect(await screen.findByText('Watered today')).toBeVisible();
 });
 ```
+
+### Who is here
+
+`who` says who is at the screen: `'parent'` (a parent signed in by PIN, the default), `'kid'` (a kid signed in, `kind: 'pin'`, `role: 'kid'`), `'wall'` (the enrolled wall with nobody signed in) or `'nobody'` (a browser nobody enrolled). `personId` names which parent or kid; left out, the seed family's first of them (1 and 3).
+
+```ts
+renderModule(meModule, { at: '/me/4', who: 'kid', personId: 4 });
+```
+
+A parent acting for a kid is not a value of `who`: the session is still the parent's. A test taps the kid's face in the dock, as a parent would, and asserts what the screen then sends. A test that mounts the shell's here-state outside `renderModule` calls `resetHere()` from `@/shared/board` after each case.
 
 ### What a test asserts
 

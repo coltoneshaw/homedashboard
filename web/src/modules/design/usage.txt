@@ -132,7 +132,14 @@
 <PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
 
 ### Dock
-<Dock active="/" people={people} isReading={isReading} onToggleReading={toggleReading} onTalk={talk} />
+<Dock
+  active="/"
+  people={people}
+  isReading={isReading}
+  onToggleReading={toggleReading}
+  onTalk={talk}
+  here={{ personId: alex.id, actingForId: finn.id, onFace: say, onDone: done }}
+/>
 
 ### StarBank
 <StarBank earned={starColours} target={12} reward="a spin of the wheel" />

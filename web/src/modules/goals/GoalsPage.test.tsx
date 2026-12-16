@@ -28,9 +28,10 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Read 20 books' })).not.toBeInTheDocument();
   });
 
-  it("shows one person's goals when their face in the dock is tapped", async () => {
+  it("shows one person's goals when they are picked under Pages in the dock", async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('link', { name: "Philip's goals" }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    await userEvent.click(await screen.findByRole('link', { name: "Philip's goals" }));
     expect(screen.getByRole('heading', { name: "Philip's goals · 2027" })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     expect(screen.queryByText('Intentional')).not.toBeInTheDocument();

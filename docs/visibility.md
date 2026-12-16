@@ -55,6 +55,8 @@ A page and what it shows are separate things. Hiding the Money page from a child
 
 The wall with nobody signed in is everyone, so what is for the parents is not on it and nothing says there is more. The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
+A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and whoever the PIN belongs to is then here, with the same session the key gives. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
+
 ## What is under it today
 
 | Thing | Listed in Admin | Held by the server |
@@ -85,13 +87,10 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 
 ## What it does not do yet
 
-- **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall they would need a PIN of their own, and the wall's only PIN prompt takes a parent's.
-
 - **Changing, not seeing.** Who may change a thing is still `kit.ActFor`, `kit.OnlyOwner` and the endpoint's own capability. A second answer beside each rule ("may change") would bring it here.
 - **Roles.** A rule names children one by one. A named group of people would be a fourth `audience`.
 - **Widgets.** A page and a dock entry are things; a kind of widget is not. A widget that is for the parents is still `isParentsOnly`, which only decides where the gallery offers it. What it shows is safe either way, because its data is the server's answer to its reader.
 - **A page asked for directly.** The server sends the same app to every address, and the app then draws "Page not found" for a page its reader was not sent. The address is not refused before the app loads, so the browser's address bar still shows it.
 - **A screen that was never enrolled.** It is nobody, and every read refuses it. It is drawn with every page and none of their contents, as it was before.
-- **A child at the wall.** The server signs a child in by their PIN and then answers them as themselves, but the wall's only PIN prompt is worded for a parent and nothing on the screen says which child is there. A child is reliably themselves on a phone signed in through the proxy.
 - **Tiles that are still samples.** What the family asked to buy, what was decided, the monthly check-in and the money goals are kept in the browser, not on the server, so nothing holds them back from a reader: a child a parent opens the Money page to sees those tiles, with their sample rows and their buttons, beside the one category they were given. Each needs its own endpoint that asks `kit.Sees` before the Money page is opened to anyone but the parents. Issue #18 holds that work, with the accounts endpoint.
 - **Goals** keep their own "parents only" switch.

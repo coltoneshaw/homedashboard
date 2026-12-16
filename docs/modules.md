@@ -168,6 +168,26 @@ type Module interface {
 
 Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `MetricSource`, `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
 
+### Who is here: the dock's faces
+
+The dock's faces belong to the shell. A face is a button that says "this is me" and never opens a page, on any screen. `Screen` fills the dock from `useHere()` (`shared/board/useHere.ts`), and `HereHost`, beside `LockHost`, draws the PIN pad a face opens.
+
+| Who is here | Face tapped | On a wall | On any other device |
+|---|---|---|---|
+| Nobody, or a kid | A kid with no PIN | That kid, at once (`POST /session/face`) | Their pad, which says they need a PIN here |
+| Nobody, or a kid | Anyone with a PIN | Their pad (`PersonGate`); whoever the PIN belongs to is then here | The same |
+| A kid | Their own face | Nothing | Nothing |
+| A parent | A kid | The parent acts for that kid; nothing is sent | The same |
+| A parent | Their own face | Acting ends | The same |
+| A parent | The other parent | That parent's pad, always | The same |
+
+- **Beside the faces.** The words say who is here: "Tap your face", a name, or "Alex for Finn" while a parent acts for a kid. **Pages** is always there and lists one link per person (`faces.href`, `faces.label`; each person's day unless the page says otherwise); it changes nobody. **My page** (the page of whoever a write would name) and **Done** are there only while someone is here.
+- **Acting for a kid** is the screen's own state. The session stays the parent's; the kid is sent as the person on each write (the `personId` a module puts in its body, which `kit.DoneBy` reads).
+- **The key at the top** (`ParentButton`) is a second way for a parent to be here, unchanged. A parent who came in by it is here exactly as one who tapped their face; the key again and Done both sign them out.
+- **Done** ends acting and signs out a PIN session (`useLeave`). When the session's person becomes nobody for any reason, acting ends too.
+- **Kid lock wins.** On a locked wall a change borrows a parent's PIN and signs them out again; if a kid was here by their face, the shell signs them in by their face again afterwards. It does not on a screen that is not locked.
+- **A module asks; it never handles a session.** `useHere()` says who is here (`person`, `actingFor`, `forId`, `isMe`). A control that is somebody's act uses `useAskWho(purpose, { personIds, isParentNeeded })`: `ask(run)` runs at once for whoever is here when they may, and otherwise asks "Who is it?" with `WhoDialog`, where a tapped face is the same act as in the dock; `run` gets the person once they are here, and dismissing runs nothing. Draw its `dialog` in `OffBoard`.
+
 ## 11. Contracts between modules
 
 | What a screen needs today | The contract that replaces the import |
