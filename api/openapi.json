@@ -96,6 +96,9 @@
       "Board": {
         "additionalProperties": false,
         "properties": {
+          "canArrange": {
+            "type": "boolean"
+          },
           "grid": {
             "$ref": "#/components/schemas/BoardGrid"
           },
@@ -118,7 +121,8 @@
         "required": [
           "key",
           "isArranged",
-          "items"
+          "items",
+          "canArrange"
         ],
         "type": "object"
       },
@@ -1904,6 +1908,9 @@
             "format": "date",
             "type": "string"
           },
+          "boardLocked": {
+            "type": "boolean"
+          },
           "color": {
             "type": "string"
           },
@@ -1943,7 +1950,8 @@
           "role",
           "hasPin",
           "sortOrder",
-          "active"
+          "active",
+          "boardLocked"
         ],
         "type": "object"
       },
@@ -1974,6 +1982,9 @@
           "birthday": {
             "format": "date",
             "type": "string"
+          },
+          "boardLocked": {
+            "type": "boolean"
           },
           "color": {
             "pattern": "^#[0-9a-f]{6}$",
@@ -2710,7 +2721,7 @@
   "paths": {
     "/boards/{key}": {
       "delete": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.",
         "operationId": "delete-board",
         "parameters": [
           {
@@ -2761,7 +2772,7 @@
         ]
       },
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA board nobody has arranged answers with isArranged false and no items. canArrange says whether whoever asked may arrange it.",
         "operationId": "get-board",
         "parameters": [
           {
@@ -2815,7 +2826,7 @@
         ]
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the whole arrangement, in the order given.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nReplaces the whole arrangement, in the order given. A parent arranges any board; a person arranges their own page, me.<their id>, unless a parent has locked it; nobody else arranges anything.",
         "operationId": "put-board",
         "parameters": [
           {

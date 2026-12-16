@@ -75,7 +75,7 @@ describe('GoalsPage', () => {
         .filter((heading) => !heading.closest('[role="alert"]'))
         .map((heading) => heading.textContent);
     expect(titles().slice(0, 2)).toEqual(['Financial health', 'Physical health']);
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
     expect(titles().slice(0, 2)).toEqual(['Physical health', 'Financial health']);
     expect(await screen.findByRole('alert')).toHaveTextContent('Only on this screen');

@@ -35,10 +35,6 @@ interface BoardPageProperties extends PageFrame {
   */
   isParentsBoard?: boolean;
   /**
-  Leave out the Arrange button: a kid's own page.
-  */
-  isFixed?: boolean;
-  /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
   */
@@ -62,7 +58,6 @@ export function BoardPage({
   board,
   defaults,
   personId,
-  isFixed = false,
   isParentsBoard = false,
   grid,
   header,
@@ -72,9 +67,11 @@ export function BoardPage({
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
-  const arrange = isFixed ? null : (
+  // Someone who may no longer arrange (a parent who signed out) is not left arranging.
+  const isArrangingNow = isArranging && layout.canArrange;
+  const arrange = (
     <ArrangeButton
-      isArranging={isArranging}
+      isArranging={isArrangingNow}
       onChange={setIsArranging}
       layout={layout}
       isParentsBoard={isParentsBoard}
@@ -97,7 +94,7 @@ export function BoardPage({
     >
       <Board
         layout={layout}
-        isArranging={isArranging}
+        isArranging={isArrangingNow}
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
         {...(personId === undefined ? {} : { personId })}

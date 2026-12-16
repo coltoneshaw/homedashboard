@@ -25,8 +25,11 @@ type Person struct {
 	PinHash   *string
 	SortOrder int
 	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// BoardLocked is a parent's say that this person may not arrange their
+	// own page.
+	BoardLocked bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // HasPin reports whether the person can unlock a screen with a PIN.
@@ -43,18 +46,20 @@ type PersonParams struct {
 	SSOSubject *string
 	SortOrder  int
 	Active     bool
+	// BoardLocked keeps the person from arranging their own page.
+	BoardLocked bool
 	// CreatedAt back-dates a seeded row; zero means the store clock's now.
 	// Ignored on update.
 	CreatedAt time.Time
 }
 
 const personColumns = `id, name, initial, color, role, birthday, sso_subject, pin_hash,
-	sort_order, active, created_at, updated_at`
+	sort_order, active, board_locked, created_at, updated_at`
 
 func scanPerson(row Row) (Person, error) {
 	var p Person
 	err := row.Scan(&p.ID, &p.Name, &p.Initial, &p.Color, &p.Role, &p.Birthday, &p.SSOSubject, &p.PinHash,
-		&p.SortOrder, &p.Active, &p.CreatedAt, &p.UpdatedAt)
+		&p.SortOrder, &p.Active, &p.BoardLocked, &p.CreatedAt, &p.UpdatedAt)
 	return p, err
 }
 
@@ -95,10 +100,10 @@ func (db *DB) PersonBySSOSubject(ctx context.Context, subject string) (Person, e
 func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) {
 	at := db.timeOr(p.CreatedAt)
 	return QueryOne(ctx, db, "create person", scanPerson, `
-		INSERT INTO people (name, initial, color, role, birthday, sso_subject, sort_order, active, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		INSERT INTO people (name, initial, color, role, birthday, sso_subject, sort_order, active, board_locked, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 		RETURNING `+personColumns,
-		p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, at)
+		p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, p.BoardLocked, at)
 }
 
 // PersonUpdate replaces a person's details, leaving the PIN alone.
@@ -106,10 +111,10 @@ func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Perso
 	return QueryOne(ctx, db, fmt.Sprintf("update person %d", id), scanPerson, `
 		UPDATE people
 		SET name = $2, initial = $3, color = $4, role = $5, birthday = $6, sso_subject = $7,
-		    sort_order = $8, active = $9, updated_at = $10
+		    sort_order = $8, active = $9, board_locked = $10, updated_at = $11
 		WHERE id = $1
 		RETURNING `+personColumns,
-		id, p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, db.Now())
+		id, p.Name, p.Initial, p.Color, p.Role, p.Birthday, p.SSOSubject, p.SortOrder, p.Active, p.BoardLocked, db.Now())
 }
 
 // PersonSetPinHash stores a new PIN hash, or clears the PIN when hash is nil.

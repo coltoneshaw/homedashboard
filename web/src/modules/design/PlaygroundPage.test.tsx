@@ -43,7 +43,7 @@ describe('PlaygroundPage', () => {
 
   it('adds the same widget more than once, each a tile of its own', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
     const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
     // Each is drawn as it would look, with words a family might write.
@@ -56,7 +56,7 @@ describe('PlaygroundPage', () => {
 
   it('sets the size of the grid on a picture of it', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(
       screen.getByRole('button', { name: 'Size of the grid: 6 across, 3 down' }),
     );
@@ -73,7 +73,7 @@ describe('PlaygroundPage', () => {
 
   it('changes what a tile says from its settings', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Books' }));
     const panel = await screen.findByRole('dialog');
     const title = within(panel).getByRole('textbox', { name: 'Title' });
@@ -86,7 +86,7 @@ describe('PlaygroundPage', () => {
 
   it('does not save a setting that is wrong, and says why', async () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Countdown' }));
     const panel = await screen.findByRole('dialog');
     const day = within(panel).getByRole('textbox', { name: 'The day' });
@@ -100,7 +100,7 @@ describe('PlaygroundPage', () => {
   it('does not ask for a link when the server sends this reader no numbers', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     // Money's numbers are the only ones there are, and none is this reader's to see.

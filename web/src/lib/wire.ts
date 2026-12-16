@@ -57,6 +57,12 @@ export interface Board {
    * the height of the screen.
    */
   grid?: BoardGrid;
+  /**
+   * CanArrange says whether whoever asked may arrange this board: a parent
+   * any board, and a person their own page unless a parent has locked it.
+   * A screen offers arranging only when it is true.
+   */
+  canArrange: boolean;
 }
 /**
  * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -766,6 +772,11 @@ export interface PersonDetail {
   hasPin: boolean;
   sortOrder: number /* int */;
   active: boolean;
+  /**
+   * BoardLocked is true when a parent has said this person may not arrange
+   * their own page.
+   */
+  boardLocked: boolean;
 }
 /**
  * PersonDetailList is the answer from GET /api/v1/people/details.
@@ -786,6 +797,11 @@ export interface PersonInput {
   ssoSubject?: string;
   sortOrder: number /* int */;
   active: boolean;
+  /**
+   * BoardLocked keeps the person from arranging their own page. Left out,
+   * they may.
+   */
+  boardLocked?: boolean;
 }
 /**
  * SetPin is the request body for PUT /api/v1/people/{id}/pin.

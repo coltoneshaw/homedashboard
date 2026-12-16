@@ -6,8 +6,6 @@ import type { BoardLayout } from './boardStore';
 import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
 import { TilePicker } from './TilePicker';
-import { useAskParent } from './useAskParent';
-import { useLeave, useScreenLock } from './useScreenLock';
 import type { Widget } from './widget';
 
 interface ArrangeButtonProperties {
@@ -26,15 +24,17 @@ interface ArrangeButtonProperties {
   */
   palette?: readonly string[];
   /**
-  True for a board that is itself behind the parent PIN. Only such a board
-  is offered the widgets that are for the parents alone.
+  True for a board that is the parents' own. Only such a board is offered
+  the widgets that are for the parents alone.
   */
   isParentsBoard?: boolean;
 }
 
 /**
-Turns arranging on and off for the board on this screen. On an enrolled
-wall it first asks for a parent's PIN. While arranging is on,
+Turns arranging on and off for the board on this screen. It is there only
+for someone the server says may arrange this board (`layout.canArrange`): a
+parent, or the person whose page it is. For anyone else, and on the wall
+with nobody signed in, there is nothing here at all. While arranging is on,
 everything arranging needs beyond the tiles themselves is here in the
 header, over the page and not in it, and no wider on a phone than the
 button it replaces: the gallery of what can be added, the size of the grid, and whether the
@@ -49,14 +49,9 @@ export function ArrangeButton({
   isParentsBoard = false,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
-  // An enrolled screen nobody has unlocked is the wall the children use. A
-  // screen with no server, or one that was never enrolled, has nothing to
-  // unlock: it arranges for itself, and the board says it was not saved.
-  const parent = useAskParent('arrange this page');
-  const { isLocked } = useScreenLock();
-  const leave = useLeave();
   const [isPicking, setIsPicking] = useState(false);
   const [isSizing, setIsSizing] = useState(false);
+  if (!layout.canArrange) return null;
   const isOffered = (widget: Widget) =>
     (!palette || palette.includes(widget.id)) &&
     (!widget.isPersonal || personId !== undefined) &&
@@ -120,15 +115,7 @@ export function ArrangeButton({
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
         leftSection={<Icon of={IconLayoutDashboard} />}
         onClick={() => {
-          if (isArranging) {
-            onChange(false);
-            // On a locked screen the PIN was for arranging and nothing after it.
-            if (isLocked) void leave();
-          } else {
-            parent.ask(() => {
-              onChange(true);
-            });
-          }
+          onChange(!isArranging);
         }}
       >
         {isArranging ? 'Done' : 'Arrange'}
@@ -138,7 +125,6 @@ export function ArrangeButton({
           </Box>
         ) : null}
       </Button>
-      {parent.gate}
     </>
   );
 }

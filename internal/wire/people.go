@@ -36,6 +36,9 @@ type PersonDetail struct {
 	HasPin     bool    `json:"hasPin"`
 	SortOrder  int     `json:"sortOrder"`
 	Active     bool    `json:"active"`
+	// BoardLocked is true when a parent has said this person may not arrange
+	// their own page.
+	BoardLocked bool `json:"boardLocked"`
 }
 
 // PersonDetailList is the answer from GET /api/v1/people/details.
@@ -54,6 +57,9 @@ type PersonInput struct {
 	SSOSubject *string `json:"ssoSubject,omitempty" maxLength:"120"`
 	SortOrder  int     `json:"sortOrder" minimum:"0" maximum:"999"`
 	Active     bool    `json:"active"`
+	// BoardLocked keeps the person from arranging their own page. Left out,
+	// they may.
+	BoardLocked bool `json:"boardLocked,omitempty"`
 }
 
 // SetPin is the request body for PUT /api/v1/people/{id}/pin.

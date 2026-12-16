@@ -53,7 +53,7 @@ func toWirePersonDetail(p *store.Person) wire.PersonDetail {
 	return wire.PersonDetail{
 		ID: p.ID, Name: p.Name, Initial: p.Initial, Color: p.Color, Role: p.Role,
 		Birthday: kit.DatePtr(p.Birthday), SSOSubject: p.SSOSubject, HasPin: p.HasPin(),
-		SortOrder: p.SortOrder, Active: p.Active,
+		SortOrder: p.SortOrder, Active: p.Active, BoardLocked: p.BoardLocked,
 	}
 }
 
@@ -106,12 +106,13 @@ type personDetailOutput struct {
 // characters or NULL).
 func personParams(in wire.PersonInput) (store.PersonParams, error) {
 	p := store.PersonParams{
-		Name:      strings.TrimSpace(in.Name),
-		Initial:   strings.TrimSpace(in.Initial),
-		Color:     in.Color,
-		Role:      in.Role,
-		SortOrder: in.SortOrder,
-		Active:    in.Active,
+		Name:        strings.TrimSpace(in.Name),
+		Initial:     strings.TrimSpace(in.Initial),
+		Color:       in.Color,
+		Role:        in.Role,
+		SortOrder:   in.SortOrder,
+		Active:      in.Active,
+		BoardLocked: in.BoardLocked,
 	}
 	if p.Name == "" {
 		return store.PersonParams{}, huma.Error422UnprocessableEntity("name cannot be blank")

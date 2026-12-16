@@ -441,6 +441,7 @@ export function personDetail(overrides: Partial<PersonDetail> = {}): PersonDetai
     hasPin: true,
     sortOrder: 1,
     active: true,
+    boardLocked: false,
     ...overrides,
   };
 }
@@ -459,6 +460,7 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
         hasPin: false,
         sortOrder: 3,
         active: true,
+        boardLocked: false,
       },
     ],
     ...overrides,

@@ -75,7 +75,7 @@ describe('MoneyPage', () => {
   it('shows the year of the limit its tile is set to, a mark a month', async () => {
     open();
     expect(await screen.findByText('No category picked')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(
       screen.getByRole('button', { name: 'Settings for How the year is going' }),
     );

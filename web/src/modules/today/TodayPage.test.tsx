@@ -83,7 +83,7 @@ describe('TodayPage', () => {
 
   it('offers the wall no tile that is for the parents alone', async () => {
     renderUi(<TodayPage />, { route: '/today' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
     expect(
       await screen.findByRole('button', { name: 'Put Lights on this page' }),

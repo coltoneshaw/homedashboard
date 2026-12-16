@@ -13,7 +13,7 @@ Every wall screen is a **board**. A board is an ordered list of **tiles**. Each 
 | Baseline | Keep the Foundation backend and `shared/ds`; refactor both into modules |
 | Pluggable | In-repo modules, one registry, switchable in Admin, one binary. No runtime plugins |
 | Boards | The whole wall runs on the board engine |
-| Arranging | Parents, at the wall, behind the PIN, saved on the server and synced |
+| Arranging | A parent arranges any board; a person arranges their own page unless a parent has locked it. Saved on the server and synced |
 | Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
 | New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign |
 | Notifications | Roll-up to dock and faces, urgency levels, interrupting alerts, push to phones |
@@ -100,7 +100,7 @@ export const dinnerTonight = defineWidget({
 - Stored as rows: `boards` (key, scope, grid) and `board_items` (position, widget id, width, height, settings). Sizes are `CHECK`ed in the schema.
 - A module ships a default layout in code. It is used until a parent changes the board.
 - Scope is the household or a person. Each person has their own layout, seeded from a kid or an adult template.
-- Arrange mode needs a parent. Saving publishes on the existing event bus, so every open screen redraws.
+- Who may arrange is the server's rule (`canArrange` in `internal/httpapi/routes_boards.go`): a parent, any board; a person, their own page (`me.<id>`) unless a parent has locked it; nobody else, and not a wall nobody is signed in at. Saving publishes on the existing event bus, so every open screen redraws.
 - A placed widget whose module is switched off, or no longer exists, is skipped on the wall and shown as removable in Arrange mode.
 - A guided flow such as the Sunday reset is a locked board: it has a layout, but no Arrange mode.
 
@@ -217,7 +217,7 @@ Done, on `worktree-dashboard`:
 - What crosses between modules does so by id through the registry: a widget on a board, a widget in a `WidgetSlot` on a screen that is not a board, a sheet, a metric a goal follows, a module's Admin sections, and how many things each person has left for the dock.
 - Arranging is drag and drop by mouse or finger, with arrows for the keyboard. A tile held near the top or bottom edge scrolls the board, so it can be carried past what fits on the screen. Its controls lie over the board (a handle on each tile, an "Add a tile" list and a saved-or-not badge in the header), so nothing moves when arranging starts.
 - From Step 4b: `docs/api.md`, and `api/openapi.json` written by `make openapi` and held current by a test. `docs/catalogue.json`, written by `make catalogue` from the module list and held current the same way, and drawn at the foot of `/design`.
-- On an enrolled wall, Arrange asks for a parent's PIN (`ParentGate`). A screen with no server, or never enrolled, arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed there yet.
+- Arrange is on a screen only when the server says its reader may arrange that board (`canArrange` on `GET /boards/{key}`, read as `layout.canArrange`): on the wall, a parent taps the key at the top and their PIN first (`ParentButton`, `ParentGate`). A screen with no server arranges for itself and says it was not saved. The pad takes four digits; a longer PIN cannot be typed on it.
 - Step 6 has started with what every module shares: the family. `useFamily()` in `shared/board` is the people the server keeps (`GET /api/v1/people`), each with what they have left today; with no server it is the sample family. The dock's faces and each person's page read it. Everything else on the screens is still sample data keyed by the sample family's ids, so a real family whose ids differ sees its own faces over empty tiles until each module is wired.
 - The Go side is one list too. `internal/modules` holds every module with its services; a service brings endpoints, jobs, sample rows, a bus sink and what it offers the shared screens by implementing them, and the registry finds each by type assertion. `services.Set`, the route list, the seed list and the hand-wired `home.Sources` are gone. `internal/kit` is what every endpoint is built from (`kit.Op`, `kit.Fail`). A module that is off answers 404 on its endpoints, its to-do sources leave the list and its background jobs rest until it is back on, and its services are stopped and started with the switch (`Start` and `Stop`, each named in the log); the OpenAPI document marks each operation with `x-module`.
 - The tile container is complete. `WidgetTile` takes a `query` and draws loading, failed (with Try again) and empty the same on every tile; `actions` are declared as data and one marked `isForParents` asks for a PIN on the wall first (`useAskParent`); a widget with a `Settings` panel on its definition gets a settings control while arranging, and the board keeps what it gives with the tile.
