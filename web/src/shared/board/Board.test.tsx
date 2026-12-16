@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { BoardItem } from '@/lib/wire';
 import { useAskParent, useModuleSettings, useSaveModuleSettings } from '@/shared/board';
 import type { BoardSubject } from '@/shared/board';
 import { Text } from '@/shared/ds';
@@ -198,6 +199,142 @@ describe('Board', () => {
     renderUi(<SampleBoard />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(screen.getByRole('button', { name: 'Move Rex earlier' })).toBeVisible();
+  });
+});
+
+const kept: readonly Placement[] = [{ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }];
+
+const twoPets: readonly Placement[] = [
+  { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+  { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+];
+
+function KeptBoard({ follows }: { follows?: readonly Placement[] }) {
+  const [isArranging, setIsArranging] = useState(false);
+  const layout = useBoardLayout('sample', {
+    defaults: twoPets,
+    keeps: kept,
+    ...(follows && { follows }),
+  });
+  return (
+    <RegistryProvider modules={[sample]}>
+      <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
+      <Board layout={layout} isArranging={isArranging} />
+    </RegistryProvider>
+  );
+}
+
+/**
+Drags a tile's resize corner one cell to the right. jsdom lays nothing out,
+so the tile is given a box of one 100-pixel cell and the corner a way to
+hold the pointer.
+*/
+function widenByOneCell(name: string) {
+  const corner = screen.getByRole('img', { name: `Drag to resize ${name}` });
+  const tile = document.createElement('div');
+  tile.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 100, height: 100 });
+  Object.defineProperty(corner, 'offsetParent', { value: tile });
+  corner.setPointerCapture = () => undefined;
+  fireEvent.pointerDown(corner, { pointerId: 1, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(corner, { pointerId: 1, clientX: 200, clientY: 100 });
+  fireEvent.pointerUp(corner, { pointerId: 1 });
+}
+
+describe('A tile the board keeps', () => {
+  beforeEach(() => {
+    resetBoards();
+  });
+
+  it('draws a kept tile on a board nobody has arranged', () => {
+    renderUi(<KeptBoard />);
+    expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex', 'Feed Tom']);
+  });
+
+  it('puts a kept tile first on a stored arrangement that lacks it', async () => {
+    const puts: unknown[] = [];
+    stubApi({
+      'GET /boards/{key}': () => ({
+        key: 'sample',
+        isArranged: true,
+        canArrange: true,
+        items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
+      }),
+      'PUT /boards/{key}': ({ body }) => {
+        puts.push(body);
+        return refuse(500, 'Not expected.');
+      },
+    });
+    renderUi(<KeptBoard />);
+    await waitFor(() => {
+      expect(screen.queryByText('Feed Rex')).not.toBeInTheDocument();
+    });
+    expect(labels()).toEqual(['Clock at 1x1', 'Feed Tom']);
+    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
+    expect(puts).toEqual([]);
+  });
+
+  it('still draws the kept tile when every other tile is removed', async () => {
+    renderUi(<KeptBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Take Rex off this page' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Take Tom off this page' }));
+    expect(labels()).toEqual(['Clock at 1x1']);
+  });
+
+  it("stores a kept tile's place and shape", async () => {
+    let arranged = { key: 'sample', isArranged: false, canArrange: true, items: [] as BoardItem[] };
+    stubApi({
+      'GET /boards/{key}': () => arranged,
+      'PUT /boards/{key}': ({ body }) => {
+        arranged = { ...arranged, isArranged: true, items: body.items };
+        return arranged;
+      },
+    });
+    const first = renderUi(<KeptBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Move Clock later' }));
+    widenByOneCell('Clock');
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 2x1', 'Feed Tom']);
+    await waitFor(() => {
+      expect(arranged.items.map(({ id, size }) => `${id} ${size}`)).toEqual([
+        'sample.pet:Rex 1x1',
+        'sample.clock 2x1',
+        'sample.pet:Tom 1x1',
+      ]);
+    });
+    first.unmount();
+
+    resetBoards();
+    renderUi(<KeptBoard />);
+    expect(await screen.findByText('Clock at 2x1')).toBeVisible();
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 2x1', 'Feed Tom']);
+  });
+
+  it('offers no way to remove a kept tile', async () => {
+    renderUi(<KeptBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    expect(screen.getByRole('button', { name: 'Move Clock later' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Take Clock off this page' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take Rex off this page' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Take Tom off this page' })).toBeVisible();
+  });
+
+  it('keeps exactly the tiles a following board is told to show, whatever it keeps', async () => {
+    const follows: readonly Placement[] = [
+      { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+      { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+    ];
+    renderUi(<KeptBoard follows={follows} />);
+    // As on a following board with nothing kept: Rex keeps his place, Tom joins after.
+    expect(labels()).toEqual(['Feed Rex', 'Feed Tom']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    expect(
+      screen.queryByRole('button', { name: 'Take Rex off this page' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    expect(await screen.findByText(/nothing can be added by hand/)).toBeVisible();
   });
 });
 

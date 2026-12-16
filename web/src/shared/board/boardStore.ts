@@ -85,6 +85,13 @@ interface LayoutOptions {
   */
   follows?: readonly Placement[];
   /**
+  Tiles the board always carries: nobody can take one off it. A kept tile
+  missing from the arrangement in force is put first, in this order; one
+  that is there keeps the place, shape and settings it was given. Ignored
+  when `follows` is given.
+  */
+  keeps?: readonly Placement[];
+  /**
   The grid of squares the board starts on, until a parent changes it. Left
   out, it starts with none: its rows share the height of the screen.
   */
@@ -108,6 +115,10 @@ export interface BoardLayout {
   True when the tiles follow the board's data, so none can be added or removed.
   */
   isFollowing: boolean;
+  /**
+  True for a tile the board keeps: it can be moved and resized, never removed.
+  */
+  isKept: (id: string) => boolean;
   /**
   Whether whoever is at this screen may arrange the board: the server's
   answer, never this screen's guess. A parent may arrange any board, and a
@@ -151,6 +162,14 @@ function following(
 }
 
 /**
+The arrangement in force with every kept tile on it: those it lacks go first.
+*/
+function keeping(items: readonly Placement[], keeps: readonly Placement[]): readonly Placement[] {
+  const missing = keeps.filter((kept) => items.every((placement) => placement.id !== kept.id));
+  return missing.length === 0 ? items : [...missing, ...items];
+}
+
+/**
 One board's layout. The server keeps it for every screen; a board nobody
 has arranged shows `defaults`. A change shows here at once and is saved
 behind it. Until the save lands, or when there is no server to take it, this
@@ -158,7 +177,7 @@ screen keeps showing what was arranged on it.
 */
 export function useBoardLayout(
   key: string,
-  { defaults, follows, grid: startingGrid }: LayoutOptions,
+  { defaults, follows, keeps = [], grid: startingGrid }: LayoutOptions,
 ): BoardLayout {
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
@@ -169,10 +188,12 @@ export function useBoardLayout(
         ...(saved.data.grid && { grid: saved.data.grid }),
       }
     : undefined;
-  const kept: Held = here ??
+  const inForce: Held = here ??
     there ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
-  const items = follows ? following(kept.items, follows) : kept.items;
-  const { grid } = kept;
+  // Nothing is saved for a kept tile put back: the next change saves it with the rest.
+  const items = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
+  const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
+  const { grid } = inForce;
   const keep = (next: Held) => {
     hold(key, next);
     save.mutate(
@@ -197,6 +218,7 @@ export function useBoardLayout(
       keep({ items, ...(next && { grid: next }) });
     },
     isFollowing: follows !== undefined,
+    isKept,
     canArrange: saved.data ? saved.data.canArrange : saved.isError,
     ...(save.error && { saveError: save.error.message }),
     has: (id) => items.some((placement) => placement.id === id),
@@ -205,6 +227,7 @@ export function useBoardLayout(
       write([...items, placement]);
     },
     remove: (id) => {
+      if (isKept(id)) return;
       write(items.filter((placement) => placement.id !== id));
     },
     moveBefore: (id, beforeId) => {

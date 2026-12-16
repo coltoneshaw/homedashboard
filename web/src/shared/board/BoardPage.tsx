@@ -37,6 +37,11 @@ interface BoardPageProperties extends PageFrame {
   */
   grid?: BoardGrid;
   /**
+  Tiles the board always carries. They can be moved and resized, and a
+  parent cannot take one off it; one a stored arrangement lacks is put first.
+  */
+  keeps?: readonly Placement[];
+  /**
   True for a board that is the parents' own: while arranging, it is offered
   the tiles that are for the parents alone.
   */
@@ -68,6 +73,7 @@ export function BoardPage({
   personId,
   isParentsBoard = false,
   grid,
+  keeps,
   header,
   actions,
   children,
@@ -75,7 +81,11 @@ export function BoardPage({
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
   const about = subjectOf(subject, personId);
-  const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
+  const layout = useBoardLayout(board, {
+    defaults,
+    ...(grid && { grid }),
+    ...(keeps && { keeps }),
+  });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
   const arrange = (

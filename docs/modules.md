@@ -107,6 +107,7 @@ export const dinnerTonight = defineWidget({
 - A board for one thing has a key of its own for that thing: `<module>.<kind>.<id>`, such as `design.thing.7`, and one person's is `me.<id>`. The key must match the server's `^[a-z0-9][a-z0-9._-]{0,63}$`, so an id that is not already lowercase letters, digits, `.`, `_` or `-` is not put in a key.
 - What a tile on such a board is about comes from the board, never from a tile setting: the same widget on a board with no subject is about everything that is live, and decides for itself what to show.
 - A module that deletes a thing removes that thing's board in the same change, with `BoardDelete` (`internal/store/boards.go`), so no arrangement is left for a thing that has gone.
+- A board may keep tiles: `keeps` on `BoardPage` (or `useBoardLayout`) lists placements it always carries, such as the one tile a board for one thing cannot do without. A kept tile can be moved and resized like any other, and both are stored; it has no remove control and `layout.remove` does nothing for it (`layout.isKept`). One missing from the arrangement in force (the defaults, or a stored arrangement made before it was kept) is drawn first, in the order `keeps` lists them, and nothing is saved for that: the next change someone who may arrange makes saves the whole board, kept tiles included. A board that uses `follows` ignores `keeps`.
 
 ## 8. Notifications
 
