@@ -793,7 +793,7 @@ Not verified:
 
 ## 9. Handoff notes (2026-12-16, not yet folded into the sections above)
 
-State when work paused: P3.1, P3.2 and P3.5 are merged on `goals/phase-03` (pushed). P3.3 (service core) was stopped mid-build; its partial work is uncommitted in a local worktree and is not on any branch, so P3.3 starts again from `goals/phase-03`. Then P3.4, P3.6, P3.7.
+State: P3.1, P3.2, P3.3 and P3.5 are merged on `goals/phase-03` (pushed; P3.3 on 2026-12-16, on the homedev VM, finishing the partial work kept from the Mac). Next: P3.4, then P3.6, then P3.7.
 
 ## From P3.1 (schema) — not yet applied
 - Round-trip seeder key is "29_goals" (follows the migration number), not "27_goals".
@@ -812,3 +812,14 @@ State when work paused: P3.1, P3.2 and P3.5 are merged on `goals/phase-03` (push
 - Seed tests run over storetest, not moduletest.New (same cycle).
 - newContainer takes no creation time; createContainer gets one fixed env.At(...) instant.
 - Flaky: internal/httpapi TestPinSessionThroughTheAPI answered 500 once (seen twice now across steps, also TestAnEmptyDatabaseReachesAdminWithTwoCommands 500 on PIN sign-in). Worth a look.
+
+## From P3.3 (service core) — not yet applied
+- `TestGoalsNamesNoModule` has a second exemption beside the topics: constants of type `types.UnitKind`. The unit kind `money` is a schema value (`goals.unit_kind`) spelled as a module id; it names no module and no rule reads it. Fold into the test's description in P3.3 and into 04 section 9.
+- "today" in a "last" line is a module id; `agoWords` says "earlier today" instead ("Last done earlier today").
+- `GoalTrack.series` is one point per day *with an entry* (07 section 10.3, which wins). The plan's "366 points for `year`" holds only for a goal logged every day; `TestSeriesReachesAsFarAsItsSpan` logs every day.
+- `kit.DayRange` refuses when `to - from > 400`, so 400 days apart (401 days counted) is allowed. "A range over 400 days" in the tests is 401 days apart.
+- A container below a hidden one inherits its rule (the nearest rule decides), so its name is cut from a goal's path unless it has a rule of its own. `TestAGoalInAHiddenContainerHasNoPath` gives it one.
+- Goals' pages (`goals.page`, `goals.page.year`, `goals.page.reset`) are listed in `GET /visibility` beside its things; `TestThingsListTheTree` reads only the tree's ids.
+- `listGoals` counts a closed goal's track in the roll-up's `counts` when a range reaches it (`goalsOpen` does not count it). P3.4 should settle whether `counts` is open goals only.
+- Wording from phase 2's templates worth a look in phase 4: "1 books", "1 steps each time" (no singular), a checklist with nothing done reads "Some steps done", and a share under one unit with no decimals prints "0 books each month".
+- The wire-fixture builder for `GoalContainerRef` is `goalContainerReference` (the lint refuses `Ref`); the builders map key is still `GoalContainerRef`. `wireFixtures.test.ts` now holds every Goals wire type to a builder.
