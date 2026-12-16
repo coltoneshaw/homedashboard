@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { BoardItem } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { useSaveBoard, useSavedBoard } from './useSavedBoard';
+import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
 import type { Placement } from './widget';
 
 /**
@@ -32,12 +32,19 @@ function hold(key: string, held: Held) {
 }
 
 /**
+Drops whatever arrangement this screen holds for a board.
+*/
+function drop(key: string) {
+  if (state.stored[key] === undefined) return;
+  state.stored = Object.fromEntries(Object.entries(state.stored).filter(([each]) => each !== key));
+  for (const listener of listeners) listener();
+}
+
+/**
 Drops the arrangement this screen holds for a board, once the server holds the same one.
 */
 function settle(key: string, held: Held) {
-  if (state.stored[key] !== held) return;
-  state.stored = Object.fromEntries(Object.entries(state.stored).filter(([each]) => each !== key));
-  for (const listener of listeners) listener();
+  if (state.stored[key] === held) drop(key);
 }
 
 const SHAPE = /^[12346]x[123]$/;
@@ -92,6 +99,19 @@ interface LayoutOptions {
   */
   keeps?: readonly Placement[];
   /**
+  The key of the board this one starts from: its template. A board nobody
+  has arranged shows the template's stored arrangement, on the template's
+  grid, before it falls back to `defaults`. The first change made on it
+  saves the whole list under its own key, and from then on it keeps its own.
+  */
+  startsFrom?: string;
+  /**
+  Puts this board's own thing into the template's tiles: the template is
+  shared by every board of its kind, so a tile there that names one thing
+  names the thing of whichever board saved it.
+  */
+  rewrite?: (template: readonly Placement[]) => readonly Placement[];
+  /**
   The grid of squares the board starts on, until a parent changes it. Left
   out, it starts with none: its rows share the height of the screen.
   */
@@ -140,6 +160,22 @@ export interface BoardLayout {
   */
   configure: (id: string, settings: unknown) => void;
   /**
+  Saves these tiles, on this board's grid, as another board's arrangement:
+  makes them the template every board that starts from it shows.
+  */
+  saveAs: (key: string, items: readonly Placement[]) => void;
+  /**
+  Forgets how this board was arranged, here and on the server, so it shows
+  its starting layout again: its template's, or its defaults.
+  */
+  reset: () => void;
+  /**
+  Whether whoever is at this screen may arrange the board this one starts
+  from, as the server answered for it. False with no template, and until
+  the server has said.
+  */
+  canArrangeTemplate: boolean;
+  /**
   Why the last change did not reach the server, when it did not. The change
   still shows on this screen until it is reloaded.
   */
@@ -177,23 +213,35 @@ screen keeps showing what was arranged on it.
 */
 export function useBoardLayout(
   key: string,
-  { defaults, follows, keeps = [], grid: startingGrid }: LayoutOptions,
+  { defaults, follows, keeps = [], startsFrom, rewrite, grid: startingGrid }: LayoutOptions,
 ): BoardLayout {
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
+  const template = useSavedBoard(startsFrom ?? key, { isWanted: startsFrom !== undefined });
   const save = useSaveBoard(key);
+  const saveAs = useSaveBoardAs();
+  const reset = useResetBoard(key);
   const there: Held | undefined = saved.data?.isArranged
     ? {
         items: placementsOf(saved.data.items),
         ...(saved.data.grid && { grid: saved.data.grid }),
       }
     : undefined;
+  const shared = startsFrom === undefined ? undefined : template.data;
+  const started: Held | undefined = shared?.isArranged
+    ? {
+        items: rewrite ? rewrite(placementsOf(shared.items)) : placementsOf(shared.items),
+        ...(shared.grid && { grid: shared.grid }),
+      }
+    : undefined;
   const inForce: Held = here ??
-    there ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
+    there ??
+    started ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
   // Nothing is saved for a kept tile put back: the next change saves it with the rest.
   const items = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
   const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
   const { grid } = inForce;
+  const failed = save.error ?? saveAs.error ?? reset.error;
   const keep = (next: Held) => {
     hold(key, next);
     save.mutate(
@@ -220,7 +268,8 @@ export function useBoardLayout(
     isFollowing: follows !== undefined,
     isKept,
     canArrange: saved.data ? saved.data.canArrange : saved.isError,
-    ...(save.error && { saveError: save.error.message }),
+    canArrangeTemplate: shared?.canArrange ?? false,
+    ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),
     add: (placement) => {
       if (items.some((each) => each.id === placement.id)) return;
@@ -245,6 +294,16 @@ export function useBoardLayout(
       write(
         items.map((placement) => (placement.id === id ? { ...placement, settings } : placement)),
       );
+    },
+    saveAs: (other, tiles) => {
+      saveAs.mutate({
+        key: other,
+        input: { items: tiles.map((placement) => ({ ...placement })), ...(grid && { grid }) },
+      });
+    },
+    reset: () => {
+      drop(key);
+      reset.mutate();
     },
   };
 }

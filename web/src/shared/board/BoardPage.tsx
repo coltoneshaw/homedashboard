@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { ArrangeButton } from './ArrangeButton';
+import type { BoardTemplate } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
@@ -42,6 +43,21 @@ interface BoardPageProperties extends PageFrame {
   */
   keeps?: readonly Placement[];
   /**
+  The key of the board this one starts from: until it is arranged on its
+  own, it shows that board's stored arrangement before its `defaults`.
+  */
+  startsFrom?: string;
+  /**
+  Puts this board's own thing into the tiles it starts from.
+  */
+  rewrite?: (template: readonly Placement[]) => readonly Placement[];
+  /**
+  How arranging offers the board it starts from: "Use this layout for every
+  {label}", saving its tiles less what `strip` takes out, and "Back to the
+  starting layout". Needs `startsFrom`.
+  */
+  template?: Omit<BoardTemplate, 'key'>;
+  /**
   True for a board that is the parents' own: while arranging, it is offered
   the tiles that are for the parents alone.
   */
@@ -74,6 +90,9 @@ export function BoardPage({
   isParentsBoard = false,
   grid,
   keeps,
+  startsFrom,
+  rewrite,
+  template,
   header,
   actions,
   children,
@@ -85,6 +104,8 @@ export function BoardPage({
     defaults,
     ...(grid && { grid }),
     ...(keeps && { keeps }),
+    ...(startsFrom !== undefined && { startsFrom }),
+    ...(rewrite && { rewrite }),
   });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
@@ -95,6 +116,7 @@ export function BoardPage({
       layout={layout}
       isParentsBoard={isParentsBoard}
       {...(about && { subject: about })}
+      {...(startsFrom !== undefined && template && { template: { key: startsFrom, ...template } })}
     />
   );
   return (
