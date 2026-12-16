@@ -155,7 +155,7 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	piano := w.goal(ctx, seedGoal{in: theYear, owners: []int64{f.finn}, supporters: []int64{f.jo}, target: w.whole(3), row: goalRow{
 		Title: "Practice piano", TypeKey: "habit", Shape: "total", Direction: "at_least", Counting: "days",
 		UnitKind: "count", UnitLabel: "times",
-		Frame: "repeating", StartOn: day(-28), Period: "week", Weekdays: 1 | 4 | 16, Rhythm: "week",
+		Frame: "repeating", StartOn: day(-28), Period: "week", Weekdays: 1 | 4 | 16, Rhythm: "each",
 	}})
 	for k := 4; k >= 0; k-- {
 		for _, off := range []int{0, 2, 4} {
