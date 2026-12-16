@@ -599,8 +599,7 @@ func (s *Service) handOn(ctx context.Context, v *view, goals []*scoredGoal) erro
 }
 
 // Stub seams. Key, Todos, SetDone and Dates are the to-do source "goal" and
-// a date contributor, answering nothing until phase 6. Slices, ByPillar,
-// Checkins and QuickLog are the old home.GoalSource; P3.6 removes those four.
+// a date contributor, answering nothing until phase 6.
 
 // Key names the to-do source.
 func (s *Service) Key() string { return "goal" }
@@ -611,24 +610,6 @@ func (s *Service) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { 
 // SetDone ticks or un-ticks a goal week item.
 func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal) (home.TodoChange, error) {
 	return home.TodoChange{}, fmt.Errorf("goals: todo %q: %w", id, store.ErrNotFound)
-}
-
-// Slices returns every goal slice the viewer may see.
-func (s *Service) Slices(context.Context, auth.Principal) ([]home.GoalSlice, error) { return nil, nil }
-
-// ByPillar returns the goals under each pillar.
-func (s *Service) ByPillar(context.Context, auth.Principal) ([]home.PillarGoals, error) {
-	return nil, nil
-}
-
-// Checkins returns the Sunday reset's goal rows.
-func (s *Service) Checkins(context.Context, dates.Date, auth.Principal) ([]home.GoalCheckin, error) {
-	return nil, nil
-}
-
-// QuickLog adds one to a goal with a quick action.
-func (s *Service) QuickLog(context.Context, int64, auth.Principal) (home.GoalSlice, error) {
-	return home.GoalSlice{}, home.Refused{Msg: "Goals are not set up yet."}
 }
 
 // Dates contributes planned nights and look-forward dates to the calendar.

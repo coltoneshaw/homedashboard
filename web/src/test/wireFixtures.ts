@@ -15,7 +15,6 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
-  GoalSlice,
   GoalUnit,
   GoalPace,
   GoalRunning,
@@ -47,8 +46,6 @@ import type {
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
-  GoalStatus,
-  GoalViz,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -93,7 +90,6 @@ import type {
   Todo,
   TodoList,
   TodoResult,
-  VizCell,
 } from '@/lib/wire';
 
 /**
@@ -722,58 +718,6 @@ export function starBank(overrides: Partial<StarBank> = {}): StarBank {
       starLight({ personId: 3 }),
       starLight({ personId: 4 }),
     ],
-    ...overrides,
-  };
-}
-
-// ── Goals, as other screens carry them ──────────────
-
-export function goalStatus(overrides: Partial<GoalStatus> = {}): GoalStatus {
-  return { tone: 'ok', label: 'On track', ...overrides };
-}
-
-export function vizCell(overrides: Partial<VizCell> = {}): VizCell {
-  return { label: 'M', state: 'done', height: 0, ...overrides };
-}
-
-/**
-A week of a rhythm goal: Monday done, Wednesday and Friday planned.
-*/
-export function goalViz(overrides: Partial<GoalViz> = {}): GoalViz {
-  return {
-    type: 'days',
-    total: 3,
-    filled: 1,
-    cells: [
-      vizCell(),
-      vizCell({ label: 'T', state: 'open' }),
-      vizCell({ label: 'W', state: 'planned' }),
-      vizCell({ label: 'T', state: 'open' }),
-      vizCell({ label: 'F', state: 'planned' }),
-      vizCell({ label: 'S', state: 'open' }),
-      vizCell({ label: 'S', state: 'open' }),
-    ],
-    value: '1',
-    unit: 'of 3',
-    text: '',
-    ...overrides,
-  };
-}
-
-export function goalSlice(overrides: Partial<GoalSlice> = {}): GoalSlice {
-  return {
-    goalId: 4,
-    personId: 1,
-    kind: 'keep_rhythm',
-    kindLabel: 'Keep a rhythm',
-    title: 'Run three times a week',
-    shortTitle: 'Run 3x a week',
-    caption: '1 of 3 this week',
-    segments: 3,
-    filled: 1,
-    footer: 'Next run Wednesday',
-    actionLabel: 'I went for a run',
-    viz: goalViz(),
     ...overrides,
   };
 }

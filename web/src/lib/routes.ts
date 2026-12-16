@@ -28,7 +28,6 @@ import type {
   GoalDetail,
   GoalEntryList,
   GoalList,
-  GoalSlice,
   GoalTypeList,
   Health,
   Integration,
@@ -92,7 +91,6 @@ export interface Routes {
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
-  'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
@@ -159,7 +157,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
-  'POST /goals/{id}/quick-log': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

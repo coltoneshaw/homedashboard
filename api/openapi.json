@@ -1989,74 +1989,6 @@
         ],
         "type": "object"
       },
-      "GoalSlice": {
-        "additionalProperties": false,
-        "properties": {
-          "actionLabel": {
-            "type": "string"
-          },
-          "caption": {
-            "type": "string"
-          },
-          "filled": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "footer": {
-            "type": "string"
-          },
-          "goalId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "kind": {
-            "enum": [
-              "reach_number",
-              "keep_rhythm",
-              "follow_plan",
-              "stay_under",
-              "make_time",
-              "look_forward"
-            ],
-            "type": "string"
-          },
-          "kindLabel": {
-            "type": "string"
-          },
-          "personId": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "segments": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "shortTitle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "viz": {
-            "$ref": "#/components/schemas/GoalViz"
-          }
-        },
-        "required": [
-          "goalId",
-          "personId",
-          "kind",
-          "kindLabel",
-          "title",
-          "shortTitle",
-          "caption",
-          "segments",
-          "filled",
-          "footer",
-          "actionLabel",
-          "viz"
-        ],
-        "type": "object"
-      },
       "GoalStep": {
         "additionalProperties": false,
         "properties": {
@@ -2414,58 +2346,6 @@
           "label",
           "decimals",
           "stepMilli"
-        ],
-        "type": "object"
-      },
-      "GoalViz": {
-        "additionalProperties": false,
-        "properties": {
-          "cells": {
-            "items": {
-              "$ref": "#/components/schemas/VizCell"
-            },
-            "type": [
-              "array",
-              "null"
-            ]
-          },
-          "filled": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "text": {
-            "type": "string"
-          },
-          "total": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "type": {
-            "enum": [
-              "boxes",
-              "days",
-              "months",
-              "ladder",
-              "countdown",
-              "text"
-            ],
-            "type": "string"
-          },
-          "unit": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "total",
-          "filled",
-          "cells",
-          "value",
-          "unit",
-          "text"
         ],
         "type": "object"
       },
@@ -4293,40 +4173,6 @@
           "isOpen"
         ],
         "type": "object"
-      },
-      "VizCell": {
-        "additionalProperties": false,
-        "properties": {
-          "height": {
-            "format": "int64",
-            "maximum": 100,
-            "minimum": 0,
-            "type": "integer"
-          },
-          "label": {
-            "type": "string"
-          },
-          "state": {
-            "enum": [
-              "done",
-              "planned",
-              "open",
-              "yes",
-              "no",
-              "now",
-              "soon",
-              "current",
-              "upcoming"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "label",
-          "state",
-          "height"
-        ],
-        "type": "object"
       }
     },
     "securitySchemes": {
@@ -6075,68 +5921,6 @@
           "Goals"
         ],
         "x-module": "goals"
-      }
-    },
-    "/goals/{id}/quick-log": {
-      "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe button on a goal slice, such as \"I finished a book\". Answers 403 when the viewer may not see the goal and 409 when the goal has no quick action.",
-        "operationId": "quick-log-goal",
-        "parameters": [
-          {
-            "description": "The id of the thing.",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "The id of the thing.",
-              "format": "int64",
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GoalSlice"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "device": []
-          },
-          {
-            "sso": []
-          },
-          {
-            "serviceToken": []
-          }
-        ],
-        "summary": "Add one to a goal from a dashboard",
-        "tags": [
-          "Goals"
-        ],
-        "x-module": "goals",
-        "x-topics": [
-          "goals",
-          "todos"
-        ]
       }
     },
     "/health": {
