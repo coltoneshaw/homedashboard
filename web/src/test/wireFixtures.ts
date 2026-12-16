@@ -58,6 +58,7 @@ import type {
   StarBank,
   StarLight,
   ScreenLock,
+  StartFaceSession,
   StartPinSession,
   Todo,
   TodoList,
@@ -357,6 +358,10 @@ export function enrollDevice(overrides: Partial<EnrollDevice> = {}): EnrollDevic
 
 export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
   return { isLocked: true, ...overrides };
+}
+
+export function startFaceSession(overrides: Partial<StartFaceSession> = {}): StartFaceSession {
+  return { personId: 3, ...overrides };
 }
 
 export function startPinSession(overrides: Partial<StartPinSession> = {}): StartPinSession {

@@ -53,12 +53,14 @@ Reading what the wall shows is `CapWall`. Changing how the household is set up i
 
 A PIN is how a person says who they are at an enrolled screen, and it is all they say: `POST /api/v1/session/pin` takes `{ "pin": "1234" }` and signs in whoever it belongs to. So no two people may have the same PIN (setting one that is taken is a 409), and wrong PINs are counted for the screen, not for a person: five in a row and the screen takes no PIN for a while. `parentOnly` refuses a right PIN that is not a parent's without signing anyone in; it is what every "a parent's PIN" prompt sends.
 
+A kid with no PIN says who they are at the wall by tapping their face: `POST /api/v1/session/face` takes `{ "personId": 3 }` and opens the same session a PIN opens (the same `hd_pin` cookie, the same limits, one person per screen), so everything that reads a signed-in kid reads it unchanged. It is the wall's alone, and only for a kid with no PIN. Everyone else is refused with a sentence, each a 409: a person who is not active ("That person is not here any more."), a screen that is not the wall ("On this screen you need a PIN."), a parent, with or without a PIN ("A parent needs a PIN."), and anyone who has a PIN ("Type your PIN."). A caller with no screen under it, a proxy sign-in or a service token, is answered 403 ("A face only works on an enrolled screen."). Giving a kid a PIN ends their open sessions, a face's included, and from then on their face asks for it. A tap proves nothing about who tapped: it is trusted with what the bare wall already was, narrowed to one kid, and kid lock or a PIN is what closes that.
+
 ### Kid lock
 
 A parent can lock a screen (`PUT /api/v1/session/lock`, `{ "isLocked": true }`). The lock is the device's, is in the session answer as `isLocked`, survives a reload, and ends only when a parent unlocks it.
 
 - A locked screen answers every read as before, and **423** to any write that does not come from a parent, whatever the operation's capability. This is checked once, in front of every operation; an endpoint does nothing for it.
-- The two writes it still takes from anyone are signing in with a PIN and signing out, marked `kit.EvenLocked()`. Nothing else should be.
+- The writes it still takes from anyone are signing in, with a PIN or a face, and signing out, marked `kit.EvenLocked()`. Nothing else should be. A kid signed in by their face on a locked screen is still answered 423.
 - The app turns a 423 into a question: `lib/api.ts` asks for a parent's PIN, sends the same request again as them, and signs them out, so each change asks again. No hook, tile or module handles a 423 itself.
 
 ## 4. Payloads

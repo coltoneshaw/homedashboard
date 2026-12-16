@@ -5,7 +5,7 @@ Some of what the dashboard keeps is not for the whole family: a parent's own cal
 ## The rule
 
 - **The parents see everything.** A parent signed in, or a service token with the admin scope.
-- **A child who has signed in** sees what is for everyone and what names them.
+- **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy; kid lock, or giving the kids PINs, is what closes that.
 - **The wall with nobody signed in**, and any other token, sees only what is for everyone. It is the screen a visitor reads.
 
 Who a thing is for is the nearest rule above it. A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.
@@ -78,6 +78,7 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 
 - **A person's page is theirs.** The board `me.<id>` belongs to that person. Every other board (Today, Money, a module's page) is the whole family's.
 - **A parent arranges any board.** A person arranges their own page, signed in as themselves. Nobody else arranges anything: not a brother or sister, not the wall with nobody signed in, not a token without the admin scope.
+- **A kid signed in by their face is themselves.** At the wall they arrange their own page, unless a parent has locked it, and nothing else.
 - **A parent can lock a kid's page** (Admin, People, "Can arrange their own page"; `people.board_locked`). Nobody starts locked. A locked kid's page is arranged only by a parent.
 - **The server says and the server holds.** `GET /boards/{key}` answers `canArrange` for whoever asked, and the Arrange button is on the screen only when it is true. `PUT` and `DELETE` are refused with 403 for anyone else.
 - **It is not kid lock.** Kid lock is about the screen: a locked screen answers 423 to any change and asks for a parent's PIN. This is about the person, on any screen.
