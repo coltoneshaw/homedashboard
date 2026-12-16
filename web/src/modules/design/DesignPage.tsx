@@ -38,6 +38,7 @@ import {
   RewardTile,
   samplePeople,
   SchemeToggle,
+  ScrollList,
   Segments,
   SpinWheel,
   StarBank,
@@ -173,6 +174,31 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   },
 ];
 const [colton, haley, philip, winston] = samplePeople;
+
+// The made-up family the list specimen is drawn for, in the sample colours.
+const listFamily = [
+  { name: 'Alex', color: colton.color },
+  { name: 'Jo', color: haley.color },
+  { name: 'Finn', color: philip.color },
+  { name: 'Wren', color: winston.color },
+] as const;
+const listHeadings = ['Kitchen', 'Garden', 'Garage', 'Bedrooms', 'Outside'] as const;
+const listWords = ['Due Friday', 'Every week', 'Started Monday', 'Half done'] as const;
+const listGroups = listHeadings.map((heading, group) => ({
+  heading,
+  ...(group === 0 && { href: '/design' }),
+  rows: Array.from({ length: 8 }, (_, index) => {
+    const number = group * 8 + index + 1;
+    return {
+      id: `design.thing.${String(number)}`,
+      name: `Thing ${String(number)}`,
+      people: [listFamily[(group + index) % listFamily.length] ?? listFamily[0]],
+      words: listWords[index % listWords.length] ?? '',
+      ...(index === 2 && { badge: { tone: 'attention' as const, label: 'Late' } }),
+      ...(index === 5 && { badge: { tone: 'good' as const, label: 'Done' } }),
+    };
+  }),
+}));
 
 /**
 The design system: every part the wall is built from, what it is for and how
@@ -1005,6 +1031,22 @@ export function DesignPage() {
             }}
             onTalk={() => undefined}
           />
+        </Specimen>
+
+        <Specimen
+          name="ScrollList"
+          use="More rows than a tile has room for, under headings. The heading and the count stay put, the rows scroll under them, and the bottom fades while there is more. A finger on it scrolls the list and never the board."
+        >
+          <TileGrid columns={{ base: 1, md: 4 }} rows="fixed">
+            <Tile size="2x3">
+              <ScrollList
+                label="Everything in here"
+                count={40}
+                groups={listGroups}
+                footer="That is everything."
+              />
+            </Tile>
+          </TileGrid>
         </Specimen>
 
         <Tile>

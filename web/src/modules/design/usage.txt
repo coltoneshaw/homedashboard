@@ -271,3 +271,13 @@ const fields: readonly FormField<Plant>[] = [
 <Text>Saved <Figure value="1,250" /> of <Figure>{target}</Figure></Text>
 // A drawing with numbers on it asks for itself and keeps its shape:
 const isHidden = useIsNumbersHidden();
+### ScrollList
+<Tile size="2x3" label="Jobs">
+  <ScrollList
+    label="Everything in here"
+    count={14}
+    resetKey={hereKey}
+    groups={[{ heading: 'Kitchen', href: '/chores', rows: [{ id, people: [alex], name: 'Empty the dishwasher', badge: { tone: 'attention', label: 'Late' }, words: 'Due Friday', control: <Button kind="soft">Done</Button> }] }]}
+    footer="That is everything."
+  />
+</Tile>

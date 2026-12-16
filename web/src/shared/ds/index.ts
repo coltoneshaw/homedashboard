@@ -48,6 +48,7 @@ export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
 export { PageBar } from './layout/PageBar';
 export { SchemeToggle } from './layout/SchemeToggle';
+export { ScrollList } from './layout/ScrollList';
 export { WallHeader } from './layout/WallHeader';
 export { WallScreen } from './layout/WallScreen';
 
