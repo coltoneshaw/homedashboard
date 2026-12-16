@@ -18,17 +18,36 @@ export interface Registry {
 }
 
 /**
-Builds the registry from the list of modules. An id used twice is a
-mistake that would otherwise show the wrong tile, so it throws.
+Each module less the widgets that need a module that is not in the list,
+so neither a board nor the gallery a parent adds from offers them. The
+list is the modules that are on, so a widget comes back by itself when
+what it needs is switched on again.
 */
-export function createRegistry(modules: readonly Module[]): Registry {
+function lessUnmet(modules: readonly Module[]): readonly Module[] {
+  const on = new Set(modules.map((module) => module.id));
+  return modules.map((module) => {
+    const widgets = module.widgets?.filter((widget) => widget.needs.every((id) => on.has(id)));
+    return widgets && widgets.length !== module.widgets?.length ? { ...module, widgets } : module;
+  });
+}
+
+/**
+Builds the registry from the list of modules that are on. An id used
+twice is a mistake that would otherwise show the wrong tile, so it
+throws. A widget that needs a module not in the list is left out
+everywhere, and a board keeps its place (`needs`).
+*/
+export function createRegistry(all: readonly Module[]): Registry {
+  const ids = new Set<string>();
+  const everyWidget = all.flatMap((module) => module.widgets ?? []);
+  for (const widget of everyWidget) {
+    if (ids.has(widget.id)) throw new Error(`Two widgets are called "${widget.id}"`);
+    ids.add(widget.id);
+  }
+  const modules = lessUnmet(all);
   const widgets = modules.flatMap((module) => module.widgets ?? []);
   const sheets = modules.flatMap((module) => module.sheets ?? []);
-  const byId = new Map<string, Widget>();
-  for (const widget of widgets) {
-    if (byId.has(widget.id)) throw new Error(`Two widgets are called "${widget.id}"`);
-    byId.set(widget.id, widget);
-  }
+  const byId = new Map<string, Widget>(widgets.map((widget) => [widget.id, widget]));
   const sheetIds = new Set<string>();
   for (const sheet of sheets) {
     if (sheetIds.has(sheet.id)) throw new Error(`Two sheets are called "${sheet.id}"`);
