@@ -21,7 +21,7 @@ Scope: `$ARGUMENTS` (empty means the whole repo).
 Run the gate yourself and keep the output. It is a source of real findings and the filter that stops agents re-reporting what a linter already knows:
 
 ```
-make db-up && make check
+make check
 git status --porcelain && git log --oneline -15
 ```
 
