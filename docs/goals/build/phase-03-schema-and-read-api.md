@@ -790,3 +790,25 @@ Not verified:
 | Whether `docs/sql.md` lets a package split SQL across files. | None here: all SQL is in one `queries.go`. | Open in 07 section 17 |
 | The platform's sample family in `internal/seed/seed.go` and in the doc comments of `internal/apitest` uses names this doc set does not repeat. | A Goals test that calls `env.Person(t, name)` would have to write one. | Goals tests take people from `env.People(t)` by role and order. Renaming the sample family is a platform change outside this plan. |
 | `TestGoalsNamesNoModule` and a word that is also a module's id (two ids on main are everyday words a status line may use). | A wording template that is exactly such a word fails the test. | The sentence is written longer; the test is not weakened |
+
+## 9. Handoff notes (2026-12-16, not yet folded into the sections above)
+
+State when work paused: P3.1, P3.2 and P3.5 are merged on `goals/phase-03` (pushed). P3.3 (service core) was stopped mid-build; its partial work is uncommitted in a local worktree and is not on any branch, so P3.3 starts again from `goals/phase-03`. Then P3.4, P3.6, P3.7.
+
+## From P3.1 (schema) — not yet applied
+- Round-trip seeder key is "29_goals" (follows the migration number), not "27_goals".
+- Every table-level CHECK, the two composite FKs and the step-value CHECK are named (e.g. goals_catch_up_check, goal_tracks_person_fkey); update 02 §13.3 to the names in internal/store/migrations/00029_goals.sql.
+- The overlap query keeps a goal open past its end date live (model 5.1), so a 2026–2028 goal is found in a 2029 range unless closed; P3.3's TestListGoalsByRange must expect that.
+- createGoal returns madeGoal (goal with people, tracks, steps), not goalRow.
+- listGoalLinks also returns continues_kind.
+- listGoalsByState accepts only closed and archived; active and done are read with listGoalsLive.
+- listSteps returns removed steps too; callers filter.
+- Rule added: a goal for named people needs at least one owner.
+- "A goal with no container" is a NOT NULL refusal (no constraint name); tests check the column.
+
+
+## From P3.5 (seed) — not yet applied
+- seeded(t, env *apitest.Env) cannot live in package goals (import cycle apitest→modules→goals). Built as exported Seeded(t, db *store.DB, clk clock.Clock) *seed.Env in seed_test.go. P3.7's phase3_test.go must be package goals_test, calling env.People(t) then goals.Seeded(t, env.DB, env.Clock).
+- Seed tests run over storetest, not moduletest.New (same cycle).
+- newContainer takes no creation time; createContainer gets one fixed env.At(...) instant.
+- Flaky: internal/httpapi TestPinSessionThroughTheAPI answered 500 once (seen twice now across steps, also TestAnEmptyDatabaseReachesAdminWithTwoCommands 500 on PIN sign-in). Worth a look.
