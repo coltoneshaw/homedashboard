@@ -130,11 +130,12 @@ export function Board({
         },
       }),
       onGrab: grabOf(placement.id),
-      ...(!layout.isFollowing && {
-        onRemove: () => {
-          layout.remove(placement.id);
-        },
-      }),
+      ...(!layout.isFollowing &&
+        !layout.isKept(placement.id) && {
+          onRemove: () => {
+            layout.remove(placement.id);
+          },
+        }),
     };
   };
 
