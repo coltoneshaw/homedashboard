@@ -163,6 +163,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -176,6 +177,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -371,6 +373,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -759,6 +762,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -773,6 +777,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -788,6 +793,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []

@@ -1,12 +1,15 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { useAskParent, useModuleSettings, useSaveModuleSettings } from '@/shared/board';
+import type { BoardSubject } from '@/shared/board';
 import { Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { resetBoards, useBoardLayout } from './boardStore';
+import { useFrame } from './frame';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { defineWidget, noSettings } from './widget';
@@ -195,5 +198,215 @@ describe('Board', () => {
     renderUi(<SampleBoard />);
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     expect(screen.getByRole('button', { name: 'Move Rex earlier' })).toBeVisible();
+  });
+});
+
+/**
+What a tile is told about its board, in words.
+*/
+function useAbout(): string {
+  const frame = useFrame();
+  const subject = frame?.subject ? `${frame.subject.kind} ${frame.subject.id}` : 'nothing';
+  return `about ${subject}, person ${String(frame?.personId ?? 'none')}`;
+}
+
+const reader = defineWidget({
+  id: 'design.reader',
+  name: 'Reader',
+  sizes: ['1x1'],
+  parse: noSettings,
+  Component: function Reader() {
+    const about = useAbout();
+    return (
+      <WidgetTile label="Reader">
+        <Text>{`Reader ${about}`}</Text>
+      </WidgetTile>
+    );
+  },
+});
+
+const thing = defineWidget({
+  id: 'design.thing',
+  name: 'The thing',
+  sizes: ['1x1'],
+  subject: 'design.thing',
+  parse: noSettings,
+  Settings: function ThingSettings() {
+    const about = useAbout();
+    return <Text>{`Setting ${about}`}</Text>;
+  },
+  Component: function Thing() {
+    const about = useAbout();
+    return (
+      <WidgetTile label="Thing">
+        <Text>{`Thing ${about}`}</Text>
+      </WidgetTile>
+    );
+  },
+});
+
+const mine = defineWidget({
+  id: 'design.mine',
+  name: 'Mine',
+  sizes: ['1x1'],
+  isPersonal: true,
+  parse: noSettings,
+  Component: () => (
+    <WidgetTile label="Mine">
+      <Text>Mine</Text>
+    </WidgetTile>
+  ),
+});
+
+const design = defineModule({ id: 'design', name: 'Design', widgets: [reader, thing, mine] });
+
+function ThingBoard({
+  subject,
+  personId,
+  defaults: starting = [],
+}: {
+  subject?: BoardSubject;
+  personId?: number;
+  defaults?: readonly Placement[];
+}) {
+  const [isArranging, setIsArranging] = useState(false);
+  const layout = useBoardLayout('design.thing.7', { defaults: starting });
+  const about = {
+    ...(subject && { subject }),
+    ...(personId !== undefined && { personId }),
+  };
+  return (
+    <RegistryProvider modules={[design]}>
+      <ArrangeButton
+        isArranging={isArranging}
+        onChange={setIsArranging}
+        layout={layout}
+        {...about}
+      />
+      <Board layout={layout} isArranging={isArranging} {...about} />
+    </RegistryProvider>
+  );
+}
+
+const offered = async () => {
+  await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+  const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+  return within(gallery)
+    .queryAllByRole('button', { name: /^Put / })
+    .map((each) => each.getAttribute('aria-label'));
+};
+
+describe('A board for one thing', () => {
+  beforeEach(() => {
+    resetBoards();
+  });
+
+  it("hands the board's subject to every tile", () => {
+    renderUi(
+      <ThingBoard
+        subject={{ kind: 'design.thing', id: '7' }}
+        defaults={[
+          { id: 'design.thing', widget: 'design.thing', size: '1x1' },
+          { id: 'design.reader', widget: 'design.reader', size: '1x1' },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Thing about design.thing 7, person none')).toBeVisible();
+    expect(screen.getByText('Reader about design.thing 7, person none')).toBeVisible();
+  });
+
+  it("hands the subject to the gallery's and the editor's pictures", async () => {
+    renderUi(
+      <ThingBoard
+        subject={{ kind: 'design.thing', id: '7' }}
+        defaults={[{ id: 'design.thing', widget: 'design.thing', size: '1x1' }]}
+      />,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Settings for Thing' }));
+    const editor = await screen.findByRole('dialog', { name: 'Set up a tile: The thing' });
+    expect(within(editor).getByText('Thing about design.thing 7, person none')).toBeInTheDocument();
+    expect(within(editor).getByText('Setting about design.thing 7, person none')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Add a tile' });
+    expect(
+      within(gallery).getByText('Reader about design.thing 7, person none'),
+    ).toBeInTheDocument();
+  });
+
+  it("draws one person's board as before", () => {
+    renderUi(
+      <ThingBoard
+        personId={3}
+        defaults={[{ id: 'design.reader', widget: 'design.reader', size: '1x1' }]}
+      />,
+    );
+    expect(screen.getByText('Reader about person 3, person 3')).toBeVisible();
+  });
+
+  it("offers a personal widget only on a person's board", async () => {
+    const first = renderUi(<ThingBoard subject={{ kind: 'person', id: '3' }} />);
+    expect(await offered()).toContain('Put Mine on this page');
+    first.unmount();
+
+    resetBoards();
+    const second = renderUi(<ThingBoard personId={3} />);
+    expect(await offered()).toContain('Put Mine on this page');
+    second.unmount();
+
+    resetBoards();
+    const third = renderUi(<ThingBoard />);
+    expect(await offered()).not.toContain('Put Mine on this page');
+    third.unmount();
+
+    resetBoards();
+    renderUi(<ThingBoard subject={{ kind: 'design.thing', id: '7' }} />);
+    expect(await offered()).not.toContain('Put Mine on this page');
+  });
+
+  it('offers a widget for one kind of thing only on a board for one', async () => {
+    const first = renderUi(<ThingBoard subject={{ kind: 'design.thing', id: '7' }} />);
+    expect(await offered()).toEqual(['Put Reader on this page', 'Put The thing on this page']);
+    first.unmount();
+
+    resetBoards();
+    const second = renderUi(<ThingBoard />);
+    expect(await offered()).toEqual(['Put Reader on this page']);
+    second.unmount();
+
+    resetBoards();
+    renderUi(<ThingBoard subject={{ kind: 'design.other', id: '7' }} />);
+    expect(await offered()).toEqual(['Put Reader on this page']);
+  });
+
+  it('refuses a widget that is personal and for another kind', () => {
+    expect(() =>
+      defineWidget({
+        id: 'design.both',
+        name: 'Both',
+        sizes: ['1x1'],
+        isPersonal: true,
+        subject: 'design.thing',
+        parse: noSettings,
+        Component: () => null,
+      }),
+    ).toThrow(/personal/);
+  });
+});
+
+describe('What a module imports from the board engine', () => {
+  it('has the module settings and the parent question', () => {
+    // A module may import only from `@/shared/board`; these are the hooks it needs there.
+    expect([useModuleSettings, useSaveModuleSettings, useAskParent]).toEqual([
+      expect.any(Function),
+      expect.any(Function),
+      expect.any(Function),
+    ]);
   });
 });

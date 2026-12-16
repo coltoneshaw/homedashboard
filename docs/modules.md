@@ -103,6 +103,10 @@ export const dinnerTonight = defineWidget({
 - Who may arrange is the server's rule (`canArrange` in `internal/httpapi/routes_boards.go`): a parent, any board; a person, their own page (`me.<id>`) unless a parent has locked it; nobody else, and not a wall nobody is signed in at. Saving publishes on the existing event bus, so every open screen redraws.
 - A placed widget whose module is switched off, or no longer exists, is skipped on the wall and shown as removable in Arrange mode.
 - A guided flow such as the Sunday reset is a locked board: it has a layout, but no Arrange mode.
+- A board may be for one thing: its subject, `{ kind, id }` (`BoardSubject`), where kind is `'person'` or `'<module>.<noun>'`. A page gives it with `subject` on `BoardPage` (or `Board` and `ArrangeButton`), and every tile on the board, in the gallery and in the tile editor reads it from `useFrame().subject`. `personId={3}` is short for `subject={{ kind: 'person', id: '3' }}`, and on such a board `useFrame().personId` is set as well.
+- A board for one thing has a key of its own for that thing: `<module>.<kind>.<id>`, such as `design.thing.7`, and one person's is `me.<id>`. The key must match the server's `^[a-z0-9][a-z0-9._-]{0,63}$`, so an id that is not already lowercase letters, digits, `.`, `_` or `-` is not put in a key.
+- What a tile on such a board is about comes from the board, never from a tile setting: the same widget on a board with no subject is about everything that is live, and decides for itself what to show.
+- A module that deletes a thing removes that thing's board in the same change, with `BoardDelete` (`internal/store/boards.go`), so no arrangement is left for a thing that has gone.
 
 ## 8. Notifications
 

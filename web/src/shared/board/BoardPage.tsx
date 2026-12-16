@@ -4,6 +4,8 @@ import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
+import { subjectOf } from './frame';
+import type { BoardSubject } from './frame';
 import { Page } from './Page';
 import type { Placement } from './widget';
 
@@ -20,7 +22,12 @@ interface BoardPageProperties extends PageFrame {
   */
   defaults: readonly Placement[];
   /**
-  The person the board is for, passed to every widget on it.
+  The one thing the board is for, passed to every widget on it. Its key
+  then names the thing too: `<module>.<kind>.<id>`.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for: short for a subject of kind 'person'.
   */
   personId?: number;
   /**
@@ -57,6 +64,7 @@ composes `Page`, `Board` and `useBoardLayout` itself, as Goals does.
 export function BoardPage({
   board,
   defaults,
+  subject,
   personId,
   isParentsBoard = false,
   grid,
@@ -66,6 +74,7 @@ export function BoardPage({
   ...frame
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
+  const about = subjectOf(subject, personId);
   const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
@@ -75,7 +84,7 @@ export function BoardPage({
       onChange={setIsArranging}
       layout={layout}
       isParentsBoard={isParentsBoard}
-      {...(personId === undefined ? {} : { personId })}
+      {...(about && { subject: about })}
     />
   );
   return (
@@ -97,7 +106,7 @@ export function BoardPage({
         isArranging={isArrangingNow}
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
-        {...(personId === undefined ? {} : { personId })}
+        {...(about && { subject: about })}
       />
       {children}
     </Page>

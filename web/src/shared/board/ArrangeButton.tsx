@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { IconGridDots, IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
 import { Badge, Button, IconButton, Icon } from '@/shared/ds';
 import type { BoardLayout } from './boardStore';
+import { subjectOf } from './frame';
+import type { BoardSubject } from './frame';
 import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
 import { TilePicker } from './TilePicker';
@@ -16,7 +18,12 @@ interface ArrangeButtonProperties {
   */
   layout: BoardLayout;
   /**
-  The person the board is for, when it is one person's.
+  The one thing the board is for. A widget for one kind of thing is
+  offered only when the subject is of that kind.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for: short for a subject of kind 'person'.
   */
   personId?: number;
   /**
@@ -44,6 +51,7 @@ export function ArrangeButton({
   isArranging,
   onChange,
   layout,
+  subject,
   personId,
   palette,
   isParentsBoard = false,
@@ -52,9 +60,10 @@ export function ArrangeButton({
   const [isPicking, setIsPicking] = useState(false);
   const [isSizing, setIsSizing] = useState(false);
   if (!layout.canArrange) return null;
+  const about = subjectOf(subject, personId);
   const isOffered = (widget: Widget) =>
     (!palette || palette.includes(widget.id)) &&
-    (!widget.isPersonal || personId !== undefined) &&
+    (widget.subject === undefined || widget.subject === about?.kind) &&
     (!widget.isParentsOnly || isParentsBoard);
   return (
     <>
@@ -107,7 +116,7 @@ export function ArrangeButton({
         layout={layout}
         modules={registry.modules}
         isOffered={isOffered}
-        {...(personId === undefined ? {} : { personId })}
+        {...(about && { subject: about })}
       />
       <Button
         kind={isArranging ? 'primary' : 'quiet'}

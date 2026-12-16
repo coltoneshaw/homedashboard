@@ -94,9 +94,17 @@ interface WidgetSpec<Settings> {
   fields?: readonly { key: string; label: string; kind: string }[];
   /**
   It shows one person's things, so it is only offered on a board that is
-  one person's. It reads who from `useFrame().personId`.
+  one person's. It reads who from `useFrame().personId`. The same as
+  `subject: 'person'`.
   */
   isPersonal?: boolean;
+  /**
+  The kind of thing it shows, when it shows one thing: 'person' or
+  '<module>.<noun>'. It is then offered only on a board for one thing of
+  that kind, and reads which from `useFrame().subject`. Left out, it is
+  offered on any board.
+  */
+  subject?: string;
   /**
   True for a widget only the parents should see, such as the budget. It is
   offered only on a board that is itself behind the parent PIN.
@@ -162,6 +170,13 @@ export interface Widget {
   What a parent can set on one tile, by the name each field is kept under.
   */
   fields: readonly { key: string; label: string; kind: string }[];
+  /**
+  The kind of thing it shows, when it shows one thing.
+  */
+  subject?: string;
+  /**
+  True exactly when its subject is 'person'.
+  */
   isPersonal: boolean;
   isParentsOnly: boolean;
   notices: readonly string[];
@@ -183,6 +198,9 @@ Declares something a module can put in a tile.
 */
 export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
   const { Component, Preview, Settings, parse } = spec;
+  if (spec.isPersonal === true && spec.subject !== undefined && spec.subject !== 'person')
+    throw new Error(`${spec.id}: a personal widget is for a person, not for a ${spec.subject}`);
+  const subject = spec.subject ?? (spec.isPersonal === true ? 'person' : undefined);
   const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
   return {
     id: spec.id,
@@ -191,7 +209,8 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     isRepeatable: spec.isRepeatable ?? false,
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
-    isPersonal: spec.isPersonal ?? false,
+    ...(subject !== undefined && { subject }),
+    isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),

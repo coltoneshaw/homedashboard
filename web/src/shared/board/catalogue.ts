@@ -27,6 +27,11 @@ export interface CatalogueEntry {
     */
     settings: readonly { key: string; label: string; kind: string }[];
     /**
+    The kind of thing it shows, for a widget that only goes on a board for
+    one thing of that kind.
+    */
+    subject?: string;
+    /**
     True for a widget that only goes on one person's board.
     */
     isPersonal: boolean;
@@ -69,6 +74,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       sizes: widget.sizes,
       isRepeatable: widget.isRepeatable,
       settings: widget.fields,
+      ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
       notices: widget.notices,
