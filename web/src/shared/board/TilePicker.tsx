@@ -115,6 +115,33 @@ function OfferAnother({ widget, layout, subject, onPick }: OffersProperties) {
   );
 }
 
+/**
+One tile the page suggests, offered as it was given: its id, size and
+settings. A widget that is placed once for each thing names it by the
+thing's label; one whose thing has gone is not offered.
+*/
+function Suggestion({
+  widget,
+  placement,
+  subject,
+  onPick,
+}: {
+  widget: Widget;
+  placement: Placement;
+  subject: BoardSubject | undefined;
+  onPick: (placement: Placement) => void;
+}) {
+  const choice = widget.useChoices().find((each) => each.id === placement.id);
+  if (!choice && !widget.isRepeatable) return null;
+  return (
+    <Card
+      subject={subject}
+      onPick={onPick}
+      offer={{ widget, placement, label: choice?.label ?? widget.name }}
+    />
+  );
+}
+
 interface TilePickerProperties {
   isOpen: boolean;
   onClose: () => void;
@@ -131,14 +158,19 @@ interface TilePickerProperties {
   The one thing the board is for, handed to each picture.
   */
   subject?: BoardSubject;
+  /**
+  Tiles the page thinks belong on this board, with their settings and
+  sizes: the first group, less any already on it or not offered here.
+  */
+  suggests?: readonly Placement[];
 }
 
 /**
 Everything that could be added to a board, as a gallery: each tile drawn
 as it would be on the board, in the shape it starts with and at half the
-size, under the module it comes from. The kinds of tile are along the top,
-to look at one kind at a time. Tapping one adds it
-and closes the gallery.
+size, under the module it comes from. What the page suggests comes first,
+under "Everything". The kinds of tile are along the top, to look at one kind
+at a time. Tapping one adds it and closes the gallery.
 */
 export function TilePicker({
   isOpen,
@@ -147,6 +179,7 @@ export function TilePicker({
   modules,
   isOffered,
   subject,
+  suggests = [],
 }: TilePickerProperties) {
   const [only, setOnly] = useState<string>();
   const add = (placement: Placement) => {
@@ -166,6 +199,16 @@ export function TilePicker({
         Number(one.widgets.some((widget) => widget.isRepeatable)),
     );
   const shown = groups.filter(({ module }) => only === undefined || only === module.id);
+  const widgets = new Map(
+    modules.flatMap((module) => module.widgets ?? []).map((widget) => [widget.id, widget]),
+  );
+  // A suggestion already on the board, from a module that is off, or not for this board is left out.
+  const suggested: { widget: Widget; placement: Placement }[] = [];
+  for (const placement of suggests) {
+    const widget = widgets.get(placement.widget);
+    if (widget && !layout.has(placement.id) && isOffered(widget))
+      suggested.push({ widget, placement });
+  }
   return (
     <Dialog opened={isOpen} onClose={onClose} title="Add a tile" size="90%">
       {layout.isFollowing ? (
@@ -196,6 +239,22 @@ export function TilePicker({
             ))}
           </Group>
           <Stack gap="xl" className={pick(classes, 'gallery')}>
+            {only === undefined && suggested.length > 0 ? (
+              <Stack gap="sm" className={pick(classes, 'group')}>
+                <Title order={4}>Suggested for this page</Title>
+                <Group gap="lg" align="flex-start">
+                  {suggested.map(({ widget, placement }) => (
+                    <Suggestion
+                      key={placement.id}
+                      widget={widget}
+                      placement={placement}
+                      subject={subject}
+                      onPick={add}
+                    />
+                  ))}
+                </Group>
+              </Stack>
+            ) : null}
             {shown.map(({ module, widgets }) => (
               <Stack key={module.id} gap="sm" className={pick(classes, 'group')}>
                 <Title order={4}>{module.name}</Title>

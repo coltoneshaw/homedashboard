@@ -126,6 +126,8 @@ defineWidget({ id: 'design.thing', name: 'The thing', subject: 'design.thing', .
 
 `isPersonal: true` is the same as `subject: 'person'`, and a widget that gives both with another kind is refused when it is declared. A widget with no `subject` is offered on every board and may still read `useFrame()?.subject` to narrow what it shows. A widget for one kind that a page puts on a board with no subject by its `defaults` is drawn with `useFrame()?.subject` undefined, and decides for itself what that means. The catalogue lists each widget's `subject`.
 
+A widget can also arrive on a board from a page's suggestion (`suggests`, `docs/modules.md` section 7) with its size and settings already filled in, so its `parse` must accept settings it did not write itself, and fall back rather than throw on any it does not understand.
+
 ## A widget that needs another module
 
 A tile that reads two modules says which other module it needs with `needs`, a list of module ids. It is offered only while every one of them is switched on; a placed tile is skipped, and keeps its place, while one is off (`docs/modules.md` section 7). A widget never checks a switch itself:
