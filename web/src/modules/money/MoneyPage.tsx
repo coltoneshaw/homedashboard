@@ -1,15 +1,15 @@
 import { Stack, ThemeIcon } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
-import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
+import { ArrangeButton, Board, Page, useBoardLayout, useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { Button, PinPad, Text, Tile, Title, Icon } from '@/shared/ds';
-import { sampleMonth } from './moneyFixtures';
+import { monthName } from './budgetWords';
 
 /**
 How the Money screen starts: the month's budget, what is waiting for a yes
-over what was decided, and the money goals; under them the year so far, the
-monthly check-in and the sample notice.
+over what was decided, and the money goals; under them the year so far and
+the monthly check-in.
 */
 const defaults: readonly Placement[] = [
   { id: 'money.budget', widget: 'money.budget', size: '2x2' },
@@ -18,7 +18,6 @@ const defaults: readonly Placement[] = [
   { id: 'money.decided', widget: 'money.decided', size: '2x1' },
   { id: 'money.year', widget: 'money.year', size: '2x1' },
   { id: 'money.checkin', widget: 'money.checkin', size: '2x1' },
-  { id: 'money.notice', widget: 'money.notice', size: '2x1' },
 ];
 
 /**
@@ -33,10 +32,11 @@ export function MoneyPage() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout('money', { defaults });
+  const { today } = useNow();
 
   return (
     <Page
-      title={`Money · ${sampleMonth.name}`}
+      title={`Money · ${monthName(today)}`}
       actions={
         <>
           {isUnlocked ? (
@@ -64,7 +64,6 @@ export function MoneyPage() {
         <Board
           layout={layout}
           isArranging={isArranging}
-          isParentsBoard
           rows="fit"
           columns={{ base: 1, sm: 2, lg: 6 }}
         />

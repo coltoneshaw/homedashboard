@@ -2,11 +2,11 @@
 // into the module's own tables: a year of months with each category, the
 // accounts, who is paid, the year's transactions and what is scheduled.
 //
-// It is the data half only. The sync fetches and keeps; the Money screens
-// are still drawn from sample content and get their endpoints later. The
-// one rule those endpoints will inherit is already true here: an amount of
-// money is kept, to work out shares and limits from, and is never sent to a
-// screen.
+// The sync fetches and keeps (this file and ledger.go); read.go answers the
+// Money screens from what is kept. Two rules hold for every answer: an
+// amount of money is kept, to work out shares and limits from, and is never
+// sent to a screen; and a reader is sent only what the parents have said
+// they may see (things.go, kit.Sees).
 package money
 
 import (
@@ -141,7 +141,9 @@ type monthAnswer struct {
 
 // monthCategory is one category of a month as YNAB sends it.
 type monthCategory struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// GroupID is the group's own id, which a rename leaves alone.
+	GroupID   string `json:"category_group_id"`
 	GroupName string `json:"category_group_name"`
 	Name      string `json:"name"`
 	Hidden    bool   `json:"hidden"`
@@ -385,7 +387,7 @@ func (s *Service) pullMonth(
 			fetched++
 			refs = append(refs, got.ID)
 			next := category{
-				Ref: got.ID, Month: month, Group: outside.Clip(got.GroupName, 120), Name: outside.Clip(got.Name, 120), Hidden: got.Hidden,
+				Ref: got.ID, Month: month, GroupRef: outside.Clip(got.GroupID, 100), Group: outside.Clip(got.GroupName, 120), Name: outside.Clip(got.Name, 120), Hidden: got.Hidden,
 				BudgetedMilli: got.Budgeted, SpentMilli: -got.Activity, SortOrder: order, BalanceMilli: got.Balance,
 				GoalType: outside.Clip(deref(got.GoalType), 20), GoalTargetMilli: deref(got.GoalTarget),
 				GoalPercent: min(max(deref(got.GoalPercent), 0), 100),

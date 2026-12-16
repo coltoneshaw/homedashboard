@@ -1,68 +1,67 @@
-import type { Metric } from '@/shared/board';
+import { api } from '@/lib/api';
+import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
+import type { Metric, MetricSource } from '@/shared/board';
 import type { GoalStatusName, TrendPoint } from '@/shared/ds';
-import { sampleCategories, sampleFunds, sampleMonth } from './moneyFixtures';
+import { monthShort } from './budgetWords';
+import { moneyKeys } from './useBudget';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/**
-Names the months for a run of month-by-month values that ends in December.
-*/
-function monthly(values: readonly number[]): TrendPoint[] {
-  const start = MONTHS.length - values.length;
-  return values.map((value, index) => ({ label: MONTHS[start + index] ?? '', value }));
+function history(category: MoneyCategory): TrendPoint[] {
+  return category.months.map((each) => ({ label: monthShort(each.month), value: each.percent }));
 }
 
-/**
-How far behind its pace a pot can be and still only need a push.
-*/
-const PUSH = 5;
-
-function fundStatus(saved: number, pace: number): GoalStatusName {
-  if (saved >= 100) return 'done';
-  if (saved >= pace) return 'on-track';
-  return saved >= pace - PUSH ? 'push' : 'behind';
-}
-
-function limitStatus(used: number): GoalStatusName {
+function limitStatus(used: number, gone: number): GoalStatusName {
   if (used >= 100) return 'behind';
-  return used > sampleMonth.gone ? 'push' : 'on-track';
+  return used > gone ? 'push' : 'on-track';
 }
 
 /**
-What Money lets a goal follow instead of being kept up by hand: a savings
-pot for a money goal, a budget category for a limit. Each is read as a
-share, never an amount, and each is for the parents alone: a tile is linked
-to one only on a board behind the parent PIN.
+One category as a number to follow: a pot as how far along it is, a limit
+as how much of it is used against how much of the month has gone. Its id is
+the one it has under Admin, Visibility.
 */
-export const moneyMetrics: readonly Metric[] = [
-  ...sampleFunds.map((fund): Metric => ({
-    id: fund.id,
-    name: fund.name,
-    place: 'Money',
-    isParentsOnly: true,
-    type: 'money',
-    read: () => ({
+function metricOf(category: MoneyCategory, gone: number): Metric {
+  if (category.kind === 'pot') {
+    return {
+      id: category.id,
+      name: category.name,
+      place: 'Money',
+      type: 'money',
       progress: {
         kind: 'number',
-        value: fund.saved,
+        value: category.percent,
         target: 100,
         unit: 'percent',
         isPercentOnly: true,
-        pace: fund.pace,
       },
-      status: fundStatus(fund.saved, fund.pace),
-      history: monthly(fund.byMonth),
-    }),
-  })),
-  ...sampleCategories.map((category): Metric => ({
+      status: category.percent >= 100 ? 'done' : 'on-track',
+      history: history(category),
+    };
+  }
+  return {
     id: category.id,
     name: `${category.name} budget`,
     place: 'Money',
-    isParentsOnly: true,
     type: 'limit',
-    read: () => ({
-      progress: { kind: 'limit', used: category.used, pace: sampleMonth.gone },
-      status: limitStatus(category.used),
-    }),
-  })),
-];
+    progress: { kind: 'limit', used: category.percent, pace: gone },
+    status: limitStatus(category.percent, gone),
+    history: history(category),
+  };
+}
+
+/**
+The budget as numbers to follow, for a goal or a tile.
+*/
+function metricsOf(budget: MoneyBudget): readonly Metric[] {
+  return budget.categories.map((category) => metricOf(category, budget.gone));
+}
+
+/**
+What Money lets a tile or a goal follow instead of being kept up by hand:
+each budget category the server sends whoever is at the screen. Each is read
+as a share, never an amount. Who is sent which is a parent's to say in
+Admin, Visibility; nothing here decides it.
+*/
+export const moneyMetrics: MetricSource = {
+  queryKey: moneyKeys.sub('metrics'),
+  read: async () => metricsOf(await api('GET /money/budget')),
+};

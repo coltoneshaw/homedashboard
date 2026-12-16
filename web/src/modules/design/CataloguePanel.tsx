@@ -85,7 +85,7 @@ export function CataloguePanel() {
           {
             header: 'Numbers',
             cell: (entry) => (
-              <Text size="sm">{entry.metrics.map((metric) => metric.name).join(', ')}</Text>
+              <Text size="sm">{entry.hasMetrics ? 'What its server sends the reader' : ''}</Text>
             ),
           },
           {

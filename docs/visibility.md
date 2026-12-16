@@ -14,7 +14,7 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
 ## Making a module's things visible
 
-1. **List them.** The service implements `home.Visibles`: `Things(ctx)` returns every thing, each after the one it is in. An id starts with the module's id, is steady for as long as the thing is the same thing, and matches `^[a-z0-9][a-zA-Z0-9._:-]{0,119}$`. `internal/calendar/service.go` and `internal/money/things.go` are the two there are.
+1. **List them.** The service implements `home.Visibles`: `Things(ctx)` returns every thing, each after the one it is in. An id starts with the module's id, is steady for as long as the thing is the same thing, and matches `^[a-z0-9][a-zA-Z0-9._:-]{0,119}$`. `internal/calendar/service.go` and `internal/money/things.go` are the two there are. Where the thing comes from outside, use the outside system's own id for it and not its name: a budget group is `money.group.<YNAB's id>`, so renaming it in the budget keeps its rule.
 
    ```go
    func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
@@ -35,7 +35,7 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
    A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, so a reader learns nothing about what they were not shown. A source that is handed its viewer and not the request uses `kit.SeesAs`.
 
-3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`).
+3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
 A module never reads `visibility_rules` and never writes this rule again.
 
@@ -44,10 +44,14 @@ A module never reads `visibility_rules` and never writes this rule again.
 | Thing | Listed in Admin | Held by the server |
 |---|---|---|
 | Calendars, and each calendar on the wall | Yes | Yes: the calendar's events are left out of every read |
-| The budget: its groups and categories | Yes | Nothing to hold yet: Money has no endpoint that reads them out |
-| Accounts | Yes | The same |
+| The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only their categories, and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
+| Accounts | Yes | Nothing to hold yet: no endpoint reads an account out, because no screen shows one |
 
-Money's rules are kept and wait for its endpoints; the screens that draw Money today draw sample numbers.
+The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks.
+
+A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
+
+A budget group read before groups were kept by YNAB's id has none until the budget is next read (within the hour): until then its categories are listed straight under Budget.
 
 ## What it does not do yet
 

@@ -7,7 +7,6 @@ import {
   budgetWidget,
   checkInWidget,
   decidedWidget,
-  sampleBudgetWidget,
   yearSoFarWidget,
 } from './widgets';
 
@@ -19,13 +18,6 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconLock },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [
-    budgetWidget,
-    approvalsWidget,
-    decidedWidget,
-    yearSoFarWidget,
-    checkInWidget,
-    sampleBudgetWidget,
-  ],
+  widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
   metrics: moneyMetrics,
 });

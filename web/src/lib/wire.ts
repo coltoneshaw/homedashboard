@@ -558,6 +558,80 @@ export interface ModuleSettings {
 }
 
 //////////
+// source: money.go
+
+/**
+ * MoneyMonth is how far one budget category had got in one month.
+ */
+export interface MoneyMonth {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * Percent is the same share as MoneyCategory.Percent, for that month.
+   */
+  percent: number /* int */;
+}
+/**
+ * MoneyCategory is one category of the budget as a share, never an amount.
+ */
+export interface MoneyCategory {
+  /**
+   * ID is the id it has under Admin, Visibility, and the one a tile or a
+   * goal follows it by: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Group is the name of the group the budget keeps it in.
+   */
+  group: string;
+  /**
+   * Kind is limit for money set aside to be spent this month, and pot for
+   * a balance being built up or a debt being paid down.
+   */
+  kind: 'limit' | 'pot';
+  /**
+   * Percent is how much of this month's limit is used (100 or more is
+   * over), or how far along a pot is.
+   */
+  percent: number /* int */;
+  /**
+   * Months is the year that is kept, the oldest month first and this
+   * month last. A month the category had no limit or target in is left out.
+   */
+  months: MoneyMonth[];
+}
+/**
+ * MoneyBudget is the answer from GET /api/v1/money/budget: this month's
+ * budget as its reader may see it. No amount of money is in it.
+ */
+export interface MoneyBudget {
+  /**
+   * Month is the first day of the month the numbers are for, where the
+   * household lives.
+   */
+  month: string;
+  /**
+   * Day is which day of the month today is, and Days how many it has.
+   */
+  day: number /* int */;
+  days: number /* int */;
+  /**
+   * Gone is how much of the month has passed, 0 to 100: where a category
+   * that is spent evenly would be.
+   */
+  gone: number /* int */;
+  /**
+   * Categories are the ones the reader may see, in the budget's own
+   * order. A category the budget hides, or one with neither a limit this
+   * month nor a target, is not among them.
+   */
+  categories: MoneyCategory[];
+}
+
+//////////
 // source: notices.go
 
 /**

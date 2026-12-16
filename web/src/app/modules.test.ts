@@ -30,12 +30,12 @@ describe('modules', () => {
     }
   });
 
-  it('keeps every Money widget for the parents', () => {
+  it("offers Money's budget on any board and keeps what the family asked to buy for the parents", () => {
     const widgets = modules.find((module) => module.id === 'money')?.widgets ?? [];
-    expect(widgets.length).toBeGreaterThan(0);
-    for (const widget of widgets) {
-      expect(widget.isParentsOnly, widget.id).toBe(true);
-    }
+    // The budget's tiles show what the server sends their reader, so nothing here holds them back.
+    const open = widgets.filter((widget) => !widget.isParentsOnly).map((widget) => widget.id);
+    expect(open).toEqual(['money.budget', 'money.year']);
+    expect(widgets.length).toBeGreaterThan(open.length);
   });
 
   it('gives every widget a parent fills in fields to fill and a picture for the gallery', () => {

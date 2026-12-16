@@ -130,7 +130,7 @@ export function NumberTile({ settings }: WidgetProperties<NumberSettings>) {
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
   if (followed) {
-    const { progress, status } = followed.read();
+    const { progress, status } = followed;
     return (
       <WidgetTile
         label={title || followed.name}
@@ -172,7 +172,7 @@ says how that is going and where it comes from.
 export function ProgressTile({ settings }: WidgetProperties<ProgressSettings>) {
   const { done, of, drawing } = settings;
   const followed = useFollowed(settings.follow);
-  const read = followed?.read();
+  const read = followed;
   const title = settings.title.trim() || (followed?.name ?? 'Progress');
   const percent = read
     ? (goalPercent(read.progress) ?? 0)

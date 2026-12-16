@@ -27,3 +27,9 @@ func ListTransactions(ctx context.Context, q store.Querier) ([]Transaction, erro
 func ListLines(ctx context.Context, q store.Querier, parent string) ([]Transaction, error) {
 	return listLines(ctx, q, parent)
 }
+
+// SaveCategory is saveCategory at the store's own time, for the tests.
+func SaveCategory(ctx context.Context, db *store.DB, c *Category) error {
+	_, err := saveCategory(ctx, db, c, db.Now())
+	return err
+}

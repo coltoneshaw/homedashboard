@@ -37,11 +37,6 @@ interface BoardProperties {
   particular grid. The wall is always six.
   */
   columns?: ComponentProps<typeof TileGrid>['columns'];
-  /**
-  True for a board that is itself behind the parent PIN. Only its tiles
-  can be linked to, and show, a number that is for the parents alone.
-  */
-  isParentsBoard?: boolean;
 }
 
 type Drag = NonNullable<TileFrame['arranging']>['drag'];
@@ -97,7 +92,6 @@ export function Board({
   personId,
   rows = 'unit',
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
-  isParentsBoard = false,
 }: BoardProperties) {
   const registry = useRegistry();
   const { dragOf, grabOf } = useTileDrag(layout);
@@ -110,7 +104,6 @@ export function Board({
       placement,
       sizes: widget.sizes,
       ...(personId !== undefined && { personId }),
-      ...(isParentsBoard && { isParentsBoard }),
       isArranging,
       ...(before && {
         onBack: () => {

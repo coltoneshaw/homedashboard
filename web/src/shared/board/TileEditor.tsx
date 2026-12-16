@@ -42,7 +42,6 @@ export function TileEditor({ widget, frame, box, onSave, onClose }: TileEditorPr
             widget={widget}
             placement={drawn}
             personId={frame.personId}
-            {...(frame.isParentsBoard && { isParentsBoard: true })}
             {...(box && { box })}
           />
         </Box>

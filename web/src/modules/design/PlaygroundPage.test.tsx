@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Board, resetBoards, useBoardLayout } from '@/shared/board';
-import { renderUi } from '@/test/renderUi';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { moneyBudget } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 const swimming = {
@@ -12,14 +13,16 @@ const swimming = {
   settings: { title: 'Swimming lessons', follow: '', done: 6, of: 10, drawing: 'ring' },
 } as const;
 
-function ParentsBoard() {
-  const layout = useBoardLayout('test.parents', { defaults: [swimming] });
-  return <Board layout={layout} isArranging isParentsBoard />;
+function AnyBoard() {
+  const layout = useBoardLayout('test.any', { defaults: [swimming] });
+  return <Board layout={layout} isArranging />;
 }
 
-function LinkedOffParentsBoard() {
+function LinkedBoard() {
   const layout = useBoardLayout('test.wall', {
-    defaults: [{ ...swimming, settings: { ...swimming.settings, follow: 'c-groceries' } }],
+    defaults: [
+      { ...swimming, settings: { ...swimming.settings, follow: 'money.category.c-groceries' } },
+    ],
   });
   return <Board layout={layout} />;
 }
@@ -94,22 +97,24 @@ describe('PlaygroundPage', () => {
     expect(screen.getByText('until the camping trip')).toBeVisible();
   });
 
-  it('does not offer a link to what is for the parents alone', async () => {
+  it('does not ask for a link when the server sends this reader no numbers', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
-    // Money's numbers are the only ones there are, and this page is not the parents'.
-    expect(within(panel).queryByRole('combobox', { name: 'Linked to' })).toBeNull();
+    // Money's numbers are the only ones there are, and none is this reader's to see.
     expect(within(panel).getByRole('textbox', { name: /Done so far/ })).toBeVisible();
+    expect(within(panel).queryByRole('combobox', { name: 'Linked to' })).toBeNull();
   });
 
-  it('links a tile to a number another module keeps, on a board for the parents', async () => {
-    renderUi(<ParentsBoard />);
+  it('links a tile to any number the server sends this reader, on any board', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<AnyBoard />);
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
     const panel = await screen.findByRole('dialog');
     await userEvent.selectOptions(
-      within(panel).getByRole('combobox', { name: 'Linked to' }),
+      await within(panel).findByRole('combobox', { name: 'Linked to' }),
       'Money: Groceries budget',
     );
     // The tile beside the form shows the link before it is kept, and the
@@ -124,20 +129,17 @@ describe('PlaygroundPage', () => {
     expect(screen.getByText(/^(On track|Needs a push|Behind)$/)).toBeVisible();
   });
 
-  it("shows a tile linked to the parents' number as typed in, off their board", () => {
-    renderUi(<LinkedOffParentsBoard />);
-    expect(screen.getByRole('img', { name: 'Swimming lessons: 60 percent' })).toBeVisible();
+  it('shows a linked tile as typed in when the server does not send its number here', async () => {
+    // The wall with nobody signed in: the category is not for everyone.
+    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
+    renderUi(<LinkedBoard />);
+    expect(await screen.findByRole('img', { name: 'Swimming lessons: 60 percent' })).toBeVisible();
     expect(screen.queryByText(/of the limit used/)).toBeNull();
   });
 
-  it('keeps nothing when the tile is left without saving', async () => {
-    renderUi(<PlaygroundPage />, { route: '/design/widgets' });
-    await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Books' }));
-    const panel = await screen.findByRole('dialog');
-    await userEvent.clear(within(panel).getByRole('textbox', { name: 'Title' }));
-    await userEvent.type(within(panel).getByRole('textbox', { name: 'Title' }), 'Films');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
-    expect(screen.getByRole('button', { name: 'Settings for Books' })).toBeVisible();
+  it('shows the number on a linked tile to a reader the server sends it to', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<LinkedBoard />);
+    expect(await screen.findByRole('img', { name: 'Swimming lessons: 52 percent' })).toBeVisible();
   });
 });

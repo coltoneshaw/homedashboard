@@ -17,7 +17,10 @@ type category struct {
 	// Ref is the budget app's own id for it.
 	Ref string
 	// Month is the first day of the month the numbers are for.
-	Month         dates.Date
+	Month dates.Date
+	// GroupRef is the budget app's own id for the group it is in, which
+	// outlasts the group's name. "" until the month is next read.
+	GroupRef      string
 	Group, Name   string
 	Hidden        bool
 	BudgetedMilli int64
@@ -36,7 +39,7 @@ type category struct {
 
 // same reports whether the budget app's side of two rows agrees.
 func (c *category) same(o *category) bool {
-	return c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
+	return c.GroupRef == o.GroupRef && c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
 		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder &&
 		c.BalanceMilli == o.BalanceMilli && c.GoalType == o.GoalType && c.GoalTargetMilli == o.GoalTargetMilli &&
 		c.GoalPercent == o.GoalPercent
@@ -52,6 +55,7 @@ func (c *category) differs(o *category) string {
 	}{
 		{c.Name != o.Name, "renamed"},
 		{c.Group != o.Group, "moved group"},
+		{c.GroupRef != o.GroupRef && c.Group == o.Group, "group's id"},
 		{c.Hidden != o.Hidden, "hidden or shown"},
 		{c.BudgetedMilli != o.BudgetedMilli, "set aside"},
 		{c.SpentMilli != o.SpentMilli, "spent"},
@@ -68,12 +72,12 @@ func (c *category) differs(o *category) string {
 }
 
 const categoryColumns = `id, outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order,
-	created_at, updated_at, balance_milli, goal_type, goal_target_milli, goal_percent`
+	created_at, updated_at, balance_milli, goal_type, goal_target_milli, goal_percent, group_ref`
 
 func scanCategory(row store.Row) (category, error) {
 	var c category
 	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli, &c.SortOrder,
-		&c.CreatedAt, &c.UpdatedAt, &c.BalanceMilli, &c.GoalType, &c.GoalTargetMilli, &c.GoalPercent)
+		&c.CreatedAt, &c.UpdatedAt, &c.BalanceMilli, &c.GoalType, &c.GoalTargetMilli, &c.GoalPercent, &c.GroupRef)
 	return c, err
 }
 
@@ -91,17 +95,27 @@ func saveCategory(ctx context.Context, q store.Querier, c *category, at time.Tim
 	return store.QueryOne(ctx, q, "save money category", scanCategory, `
 		INSERT INTO money_categories
 			(outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order, created_at, updated_at,
-			 balance_milli, goal_type, goal_target_milli, goal_percent)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12, $13)
+			 balance_milli, goal_type, goal_target_milli, goal_percent, group_ref)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12, $13, $14)
 		ON CONFLICT (month, outside_ref) DO UPDATE
 		SET group_name = EXCLUDED.group_name, name = EXCLUDED.name, hidden = EXCLUDED.hidden,
 		    budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
 		    sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at, balance_milli = EXCLUDED.balance_milli,
 		    goal_type = EXCLUDED.goal_type, goal_target_milli = EXCLUDED.goal_target_milli,
-		    goal_percent = EXCLUDED.goal_percent
+		    goal_percent = EXCLUDED.goal_percent, group_ref = EXCLUDED.group_ref
 		RETURNING `+categoryColumns,
 		c.Ref, c.Month, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.SortOrder, at,
-		c.BalanceMilli, c.GoalType, c.GoalTargetMilli, c.GoalPercent)
+		c.BalanceMilli, c.GoalType, c.GoalTargetMilli, c.GoalPercent, c.GroupRef)
+}
+
+// listShownCategories returns the categories the budget does not hide, of
+// every month from one on: the oldest month first, and each month in the
+// budget's own order.
+func listShownCategories(ctx context.Context, q store.Querier, from dates.Date) ([]category, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money categories from %s", from), scanCategory, `
+		SELECT `+categoryColumns+` FROM money_categories
+		WHERE month >= $1 AND NOT hidden
+		ORDER BY month, sort_order, id`, from)
 }
 
 // keptMonth is one month that is kept, with how many categories it has.
@@ -121,7 +135,7 @@ func listMonths(ctx context.Context, q store.Querier) ([]keptMonth, error) {
 
 // namedCategory is a category as a parent knows it: its name and its group.
 type namedCategory struct {
-	Ref, Group, Name string
+	Ref, GroupRef, Group, Name string
 }
 
 // listCategoryNames returns the categories of the latest month kept that the
@@ -129,9 +143,9 @@ type namedCategory struct {
 func listCategoryNames(ctx context.Context, q store.Querier) ([]namedCategory, error) {
 	return store.QueryAll(ctx, q, "list money category names", func(row store.Row) (namedCategory, error) {
 		var c namedCategory
-		err := row.Scan(&c.Ref, &c.Group, &c.Name)
+		err := row.Scan(&c.Ref, &c.GroupRef, &c.Group, &c.Name)
 		return c, err
-	}, `SELECT outside_ref, group_name, name FROM money_categories
+	}, `SELECT outside_ref, group_ref, group_name, name FROM money_categories
 		WHERE NOT hidden AND month = (SELECT max(month) FROM money_categories)
 		ORDER BY sort_order, id`)
 }

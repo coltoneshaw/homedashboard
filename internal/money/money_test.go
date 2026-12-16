@@ -106,7 +106,7 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(r.URL.Path, "/months/2026-11-01"), strings.HasSuffix(r.URL.Path, "/months/2026-10-01"):
 		f.olderCalls++
 		_, _ = w.Write([]byte(`{"data":{"month":{"categories":[
-		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":700000,"activity":-650000,
+		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":700000,"activity":-650000,
 		 "balance":50000,"goal_type":"NEED","goal_target":700000,"goal_percentage_complete":100}]}}}`))
 	case strings.HasSuffix(r.URL.Path, "/accounts"), strings.HasSuffix(r.URL.Path, "/payees"),
 		strings.HasSuffix(r.URL.Path, "/transactions"), strings.HasSuffix(r.URL.Path, "/scheduled_transactions"):
@@ -166,8 +166,8 @@ func (f *fakeYNAB) ledger(w http.ResponseWriter, r *http.Request) {
 func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	t.Parallel()
 	fake := &fakeYNAB{status: http.StatusOK, month: `{"data":{"month":{"month":"2026-12-01","categories":[
-		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
-		{"id":"c-eating","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
+		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
+		{"id":"c-eating","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
 		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0}]}}}`}
 	ynab := httptest.NewServer(fake)
 	t.Cleanup(ynab.Close)
@@ -273,8 +273,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// The same month sent in another order is no change at all.
 	fake.set(func(f *fakeYNAB) {
 		f.month = `{"data":{"month":{"month":"2026-12-01","categories":[
-		{"id":"c-eating","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
-		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340}]}}}`
+		{"id":"c-eating","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
+		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340}]}}}`
 	})
 	env.Clock.Advance(time.Minute)
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil), http.StatusOK)
@@ -451,7 +451,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// moved, a category went away.
 	fake.set(func(f *fakeYNAB) {
 		f.month = `{"data":{"month":{"categories":[
-		{"id":"c-groceries","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-500000}]}}}`
+		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-500000}]}}}`
 	})
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/budget",
 		wire.IntegrationInput{Settings: map[string]string{"budget": "family"}}), http.StatusOK)

@@ -15,10 +15,6 @@ interface TilePreviewProperties {
   placement: Placement;
   personId: number | undefined;
   /**
-  True when the board it is drawn for is the parents' own.
-  */
-  isParentsBoard?: boolean;
-  /**
   Small, for a gallery of many. Left out, the size it is on the wall.
   */
   isSmall?: boolean;
@@ -40,7 +36,6 @@ export function TilePreview({
   widget,
   placement,
   personId,
-  isParentsBoard = false,
   isSmall = false,
   isSample = false,
   box,
@@ -50,7 +45,6 @@ export function TilePreview({
     placement,
     sizes: widget.sizes,
     ...(personId !== undefined && { personId }),
-    ...(isParentsBoard && { isParentsBoard }),
     isArranging: false,
     onResize: nothing,
     onGrab: nothing,

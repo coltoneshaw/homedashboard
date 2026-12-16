@@ -36,6 +36,7 @@ import type {
   ModuleInput,
   ModuleList,
   ModuleSettings,
+  MoneyBudget,
   Notice,
   NoticeInput,
   NoticeList,
@@ -92,6 +93,7 @@ export interface Routes {
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
   'PUT /modules/{id}/settings': { path: { id: string }; body: ModuleSettings; response: ModuleSettings };
+  'GET /money/budget': { response: MoneyBudget };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };

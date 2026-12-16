@@ -88,7 +88,7 @@ describe('TodayPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Put Lights on this page' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /budget/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Monthly check-in/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Waiting for a yes/ })).not.toBeInTheDocument();
   });
 });

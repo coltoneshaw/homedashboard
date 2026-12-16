@@ -1561,6 +1561,115 @@
         ],
         "type": "object"
       },
+      "MoneyBudget": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCategory"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "days": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 28,
+            "type": "integer"
+          },
+          "gone": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "day",
+          "days",
+          "gone",
+          "categories"
+        ],
+        "type": "object"
+      },
+      "MoneyCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "limit",
+              "pot"
+            ],
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "kind",
+          "percent",
+          "months"
+        ],
+        "type": "object"
+      },
+      "MoneyMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "percent"
+        ],
+        "type": "object"
+      },
       "MonthDay": {
         "additionalProperties": false,
         "properties": {
@@ -4850,6 +4959,50 @@
         "x-topics": [
           "modules"
         ]
+      }
+    },
+    "/money/budget": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Never an amount. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "operationId": "get-money-budget",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyBudget"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "This month's budget, as shares",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
       }
     },
     "/notices": {
