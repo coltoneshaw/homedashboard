@@ -43,7 +43,10 @@ import type {
   LivePing,
   MoneyBudget,
   MoneyCategory,
+  MoneyComing,
+  MoneyGroup,
   MoneyMonth,
+  MoneyReview,
   Person,
   PersonDetail,
   PersonDetailList,
@@ -805,6 +808,71 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
         months: [moneyMonth({ month: '2026-11-01', percent: 39 }), moneyMonth({ percent: 42 })],
       }),
     ],
+    groups: [
+      moneyGroup(),
+      moneyGroup({
+        id: 'money.group.g-kids',
+        name: 'Kids',
+        percent: 72,
+        months: [moneyMonth({ percent: 72 })],
+      }),
+    ],
+    total: moneyGroup({ id: 'money.budget', name: 'The whole budget', percent: 61 }),
+    ...overrides,
+  };
+}
+
+/**
+Several limits together: Everyday, a little over half used.
+*/
+function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
+  return {
+    id: 'money.group.g-everyday',
+    name: 'Everyday',
+    percent: 58,
+    months: [moneyMonth({ month: '2026-11-01', percent: 95 }), moneyMonth({ percent: 58 })],
+    ...overrides,
+  };
+}
+
+/**
+The next two weeks from December 14: pay coming in tomorrow, rent on Friday.
+*/
+export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
+  return {
+    until: '2026-12-27',
+    items: [
+      {
+        id: 's-pay',
+        payee: 'Work',
+        on: '2026-12-15',
+        category: '',
+        every: 'every_other_week',
+        isIncome: true,
+      },
+      {
+        id: 's-rent',
+        payee: 'Rent',
+        on: '2026-12-18',
+        category: 'Home',
+        every: 'monthly',
+        isIncome: false,
+      },
+    ],
+    ...overrides,
+  };
+}
+
+/**
+Two to approve and one without a category, in YNAB.
+*/
+export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
+  return {
+    unapproved: 2,
+    uncategorized: 1,
+    app: 'YNAB',
+    link: 'https://app.ynab.com/family/budget',
+    linkLabel: 'Open in YNAB',
     ...overrides,
   };
 }

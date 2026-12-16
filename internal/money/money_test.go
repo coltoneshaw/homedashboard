@@ -267,8 +267,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 			budget = append(budget, thing)
 		}
 	}
-	if len(budget) != 6 || budget[5].ID != "money.account.a-check" || budget[0].ID != "money.budget" || budget[1].Name != "Everyday" || budget[1].Parent != "money.budget" ||
-		budget[2].Parent != budget[1].ID || budget[3].ID != "money.category.c-groceries" || budget[4].ID != "money.accounts" ||
+	if len(budget) != 7 || budget[6].ID != "money.account.a-check" || budget[4].ID != "money.ledger" || budget[0].ID != "money.budget" || budget[1].Name != "Everyday" || budget[1].Parent != "money.budget" ||
+		budget[2].Parent != budget[1].ID || budget[3].ID != "money.category.c-groceries" || budget[5].ID != "money.accounts" ||
 		slices.ContainsFunc(budget, func(thing wire.VisibleThing) bool { return thing.IsOpen }) {
 		t.Fatalf("the budget as things: %+v", budget)
 	}

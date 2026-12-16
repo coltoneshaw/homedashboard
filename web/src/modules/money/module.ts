@@ -5,8 +5,13 @@ import { MoneyPage } from './MoneyPage';
 import {
   approvalsWidget,
   budgetWidget,
+  categoryWidget,
   checkInWidget,
+  comingWidget,
   decidedWidget,
+  leftWidget,
+  potsWidget,
+  reviewWidget,
   yearSoFarWidget,
 } from './widgets';
 
@@ -20,6 +25,17 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
+  widgets: [
+    budgetWidget,
+    leftWidget,
+    potsWidget,
+    categoryWidget,
+    comingWidget,
+    reviewWidget,
+    yearSoFarWidget,
+    approvalsWidget,
+    decidedWidget,
+    checkInWidget,
+  ],
   metrics: moneyMetrics,
 });

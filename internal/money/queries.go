@@ -471,3 +471,24 @@ func countKept(ctx context.Context, q store.Querier) (kept, error) {
 	}, `SELECT (SELECT count(id) FROM money_accounts), (SELECT count(id) FROM money_payees),
 		(SELECT count(id) FROM money_transactions WHERE parent_ref = ''), (SELECT count(id) FROM money_scheduled WHERE parent_ref = '')`)
 }
+
+// waiting is how much in the ledger waits for a parent.
+type waiting struct {
+	Unapproved, Uncategorized int
+}
+
+// countWaiting counts the transactions not yet approved, and the
+// transactions and lines in an account on the budget with no category. A
+// split is counted by its lines, not itself; a transfer needs no category.
+func countWaiting(ctx context.Context, q store.Querier) (waiting, error) {
+	return store.QueryOne(ctx, q, "count money waiting", func(row store.Row) (waiting, error) {
+		var w waiting
+		err := row.Scan(&w.Unapproved, &w.Uncategorized)
+		return w, err
+	}, `SELECT
+		(SELECT count(id) FROM money_transactions WHERE parent_ref = '' AND NOT approved),
+		(SELECT count(t.id) FROM money_transactions t
+		 JOIN money_accounts a ON a.outside_ref = t.account_ref AND a.on_budget
+		 WHERE t.category_ref = '' AND t.transfer_account_ref = ''
+		   AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref))`)
+}

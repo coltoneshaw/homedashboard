@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory } from '@/test/wireFixtures';
+import { moneyBudget, moneyCategory, moneyComing, moneyReview } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
@@ -22,7 +22,11 @@ function wordsOnScreen(): string {
 The Money page over a server that sends this reader `budget`.
 */
 function open(budget: MoneyBudget = moneyBudget()) {
-  stubApi({ 'GET /money/budget': () => budget });
+  stubApi({
+    'GET /money/budget': () => budget,
+    'GET /money/coming': () => moneyComing(),
+    'GET /money/review': () => moneyReview(),
+  });
   renderUi(<MoneyPage />, { route: '/money' });
 }
 

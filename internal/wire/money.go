@@ -43,4 +43,68 @@ type MoneyBudget struct {
 	// order. A category the budget hides, or one with neither a limit this
 	// month nor a target, is not among them.
 	Categories []MoneyCategory `json:"categories"`
+	// Groups are the budget's groups that hold a limit the reader may see,
+	// each as how much of those limits is used together, in the budget's
+	// order.
+	Groups []MoneyGroup `json:"groups"`
+	// Total is every limit the reader may see, together: how much of the
+	// month's spending money is used. Left out when they may see none.
+	Total *MoneyGroup `json:"total,omitempty"`
+}
+
+// MoneyGroup is several limits taken together, as a share, never an amount:
+// a group of the budget, or all of it.
+type MoneyGroup struct {
+	// ID is "money.group.<the budget's own id>" for a group, and
+	// "money.budget" for the whole budget.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Percent is how much of what was set aside in its limits is spent:
+	// 100 or more is over.
+	Percent int `json:"percent" minimum:"0" maximum:"999"`
+	// Months is the year that is kept, the oldest first and this month
+	// last, over the same categories.
+	Months []MoneyMonth `json:"months"`
+}
+
+// MoneyComing is the answer from GET /api/v1/money/coming: what is
+// scheduled in the next days, by who is paid and when. Never an amount.
+type MoneyComing struct {
+	// Until is the last day it looks at, YYYY-MM-DD.
+	Until string `json:"until" format:"date"`
+	// Items are the soonest first. Empty when nothing is coming, or the
+	// reader may not see what is scheduled.
+	Items []MoneyComingItem `json:"items"`
+}
+
+// MoneyComingItem is one scheduled transaction.
+type MoneyComingItem struct {
+	// ID is the budget app's own id for it.
+	ID string `json:"id"`
+	// Payee is who is paid, or who pays when IsIncome.
+	Payee string `json:"payee"`
+	// On is the day it next comes, YYYY-MM-DD.
+	On string `json:"on" format:"date"`
+	// Category is the category it is in; "" for a split or a transfer.
+	Category string `json:"category"`
+	// Every is how often it comes.
+	Every string `json:"every" enum:"once,daily,weekly,every_other_week,twice_a_month,every_4_weeks,monthly,every_other_month,every_3_months,every_4_months,twice_a_year,yearly,every_other_year,other" tstype:"'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other'"`
+	// IsIncome says money comes in rather than goes out.
+	IsIncome bool `json:"isIncome"`
+}
+
+// MoneyReview is the answer from GET /api/v1/money/review: how much in the
+// budget app waits for a parent, as counts.
+type MoneyReview struct {
+	// Unapproved is how many transactions wait to be approved.
+	Unapproved int `json:"unapproved" minimum:"0"`
+	// Uncategorized is how many transactions, or lines of a split, in an
+	// account on the budget have no category yet.
+	Uncategorized int `json:"uncategorized" minimum:"0"`
+	// App names the budget app they are in, and Link is where a parent
+	// opens the budget in it with LinkLabel on the button. All three are ""
+	// until the budget has been read.
+	App       string `json:"app"`
+	Link      string `json:"link"`
+	LinkLabel string `json:"linkLabel"`
 }

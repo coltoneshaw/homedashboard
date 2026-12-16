@@ -3,12 +3,16 @@ import type { Placement } from '@/shared/board';
 import { monthName } from './budgetWords';
 
 /**
-How the Money screen starts: the month's budget, what is waiting for a yes
-over what was decided, and the money goals; under them the year so far and
-the monthly check-in.
+How the Money screen starts: the month's budget beside what is left to
+spend and the pots; what is coming up and what waits for a parent; then
+what the family asked for, the money goals, the year and the check-in.
 */
 const defaults: readonly Placement[] = [
   { id: 'money.budget', widget: 'money.budget', size: '2x2' },
+  { id: 'money.left', widget: 'money.left', size: '2x1' },
+  { id: 'money.review', widget: 'money.review', size: '1x1' },
+  { id: 'money.pots', widget: 'money.pots', size: '2x2' },
+  { id: 'money.coming', widget: 'money.coming', size: '2x1' },
   { id: 'money.approvals', widget: 'money.approvals', size: '2x1' },
   { id: 'goals.money', widget: 'goals.money', size: '2x2' },
   { id: 'money.decided', widget: 'money.decided', size: '2x1' },

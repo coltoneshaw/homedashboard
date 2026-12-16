@@ -33,3 +33,29 @@ func SaveCategory(ctx context.Context, db *store.DB, c *Category) error {
 	_, err := saveCategory(ctx, db, c, db.Now())
 	return err
 }
+
+// Account is a kept account, for the tests.
+type Account = account
+
+// SaveAccount is saveAccount at the store's own time, for the tests.
+func SaveAccount(ctx context.Context, db *store.DB, a *Account) error {
+	return saveAccount(ctx, db, a, db.Now())
+}
+
+// SaveTransaction is saveTransaction at the store's own time, for the tests.
+func SaveTransaction(ctx context.Context, db *store.DB, t *Transaction) error {
+	return saveTransaction(ctx, db, t, db.Now())
+}
+
+// Scheduled is a kept scheduled transaction or line, for the tests.
+type Scheduled = scheduled
+
+// SaveScheduled is saveScheduled at the store's own time, for the tests.
+func SaveScheduled(ctx context.Context, db *store.DB, s *Scheduled) error {
+	return saveScheduled(ctx, db, s, db.Now())
+}
+
+// SaveRead records that a kind was read from an app's budget, for the tests.
+func SaveRead(ctx context.Context, db *store.DB, kind, app, budget string) error {
+	return saveRead(ctx, db, kind, read{App: app, Budget: budget, Cursor: "1"}, db.Now())
+}

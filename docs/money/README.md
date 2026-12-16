@@ -83,11 +83,11 @@ The Money page is a board (`MoneyPage`, `isParentsBoard`), closed to all but the
 |---|---|---|---|---|
 | `money.budget` This month's budget | built | Each limit as a bar against the day of the month, fullest first | Any board; reader's categories | done |
 | `money.year` How the year is going | built | One limit, a mark per month: under or over | Any board; follows a category | done |
-| `money.category` One category | new | One category as a big bar, its pace words and this month's marks. Repeatable, `follow` field. The kid's own "fun money" tile | Any board | 2 |
-| `money.left` Left to spend | new | The share of flexible money left against how much of the month has gone (FIN-5). Flexible is the groups a parent picks | Any board; reader's groups | 2 |
-| `money.pots` Pots | new | Pots (balance, balance by, debt) as bars toward their target, the nearest first | Any board; reader's categories | 2 |
-| `money.coming` Coming up | new | What is scheduled in the next two weeks: who is paid and the day, never how much | Parents | 2 |
-| `money.review` To review | new | How many transactions wait for approval or a category, and the link to the app | Parents | 2 |
+| `money.category` One budget category | built | One category as a big bar with its pace words. One tile for each category the reader is sent (`useChoices`): the kid's own "fun money" tile | Any board | done |
+| `money.left` Left to spend | built | How much is left against how much of the month has gone (FIN-5): the whole budget, or a group or limit a parent links it to | Any board; reader's limits | done |
+| `money.pots` Pots | built | Pots (balance, balance by, debt) as bars toward their target, the nearest first | Any board; reader's categories | done |
+| `money.coming` Coming up | built | What is scheduled in the next two weeks: who is paid and the day, money coming in, never how much | Whoever is given Transactions and bills | done |
+| `money.review` To review | built | How many transactions wait for approval or a category, and the link to the app | Whoever is given Transactions and bills | done |
 | `money.approvals` Waiting for a yes | sample | What the family asked to buy | Parents | 4 |
 | `money.decided` Decided | sample | The parents' answers | Parents | 4 |
 | `money.checkin` Monthly check-in | sample | The sit-down, ticked off | Parents | 4 |
@@ -104,9 +104,9 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 | Route | Status | Answers |
 |---|---|---|
 | `GET /money/budget` | built | The month's categories as shares, with a year of months each |
-| `GET /money/groups` | phase 2 | Each group the reader may see as a share, and left to spend |
-| `GET /money/coming` | phase 2 | Scheduled in the next N days: payee, day, category name, never an amount |
-| `GET /money/review` | phase 2 | Counts: waiting for approval, without a category; the app's link |
+| `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
+| `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
+| `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |
 | `GET /money/numbers` | phase 3 | Amounts, only to a parent with a fresh PIN session (`kit` refuses anyone else); `wire.Money` in cents and the currency |
 | `POST /money/transactions/{ref}/approve` | phase 5 | Approve in the app (`source.Writer`); needs a write scope |
 | `GET/POST /money/requests` | phase 4 | What the family asked to buy, and the answer |
@@ -116,7 +116,7 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 | Phase | What | Goals met |
 |---|---|---|
 | **1. The seam** (built) | `source` words and interfaces, YNAB adapter, generic sync, normalized tables, integration key `ynab` | G1, groundwork for all |
-| **2. The wall's money** | groups, left to spend, pots, coming up, to review: routes, widgets, metrics, visibility of groups and scheduled; Money board defaults | G2, G5, G6, G10 |
+| **2. The wall's money** (built) | groups and the whole budget as shares and metrics; left to spend, pots, one category, coming up, to review; "Transactions and bills" as a thing; Money board defaults | G2, G5, G6, G10 |
 | **3. The real numbers** | the unlocked-parent read and `money.numbers`; the budget's currency kept from the app | G3 |
 | **4. Asks and answers** | requests, decisions, check-in on the server (replacing `moneyStore.ts` samples), visibility per asker | G9 |
 | **5. Approving** | `source.Writer` (approve, categorise); YNAB asks for write scope, a parent reconnects | G4 |
@@ -134,7 +134,23 @@ Goals' plug-in (G8) is Goals' phase 8 and builds on phase 1's tables.
 - `00029_money_normalized.sql`: the tables rebuilt in Money's words; they start empty and the next sync reads the budget whole.
 - The integration key is now `ynab`. **Deploying it:** rename `INTEGRATION_BUDGET_CLIENT_ID`/`_SECRET` to `INTEGRATION_YNAB_CLIENT_ID`/`_SECRET`, point the YNAB OAuth app's redirect to `/api/v1/integrations/ynab/authorize/callback`, and connect once from Admin.
 
-## 8. For Goals' phase 8
+## 8. Who can get into Money
+
+Nothing in Money is shown by the browser deciding to; every answer is cut down on the server (`kit.Sees`), and every test of it is table-driven over who is asking (`read_test.go`, `ledger_test.go`).
+
+| What | Starts as | Opened by |
+|---|---|---|
+| The Money page | the parents' alone (`Closed` in `internal/modules`) | a rule on `money.page` |
+| Each category, group, the whole budget | the parents' alone | a rule on `money.budget`, a group or a category; the nearest rule wins |
+| A group's or the whole budget's share | added up from only the categories the reader is sent | follows the categories |
+| Transactions and bills (coming up, to review) | the parents' alone | a rule on `money.ledger` only: giving a category or the whole budget does not open it |
+| Accounts | the parents' alone | a rule on `money.accounts` or one account (no screen reads them yet) |
+| Real amounts (phase 3) | nobody but a parent with a fresh PIN | never a rule: no visibility setting can open them |
+| Admin's view of what the sync holds | parents (Admin) | never |
+
+A reader who may not see something is sent nothing, not a refusal, so a screen learns nothing of what it was not given. Nobody signed in is refused (401).
+
+## 9. For Goals' phase 8
 
 Goals' [phase-08-money-plugin.md](https://github.com/coltoneshaw/homedashboard/blob/goals/docs/docs/goals/build/phase-08-money-plugin.md) was written against the YNAB-shaped tables. What changed under it:
 

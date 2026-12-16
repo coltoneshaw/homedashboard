@@ -659,6 +659,105 @@
           "notices": []
         },
         {
+          "id": "money.left",
+          "name": "Left to spend",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2",
+            "3x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "follow",
+              "label": "Which part of the budget",
+              "kind": "follow"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.pots",
+          "name": "Pots",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x2",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.category",
+          "name": "One budget category",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "3x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.coming",
+          "name": "Coming up",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "1x2",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.review",
+          "name": "To review",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.year",
+          "name": "How the year is going",
+          "sizes": [
+            "2x1",
+            "3x1",
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "follow",
+              "label": "Which limit",
+              "kind": "follow"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.approvals",
           "name": "Waiting for a yes",
           "sizes": [
@@ -684,26 +783,6 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": true,
-          "notices": []
-        },
-        {
-          "id": "money.year",
-          "name": "How the year is going",
-          "sizes": [
-            "2x1",
-            "3x1",
-            "1x1"
-          ],
-          "isRepeatable": false,
-          "settings": [
-            {
-              "key": "follow",
-              "label": "Which limit",
-              "kind": "follow"
-            }
-          ],
-          "isPersonal": false,
-          "isParentsOnly": false,
           "notices": []
         },
         {

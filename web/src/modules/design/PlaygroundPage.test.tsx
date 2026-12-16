@@ -98,7 +98,8 @@ describe('PlaygroundPage', () => {
   });
 
   it('does not ask for a link when the server sends this reader no numbers', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
+    const { total: _none, ...nothing } = moneyBudget({ categories: [], groups: [] });
+    stubApi({ 'GET /money/budget': () => nothing });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));

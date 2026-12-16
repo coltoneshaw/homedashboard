@@ -1,11 +1,11 @@
 import { api } from '@/lib/api';
-import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
+import type { MoneyBudget, MoneyCategory, MoneyGroup } from '@/lib/wire';
 import type { Metric, MetricSource } from '@/shared/board';
 import type { GoalStatusName, TrendPoint } from '@/shared/ds';
 import { monthShort } from './budgetWords';
 import { moneyKeys } from './useBudget';
 
-function history(category: MoneyCategory): TrendPoint[] {
+function history(category: MoneyCategory | MoneyGroup): TrendPoint[] {
   return category.months.map((each) => ({ label: monthShort(each.month), value: each.percent }));
 }
 
@@ -49,10 +49,30 @@ function metricOf(category: MoneyCategory, gone: number): Metric {
 }
 
 /**
-The budget as numbers to follow, for a goal or a tile.
+Several limits together as a number to follow: a group, or the whole budget.
+*/
+function groupMetric(group: MoneyGroup, gone: number): Metric {
+  return {
+    id: group.id,
+    name: group.name,
+    place: 'Money',
+    type: 'limit',
+    progress: { kind: 'limit', used: group.percent, pace: gone },
+    status: limitStatus(group.percent, gone),
+    history: history(group),
+  };
+}
+
+/**
+The budget as numbers to follow, for a goal or a tile: the whole of it, each
+group, then each category.
 */
 function metricsOf(budget: MoneyBudget): readonly Metric[] {
-  return budget.categories.map((category) => metricOf(category, budget.gone));
+  return [
+    ...(budget.total ? [groupMetric(budget.total, budget.gone)] : []),
+    ...budget.groups.map((group) => groupMetric(group, budget.gone)),
+    ...budget.categories.map((category) => metricOf(category, budget.gone)),
+  ];
 }
 
 /**
