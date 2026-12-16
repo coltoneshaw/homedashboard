@@ -349,6 +349,9 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           allowDecimal={false}
           min={field.min}
           max={field.max}
+          // Out of range is said under the field when the form is sent, not
+          // quietly changed to the nearest bound when the field is left.
+          clampBehavior="none"
           value={typeof value === 'number' && !Number.isNaN(value) ? value : ''}
           error={error}
           onChange={(next) => {

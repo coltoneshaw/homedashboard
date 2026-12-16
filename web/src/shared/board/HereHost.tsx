@@ -1,11 +1,13 @@
 import { hashKey, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { use, useEffect } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
 import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
-import { useStartFace } from './useSession';
+import { StayContext, useIdle } from './useIdle';
+import { useLeave } from './useScreenLock';
+import { useSession, useStartFace } from './useSession';
 
 const sessionKey = hashKey(qk.session.all());
 
@@ -29,6 +31,13 @@ under the screen:
   never on a screen that is not locked, where a parent who typed their PIN
   took the screen on purpose.
 
+And it forgets who is here when nobody touches the screen. After the
+screen's idle seconds (`session.idleSeconds`, or `pinIdleSeconds` on a page
+that asked to stay long) acting for a kid ends, and a session the shell
+opened is signed out. A parent who came in another way (the key at the
+top, a parent's PIN in front of Admin or a tile's action) keeps theirs until
+the server's own PIN idle time ends it, as the key promises.
+
 The rules read every answer the session is given, not only the ones the
 screen is drawn with: kid lock's parent can come and go between two draws.
 */
@@ -37,6 +46,20 @@ export function HereHost() {
   const family = useFamily();
   const here = useHereState();
   const { mutate: startFace } = useStartFace();
+  const session = useSession().data;
+  const stay = use(StayContext);
+  const leave = useLeave();
+
+  const keeps = stay === 'long' ? session?.pinIdleSeconds : session?.idleSeconds;
+  const idleSeconds = session?.personId === undefined ? 0 : (keeps ?? 0);
+  useIdle(idleSeconds, () => {
+    const held = readHere();
+    changeHere({ actingForId: undefined });
+    const isOpenedHere = held.openedForId !== undefined && held.openedForId === session?.personId;
+    if (!isOpenedHere || session.kind !== 'pin') return;
+    changeHere({ openedForId: undefined, faceKidId: undefined });
+    void leave();
+  });
 
   useEffect(() => {
     const current = client.getQueryData<Session>(qk.session.all());
@@ -56,14 +79,14 @@ export function HereHost() {
       const held = readHere();
       changeHere({ actingForId: undefined });
       if (seen.personId === undefined) {
-        changeHere({ isOpenedHere: false, faceKidId: undefined });
+        changeHere({ openedForId: undefined, faceKidId: undefined });
         const kid = held.faceKidId;
         if (kid !== undefined && was.isParent && session?.isLocked === true) {
           startFace(
             { personId: kid },
             {
               onSuccess: () => {
-                changeHere({ isOpenedHere: true, faceKidId: kid });
+                changeHere({ openedForId: kid, faceKidId: kid });
               },
             },
           );
@@ -90,7 +113,7 @@ export function HereHost() {
         // Whoever typed their PIN took the screen on purpose: no kid to put back.
         changeHere({
           asking: undefined,
-          isOpenedHere: true,
+          openedForId: signedIn.personId,
           actingForId: undefined,
           faceKidId: undefined,
         });
