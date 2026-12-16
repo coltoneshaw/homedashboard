@@ -111,6 +111,14 @@ interface WidgetSpec<Settings> {
   */
   isParentsOnly?: boolean;
   /**
+  The ids of other modules that must be switched on for it to be offered:
+  a tile that reads two modules. While any of them is off it is left out
+  of the gallery and skipped on a board, with its place kept, just as when
+  its own module is off. It is about the switch only: a module whose page
+  is kept from the reader is still on.
+  */
+  needs?: readonly string[];
+  /**
   The notice types that are this tile's own, such as `house.doorbell`. What
   is up of those types is added to the tile's coral count. Name a type only
   when the tile does not already count the same things itself.
@@ -179,6 +187,10 @@ export interface Widget {
   */
   isPersonal: boolean;
   isParentsOnly: boolean;
+  /**
+  The ids of other modules that must be on for it to be offered. Empty for most.
+  */
+  needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
@@ -212,6 +224,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     ...(subject !== undefined && { subject }),
     isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,
+    needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>

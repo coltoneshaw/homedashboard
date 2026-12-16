@@ -40,6 +40,10 @@ export interface CatalogueEntry {
     */
     isParentsOnly: boolean;
     /**
+    The other modules that must be on for it to be offered, for a widget that needs any.
+    */
+    needs?: readonly string[];
+    /**
     The notice types whose count the tile carries.
     */
     notices: readonly string[];
@@ -77,6 +81,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
+      ...(widget.needs.length > 0 && { needs: widget.needs }),
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),

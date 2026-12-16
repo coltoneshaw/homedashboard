@@ -126,6 +126,16 @@ defineWidget({ id: 'design.thing', name: 'The thing', subject: 'design.thing', .
 
 `isPersonal: true` is the same as `subject: 'person'`, and a widget that gives both with another kind is refused when it is declared. A widget with no `subject` is offered on every board and may still read `useFrame()?.subject` to narrow what it shows. A widget for one kind that a page puts on a board with no subject by its `defaults` is drawn with `useFrame()?.subject` undefined, and decides for itself what that means. The catalogue lists each widget's `subject`.
 
+## A widget that needs another module
+
+A tile that reads two modules says which other module it needs with `needs`, a list of module ids. It is offered only while every one of them is switched on; a placed tile is skipped, and keeps its place, while one is off (`docs/modules.md` section 7). A widget never checks a switch itself:
+
+```ts
+defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
+```
+
+A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
+
 ## The grid a board is on
 
 A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from "Size of the grid": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.
