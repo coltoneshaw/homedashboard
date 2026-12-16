@@ -13,8 +13,9 @@ import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
 import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
+import { offeredOn } from './offers';
 import { TilePicker } from './TilePicker';
-import type { Placement, Widget } from './widget';
+import type { Placement } from './widget';
 
 interface ArrangeButtonProperties {
   isArranging: boolean;
@@ -41,6 +42,10 @@ interface ArrangeButtonProperties {
   the widgets that are for the parents alone.
   */
   isParentsBoard?: boolean;
+  /**
+  Tiles the page thinks belong on this board: the gallery's first group.
+  */
+  suggests?: readonly Placement[];
   /**
   The board this one starts from. While arranging, it adds "Use this
   layout for every {label}", which saves this board's tiles, less what
@@ -89,6 +94,7 @@ export function ArrangeButton({
   personId,
   palette,
   isParentsBoard = false,
+  suggests,
   template,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
@@ -97,10 +103,11 @@ export function ArrangeButton({
   const [asking, setAsking] = useState<'share' | 'reset'>();
   if (!layout.canArrange) return null;
   const about = subjectOf(subject, personId);
-  const isOffered = (widget: Widget) =>
-    (!palette || palette.includes(widget.id)) &&
-    (widget.subject === undefined || widget.subject === about?.kind) &&
-    (!widget.isParentsOnly || isParentsBoard);
+  const isOffered = offeredOn({
+    ...(palette && { palette }),
+    subject: about,
+    isParentsBoard,
+  });
   return (
     <>
       {isArranging && layout.saveError !== undefined ? (
@@ -202,6 +209,7 @@ export function ArrangeButton({
         modules={registry.modules}
         isOffered={isOffered}
         {...(about && { subject: about })}
+        {...(suggests && { suggests })}
       />
       <Button
         kind={isArranging ? 'primary' : 'quiet'}

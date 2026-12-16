@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
-import { TileFrameContext, TileGrid } from '@/shared/ds';
+import { TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
+import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import { FrameContext, framedSubject, subjectOf } from './frame';
+import { offeredOn } from './offers';
 import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { TileEditor } from './TileEditor';
+import { TilePicker } from './TilePicker';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
 
@@ -41,6 +44,25 @@ interface BoardProperties {
   particular grid. The wall is always six.
   */
   columns?: ComponentProps<typeof TileGrid>['columns'];
+  /**
+  Tiles the page thinks belong on this board, with their settings: the
+  first group of the gallery the "Add a widget" square opens.
+  */
+  suggests?: readonly Placement[];
+  /**
+  The page's say that nobody arranges this board (a thing put away): no
+  "Add a widget" square, whatever the server answers.
+  */
+  isFixed?: boolean;
+  /**
+  The widgets that may be added here, by id, as the Arrange button is given them.
+  */
+  palette?: readonly string[];
+  /**
+  True for a board that is the parents' own: the square offers the tiles
+  for the parents alone, as the Arrange button does.
+  */
+  isParentsBoard?: boolean;
 }
 
 type Drag = NonNullable<TileFrame['arranging']>['drag'];
@@ -89,6 +111,11 @@ A dashboard: the tiles of a layout on one even grid. Each tile is drawn by
 the widget it names, in the shape the layout gives it. The board knows
 nothing about what is inside a tile, and a widget knows nothing about the
 board beyond the shape it was given.
+
+After the last tile, for someone the server says may arrange it, the board
+draws an "Add a widget" square that opens the gallery without pressing
+Arrange: not on a fixed board, one that follows its data, a kid-locked
+screen, or a grid with no free cell.
 */
 export function Board({
   layout,
@@ -97,12 +124,26 @@ export function Board({
   personId,
   rows = 'unit',
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
+  suggests,
+  isFixed = false,
+  palette,
+  isParentsBoard = false,
 }: BoardProperties) {
   const registry = useRegistry();
   const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
   const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
-  const framed = framedSubject(subjectOf(subject, personId));
+  const [isPicking, setIsPicking] = useState(false);
+  const about = subjectOf(subject, personId);
+  const framed = framedSubject(about);
+  // The cells the tiles the board draws take; a grid with none left has no square.
+  let taken = 0;
+  for (const placement of items) {
+    const { cols, rows: down } = tileSpan(placement.size);
+    if (registry.widget(placement.widget)) taken += cols * down;
+  }
+  const hasRoom = !layout.grid || taken < layout.grid.across * layout.grid.down;
+  const canAdd = layout.canArrange && !isFixed && !layout.isFollowing && hasRoom;
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -162,7 +203,27 @@ export function Board({
             />
           ) : null;
         })}
+        {canAdd ? (
+          <AddSquare
+            onOpen={() => {
+              setIsPicking(true);
+            }}
+          />
+        ) : null}
       </TileGrid>
+      {canAdd ? (
+        <TilePicker
+          isOpen={isPicking}
+          onClose={() => {
+            setIsPicking(false);
+          }}
+          layout={layout}
+          modules={registry.modules}
+          isOffered={offeredOn({ ...(palette && { palette }), subject: about, isParentsBoard })}
+          {...(about && { subject: about })}
+          {...(suggests && { suggests })}
+        />
+      ) : null}
       {isArranging && edited && editedWidget ? (
         <TileEditor
           widget={editedWidget}

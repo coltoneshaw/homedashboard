@@ -63,6 +63,16 @@ interface BoardPageProperties extends PageFrame {
   */
   isParentsBoard?: boolean;
   /**
+  Tiles the page thinks belong on this board, with their settings and
+  sizes: the first group of the gallery, less any already on it.
+  */
+  suggests?: readonly Placement[];
+  /**
+  The page's say that nobody arranges this board, whatever the server
+  answers: a thing that has been put away. No Arrange and no "Add a widget".
+  */
+  isFixed?: boolean;
+  /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
   */
@@ -76,7 +86,8 @@ interface BoardPageProperties extends PageFrame {
 /**
 A page that is a board, which is what a module's first page nearly always
 is: the page's frame, the tiles the family arranged (or the ones it starts
-with), and the Arrange button behind a parent's PIN. A page gives its key
+with), the Arrange button and the "Add a widget" square for whoever may
+arrange it. A page gives its key
 and its starting tiles and nothing else. Who may open the page is not its
 business: a page a reader may not see is not in the router they are given.
 A page that needs more than a board (a layout that follows something)
@@ -88,6 +99,8 @@ export function BoardPage({
   subject,
   personId,
   isParentsBoard = false,
+  suggests,
+  isFixed = false,
   grid,
   keeps,
   startsFrom,
@@ -108,14 +121,15 @@ export function BoardPage({
     ...(rewrite && { rewrite }),
   });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
-  const isArrangingNow = isArranging && layout.canArrange;
-  const arrange = (
+  const isArrangingNow = isArranging && layout.canArrange && !isFixed;
+  const arrange = isFixed ? null : (
     <ArrangeButton
       isArranging={isArrangingNow}
       onChange={setIsArranging}
       layout={layout}
       isParentsBoard={isParentsBoard}
       {...(about && { subject: about })}
+      {...(suggests && { suggests })}
       {...(startsFrom !== undefined && template && { template: { key: startsFrom, ...template } })}
     />
   );
@@ -138,7 +152,10 @@ export function BoardPage({
         isArranging={isArrangingNow}
         rows="fit"
         columns={{ base: 1, sm: 2, lg: 6 }}
+        isParentsBoard={isParentsBoard}
+        isFixed={isFixed}
         {...(about && { subject: about })}
+        {...(suggests && { suggests })}
       />
       {children}
     </Page>
