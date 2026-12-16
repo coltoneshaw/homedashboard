@@ -51,6 +51,16 @@
 ### Segments
 <Segments total={20} filled={12} label="Read 20 books" />
 
+### CountStrip
+<CountStrip
+  label="Jobs this week"
+  counts={[
+    { tone: 'good', count: 5, label: 'done' },
+    { tone: 'attention', count: 2, label: 'late' },
+    { tone: 'plain', count: 3, label: 'to do' },
+  ]}
+/>
+
 ### PaceBar
 <PaceBar value={42} pace={48} label="Summer camp fund" />
 

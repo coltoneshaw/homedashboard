@@ -8,6 +8,7 @@ import {
   Callout,
   ComingUp,
   Countdown,
+  CountStrip,
   DataTable,
   Expander,
   Filters,
@@ -92,6 +93,12 @@ function SavedSoFar() {
     </Stack>
   );
 }
+
+const jobCounts = [
+  { tone: 'good', count: 5, label: 'done' },
+  { tone: 'attention', count: 2, label: 'late' },
+  { tone: 'plain', count: 3, label: 'to do' },
+] as const;
 
 const toBuySample = 2;
 const jobsSample = 3;
@@ -464,6 +471,15 @@ export function DesignPage() {
             >
               <Segments total={20} filled={12} label="Read 20 books" />
               <Segments total={3} filled={1} label="Move 3 a week" color={colton.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="CountStrip"
+              use="Several counts of one thing by how they stand: jobs done, late and to do. A count of zero is left out. Its digits hide with the screen's numbers; the shares stay."
+            >
+              <CountStrip label="Jobs this week" counts={jobCounts} />
+              <NumbersHiddenContext value={true}>
+                <CountStrip label="Jobs this week" counts={jobCounts} />
+              </NumbersHiddenContext>
             </Specimen>
             <Specimen
               name="PaceBar"
