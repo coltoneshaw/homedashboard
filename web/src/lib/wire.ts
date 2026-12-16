@@ -606,8 +606,10 @@ export interface MoneyCategory {
    */
   kind: 'limit' | 'pot';
   /**
-   * Percent is how much of this month's limit is used (100 or more is
-   * over), or how far along a pot is.
+   * Percent is how far along a pot is, or how much of a limit is used:
+   * of what there was to spend this month (what is still available and
+   * what has been spent), how much has been spent. 100 is exactly used up
+   * and more is over: only a limit with money left is under 100.
    */
   percent: number /* int */;
   /**
@@ -666,8 +668,8 @@ export interface MoneyGroup {
   id: string;
   name: string;
   /**
-   * Percent is how much of what was set aside in its limits is spent:
-   * 100 or more is over.
+   * Percent is MoneyCategory.Percent for its limits added together: 100
+   * is exactly used up, and more is over.
    */
   percent: number /* int */;
   /**

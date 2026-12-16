@@ -29,7 +29,8 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 		t.Helper()
 		c := money.Category{
 			Ref: ref, Month: month, GroupRef: groupRef, Group: group, Name: name,
-			BudgetedMilli: budgeted, SpentMilli: spent,
+			// Nothing carried over: what is left is what was set aside, less what was spent.
+			BudgetedMilli: budgeted, SpentMilli: spent, BalanceMilli: budgeted - spent,
 		}
 		if more != nil {
 			more(&c)

@@ -1,5 +1,5 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { CategoryTile, LeftTile, PotsTile } from './BudgetTiles';
+import { CategoryTile, LeftTile, PotsTile, WHOLE_BUDGET } from './BudgetTiles';
 import type { CategorySettings, LeftSettings } from './BudgetTiles';
 import { ComingTile, ReviewTile } from './LedgerTiles';
 import { ApprovalsTile, BudgetTile, CheckInTile, DecidedTile, YearSoFarTile } from './MoneyTiles';
@@ -24,7 +24,9 @@ export const yearSoFarWidget = defineWidget({
   sizes: ['2x1', '3x1', '1x1'],
   ...fieldSettings<YearSettings>({
     defaults: { follow: '' },
-    fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', types: ['limit'] }],
+    fields: [
+      { kind: 'follow', key: 'follow', label: 'Which part of the budget', types: ['limit'] },
+    ],
   }),
   Component: YearSoFarTile,
 });
@@ -67,15 +69,9 @@ export const leftWidget = defineWidget({
   name: 'Left to spend',
   sizes: ['2x1', '1x1', '2x2', '3x1'],
   ...fieldSettings<LeftSettings>({
-    defaults: { follow: '' },
+    defaults: { follow: WHOLE_BUDGET },
     fields: [
-      {
-        kind: 'follow',
-        key: 'follow',
-        label: 'Which part of the budget',
-        description: 'Nothing picked is the whole budget.',
-        types: ['limit'],
-      },
+      { kind: 'follow', key: 'follow', label: 'Which part of the budget', types: ['limit'] },
     ],
   }),
   Component: LeftTile,

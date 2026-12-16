@@ -13,17 +13,20 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// keepBudget writes a small budget: two limits in Everyday, last month's
-// Eating out, Philip's pocket money in Kids, and a pot.
+// keepBudget writes a small budget: three limits in Everyday (one a fund
+// saved up over many months), last month's Eating out, Philip's pocket money
+// in Kids, and a pot.
 func keepBudget(t *testing.T, env *apitest.Env) {
 	t.Helper()
 	ctx := context.WithoutCancel(t.Context())
 	this := dates.Of(apitest.Now).MonthStart()
 	for _, c := range []money.Category{
-		{Ref: "c-groceries", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Groceries", BudgetedMilli: 800_000, SpentMilli: 412_340},
-		{Ref: "c-eating", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 263_000},
-		{Ref: "c-eating", Month: this.AddMonths(-1), GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 150_000},
-		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Philip's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000},
+		{Ref: "c-groceries", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Groceries", BudgetedMilli: 800_000, SpentMilli: 412_340, BalanceMilli: 387_660},
+		{Ref: "c-eating", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 263_000, BalanceMilli: -63_000},
+		{Ref: "c-eating", Month: this.AddMonths(-1), GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 150_000, BalanceMilli: 50_000},
+		// Saved up over many months and not spent yet: only this month's 50,000 counts.
+		{Ref: "c-fund", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Christmas", BudgetedMilli: 50_000, BalanceMilli: 1_500_000},
+		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Philip's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000, BalanceMilli: 30_000},
 		{Ref: "c-camp", Month: this, GroupRef: "g-saving", Group: "Saving", Name: "Summer camp", TargetKind: source.TargetBalance, TargetMilli: 2_000_000, TargetPercent: 42},
 	} {
 		if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
@@ -58,9 +61,11 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 		{
 			name:   "a parent, everything",
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) },
-			// Everyday: 675,340 of 1,000,000; last month only Eating out, 75%.
-			groups: []group{{"money.group.g-everyday", 68, 2}, {"money.group.g-kids", 25, 1}},
-			total:  &group{"money.budget", 66, 2},
+			// Everyday: 675,340 spent, and 324,660 left plus the fund's 50,000
+			// set aside this month (not its 1,500,000); last month only Eating
+			// out, 75%.
+			groups: []group{{"money.group.g-everyday", 64, 2}, {"money.group.g-kids", 25, 1}},
+			total:  &group{"money.budget", 63, 2},
 		},
 		{
 			name:   "the wall, nothing given",
@@ -80,8 +85,9 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 				{"money.category.c-eating", wire.VisibilityInput{Audience: "parents"}},
 			},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) },
-			groups: []group{{"money.group.g-everyday", 52, 1}},
-			total:  &group{"money.budget", 52, 1},
+			// Groceries and the fund: 412,340 of 850,000.
+			groups: []group{{"money.group.g-everyday", 49, 1}},
+			total:  &group{"money.budget", 49, 1},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

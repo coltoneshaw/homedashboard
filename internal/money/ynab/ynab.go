@@ -150,7 +150,7 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 	}
 	out := make([]source.Category, 0, len(answer.Data.Month.Categories))
 	for _, c := range answer.Data.Month.Categories {
-		if c.Deleted || c.ID == "" || c.Name == "" {
+		if c.Deleted || c.ID == "" || c.Name == "" || notSpending[c.GroupName] {
 			continue
 		}
 		out = append(out, source.Category{
@@ -164,6 +164,12 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 	}
 	return out, nil
 }
+
+// notSpending are the groups YNAB makes itself, by the names it gives them,
+// which hold money that is not for spending: what is ready to assign, and
+// what is set aside to pay each credit card. Counted as limits they would
+// be "used up" every time a card is paid.
+var notSpending = map[string]bool{"Internal Master Category": true, "Credit Card Payments": true}
 
 // targetKind is YNAB's goal type in Money's words.
 func targetKind(goal string) source.TargetKind {

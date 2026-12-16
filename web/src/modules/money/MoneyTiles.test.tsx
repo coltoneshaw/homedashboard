@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { MoneyBudget, MoneyComing, MoneyReview } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory, moneyComing, moneyReview } from '@/test/wireFixtures';
-import { LeftTile, PotsTile } from './BudgetTiles';
+import { CategoryTile, LeftTile, PotsTile } from './BudgetTiles';
 import { ComingTile, ReviewTile } from './LedgerTiles';
 
 interface Answers {
@@ -30,6 +30,7 @@ function open(
 
 const tiles = {
   left: <LeftTile settings={{ follow: '' }} size="2x1" />,
+  category: <CategoryTile settings={{ category: 'money.category.c-groceries' }} size="2x1" />,
   pots: <PotsTile settings={undefined} size="2x2" />,
   coming: <ComingTile settings={undefined} size="2x2" />,
   review: <ReviewTile />,
@@ -44,20 +45,55 @@ describe('the Money tiles', () => {
     hides?: readonly string[];
   }>([
     {
-      name: 'left to spend is the whole budget against the month',
+      name: 'left to spend is the whole budget against the month, and what in it went over',
       answers: {},
       tile: 'left',
-      shows: ['39% left', 'The whole budget · Going fast'],
+      shows: ['39% left', 'Going fast', 'The whole budget', '17 days left in December', '1 over'],
+      hides: ['used up'],
     },
     {
-      name: 'left to spend says when nothing is left',
+      name: 'left to spend used up is nothing left',
       answers: {
         budget: moneyBudget({
+          total: { id: 'money.budget', name: 'The whole budget', percent: 100, months: [] },
+        }),
+      },
+      tile: 'left',
+      shows: ['Nothing left'],
+      hides: ['Going fast'],
+    },
+    {
+      name: 'left to spend over says so once',
+      answers: {
+        budget: moneyBudget({
+          categories: [moneyCategory()],
           total: { id: 'money.budget', name: 'The whole budget', percent: 104, months: [] },
         }),
       },
       tile: 'left',
-      shows: ['The whole budget · Nothing left this month'],
+      shows: ['Over'],
+      hides: ['Nothing left', 'Going fast'],
+    },
+    {
+      name: 'a category with room says how much is left, once',
+      answers: {},
+      tile: 'category',
+      shows: ['Groceries', '48% left'],
+      hides: ['% used', 'Room left', 'On pace'],
+    },
+    {
+      name: 'a category used up says so once',
+      answers: { budget: moneyBudget({ categories: [moneyCategory({ percent: 100 })] }) },
+      tile: 'category',
+      shows: ['Used up'],
+      hides: ['Nothing left', 'Over'],
+    },
+    {
+      name: 'a category over says so once',
+      answers: { budget: moneyBudget({ categories: [moneyCategory({ percent: 120 })] }) },
+      tile: 'category',
+      shows: ['Over'],
+      hides: ['left', 'Used up'],
     },
     {
       name: 'pots, the nearest first',

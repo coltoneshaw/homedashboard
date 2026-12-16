@@ -170,7 +170,9 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	fake := &fakeYNAB{status: http.StatusOK, month: `{"data":{"month":{"month":"2026-12-01","categories":[
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
 		{"id":"c-eating","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
-		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0}]}}}`}
+		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0},
+		{"id":"c-card","category_group_id":"g-cards","category_group_name":"Credit Card Payments","name":"Visa","budgeted":90000,"activity":-90000},
+		{"id":"c-ready","category_group_id":"g-internal","category_group_name":"Internal Master Category","name":"Inflow: Ready to Assign","budgeted":0,"activity":500000}]}}}`}
 	yn := httptest.NewServer(fake)
 	t.Cleanup(yn.Close)
 	api, app := apitest.WithOutside("https://api.ynab.com", yn.URL), apitest.WithOutside("https://app.ynab.com", yn.URL)
@@ -250,7 +252,9 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("after connecting: %+v", connected)
 	}
 	rows := kept(t, env)
-	// Kept by group then name: YNAB's own order is not steady.
+	// Kept by group then name: YNAB's own order is not steady. What YNAB
+	// keeps for paying cards and for what is ready to assign is not spending,
+	// and is not kept.
 	if len(rows) != 2 || rows[1].Name != "Groceries" || rows[1].BudgetedMilli != 800000 || rows[1].SpentMilli != 412340 ||
 		rows[0].Name != "Eating out" || rows[0].Group != "Everyday" {
 		t.Fatalf("kept after the first sync: %+v", rows)

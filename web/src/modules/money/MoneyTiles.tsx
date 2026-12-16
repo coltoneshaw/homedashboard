@@ -13,7 +13,7 @@ import {
   tileSpan,
   Title,
 } from '@/shared/ds';
-import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
+import { byAttention, isOver, isUsedUp, stateWords } from './budgetWords';
 import { sampleCheckIn } from './moneyFixtures';
 import type { Approval } from './moneyFixtures';
 import { useMoney } from './moneyStore';
@@ -66,15 +66,17 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
     >
       {(data) => {
         const categories = byAttention(data.categories);
-        const over = categories.filter((category) => isOverLimit(category)).length;
+        const over = categories.filter((category) => isOver(category)).length;
+        const usedUp = categories.filter((category) => isUsedUp(category)).length;
         const shown = categories.slice(0, room);
         return (
           <>
-            <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
-              {over > 0
-                ? `${over} of ${categories.length} at their limit`
-                : 'Every category has room left'}
-            </Text>
+            <Group gap="xs">
+              <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
+                {over > 0 ? `${over} over` : 'Nothing over'}
+              </Text>
+              {usedUp > 0 ? <Text tone="quiet">{`· ${usedUp} used up`}</Text> : null}
+            </Group>
             <Stack
               gap="xs"
               flex={1}
@@ -82,32 +84,30 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
               role="list"
               aria-label="Budget by category"
             >
-              {shown.map((category) => (
-                <Box key={category.id} role="listitem">
-                  <Group justify="space-between" wrap="nowrap" gap="sm">
-                    <Text kind="strong">{category.name}</Text>
-                    <Group gap="sm" wrap="nowrap">
-                      <Text size="sm" tone="quiet" visibleFrom="xs">
-                        {paceWords(category, data.gone)}
-                      </Text>
-                      <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
-                        {usedWords(category)}
-                      </Badge>
+              {shown.map((category) => {
+                const state = stateWords(category, data.gone);
+                return (
+                  <Box key={category.id} role="listitem">
+                    <Group justify="space-between" wrap="nowrap" gap="sm">
+                      <Text kind="strong">{category.name}</Text>
+                      {state ? (
+                        <Badge tone={isOver(category) ? 'attention' : 'plain'}>{state}</Badge>
+                      ) : null}
                     </Group>
-                  </Group>
-                  <PaceBar
-                    value={Math.min(category.percent, 100)}
-                    pace={data.gone}
-                    label={`${category.name}, ${usedWords(category)}`}
-                    size="lg"
-                    {...(isOverLimit(category) ? { color: 'coral' } : {})}
-                  />
-                </Box>
-              ))}
+                    <PaceBar
+                      value={Math.min(category.percent, 100)}
+                      pace={data.gone}
+                      label={`${category.name}, ${state ?? `${category.percent}% used`}`}
+                      size="lg"
+                      {...(isOver(category) ? { color: 'coral' } : {})}
+                    />
+                  </Box>
+                );
+              })}
             </Stack>
             {categories.length > shown.length ? (
               <Text size="sm" tone="quiet">
-                {`And ${categories.length - shown.length} more with more room`}
+                {`And ${categories.length - shown.length} more`}
               </Text>
             ) : null}
           </>
@@ -138,15 +138,15 @@ export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
       <WidgetTile label="How the year is going">
         <Notice
           kind="empty"
-          title="No category picked"
-          detail="While arranging, set this tile to one of the budget's limits."
+          title="Nothing picked yet"
+          detail="While arranging, pick which part of the budget this tile follows."
         />
       </WidgetTile>
     );
   }
   const stateOf = (value: number, index: number) => {
     if (index === months.length - 1) return 'now' as const;
-    return value >= 100 ? ('missed' as const) : ('done' as const);
+    return value > 100 ? ('missed' as const) : ('done' as const);
   };
   const marks = months.map((month, index) => ({
     label: month.label.slice(0, 1),

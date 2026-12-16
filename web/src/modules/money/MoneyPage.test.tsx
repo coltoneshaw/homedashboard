@@ -35,7 +35,7 @@ describe('MoneyPage', () => {
     resetBoards();
   });
 
-  it('lists the limits the server sends, the ones reached first, as percentages', async () => {
+  it('lists the limits the server sends, the ones over first, saying only what the bar cannot', async () => {
     open();
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
@@ -43,14 +43,13 @@ describe('MoneyPage', () => {
     // The pot is not a limit: it is something to follow, not a bar here.
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Eating out');
-    expect(rows[0]).toHaveTextContent('Limit reached');
-    expect(rows[0]).toHaveTextContent('Nothing left this month');
+    expect(rows[0]).toHaveTextContent('Over');
     expect(rows[1]).toHaveTextContent('Kids activities');
-    expect(rows[1]).toHaveTextContent('72% used');
     expect(rows[1]).toHaveTextContent('Going fast');
-    expect(rows[2]).toHaveTextContent('Groceries');
-    expect(rows[2]).toHaveTextContent('On pace');
-    expect(screen.getByText('1 of 3 at their limit')).toBeVisible();
+    // Under the month's pace: the bar says it all.
+    expect(rows[2]).toHaveTextContent(/^Groceries$/);
+    // Said by this month's budget, and by Left to spend for the whole of it.
+    expect(screen.getAllByText('1 over')).toHaveLength(2);
     expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
   });
 
@@ -64,9 +63,8 @@ describe('MoneyPage', () => {
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Philip's pocket money");
-    expect(rows[0]).toHaveTextContent('Room left');
-    expect(screen.getByText('Every category has room left')).toBeVisible();
+    expect(rows[0]).toHaveTextContent(/^Philip's pocket money$/);
+    expect(screen.getByText('Nothing over')).toBeVisible();
     expect(screen.queryByText('Groceries')).toBeNull();
   });
 
@@ -78,14 +76,14 @@ describe('MoneyPage', () => {
 
   it('shows the year of the limit its tile is set to, a mark a month', async () => {
     open();
-    expect(await screen.findByText('No category picked')).toBeVisible();
+    expect(await screen.findByText('Nothing picked yet')).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(
       screen.getByRole('button', { name: 'Settings for How the year is going' }),
     );
     const panel = await screen.findByRole('dialog');
     // Only the limits are offered: a pot has no month to go over.
-    const which = await within(panel).findByRole('combobox', { name: 'Which limit' });
+    const which = await within(panel).findByRole('combobox', { name: 'Which part of the budget' });
     expect(within(which).queryByRole('option', { name: 'Money: Summer camp' })).toBeNull();
     await userEvent.selectOptions(which, 'Money: Eating out budget');
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));

@@ -35,47 +35,53 @@ export function monthName(month: string): string {
 }
 
 /**
-Whether a category has used all of its limit.
+Whether a limit has gone over: less than nothing is left. Only this is bad;
+a limit used up exactly is what it was for.
 */
-export function isOverLimit(category: Pick<MoneyCategory, 'percent'>): boolean {
-  return category.percent >= 100;
+export function isOver(category: Pick<MoneyCategory, 'percent'>): boolean {
+  return category.percent > 100;
 }
 
 /**
-The limits of a budget with the ones that are reached first, then the fullest.
+Whether a limit is used up exactly: nothing left, and not over.
+*/
+export function isUsedUp(category: Pick<MoneyCategory, 'percent'>): boolean {
+  return category.percent === 100;
+}
+
+/**
+The limits of a budget, the ones that went over first, then the fullest.
 */
 export function byAttention(categories: readonly MoneyCategory[]): readonly MoneyCategory[] {
   return categories
     .filter((category) => category.kind === 'limit')
-    .toSorted((a, b) => Number(isOverLimit(b)) - Number(isOverLimit(a)) || b.percent - a.percent);
+    .toSorted((a, b) => b.percent - a.percent);
 }
 
 /**
-How much of a category is used, in words. Never an amount.
-*/
-export function usedWords(category: Pick<MoneyCategory, 'percent'>): string {
-  return isOverLimit(category) ? 'Limit reached' : `${category.percent}% used`;
-}
-
-/**
-How far past the month a category can be and still count as on pace, in percent.
+How far past the month a limit can be used before it is going fast, in percent.
 */
 const ROOM = 10;
 
 /**
-How a category is going against how much of the month has gone.
+What a limit's bar cannot say by itself, in a word or two, or nothing: that
+it went over, that it is used up, or that it is going faster than the month.
 */
-export function paceWords(category: Pick<MoneyCategory, 'percent'>, monthGone: number): string {
-  if (isOverLimit(category)) return 'Nothing left this month';
-  if (category.percent > monthGone + ROOM) return 'Going fast';
-  return category.percent > monthGone ? 'On pace' : 'Room left';
+export function stateWords(
+  category: Pick<MoneyCategory, 'percent'>,
+  monthGone: number,
+): string | undefined {
+  if (isOver(category)) return 'Over';
+  if (isUsedUp(category)) return 'Used up';
+  return category.percent > monthGone + ROOM ? 'Going fast' : undefined;
 }
 
 /**
 How much of a limit is left, in words. Never an amount.
 */
 export function leftWords(percent: number): string {
-  return percent >= 100 ? 'Nothing left' : `${100 - percent}% left`;
+  if (percent > 100) return 'Over';
+  return percent === 100 ? 'Nothing left' : `${100 - percent}% left`;
 }
 
 /**

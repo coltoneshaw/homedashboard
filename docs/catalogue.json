@@ -749,7 +749,7 @@
           "settings": [
             {
               "key": "follow",
-              "label": "Which limit",
+              "label": "Which part of the budget",
               "kind": "follow"
             }
           ],

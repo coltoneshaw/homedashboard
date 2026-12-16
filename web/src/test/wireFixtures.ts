@@ -772,7 +772,7 @@ export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCate
 }
 
 /**
-December as a parent is sent it: three limits, one of them reached, and a pot.
+December as a parent is sent it: three limits, one of them over, and a pot.
 */
 export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
   return {

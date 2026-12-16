@@ -10,7 +10,7 @@ function history(category: MoneyCategory | MoneyGroup): TrendPoint[] {
 }
 
 function limitStatus(used: number, gone: number): GoalStatusName {
-  if (used >= 100) return 'behind';
+  if (used > 100) return 'behind';
   return used > gone ? 'push' : 'on-track';
 }
 

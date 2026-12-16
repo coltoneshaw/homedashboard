@@ -59,3 +59,6 @@ func SaveScheduled(ctx context.Context, db *store.DB, s *Scheduled) error {
 func SaveRead(ctx context.Context, db *store.DB, kind, app, budget string) error {
 	return saveRead(ctx, db, kind, read{App: app, Budget: budget, Cursor: "1"}, db.Now())
 }
+
+// Used is used, for the tests.
+func Used(spent, balance int64) (int, bool) { return used(spent, balance) }

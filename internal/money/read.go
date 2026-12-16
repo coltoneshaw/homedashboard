@@ -116,16 +116,46 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 }
 
 // sum is several limits' money, added up.
-type sum struct{ budgeted, spent int64 }
+//
+// Added up, a limit brings this month's money only: what was spent, and of
+// what is left, no more than was set aside this month. A fund saved up over
+// many months (for Christmas, or a yearly bill) is spending money only once
+// it is spent: counted whole, it would make the month look untouched. What
+// went over counts whole, since it comes off what else is left.
+type sum struct{ spent, left int64 }
 
 func (t *sum) add(c *category) {
-	t.budgeted += c.BudgetedMilli
 	t.spent += max(c.SpentMilli, 0)
+	if c.BalanceMilli < 0 {
+		t.left += c.BalanceMilli
+		return
+	}
+	t.left += min(c.BalanceMilli, max(c.BudgetedMilli, 0))
 }
 
-// percent is how much of the sum is used, as a share.
-func (t *sum) percent() int {
-	return int(min((t.spent*100+t.budgeted/2)/t.budgeted, mostPercent))
+// used is how much of a limit is used this month, as a share of what there
+// was to spend: what is still available and what has been spent this month,
+// which is the money that was there whether it was set aside this month or
+// carried over from before. 100 is exactly used up, more is over (there is
+// less than nothing left), and a limit with nothing to spend and nothing
+// spent has no share. Money that came back (a refund) is not less than
+// nothing used. Only a limit with something left is under 100, so rounding
+// never calls one over that is not, or used up while money is left.
+func used(spent, balance int64) (int, bool) {
+	spent = max(spent, 0)
+	there := spent + balance
+	switch {
+	case balance < 0 && there <= 0:
+		return mostPercent, true
+	case balance < 0:
+		return int(min(max((spent*100+there/2)/there, 101), mostPercent)), true
+	case balance == 0 && spent == 0:
+		return 0, false
+	case balance == 0:
+		return 100, true
+	default:
+		return int(min((spent*100+there/2)/there, 99)), true
+	}
 }
 
 // together takes the limits a reader sees (seen, by the budget's id) group by
@@ -142,7 +172,7 @@ func together(rows []category, seen map[string]bool, this dates.Date) (groups []
 	all := &tally{name: "The whole budget", months: map[dates.Date]*sum{}}
 	for i := range rows {
 		c := &rows[i]
-		if !seen[c.Ref] || c.kind() != kindLimit || c.BudgetedMilli <= 0 || c.Month.After(this) {
+		if _, ok := c.share(); !ok || !seen[c.Ref] || c.kind() != kindLimit || c.Month.After(this) {
 			continue
 		}
 		g, ok := byGroup[c.GroupRef]
@@ -166,10 +196,16 @@ func together(rows []category, seen map[string]bool, this dates.Date) (groups []
 		if !ok {
 			return wire.MoneyGroup{}, false
 		}
-		g := wire.MoneyGroup{ID: id, Name: t.name, Percent: now.percent(), Months: []wire.MoneyMonth{}}
+		percent, ok := used(now.spent, now.left)
+		if !ok {
+			return wire.MoneyGroup{}, false
+		}
+		g := wire.MoneyGroup{ID: id, Name: t.name, Percent: percent, Months: []wire.MoneyMonth{}}
 		months := slices.SortedFunc(maps.Keys(t.months), dates.Date.Compare)
 		for _, m := range months {
-			g.Months = append(g.Months, wire.MoneyMonth{Month: kit.Date(m), Percent: t.months[m].percent()})
+			if p, ok := used(t.months[m].spent, t.months[m].left); ok {
+				g.Months = append(g.Months, wire.MoneyMonth{Month: kit.Date(m), Percent: p})
+			}
 		}
 		return g, true
 	}
@@ -200,16 +236,11 @@ func (c *category) kind() string {
 
 // share is the one number a screen is sent about a category in a month: how
 // far along a pot is, as the budget app works it out, or how much of what
-// was set aside has been spent. False for a category with neither, which
+// there was to spend this month has been spent (used). False for a category with neither, which
 // has nothing to show.
 func (c *category) share() (int, bool) {
 	if c.kind() == kindPot {
 		return c.TargetPercent, c.TargetMilli > 0 || c.TargetPercent > 0
 	}
-	if c.BudgetedMilli <= 0 {
-		return 0, false
-	}
-	// Money that came back (a refund) is not less than nothing used.
-	spent := max(c.SpentMilli, 0)
-	return int(min((spent*100+c.BudgetedMilli/2)/c.BudgetedMilli, mostPercent)), true
+	return used(c.SpentMilli, c.BalanceMilli)
 }
