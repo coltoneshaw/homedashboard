@@ -33,7 +33,9 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
    if sight.Can(true, feedThing(e.FeedID), feedsThing) { /* include it */ }
    ```
 
-   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, so a reader learns nothing about what they were not shown. A source that is handed its viewer and not the request uses `kit.SeesAs`.
+   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, the same as a thing that does not exist. A source that is handed its viewer and not the request uses `kit.SeesAs`.
+
+   A reader may be told one thing about what they were not shown: that there is more for the parents. `sight.Kept()` is the only way a module learns it: true once any `Can` of this `Sight` has answered no, and always false for a parent. A list answer may copy it to one boolean, read after the last `Can`, and the screen shows at most one quiet line, "More for parents · PIN". Nothing else is sent: no count, no names, no placeholder. Whoever is sent a thing is sent its values whole, and since a screen never hides what the server sent, nothing is blurred. One thing asked for by id carries no such hint; it is not there.
 
 3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
@@ -53,7 +55,7 @@ A page and what it shows are separate things. Hiding the Money page from a child
 
 ### A parent at the wall
 
-The wall with nobody signed in is everyone, so what is for the parents is not on it and nothing says there is more. The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
+The wall with nobody signed in is everyone, so what is for the parents is not on it; at most a list says, in one quiet line, that there is more for the parents (`Kept`, above). The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
 ## What is under it today
 
