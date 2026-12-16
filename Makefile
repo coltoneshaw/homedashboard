@@ -44,7 +44,7 @@ GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 
 # The development database from compose.yaml, on a loopback port chosen to
 # dodge a system Postgres. The tests never use it: they have a server of
-# their own (TEST_DB_PROJECT, below).
+# their own (test-db, below).
 #
 # Several checkouts share that one Postgres. Each exports its own DEV_DB,
 # LISTEN_ADDR and VITE_PORT once in the shell and then never meets the others:
@@ -63,19 +63,14 @@ VITE_PORT   ?= 5173
 export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
 export DB_PORT
 
-# The tests' Postgres: the compose service test-db, one per checkout, as a
-# compose project named for the checkout's folder, so two checkouts (two
-# agents) running tests at once never share a server. It keeps its data in
-# memory on a port Docker picks; `make test` starts it and hands its address
-# to the tests as TEST_DATABASE_URL, and storetest refuses any server that is
-# not one of these. An exported TEST_DATABASE_URL wins (it must still be a
-# test server). To run `go test` by hand:
-#
-#   export TEST_DATABASE_URL=$$(make -s test-db-url)
-TEST_DB_PROJECT ?= $(APP)-test-$(shell basename '$(CURDIR)' | tr -c 'a-z0-9_\n-' '-')
-TEST_DB         := docker compose --progress quiet -p $(TEST_DB_PROJECT) --profile test
-# Read in a recipe, never at parse time: the server may not be up yet.
-TEST_DB_URL      = $${TEST_DATABASE_URL:-postgres://$(APP):$(APP)@$$($(TEST_DB) port test-db 5432)/postgres?sslmode=disable}
+# The tests' Postgres: the compose service test-db, one server for every
+# checkout, in memory, on TEST_DB_PORT, and never the dev one. `make test`
+# starts it; each test makes and drops a database of its own on it, and
+# storetest refuses any server that is not a test server.
+TEST_DB_PORT ?= 5450
+export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/postgres?sslmode=disable
+export TEST_DB_PORT
+TEST_DB := docker compose --progress quiet -p $(APP)-test --profile test
 
 # The browser test (`make ui-e2e`) has a database and a port of its own, both
 # derived from the checkout's, so it never touches DEV_DB or a server someone
@@ -101,7 +96,7 @@ DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 DB_ADMIN := docker compose exec -T db
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down test-db-url \
+        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate dev-db-name-check \
@@ -164,11 +159,11 @@ lint-fix: $(GOLANGCI_LINT) ## golangci-lint with autofix
 vet: ## go vet
 	@go vet $(PKGS)
 
-test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's own test Postgres
-	@TEST_DATABASE_URL="$(TEST_DB_URL)" $(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
+test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on the shared test Postgres
+	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
 
 cover: test-db-up ## Go coverage summary
-	@TEST_DATABASE_URL="$(TEST_DB_URL)" go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
+	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
 
 vuln: $(GOVULNCHECK) ## Scan dependencies and the toolchain for known vulnerabilities
 	@$(GOVULNCHECK) $(PKGS)
@@ -187,22 +182,19 @@ types-check: ## Fail if the generated TypeScript is stale
 	@rm -f $(WEB_DIR)/src/lib/wire.ts.check
 
 openapi: test-db-up ## Rewrite api/openapi.json and web/src/lib/routes.ts from the routes; `make test` fails when it is stale
-	@TEST_DATABASE_URL="$(TEST_DB_URL)" UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
+	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
 	@echo "==> wrote api/openapi.json and web/src/lib/routes.ts"
 
 migrations-lock: test-db-up ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
-	@TEST_DATABASE_URL="$(TEST_DB_URL)" UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
+	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
 	@echo "==> wrote internal/store/migrations/migrations.lock"
 
-test-db-up: ## Start this checkout's test Postgres (in memory) and wait for it
-	@$(TEST_DB) up -d --wait test-db
+test-db-up: ## Start the shared test Postgres (in memory) if it is not running, and wait for it
+	@$(TEST_DB) up -d --wait --no-recreate test-db
 
-test-db-down: ## Throw this checkout's test Postgres away, with every test database on it
+test-db-down: ## Throw the shared test Postgres away (fails every test run in progress, in every checkout)
 	@$(TEST_DB) down
-	@echo "==> removed the test postgres $(TEST_DB_PROJECT)"
-
-test-db-url: test-db-up ## Print the TEST_DATABASE_URL of this checkout's test Postgres
-	@echo "$(TEST_DB_URL)"
+	@echo "==> removed the test postgres"
 
 catalogue: ## Rewrite docs/catalogue.json from the modules; `make ui-test` fails when it is stale
 	@cd $(WEB_DIR) && $(YARN) vitest run src/app/catalogue.test.ts --update >/dev/null

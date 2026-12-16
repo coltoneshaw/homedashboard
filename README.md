@@ -73,7 +73,7 @@ make check
 
 This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
 
-`make test` runs on a Postgres of its own, never the dev database: the compose service `test-db`, which it starts for the checkout (`make test-db-up`), one per checkout so two checkouts testing at once never share one. It keeps everything in memory, so a crash or `make test-db-down` loses only scratch databases. Each test makes and drops a database of its own on it. The tests refuse any server that is not a test server (`cluster_name`), so a stray `TEST_DATABASE_URL` cannot point them at real data. To run `go test` by hand: `export TEST_DATABASE_URL=$(make -s test-db-url)`. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
+`make test` runs on a Postgres of its own, never the dev database: the compose service `test-db` on 127.0.0.1:5450, one server every checkout shares, which `make test` starts when it is not running (`make test-db-up`). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server that is not a test server (`cluster_name`), so a stray `TEST_DATABASE_URL` cannot point them at real data. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
 
 `make ui-e2e` is the browser test and is not part of the gate. It builds the binary, makes an empty scratch database, starts the server on a port of its own, and then does what a new household does: `parent add`, `device add`, open the enrol link, see the wall, unlock Admin with the PIN. It changes nothing in the dev database.
 
@@ -150,12 +150,12 @@ Make variables for development, set once in the shell or on the command line:
 | `VITE_PORT` | `5173` | The Vite dev server's port: the one to open under `make dev` |
 | `DEV_PUBLIC_URL` | `http://localhost:$VITE_PORT` | `PUBLIC_URL` for `dev`, `dev-backend` and `seed`, so enrol links point at Vite |
 | `DB_PORT` | `5440` | The dev Postgres port on the host |
-| `TEST_DB_PROJECT` | `homedashboard-test-<folder>` | The compose project of this checkout's test Postgres; its port is whatever Docker picked (`make test-db-url`) |
+| `TEST_DB_PORT` | `5450` | The shared test Postgres port on the host |
 | `E2E_DB`, `E2E_ADDR` | `$DEV_DB_e2e`, the `LISTEN_ADDR` port + 100 | The browser test's scratch database and server address |
 
 ## Working side by side
 
-Several checkouts (git worktrees) can be worked on at once on one machine. They share one dev Postgres container and nothing else: each has its own dev database, server port, Vite port and test Postgres.
+Several checkouts (git worktrees) can be worked on at once on one machine. They share one dev Postgres container and one test Postgres container, and nothing else: each has its own dev database, server port and Vite port, and each test its own database.
 
 ```bash
 git worktree add ../homedashboard-p3 -b p3 f0
@@ -168,8 +168,8 @@ make dev
 
 - `make db-up` from any checkout starts or finds the same container (the compose project is named).
 - **Never** run `make db-down` or `make db-reset` while someone else is working: they take the dev database away from every checkout. `make db-create` and `make db-recreate` touch `DEV_DB` only.
-- `make check` uses no fixed port and no dev database: each checkout's tests run on that checkout's own test Postgres, so gates in different checkouts never collide. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
-- When a checkout is finished with, take its databases and its directory away: `make test-db-down` in it, `docker compose exec -T db dropdb -U homedashboard homedashboard_p3`, then `git worktree remove ../homedashboard-p3` from the main checkout.
+- `make check` uses no dev database: tests make their own databases on the shared test Postgres, so gates in different checkouts never collide. **Never** run `make test-db-down` while another checkout is testing: it fails their run. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
+- When a checkout is finished with, take its database and its directory away: `docker compose exec -T db dropdb -U homedashboard homedashboard_p3`, then `git worktree remove ../homedashboard-p3` from the main checkout.
 - A checkout's dev database holds only the migrations that checkout has. After merging a lower-numbered migration into a database that already has a higher one, run `make db-recreate`.
 
 ## Deploying

@@ -26,13 +26,14 @@ services:
       retries: 20
       start_period: 2s
 
-  # The tests' Postgres, never the one above: `make test` starts one per
-  # checkout (its own compose project, see TEST_DB_PROJECT in the Makefile),
-  # so parallel runs never share a server, and nothing a test does can reach
-  # the dev data. It keeps everything in memory and skips every flush: a
-  # crash or a restart loses only scratch databases, and it starts empty.
-  # cluster_name is how storetest knows it is a test server; it refuses any
-  # other.
+  # The tests' Postgres, never the one above: one server shared by every
+  # checkout, started by `make test` as a compose project of its own
+  # (homedashboard-test), so nothing done to the dev database touches it and
+  # nothing a test does can reach the dev data. Each test makes a database of
+  # its own on it and drops it (internal/storetest). It keeps everything in
+  # memory and skips every flush: a crash or a restart loses only test
+  # databases, and it starts empty. cluster_name is how storetest knows it is
+  # a test server; it refuses any other.
   test-db:
     profiles: [test]
     image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
@@ -48,8 +49,7 @@ services:
     tmpfs:
       - /var/lib/postgresql
     ports:
-      # Loopback, on a port Docker picks: `make test-db-url` reads it back.
-      - "127.0.0.1::5432"
+      - "127.0.0.1:${TEST_DB_PORT:-5450}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U homedashboard -d homedashboard"]
       interval: 1s
