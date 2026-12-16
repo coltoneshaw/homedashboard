@@ -11,11 +11,13 @@ import { Callout } from './Callout';
 import { DataTable } from './DataTable';
 import { ConfirmDialog } from './Dialog';
 import { Expander } from './Expander';
+import { Figure } from './Figure';
 import { Filters } from './Filters';
 import { Form } from './Form';
 import type { FormField } from './Form';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { NumbersHiddenContext } from './numbersHidden';
 import { Panel } from './Panel';
 import { SidePanel } from './SidePanel';
 import { Text } from './Text';
@@ -399,5 +401,22 @@ describe('the bases', () => {
     await waitFor(() => {
       expect(screen.getByText('Family')).toBeVisible();
     });
+  });
+
+  it('draws a figure, and a mark of the same width when numbers are hidden', () => {
+    renderUi(
+      <>
+        <Figure value="1,250" />
+        <NumbersHiddenContext value={true}>
+          <Figure>42%</Figure>
+        </NumbersHiddenContext>
+      </>,
+    );
+    expect(screen.getByText('1,250')).toBeVisible();
+    expect(screen.queryByText('42%')).not.toBeInTheDocument();
+    const mark = screen.getByRole('img', { name: 'Hidden' });
+    expect(mark).toBeEmptyDOMElement();
+    // As wide as the three characters it stands for.
+    expect(mark.style.getPropertyValue('--figure-width')).toBe('3ch');
   });
 });

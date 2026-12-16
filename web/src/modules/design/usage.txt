@@ -265,3 +265,8 @@ const fields: readonly FormField<Plant>[] = [
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>
+
+### Figure
+<Text>Saved <Figure value="1,250" /> of <Figure>{target}</Figure></Text>
+// A drawing with numbers on it asks for itself and keeps its shape:
+const isHidden = useIsNumbersHidden();

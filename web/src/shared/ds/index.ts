@@ -31,6 +31,8 @@ export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
 export { Text } from './base/Text';
 export { Title } from './base/Title';
+export { Figure } from './base/Figure';
+export { NumbersHiddenContext, useIsNumbersHidden } from './base/numbersHidden';
 
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';

@@ -16,6 +16,7 @@ import {
   DinnerBlock,
   Dock,
   FacePicker,
+  Figure,
   Form,
   GoalCard,
   Icon,
@@ -26,6 +27,7 @@ import {
   MealWeek,
   MonthGrid,
   Notice,
+  NumbersHiddenContext,
   PaceBar,
   PageBar,
   Panel,
@@ -51,6 +53,7 @@ import {
   WallHeader,
   WeekAhead,
   WeekStrip,
+  useIsNumbersHidden,
 } from '@/shared/ds';
 import type { FilterField, FormField } from '@/shared/ds';
 import { useRegistry } from '@/shared/board';
@@ -70,6 +73,24 @@ import {
 import fajitas from '@/shared/sample/pictures/fajitas.svg';
 import { CataloguePanel } from './CataloguePanel';
 import { Specimen } from './Specimen';
+
+/**
+A sum as a tile draws it, saying whether the screen's numbers are hidden: a
+drawing asks the same way.
+*/
+function SavedSoFar() {
+  const isHidden = useIsNumbersHidden();
+  return (
+    <Stack gap={0}>
+      <Text size="sm" tone="quiet">
+        {isHidden ? 'Numbers hidden' : 'Numbers shown'}
+      </Text>
+      <Text>
+        Saved <Figure value="1,250" /> of <Figure value="2,000" />
+      </Text>
+    </Stack>
+  );
+}
 
 const toBuySample = 2;
 const jobsSample = 3;
@@ -938,6 +959,17 @@ export function DesignPage() {
                 <PersonAvatar name={haley.name} color={haley.color} size="md" />
                 <PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
                 <PersonAvatar name={winston.name} color={winston.color} size="xl" />
+              </Group>
+            </Specimen>
+            <Specimen
+              name="Figure"
+              use="An amount or a count on a tile. The eye at the top of the wall hides every one on the screen: each draws a mark as wide as its digits. It is for visitors in the room, not a protection."
+            >
+              <Group gap="xl">
+                <SavedSoFar />
+                <NumbersHiddenContext value={true}>
+                  <SavedSoFar />
+                </NumbersHiddenContext>
               </Group>
             </Specimen>
           </SimpleGrid>
