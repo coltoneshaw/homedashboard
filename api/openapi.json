@@ -713,6 +713,1106 @@
         },
         "type": "object"
       },
+      "Goal": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "enum": [
+              "latest",
+              "best"
+            ],
+            "type": "string"
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "people",
+              "household"
+            ],
+            "type": "string"
+          },
+          "can": {
+            "$ref": "#/components/schemas/GoalCan"
+          },
+          "containerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "containerPath": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainerRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "continuedByGoalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "continuesGoalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "continuesKind": {
+            "enum": [
+              "repeat",
+              "replacement"
+            ],
+            "type": "string"
+          },
+          "daysLeft": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "drawings": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "frame": {
+            "enum": [
+              "by_date",
+              "year",
+              "repeating",
+              "open"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isCatchUp": {
+            "type": "boolean"
+          },
+          "isStepsOrdered": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped",
+              "replaced"
+            ],
+            "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "seriesId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shape": {
+            "enum": [
+              "total",
+              "level",
+              "steps",
+              "date"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "type": "string"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "done",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "supportIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "shared",
+              "each"
+            ],
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTrack"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "seriesId",
+          "containerId",
+          "containerPath",
+          "title",
+          "shortTitle",
+          "typeKey",
+          "shape",
+          "frame",
+          "isStepsOrdered",
+          "unit",
+          "audience",
+          "tracking",
+          "ownerIds",
+          "supportIds",
+          "state",
+          "startOn",
+          "isCatchUp",
+          "tracks",
+          "drawings",
+          "can"
+        ],
+        "type": "object"
+      },
+      "GoalAmounts": {
+        "additionalProperties": false,
+        "properties": {
+          "currentMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "remainingMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "currentMilli"
+        ],
+        "type": "object"
+      },
+      "GoalAsk": {
+        "additionalProperties": false,
+        "properties": {
+          "amountMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "by": {
+            "format": "date",
+            "type": "string"
+          },
+          "isTickable": {
+            "type": "boolean"
+          },
+          "short": {
+            "type": "string"
+          },
+          "stepId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "textInWords": {
+            "type": "string"
+          },
+          "todoId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "textInWords",
+          "short",
+          "by",
+          "isTickable"
+        ],
+        "type": "object"
+      },
+      "GoalCan": {
+        "additionalProperties": false,
+        "properties": {
+          "canLogByHand": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canManage",
+          "canLogByHand"
+        ],
+        "type": "object"
+      },
+      "GoalCatchUp": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "format": "date",
+            "type": "string"
+          },
+          "needMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shortMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shortMilli",
+          "needMilli",
+          "by"
+        ],
+        "type": "object"
+      },
+      "GoalCell": {
+        "additionalProperties": false,
+        "properties": {
+          "entryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "open",
+              "past",
+              "off"
+            ],
+            "type": "string"
+          },
+          "stepId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "state",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GoalContainerRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GoalDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/GoalNeighbour"
+          },
+          "aggregate": {
+            "enum": [
+              "latest",
+              "best"
+            ],
+            "type": "string"
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "people",
+              "household"
+            ],
+            "type": "string"
+          },
+          "before": {
+            "$ref": "#/components/schemas/GoalNeighbour"
+          },
+          "can": {
+            "$ref": "#/components/schemas/GoalCan"
+          },
+          "containerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "containerPath": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainerRef"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "continuedByGoalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "continuesGoalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "continuesKind": {
+            "enum": [
+              "repeat",
+              "replacement"
+            ],
+            "type": "string"
+          },
+          "daysLeft": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "drawings": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "frame": {
+            "enum": [
+              "by_date",
+              "year",
+              "repeating",
+              "open"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isCatchUp": {
+            "type": "boolean"
+          },
+          "isStepsOrdered": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped",
+              "replaced"
+            ],
+            "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPerson"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "seriesId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shape": {
+            "enum": [
+              "total",
+              "level",
+              "steps",
+              "date"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "type": "string"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "done",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GoalStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "supportIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "shared",
+              "each"
+            ],
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTrack"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "typeKey": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "why",
+          "steps",
+          "people",
+          "id",
+          "seriesId",
+          "containerId",
+          "containerPath",
+          "title",
+          "shortTitle",
+          "typeKey",
+          "shape",
+          "frame",
+          "isStepsOrdered",
+          "unit",
+          "audience",
+          "tracking",
+          "ownerIds",
+          "supportIds",
+          "state",
+          "startOn",
+          "isCatchUp",
+          "tracks",
+          "drawings",
+          "can"
+        ],
+        "type": "object"
+      },
+      "GoalEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {},
+          "enteredById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "goalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "goalTitle": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isVoided": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "hand",
+              "todo",
+              "reset"
+            ],
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stepId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "trackId",
+          "on",
+          "valueMilli",
+          "note",
+          "detail",
+          "origin",
+          "isVoided"
+        ],
+        "type": "object"
+      },
+      "GoalEntryList": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/GoalEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalHealthCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "behind": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "none": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "onTrack": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "over": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "push": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "onTrack",
+          "push",
+          "behind",
+          "over",
+          "none"
+        ],
+        "type": "object"
+      },
+      "GoalList": {
+        "additionalProperties": false,
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/Goal"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/GoalRollup"
+          }
+        },
+        "required": [
+          "goals",
+          "rollup",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalMark": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "hit",
+              "missed",
+              "caught_up",
+              "left_out",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "outcome",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GoalNeighbour": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "repeat",
+              "replacement"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "GoalPace": {
+        "additionalProperties": false,
+        "properties": {
+          "dueMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "shareMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "short": {
+            "type": "string"
+          },
+          "shortBy": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "text": {
+            "type": "string"
+          },
+          "textInWords": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "textInWords",
+          "short",
+          "shareMilli",
+          "dueMilli",
+          "shortBy"
+        ],
+        "type": "object"
+      },
+      "GoalPerson": {
+        "additionalProperties": false,
+        "properties": {
+          "leftOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "role",
+          "note"
+        ],
+        "type": "object"
+      },
+      "GoalPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "dueMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "valueMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "valueMilli"
+        ],
+        "type": "object"
+      },
+      "GoalRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "catchUp": {
+            "$ref": "#/components/schemas/GoalCatchUp"
+          },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalMark"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "newWindowLabel": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "marks"
+        ],
+        "type": "object"
+      },
+      "GoalRollup": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GoalHealthCounts"
+          },
+          "goalsDone": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "goalsOpen": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/GoalRollupPart"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "tone": {
+            "enum": [
+              "quiet",
+              "calm",
+              "good",
+              "attention",
+              "alert"
+            ],
+            "type": "string"
+          },
+          "worst": {
+            "enum": [
+              "on_track",
+              "push",
+              "behind",
+              "over",
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "counts",
+          "worst",
+          "label",
+          "tone",
+          "parts",
+          "goalsOpen",
+          "goalsDone"
+        ],
+        "type": "object"
+      },
+      "GoalRollupPart": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tone": {
+            "enum": [
+              "quiet",
+              "calm",
+              "good",
+              "attention",
+              "alert"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tone",
+          "count",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GoalRunning": {
+        "additionalProperties": false,
+        "properties": {
+          "doneMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "isMet": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "labelInWords": {
+            "type": "string"
+          },
+          "leftMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ofMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "doneMilli",
+          "isMet",
+          "label",
+          "labelInWords"
+        ],
+        "type": "object"
+      },
       "GoalSlice": {
         "additionalProperties": false,
         "properties": {
@@ -778,6 +1878,366 @@
           "footer",
           "actionLabel",
           "viz"
+        ],
+        "type": "object"
+      },
+      "GoalStep": {
+        "additionalProperties": false,
+        "properties": {
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isDone": {
+            "type": "boolean"
+          },
+          "isGate": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "weekOf": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "sortOrder",
+          "isGate",
+          "isDone"
+        ],
+        "type": "object"
+      },
+      "GoalStreak": {
+        "additionalProperties": false,
+        "properties": {
+          "best": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "best",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GoalTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/GoalAmounts"
+          },
+          "ask": {
+            "$ref": "#/components/schemas/GoalAsk"
+          },
+          "can": {
+            "$ref": "#/components/schemas/GoalTrackCan"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/GoalCell"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "dueFraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "fraction": {
+            "format": "double",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "hasReachedTarget": {
+            "type": "boolean"
+          },
+          "health": {
+            "enum": [
+              "on_track",
+              "push",
+              "behind",
+              "over",
+              "none"
+            ],
+            "type": "string"
+          },
+          "healthLabel": {
+            "type": "string"
+          },
+          "lastLabel": {
+            "type": "string"
+          },
+          "lastOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "pace": {
+            "$ref": "#/components/schemas/GoalPace"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "record": {
+            "$ref": "#/components/schemas/GoalRecord"
+          },
+          "running": {
+            "$ref": "#/components/schemas/GoalRunning"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPoint"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "standing": {
+            "type": "string"
+          },
+          "standingInWords": {
+            "type": "string"
+          },
+          "streak": {
+            "$ref": "#/components/schemas/GoalStreak"
+          },
+          "tone": {
+            "enum": [
+              "quiet",
+              "calm",
+              "good",
+              "attention",
+              "alert"
+            ],
+            "type": "string"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trackId",
+          "health",
+          "healthLabel",
+          "tone",
+          "standing",
+          "standingInWords",
+          "hasReachedTarget",
+          "cells",
+          "series",
+          "can"
+        ],
+        "type": "object"
+      },
+      "GoalTrackCan": {
+        "additionalProperties": false,
+        "properties": {
+          "canLog": {
+            "type": "boolean"
+          },
+          "logPersonIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "canLog",
+          "logPersonIds"
+        ],
+        "type": "object"
+      },
+      "GoalType": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "enum": [
+              "latest",
+              "best"
+            ],
+            "type": "string"
+          },
+          "blurb": {
+            "type": "string"
+          },
+          "canCatchUp": {
+            "type": "boolean"
+          },
+          "direction": {
+            "enum": [
+              "at_least",
+              "at_most"
+            ],
+            "type": "string"
+          },
+          "drawings": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "frames": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "quickAddsMilli": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "rhythms": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "shape": {
+            "enum": [
+              "total",
+              "level",
+              "steps",
+              "date"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "blurb",
+          "shape",
+          "unit",
+          "frames",
+          "periods",
+          "rhythms",
+          "quickAddsMilli",
+          "drawings",
+          "canCatchUp"
+        ],
+        "type": "object"
+      },
+      "GoalTypeList": {
+        "additionalProperties": false,
+        "properties": {
+          "types": {
+            "items": {
+              "$ref": "#/components/schemas/GoalType"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "types"
+        ],
+        "type": "object"
+      },
+      "GoalUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "decimals": {
+            "format": "int64",
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "none",
+              "count",
+              "distance",
+              "weight",
+              "duration",
+              "money",
+              "percent"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "stepMilli": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "decimals",
+          "stepMilli"
         ],
         "type": "object"
       },
@@ -3769,6 +5229,473 @@
         "tags": [
           "System"
         ]
+      }
+    },
+    "/goal-entries": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe entries of every goal the reader may see in a range of days, newest first, each with its goal.",
+        "operationId": "list-all-goal-entries",
+        "parameters": [
+          {
+            "description": "The first day, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD. Left out, today.",
+              "examples": [
+                "2026-12-14"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, included. Left out, the same day as from.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, included. Left out, the same day as from.",
+              "examples": [
+                "2026-12-20"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalEntryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Entries across every goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-series/{id}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe newest goal of the series that the reader may see, closed or archived ones included: what a tile keyed by the series reads. span says how far each track's history reaches.",
+        "operationId": "get-goal-series",
+        "parameters": [
+          {
+            "description": "The series' id: its first goal's.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The series' id: its first goal's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How far each track's history reaches. Left out, the running period.",
+            "explode": false,
+            "in": "query",
+            "name": "span",
+            "schema": {
+              "description": "How far each track's history reaches. Left out, the running period.",
+              "enum": [
+                "period",
+                "year",
+                "all"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The newest goal of a series",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-types": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them.",
+        "operationId": "list-goal-types",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalTypeList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The types of goal there are",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goals": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nWith no range, every goal live today. With from and to, every goal that is not archived whose life touches the range. Narrowed by container (at any depth), by person (what they own) and by state. Only what the reader may see; isMoreForParents says whether anything was left out.",
+        "operationId": "list-goals",
+        "parameters": [
+          {
+            "description": "The first day of a range, as YYYY-MM-DD; with to, or not at all.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day of a range, as YYYY-MM-DD; with to, or not at all.",
+              "examples": [
+                "2027-01-01"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day of the range, included; with from, or not at all.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day of the range, included; with from, or not at all.",
+              "examples": [
+                "2027-12-31"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only goals under this container, at any depth.",
+            "explode": false,
+            "in": "query",
+            "name": "containerId",
+            "schema": {
+              "description": "Only goals under this container, at any depth.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this person's. Left out, everyone's.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's. Left out, everyone's.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only goals in this state.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Only goals in this state.",
+              "enum": [
+                "active",
+                "done",
+                "closed",
+                "archived"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Goals, scored for today",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goals/{id}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne goal with its tracks, steps and people, scored for today. A goal the reader may not see is not found.",
+        "operationId": "get-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goals/{id}/entries": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe entries of one goal in a range of days, newest first, removed ones included and marked.",
+        "operationId": "list-goal-entries",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only this track's entries.",
+            "explode": false,
+            "in": "query",
+            "name": "trackId",
+            "schema": {
+              "description": "Only this track's entries.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The first day, as YYYY-MM-DD. Left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day, as YYYY-MM-DD. Left out, today.",
+              "examples": [
+                "2026-12-14"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day, included. Left out, the same day as from.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day, included. Left out, the same day as from.",
+              "examples": [
+                "2026-12-20"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalEntryList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "One goal's entries",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
       }
     },
     "/goals/{id}/quick-log": {
