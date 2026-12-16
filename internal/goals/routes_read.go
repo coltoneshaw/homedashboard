@@ -241,9 +241,23 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries: %w", err))
 	}
+	person, _ := in.Person()
+	out, err := s.entriesAcross(ctx, v, rows, from, to, person)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &entryListOutput{Body: out}, nil
+}
+
+// entriesAcross is the entries of some goals in a range that this reader
+// may see, newest first, each with its goal; personID, when not zero,
+// narrows them to that person's. Only the goals the range and the person
+// reach are asked about, so the flag means something this request reached
+// was left out.
+func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, from, to dates.Date, personID int64) (wire.GoalEntryList, error) {
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
 	if len(rows) == 0 {
-		return &entryListOutput{Body: out}, nil
+		return out, nil
 	}
 	byID := make(map[int64]goalRow, len(rows))
 	ids := make([]int64, 0, len(rows))
@@ -254,21 +268,18 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 	}
 	entries, err := listEntriesInRange(ctx, s.deps.DB, ids, from, to)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries: %w", err))
+		return out, fmt.Errorf("goals: entries: %w", err)
 	}
-	if person, ok := in.Person(); ok {
-		entries = slices.DeleteFunc(entries, func(e entryRow) bool { return e.PersonID == nil || *e.PersonID != person })
+	if personID != 0 {
+		entries = slices.DeleteFunc(entries, func(e entryRow) bool { return e.PersonID == nil || *e.PersonID != personID })
 	}
 	places, err := s.series(ctx, v)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
+		return out, err
 	}
-	// Only the goals the range and the person reach are asked about, in id
-	// order, so the flag means something this request reached was left out.
 	reached := map[int64]bool{}
 	for i := range entries {
-		e := &entries[i]
-		reached[e.GoalID] = true
+		reached[entries[i].GoalID] = true
 	}
 	shown := map[int64]bool{}
 	for _, id := range ids {
@@ -284,7 +295,7 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], roles, true))
 		}
 	}
-	return &entryListOutput{Body: out}, nil
+	return out, nil
 }
 
 // rolesOf is each person's role, by id.
@@ -294,5 +305,171 @@ func rolesOf(v *view) map[int64]string {
 		p := &v.people[i]
 		out[p.ID] = p.Role
 	}
+	return out
+}
+
+// The container reads (P3.4; 07 section 5.1). A container the reader may
+// not see is in no list and its name in no path; one inside it that a rule
+// shows to the reader is listed as a top container, its path starting below
+// the hidden one.
+
+// The values of list-goal-containers' state.
+const (
+	containersLive    = "live"
+	containersPutAway = "put_away"
+	containersAll     = "all"
+)
+
+// registerContainerReads registers the container reads.
+func (s *Service) registerContainerReads(api huma.API) {
+	huma.Register(api, kit.Op("list-goal-containers", http.MethodGet, "/goal-containers",
+		"The containers goals are kept in", tag, auth.CapWall,
+		kit.Describe("The tree as one flat list, each container after the one it is in, each with how the goals "+
+			"under it stand, in counts. Without state, the containers that are not put away.")), s.listGoalContainers)
+	huma.Register(api, kit.Op("get-goal-container", http.MethodGet, "/goal-containers/{id}",
+		"One container", tag, auth.CapWall,
+		kit.Describe("One container, the containers and goals directly in it, and how each stands. A container "+
+			"the reader may not see is not found.")), s.getGoalContainer)
+	huma.Register(api, kit.Op("list-goal-container-entries", http.MethodGet, "/goal-containers/{id}/entries",
+		"Entries under a container", tag, auth.CapWall,
+		kit.Describe("The entries of every goal under a container, at any depth, in a range of days, newest "+
+			"first, each with its goal.")), s.listGoalContainerEntries)
+}
+
+type containersInput struct {
+	State string `query:"state" enum:"live,put_away,all" doc:"Which containers: those not put away (the default), those put away, or all."`
+}
+
+type containerListOutput struct {
+	Body wire.GoalContainerList
+}
+
+func (s *Service) listGoalContainers(ctx context.Context, in *containersInput) (*containerListOutput, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.GoalContainerList{Containers: []wire.GoalContainer{}}
+	ordered := v.tree.Ordered()
+	if len(ordered) == 0 {
+		return &containerListOutput{Body: out}, nil
+	}
+	h, err := s.holdings(ctx, v)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	for i := range ordered {
+		c := &ordered[i]
+		_, away := v.tree.PutAwayOn(c.ID)
+		switch {
+		case in.State == containersAll:
+		case in.State == containersPutAway && !away, in.State != containersPutAway && away:
+			continue
+		}
+		if !v.sight.Can(true, v.tree.containerChain(c.ID)...) {
+			continue
+		}
+		out.Containers = append(out.Containers, presentContainer(v, *c, h.rollup(c.ID)))
+	}
+	out.IsMoreForParents = v.sight.Kept()
+	return &containerListOutput{Body: out}, nil
+}
+
+type containerInput struct {
+	ID int64 `path:"id" minimum:"1" doc:"The container's id."`
+}
+
+type containerDetailOutput struct {
+	Body wire.GoalContainerDetail
+}
+
+func (s *Service) getGoalContainer(ctx context.Context, in *containerInput) (*containerDetailOutput, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	c, err := v.container(in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	h, err := s.holdings(ctx, v)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out := wire.GoalContainerDetail{
+		GoalContainer: presentContainer(v, c, h.rollup(c.ID)),
+		Containers:    []wire.GoalContainer{}, Goals: []wire.Goal{},
+	}
+	ordered := v.tree.Ordered()
+	for i := range ordered {
+		child := &ordered[i]
+		if v.tree.parentOf(*child) == c.ID && v.sight.Can(true, v.tree.containerChain(child.ID)...) {
+			out.Containers = append(out.Containers, presentContainer(v, *child, h.rollup(child.ID)))
+		}
+	}
+	for _, g := range h.goals {
+		if g.row.ContainerID == c.ID {
+			out.Goals = append(out.Goals, presentGoal(v, g, presentOpts{marks: marksOnAList}))
+		}
+	}
+	return &containerDetailOutput{Body: out}, nil
+}
+
+type containerEntriesInput struct {
+	ID int64 `path:"id" minimum:"1" doc:"The container's id."`
+	kit.DayRange
+}
+
+func (s *Service) listGoalContainerEntries(ctx context.Context, in *containerEntriesInput) (*entryListOutput, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	c, err := v.container(in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	from, to, err := in.Dates(v.today)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	rows, err := listGoalsOverlapping(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries under container %d: %w", c.ID, err))
+	}
+	under := v.tree.Under(c.ID)
+	rows = slices.DeleteFunc(rows, func(g goalRow) bool { return !slices.Contains(under, g.ContainerID) })
+	out, err := s.entriesAcross(ctx, v, rows, from, to, 0)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &entryListOutput{Body: out}, nil
+}
+
+// container answers one container this reader may see. One that does not
+// exist and one the reader may not see answer alike: store.ErrNotFound.
+func (v *view) container(id int64) (containerRow, error) {
+	c, ok := v.tree.Get(id)
+	if !ok || !v.sight.Can(true, v.tree.containerChain(id)...) {
+		return containerRow{}, fmt.Errorf("goals: container %d: %w", id, store.ErrNotFound)
+	}
+	return c, nil
+}
+
+// presentContainer is one container on the wire. Its path starts below the
+// nearest container the reader may not see, and its parent is left out
+// when that is the one above it, so it reads as a top container. Its depth
+// is its stored depth all the same.
+func presentContainer(v *view, c containerRow, rollup wire.GoalRollup) wire.GoalContainer {
+	path := v.pathTo(c.ID)
+	out := wire.GoalContainer{
+		ID: c.ID, Depth: c.Depth, Name: c.Name, Note: c.Note, SortOrder: c.SortOrder,
+		StartOn: optDate(c.StartOn), EndOn: optDate(c.EndOn), PutAwayOn: optDate(c.PutAwayOn),
+		Path: path, Rollup: rollup,
+	}
+	if len(path) >= 2 {
+		out.ParentID = kit.Ptr(path[len(path)-2].ID)
+	}
+	_, out.IsPutAway = v.tree.PutAwayOn(c.ID)
 	return out
 }

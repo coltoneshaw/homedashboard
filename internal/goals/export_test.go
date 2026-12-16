@@ -69,3 +69,6 @@ func TheFamily(t *testing.T, db *store.DB) (alex, jo, finn, wren store.Person) {
 	f := aFamily(t, db)
 	return f.alex, f.jo, f.finn, f.wren
 }
+
+// FixtureDay is the Monday the fixtures' goals start from, for the tests.
+var FixtureDay = fixtureDay
