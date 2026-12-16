@@ -10,7 +10,14 @@
   background: transparent;
 }
 
+/*
+The body is a column as tall as what the header leaves, so a part that takes
+`flex: 1` (a fitted board, a grid of squares) is sized to the sheet and not
+to the window behind it.
+*/
 .body {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
