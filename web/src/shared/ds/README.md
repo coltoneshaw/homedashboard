@@ -139,6 +139,12 @@ The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
 does in a module. `Sheet` is the one exception, marked on its import.
 
+`Sheet` takes `title`, `lead`, `aside` and `actions`: buttons in its header
+after the title and before the close button (a board's Arrange, in
+`BoardSheet`). Its body is a column as tall as the sheet, so a part that
+takes `flex: 1` is sized to the sheet. A dialog opened from inside it sits
+over it, and Escape closes only whichever is in front.
+
 Still plain Mantine, on purpose: layout (`Group`, `Stack`, `SimpleGrid`,
 `Box`, `Grid`), which carries spacing and no meaning; a single input that is
 the whole control (a search box, a slider on a speaker); and `UnstyledButton`,

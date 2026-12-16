@@ -15,6 +15,7 @@ export type { Metric, MetricReading, MetricSource } from './metric';
 export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
 export { BoardPage } from './BoardPage';
+export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
 export { OffBoard } from './OffBoard';
 export { createRegistry, useRegistry } from './registry';

@@ -1,5 +1,7 @@
 // eslint-disable-next-line no-restricted-imports -- Sheet is the full-screen shell itself, built on the same part Dialog is; Dialog is the small one
 import { Group, Modal } from '@mantine/core';
+import { useWindowEvent } from '@mantine/hooks';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -19,19 +21,58 @@ interface SheetProperties {
   A quiet word after the title: "Tonight", "December".
   */
   aside?: string;
+  /**
+  Buttons in the header, after the title and before the close button:
+  Arrange, for a sheet that holds a board.
+  */
+  actions?: ReactNode;
   children: ReactNode;
+}
+
+/**
+What Escape is meant for: the nearest dialog or open dropdown around where
+it was pressed, or none when it was pressed outside every one.
+*/
+function layerOf(event: KeyboardEvent): Element | undefined {
+  return event
+    .composedPath()
+    .find(
+      (target): target is Element =>
+        target instanceof Element &&
+        target.matches('[data-mantine-escape-popover], [aria-modal="true"]'),
+    );
 }
 
 /**
 The full-screen version of a tile: tap a tile's expand button and its
 subject takes the whole screen, with the wall's background, a big title
-and a close button. What goes inside fills the height.
+and a close button. What goes inside fills the height, as a column: a part
+that takes `flex: 1` (a fitted board) has the sheet's height to share out.
+
+A dialog opened from inside the sheet (a board's gallery, a tile's editor)
+sits over it, and Escape closes only that dialog: the sheet closes on
+Escape only when it is the one in front.
 */
-export function Sheet({ isOpen, onClose, title, lead, aside, children }: SheetProperties) {
+export function Sheet({ isOpen, onClose, title, lead, aside, actions, children }: SheetProperties) {
+  const id = useId();
+  useWindowEvent(
+    'keydown',
+    (event) => {
+      if (!isOpen || event.key !== 'Escape' || event.isComposing) return;
+      const layer = layerOf(event);
+      const isMine = layer?.getAttribute('aria-labelledby') === `${id}-title`;
+      const isAlone = document.querySelectorAll('[aria-modal="true"]').length <= 1;
+      if (isMine || (layer === undefined && isAlone)) onClose();
+    },
+    { capture: true },
+  );
   return (
-    <Modal
+    <Modal.Root
+      id={id}
       opened={isOpen}
       onClose={onClose}
+      // Escape is the handler's above: Mantine's would close the sheet with the dialog over it.
+      closeOnEscape={false}
       fullScreen
       classNames={{
         content: pick(classes, 'content'),
@@ -40,21 +81,31 @@ export function Sheet({ isOpen, onClose, title, lead, aside, children }: SheetPr
       }}
       radius={0}
       padding="xl"
-      closeButtonProps={{ 'aria-label': 'Close', size: 'xl' }}
-      title={
-        <Group gap="md" align="center">
-          {lead}
-          <Title order={1}>{title}</Title>
-          {aside ? (
-            <Text size="xl" tone="quiet">
-              {aside}
-            </Text>
-          ) : null}
-        </Group>
-      }
     >
-      {/* A sheet opened from a tile is not in that tile's place on the board. */}
-      <TileFrameContext value={undefined}>{children}</TileFrameContext>
-    </Modal>
+      <Modal.Overlay />
+      <Modal.Content>
+        <Modal.Header>
+          <Modal.Title>
+            <Group gap="md" align="center">
+              {lead}
+              <Title order={1}>{title}</Title>
+              {aside ? (
+                <Text size="xl" tone="quiet">
+                  {aside}
+                </Text>
+              ) : null}
+            </Group>
+          </Modal.Title>
+          <Group gap="sm" wrap="nowrap" ml="auto">
+            {actions}
+            <Modal.CloseButton aria-label="Close" size="xl" />
+          </Group>
+        </Modal.Header>
+        <Modal.Body>
+          {/* A sheet opened from a tile is not in that tile's place on the board. */}
+          <TileFrameContext value={undefined}>{children}</TileFrameContext>
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
