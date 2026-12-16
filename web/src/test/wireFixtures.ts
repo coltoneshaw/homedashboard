@@ -6,6 +6,7 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  MoneyCategoryKind,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -873,6 +874,22 @@ export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
     app: 'YNAB',
     link: 'https://app.ynab.com/family/budget',
     linkLabel: 'Open in YNAB',
+    ...overrides,
+  };
+}
+
+/**
+A category as a parent sorts it: Groceries, spending money as its target says.
+*/
+export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): MoneyCategoryKind {
+  return {
+    id: 'money.category.c-groceries',
+    name: 'Groceries',
+    group: 'Everyday',
+    is: 'spending',
+    byTarget: 'spending',
+    target: 'Spent every month',
+    chosen: 'target',
     ...overrides,
   };
 }

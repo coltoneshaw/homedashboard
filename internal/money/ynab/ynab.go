@@ -133,6 +133,9 @@ type monthCategory struct {
 	GoalType    *string `json:"goal_type"`
 	GoalTarget  *int64  `json:"goal_target"`
 	GoalPercent *int    `json:"goal_percentage_complete"`
+	// GoalCadence and GoalFrequency say how often the target falls due.
+	GoalCadence   *int `json:"goal_cadence"`
+	GoalFrequency *int `json:"goal_cadence_frequency"`
 }
 
 // Month reads one month's categories. YNAB counts spending as activity
@@ -149,7 +152,8 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 		return nil, fmt.Errorf("ynab: month %s: %w", month, err)
 	}
 	out := make([]source.Category, 0, len(answer.Data.Month.Categories))
-	for _, c := range answer.Data.Month.Categories {
+	for i := range answer.Data.Month.Categories {
+		c := &answer.Data.Month.Categories[i]
 		if c.Deleted || c.ID == "" || c.Name == "" || notSpending[c.GroupName] {
 			continue
 		}
@@ -158,7 +162,8 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 			BudgetedMilli: c.Budgeted, SpentMilli: -c.Activity, BalanceMilli: c.Balance,
 			Target: source.Target{
 				Kind: targetKind(deref(c.GoalType)), AmountMilli: deref(c.GoalTarget),
-				Percent: min(max(deref(c.GoalPercent), 0), 100),
+				Percent:     min(max(deref(c.GoalPercent), 0), 100),
+				EveryMonths: everyMonths(c.GoalCadence, c.GoalFrequency),
 			},
 		})
 	}
@@ -170,6 +175,28 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 // what is set aside to pay each credit card. Counted as limits they would
 // be "used up" every time a card is paid.
 var notSpending = map[string]bool{"Internal Master Category": true, "Credit Card Payments": true}
+
+// everyMonths is how many months apart YNAB's target falls due. Its cadence
+// is 0 for none, 1 monthly, 2 weekly and 13 yearly, each repeated every
+// frequency of them; or 3 to 12 for every 2 to 11 months and 14 for every
+// two years, whatever the frequency. Weekly is every month or more often.
+func everyMonths(cadence, frequency *int) int {
+	often := max(deref(frequency), 1)
+	switch c := deref(cadence); {
+	case c == 1:
+		return min(often, 120)
+	case c == 2:
+		return 1
+	case c >= 3 && c <= 12:
+		return c - 1
+	case c == 13:
+		return min(12*often, 120)
+	case c == 14:
+		return 24
+	default:
+		return 0
+	}
+}
 
 // targetKind is YNAB's goal type in Money's words.
 func targetKind(goal string) source.TargetKind {

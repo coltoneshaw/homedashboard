@@ -284,6 +284,12 @@ func init() {
 			INSERT INTO money_reads (kind, app, budget, cursor, created_at, updated_at)
 			VALUES ('transactions', 'ynab', 'family', '42', $1, $1)`, foundationAt)
 	})
+	registerRoundTrip("30_money_sinking_funds", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_category_kinds (outside_ref, kind, created_at, updated_at)
+			VALUES ('c-1', 'building', now(), now())`)
+	})
 }
 
 func init() {

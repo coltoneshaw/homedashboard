@@ -1677,6 +1677,90 @@
         ],
         "type": "object"
       },
+      "MoneyCategoryKind": {
+        "additionalProperties": false,
+        "properties": {
+          "byTarget": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "chosen": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "is",
+          "byTarget",
+          "target",
+          "chosen"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKindInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCategoryKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "type": "object"
+      },
       "MoneyComing": {
         "additionalProperties": false,
         "properties": {
@@ -5174,6 +5258,122 @@
           "Money"
         ],
         "x-module": "money"
+      }
+    },
+    "/money/categories": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThis month's categories that the budget does not hide, in its order, each with what it is on the screens, what its target makes it and why, and what a parent chose. Never an amount.",
+        "operationId": "list-money-category-kinds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Each category, as spending money or money that builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/categories/{ref}/kind": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA category that builds up (a sinking fund, savings) is a pot and is left out of what is left to spend. The kind target leaves it to its target again.",
+        "operationId": "set-money-category-kind",
+        "parameters": [
+          {
+            "description": "The budget app's own id for the category.",
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "description": "The budget app's own id for the category.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyCategoryKindInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say whether a category is spending money or builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-event": "money.category.kind",
+        "x-module": "money",
+        "x-topics": [
+          "money"
+        ]
       }
     },
     "/money/coming": {

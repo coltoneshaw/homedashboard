@@ -66,10 +66,14 @@ internal/money          the sync (sync.go), the tables (queries.go), the screens
 | Thing | Words |
 |---|---|
 | Account kind | `checking`, `savings`, `cash`, `credit_card`, `line_of_credit`, `mortgage`, `loan`, `investment`, `other_asset`, `other_liability`. Owed: card, line of credit, mortgage, loan, other liability (`AccountKind.IsOwed`) |
-| Category target | `''` none, `spend` (planned spending), `set_aside` (a set amount each month), `balance`, `balance_by` (by a date), `debt`. The last three are pots, the rest limits (`TargetKind.IsPot`) |
+| Category target | `''` none, `spend` (planned spending), `set_aside` (a set amount each month), `balance`, `balance_by` (by a date), `debt`. The last three are pots, the rest limits (`TargetKind.IsPot`). With how many months apart it falls due (`EveryMonths`, 0 when it does not repeat or the app does not say) |
 | Frequency | `once`, `daily`, `weekly`, `every_other_week`, `twice_a_month`, `every_4_weeks`, `monthly`, `every_other_month`, `every_3_months`, `every_4_months`, `twice_a_year`, `yearly`, `every_other_year`, `other` |
 | Cleared | `uncleared`, `cleared`, `reconciled` |
 | Amounts | whole thousandths of the currency (`_milli`): YNAB's unit; Actual's cents times ten |
+
+**Limits, pots and sinking funds.** It is an envelope budget: money set aside in a category is for that category. A category is either this month's spending money (a **limit**) or money that **builds up** (a **pot**): a savings or debt target, or a **sinking fund**, a spending target that falls due less often than every month (the escrow, Christmas, a yearly bill: `Target.IsSinking`, migration `00030`). A parent can say of any category that it is spending money or that it builds up (Admin, Money; `money_category_kinds`), and that comes first.
+
+**How much of a limit is used**: of what there was to spend this month (what is available, carried over or not, and what was spent), how much is spent. 100 is used up, which is fine; more is over, which is the only coral. Added up for a group or the whole budget (Left to spend), a limit brings only this month's money: what was spent, and of what is left no more than was set aside this month. YNAB's credit card payments and ready to assign are not spending and are not read.
 
 What was YNAB's alone and is gone from the tables: the flag colour and the matched transaction's id (the adapter deals with matched pairs itself).
 
@@ -107,6 +111,8 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 | `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
 | `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
 | `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |
+| `GET /money/categories` | built | For a parent: each category as spending or building up, what its target makes it and why, and what a parent chose |
+| `PUT /money/categories/{ref}/kind` | built | For a parent: say a category is spending, building up, or (empty) leave it to its target |
 | `GET /money/numbers` | phase 3 | Amounts, only to a parent with a fresh PIN session (`kit` refuses anyone else); `wire.Money` in cents and the currency |
 | `POST /money/transactions/{ref}/approve` | phase 5 | Approve in the app (`source.Writer`); needs a write scope |
 | `GET/POST /money/requests` | phase 4 | What the family asked to buy, and the answer |

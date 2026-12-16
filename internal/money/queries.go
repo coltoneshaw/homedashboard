@@ -33,9 +33,14 @@ type category struct {
 	TargetKind    source.TargetKind
 	TargetMilli   int64
 	TargetPercent int
-	SortOrder     int
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// TargetEvery is how many months apart the target falls due (Target.EveryMonths).
+	TargetEvery int
+	SortOrder   int
+	// Chosen is what a parent says it is (money_category_kinds), or ''.
+	// It is not a column of the row: the reader that needs it fills it in.
+	Chosen    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // same reports whether the budget app's side of two rows agrees.
@@ -43,7 +48,7 @@ func (c *category) same(o *category) bool {
 	return c.GroupRef == o.GroupRef && c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
 		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder &&
 		c.BalanceMilli == o.BalanceMilli && c.TargetKind == o.TargetKind && c.TargetMilli == o.TargetMilli &&
-		c.TargetPercent == o.TargetPercent
+		c.TargetPercent == o.TargetPercent && c.TargetEvery == o.TargetEvery
 }
 
 // differs says what about the budget app's side of two rows is not the
@@ -61,7 +66,7 @@ func (c *category) differs(o *category) string {
 		{c.BudgetedMilli != o.BudgetedMilli, "set aside"},
 		{c.SpentMilli != o.SpentMilli, "spent"},
 		{c.BalanceMilli != o.BalanceMilli, "left"},
-		{c.TargetKind != o.TargetKind || c.TargetMilli != o.TargetMilli, "target"},
+		{c.TargetKind != o.TargetKind || c.TargetMilli != o.TargetMilli || c.TargetEvery != o.TargetEvery, "target"},
 		{c.TargetPercent != o.TargetPercent, "target progress"},
 		{c.SortOrder != o.SortOrder, "order"},
 	} {
@@ -73,13 +78,13 @@ func (c *category) differs(o *category) string {
 }
 
 const categoryColumns = `id, outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli,
-	balance_milli, target_kind, target_milli, target_percent, sort_order, created_at, updated_at`
+	balance_milli, target_kind, target_milli, target_percent, target_every_months, sort_order, created_at, updated_at`
 
 func scanCategory(row store.Row) (category, error) {
 	var c category
 	var target string
 	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.GroupRef, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli,
-		&c.BalanceMilli, &target, &c.TargetMilli, &c.TargetPercent, &c.SortOrder, &c.CreatedAt, &c.UpdatedAt)
+		&c.BalanceMilli, &target, &c.TargetMilli, &c.TargetPercent, &c.TargetEvery, &c.SortOrder, &c.CreatedAt, &c.UpdatedAt)
 	c.TargetKind = source.TargetKind(target)
 	return c, err
 }
@@ -98,17 +103,17 @@ func saveCategory(ctx context.Context, q store.Querier, c *category, at time.Tim
 	return store.QueryOne(ctx, q, "save money category", scanCategory, `
 		INSERT INTO money_categories
 			(outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli, balance_milli,
-			 target_kind, target_milli, target_percent, sort_order, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
+			 target_kind, target_milli, target_percent, target_every_months, sort_order, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
 		ON CONFLICT (month, outside_ref) DO UPDATE
 		SET group_ref = EXCLUDED.group_ref, group_name = EXCLUDED.group_name, name = EXCLUDED.name,
 		    hidden = EXCLUDED.hidden, budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
 		    balance_milli = EXCLUDED.balance_milli, target_kind = EXCLUDED.target_kind,
 		    target_milli = EXCLUDED.target_milli, target_percent = EXCLUDED.target_percent,
-		    sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
+		    target_every_months = EXCLUDED.target_every_months, sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
 		RETURNING `+categoryColumns,
 		c.Ref, c.Month, c.GroupRef, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.BalanceMilli,
-		string(c.TargetKind), c.TargetMilli, c.TargetPercent, c.SortOrder, at)
+		string(c.TargetKind), c.TargetMilli, c.TargetPercent, c.TargetEvery, c.SortOrder, at)
 }
 
 // listShownCategories returns the categories the budget does not hide, of
@@ -491,4 +496,45 @@ func countWaiting(ctx context.Context, q store.Querier) (waiting, error) {
 		 JOIN money_accounts a ON a.outside_ref = t.account_ref AND a.on_budget
 		 WHERE t.category_ref = '' AND t.transfer_account_ref = ''
 		   AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref <> '' AND l.parent_ref = t.outside_ref))`)
+}
+
+// What a parent can say a category is, whatever its target makes it.
+// chosenTarget is not kept: it is what a category with no row is.
+const (
+	chosenTarget   = "target"
+	chosenSpending = "spending"
+	chosenBuilding = "building"
+)
+
+// listCategoryKinds returns what the parents have said each category is, by
+// the app's id for it.
+func listCategoryKinds(ctx context.Context, q store.Querier) (map[string]string, error) {
+	type chosen struct{ Ref, Kind string }
+	rows, err := store.QueryAll(ctx, q, "list money category kinds", func(row store.Row) (chosen, error) {
+		var c chosen
+		err := row.Scan(&c.Ref, &c.Kind)
+		return c, err
+	}, `SELECT outside_ref, kind FROM money_category_kinds ORDER BY outside_ref`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Ref] = r.Kind
+	}
+	return out, nil
+}
+
+// setCategoryKind keeps what a parent says a category is: chosenSpending,
+// chosenBuilding, or chosenTarget to leave it to its target.
+func setCategoryKind(ctx context.Context, q store.Querier, ref, kind string, at time.Time) error {
+	if kind == chosenTarget {
+		return store.Exec(ctx, q, "forget money category kind", `
+			DELETE FROM money_category_kinds WHERE outside_ref = $1`, ref)
+	}
+	return store.Exec(ctx, q, "set money category kind", `
+		INSERT INTO money_category_kinds (outside_ref, kind, created_at, updated_at)
+		VALUES ($1, $2, $3, $3)
+		ON CONFLICT (outside_ref) DO UPDATE SET kind = EXCLUDED.kind, updated_at = EXCLUDED.updated_at`,
+		ref, kind, at)
 }

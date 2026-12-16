@@ -110,3 +110,33 @@ type MoneyReview struct {
 	Link      string `json:"link"`
 	LinkLabel string `json:"linkLabel"`
 }
+
+// MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+// category of this month, and whether it is spending money or builds up.
+type MoneyCategoryKinds struct {
+	Categories []MoneyCategoryKind `json:"categories"`
+}
+
+// MoneyCategoryKind is one category as a parent sorts it: spending money
+// (a limit on a screen) or money that builds up (a pot), and why.
+type MoneyCategoryKind struct {
+	// ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Group string `json:"group"`
+	// Is is what it is on the screens: what a parent chose, or else what
+	// its target makes it.
+	Is string `json:"is" enum:"spending,building" tstype:"'spending' | 'building'"`
+	// ByTarget is what its target makes it, and Target says why in words.
+	ByTarget string `json:"byTarget" enum:"spending,building" tstype:"'spending' | 'building'"`
+	Target   string `json:"target"`
+	// Chosen is what a parent said it is, or target when they left it to
+	// what its target makes it.
+	Chosen string `json:"chosen" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
+}
+
+// MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+type MoneyCategoryKindInput struct {
+	// Kind is spending, building, or target to leave it to its target.
+	Kind string `json:"kind" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
+}

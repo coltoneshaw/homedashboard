@@ -159,7 +159,8 @@ func (s *Service) pullMonth(
 				Group: outside.Clip(c.Group, 120), Name: outside.Clip(c.Name, 120), Hidden: c.Hidden,
 				BudgetedMilli: c.BudgetedMilli, SpentMilli: c.SpentMilli, BalanceMilli: c.BalanceMilli,
 				TargetKind: c.Target.Kind, TargetMilli: max(c.Target.AmountMilli, 0),
-				TargetPercent: min(max(c.Target.Percent, 0), 100), SortOrder: order,
+				TargetPercent: min(max(c.Target.Percent, 0), 100), TargetEvery: min(max(c.Target.EveryMonths, 0), 120),
+				SortOrder: order,
 			}
 			was, had := before[c.Ref]
 			if had && was.same(&next) {

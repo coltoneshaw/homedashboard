@@ -47,3 +47,42 @@ func TestYNABWordsAreMoneysWords(t *testing.T) {
 		t.Error("owed or pot is wrong")
 	}
 }
+
+// How often a YNAB target falls due is said in months, and only a spending
+// target due less often than every month is a sinking fund.
+func TestHowOftenATargetFallsDue(t *testing.T) {
+	t.Parallel()
+	n := func(v int) *int { return &v }
+	for _, tc := range []struct {
+		name               string
+		cadence, frequency *int
+		kind               source.TargetKind
+		months             int
+		sinking            bool
+	}{
+		{name: "YNAB does not say", kind: source.TargetSpend, months: 0},
+		{name: "no repeat", cadence: n(0), kind: source.TargetSpend, months: 0},
+		{name: "every month", cadence: n(1), frequency: n(1), kind: source.TargetSpend, months: 1},
+		{name: "every month, no frequency", cadence: n(1), kind: source.TargetSpend, months: 1},
+		{name: "every other month", cadence: n(1), frequency: n(2), kind: source.TargetSpend, months: 2, sinking: true},
+		{name: "weekly is spending", cadence: n(2), frequency: n(3), kind: source.TargetSpend, months: 1},
+		{name: "every 3 months", cadence: n(4), kind: source.TargetSpend, months: 3, sinking: true},
+		{name: "every 11 months", cadence: n(12), kind: source.TargetSpend, months: 11, sinking: true},
+		{name: "yearly", cadence: n(13), frequency: n(1), kind: source.TargetSpend, months: 12, sinking: true},
+		{name: "every other year, by frequency", cadence: n(13), frequency: n(2), kind: source.TargetSpend, months: 24, sinking: true},
+		{name: "every two years", cadence: n(14), kind: source.TargetSetAside, months: 24, sinking: true},
+		{name: "a yearly savings balance is a pot already, not a sinking fund", cadence: n(13), kind: source.TargetBalance, months: 12},
+		{name: "a cadence YNAB adds later", cadence: n(99), kind: source.TargetSpend, months: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := everyMonths(tc.cadence, tc.frequency)
+			if got != tc.months {
+				t.Errorf("months = %d, want %d", got, tc.months)
+			}
+			if sinking := (source.Target{Kind: tc.kind, EveryMonths: got}).IsSinking(); sinking != tc.sinking {
+				t.Errorf("sinking = %v, want %v", sinking, tc.sinking)
+			}
+		})
+	}
+}

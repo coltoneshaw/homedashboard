@@ -105,6 +105,17 @@ type Target struct {
 	AmountMilli int64
 	// Percent is how far along it is, 0 to 100, as the app works it out.
 	Percent int
+	// EveryMonths is how many months apart it falls due: 1 for every month
+	// or more often, 12 for a year, 0 when it does not repeat or the app
+	// does not say.
+	EveryMonths int
+}
+
+// IsSinking reports whether a spending target falls due less often than
+// every month: money built up in the months between for the escrow,
+// Christmas or a yearly bill, which is not this month's spending money.
+func (t Target) IsSinking() bool {
+	return (t.Kind == TargetSpend || t.Kind == TargetSetAside) && t.EveryMonths > 1
 }
 
 // TargetKind is what a category's target asks of it.

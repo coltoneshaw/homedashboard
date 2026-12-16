@@ -14,6 +14,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -49,6 +50,7 @@ func (s *Service) Routes(api huma.API) {
 		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
 			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
 			"is sent zeros.")), s.getReview)
+	s.kindRoutes(api)
 }
 
 type budgetOutput struct {
@@ -80,11 +82,18 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
 	rows, err := listShownCategories(ctx, s.deps.DB, this.AddMonths(-monthsKept))
-	// seen are the limits this reader is sent this month, by the budget's id.
-	seen := map[string]bool{}
 	if err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
+	chosen, err := listCategoryKinds(ctx, s.deps.DB)
+	if err != nil {
+		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+	}
+	for i := range rows {
+		rows[i].Chosen = chosen[rows[i].Ref]
+	}
+	// seen are the limits this reader is sent this month, by the budget's id.
+	seen := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
 	// oldest month first.
 	year := map[string][]wire.MoneyMonth{}
@@ -227,11 +236,26 @@ func together(rows []category, seen map[string]bool, this dates.Date) (groups []
 
 // kind says whether a category is a pot being filled or a limit to stay
 // under.
+//
+// A pot builds up: a savings or debt target, or a sinking fund (a spending
+// target that falls due less often than every month). What a parent has
+// said a category is comes before what its target makes it.
 func (c *category) kind() string {
-	if c.TargetKind.IsPot() {
+	switch {
+	case c.Chosen == chosenBuilding:
 		return kindPot
+	case c.Chosen == chosenSpending:
+		return kindLimit
+	case c.TargetKind.IsPot(), c.target().IsSinking():
+		return kindPot
+	default:
+		return kindLimit
 	}
-	return kindLimit
+}
+
+// target is the row's target as the budget app gave it.
+func (c *category) target() source.Target {
+	return source.Target{Kind: c.TargetKind, AmountMilli: c.TargetMilli, Percent: c.TargetPercent, EveryMonths: c.TargetEvery}
 }
 
 // share is the one number a screen is sent about a category in a month: how

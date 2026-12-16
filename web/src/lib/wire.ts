@@ -745,6 +745,49 @@ export interface MoneyReview {
   link: string;
   linkLabel: string;
 }
+/**
+ * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+ * category of this month, and whether it is spending money or builds up.
+ */
+export interface MoneyCategoryKinds {
+  categories: MoneyCategoryKind[];
+}
+/**
+ * MoneyCategoryKind is one category as a parent sorts it: spending money
+ * (a limit on a screen) or money that builds up (a pot), and why.
+ */
+export interface MoneyCategoryKind {
+  /**
+   * ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  group: string;
+  /**
+   * Is is what it is on the screens: what a parent chose, or else what
+   * its target makes it.
+   */
+  is: 'spending' | 'building';
+  /**
+   * ByTarget is what its target makes it, and Target says why in words.
+   */
+  byTarget: 'spending' | 'building';
+  target: string;
+  /**
+   * Chosen is what a parent said it is, or target when they left it to
+   * what its target makes it.
+   */
+  chosen: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+ */
+export interface MoneyCategoryKindInput {
+  /**
+   * Kind is spending, building, or target to leave it to its target.
+   */
+  kind: 'target' | 'spending' | 'building';
+}
 
 //////////
 // source: notices.go
