@@ -7,10 +7,12 @@
 // template is shared by every package's tests and every run, and is rebuilt
 // by whoever first notices the migrations changed.
 //
-// TEST_DATABASE_URL must point at a Postgres the tests may create databases
-// on. The Makefile sets it to the compose database (`make db-up`) and CI to its
-// service container. When it is unset the test FAILS rather than skips: a
-// silent skip reports green for a suite that never ran.
+// TEST_DATABASE_URL must point at a test Postgres: the compose service
+// test-db, which `make test` starts for each checkout and hands over, here and
+// in CI. A test refuses any server whose cluster_name is not TestCluster, so
+// it can never make its databases on the dev server and the family's data.
+// When it is unset the test FAILS rather than skips: a silent skip reports
+// green for a suite that never ran.
 package storetest
 
 import (
@@ -52,15 +54,51 @@ func OpenUnmigrated(t *testing.T) *store.DB {
 	return openScratch(t, clock.System(), "")
 }
 
-// adminURL is the Postgres the tests may create databases on.
+// TestCluster is the cluster_name a test server is started with
+// (compose.yaml, test-db). A server without it is not one the tests may use.
+const TestCluster = "homedashboard-test"
+
+var (
+	checkOnce sync.Once
+	errCheck  error
+)
+
+// adminURL is the Postgres the tests may create databases on, once it has
+// said it is a test server.
 func adminURL(t *testing.T) string {
 	t.Helper()
 	admin := os.Getenv("TEST_DATABASE_URL")
 	if admin == "" {
-		t.Fatal("TEST_DATABASE_URL is not set: run `make db-up` and use `make test`, " +
-			"or export it to a Postgres the tests may create databases on")
+		t.Fatal("TEST_DATABASE_URL is not set: use `make test`, " +
+			"or export TEST_DATABASE_URL=$(make -s test-db-url)")
+	}
+	checkOnce.Do(func() { errCheck = checkTestServer(admin) })
+	if errCheck != nil {
+		t.Fatal(errCheck)
 	}
 	return admin
+}
+
+// checkTestServer refuses a server that is not a test server: the dev
+// database, or anything else a stray TEST_DATABASE_URL points at.
+func checkTestServer(admin string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		return fmt.Errorf("connect to TEST_DATABASE_URL: %w (is `make test-db-up` running?)", err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	var cluster string
+	if err := conn.QueryRow(ctx, `SELECT current_setting('cluster_name')`).Scan(&cluster); err != nil {
+		return fmt.Errorf("ask TEST_DATABASE_URL what it is: %w", err)
+	}
+	if cluster != TestCluster {
+		return fmt.Errorf("TEST_DATABASE_URL is not a test server (cluster_name %q, want %q): "+
+			"the tests make and drop databases, and will not do it on a server that may hold real data. "+
+			"Use `make test`, or export TEST_DATABASE_URL=$(make -s test-db-url)", cluster, TestCluster)
+	}
+	return nil
 }
 
 // urlFor is the admin URL pointed at another database on the same server.
@@ -94,7 +132,7 @@ func template(t *testing.T) string {
 		errTemplate = buildTemplate(admin, templateName, func(database string) string { return urlFor(t, admin, database) })
 	})
 	if errTemplate != nil {
-		t.Fatalf("build the template database: %v (is `make db-up` running?)", errTemplate)
+		t.Fatalf("build the template database: %v (is `make test-db-up` running?)", errTemplate)
 	}
 	return templateName
 }
@@ -161,7 +199,7 @@ func openScratch(t *testing.T, clk clock.Clock, from string) *store.DB {
 
 	conn, err := pgx.Connect(ctx, admin)
 	if err != nil {
-		t.Fatalf("connect to TEST_DATABASE_URL: %v (is `make db-up` running?)", err)
+		t.Fatalf("connect to TEST_DATABASE_URL: %v (is `make test-db-up` running?)", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	create := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize()
