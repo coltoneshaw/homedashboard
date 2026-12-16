@@ -44,6 +44,10 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    // Every address, not only loopback: `make dev` is reached from another
+    // device at this machine's address. The Go server stays on loopback
+    // behind the proxy below.
+    host: '0.0.0.0',
     port,
     strictPort: true,
     proxy: {

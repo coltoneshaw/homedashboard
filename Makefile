@@ -291,7 +291,7 @@ ports: ## This checkout's dev database and ports
 	@echo "checkout     $(CHECKOUT)$(if $(IS_MAIN), (main),)"
 	@echo "DEV_DB       $(DEV_DB)"
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
-	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
+	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT), or this machine's address from another device, under make dev)"
 	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
 
 dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
