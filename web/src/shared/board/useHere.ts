@@ -29,9 +29,11 @@ interface HereState {
   */
   actingForId?: number | undefined;
   /**
-  Whether the shell itself opened the session: a face tap or a person's pad.
+  Whose session the shell itself opened, by a face tap or a person's pad.
+  Kept as a person, not a yes or no, so a session someone else opened since
+  (the key at the top, kid lock's parent) is never taken for the shell's.
   */
-  isOpenedHere: boolean;
+  openedForId?: number | undefined;
   /**
   Whose pad is open, and who is waiting on it.
   */
@@ -42,7 +44,7 @@ interface HereState {
   faceKidId?: number | undefined;
 }
 
-const nobody: HereState = { isOpenedHere: false };
+const nobody: HereState = {};
 const store: { state: HereState } = { state: nobody };
 const listeners = new Set<() => void>();
 
@@ -148,7 +150,7 @@ export function useSay(): (id: number, after?: AfterFace) => void {
         { personId: tapped.id },
         {
           onSuccess: () => {
-            changeHere({ isOpenedHere: true, faceKidId: tapped.id, actingForId: undefined });
+            changeHere({ openedForId: tapped.id, faceKidId: tapped.id, actingForId: undefined });
             after?.({ forId: tapped.id, isParent: false });
           },
           onError: () => {
@@ -210,7 +212,7 @@ export function useHere(): {
       say(id);
     },
     done: async () => {
-      changeHere({ actingForId: undefined, faceKidId: undefined, isOpenedHere: false });
+      changeHere({ actingForId: undefined, faceKidId: undefined, openedForId: undefined });
       if (session?.kind === 'pin') await leave();
     },
   };
