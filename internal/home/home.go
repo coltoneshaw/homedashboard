@@ -76,6 +76,9 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// Visibles are the services with things a parent can show or hide, each
+	// with the id of its module.
+	Visibles []ModuleThings
 	// Todos are the to-do sources: chores, tasks, meals, goals.
 	Todos []TodoSource
 	// TodoModule says which module a to-do source belongs to, by the

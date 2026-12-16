@@ -108,6 +108,28 @@ export const berry: MantineColorsTuple = [
   '#540e0e',
 ];
 
+/**
+The colours a person can be. A person picks one of these and nothing else,
+so no one is ever the colour of something the screen is saying: yellow is
+the whole family, coral needs attention, and a theme's `active` is what is
+on. They are all pale, and what the screen says with colour is strong.
+*/
+export const personColours = [
+  { name: 'Sky', value: '#9ec9ff' },
+  { name: 'Pink', value: '#ffb3d4' },
+  { name: 'Mint', value: '#9be7b8' },
+  { name: 'Lilac', value: '#cbb8ff' },
+  { name: 'Aqua', value: '#9fe0e8' },
+  { name: 'Lime', value: '#cfe89b' },
+  { name: 'Sand', value: '#e3cfb4' },
+  { name: 'Slate', value: '#b9c4d6' },
+] as const;
+
+/**
+Which shade of a theme's `active` colour is drawn on a light page, and on a dark one.
+*/
+export const ACTIVE_SHADE = { light: 8, dark: 3 } as const;
+
 export const surfaces = {
   light: {
     ground: '#f2f0fa',
@@ -178,6 +200,13 @@ export const controlPx = {
   tick: { sm: 20, md: 24, lg: 40 },
   progress: { sm: 8, md: 14, lg: 20 },
 } as const;
+
+/**
+The five sizes an icon is drawn at, and the one weight of its line. Tabler
+draws at 2 by default; 1.5 sits beside words without being heavier than them.
+*/
+export const iconPx = { xs: 14, sm: 16, md: 20, lg: 24, xl: 32 } as const;
+export const ICON_STROKE = 1.5;
 
 /**
 The day schedule: how tall one hour is drawn.

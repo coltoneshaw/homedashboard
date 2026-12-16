@@ -1,6 +1,6 @@
 import { Group, Stack } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
-import { Button, Panel, Text, Title } from '@/shared/ds';
+import { Button, Icon, Panel, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useHealth } from './useHealth';
 
@@ -17,7 +17,7 @@ export function StatusPage() {
         <Title order={2}>Home dashboard</Title>
         <Button
           kind="soft"
-          leftSection={<IconRefresh size={16} />}
+          leftSection={<Icon of={IconRefresh} size="sm" />}
           loading={health.isFetching}
           onClick={() => {
             void health.refetch();

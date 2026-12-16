@@ -1,0 +1,94 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// registerVisibility wires who may see what.
+func (s *Server) registerVisibility(api huma.API) {
+	huma.Register(api, kit.Op("get-visibility", http.MethodGet, "/visibility", "Who may see what", "Visibility",
+		auth.CapParent, kit.Describe("Everything the modules that are on keep that can be shown to some of the "+
+			"family, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.")),
+		s.getVisibility)
+	huma.Register(api, kit.Op("put-visibility", http.MethodPut, "/visibility/{thing}", "Say who may see a thing", "Visibility",
+		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", "visibility")),
+		s.putVisibility)
+	huma.Register(api, kit.Op("delete-visibility", http.MethodDelete, "/visibility/{thing}",
+		"Put a thing back to who sees it by default", "Visibility", auth.CapParent,
+		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", "visibility")),
+		s.deleteVisibility)
+}
+
+type visibilityOutput struct {
+	Body wire.Visibility
+}
+
+type visibilityThing struct {
+	Thing string `path:"thing" pattern:"^[a-z0-9][a-zA-Z0-9._:-]{0,119}$" doc:"The thing, such as c-groceries or money.categories"`
+}
+
+// putVisibilityInput names the thing itself: huma does not read a path
+// parameter from an embedded struct.
+type putVisibilityInput struct {
+	Thing string `path:"thing" pattern:"^[a-z0-9][a-zA-Z0-9._:-]{0,119}$" doc:"The thing, such as c-groceries or money.categories"`
+	Body  wire.VisibilityInput
+}
+
+func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
+	rules, err := s.db.VisibilityList(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	out := wire.Visibility{Things: []wire.VisibleThing{}, Rules: make([]wire.VisibilityRule, 0, len(rules))}
+	for _, from := range s.mods.Deps().Src.Visibles {
+		on, err := s.mods.Enabled(ctx, from.Module)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		if !on {
+			continue
+		}
+		things, err := from.Source.Things(ctx)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		for _, t := range things {
+			out.Things = append(out.Things, wire.VisibleThing{
+				ID: t.ID, Name: t.Name, Module: from.Module, Parent: t.Parent, IsOpen: t.Open,
+			})
+		}
+	}
+	for _, r := range rules {
+		out.Rules = append(out.Rules, wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: r.PersonIDs})
+	}
+	return &visibilityOutput{Body: out}, nil
+}
+
+func (s *Server) getVisibility(ctx context.Context, _ *struct{}) (*visibilityOutput, error) {
+	return s.visibility(ctx)
+}
+
+func (s *Server) putVisibility(ctx context.Context, in *putVisibilityInput) (*visibilityOutput, error) {
+	err := s.db.VisibilityPut(ctx, store.VisibilityRule{
+		Thing: in.Thing, Audience: in.Body.Audience, PersonIDs: in.Body.PersonIDs,
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, kit.When(err, store.ErrReferenced, "One of those people is not in the family."))
+	}
+	return s.visibility(ctx)
+}
+
+func (s *Server) deleteVisibility(ctx context.Context, in *visibilityThing) (*struct{}, error) {
+	if err := s.db.VisibilityDelete(ctx, in.Thing); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return nil, nil
+}

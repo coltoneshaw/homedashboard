@@ -1,4 +1,4 @@
-import { Box, Group, Popover } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import {
   IconAdjustmentsHorizontal,
   IconArrowLeft,
@@ -9,7 +9,7 @@ import {
 } from '@tabler/icons-react';
 import { useRef } from 'react';
 import type { PointerEvent } from 'react';
-import { IconButton, Panel, pick, tileSpan } from '@/shared/ds';
+import { IconButton, Panel, pick, tileSpan, Icon } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import type { Frame } from './frame';
 
@@ -29,38 +29,43 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
           data-own-drag
           onPointerDown={frame.onGrab}
         >
-          <IconGripVertical aria-hidden />
+          <Icon of={IconGripVertical} />
         </Box>
         <IconButton
           kind="ghost"
           label={`Move ${name} earlier`}
           disabled={!frame.onBack}
           onClick={frame.onBack}
-        >
-          <IconArrowLeft aria-hidden />
-        </IconButton>
+          icon={IconArrowLeft}
+        />
         <IconButton
           kind="ghost"
           label={`Move ${name} later`}
           disabled={!frame.onForward}
           onClick={frame.onForward}
-        >
-          <IconArrowRight aria-hidden />
-        </IconButton>
-        {frame.settingsPanel === undefined ? null : (
-          <Popover position="bottom" withArrow>
-            <Popover.Target>
-              <IconButton kind="ghost" label={`Settings for ${name}`}>
-                <IconAdjustmentsHorizontal aria-hidden />
-              </IconButton>
-            </Popover.Target>
-            <Popover.Dropdown>{frame.settingsPanel}</Popover.Dropdown>
-          </Popover>
-        )}
+          icon={IconArrowRight}
+        />
+        {frame.onEdit ? (
+          <IconButton
+            kind="ghost"
+            label={`Settings for ${name}`}
+            onClick={(event) => {
+              // The handle is inside the tile it belongs to: its place on the grid.
+              const box = event.currentTarget.closest('[data-sized]')?.getBoundingClientRect();
+              frame.onEdit?.(
+                box && box.width > 0 ? { width: box.width, height: box.height } : undefined,
+              );
+            }}
+            icon={IconAdjustmentsHorizontal}
+          />
+        ) : null}
         {frame.onRemove ? (
-          <IconButton kind="ghost" label={`Take ${name} off this page`} onClick={frame.onRemove}>
-            <IconX aria-hidden />
-          </IconButton>
+          <IconButton
+            kind="ghost"
+            label={`Take ${name} off this page`}
+            onClick={frame.onRemove}
+            icon={IconX}
+          />
         ) : null}
       </Group>
     </Panel>
@@ -111,7 +116,7 @@ export function ResizeCorner({ frame, name }: { frame: Frame; name: string }) {
         cell.current = undefined;
       }}
     >
-      <IconArrowsDiagonal aria-hidden />
+      <Icon of={IconArrowsDiagonal} />
     </Box>
   );
 }

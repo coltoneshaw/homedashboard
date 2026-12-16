@@ -416,6 +416,63 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/events?from=2026-12-20&to=2026-12-14", nil),
 		http.StatusUnprocessableEntity)
+
+	// Who sees a calendar is the parents' to say. The calendars are listed
+	// for them, each under all of them, and the whole family's to begin with.
+	family := fmt.Sprintf("calendar.feed.%d", feeds(t)["Family"].ID)
+	listed := apitest.Decode[wire.Visibility](t, apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil))
+	if !slices.ContainsFunc(listed.Things, func(thing wire.VisibleThing) bool {
+		return thing.ID == family && thing.Parent == "calendar.feeds" && thing.Module == "calendar" && thing.IsOpen
+	}) {
+		t.Fatalf("the family calendar is not listed: %+v", listed.Things)
+	}
+	weekAs := func(c *apitest.Client) []wire.CalendarEvent {
+		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/calendar/events?from=2026-12-14&to=2026-12-20", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		return apitest.Decode[wire.CalendarEventList](t, resp).Events
+	}
+	philipID := env.Person(t, "Philip").ID
+	// Given to one child, it leaves the wall and every other child: its
+	// events are not sent, and one asked for by id is not there.
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+family,
+		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philipID}}), http.StatusOK)
+	atWall := weekAs(env.AsDevice(t))
+	if len(atWall) >= len(events) {
+		t.Fatalf("the wall still has a calendar that is one child's: %v", titles(atWall))
+	}
+	for _, e := range events {
+		if slices.Contains(titles(atWall), e.Title) {
+			continue
+		}
+		path := fmt.Sprintf("/api/v1/calendar/events/%d", e.EntryID)
+		apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, path, nil), http.StatusNotFound)
+		apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, philipID), http.MethodGet, path, nil), http.StatusOK)
+	}
+	if got := weekAs(env.AsPerson(t, philipID)); len(got) != len(events) {
+		t.Fatalf("the child it was given to: %v", titles(got))
+	}
+	if got := weekAs(env.AsPerson(t, env.Person(t, "Winston").ID)); len(got) != len(atWall) {
+		t.Fatalf("another child: %v", titles(got))
+	}
+	if got := weekAs(env.AsParent(t)); len(got) != len(events) {
+		t.Fatalf("a parent sees everything: %v", titles(got))
+	}
+	// A rule on all the calendars covers one with none of its own, and the
+	// nearer rule wins: this one stays the child's.
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/calendar.feeds",
+		wire.VisibilityInput{Audience: "parents"}), http.StatusOK)
+	if got := weekAs(env.AsDevice(t)); len(got) != 0 {
+		t.Fatalf("the wall, with every calendar the parents': %v", titles(got))
+	}
+	if got := weekAs(env.AsPerson(t, philipID)); len(got) != len(events)-len(atWall) {
+		t.Fatalf("the child, with only the one calendar: %v", titles(got))
+	}
+	for _, thing := range []string{family, "calendar.feeds"} {
+		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete, "/api/v1/visibility/"+thing, nil), http.StatusNoContent)
+	}
+	if got := weekAs(env.AsDevice(t)); len(got) != len(events) {
+		t.Fatalf("the wall, with the rules gone: %v", titles(got))
+	}
 	apitest.WantStatus(t, apitest.Do(t, env.Anonymous(), http.MethodGet, "/api/v1/calendar/events", nil), http.StatusUnauthorized)
 
 	// Haley connects her own account. Her calendar is added; the family

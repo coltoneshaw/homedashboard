@@ -40,4 +40,5 @@ export const qk = {
   dashboard: keysFor('dashboard'),
   modules: keysFor('modules'),
   notices: keysFor('notices'),
+  visibility: keysFor('visibility'),
 };

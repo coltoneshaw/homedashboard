@@ -96,4 +96,24 @@ describe('CalendarPage', () => {
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.length).toBeGreaterThan(0);
   });
+
+  it('narrows the day tile to the people a parent picks in its settings', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [] }) },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: "Settings for Everyone's day" }),
+    );
+    const panel = await screen.findByRole('dialog');
+    const [first] = within(within(panel).getByRole('group', { name: 'Whose day' })).getAllByRole(
+      'button',
+    );
+    if (!first) throw new Error('nobody to pick');
+    const name = first.getAttribute('aria-label') ?? '';
+    await userEvent.click(first);
+    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(`${name}: today`)).toBeVisible();
+  });
 });

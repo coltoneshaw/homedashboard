@@ -15,6 +15,7 @@ import {
   Tile,
   Title,
   WhoDialog,
+  Icon,
 } from '@/shared/ds';
 import type { filmState } from './filmState';
 import { stateWord } from './filmState';
@@ -190,7 +191,7 @@ export function SearchTile() {
         size="lg"
         aria-label="Search for a film"
         placeholder="Search for a film"
-        leftSection={<IconSearch aria-hidden />}
+        leftSection={<Icon of={IconSearch} />}
         value={movies.search}
         onChange={(event) => {
           movies.setSearch(event.currentTarget.value);

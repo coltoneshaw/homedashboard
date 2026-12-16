@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { everyday, presetOf, presets } from './presets';
-import { chalk, FILL_SHADE, surfaces } from './tokens';
+import { ACTIVE_SHADE, chalk, FILL_SHADE, personColours, surfaces } from './tokens';
 
 /**
 The relative luminance of a #rrggbb colour, as WCAG defines it.
@@ -50,6 +50,7 @@ describe('presets', () => {
       const tuples = [
         preset.primary,
         preset.accent,
+        preset.active,
         ...(preset.banner ? [preset.banner.fill] : []),
       ];
       for (const tuple of tuples) {
@@ -63,6 +64,13 @@ describe('presets', () => {
   it.each(presets.map((preset) => [preset.name, preset] as const))(
     '%s can be read: every colour it changes keeps its text legible',
     (_name, preset) => {
+      // What is on is seen on the page and on a card, in both schemes, and is nobody's colour.
+      const on = preset.active[ACTIVE_SHADE.light];
+      const onDark = preset.active[ACTIVE_SHADE.dark];
+      expect(contrast(on, preset.ground)).toBeGreaterThanOrEqual(READABLE);
+      expect(contrast(on, surfaces.light.surface)).toBeGreaterThanOrEqual(READABLE);
+      expect(contrast(onDark, surfaces.dark.surface)).toBeGreaterThanOrEqual(READABLE);
+      expect(personColours.map((colour) => colour.value)).not.toContain(on);
       // Text and dimmed text on the page.
       expect(contrast(surfaces.light.text, preset.ground)).toBeGreaterThanOrEqual(READABLE);
       expect(contrast(surfaces.light.dimmed, preset.ground)).toBeGreaterThanOrEqual(READABLE);

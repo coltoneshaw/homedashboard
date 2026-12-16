@@ -56,6 +56,8 @@ import type {
   Themes,
   TodoList,
   TodoResult,
+  Visibility,
+  VisibilityInput,
 } from './wire';
 
 export interface Routes {
@@ -121,6 +123,9 @@ export interface Routes {
   'GET /tokens': { response: ApiTokenList };
   'POST /tokens': { body: ApiTokenInput; response: ApiTokenCreated };
   'DELETE /tokens/{id}': { path: { id: number }; response: void };
+  'GET /visibility': { response: Visibility };
+  'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
+  'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
 }
 
 // What each write makes stale: the topics its operation declares with kit.Tells
@@ -162,4 +167,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
+  'DELETE /visibility/{thing}': ['visibility'],
+  'PUT /visibility/{thing}': ['visibility'],
 };

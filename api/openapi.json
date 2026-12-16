@@ -96,6 +96,9 @@
       "Board": {
         "additionalProperties": false,
         "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/BoardGrid"
+          },
           "isArranged": {
             "type": "boolean"
           },
@@ -119,9 +122,34 @@
         ],
         "type": "object"
       },
+      "BoardGrid": {
+        "additionalProperties": false,
+        "properties": {
+          "across": {
+            "format": "int64",
+            "maximum": 8,
+            "minimum": 4,
+            "type": "integer"
+          },
+          "down": {
+            "format": "int64",
+            "maximum": 4,
+            "minimum": 2,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "across",
+          "down"
+        ],
+        "type": "object"
+      },
       "BoardInput": {
         "additionalProperties": false,
         "properties": {
+          "grid": {
+            "$ref": "#/components/schemas/BoardGrid"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/BoardItem"
@@ -2382,6 +2410,121 @@
           "todo",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "Visibility": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/VisibilityRule"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/VisibleThing"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "things",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "VisibilityInput": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "people",
+              "parents"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "type": "object"
+      },
+      "VisibilityRule": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "people",
+              "parents"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "thing": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "thing",
+          "audience",
+          "personIds"
+        ],
+        "type": "object"
+      },
+      "VisibleThing": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "module": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "module",
+          "isOpen"
         ],
         "type": "object"
       },
@@ -6400,6 +6543,170 @@
         "x-event": "token.revoked",
         "x-topics": [
           "tokens"
+        ]
+      }
+    },
+    "/visibility": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEverything the modules that are on keep that can be shown to some of the family, and every rule a parent has set. The nearest rule above a thing decides; with none, the thing's own isOpen.",
+        "operationId": "get-visibility",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visibility"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Who may see what",
+        "tags": [
+          "Visibility"
+        ]
+      }
+    },
+    "/visibility/{thing}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "delete-visibility",
+        "parameters": [
+          {
+            "description": "The thing, such as c-groceries or money.categories",
+            "in": "path",
+            "name": "thing",
+            "required": true,
+            "schema": {
+              "description": "The thing, such as c-groceries or money.categories",
+              "pattern": "^[a-z0-9][a-zA-Z0-9._:-]{0,119}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put a thing back to who sees it by default",
+        "tags": [
+          "Visibility"
+        ],
+        "x-event": "visibility.updated",
+        "x-topics": [
+          "visibility"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the rule the thing had.",
+        "operationId": "put-visibility",
+        "parameters": [
+          {
+            "description": "The thing, such as c-groceries or money.categories",
+            "in": "path",
+            "name": "thing",
+            "required": true,
+            "schema": {
+              "description": "The thing, such as c-groceries or money.categories",
+              "pattern": "^[a-z0-9][a-zA-Z0-9._:-]{0,119}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisibilityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visibility"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say who may see a thing",
+        "tags": [
+          "Visibility"
+        ],
+        "x-event": "visibility.updated",
+        "x-topics": [
+          "visibility"
         ]
       }
     }

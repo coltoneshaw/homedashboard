@@ -1,15 +1,31 @@
 import { rem } from '@mantine/core';
 import type { CSSVariablesResolver } from '@mantine/core';
-import { borderPx, chalk, FILL_SHADE, fonts, ink, rootFontSize, surfaces } from './tokens';
+import {
+  ACTIVE_SHADE,
+  borderPx,
+  chalk,
+  FILL_SHADE,
+  fonts,
+  ink,
+  rootFontSize,
+  surfaces,
+} from './tokens';
 
 /**
 The few variables Mantine has no slot for, plus the Mantine ones the wall
 re-points (page background, text, the border of "default" controls). With the
-Admin theme there is no preset and nothing is added, so Admin stays stock.
+Admin theme there is no preset and only `--wall-active` is added, so Admin stays stock.
 */
 export const wallVariables: CSSVariablesResolver = (theme) => {
   const preset = theme.other.preset;
-  if (!preset) return { variables: {}, light: {}, dark: {} };
+  // Admin has no theme: what is on is its own accent, under the same name.
+  if (!preset) {
+    return {
+      variables: { '--wall-active': 'var(--mantine-primary-color-filled)' },
+      light: {},
+      dark: {},
+    };
+  }
   const { light, dark } = surfaces;
   return {
     variables: {
@@ -39,6 +55,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-shadow': preset.primary[FILL_SHADE],
       '--wall-on-primary': chalk[0],
       '--wall-mark': preset.primary[FILL_SHADE],
+      '--wall-active': preset.active[ACTIVE_SHADE.light],
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -58,6 +75,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-shadow': dark.shadow,
       '--wall-on-primary': surfaces.onFill,
       '--wall-mark': chalk[FILL_SHADE],
+      '--wall-active': preset.active[ACTIVE_SHADE.dark],
     },
   };
 };

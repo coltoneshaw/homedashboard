@@ -1,0 +1,21 @@
+/* An icon never grows or shrinks with the row it is in. */
+.icon {
+  flex: none;
+}
+
+.icon[data-tone='quiet'] {
+  color: var(--mantine-color-dimmed);
+}
+
+/* The theme's colour for what is on; Admin has no theme and uses its accent. */
+.icon[data-tone='active'] {
+  color: var(--wall-active);
+}
+
+.icon[data-tone='disabled'] {
+  color: var(--mantine-color-disabled-color);
+}
+
+.icon[data-tone='attention'] {
+  color: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+}

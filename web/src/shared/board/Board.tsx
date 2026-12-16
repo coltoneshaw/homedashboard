@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
@@ -5,8 +6,9 @@ import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import { FrameContext } from './frame';
 import { useNotices } from './useNotices';
-import type { Frame } from './frame';
+import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
+import { TileEditor } from './TileEditor';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
 
@@ -27,6 +29,7 @@ interface BoardProperties {
   /**
   fit: the rows share the height of the screen, for a board that never
   scrolls. unit: every row is one unit tall and the board scrolls.
+  A board on a grid of squares (`layout.grid`) is laid out by that instead.
   */
   rows?: 'fit' | 'unit';
   /**
@@ -34,6 +37,11 @@ interface BoardProperties {
   particular grid. The wall is always six.
   */
   columns?: ComponentProps<typeof TileGrid>['columns'];
+  /**
+  True for a board that is itself behind the parent PIN. Only its tiles
+  can be linked to, and show, a number that is for the parents alone.
+  */
+  isParentsBoard?: boolean;
 }
 
 type Drag = NonNullable<TileFrame['arranging']>['drag'];
@@ -46,7 +54,9 @@ shape and, while arranging, its controls.
 function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Drag }) {
   const choices = widget.useChoices();
   const notices = useNotices();
-  if (choices.every((choice) => choice.id !== frame.placement.id)) return null;
+  // A tile that can be repeated is named by the board, not by what it shows.
+  if (!widget.isRepeatable && choices.every((choice) => choice.id !== frame.placement.id))
+    return null;
   // What is up of the widget's own notice types. On one person's board,
   // only theirs and the whole family's.
   let noticed = 0;
@@ -87,10 +97,12 @@ export function Board({
   personId,
   rows = 'unit',
   columns = { base: 1, sm: 2, md: 3, xl: 4 },
+  isParentsBoard = false,
 }: BoardProperties) {
   const registry = useRegistry();
   const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
+  const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -98,6 +110,7 @@ export function Board({
       placement,
       sizes: widget.sizes,
       ...(personId !== undefined && { personId }),
+      ...(isParentsBoard && { isParentsBoard }),
       isArranging,
       ...(before && {
         onBack: () => {
@@ -113,9 +126,9 @@ export function Board({
         layout.resize(placement.id, size);
       },
       ...(widget.renderSettings && {
-        settingsPanel: widget.renderSettings(placement, (next) => {
-          layout.configure(placement.id, next);
-        }),
+        onEdit: (from) => {
+          setEditing({ id: placement.id, ...(from && { box: from }) });
+        },
       }),
       onGrab: grabOf(placement.id),
       ...(!layout.isFollowing && {
@@ -126,20 +139,43 @@ export function Board({
     };
   };
 
+  const editedAt = items.findIndex((placement) => placement.id === editing?.id);
+  const edited = items[editedAt];
+  const editedWidget = edited && registry.widget(edited.widget);
+
   return (
-    <TileGrid columns={columns} wallColumns={6} rows={rows === 'fit' ? 'fit' : 'fixed'}>
-      {items.map((placement, index) => {
-        const widget = registry.widget(placement.widget);
-        // A tile from a module that is switched off is skipped, and kept in the layout.
-        return widget ? (
-          <Slot
-            key={placement.id}
-            widget={widget}
-            frame={frameOf(placement, index, widget)}
-            drag={dragOf(placement.id)}
-          />
-        ) : null;
-      })}
-    </TileGrid>
+    <>
+      <TileGrid
+        {...(layout.grid
+          ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
+          : { columns, wallColumns: 6, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+      >
+        {items.map((placement, index) => {
+          const widget = registry.widget(placement.widget);
+          // A tile from a module that is switched off is skipped, and kept in the layout.
+          return widget ? (
+            <Slot
+              key={placement.id}
+              widget={widget}
+              frame={frameOf(placement, index, widget)}
+              drag={dragOf(placement.id)}
+            />
+          ) : null;
+        })}
+      </TileGrid>
+      {isArranging && edited && editedWidget ? (
+        <TileEditor
+          widget={editedWidget}
+          frame={frameOf(edited, editedAt, editedWidget)}
+          {...(editing?.box && { box: editing.box })}
+          onSave={(settings) => {
+            layout.configure(edited.id, settings);
+          }}
+          onClose={() => {
+            setEditing(undefined);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

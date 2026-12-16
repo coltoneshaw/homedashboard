@@ -3,7 +3,7 @@ import { IconLock } from '@tabler/icons-react';
 import { useState } from 'react';
 import { ArrangeButton, Board, Page, useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { Button, PinPad, Text, Tile, Title } from '@/shared/ds';
+import { Button, PinPad, Text, Tile, Title, Icon } from '@/shared/ds';
 import { sampleMonth } from './moneyFixtures';
 
 /**
@@ -49,7 +49,7 @@ export function MoneyPage() {
           ) : null}
           {isUnlocked ? (
             <Button
-              leftSection={<IconLock aria-hidden />}
+              leftSection={<Icon of={IconLock} />}
               onClick={() => {
                 setIsUnlocked(false);
               }}
@@ -64,6 +64,7 @@ export function MoneyPage() {
         <Board
           layout={layout}
           isArranging={isArranging}
+          isParentsBoard
           rows="fit"
           columns={{ base: 1, sm: 2, lg: 6 }}
         />
@@ -72,7 +73,7 @@ export function MoneyPage() {
           <Tile h="auto" isRaised>
             <Stack gap="lg" align="center" ta="center" p="lg">
               <ThemeIcon size="xl" variant="default">
-                <IconLock aria-hidden />
+                <Icon of={IconLock} />
               </ThemeIcon>
               <Stack gap="xs">
                 <Title order={2}>Money is for parents</Title>

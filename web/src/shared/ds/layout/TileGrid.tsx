@@ -1,8 +1,15 @@
-import { SimpleGrid } from '@mantine/core';
+import { Box, SimpleGrid } from '@mantine/core';
 import type { SimpleGridProps } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { pick } from '../internal/pick';
 import classes from './TileGrid.module.css';
+
+/**
+How wide a square cell is where the tiles were drawn: the wall, six across.
+A cell of another width shows its tile that much bigger or smaller.
+*/
+const DRAWN_CELL = 300;
 
 interface TileGridProperties {
   /**
@@ -20,6 +27,14 @@ interface TileGridProperties {
   How many cells across on the wall itself, when that is more than a wide laptop gets.
   */
   wallColumns?: number;
+  /**
+  A grid of squares in place of `rows`: this many across and this many down
+  fill what room the screen has, each cell as big a square as lets them all
+  show, and every tile is drawn bigger or smaller to suit its cell. More
+  rows than `down` scroll. A phone, where tiles stack, uses `columns` and
+  draws tiles as they are.
+  */
+  squares?: { across: number; down: number };
   children: ReactNode;
 }
 
@@ -31,19 +46,42 @@ export function TileGrid({
   columns = { base: 1, md: 4 },
   rows = 'content',
   wallColumns,
+  squares,
   children,
 }: TileGridProperties) {
+  // The grid's CSS works out the cell; this reads it back off a cell-wide
+  // box, because how much to zoom a tile is a number and CSS only has the length.
+  const { ref: probe, width: cellWidth } = useElementSize();
+  if (!squares) {
+    return (
+      <SimpleGrid
+        cols={columns}
+        spacing="md"
+        className={pick(classes, 'grid')}
+        mod={{ rows, wall: wallColumns !== undefined }}
+        {...(wallColumns !== undefined && {
+          __vars: { '--tile-wall-columns': String(wallColumns) },
+        })}
+      >
+        {children}
+      </SimpleGrid>
+    );
+  }
   return (
-    <SimpleGrid
-      cols={columns}
-      spacing="md"
-      className={pick(classes, 'grid')}
-      mod={{ rows, wall: wallColumns !== undefined }}
-      {...(wallColumns === undefined
-        ? {}
-        : { __vars: { '--tile-wall-columns': String(wallColumns) } })}
+    <Box
+      className={pick(classes, 'measured')}
+      __vars={{ '--tile-across': String(squares.across), '--tile-down': String(squares.down) }}
     >
-      {children}
-    </SimpleGrid>
+      <Box ref={probe} className={pick(classes, 'probe')} aria-hidden />
+      <SimpleGrid
+        cols={columns}
+        spacing="md"
+        className={pick(classes, 'grid')}
+        mod={{ squares: true }}
+        {...(cellWidth > 0 && { __vars: { '--tile-zoom': String(cellWidth / DRAWN_CELL) } })}
+      >
+        {children}
+      </SimpleGrid>
+    </Box>
   );
 }

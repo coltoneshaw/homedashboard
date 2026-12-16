@@ -157,9 +157,8 @@ export function Tile({
                       my="calc(var(--mantine-spacing-sm) * -1)"
                       label={`Open ${name} full screen`}
                       onClick={onOpen}
-                    >
-                      <IconArrowsMaximize aria-hidden />
-                    </IconButton>
+                      icon={IconArrowsMaximize}
+                    />
                   ) : null}
                 </Group>
               </Group>

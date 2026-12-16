@@ -90,8 +90,8 @@ func (db *DB) PersonBySSOSubject(ctx context.Context, subject string) (Person, e
 		`SELECT `+personColumns+` FROM people WHERE sso_subject = $1 AND active`, subject)
 }
 
-// PersonCreate adds a person. ErrConflict when the name or the SSO subject is
-// taken.
+// PersonCreate adds a person. ErrConflict when the name, the colour or the
+// SSO subject is taken.
 func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) {
 	at := db.timeOr(p.CreatedAt)
 	return QueryOne(ctx, db, "create person", scanPerson, `

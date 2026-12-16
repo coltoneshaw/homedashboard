@@ -1,7 +1,8 @@
 import { Group, Indicator, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconMicrophone, IconVolume } from '@tabler/icons-react';
-import type { ComponentType } from 'react';
 import { Link } from 'react-router';
+import { Icon } from '../base/Icon';
+import type { IconPicture } from '../base/Icon';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -15,7 +16,7 @@ One place the dock leads to: a module's screen.
 export interface DockItem {
   to: string;
   label: string;
-  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  icon: IconPicture;
   /**
   How many things on that screen want a look. Drawn as a coral count on the icon.
   */
@@ -94,7 +95,7 @@ export function Dock({
                 disabled={(item.count ?? 0) <= 0}
               >
                 <Stack gap={0} align="center">
-                  <item.icon className={pick(classes, 'icon')} aria-hidden />
+                  <Icon of={item.icon} className={pick(classes, 'icon')} />
                   <Text size="sm" kind="strong" inherit={false}>
                     {item.label}
                   </Text>
@@ -110,7 +111,7 @@ export function Dock({
           <Button
             size="lg"
             kind="family"
-            leftSection={<IconMicrophone aria-hidden />}
+            leftSection={<Icon of={IconMicrophone} />}
             onClick={onTalk}
           >
             Talk to me
@@ -118,7 +119,7 @@ export function Dock({
           <Button
             size="lg"
             kind={isReading ? 'primary' : 'quiet'}
-            leftSection={<IconVolume aria-hidden />}
+            leftSection={<Icon of={IconVolume} />}
             aria-pressed={isReading}
             onClick={onToggleReading}
           >

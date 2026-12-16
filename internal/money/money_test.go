@@ -254,6 +254,22 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("kept after the first sync: %+v", rows)
 	}
 
+	// The budget is listed for a parent to show to some of the family as the
+	// budget app arranges it: a group under the budget, a category under
+	// its group, and all of it the parents' alone until one of them says.
+	var budget []wire.VisibleThing
+	for _, thing := range apitest.Decode[wire.Visibility](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/visibility", nil)).Things {
+		if thing.Module == "money" {
+			budget = append(budget, thing)
+		}
+	}
+	if len(budget) != 6 || budget[5].ID != "money.account.a-check" || budget[0].ID != "money.budget" || budget[1].Name != "Everyday" || budget[1].Parent != "money.budget" ||
+		budget[2].Parent != budget[1].ID || budget[3].ID != "money.category.c-groceries" || budget[4].ID != "money.accounts" ||
+		slices.ContainsFunc(budget, func(thing wire.VisibleThing) bool { return thing.IsOpen }) {
+		t.Fatalf("the budget as things: %+v", budget)
+	}
+
 	// The same month sent in another order is no change at all.
 	fake.set(func(f *fakeYNAB) {
 		f.month = `{"data":{"month":{"month":"2026-12-01","categories":[

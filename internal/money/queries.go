@@ -119,6 +119,23 @@ func listMonths(ctx context.Context, q store.Querier) ([]keptMonth, error) {
 	}, `SELECT month, count(id) FROM money_categories GROUP BY month ORDER BY month DESC`)
 }
 
+// namedCategory is a category as a parent knows it: its name and its group.
+type namedCategory struct {
+	Ref, Group, Name string
+}
+
+// listCategoryNames returns the categories of the latest month kept that the
+// budget does not hide, in the budget's own order.
+func listCategoryNames(ctx context.Context, q store.Querier) ([]namedCategory, error) {
+	return store.QueryAll(ctx, q, "list money category names", func(row store.Row) (namedCategory, error) {
+		var c namedCategory
+		err := row.Scan(&c.Ref, &c.Group, &c.Name)
+		return c, err
+	}, `SELECT outside_ref, group_name, name FROM money_categories
+		WHERE NOT hidden AND month = (SELECT max(month) FROM money_categories)
+		ORDER BY sort_order, id`)
+}
+
 // deleteMonthsBefore forgets the months before one, and says how many
 // categories that was.
 func deleteMonthsBefore(ctx context.Context, q store.Querier, month dates.Date) (int, error) {

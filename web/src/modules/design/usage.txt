@@ -192,9 +192,16 @@
   onSend={sendToPhone}
 />
 
+### Icon
+<Icon of={IconLock} size="sm" tone="quiet" />
+<Icon of={IconCheck} tone="active" label="Done" />
+<Button leftSection={<Icon of={IconPlus} size="sm" />}>Add</Button>
+
 ### IconButton
-<IconButton label="One more milk" onClick={more}><IconPlus size={16} /></IconButton>
-<IconButton kind="soft-danger" label="Remove Winnie"><IconTrash size={18} /></IconButton>
+<IconButton icon={IconPlus} label="One more milk" onClick={more} />
+<IconButton kind="soft" icon={IconPencil} label="Edit Winnie" onClick={edit} />
+<IconButton kind="soft" icon={IconFilter} label="Only mine" isActive={isMine} onClick={flip} />
+<IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
 
 ### TextLink
 <TextLink component={Link} to="/today">Back to the wall</TextLink>

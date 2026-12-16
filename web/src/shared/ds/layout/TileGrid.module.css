@@ -10,6 +10,57 @@
 }
 
 /*
+A grid of squares. The box around it is what the squares are measured
+against. Stacked on a narrow screen, a row is as tall as a column is wide.
+*/
+.measured {
+  position: relative;
+  width: 100%;
+  container-type: inline-size;
+  --tile-gap: var(--mantine-spacing-md);
+  --tile-cell: calc((100cqi - (var(--sg-cols) - 1) * var(--tile-gap)) / var(--sg-cols));
+}
+
+.grid[data-squares] {
+  grid-auto-rows: var(--tile-cell);
+}
+
+/* As wide as one cell and never seen: what the cell's width is read from. */
+.probe {
+  position: absolute;
+  visibility: hidden;
+  width: var(--tile-cell);
+}
+
+/*
+Where the whole grid shows, the box takes the room the screen has left and
+a cell is the biggest square that lets so many across and so many down fit
+in it. Rows past that many scroll. Each tile is drawn bigger or smaller to
+suit the cell, so it looks the same on any grid, only scaled.
+*/
+@media (min-width: 75em) {
+  .measured {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    container-type: size;
+    --tile-cell: min(
+      calc((100cqi - (var(--tile-across) - 1) * var(--tile-gap)) / var(--tile-across)),
+      calc((100cqb - (var(--tile-down) - 1) * var(--tile-gap)) / var(--tile-down))
+    );
+  }
+
+  .grid[data-squares] {
+    grid-template-columns: repeat(var(--tile-across), var(--tile-cell));
+    justify-content: center;
+  }
+
+  .grid[data-squares] > * {
+    zoom: var(--tile-zoom, 1);
+  }
+}
+
+/*
 The rows share the height left on the screen. Each is at least as tall as
 what is in it, and what is left over is shared out between them, so a row of
 short tiles gives its room to a row of tall ones and nothing is cut off.

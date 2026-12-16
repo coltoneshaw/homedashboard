@@ -1,12 +1,18 @@
 import { ActionIcon, createPolymorphicComponent } from '@mantine/core';
 import type { ActionIconProps as ActionIconProperties } from '@mantine/core';
+import type { Icon as Glyph } from '@tabler/icons-react';
+import { pick } from '../internal/pick';
+import { ICON_STROKE } from '../theme/tokens';
+import classes from './IconButton.module.css';
 
 /**
 What an icon button is for; the same words as `Button`, plus one.
 
 - primary: the one that is on, or the main thing to do.
 - quiet: a control among others: one more, one less, warmer, cooler.
-- soft: a small action beside a row.
+- soft: a small action beside a row. Grey at rest so a list of them does
+  not shout, the accent under the pointer or when it is on (`isActive`),
+  fainter when it cannot be used.
 - soft-danger: it removes the row.
 - ghost: a tool on a tile that should all but disappear until wanted.
 */
@@ -26,16 +32,54 @@ interface IconButtonProperties extends Omit<ActionIconProperties, 'c' | 'color' 
   */
   label: string;
   kind?: IconButtonKind;
+  /**
+  Which picture: a Tabler icon, passed as it is imported. The button draws
+  it at the size and weight that go with its own size.
+  */
+  icon?: Glyph;
+  /**
+  It is on: the filter it stands for is applied, the panel it opens is open.
+  */
+  isActive?: boolean;
 }
 
-function KindOfIconButton({ kind = 'quiet', label, ...rest }: IconButtonProperties) {
-  return <ActionIcon {...looks[kind]} aria-label={label} {...rest} />;
+// How much of the button its icon fills, so there is always room around it.
+const ICON_FILLS = '60%';
+
+// A soft button's colour at rest. Mantine gives a button its colours as variables
+// on the element itself, so that is where this goes; its other states are in the CSS.
+const softColours = () => ({ root: { '--ai-color': 'var(--mantine-color-dimmed)' } });
+
+function KindOfIconButton({
+  kind = 'quiet',
+  label,
+  icon: Picture,
+  isActive = false,
+  className,
+  children,
+  ...rest
+}: IconButtonProperties) {
+  return (
+    <ActionIcon
+      {...looks[kind]}
+      aria-label={label}
+      {...(kind === 'soft' && { vars: softColours })}
+      {...(isActive && { 'data-active': true, 'aria-pressed': true })}
+      className={[kind === 'soft' ? pick(classes, 'soft') : undefined, className]
+        .filter(Boolean)
+        .join(' ')}
+      {...rest}
+    >
+      {Picture ? <Picture size={ICON_FILLS} stroke={ICON_STROKE} aria-hidden /> : children}
+    </ActionIcon>
+  );
 }
 
 /**
 A button that is only an icon. It always has a `label`, because the icon
 alone says nothing to a screen reader; a screen says what it is for with
-`kind` and never picks a colour or a variant.
+`kind`, which picture with `icon`, and never picks a colour, a variant or
+a size for the picture.
 */
 export const IconButton = createPolymorphicComponent<'button', IconButtonProperties>(
   KindOfIconButton,

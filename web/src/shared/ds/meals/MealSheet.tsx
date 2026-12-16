@@ -1,6 +1,7 @@
 import { Checkbox, Grid, Group, Stack, Stepper } from '@mantine/core';
 import { IconCheck, IconShoppingCart } from '@tabler/icons-react';
 import { useState } from 'react';
+import { Icon } from '../base/Icon';
 import { Callout } from '../base/Callout';
 import { Badge } from '../base/Badge';
 import { Button } from '../base/Button';
@@ -148,7 +149,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
           {missing.length > 0 ? (
             <Callout
               kind="attention"
-              icon={<IconShoppingCart aria-hidden />}
+              icon={<Icon of={IconShoppingCart} />}
               title={`${missing.length} to buy before you can cook this`}
             >
               {missing.map((item) => item.name).join(', ')}
@@ -156,7 +157,7 @@ export function MealSheet({ meal, onClose, onHave, onAheadToggle, onSend }: Meal
           ) : (
             <Callout
               kind="family"
-              icon={<IconCheck aria-hidden />}
+              icon={<Icon of={IconCheck} />}
               title={meal.ingredients.length > 0 ? 'Ready to cook' : 'Nothing to get ready'}
             >
               {meal.ingredients.length > 0

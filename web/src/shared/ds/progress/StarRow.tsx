@@ -27,8 +27,12 @@ export function StarRow({ earned, total }: StarRowProperties) {
       count={total}
       aria-label={`${count} of ${total} stars`}
       classNames={{ root: pick(classes, 'root') }}
+      // A star is filled with the colour of whoever earned it, which is data and
+      // not a state, so these two are drawn by hand.
+      // eslint-disable-next-line no-restricted-syntax -- a person's colour, not a tone
       emptySymbol={<IconStarFilled className={pick(classes, 'star')} aria-hidden />}
       fullSymbol={(place) => (
+        // eslint-disable-next-line no-restricted-syntax -- a person's colour, not a tone
         <IconStarFilled
           className={pick(classes, 'star')}
           data-earned

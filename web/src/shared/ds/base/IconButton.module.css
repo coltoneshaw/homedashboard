@@ -1,0 +1,28 @@
+/*
+The states of a soft icon button. At rest it is quiet grey. Under the
+pointer, focused or on (`isActive`, or pressed) it is the theme's colour for
+what is on, over a pale pad of the same colour; Admin has no theme and uses
+its accent. Disabled is Mantine's own: fainter, and it does not answer.
+*/
+.soft {
+  --on: var(--wall-active);
+  --on-pad: color-mix(in srgb, var(--on) 14%, transparent);
+}
+
+.soft:hover:not(:disabled),
+.soft:focus-visible:not(:disabled),
+.soft[data-active]:not(:disabled),
+.soft[aria-pressed='true']:not(:disabled) {
+  color: var(--on);
+}
+
+.soft:hover:not(:disabled),
+.soft[data-active]:not(:disabled),
+.soft[aria-pressed='true']:not(:disabled) {
+  background: var(--on-pad);
+}
+
+.soft:disabled,
+.soft[data-disabled] {
+  background: transparent;
+}

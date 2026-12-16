@@ -39,8 +39,31 @@ type Service struct {
 // New builds the service.
 func New(deps home.Deps) *Service { return &Service{deps: deps} }
 
+// feedsThing is every calendar together, for a rule that covers them all.
+const feedsThing = "calendar.feeds"
+
+// feedThing is one calendar as a parent shows or hides it.
+func feedThing(id int64) string { return "calendar.feed." + strconv.FormatInt(id, 10) }
+
+// Things are the calendars: each one on its own, under all of them. They
+// are the whole family's until a parent says otherwise. One that is hidden
+// from the wall is on nobody's, so it is not listed.
+func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
+	feeds, err := listFeeds(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: things: %w", err)
+	}
+	out := []home.Thing{{ID: feedsThing, Name: "Calendars", Open: true}}
+	for i := range feeds {
+		if feeds[i].Shows != showsHidden {
+			out = append(out, home.Thing{ID: feedThing(feeds[i].ID), Name: feeds[i].Name, Parent: feedsThing, Open: true})
+		}
+	}
+	return out, nil
+}
+
 // Events returns the calendar for a range of days: the kept events of every
-// feed that is on the wall, with the words left out of a feed that shows
+// feed that is on the wall and that the viewer may see, with the words left out of a feed that shows
 // only its times, merged with the dates other features contribute and
 // sorted by start.
 func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.Principal) ([]home.Event, error) {
@@ -52,9 +75,15 @@ func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.P
 	if err != nil {
 		return nil, fmt.Errorf("calendar: events: %w", err)
 	}
+	sight, err := kit.SeesAs(ctx, s.deps.DB, viewer)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: events: %w", err)
+	}
 	out := make([]home.Event, 0, len(kept))
 	for i := range kept {
-		out = append(out, shown(&kept[i], local))
+		if sight.Can(true, feedThing(kept[i].FeedID), feedsThing) {
+			out = append(out, shown(&kept[i], local))
+		}
 	}
 	if s.deps.Src != nil {
 		for _, contributor := range s.deps.Src.Contributors {

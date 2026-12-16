@@ -28,7 +28,7 @@ func TestBoards(t *testing.T) {
 	in := wire.BoardInput{Items: []wire.BoardItem{
 		{ID: "calendar.day", Widget: "calendar.day", Size: "2x3"},
 		{ID: "me.person:3", Widget: "me.person", Size: "1x1", Settings: json.RawMessage(`{"personId":3}`)},
-	}}
+	}, Grid: &wire.BoardGrid{Across: 7, Down: 3}}
 
 	// Only a parent arranges.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, "/api/v1/boards/today", in), http.StatusForbidden)
@@ -50,6 +50,9 @@ func TestBoards(t *testing.T) {
 	got = apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/today", nil))
 	if !got.IsArranged || len(got.Items) != 2 || got.Items[1].ID != "me.person:3" {
 		t.Fatalf("read back: %+v", got)
+	}
+	if got.Grid == nil || got.Grid.Across != 7 || got.Grid.Down != 3 {
+		t.Fatalf("the grid read back: %+v", got.Grid)
 	}
 	var settings struct {
 		PersonID int `json:"personId"`
@@ -76,6 +79,15 @@ func TestBoards(t *testing.T) {
 	}
 	for name, item := range bad {
 		body := wire.BoardInput{Items: []wire.BoardItem{item}}
+		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", body); resp.StatusCode != http.StatusUnprocessableEntity {
+			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
+		}
+	}
+	for name, grid := range map[string]wire.BoardGrid{
+		"nine across": {Across: 9, Down: 3},
+		"one down":    {Across: 6, Down: 1},
+	} {
+		body := wire.BoardInput{Items: []wire.BoardItem{valid}, Grid: &grid}
 		if resp := apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", body); resp.StatusCode != http.StatusUnprocessableEntity {
 			t.Errorf("%s: status %d, want 422", name, resp.StatusCode)
 		}

@@ -1,0 +1,32 @@
+/*
+A widget in a shape, at the size a cell is on the wall: the tile as it is
+on a board, drawn somewhere that is not one.
+*/
+.preview {
+  --cell: calc(var(--mantine-spacing-xl) * 11);
+
+  display: flex;
+  flex: none;
+  width: var(
+    --box-width,
+    calc(var(--cols) * var(--cell) + (var(--cols) - 1) * var(--mantine-spacing-md))
+  );
+  max-width: 100%;
+  height: var(
+    --box-height,
+    calc(var(--rows) * var(--cell) + (var(--rows) - 1) * var(--mantine-spacing-md))
+  );
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+}
+
+/* In a gallery of many, a little over half that. */
+.preview[data-compact] {
+  max-width: none;
+  zoom: 0.6;
+}
+
+.preview > * {
+  flex: 1;
+  min-width: 0;
+}

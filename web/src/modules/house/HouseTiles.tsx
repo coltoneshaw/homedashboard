@@ -18,7 +18,7 @@ import {
 } from '@tabler/icons-react';
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, IconButton, Notice, Panel, Sheet, Text, Tile, Title } from '@/shared/ds';
+import { Button, IconButton, Notice, Panel, Sheet, Text, Tile, Title, Icon } from '@/shared/ds';
 import {
   sampleCameras,
   sampleInside,
@@ -37,10 +37,10 @@ The id the lights' sheet goes by.
 const LIGHTS = 'house.lights';
 
 const sceneIcons = {
-  movie: <IconMovie size="1.75em" aria-hidden />,
-  bedtime: <IconMoon size="1.75em" aria-hidden />,
-  morning: <IconSun size="1.75em" aria-hidden />,
-  off: <IconPower size="1.75em" aria-hidden />,
+  movie: <Icon of={IconMovie} size="xl" />,
+  bedtime: <Icon of={IconMoon} size="xl" />,
+  morning: <Icon of={IconSun} size="xl" />,
+  off: <Icon of={IconPower} size="xl" />,
 } as const;
 
 const evenRows = { gridAutoRows: '1fr' } as const;
@@ -144,7 +144,7 @@ export function CamerasTile() {
         {sampleCameras.map((camera) => (
           <Panel key={camera} kind="contrast" p="md" mih="5em">
             <Stack gap="xs" h="100%" align="center" justify="center">
-              <IconVideoOff size="1.75em" aria-hidden />
+              <Icon of={IconVideoOff} size="xl" />
               <Text kind="strong">{camera}</Text>
             </Stack>
           </Panel>
@@ -172,9 +172,9 @@ export function AroundTile() {
         <SignalRow
           icon={
             signals.isFrontLocked ? (
-              <IconLock size="1.75em" aria-hidden />
+              <Icon of={IconLock} size="xl" />
             ) : (
-              <IconLockOpen size="1.75em" aria-hidden />
+              <Icon of={IconLockOpen} size="xl" />
             )
           }
           title="Front door"
@@ -193,7 +193,7 @@ export function AroundTile() {
           }
         />
         <SignalRow
-          icon={<IconDoor size="1.75em" aria-hidden />}
+          icon={<Icon of={IconDoor} size="xl" />}
           title="Back door"
           status={signals.isBackLocked ? 'Locked' : 'Unlocked'}
           isUrgent={!signals.isBackLocked}
@@ -210,7 +210,7 @@ export function AroundTile() {
           }
         />
         <SignalRow
-          icon={<IconCarGarage size="1.75em" aria-hidden />}
+          icon={<Icon of={IconCarGarage} size="xl" />}
           title="Garage"
           status={signals.isGarageOpen ? 'Open for 40 minutes' : 'Closed'}
           isUrgent={signals.isGarageOpen}
@@ -227,7 +227,7 @@ export function AroundTile() {
           }
         />
         <SignalRow
-          icon={<IconTemperature size="1.75em" aria-hidden />}
+          icon={<Icon of={IconTemperature} size="xl" />}
           title={`${sampleInside}° inside`}
           status={`Heating to ${signals.heatTo}°`}
           action={
@@ -237,22 +237,20 @@ export function AroundTile() {
                 onClick={() => {
                   change({ heatTo: signals.heatTo - 1 });
                 }}
-              >
-                <IconMinus aria-hidden />
-              </IconButton>
+                icon={IconMinus}
+              />
               <IconButton
                 label="Warmer"
                 onClick={() => {
                   change({ heatTo: signals.heatTo + 1 });
                 }}
-              >
-                <IconPlus aria-hidden />
-              </IconButton>
+                icon={IconPlus}
+              />
             </Group>
           }
         />
         <SignalRow
-          icon={<IconWashMachine size="1.75em" aria-hidden />}
+          icon={<Icon of={IconWashMachine} size="xl" />}
           title="Washer"
           status={signals.isWasherWaiting ? 'Finished. Move it to the dryer' : 'Empty'}
           isUrgent={signals.isWasherWaiting}
@@ -272,12 +270,12 @@ export function AroundTile() {
             : {})}
         />
         <SignalRow
-          icon={<IconWind size="1.75em" aria-hidden />}
+          icon={<Icon of={IconWind} size="xl" />}
           title="Dryer"
           status={isDryerRunning ? 'Running. 50 minutes left' : 'Empty'}
         />
         <SignalRow
-          icon={<IconTrash size="1.75em" aria-hidden />}
+          icon={<Icon of={IconTrash} size="xl" />}
           title="Bins day"
           status={signals.areBinsOut ? 'Out at the curb' : 'Trash and recycling, tomorrow'}
           {...(signals.areBinsOut

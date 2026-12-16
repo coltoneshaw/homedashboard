@@ -1,0 +1,29 @@
+/* The tile on one side, what can be changed about it on the other; stacked when there is no room for both. */
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mantine-spacing-xl) * 1.5);
+  align-items: flex-start;
+  padding: var(--mantine-spacing-md);
+}
+
+/* Where the tile stands while it is set: on the dialog's own ground, with nothing drawn behind it, so the tile is the only box on that side. */
+.stage {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--mantine-spacing-xl) * 12);
+  max-height: 75vh;
+  overflow: auto;
+}
+
+/* What can be changed: one width whatever the tile, so the fields never move about. */
+.form {
+  display: flex;
+  flex: 0 0 calc(var(--mantine-spacing-xl) * 14);
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  max-height: 75vh;
+  overflow: auto;
+}

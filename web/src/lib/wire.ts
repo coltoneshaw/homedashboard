@@ -34,6 +34,14 @@ export interface BoardItem {
   settings?: unknown;
 }
 /**
+ * BoardGrid is a board's grid of square cells: how many go across the screen
+ * and how many down. The screen sizes the squares so that many fit.
+ */
+export interface BoardGrid {
+  across: number /* int */;
+  down: number /* int */;
+}
+/**
  * Board is one dashboard as the family arranged it.
  */
 export interface Board {
@@ -44,6 +52,11 @@ export interface Board {
    */
   isArranged: boolean;
   items: BoardItem[];
+  /**
+   * Grid is left out for a board with no grid of its own: its rows share
+   * the height of the screen.
+   */
+  grid?: BoardGrid;
 }
 /**
  * BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
@@ -51,6 +64,10 @@ export interface Board {
  */
 export interface BoardInput {
   items: BoardItem[];
+  /**
+   * Grid is the board's grid of squares. Left out, the board has none.
+   */
+  grid?: BoardGrid;
 }
 
 //////////
@@ -1286,4 +1303,72 @@ export interface Themes {
  */
 export interface ThemeShownInput {
   theme: string;
+}
+
+//////////
+// source: visibility.go
+
+/**
+ * VisibilityRule says who besides the parents may see one thing the
+ * dashboard keeps. The parents see everything.
+ */
+export interface VisibilityRule {
+  /**
+   * Thing is the id its module gives it, or the id of a group of them:
+   * "c-groceries", "money.categories".
+   */
+  thing: string;
+  /**
+   * Audience is everyone (the whole family), people (the parents and
+   * those named) or parents (the parents alone).
+   */
+  audience: 'everyone' | 'people' | 'parents';
+  /**
+   * PersonIDs are who is named, for people; empty otherwise.
+   */
+  personIds: number /* int64 */[];
+}
+/**
+ * VisibleThing is something a module keeps that a parent can show to some of
+ * the family: a calendar, a budget category, a group of either.
+ */
+export interface VisibleThing {
+  /**
+   * ID is what its rule is kept under: "calendar.feed.12".
+   */
+  id: string;
+  name: string;
+  /**
+   * Module is the id of the module that keeps it.
+   */
+  module: string;
+  /**
+   * Parent is the id of the thing it is in; left out at the top of its
+   * module. A rule on a thing covers what is in it.
+   */
+  parent?: string;
+  /**
+   * IsOpen is who sees it when no rule covers it: true for the whole
+   * family, false for the parents alone.
+   */
+  isOpen: boolean;
+}
+/**
+ * Visibility is the response of GET /api/v1/visibility: everything the
+ * modules that are on keep that can be shown or hidden, each after the thing
+ * it is in, and every rule a parent has set.
+ */
+export interface Visibility {
+  things: VisibleThing[];
+  rules: VisibilityRule[];
+}
+/**
+ * VisibilityInput is the body of PUT /api/v1/visibility/{thing}.
+ */
+export interface VisibilityInput {
+  audience: 'everyone' | 'people' | 'parents';
+  /**
+   * PersonIDs are who to name. Kept only for people.
+   */
+  personIds?: number /* int64 */[];
 }

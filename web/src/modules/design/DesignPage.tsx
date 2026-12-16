@@ -1,7 +1,7 @@
 import { Grid, Group, SimpleGrid, Stack, Box } from '@mantine/core';
-import { IconPlus, IconSnowflake } from '@tabler/icons-react';
+import { IconLock, IconPencil, IconPlus, IconSnowflake, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import {
   Badge,
   Button,
@@ -18,6 +18,7 @@ import {
   FacePicker,
   Form,
   GoalCard,
+  Icon,
   IconButton,
   Ladder,
   MarkRow,
@@ -125,6 +126,7 @@ interface PlantDraft {
   room: string;
   dryAfterDays: number;
   isIndoors: boolean;
+  waterers: readonly number[];
 }
 
 const plantFields: readonly FormField<PlantDraft>[] = [
@@ -132,6 +134,7 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'select', key: 'room', label: 'Room', options: ['Kitchen', 'Porch', 'Office'] },
   { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
+  { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
 ];
 const [colton, haley, philip, winston] = samplePeople;
 
@@ -157,6 +160,7 @@ export function DesignPage() {
     room: 'Kitchen',
     dryAfterDays: 3,
     isIndoors: true,
+    waterers: [],
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
@@ -175,6 +179,9 @@ export function DesignPage() {
             <Text tone="quiet">
               The parts every wall screen is built from, and when to use each.
             </Text>
+            <TextLink component={Link} to="/design/widgets">
+              Try the widgets on a board
+            </TextLink>
           </Stack>
           <SchemeToggle />
         </Group>
@@ -188,7 +195,7 @@ export function DesignPage() {
               time="10:05"
               date="Monday, December 14"
               pills={[
-                { id: 'weather', label: '34° · snow after 4', icon: <IconSnowflake aria-hidden /> },
+                { id: 'weather', label: '34° · snow after 4', icon: <Icon of={IconSnowflake} /> },
                 { id: 'away', label: 'Colton away Wed and Thu' },
                 { id: 'ahead', label: 'Start the crock pot by 9', isUrgent: true },
               ]}
@@ -744,25 +751,68 @@ export function DesignPage() {
               </Group>
             </Specimen>
             <Specimen
+              name="Icon"
+              use="Every icon, drawn one way: five sizes, one weight of line, and a tone that says what state it is in. quiet is there and not in use, active is on, disabled cannot be used."
+            >
+              <Group gap="lg" align="flex-end">
+                {(['xs', 'sm', 'md', 'lg', 'xl'] as const).map((size) => (
+                  <Stack key={size} gap="xs" align="center">
+                    <Icon of={IconPencil} size={size} />
+                    <Text size="xs" tone="quiet">
+                      {size}
+                    </Text>
+                  </Stack>
+                ))}
+              </Group>
+              <Group gap="lg">
+                {(['quiet', 'active', 'disabled', 'attention'] as const).map((tone) => (
+                  <Stack key={tone} gap="xs" align="center">
+                    <Icon of={IconLock} tone={tone} />
+                    <Text size="xs" tone="quiet">
+                      {tone}
+                    </Text>
+                  </Stack>
+                ))}
+              </Group>
+            </Specimen>
+            <Specimen
               name="IconButton"
-              use="A button that is only an icon. It always has a label for someone who cannot see the icon. quiet for a control, soft beside a row, soft-danger to remove, ghost for a tool on a tile, primary for the one that is on."
+              use="A button that is only an icon. It always has a label for someone who cannot see the icon. quiet for a control, soft beside a row, soft-danger to remove, ghost for a tool on a tile, primary for the one that is on. A soft one is grey at rest, the accent when it is on, and fainter when it cannot be used."
             >
               <Group gap="sm">
-                <IconButton kind="primary" label="Pause the kitchen">
-                  <IconPlus aria-hidden />
-                </IconButton>
-                <IconButton label="One more milk">
-                  <IconPlus aria-hidden />
-                </IconButton>
-                <IconButton kind="soft" label="Edit Winnie">
-                  <IconPlus aria-hidden />
-                </IconButton>
-                <IconButton kind="soft-danger" label="Remove Winnie">
-                  <IconPlus aria-hidden />
-                </IconButton>
-                <IconButton kind="ghost" label="Settings for dinner">
-                  <IconPlus aria-hidden />
-                </IconButton>
+                <IconButton kind="primary" icon={IconPlus} label="Pause the kitchen" />
+                <IconButton icon={IconPlus} label="One more milk" />
+                <IconButton kind="soft" icon={IconPencil} label="Edit Winnie" />
+                <IconButton kind="soft-danger" icon={IconTrash} label="Remove Winnie" />
+                <IconButton kind="ghost" icon={IconPlus} label="Settings for dinner" />
+              </Group>
+              <Group gap="lg">
+                <Group gap="xs">
+                  <IconButton kind="soft" icon={IconPencil} label="Edit Philip" />
+                  <Text size="xs" tone="quiet">
+                    at rest
+                  </Text>
+                </Group>
+                <Group gap="xs">
+                  <IconButton kind="soft" icon={IconPencil} label="Only mine" isActive />
+                  <Text size="xs" tone="quiet">
+                    on
+                  </Text>
+                </Group>
+                <Group gap="xs">
+                  <IconButton kind="soft" icon={IconPencil} label="Edit Haley" disabled />
+                  <Text size="xs" tone="quiet">
+                    disabled
+                  </Text>
+                </Group>
+                <Group gap="xs">
+                  <IconButton kind="soft" size="sm" icon={IconPencil} label="Edit, small" />
+                  <IconButton kind="soft" size="md" icon={IconPencil} label="Edit, medium" />
+                  <IconButton kind="soft" size="lg" icon={IconPencil} label="Edit, large" />
+                  <Text size="xs" tone="quiet">
+                    sm, md, lg
+                  </Text>
+                </Group>
               </Group>
             </Specimen>
             <Specimen
@@ -783,11 +833,7 @@ export function DesignPage() {
                 rows={tableRows}
                 rowKey={(item) => item.name}
                 minWidth={240}
-                actions={(item) => (
-                  <IconButton label={`One more ${item.name}`}>
-                    <IconPlus aria-hidden />
-                  </IconButton>
-                )}
+                actions={(item) => <IconButton label={`One more ${item.name}`} icon={IconPlus} />}
               />
             </Specimen>
             <Specimen

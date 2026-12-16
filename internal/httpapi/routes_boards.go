@@ -42,6 +42,9 @@ type boardOutput struct {
 
 func toWireBoard(b store.Board) wire.Board {
 	out := wire.Board{Key: b.Key, IsArranged: true, Items: make([]wire.BoardItem, 0, len(b.Items))}
+	if b.Grid != nil {
+		out.Grid = &wire.BoardGrid{Across: b.Grid.Across, Down: b.Grid.Down}
+	}
 	for _, it := range b.Items {
 		out.Items = append(out.Items, wire.BoardItem{
 			ID:       it.ID,
@@ -97,7 +100,11 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 			Settings: settings,
 		})
 	}
-	b, err := s.db.BoardPut(ctx, in.Key, items)
+	var grid *store.BoardGrid
+	if g := in.Body.Grid; g != nil {
+		grid = &store.BoardGrid{Across: g.Across, Down: g.Down}
+	}
+	b, err := s.db.BoardPut(ctx, in.Key, items, grid)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

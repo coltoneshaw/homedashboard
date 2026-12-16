@@ -9,6 +9,7 @@ with when to use it, on the /design page.
 export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
+export { personColours } from './theme/tokens';
 
 // Bases: what every screen is built from. A screen says what a thing is
 // for, and the look follows.
@@ -23,6 +24,8 @@ export type { FilterField } from './base/Filters';
 export { SidePanel } from './base/SidePanel';
 export { Form } from './base/Form';
 export type { FormField } from './base/Form';
+export { Icon } from './base/Icon';
+export type { IconPicture } from './base/Icon';
 export { IconButton } from './base/IconButton';
 export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
@@ -35,7 +38,7 @@ export { Sheet } from './layout/Sheet';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
-export { tileSpan } from './layout/tileSize';
+export { everySize, tileSpan } from './layout/tileSize';
 export type { TileSize } from './layout/tileSize';
 export { TileGrid } from './layout/TileGrid';
 export { Dock } from './layout/Dock';
@@ -66,6 +69,7 @@ export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 
 // Progress: one drawing per kind of goal.
+export { BigNumber } from './progress/BigNumber';
 export { Countdown } from './progress/Countdown';
 export { GoalCard, GoalCardContent } from './progress/GoalCard';
 export { GoalDrawing } from './progress/GoalDrawing';
@@ -80,6 +84,7 @@ export type { GoalStatusName } from './progress/GoalStatus';
 export { Ladder } from './progress/Ladder';
 export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
+export { Ring } from './progress/Ring';
 export { Segments } from './progress/Segments';
 export { StarRow } from './progress/StarRow';
 

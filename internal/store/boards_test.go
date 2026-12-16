@@ -14,7 +14,7 @@ func init() {
 		t.Helper()
 		_, err := db.BoardPut(ctx, "today", []store.BoardItem{
 			{ID: "calendar.day", Widget: "calendar.day", Cols: 2, Rows: 3},
-		})
+		}, &store.BoardGrid{Across: 7, Down: 3})
 		if err != nil {
 			t.Errorf("put board: %v", err)
 		}
@@ -34,7 +34,7 @@ func TestBoards(t *testing.T) {
 		{ID: "calendar.day", Widget: "calendar.day", Cols: 2, Rows: 3},
 		{ID: "goals.goal:g-camp", Widget: "goals.goal", Cols: 2, Rows: 1, Settings: []byte(`{"goalId": "g-camp"}`)},
 	}
-	if _, err := db.BoardPut(ctx, "today", first); err != nil {
+	if _, err := db.BoardPut(ctx, "today", first, &store.BoardGrid{Across: 7, Down: 3}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.BoardGet(ctx, "today")
@@ -45,10 +45,13 @@ func TestBoards(t *testing.T) {
 		string(got.Items[1].Settings) != `{"goalId": "g-camp"}` || got.Items[0].Settings != nil {
 		t.Fatalf("read back: %+v", got.Items)
 	}
+	if got.Grid == nil || *got.Grid != (store.BoardGrid{Across: 7, Down: 3}) {
+		t.Fatalf("the grid read back: %+v", got.Grid)
+	}
 
 	// Putting again replaces the whole arrangement, order included.
 	second := []store.BoardItem{first[1], {ID: "meals.week", Widget: "meals.week", Cols: 1, Rows: 1}, first[0]}
-	if _, err := db.BoardPut(ctx, "today", second); err != nil {
+	if _, err := db.BoardPut(ctx, "today", second, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err = db.BoardGet(ctx, "today")
@@ -58,10 +61,13 @@ func TestBoards(t *testing.T) {
 	if len(got.Items) != 3 || got.Items[0].ID != "goals.goal:g-camp" || got.Items[2].ID != "calendar.day" {
 		t.Fatalf("after replacing: %+v", got.Items)
 	}
+	if got.Grid != nil {
+		t.Fatalf("a put with no grid kept one: %+v", got.Grid)
+	}
 
 	// One tile cannot be on a board twice, and a refused put changes nothing.
 	twice := []store.BoardItem{first[0], first[0]}
-	if _, err := db.BoardPut(ctx, "today", twice); !errors.Is(err, store.ErrConflict) {
+	if _, err := db.BoardPut(ctx, "today", twice, nil); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("the same tile twice: %v, want ErrConflict", err)
 	}
 	if got, err = db.BoardGet(ctx, "today"); err != nil || len(got.Items) != 3 {
@@ -69,12 +75,17 @@ func TestBoards(t *testing.T) {
 	}
 
 	// A shape the wall has no cell for is refused by the schema.
-	if _, err := db.BoardPut(ctx, "today", []store.BoardItem{{ID: "x.y", Widget: "x.y", Cols: 5, Rows: 1}}); err == nil {
+	if _, err := db.BoardPut(ctx, "today", []store.BoardItem{{ID: "x.y", Widget: "x.y", Cols: 5, Rows: 1}}, nil); err == nil {
 		t.Fatal("five columns wide should be refused")
 	}
 
+	// A grid wider than a tile can be read at is refused by the schema.
+	if _, err := db.BoardPut(ctx, "today", second, &store.BoardGrid{Across: 9, Down: 3}); err == nil {
+		t.Fatal("nine across should be refused")
+	}
+
 	// An empty board is still an arranged one.
-	if _, err := db.BoardPut(ctx, "goals", nil); err != nil {
+	if _, err := db.BoardPut(ctx, "goals", nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = db.BoardGet(ctx, "goals"); err != nil || len(got.Items) != 0 {

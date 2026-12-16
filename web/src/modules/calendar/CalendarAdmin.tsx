@@ -95,9 +95,8 @@ export function CalendarAdmin() {
                     shows: feed.shows,
                   });
                 }}
-              >
-                <IconPencil size={18} />
-              </IconButton>
+                icon={IconPencil}
+              />
             )}
           />
         )}

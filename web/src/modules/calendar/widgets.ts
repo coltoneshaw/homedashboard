@@ -1,12 +1,32 @@
-import { defineSheet, defineWidget, noSettings } from '@/shared/board';
+import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
 import { DAY, FULL, MONTH, WEEK } from './calendarBoardIds';
-import { CalendarSheet, DayTile, MonthTile, WeekTile } from './CalendarTiles';
+import {
+  CalendarSheet,
+  DayPreview,
+  DayTile,
+  MonthPreview,
+  MonthTile,
+  WeekPreview,
+  WeekTile,
+} from './CalendarTiles';
+import type { DaySettings } from './CalendarTiles';
 
 export const dayWidget = defineWidget({
   id: DAY,
   name: "Everyone's day",
   sizes: ['2x3', '2x2', '1x3', '3x3'],
-  parse: noSettings,
+  ...fieldSettings<DaySettings>({
+    defaults: { people: [] },
+    fields: [
+      {
+        kind: 'people',
+        key: 'people',
+        label: 'Whose day',
+        description: 'Nobody picked shows everyone.',
+      },
+    ],
+  }),
+  Preview: DayPreview,
   Component: DayTile,
 });
 
@@ -15,6 +35,7 @@ export const weekWidget = defineWidget({
   name: 'This week',
   sizes: ['4x1', '3x1', '6x1', '2x1'],
   parse: noSettings,
+  Preview: WeekPreview,
   Component: WeekTile,
 });
 
@@ -23,6 +44,7 @@ export const monthWidget = defineWidget({
   name: 'This month',
   sizes: ['4x2', '3x2', '6x2', '4x3'],
   parse: noSettings,
+  Preview: MonthPreview,
   Component: MonthTile,
 });
 

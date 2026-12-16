@@ -1,0 +1,36 @@
+/* One thing that could go on the board: its picture, its name, and a button laid over both. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* The whole card is the button: big enough for a finger at the wall. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border: 0;
+  border-radius: var(--mantine-radius-lg);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cover:hover,
+.cover:focus-visible {
+  outline: var(--wall-border-width) solid var(--mantine-color-text);
+  outline-offset: var(--mantine-spacing-xs);
+}
+
+/* A module with nothing left to offer is not listed. */
+.group:not(:has(button)) {
+  display: none;
+}
+
+/* With something left to offer, the line that says there is nothing goes. */
+.gallery:has(button) .none {
+  display: none;
+}

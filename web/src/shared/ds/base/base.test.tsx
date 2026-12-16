@@ -1,4 +1,5 @@
 import { screen, waitFor } from '@testing-library/react';
+import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,6 +14,7 @@ import { Expander } from './Expander';
 import { Filters } from './Filters';
 import { Form } from './Form';
 import type { FormField } from './Form';
+import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 import { Panel } from './Panel';
 import { SidePanel } from './SidePanel';
@@ -83,6 +85,52 @@ describe('the bases', () => {
   it('names an icon button by its label', () => {
     renderUi(<IconButton label="One more milk">+</IconButton>);
     expect(screen.getByRole('button', { name: 'One more milk' })).toBeEnabled();
+  });
+
+  it('passes over an icon that is decoration and names one that stands alone', () => {
+    renderUi(
+      <>
+        <Icon of={IconLock} tone="quiet" />
+        <Icon of={IconLock} tone="active" label="Locked" />
+        <IconButton kind="soft" icon={IconLock} label="Only mine" isActive />
+      </>,
+    );
+    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'Locked' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Only mine' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('keeps an icon on every line of a list answering, and one that cannot be used not', async () => {
+    const pressed: string[] = [];
+    renderUi(
+      <>
+        <IconButton
+          kind="soft"
+          label="Change milk"
+          onClick={() => {
+            pressed.push('milk');
+          }}
+        >
+          +
+        </IconButton>
+        <IconButton
+          kind="soft"
+          label="Change eggs"
+          disabled
+          onClick={() => {
+            pressed.push('eggs');
+          }}
+        >
+          +
+        </IconButton>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Change milk' }));
+    expect(screen.getByRole('button', { name: 'Change eggs' })).toBeDisabled();
+    expect(pressed).toEqual(['milk']);
   });
 
   it('draws a table from its columns, with the actions for each row, and says when it is empty', () => {
@@ -256,6 +304,65 @@ describe('the bases', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'Fig');
     await userEvent.click(screen.getByRole('button', { name: 'Add the plant' }));
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Fig', days: 3 });
+  });
+
+  it('picks several people by their faces in a form', async () => {
+    interface Trip {
+      who: readonly number[];
+    }
+    const fields: readonly FormField<Trip>[] = [
+      {
+        kind: 'people',
+        key: 'who',
+        label: 'Who is going',
+        people: [
+          { id: 1, name: 'Colton', color: 'blue' },
+          { id: 2, name: 'Haley', color: 'pink' },
+        ],
+      },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      const [draft, setDraft] = useState<Trip>({ who: [1] });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+    renderUi(<Sample />);
+    expect(screen.getByRole('button', { name: 'Colton' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Haley' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Colton' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ who: [2] });
+  });
+
+  it('asks a field only while it applies, and does not check it otherwise', async () => {
+    interface Tile {
+      isLinked: boolean;
+      count: number;
+    }
+    const fields: readonly FormField<Tile>[] = [
+      { kind: 'switch', key: 'isLinked', label: 'Linked' },
+      {
+        kind: 'number',
+        key: 'count',
+        label: 'Count',
+        min: 1,
+        max: 5,
+        isShown: (tile) => !tile.isLinked,
+      },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      // The count is out of range, which only matters while it is asked.
+      const [draft, setDraft] = useState<Tile>({ isLinked: false, count: 9 });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+    renderUi(<Sample />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('switch', { name: 'Linked' }));
+    expect(screen.queryByRole('textbox', { name: /Count/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ isLinked: true, count: 9 });
   });
 
   it('asks who with faces, and closes on a tap', async () => {

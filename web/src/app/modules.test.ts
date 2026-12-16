@@ -37,4 +37,20 @@ describe('modules', () => {
       expect(widget.isParentsOnly, widget.id).toBe(true);
     }
   });
+
+  it('gives every widget a parent fills in fields to fill and a picture for the gallery', () => {
+    const fillIn = createRegistry(modules).widgets.filter((widget) => widget.isRepeatable);
+    expect(fillIn.length).toBeGreaterThan(0);
+    for (const widget of fillIn) {
+      expect(widget.fields.length, widget.id).toBeGreaterThan(0);
+      expect(widget.preview, widget.id).toBeDefined();
+    }
+  });
+
+  it('keeps each setting of a widget under a name of its own', () => {
+    for (const widget of createRegistry(modules).widgets) {
+      const keys = widget.fields.map((field) => field.key);
+      expect(new Set(keys).size, widget.id).toBe(keys.length);
+    }
+  });
 });

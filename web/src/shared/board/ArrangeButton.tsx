@@ -1,9 +1,11 @@
-import { Box, Group, Popover, Stack, VisuallyHidden } from '@mantine/core';
-import { IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
-import { Badge, Button, pick, Text } from '@/shared/ds';
-import classes from './ArrangeButton.module.css';
+import { Box, VisuallyHidden } from '@mantine/core';
+import { useState } from 'react';
+import { IconGridDots, IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
+import { Badge, Button, IconButton, Icon } from '@/shared/ds';
 import type { BoardLayout } from './boardStore';
 import { useRegistry } from './registry';
+import { GridPicker } from './GridPicker';
+import { TilePicker } from './TilePicker';
 import { useAskParent } from './useAskParent';
 import { useLeave, useScreenLock } from './useScreenLock';
 import type { Widget } from './widget';
@@ -31,40 +33,12 @@ interface ArrangeButtonProperties {
 }
 
 /**
-What one widget could still put on the board, as buttons.
-*/
-function Offers({ widget, layout }: { widget: Widget; layout: BoardLayout }) {
-  const [first] = widget.sizes;
-  return widget
-    .useChoices()
-    .filter((choice) => !layout.has(choice.id))
-    .map((choice) => (
-      <Button
-        key={choice.id}
-        kind="quiet"
-        size="compact-sm"
-        aria-label={`Put ${choice.label} on this page`}
-        onClick={() => {
-          layout.add({
-            id: choice.id,
-            widget: widget.id,
-            size: choice.size ?? first,
-            ...(choice.settings !== undefined && { settings: choice.settings }),
-          });
-        }}
-      >
-        {choice.label}
-      </Button>
-    ));
-}
-
-/**
 Turns arranging on and off for the board on this screen. On an enrolled
 wall it first asks for a parent's PIN. While arranging is on,
 everything arranging needs beyond the tiles themselves is here in the
 header, over the page and not in it, and no wider on a phone than the
-button it replaces: what can be added, how to move things,
-and whether the arrangement was saved. Nothing on the board moves to make room.
+button it replaces: the gallery of what can be added, the size of the grid, and whether the
+arrangement was saved. Nothing on the board moves to make room.
 */
 export function ArrangeButton({
   isArranging,
@@ -81,12 +55,12 @@ export function ArrangeButton({
   const parent = useAskParent('arrange this page');
   const { isLocked } = useScreenLock();
   const leave = useLeave();
-  const offered = registry.widgets.filter(
-    (widget) =>
-      (!palette || palette.includes(widget.id)) &&
-      (!widget.isPersonal || personId !== undefined) &&
-      (!widget.isParentsOnly || isParentsBoard),
-  );
+  const [isPicking, setIsPicking] = useState(false);
+  const [isSizing, setIsSizing] = useState(false);
+  const isOffered = (widget: Widget) =>
+    (!palette || palette.includes(widget.id)) &&
+    (!widget.isPersonal || personId !== undefined) &&
+    (!widget.isParentsOnly || isParentsBoard);
   return (
     <>
       {isArranging && layout.saveError !== undefined ? (
@@ -96,45 +70,55 @@ export function ArrangeButton({
         </Badge>
       ) : null}
       {isArranging ? (
-        <Popover position="bottom-end" withArrow width={360}>
-          <Popover.Target>
-            <Button kind="quiet" aria-label="Add a tile">
-              <IconPlus aria-hidden />
-              <Box component="span" visibleFrom="sm" ml="xs">
-                Add a tile
-              </Box>
-            </Button>
-          </Popover.Target>
-          <Popover.Dropdown>
-            <Stack gap="sm">
-              {layout.isFollowing ? (
-                <Text size="sm">This page shows what it has; nothing can be added by hand.</Text>
-              ) : (
-                <Box className={pick(classes, 'offers')}>
-                  <Text kind="label">Not on this page</Text>
-                  <Group gap="xs" mt="xs">
-                    {offered.map((widget) => (
-                      <Offers key={widget.id} widget={widget} layout={layout} />
-                    ))}
-                  </Group>
-                  <Text size="sm" className={pick(classes, 'none')}>
-                    Everything is already on this page.
-                  </Text>
-                </Box>
-              )}
-              <Text size="sm" tone="quiet">
-                Drag a tile to move it (with a finger, by its grip), drag its corner to resize it,
-                or use the arrows on its handle.
-              </Text>
-            </Stack>
-          </Popover.Dropdown>
-        </Popover>
+        <Button
+          kind="quiet"
+          aria-label="Add a tile"
+          onClick={() => {
+            setIsPicking(true);
+          }}
+        >
+          <Icon of={IconPlus} />
+          <Box component="span" visibleFrom="sm" ml="xs">
+            Add a tile
+          </Box>
+        </Button>
       ) : null}
+      {isArranging ? (
+        <IconButton
+          label={
+            layout.grid
+              ? `Size of the grid: ${layout.grid.across} across, ${layout.grid.down} down`
+              : 'Size of the grid: none'
+          }
+          onClick={() => {
+            setIsSizing(true);
+          }}
+          icon={IconGridDots}
+        />
+      ) : null}
+      <GridPicker
+        isOpen={isArranging && isSizing}
+        onClose={() => {
+          setIsSizing(false);
+        }}
+        {...(layout.grid && { grid: layout.grid })}
+        onChange={layout.setGrid}
+      />
+      <TilePicker
+        isOpen={isArranging && isPicking}
+        onClose={() => {
+          setIsPicking(false);
+        }}
+        layout={layout}
+        modules={registry.modules}
+        isOffered={isOffered}
+        {...(personId === undefined ? {} : { personId })}
+      />
       <Button
         kind={isArranging ? 'primary' : 'quiet'}
         aria-pressed={isArranging}
         aria-label={isArranging ? 'Done arranging' : 'Arrange'}
-        leftSection={<IconLayoutDashboard aria-hidden />}
+        leftSection={<Icon of={IconLayoutDashboard} />}
         onClick={() => {
           if (isArranging) {
             onChange(false);

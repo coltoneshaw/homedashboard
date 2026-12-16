@@ -1,4 +1,5 @@
 import { adminModule } from '@/modules/admin/module';
+import { basicsModule } from '@/modules/basics/module';
 import { calendarModule } from '@/modules/calendar/module';
 import { choresModule } from '@/modules/chores/module';
 import { designModule } from '@/modules/design/module';
@@ -26,6 +27,7 @@ export const modules: readonly Module[] = [
   moviesModule,
   moneyModule,
   meModule,
+  basicsModule,
   designModule,
   adminModule,
 ];

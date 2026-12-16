@@ -1,5 +1,5 @@
 import { IconLock, IconLockOpen } from '@tabler/icons-react';
-import { IconButton } from '@/shared/ds';
+import { IconButton, Icon } from '@/shared/ds';
 import { useAskParent } from './useAskParent';
 import { useScreenLock } from './useScreenLock';
 
@@ -27,7 +27,7 @@ export function LockButton() {
           });
         }}
       >
-        {isLocked ? <IconLock aria-hidden /> : <IconLockOpen aria-hidden />}
+        {isLocked ? <Icon of={IconLock} /> : <Icon of={IconLockOpen} />}
       </IconButton>
       {parent.gate}
     </>

@@ -1,0 +1,304 @@
+import { Avatar, Box, Checkbox, Group, Stack } from '@mantine/core';
+import {
+  IconChevronDown,
+  IconChevronRight,
+  IconLock,
+  IconPencil,
+  IconUsers,
+} from '@tabler/icons-react';
+import { useState } from 'react';
+import type { VisibleThing } from '@/lib/wire';
+import { useFamily, useRegistry } from '@/shared/board';
+import type { FamilyPerson } from '@/shared/board';
+import {
+  Button,
+  Callout,
+  Dialog,
+  Form,
+  Icon,
+  IconButton,
+  Panel,
+  PersonAvatar,
+  pick,
+  Text,
+  Title,
+} from '@/shared/ds';
+import type { FormField } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { isSameAudience, useSetVisibility, useVisibility } from './useVisibility';
+import type { Audience } from './useVisibility';
+import classes from './VisibilityAdmin.module.css';
+
+// What a parent answers in the dialog: everyone, or the children ticked. The parents are never asked about.
+interface Answer {
+  isEveryone: boolean;
+  personIds: readonly number[];
+}
+
+function answerOf({ audience, personIds }: Audience): Answer {
+  return { isEveryone: audience === 'everyone', personIds };
+}
+
+function audienceOf({ isEveryone, personIds }: Answer): Audience {
+  if (isEveryone) return { audience: 'everyone', personIds: [] };
+  return { audience: personIds.length > 0 ? 'people' : 'parents', personIds: [...personIds] };
+}
+
+interface MarkProperties {
+  seen: Audience;
+  kids: readonly FamilyPerson[];
+}
+
+/**
+Who else sees a line, beside the parents: the whole family as one mark of
+its own, a child as their face, and a lock where a line is kept from people
+who see what it is in.
+*/
+function Mark({ seen, kids }: MarkProperties) {
+  if (seen.audience === 'everyone')
+    return (
+      <Avatar
+        size="sm"
+        className={pick(classes, 'everyone')}
+        title="Everyone"
+        aria-label="Everyone"
+      >
+        <Icon of={IconUsers} size="xs" />
+      </Avatar>
+    );
+  if (seen.audience === 'parents')
+    return (
+      <Avatar
+        size="sm"
+        className={pick(classes, 'kept')}
+        title="Only parents"
+        aria-label="Only parents"
+      >
+        <Icon of={IconLock} size="xs" />
+      </Avatar>
+    );
+  return (
+    <Group gap="xs" wrap="nowrap">
+      {kids
+        .filter((kid) => seen.personIds.includes(kid.id))
+        .map((kid) => (
+          <PersonAvatar key={kid.id} name={kid.name} color={kid.color} size="sm" />
+        ))}
+    </Group>
+  );
+}
+
+/**
+Who sees what. Every module lists what it keeps that can be shown to some of
+the family and not the rest, as it arranges it: the calendars, the budget's
+groups and the categories in each. The parents see everything. A line is
+marked with who else sees it only where that differs from the line it is
+under, because what a line is given, everything under it has. The server
+answers every screen by these rules: what a child may not see is never sent
+to them.
+*/
+export function VisibilityAdmin() {
+  const { modules } = useRegistry();
+  const { people } = useFamily();
+  const visibility = useVisibility();
+  const set = useSetVisibility();
+  const [open, setOpen] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState<readonly string[]>();
+  const [editing, setEditing] = useState<{ ids: readonly string[]; answer: Answer }>();
+  const kids = people.filter((person) => person.isKid);
+  const parents = people.filter((person) => !person.isKid);
+  const { things } = visibility;
+  const isPicking = picked !== undefined;
+
+  const fields: readonly FormField<Answer>[] = [
+    {
+      kind: 'switch',
+      key: 'isEveryone',
+      label: 'Everyone',
+      description: 'The whole family, and the wall when nobody is signed in.',
+    },
+    {
+      kind: 'people',
+      key: 'personIds',
+      label: 'Or only these children',
+      description: 'Nobody picked is the parents alone.',
+      people: kids,
+      isShown: (answer) => !answer.isEveryone,
+    },
+  ];
+
+  const edited = things.filter((thing) => editing?.ids.includes(thing.id));
+  const close = () => {
+    setEditing(undefined);
+  };
+
+  const branch = (thing: VisibleThing, depth: number) => {
+    const under = things.filter((each) => each.parent === thing.id);
+    const isOpen = open.includes(thing.id);
+    const seen = visibility.seen(thing);
+    return (
+      <Stack key={thing.id} gap={0} role="treeitem" aria-label={thing.name} aria-expanded={isOpen}>
+        <Group justify="space-between" gap="sm" wrap="nowrap" pl={depth === 0 ? 0 : 'lg'}>
+          <Group gap="xs" wrap="nowrap">
+            {under.length > 0 ? (
+              <IconButton
+                kind="soft"
+                icon={isOpen ? IconChevronDown : IconChevronRight}
+                label={isOpen ? `Close ${thing.name}` : `Open ${thing.name}`}
+                onClick={() => {
+                  setOpen(isOpen ? open.filter((id) => id !== thing.id) : [...open, thing.id]);
+                }}
+              />
+            ) : (
+              <Box w="var(--ai-size-md)" />
+            )}
+            <Text size="sm">{thing.name}</Text>
+            {under.length > 0 ? (
+              <Text size="sm" tone="quiet">
+                {under.length}
+              </Text>
+            ) : null}
+          </Group>
+          <Group gap="sm" wrap="nowrap">
+            {isSameAudience(seen, visibility.above(thing)) ? null : (
+              <Mark seen={seen} kids={kids} />
+            )}
+            {isPicking ? (
+              <Checkbox
+                aria-label={`Pick ${thing.name}`}
+                checked={picked.includes(thing.id)}
+                onChange={(event) => {
+                  setPicked(
+                    event.currentTarget.checked
+                      ? [...picked, thing.id]
+                      : picked.filter((id) => id !== thing.id),
+                  );
+                }}
+              />
+            ) : (
+              <IconButton
+                kind="soft"
+                icon={IconPencil}
+                label={`Change who sees ${thing.name}`}
+                onClick={() => {
+                  setEditing({ ids: [thing.id], answer: answerOf(seen) });
+                }}
+              />
+            )}
+          </Group>
+        </Group>
+        {isOpen ? (
+          <Stack gap={0} role="group" pl="lg">
+            {under.map((each) => branch(each, depth + 1))}
+          </Stack>
+        ) : null}
+      </Stack>
+    );
+  };
+
+  return (
+    <Stack gap="lg">
+      <Group justify="space-between" gap="sm" align="flex-end">
+        <Stack gap="xs">
+          <Title order={2}>Visibility</Title>
+          <Group gap="xs">
+            {parents.map((parent) => (
+              <PersonAvatar key={parent.id} name={parent.name} color={parent.color} size="sm" />
+            ))}
+            <Text size="sm" tone="quiet">
+              Parents see everything. A mark on a line is who else sees it.
+            </Text>
+          </Group>
+        </Stack>
+        {isPicking ? (
+          <Group gap="xs">
+            <Button
+              kind="primary"
+              disabled={picked.length === 0}
+              onClick={() => {
+                setEditing({ ids: picked, answer: { isEveryone: false, personIds: [] } });
+              }}
+            >
+              {`Edit the ${picked.length} picked`}
+            </Button>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setPicked(undefined);
+              }}
+            >
+              Cancel
+            </Button>
+          </Group>
+        ) : (
+          <Button
+            kind="quiet"
+            onClick={() => {
+              setPicked([]);
+            }}
+          >
+            Pick several
+          </Button>
+        )}
+      </Group>
+      {set.error ? (
+        <Callout kind="error" title="That was not saved">
+          {set.error.message}
+        </Callout>
+      ) : null}
+      <QueryState query={visibility.query} errorTitle="Could not load who sees what">
+        {() => (
+          <>
+            {things.length === 0 ? (
+              <Text tone="quiet">Nothing the dashboard keeps can be shown or hidden yet.</Text>
+            ) : null}
+            {modules
+              .filter((module) => things.some((thing) => thing.module === module.id))
+              .map((module) => (
+                <Stack key={module.id} gap="sm" component="section" aria-label={module.name}>
+                  <Text kind="label" tone="quiet">
+                    {module.name}
+                  </Text>
+                  <Panel kind="outlined" p="sm">
+                    <Stack gap={0} role="tree" aria-label={`What ${module.name} keeps`}>
+                      {things
+                        .filter((thing) => thing.module === module.id && thing.parent === undefined)
+                        .map((thing) => branch(thing, 0))}
+                    </Stack>
+                  </Panel>
+                </Stack>
+              ))}
+          </>
+        )}
+      </QueryState>
+      <Dialog
+        opened={editing !== undefined}
+        onClose={close}
+        title={
+          edited.length === 1
+            ? `Who else sees ${edited[0]?.name ?? ''}`
+            : `Who else sees the ${edited.length} picked`
+        }
+        centered
+      >
+        {editing ? (
+          <Form
+            fields={fields}
+            value={editing.answer}
+            onChange={(answer) => {
+              setEditing({ ...editing, answer });
+            }}
+            onSubmit={(answer) => {
+              const next = audienceOf(answer);
+              for (const thing of edited)
+                set.give(thing.id, next, isSameAudience(next, visibility.inherited(thing)));
+              close();
+              setPicked(undefined);
+            }}
+            onCancel={close}
+          />
+        ) : null}
+      </Dialog>
+    </Stack>
+  );
+}

@@ -3,7 +3,7 @@ import { qk } from '@/lib/queryKeys';
 import type { PersonDetailList, PersonInput } from '@/lib/wire';
 import { CrudAdmin, PersonCell, useServerRows } from '@/shared/admin';
 import { useSession } from '@/shared/board';
-import { Badge, Button, Callout, samplePeople } from '@/shared/ds';
+import { Badge, Button, Callout, personColours, samplePeople } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { roles } from './adminFixtures';
 
@@ -59,6 +59,12 @@ function inputOf(profile: Profile): PersonInput {
   };
 }
 
+// The colours a person can still be: the list, less what the others have.
+function freeColours(people: readonly Profile[], id?: string): string[] {
+  const taken = new Set(people.filter((person) => person.id !== id).map((person) => person.color));
+  return personColours.map((colour) => colour.value).filter((colour) => !taken.has(colour));
+}
+
 /**
 Admin, People: the family as the server keeps it. Profiles, colours, roles
 and PINs; what is changed here is what every screen shows.
@@ -89,10 +95,10 @@ export function PeopleAdmin() {
       {(rows) => (
         <CrudAdmin
           title="People"
-          about="Everyone with a face on the wall. A PIN says who is there, so no two people share one."
+          about="Everyone with a face on the wall. A PIN says who is there and a colour says whose something is, so no two people share either."
           addLabel="Add a person"
           rows={rows}
-          blank={{ ...blank, place: rows.length }}
+          blank={{ ...blank, place: rows.length, color: freeColours(rows)[0] ?? blank.color }}
           nameOf={(person) => person.name}
           columns={[
             { header: 'Name', cell: (person) => <PersonCell person={person} nobody="" /> },
@@ -115,7 +121,8 @@ export function PeopleAdmin() {
               key: 'color',
               label: 'Colour',
               isRequired: true,
-              swatches: samplePeople.map((person) => person.color),
+              // A colour is one person's: only the ones nobody else has are offered.
+              swatches: (draft) => freeColours(rows, draft.id),
               pattern: /^#[\da-f]{6}$/i,
               patternError: 'Pick a colour',
             },

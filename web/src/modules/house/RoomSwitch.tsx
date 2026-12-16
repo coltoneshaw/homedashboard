@@ -1,6 +1,6 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconBulb, IconBulbOff } from '@tabler/icons-react';
-import { Panel, Text } from '@/shared/ds';
+import { Panel, Text, Icon } from '@/shared/ds';
 
 interface RoomSwitchProperties {
   name: string;
@@ -42,11 +42,7 @@ export function RoomSwitch({ name, on, total, onChange }: RoomSwitchProperties) 
     >
       <Panel kind={isOn ? 'accent' : 'lane'} p="md" h="100%">
         <Group wrap="nowrap" gap="md" h="100%" align="center">
-          {isOn ? (
-            <IconBulb size="1.75em" aria-hidden />
-          ) : (
-            <IconBulbOff size="1.75em" aria-hidden />
-          )}
+          {isOn ? <Icon of={IconBulb} size="xl" /> : <Icon of={IconBulbOff} size="xl" />}
           <Stack gap={0} flex={1}>
             <Text size="lg" kind="strong">
               {name}

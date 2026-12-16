@@ -38,6 +38,13 @@ const moduleZones = readdirSync(new URL('src/modules', import.meta.url), { withF
  */
 // What `no-restricted-imports` refuses, named once: a block that sets the rule
 // replaces it whole, so each block lists the ones that apply to its files.
+// What `no-restricted-syntax` refuses of an icon, named once for the same reason.
+const noHandDrawnIcon = {
+  selector: 'JSXOpeningElement[name.name=/^Icon(?!Button$)[A-Z]/]',
+  message:
+    "Draw an icon with <Icon of={...} /> or an IconButton's `icon` from '@/shared/ds': it has the sizes, the line and the tones (shared/ds/README.md).",
+};
+
 const noQuery = {
   name: '@tanstack/react-query',
   importNames: ['useQuery', 'useSuspenseQuery', 'useQueries'],
@@ -260,6 +267,15 @@ export default tseslint.config(
     },
   },
 
+  // Icons. An icon is `<Icon of={IconPencil} />` or the `icon` of an
+  // `IconButton`: five sizes, one weight of line, and a tone for its state.
+  // Nobody draws a Tabler icon directly, with a size or a colour of its own.
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/shared/ds/base/Icon.tsx', 'src/shared/ds/base/IconButton.tsx'],
+    rules: { 'no-restricted-syntax': ['error', noHandDrawnIcon] },
+  },
+
   // A module's writes and its clock. A write is `useChange`, which reads what
   // the route's `kit.Tells` makes stale again, so a module never wires a
   // mutation and its invalidation by hand. And the time is `useNow`, the
@@ -279,6 +295,7 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': [
         'error',
+        noHandDrawnIcon,
         {
           selector: "NewExpression[callee.name='Date']",
           message:

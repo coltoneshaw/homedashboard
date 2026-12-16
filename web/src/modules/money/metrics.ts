@@ -31,13 +31,15 @@ function limitStatus(used: number): GoalStatusName {
 /**
 What Money lets a goal follow instead of being kept up by hand: a savings
 pot for a money goal, a budget category for a limit. Each is read as a
-share, never an amount.
+share, never an amount, and each is for the parents alone: a tile is linked
+to one only on a board behind the parent PIN.
 */
 export const moneyMetrics: readonly Metric[] = [
   ...sampleFunds.map((fund): Metric => ({
     id: fund.id,
     name: fund.name,
     place: 'Money',
+    isParentsOnly: true,
     type: 'money',
     read: () => ({
       progress: {
@@ -56,6 +58,7 @@ export const moneyMetrics: readonly Metric[] = [
     id: category.id,
     name: `${category.name} budget`,
     place: 'Money',
+    isParentsOnly: true,
     type: 'limit',
     read: () => ({
       progress: { kind: 'limit', used: category.used, pace: sampleMonth.gone },

@@ -76,9 +76,8 @@ export function StockList({
                     onClick={() => {
                       onUse(item.id);
                     }}
-                  >
-                    <IconMinus aria-hidden />
-                  </IconButton>
+                    icon={IconMinus}
+                  />
                 ) : null}
                 {onMore ? (
                   <IconButton
@@ -87,9 +86,8 @@ export function StockList({
                     onClick={() => {
                       onMore(item.id);
                     }}
-                  >
-                    <IconPlus aria-hidden />
-                  </IconButton>
+                    icon={IconPlus}
+                  />
                 ) : null}
               </Group>
             </Panel>

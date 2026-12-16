@@ -18,11 +18,32 @@ type BoardItem struct {
 	Settings []byte
 }
 
+// BoardGrid is how many square cells a board has across the screen and down it.
+type BoardGrid struct {
+	Across int
+	Down   int
+}
+
 // Board is one dashboard as the family arranged it: its tiles in order.
 type Board struct {
-	Key       string
-	Items     []BoardItem
+	Key   string
+	Items []BoardItem
+	// Grid is the board's grid of squares, or nil for a board whose rows
+	// share the height of the screen.
+	Grid      *BoardGrid
 	UpdatedAt time.Time
+}
+
+func scanBoardHead(row Row) (Board, error) {
+	var b Board
+	var across, down *int
+	if err := row.Scan(&b.UpdatedAt, &across, &down); err != nil {
+		return Board{}, err
+	}
+	if across != nil && down != nil {
+		b.Grid = &BoardGrid{Across: *across, Down: *down}
+	}
+	return b, nil
 }
 
 func scanBoardItem(row Row) (BoardItem, error) {
@@ -34,8 +55,8 @@ func scanBoardItem(row Row) (BoardItem, error) {
 // BoardGet returns a board's arrangement, or ErrNotFound for a board nobody
 // has arranged.
 func (db *DB) BoardGet(ctx context.Context, key string) (Board, error) {
-	updatedAt, err := QueryOne(ctx, db, "get board", Value[time.Time],
-		`SELECT updated_at FROM boards WHERE key = $1`, key)
+	b, err := QueryOne(ctx, db, "get board", scanBoardHead,
+		`SELECT updated_at, grid_across, grid_down FROM boards WHERE key = $1`, key)
 	if err != nil {
 		return Board{}, err
 	}
@@ -45,22 +66,28 @@ func (db *DB) BoardGet(ctx context.Context, key string) (Board, error) {
 	if err != nil {
 		return Board{}, err
 	}
-	return Board{Key: key, Items: items, UpdatedAt: updatedAt}, nil
+	b.Key, b.Items = key, items
+	return b, nil
 }
 
-// BoardPut replaces a board's arrangement with items, in the order given.
-// Two items with one id are a conflict.
-func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem) (Board, error) {
-	b := Board{Key: key, Items: items}
+// BoardPut replaces a board's arrangement with items, in the order given,
+// and its grid with grid (nil for none). Two items with one id are a conflict.
+func (db *DB) BoardPut(ctx context.Context, key string, items []BoardItem, grid *BoardGrid) (Board, error) {
+	b := Board{Key: key, Items: items, Grid: grid}
+	var across, down *int
+	if grid != nil {
+		across, down = &grid.Across, &grid.Down
+	}
 	if b.Items == nil {
 		b.Items = []BoardItem{}
 	}
 	err := db.InTx(ctx, func(tx Tx) error {
 		var err error
 		b.UpdatedAt, err = QueryOne(ctx, tx, "put board", Value[time.Time], `
-			INSERT INTO boards (key, updated_at) VALUES ($1, $2)
-			ON CONFLICT (key) DO UPDATE SET updated_at = EXCLUDED.updated_at
-			RETURNING updated_at`, key, db.Now())
+			INSERT INTO boards (key, updated_at, grid_across, grid_down) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (key) DO UPDATE SET updated_at = EXCLUDED.updated_at,
+				grid_across = EXCLUDED.grid_across, grid_down = EXCLUDED.grid_down
+			RETURNING updated_at`, key, db.Now(), across, down)
 		if err != nil {
 			return err
 		}
