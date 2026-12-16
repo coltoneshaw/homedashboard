@@ -1,6 +1,7 @@
+import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { everyday, presetOf, presets } from './presets';
-import { ACTIVE_SHADE, chalk, FILL_SHADE, personColours, surfaces } from './tokens';
+import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
 
 /**
 The relative luminance of a #rrggbb colour, as WCAG defines it.
@@ -20,6 +21,28 @@ function contrast(one: string, other: string): number {
 }
 
 /**
+Where a #rrggbb colour sits on the colour wheel, 0 to 360: red is 0, yellow 60, green 120.
+*/
+function hue(hex: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(
+    (at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255,
+  );
+  const most = Math.max(red, green, blue);
+  const spread = most - Math.min(red, green, blue);
+  if (spread === 0) return 0;
+  if (most === red) return (60 * ((green - blue) / spread) + 360) % 360;
+  return most === green ? 60 * ((blue - red) / spread) + 120 : 60 * ((red - green) / spread) + 240;
+}
+
+/**
+How far apart two colours are round the wheel, 0 to 180.
+*/
+function apart(one: string, other: string): number {
+  const between = Math.abs(hue(one) - hue(other));
+  return Math.min(between, 360 - between);
+}
+
+/**
 The colour of a tuple that things are filled with.
 */
 const fill = (tuple: readonly string[]) => tuple[FILL_SHADE] ?? '';
@@ -29,6 +52,11 @@ What WCAG asks of body text. The wall is read from across a room, so
 nothing a preset can change may fall under it.
 */
 const READABLE = 4.5;
+
+/**
+How far round the colour wheel two colours must be to say different things, in degrees.
+*/
+const APART = 60;
 
 describe('presets', () => {
   it('are named by unique keys, Everyday first', () => {
@@ -58,6 +86,20 @@ describe('presets', () => {
         for (const shade of tuple) expect(shade).toMatch(/^#[0-9a-f]{6}$/);
       }
       expect(preset.ground).toMatch(/^#[0-9a-f]{6}$/);
+    },
+  );
+
+  it.each(presets.map((preset) => [preset.name, preset] as const))(
+    '%s says "on" in a colour that says nothing else',
+    (_name, preset) => {
+      // Red is urgent and remove, coral wants attention, yellow is the whole
+      // family. What is on is none of them, in either scheme, or a lit icon
+      // would read as a warning.
+      const taken = [DEFAULT_THEME.colors.red, coral, sun, preset.accent];
+      for (const scheme of ['light', 'dark'] as const) {
+        const on = preset.active[ACTIVE_SHADE[scheme]];
+        for (const tuple of taken) expect(apart(on, fill(tuple))).toBeGreaterThan(APART);
+      }
     },
   );
 

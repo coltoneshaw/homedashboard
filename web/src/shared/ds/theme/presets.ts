@@ -1,6 +1,6 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
-import { berry, ink, pine, sun } from './tokens';
+import { berry, ink, pine, spruce, sun } from './tokens';
 
 /**
 A theme preset swaps the header banner, the colour scheme and the top
@@ -49,7 +49,8 @@ const christmas: WallPreset = {
   ground: pine[0],
   primary: pine,
   accent: sun,
-  active: berry,
+  // Not the banner's red: on the wall that reads as urgent, or as remove.
+  active: spruce,
   banner: { fill: berry, greeting: 'Merry Christmas' },
   decoration: 'lights',
 };

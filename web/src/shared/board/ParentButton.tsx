@@ -22,9 +22,9 @@ export function ParentButton() {
   return (
     <>
       <IconButton
-        kind={isIn ? 'primary' : 'soft'}
+        kind="soft"
         size="md"
-        aria-pressed={isIn}
+        isActive={isIn}
         label={isIn ? 'A parent is signed in. Sign out' : "A parent's PIN"}
         icon={isIn ? IconUserCheck : IconKey}
         onClick={() => {
