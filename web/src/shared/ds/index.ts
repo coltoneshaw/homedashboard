@@ -73,6 +73,7 @@ export { WeekStrip } from './calendar/WeekStrip';
 // Progress: one drawing per kind of goal.
 export { BigNumber } from './progress/BigNumber';
 export { Countdown } from './progress/Countdown';
+export { CountStrip } from './progress/CountStrip';
 export { GoalCard, GoalCardContent } from './progress/GoalCard';
 export { GoalDrawing } from './progress/GoalDrawing';
 export { displaysFor, goalPercent, goalStanding } from './progress/goalProgress';
