@@ -338,6 +338,278 @@ describe('A tile the board keeps', () => {
   });
 });
 
+// A board for one pet, Rex, that starts from the board every pet's page shares.
+const ownKey = 'sample.pet.rex';
+const templateKey = 'sample.pets';
+
+const forRex = (items: readonly Placement[]): readonly Placement[] =>
+  items.map((placement) =>
+    placement.widget === 'sample.pet'
+      ? { ...placement, id: 'sample.pet:Rex', settings: 'Rex' }
+      : placement,
+  );
+
+const withoutPets = (items: readonly Placement[]): readonly Placement[] =>
+  items.filter((placement) => placement.widget !== 'sample.pet');
+
+function RexBoard({
+  startsFrom = templateKey,
+  keeps,
+}: {
+  startsFrom?: string | null;
+  keeps?: readonly Placement[];
+}) {
+  const [isArranging, setIsArranging] = useState(false);
+  const layout = useBoardLayout(ownKey, {
+    defaults: [
+      { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
+      { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+    ],
+    ...(startsFrom !== null && { startsFrom, rewrite: forRex }),
+    ...(keeps && { keeps }),
+  });
+  return (
+    <RegistryProvider modules={[sample]}>
+      <ArrangeButton
+        isArranging={isArranging}
+        onChange={setIsArranging}
+        layout={layout}
+        {...(startsFrom !== null && {
+          template: { key: startsFrom, label: 'pet', strip: withoutPets },
+        })}
+      />
+      <Board layout={layout} isArranging={isArranging} />
+    </RegistryProvider>
+  );
+}
+
+interface Stored {
+  isArranged: boolean;
+  canArrange: boolean;
+  items: BoardItem[];
+  grid?: { across: number; down: number };
+}
+
+const nothingStored: Stored = { isArranged: false, canArrange: true, items: [] };
+
+/**
+A server that keeps two boards, Rex's and the template, and remembers what it was asked.
+*/
+function twoBoards({
+  own = nothingStored,
+  template = nothingStored,
+}: {
+  own?: Stored;
+  template?: Stored | 'missing';
+}) {
+  const served = {
+    own,
+    template,
+    asked: [] as string[],
+    puts: [] as { key: string; items: string[]; grid?: { across: number; down: number } }[],
+    deletes: [] as string[],
+  };
+  stubApi({
+    'GET /boards/{key}': ({ path }) => {
+      const key = path['key'] ?? '';
+      served.asked.push(key);
+      const answer = key === templateKey ? served.template : served.own;
+      return answer === 'missing' ? refuse(404, 'No such board.') : { key, ...answer };
+    },
+    'PUT /boards/{key}': ({ path, body }) => {
+      const key = path['key'] ?? '';
+      served.puts.push({
+        key,
+        items: body.items.map(({ id }) => id),
+        ...(body.grid && { grid: body.grid }),
+      });
+      const stored: Stored = {
+        isArranged: true,
+        canArrange: true,
+        items: body.items,
+        ...(body.grid && { grid: body.grid }),
+      };
+      served[key === templateKey ? 'template' : 'own'] = stored;
+      return { key, ...stored };
+    },
+    'DELETE /boards/{key}': ({ path }) => {
+      served.deletes.push(path['key'] ?? '');
+      served.own = nothingStored;
+    },
+  });
+  return served;
+}
+
+const templateTiles: BoardItem[] = [
+  { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+  { id: 'sample.clock', widget: 'sample.clock', size: '2x1' },
+];
+
+describe('A board that starts from another', () => {
+  beforeEach(() => {
+    resetBoards();
+  });
+
+  it('starts from the template when it has no arrangement of its own', async () => {
+    twoBoards({
+      template: {
+        isArranged: true,
+        canArrange: true,
+        items: templateTiles,
+        grid: { across: 5, down: 3 },
+      },
+    });
+    renderUi(<RexBoard />);
+    // The template's pet tile is put to Rex; its grid comes with it.
+    expect(await screen.findByText('Clock at 2x1')).toBeVisible();
+    expect(labels()).toEqual(['Feed Rex', 'Clock at 2x1']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    expect(
+      screen.getByRole('button', { name: 'Size of the grid: 5 across, 3 down' }),
+    ).toBeVisible();
+  });
+
+  it('keeps its own arrangement over the template', async () => {
+    const served = twoBoards({
+      own: {
+        isArranged: true,
+        canArrange: true,
+        items: [{ id: 'sample.clock', widget: 'sample.clock', size: '2x1' }],
+      },
+      template: { isArranged: true, canArrange: true, items: templateTiles },
+    });
+    renderUi(<RexBoard />);
+    await waitFor(() => {
+      expect(served.asked).toEqual(expect.arrayContaining([ownKey, templateKey]));
+    });
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 2x1']);
+    });
+  });
+
+  it('falls back to its defaults when no template is stored', async () => {
+    const served = twoBoards({ template: 'missing' });
+    renderUi(<RexBoard />);
+    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
+    await waitFor(() => {
+      expect(served.asked).toContain(templateKey);
+    });
+    expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+  });
+
+  it('asks for no template when it starts from none', async () => {
+    const served = twoBoards({});
+    renderUi(<RexBoard startsFrom={null} />);
+    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
+    expect(served.asked).toEqual([ownKey]);
+    expect(
+      screen.queryByRole('button', { name: 'Back to the starting layout' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('saves this layout as the template, stripped', async () => {
+    const served = twoBoards({});
+    renderUi(<RexBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use this layout for every pet' }),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Use this layout' }));
+    await waitFor(() => {
+      expect(served.puts).toEqual([{ key: templateKey, items: ['sample.clock'] }]);
+    });
+    // Nobody arranged this board on its own, so it now starts from what was saved, as every pet's does.
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1']);
+    });
+  });
+
+  it('offers saving the template only to someone who may arrange it', async () => {
+    twoBoards({});
+    const first = renderUi(<RexBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    expect(
+      await screen.findByRole('button', { name: 'Use this layout for every pet' }),
+    ).toBeVisible();
+    first.unmount();
+
+    resetBoards();
+    const served = twoBoards({ template: { ...nothingStored, canArrange: false } });
+    renderUi(<RexBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await waitFor(() => {
+      expect(served.asked).toContain(templateKey);
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Back to the starting layout' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Use this layout for every pet' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('goes back to the starting layout', async () => {
+    const served = twoBoards({
+      own: {
+        isArranged: true,
+        canArrange: true,
+        items: [{ id: 'sample.clock', widget: 'sample.clock', size: '1x1' }],
+      },
+      template: { isArranged: true, canArrange: true, items: templateTiles },
+    });
+    renderUi(<RexBoard />);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1']);
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the starting layout' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start again' }));
+    await waitFor(() => {
+      expect(labels()).toEqual(['Feed Rex', 'Clock at 2x1']);
+    });
+    expect(served.deletes).toEqual([ownKey]);
+    expect(served.puts).toEqual([]);
+  });
+
+  it('stops following the template once arranged', async () => {
+    const served = twoBoards({
+      template: { isArranged: true, canArrange: true, items: templateTiles },
+    });
+    renderUi(<RexBoard />);
+    expect(await screen.findByText('Clock at 2x1')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    // Someone else has changed the template; the save below makes every board read it again.
+    served.template = {
+      isArranged: true,
+      canArrange: true,
+      items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
+    };
+    const asked = served.asked.length;
+    await userEvent.click(screen.getByRole('button', { name: 'Move Clock earlier' }));
+    await waitFor(() => {
+      expect(served.puts).toEqual([{ key: ownKey, items: ['sample.clock', 'sample.pet:Rex'] }]);
+    });
+    await waitFor(() => {
+      expect(served.asked.slice(asked)).toContain(templateKey);
+    });
+    expect(labels()).toEqual(['Clock at 2x1', 'Feed Rex']);
+  });
+
+  it('draws a kept tile on a template that lacks it', async () => {
+    twoBoards({
+      template: {
+        isArranged: true,
+        canArrange: true,
+        items: [{ id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' }],
+      },
+    });
+    renderUi(<RexBoard keeps={kept} />);
+    await waitFor(() => {
+      expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
+    });
+  });
+});
+
 /**
 What a tile is told about its board, in words.
 */
