@@ -1,0 +1,227 @@
+import { Box, Group, Stack } from '@mantine/core';
+import { useState } from 'react';
+import { Button, Dialog, pick, Text, Title } from '@/shared/ds';
+import type { BoardLayout } from './boardStore';
+import type { Module } from './module';
+import classes from './TilePicker.module.css';
+import { TilePreview } from './TilePreview';
+import type { Placement, Widget } from './widget';
+
+interface Offer {
+  widget: Widget;
+  /**
+  The tile it would add.
+  */
+  placement: Placement;
+  /**
+  What it is called under its picture.
+  */
+  label: string;
+  /**
+  What the picture is drawn with, when that differs from what is added: a
+  note is added empty and shown with words on it.
+  */
+  shown?: unknown;
+}
+
+/**
+One thing a parent could add, drawn as it would look on the board, with
+the whole card as the button that adds it. The picture is only a picture:
+nothing in it can be pressed.
+*/
+function Card({
+  offer,
+  personId,
+  onPick,
+}: {
+  offer: Offer;
+  personId: number | undefined;
+  onPick: (placement: Placement) => void;
+}) {
+  const { widget, placement, label, shown } = offer;
+  const drawn: Placement = shown === undefined ? placement : { ...placement, settings: shown };
+  return (
+    <Box className={pick(classes, 'card')}>
+      <TilePreview widget={widget} placement={drawn} personId={personId} isSmall isSample />
+      <Text kind="strong">{label}</Text>
+      <Box
+        component="button"
+        type="button"
+        className={pick(classes, 'cover')}
+        aria-label={`Put ${label} on this page`}
+        onClick={() => {
+          onPick(placement);
+        }}
+      />
+    </Box>
+  );
+}
+
+interface OffersProperties {
+  widget: Widget;
+  layout: BoardLayout;
+  personId: number | undefined;
+  onPick: (placement: Placement) => void;
+}
+
+/**
+What a widget that is placed once, or once for each thing it shows, could
+still put on the board.
+*/
+function Offers({ widget, layout, personId, onPick }: OffersProperties) {
+  const [first] = widget.sizes;
+  return widget
+    .useChoices()
+    .filter((choice) => !layout.has(choice.id))
+    .map((choice) => (
+      <Card
+        key={choice.id}
+        personId={personId}
+        onPick={onPick}
+        offer={{
+          widget,
+          label: choice.label,
+          placement: {
+            id: choice.id,
+            widget: widget.id,
+            size: choice.size ?? first,
+            ...(choice.settings !== undefined && { settings: choice.settings }),
+          },
+        }}
+      />
+    ));
+}
+
+/**
+A widget that can go on the board any number of times: always offered, and
+each one added gets the first id of its own that is free.
+*/
+function OfferAnother({ widget, layout, personId, onPick }: OffersProperties) {
+  const [first] = widget.sizes;
+  let count = 1;
+  while (layout.has(`${widget.id}:${count}`)) count += 1;
+  return (
+    <Card
+      personId={personId}
+      onPick={onPick}
+      offer={{
+        widget,
+        label: widget.name,
+        placement: { id: `${widget.id}:${count}`, widget: widget.id, size: first },
+        ...(widget.preview !== undefined && { shown: widget.preview }),
+      }}
+    />
+  );
+}
+
+interface TilePickerProperties {
+  isOpen: boolean;
+  onClose: () => void;
+  layout: BoardLayout;
+  /**
+  The modules that are on, in order: the gallery is grouped by them.
+  */
+  modules: readonly Module[];
+  /**
+  Whether a widget may go on this board at all.
+  */
+  isOffered: (widget: Widget) => boolean;
+  personId?: number;
+}
+
+/**
+Everything that could be added to a board, as a gallery: each tile drawn
+as it would be on the board, in the shape it starts with and at half the
+size, under the module it comes from. The kinds of tile are along the top,
+to look at one kind at a time. Tapping one adds it
+and closes the gallery.
+*/
+export function TilePicker({
+  isOpen,
+  onClose,
+  layout,
+  modules,
+  isOffered,
+  personId,
+}: TilePickerProperties) {
+  const [only, setOnly] = useState<string>();
+  const add = (placement: Placement) => {
+    layout.add(placement);
+    onClose();
+  };
+  const groups = modules
+    .map((module) => ({
+      module,
+      widgets: (module.widgets ?? []).filter((widget) => isOffered(widget)),
+    }))
+    .filter((group) => group.widgets.length > 0)
+    // What a parent fills in themselves comes first: it is always there to add.
+    .toSorted(
+      (one, other) =>
+        Number(other.widgets.some((widget) => widget.isRepeatable)) -
+        Number(one.widgets.some((widget) => widget.isRepeatable)),
+    );
+  const shown = groups.filter(({ module }) => only === undefined || only === module.id);
+  return (
+    <Dialog opened={isOpen} onClose={onClose} title="Add a tile" size="90%">
+      {layout.isFollowing ? (
+        <Text>This page shows what it has; nothing can be added by hand.</Text>
+      ) : (
+        <Stack gap="xl">
+          <Group gap="xs" role="group" aria-label="What kind of tile">
+            <Button
+              kind={only === undefined ? 'primary' : 'quiet'}
+              aria-pressed={only === undefined}
+              onClick={() => {
+                setOnly(undefined);
+              }}
+            >
+              Everything
+            </Button>
+            {groups.map(({ module }) => (
+              <Button
+                key={module.id}
+                kind={only === module.id ? 'primary' : 'quiet'}
+                aria-pressed={only === module.id}
+                onClick={() => {
+                  setOnly(module.id);
+                }}
+              >
+                {module.name}
+              </Button>
+            ))}
+          </Group>
+          <Stack gap="xl" className={pick(classes, 'gallery')}>
+            {shown.map(({ module, widgets }) => (
+              <Stack key={module.id} gap="sm" className={pick(classes, 'group')}>
+                <Title order={4}>{module.name}</Title>
+                <Group gap="lg" align="flex-start">
+                  {widgets.map((widget) =>
+                    widget.isRepeatable ? (
+                      <OfferAnother
+                        key={widget.id}
+                        widget={widget}
+                        layout={layout}
+                        personId={personId}
+                        onPick={add}
+                      />
+                    ) : (
+                      <Offers
+                        key={widget.id}
+                        widget={widget}
+                        layout={layout}
+                        personId={personId}
+                        onPick={add}
+                      />
+                    ),
+                  )}
+                </Group>
+              </Stack>
+            ))}
+            <Text className={pick(classes, 'none')}>Everything is already on this page.</Text>
+          </Stack>
+        </Stack>
+      )}
+    </Dialog>
+  );
+}

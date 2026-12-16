@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
+import type { BoardGrid } from './boardStore';
 import { Page } from './Page';
 import type { Placement } from './widget';
 
@@ -22,6 +23,12 @@ interface BoardPageProperties extends PageFrame {
   The person the board is for, passed to every widget on it.
   */
   personId?: number;
+  /**
+  The grid of squares the board starts on: so many cells across the screen
+  and so many down. A parent changes it while arranging. Left out, the
+  board starts with none and its rows share the height of the screen.
+  */
+  grid?: BoardGrid;
   /**
   Leave out the Arrange button: a kid's own page.
   */
@@ -50,13 +57,14 @@ export function BoardPage({
   defaults,
   personId,
   isFixed = false,
+  grid,
   header,
   actions,
   children,
   ...frame
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout(board, { defaults });
+  const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
   const arrange = isFixed ? null : (
     <ArrangeButton
       isArranging={isArranging}

@@ -1,6 +1,7 @@
 import { Loader, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconMoodSmile, IconPlugConnectedX } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
+import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -23,10 +24,10 @@ interface NoticeProperties {
 }
 
 const icons = {
-  empty: <IconMoodSmile aria-hidden />,
+  empty: <Icon of={IconMoodSmile} />,
   loading: <Loader size="sm" />,
-  error: <IconAlertTriangle aria-hidden />,
-  'not-connected': <IconPlugConnectedX aria-hidden />,
+  error: <Icon of={IconAlertTriangle} />,
+  'not-connected': <Icon of={IconPlugConnectedX} />,
 } as const;
 
 /**

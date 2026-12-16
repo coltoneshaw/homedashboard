@@ -1,7 +1,15 @@
 import { createContext, use } from 'react';
-import type { PointerEvent, ReactNode } from 'react';
+import type { PointerEvent } from 'react';
 import type { TileSize } from '@/shared/ds';
 import type { Placement } from './widget';
+
+/**
+How big a tile is on the screen, so it can be drawn the same size elsewhere.
+*/
+export interface TileBox {
+  width: number;
+  height: number;
+}
 
 /**
 What a board tells the tile it is drawing: its place, and what arranging can do to it.
@@ -16,6 +24,11 @@ export interface Frame {
   The person the board is for, on a board that is one person's.
   */
   personId?: number;
+  /**
+  True on a board that is itself behind the parent PIN: what is for the
+  parents alone can be shown on it.
+  */
+  isParentsBoard?: boolean;
   isArranging: boolean;
   /**
   Move it one place earlier or later. Left out at either end.
@@ -24,10 +37,11 @@ export interface Frame {
   onForward?: () => void;
   onResize: (size: TileSize) => void;
   /**
-  The widget's settings panel for this tile, wired to keep what it gives.
+  Opens the tile to be set, beside what can be changed about it. Given how
+  big the tile is on the board, it is drawn there the same size.
   Absent for a widget with nothing to set.
   */
-  settingsPanel?: ReactNode;
+  onEdit?: (from?: TileBox) => void;
   /**
   Picks the tile up to drag it somewhere else: what its grip does when pressed.
   */

@@ -1,5 +1,6 @@
 import { Center, Image } from '@mantine/core';
 import { IconToolsKitchen2 } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { pick } from '../internal/pick';
 import classes from './MealPicture.module.css';
 
@@ -35,7 +36,7 @@ export function MealPicture({ title, src, color = 'chalk' }: MealPictureProperti
       bg={`var(--mantine-color-${color}-light)`}
       className={pick(classes, 'picture')}
     >
-      <IconToolsKitchen2 className={pick(classes, 'icon')} aria-hidden />
+      <Icon of={IconToolsKitchen2} className={pick(classes, 'icon')} />
     </Center>
   );
 }

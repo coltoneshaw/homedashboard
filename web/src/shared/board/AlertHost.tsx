@@ -1,6 +1,6 @@
 import { Affix, Group, Stack } from '@mantine/core';
 import { IconAlertTriangle, IconBell } from '@tabler/icons-react';
-import { Button, Panel, pick, Text, Title } from '@/shared/ds';
+import { Button, Panel, pick, Text, Title, Icon } from '@/shared/ds';
 import classes from './AlertHost.module.css';
 import { useClearNotice, useNotices } from './useNotices';
 
@@ -33,9 +33,9 @@ export function AlertHost() {
               <Group gap="md" wrap="nowrap" justify="space-between">
                 <Group gap="md" wrap="nowrap">
                   {isUrgent ? (
-                    <IconAlertTriangle className={pick(classes, 'icon')} aria-hidden />
+                    <Icon of={IconAlertTriangle} className={pick(classes, 'icon')} />
                   ) : (
-                    <IconBell className={pick(classes, 'icon')} aria-hidden />
+                    <Icon of={IconBell} className={pick(classes, 'icon')} />
                   )}
                   <Stack gap={0}>
                     <Title order={4}>{notice.title}</Title>

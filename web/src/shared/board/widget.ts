@@ -68,6 +68,31 @@ interface WidgetSpec<Settings> {
   */
   useChoices?: () => readonly WidgetChoice[];
   /**
+  It can go on one board as many times as a parent likes, each tile with
+  its own settings: a note, a countdown. Each one added gets an id of its
+  own. Not for a widget with `useChoices`, whose tiles are named by what
+  they show.
+  */
+  isRepeatable?: boolean;
+  /**
+  What it is drawn with in the gallery a parent adds tiles from, for a
+  widget that starts empty: a note with words on it. Left out, it is drawn
+  as it would be added.
+  */
+  preview?: Settings;
+  /**
+  The tile with made-up content, for the gallery a parent adds tiles from.
+  For a widget whose real content has to be fetched: the gallery then shows
+  what the tile is for at once, and never the family's own things. Left
+  out, the gallery draws the tile itself.
+  */
+  Preview?: ComponentType;
+  /**
+  The fields its settings are made of, when they are (`fieldSettings` gives
+  this with `parse` and `Settings`). The catalogue lists them.
+  */
+  fields?: readonly { key: string; label: string; kind: string }[];
+  /**
   It shows one person's things, so it is only offered on a board that is
   one person's. It reads who from `useFrame().personId`.
   */
@@ -84,7 +109,8 @@ interface WidgetSpec<Settings> {
   */
   notices?: readonly string[];
   /**
-  The panel a parent changes this tile's settings in, while arranging. It is
+  The panel a parent changes this tile's settings in, while arranging,
+  shown beside the tile itself. It is
   given the settings as `parse` read them and calls `onChange` with the new
   ones, which the board keeps with the tile. Leave out for a widget with
   nothing to set.
@@ -101,7 +127,19 @@ What a widget's settings panel is given.
 */
 export interface SettingsProperties<Settings> {
   settings: Settings;
+  /**
+  Keeps the new settings with the tile.
+  */
   onChange: (next: Settings) => void;
+  /**
+  Shows what is being chosen before it is kept: the tile beside the panel
+  redraws with it. A panel that keeps each answer as it is given need not call it.
+  */
+  onDraft?: (next: Settings) => void;
+  /**
+  Leaves without keeping anything, when the panel is somewhere that can be left.
+  */
+  onCancel?: () => void;
 }
 
 /**
@@ -111,6 +149,19 @@ export interface Widget {
   id: string;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
+  isRepeatable: boolean;
+  /**
+  The settings it is drawn with in the gallery, when it has some of its own for that.
+  */
+  preview?: unknown;
+  /**
+  Draws it with made-up content for the gallery, when it has a picture of its own for that.
+  */
+  renderPreview?: () => ReactNode;
+  /**
+  What a parent can set on one tile, by the name each field is kept under.
+  */
+  fields: readonly { key: string; label: string; kind: string }[];
   isPersonal: boolean;
   isParentsOnly: boolean;
   notices: readonly string[];
@@ -119,28 +170,42 @@ export interface Widget {
   /**
   Draws the settings panel for one tile. Absent for a widget with nothing to set.
   */
-  renderSettings?: (placement: Placement, onChange: (next: unknown) => void) => ReactNode;
+  renderSettings?: (
+    placement: Placement,
+    onChange: (next: unknown) => void,
+    onDraft?: (next: unknown) => void,
+    onCancel?: () => void,
+  ) => ReactNode;
 }
 
 /**
 Declares something a module can put in a tile.
 */
 export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
-  const { Component, Settings, parse } = spec;
+  const { Component, Preview, Settings, parse } = spec;
   const once: readonly WidgetChoice[] = [{ id: spec.id, label: spec.name }];
   return {
     id: spec.id,
     name: spec.name,
     sizes: spec.sizes,
+    isRepeatable: spec.isRepeatable ?? false,
+    ...(spec.preview !== undefined && { preview: spec.preview }),
+    fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
     isPersonal: spec.isPersonal ?? false,
     isParentsOnly: spec.isParentsOnly ?? false,
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>
       createElement(Component, { settings: parse(placement.settings), size: placement.size }),
+    ...(Preview && { renderPreview: () => createElement(Preview) }),
     ...(Settings && {
-      renderSettings: (placement, onChange) =>
-        createElement(Settings, { settings: parse(placement.settings), onChange }),
+      renderSettings: (placement, onChange, onDraft, onCancel) =>
+        createElement(Settings, {
+          settings: parse(placement.settings),
+          onChange,
+          ...(onDraft && { onDraft }),
+          ...(onCancel && { onCancel }),
+        }),
     }),
   };
 }

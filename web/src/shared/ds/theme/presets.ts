@@ -1,3 +1,4 @@
+import { DEFAULT_THEME } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
 import { berry, ink, pine, sun } from './tokens';
 
@@ -21,6 +22,11 @@ export interface WallPreset {
   */
   accent: MantineColorsTuple;
   /**
+  What is on, picked, or being used: an icon, the pad under it. Never a
+  person's colour, and never the colour of the words.
+  */
+  active: MantineColorsTuple;
+  /**
   The header banner, when the preset has one.
   */
   banner?: { fill: MantineColorsTuple; greeting: string };
@@ -33,6 +39,7 @@ export const everyday: WallPreset = {
   ground: ink[0],
   primary: ink,
   accent: sun,
+  active: DEFAULT_THEME.colors.indigo,
   decoration: 'none',
 };
 
@@ -42,6 +49,7 @@ const christmas: WallPreset = {
   ground: pine[0],
   primary: pine,
   accent: sun,
+  active: berry,
   banner: { fill: berry, greeting: 'Merry Christmas' },
   decoration: 'lights',
 };

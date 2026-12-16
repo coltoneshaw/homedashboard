@@ -1,5 +1,6 @@
 import { Box, Stack } from '@mantine/core';
 import { IconTriangleInvertedFilled } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -38,7 +39,7 @@ export function SpinWheel({ prizes, turn, onSpin, isSpinning = false }: SpinWhee
   return (
     <Stack gap="md" align="center">
       <Box className={pick(classes, 'frame')}>
-        <IconTriangleInvertedFilled className={pick(classes, 'pointer')} aria-hidden />
+        <Icon of={IconTriangleInvertedFilled} className={pick(classes, 'pointer')} />
         <Box
           className={pick(classes, 'wheel')}
           role="img"

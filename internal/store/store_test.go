@@ -131,7 +131,7 @@ func TestWritesAreStampedFromTheStoreClock(t *testing.T) {
 	// A params struct's own time wins, which is how seeds back-date.
 	earlier := lastYear.AddDate(0, -1, 0)
 	backdated, err := db.PersonCreate(ctx, store.PersonParams{
-		Name: "Bea", Initial: "B", Color: "#112233", Role: "kid", Active: true, CreatedAt: earlier,
+		Name: "Bea", Initial: "B", Color: "#445566", Role: "kid", Active: true, CreatedAt: earlier,
 	})
 	if err != nil {
 		t.Fatal(err)

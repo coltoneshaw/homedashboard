@@ -1,6 +1,6 @@
 import { IconLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
-import { Button, Text } from '@/shared/ds';
+import { Button, Text, Icon } from '@/shared/ds';
 import { useFrame, WidgetTile } from '@/shared/board';
 import { useGoals } from './goalsStore';
 
@@ -25,7 +25,7 @@ export function KeptTile() {
       <Button
         kind="quiet"
         mt="auto"
-        leftSection={<IconLock aria-hidden />}
+        leftSection={<Icon of={IconLock} />}
         onClick={() => {
           void navigate('/money');
         }}

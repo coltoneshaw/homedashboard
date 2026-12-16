@@ -1,0 +1,28 @@
+/* A small picture of the grid: every square it could have, the ones it has filled in. */
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(8, calc(var(--mantine-spacing-xl) * 2));
+  grid-auto-rows: calc(var(--mantine-spacing-xl) * 2);
+  gap: var(--mantine-spacing-xs);
+  /* A finger dragged across it sizes the grid and does not scroll the page. */
+  touch-action: none;
+  user-select: none;
+}
+
+.cell {
+  padding: 0;
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cell[data-in] {
+  border-color: var(--mantine-color-text);
+  background: var(--mantine-color-text);
+}
+
+.cell:focus-visible {
+  outline: var(--wall-border-width) solid var(--mantine-color-text);
+  outline-offset: var(--wall-border-width);
+}

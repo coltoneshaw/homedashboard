@@ -1,6 +1,7 @@
 import {
   ColorInput,
   Group,
+  Input,
   NativeSelect,
   NumberInput,
   PasswordInput,
@@ -9,17 +10,30 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
+import { PersonAvatar } from '../people/PersonAvatar';
+import { Icon } from './Icon';
 import { Button } from './Button';
 import { Callout } from './Callout';
+import { Panel } from './Panel';
+import { Text } from './Text';
 
 type KeysOf<Values, Value> = {
   [Key in keyof Values]-?: Values[Key] extends Value ? Key : never;
 }[keyof Values] &
   string;
 
-interface WordsField<Values> {
+interface Shown<Values> {
+  /**
+  Asks this only when it applies: a field that depends on another's answer.
+  Left out, it is always asked. A field that is not asked is not checked.
+  */
+  isShown?: (values: Values) => boolean;
+}
+
+interface WordsField<Values> extends Shown<Values> {
   kind: 'text' | 'textarea' | 'secret' | 'color';
   key: KeysOf<Values, string>;
   label: string;
@@ -30,17 +44,21 @@ interface WordsField<Values> {
   */
   pattern?: RegExp;
   patternError?: string;
-  swatches?: readonly string[];
+  /**
+  For a colour: the only ones that can be picked, which may depend on what
+  is being filled in (the ones nobody else has). Left out, any colour can be.
+  */
+  swatches?: readonly string[] | ((draft: Values) => readonly string[]);
 }
 
-interface ChoiceField<Values> {
+interface ChoiceField<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
   label: string;
   options: readonly (string | { value: string; label: string })[];
 }
 
-interface NumberField<Values> {
+interface NumberField<Values> extends Shown<Values> {
   kind: 'number';
   key: KeysOf<Values, number>;
   label: string;
@@ -48,11 +66,22 @@ interface NumberField<Values> {
   max: number;
 }
 
-interface SwitchField<Values> {
+interface SwitchField<Values> extends Shown<Values> {
   kind: 'switch';
   key: KeysOf<Values, boolean>;
   label: string;
   description?: string;
+}
+
+interface PeopleField<Values> extends Shown<Values> {
+  kind: 'people';
+  key: KeysOf<Values, readonly number[]>;
+  label: string;
+  description?: string;
+  /**
+  Who to offer. The design system cannot read the family, so the screen gives it.
+  */
+  people: readonly { id: number; name: string; color: string }[];
 }
 
 /**
@@ -63,7 +92,8 @@ export type FormField<Values> =
   | WordsField<Values>
   | ChoiceField<Values>
   | NumberField<Values>
-  | SwitchField<Values>;
+  | SwitchField<Values>
+  | PeopleField<Values>;
 
 function problemWith<Values>(field: FormField<Values>, value: unknown): string | undefined {
   switch (field.kind) {
@@ -81,7 +111,8 @@ function problemWith<Values>(field: FormField<Values>, value: unknown): string |
       return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
     }
     case 'select':
-    case 'switch': {
+    case 'switch':
+    case 'people': {
       return undefined;
     }
   }
@@ -97,7 +128,7 @@ interface FieldInputProperties<Values> {
 function FieldInput<Values>({ field, draft, error, onChange }: FieldInputProperties<Values>) {
   const value: unknown = draft[field.key];
   const words = typeof value === 'string' ? value : '';
-  const write = (next: string | number | boolean) => {
+  const write = (next: string | number | boolean | readonly number[]) => {
     onChange({ ...draft, [field.key]: next });
   };
   switch (field.kind) {
@@ -148,13 +179,20 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
       );
     }
     case 'color': {
+      const offered = typeof field.swatches === 'function' ? field.swatches(draft) : field.swatches;
       return (
         <ColorInput
           label={field.label}
           description={field.description}
           required={field.isRequired === true}
           format="hex"
-          swatches={[...(field.swatches ?? [])]}
+          swatches={[...(offered ?? [])]}
+          {...(offered && {
+            withPicker: false,
+            withEyeDropper: false,
+            disallowInput: true,
+            closeOnColorSwatchClick: true,
+          })}
           value={words}
           error={error}
           onChange={write}
@@ -187,6 +225,44 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
             write(typeof next === 'number' ? next : NaN);
           }}
         />
+      );
+    }
+    case 'people': {
+      const picked = Array.isArray(value)
+        ? value.filter((each): each is number => typeof each === 'number')
+        : [];
+      return (
+        <Input.Wrapper label={field.label} description={field.description}>
+          <Stack gap="xs" mt="xs" role="group" aria-label={field.label}>
+            {field.people.map((person) => {
+              const isPicked = picked.includes(person.id);
+              return (
+                <Panel
+                  key={person.id}
+                  component="button"
+                  type="button"
+                  kind={isPicked ? 'accent' : 'outlined'}
+                  p="xs"
+                  aria-pressed={isPicked}
+                  aria-label={person.name}
+                  onClick={() => {
+                    write(
+                      isPicked ? picked.filter((id) => id !== person.id) : [...picked, person.id],
+                    );
+                  }}
+                >
+                  <Group gap="sm" wrap="nowrap">
+                    <PersonAvatar name={person.name} color={person.color} />
+                    <Text kind={isPicked ? 'strong' : 'body'} flex={1} ta="start">
+                      {person.name}
+                    </Text>
+                    {isPicked ? <Icon of={IconCheck} /> : null}
+                  </Group>
+                </Panel>
+              );
+            })}
+          </Stack>
+        </Input.Wrapper>
       );
     }
     case 'switch': {
@@ -267,7 +343,8 @@ export function Form<Values>({
   children,
 }: FormProperties<Values>) {
   const [hasTried, setHasTried] = useState(false);
-  const problems = fields.map((field) => problemWith(field, value[field.key]));
+  const asked = fields.filter((field) => field.isShown?.(value) ?? true);
+  const problems = asked.map((field) => problemWith(field, value[field.key]));
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (problems.some((problem) => problem !== undefined)) {
@@ -279,7 +356,7 @@ export function Form<Values>({
   return (
     <form noValidate onSubmit={submit}>
       <Stack gap="md">
-        {fields.map((field, index) => (
+        {asked.map((field, index) => (
           <FieldInput
             key={field.key}
             field={field}

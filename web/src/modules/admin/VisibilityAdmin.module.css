@@ -1,0 +1,12 @@
+/* Everyone is the accent, so it reads as one of the faces and as nobody's. */
+.everyone {
+  --avatar-bg: var(--mantine-primary-color-filled);
+  --avatar-color: var(--mantine-primary-color-contrast);
+}
+
+/* Kept from the family: quiet, an absence more than a mark. */
+.kept {
+  --avatar-bg: transparent;
+  --avatar-color: var(--mantine-color-dimmed);
+  --avatar-bd: thin solid var(--mantine-color-default-border);
+}

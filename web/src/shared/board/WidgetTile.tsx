@@ -1,8 +1,9 @@
 import { Group, Menu, Popover } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { ComponentType, ReactNode } from 'react';
-import { Button, IconButton, Notice, pick, Tile } from '@/shared/ds';
+import type { ReactNode } from 'react';
+import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
+import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
@@ -24,7 +25,7 @@ asks for a parent's PIN first when it is only for parents.
 */
 export interface TileAction {
   label: string;
-  icon?: ComponentType<{ 'aria-hidden'?: boolean }>;
+  icon?: IconPicture;
   onRun: () => void;
   /**
   Only a grown-up does this. On the wall it asks for a parent's PIN first.
@@ -155,7 +156,7 @@ function Actions({ actions, title }: { actions: readonly TileAction[]; title: st
               key={action.label}
               size="compact-sm"
               kind="quiet"
-              leftSection={action.icon ? <action.icon aria-hidden /> : undefined}
+              leftSection={action.icon ? <Icon of={action.icon} size="sm" /> : undefined}
               onClick={() => {
                 run(action);
               }}
@@ -167,15 +168,18 @@ function Actions({ actions, title }: { actions: readonly TileAction[]; title: st
       ) : (
         <Menu position="bottom-end" withArrow>
           <Menu.Target>
-            <IconButton kind="ghost" className={pick(classes, 'above')} label={`More for ${title}`}>
-              <IconDots aria-hidden />
-            </IconButton>
+            <IconButton
+              kind="ghost"
+              className={pick(classes, 'above')}
+              label={`More for ${title}`}
+              icon={IconDots}
+            />
           </Menu.Target>
           <Menu.Dropdown>
             {actions.map((action) => (
               <Menu.Item
                 key={action.label}
-                leftSection={action.icon ? <action.icon aria-hidden /> : undefined}
+                leftSection={action.icon ? <Icon of={action.icon} size="sm" /> : undefined}
                 onClick={() => {
                   run(action);
                 }}
@@ -234,9 +238,8 @@ export function WidgetTile<Data = never>({
                   className={pick(classes, 'above')}
                   my="calc(var(--mantine-spacing-sm) * -1)"
                   label={`Settings for ${title}`}
-                >
-                  <IconAdjustmentsHorizontal aria-hidden />
-                </IconButton>
+                  icon={IconAdjustmentsHorizontal}
+                />
               </Popover.Target>
               <Popover.Dropdown>{settings}</Popover.Dropdown>
             </Popover>

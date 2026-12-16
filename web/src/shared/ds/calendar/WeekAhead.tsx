@@ -6,6 +6,7 @@ import {
   IconSnowflake,
   IconSun,
 } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
@@ -113,7 +114,7 @@ export function WeekAhead({
           <>
             <Stack gap={0} justify="center" className={pick(classes, 'now')}>
               <Group gap="sm" wrap="nowrap" align="center">
-                <NowIcon className={pick(classes, 'nowIcon')} aria-hidden />
+                <Icon of={NowIcon} className={pick(classes, 'nowIcon')} />
                 <Title order={1}>{now.temperature}°</Title>
               </Group>
               <Text kind="strong">{now.summary}</Text>
@@ -142,7 +143,11 @@ export function WeekAhead({
                       </Group>
                       {SkyIcon && day.weather ? (
                         <Group gap="xs" wrap="nowrap">
-                          <SkyIcon className={pick(classes, 'sky')} aria-label={day.weather.sky} />
+                          <Icon
+                            of={SkyIcon}
+                            className={pick(classes, 'sky')}
+                            label={day.weather.sky}
+                          />
                           <Text size="sm" kind="strong">
                             {day.weather.high}°
                           </Text>

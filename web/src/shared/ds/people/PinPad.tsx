@@ -1,6 +1,7 @@
 import { Box, PinInput, SimpleGrid, Stack, VisuallyHidden } from '@mantine/core';
 import { IconBackspace } from '@tabler/icons-react';
 import { useState } from 'react';
+import { Icon } from '../base/Icon';
 import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 
@@ -84,7 +85,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
             setTyped(typed.slice(0, -1));
           }}
         >
-          <IconBackspace aria-hidden />
+          <Icon of={IconBackspace} />
         </Button>
       </SimpleGrid>
     </Stack>

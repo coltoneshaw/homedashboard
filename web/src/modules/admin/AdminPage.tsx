@@ -11,6 +11,7 @@ import { ModulesAdmin } from './ModulesAdmin';
 import { NoticesAdmin } from './NoticesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
+import { VisibilityAdmin } from './VisibilityAdmin';
 import { WebhooksAdmin } from './WebhooksAdmin';
 
 /**
@@ -40,6 +41,12 @@ const last: readonly AdminSection[] = [
     label: 'Notices',
     about: 'What the dashboard is telling the family, and a test of each kind.',
     Component: NoticesAdmin,
+  },
+  {
+    path: 'visibility',
+    label: 'Visibility',
+    about: 'Who sees what: which numbers the children may have on their pages.',
+    Component: VisibilityAdmin,
   },
   {
     path: 'themes',

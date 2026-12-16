@@ -2,6 +2,8 @@ package store_test
 
 import (
 	"errors"
+	"fmt"
+	"hash/fnv"
 	"testing"
 	"time"
 
@@ -10,10 +12,18 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
+// colourOf is a colour of a test person's own, from their name: no two
+// people share a colour.
+func colourOf(name string) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(name))
+	return fmt.Sprintf("#%06x", h.Sum32()&0xffffff)
+}
+
 func foundationPerson(t *testing.T, db *store.DB, name, role string, order int) store.Person {
 	t.Helper()
 	p, err := db.PersonCreate(t.Context(), store.PersonParams{
-		Name: name, Initial: name[:1], Color: "#9ec9ff", Role: role, SortOrder: order, Active: true,
+		Name: name, Initial: name[:1], Color: colourOf(name), Role: role, SortOrder: order, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,6 +124,18 @@ func TestPeopleErrors(t *testing.T) {
 	ctx := t.Context()
 	colton := foundationPerson(t, db, "Colton", "parent", 1)
 	haley := foundationPerson(t, db, "Haley", "parent", 2)
+
+	// A colour is one person's: a new person cannot take it, and nobody can change to it.
+	if _, err := db.PersonCreate(ctx, store.PersonParams{
+		Name: "Philip", Initial: "P", Color: colton.Color, Role: "kid", Active: true,
+	}); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("a taken colour: %v", err)
+	}
+	if _, err := db.PersonUpdate(ctx, haley.ID, store.PersonParams{
+		Name: "Haley", Initial: "H", Color: colton.Color, Role: "parent", Active: true,
+	}); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("changing to a taken colour: %v", err)
+	}
 
 	if _, err := db.PersonCreate(ctx, store.PersonParams{
 		Name: "Colton", Initial: "C", Color: "#112233", Role: "kid", Active: true,

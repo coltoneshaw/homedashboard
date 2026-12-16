@@ -89,6 +89,17 @@ function familyServer() {
 const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }));
 
 describe('PeopleAdmin', () => {
+  it('offers a new person only the colours nobody has', async () => {
+    familyServer();
+    renderUi(<PeopleAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
+    await userEvent.click(screen.getByRole('textbox', { name: /Colour/ }));
+    // Colton is sky and Philip is mint; pink and lilac are free.
+    expect(await screen.findByRole('button', { name: '#cbb8ff' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '#9ec9ff' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '#9be7b8' })).not.toBeInTheDocument();
+  });
+
   it('shows the family the server keeps', async () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });

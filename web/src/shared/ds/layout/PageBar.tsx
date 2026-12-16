@@ -32,9 +32,7 @@ export function PageBar({ title, onBack, crumbs = [], actions }: PageBarProperti
     <Group justify="space-between" align="center" gap="lg">
       <Group gap="md" wrap="nowrap">
         {onBack ? (
-          <IconButton kind="quiet" size="lg" label="Back" onClick={onBack}>
-            <IconArrowLeft aria-hidden />
-          </IconButton>
+          <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
         ) : null}
         <Stack gap={0}>
           {crumbs.length > 0 ? (

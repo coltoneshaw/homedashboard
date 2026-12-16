@@ -96,8 +96,12 @@ describe('Board', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Put The clock on this page' }),
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Put Tom on this page' }));
+    // The gallery closes on each pick, so the board is seen before the next.
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Put Tom on this page' }));
     expect(labels()).toEqual(['Feed Rex', 'Clock at 1x1', 'Feed Tom']);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
+    await screen.findByRole('dialog', { name: 'Add a tile' });
     expect(screen.queryByRole('button', { name: /^Put / })).not.toBeInTheDocument();
     expect(screen.getByText('Everything is already on this page.')).toBeInTheDocument();
   });
@@ -123,6 +127,7 @@ describe('Board', () => {
     let arranged = {
       key: 'sample',
       isArranged: true,
+      grid: { across: 7, down: 3 },
       items: [
         { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
         { id: 'sample.clock', widget: 'sample.clock', size: '2x1' },
@@ -143,6 +148,10 @@ describe('Board', () => {
     expect(labels()).toEqual(['Feed Tom', 'Clock at 2x1']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    // The grid it was put on comes back with it.
+    expect(
+      screen.getByRole('button', { name: 'Size of the grid: 7 across, 3 down' }),
+    ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Move Clock earlier' }));
     expect(labels()).toEqual(['Clock at 2x1', 'Feed Tom']);
     await waitFor(() => {

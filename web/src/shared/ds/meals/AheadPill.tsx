@@ -1,4 +1,5 @@
 import { IconCheck } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { Badge } from '../base/Badge';
 import { pick } from '../internal/pick';
 import classes from './AheadPill.module.css';
@@ -35,7 +36,7 @@ export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
       aria-checked={isDone}
       className={pick(classes, 'pill')}
       {...(isDone
-        ? { variant: 'default', leftSection: <IconCheck size="1em" aria-hidden /> }
+        ? { variant: 'default', leftSection: <Icon of={IconCheck} size="sm" /> }
         : { color: 'coral' })}
       onClick={() => {
         onToggle(!isDone);

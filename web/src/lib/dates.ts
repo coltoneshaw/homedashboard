@@ -70,6 +70,21 @@ export function addDays(day: Day, count: number): Day {
 }
 
 /**
+How many days from one day to another: 3 from Monday to Thursday, negative
+when the second is earlier.
+*/
+export function daysBetween(from: Day, to: Day): number {
+  return Math.round((utc(to).getTime() - utc(from).getTime()) / 86_400_000);
+}
+
+/**
+True for a day written the way the API writes one, that is also a real day.
+*/
+export function isDay(words: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(words) && !Number.isNaN(utc(words).getTime());
+}
+
+/**
 The day of the week as the API numbers it: Monday is 1, Sunday is 7.
 */
 export function weekdayOf(day: Day): number {

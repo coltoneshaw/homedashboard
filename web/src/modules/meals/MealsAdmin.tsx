@@ -78,17 +78,15 @@ export function MealsAdmin() {
                 onClick={() => {
                   take(item.id);
                 }}
-              >
-                <IconMinus size={16} />
-              </IconButton>
+                icon={IconMinus}
+              />
               <IconButton
                 label={`One more ${item.name}`}
                 onClick={() => {
                   more(item.id);
                 }}
-              >
-                <IconPlus size={16} />
-              </IconButton>
+                icon={IconPlus}
+              />
             </>
           )}
         />

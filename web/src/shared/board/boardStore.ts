@@ -4,19 +4,38 @@ import type { TileSize } from '@/shared/ds';
 import { useSaveBoard, useSavedBoard } from './useSavedBoard';
 import type { Placement } from './widget';
 
-const state: { stored: Readonly<Record<string, readonly Placement[]>> } = { stored: {} };
+/**
+A board's grid of squares: how many cells go across the screen and how many down.
+*/
+export interface BoardGrid {
+  across: number;
+  down: number;
+}
+
+/**
+The most and the fewest cells a grid can have each way. The server holds the same lines.
+*/
+export const gridLimits = { across: { min: 4, max: 8 }, down: { min: 2, max: 4 } } as const;
+
+// A board as one screen holds it: its tiles, and its grid when it has one.
+interface Held {
+  items: readonly Placement[];
+  grid?: BoardGrid;
+}
+
+const state: { stored: Readonly<Record<string, Held>> } = { stored: {} };
 const listeners = new Set<() => void>();
 
-function hold(key: string, items: readonly Placement[]) {
-  state.stored = { ...state.stored, [key]: items };
+function hold(key: string, held: Held) {
+  state.stored = { ...state.stored, [key]: held };
   for (const listener of listeners) listener();
 }
 
 /**
 Drops the arrangement this screen holds for a board, once the server holds the same one.
 */
-function settle(key: string, items: readonly Placement[]) {
-  if (state.stored[key] !== items) return;
+function settle(key: string, held: Held) {
+  if (state.stored[key] !== held) return;
   state.stored = Object.fromEntries(Object.entries(state.stored).filter(([each]) => each !== key));
   for (const listener of listeners) listener();
 }
@@ -65,6 +84,11 @@ interface LayoutOptions {
   shapes; anything new joins at the end and nothing can be added or removed by hand.
   */
   follows?: readonly Placement[];
+  /**
+  The grid of squares the board starts on, until a parent changes it. Left
+  out, it starts with none: its rows share the height of the screen.
+  */
+  grid?: BoardGrid;
 }
 
 /**
@@ -72,6 +96,14 @@ A board's layout and what arranging can do to it.
 */
 export interface BoardLayout {
   items: readonly Placement[];
+  /**
+  The board's grid of squares, when it has one.
+  */
+  grid?: BoardGrid;
+  /**
+  Puts the board on a grid of squares, or with nothing given takes it off one.
+  */
+  setGrid: (grid?: BoardGrid) => void;
   /**
   True when the tiles follow the board's data, so none can be added or removed.
   */
@@ -116,17 +148,30 @@ has arranged shows `defaults`. A change shows here at once and is saved
 behind it. Until the save lands, or when there is no server to take it, this
 screen keeps showing what was arranged on it.
 */
-export function useBoardLayout(key: string, { defaults, follows }: LayoutOptions): BoardLayout {
+export function useBoardLayout(
+  key: string,
+  { defaults, follows, grid: startingGrid }: LayoutOptions,
+): BoardLayout {
   const here = useSyncExternalStore(subscribe, () => state.stored[key]);
   const saved = useSavedBoard(key);
   const save = useSaveBoard(key);
-  const there = saved.data?.isArranged ? placementsOf(saved.data.items) : undefined;
-  const kept = here ?? there ?? defaults;
-  const items = follows ? following(kept, follows) : kept;
-  const write = (next: readonly Placement[]) => {
+  const there: Held | undefined = saved.data?.isArranged
+    ? {
+        items: placementsOf(saved.data.items),
+        ...(saved.data.grid && { grid: saved.data.grid }),
+      }
+    : undefined;
+  const kept: Held = here ??
+    there ?? { items: defaults, ...(startingGrid && { grid: startingGrid }) };
+  const items = follows ? following(kept.items, follows) : kept.items;
+  const { grid } = kept;
+  const keep = (next: Held) => {
     hold(key, next);
     save.mutate(
-      { items: next.map((placement) => ({ ...placement })) },
+      {
+        items: next.items.map((placement) => ({ ...placement })),
+        ...(next.grid && { grid: next.grid }),
+      },
       {
         onSuccess: () => {
           settle(key, next);
@@ -134,8 +179,15 @@ export function useBoardLayout(key: string, { defaults, follows }: LayoutOptions
       },
     );
   };
+  const write = (next: readonly Placement[]) => {
+    keep({ items: next, ...(grid && { grid }) });
+  };
   return {
     items,
+    ...(grid && { grid }),
+    setGrid: (next) => {
+      keep({ items, ...(next && { grid: next }) });
+    },
     isFollowing: follows !== undefined,
     ...(save.error && { saveError: save.error.message }),
     has: (id) => items.some((placement) => placement.id === id),

@@ -1,6 +1,7 @@
 import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { useColorScheme } from '@mantine/hooks';
 import { IconMoon, IconSun } from '@tabler/icons-react';
+import { Icon } from '../base/Icon';
 import { IconButton } from '../base/IconButton';
 
 /**
@@ -26,7 +27,7 @@ export function SchemeToggle() {
         else setColorScheme(next);
       }}
     >
-      {next === 'dark' ? <IconMoon aria-hidden /> : <IconSun aria-hidden />}
+      {next === 'dark' ? <Icon of={IconMoon} /> : <Icon of={IconSun} />}
     </IconButton>
   );
 }

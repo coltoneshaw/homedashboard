@@ -2,6 +2,7 @@ import { Collapse, Group, Stack, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { Icon } from './Icon';
 import { Text } from './Text';
 
 interface ExpanderProperties {
@@ -27,7 +28,6 @@ many there are.
 */
 export function Expander({ label, count, isOpenAtFirst = false, children }: ExpanderProperties) {
   const [isOpen, setIsOpen] = useState(isOpenAtFirst);
-  const Caret = isOpen ? IconChevronDown : IconChevronRight;
   return (
     <Stack gap="xs">
       <UnstyledButton
@@ -37,7 +37,7 @@ export function Expander({ label, count, isOpenAtFirst = false, children }: Expa
         }}
       >
         <Group gap="xs" wrap="nowrap">
-          <Caret size="1em" aria-hidden />
+          <Icon of={isOpen ? IconChevronDown : IconChevronRight} size="sm" />
           <Text kind="label">{label}</Text>
           {count === undefined ? null : <Text tone="quiet">{count}</Text>}
         </Group>

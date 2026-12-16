@@ -8,6 +8,7 @@ import {
   DataTable,
   Dialog,
   Form,
+  Icon,
   IconButton,
   Text,
   Title,
@@ -79,7 +80,7 @@ export function CrudAdmin<Row extends { id: string }>({
           <Text tone="quiet">{about}</Text>
         </Stack>
         <Button
-          leftSection={<IconPlus size={16} />}
+          leftSection={<Icon of={IconPlus} size="sm" />}
           onClick={() => {
             open(blank);
           }}
@@ -104,18 +105,16 @@ export function CrudAdmin<Row extends { id: string }>({
               onClick={() => {
                 open(row);
               }}
-            >
-              <IconPencil size={18} />
-            </IconButton>
+              icon={IconPencil}
+            />
             <IconButton
               kind="soft-danger"
               label={`Remove ${nameOf(row)}`}
               onClick={() => {
                 setRemoving(row);
               }}
-            >
-              <IconTrash size={18} />
-            </IconButton>
+              icon={IconTrash}
+            />
           </>
         )}
       />

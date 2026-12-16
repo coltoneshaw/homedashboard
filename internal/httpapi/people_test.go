@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
+	"hash/fnv"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,8 +18,12 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
+// personInput is a kid with a colour of their own, from their name: no two
+// people share a colour.
 func personInput(name string) wire.PersonInput {
-	return wire.PersonInput{Name: name, Initial: name[:1], Color: "#9ec9ff", Role: "kid", SortOrder: 9, Active: true}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(name))
+	return wire.PersonInput{Name: name, Initial: name[:1], Color: fmt.Sprintf("#%06x", h.Sum32()&0xffffff), Role: "kid", SortOrder: 9, Active: true}
 }
 
 func TestPeopleLifecycle(t *testing.T) {
@@ -39,6 +45,14 @@ func TestPeopleLifecycle(t *testing.T) {
 	}
 	if got := events(); !slices.Equal(got, []string{"person.created: people"}) {
 		t.Fatalf("events after create: %v", got)
+	}
+
+	// A colour is one person's: nobody else can be made with it, and the answer says so.
+	twin := personInput("Bea")
+	twin.Color = ada.Color
+	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/people", twin)
+	if said := apitest.WantProblem(t, resp, http.StatusConflict); said != "Someone else is already that colour." {
+		t.Fatalf("a taken colour: %q", said)
 	}
 
 	// Update: every field replaced, the optional ones cleared.

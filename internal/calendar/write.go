@@ -197,6 +197,14 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	// An event of a calendar the viewer was not shown is, to them, not there.
+	if !sight.Can(true, feedThing(e.FeedID), feedsThing) {
+		return nil, kit.Fail(ctx, s.deps.Log, store.ErrNotFound)
+	}
 	shownAs := shown(&e, local)
 	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
 	if !shownAs.Masked {

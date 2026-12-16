@@ -21,7 +21,7 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the fifteen sections', () => {
+  it('opens on an overview with a card and a menu entry for each of the sixteen sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -29,7 +29,7 @@ describe('AdminPage', () => {
       '/today',
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(15);
+    expect(within(menu).getAllByRole('link')).toHaveLength(16);
     // The family first, then what the modules bring, then the dashboard's own.
     expect(
       within(menu)
@@ -46,6 +46,7 @@ describe('AdminPage', () => {
       'Tasks',
       'Modules',
       'Notices',
+      'Visibility',
       'Themes',
       'Devices and tokens',
       'Webhooks',

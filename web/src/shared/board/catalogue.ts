@@ -19,6 +19,14 @@ export interface CatalogueEntry {
     */
     sizes: readonly string[];
     /**
+    True for a widget a board can hold many of, each with its own settings.
+    */
+    isRepeatable: boolean;
+    /**
+    What a parent can set on one tile: each field's key and what it asks.
+    */
+    settings: readonly { key: string; label: string; kind: string }[];
+    /**
     True for a widget that only goes on one person's board.
     */
     isPersonal: boolean;
@@ -55,6 +63,8 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       id: widget.id,
       name: widget.name,
       sizes: widget.sizes,
+      isRepeatable: widget.isRepeatable,
+      settings: widget.fields,
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
       notices: widget.notices,

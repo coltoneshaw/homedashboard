@@ -149,6 +149,7 @@ func New(deps home.Deps) *Registry {
 			ID: "me", Name: "People", About: "Each person's own page and to-dos.", Core: true,
 			Services: []any{tasks.New(deps.For("me"))},
 		},
+		{ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress."},
 		{ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from."},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
@@ -204,6 +205,9 @@ func (r *Registry) connect() {
 			}
 			if v, ok := svc.(home.YearSource); ok {
 				src.Year = v
+			}
+			if v, ok := svc.(home.Visibles); ok {
+				src.Visibles = append(src.Visibles, home.ModuleThings{Module: m.ID, Source: v})
 			}
 			if v, ok := svc.(home.Integrator); ok {
 				declared := v.Integrations()

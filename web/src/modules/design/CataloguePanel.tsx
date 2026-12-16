@@ -2,6 +2,9 @@ import { Group, Stack } from '@mantine/core';
 import { Badge, DataTable, Text, Title } from '@/shared/ds';
 import { catalogueOf, useRegistry } from '@/shared/board';
 
+// Five widths by three heights: a widget that lists them all takes any shape.
+const EVERY_SHAPE = 15;
+
 /**
 What every module that is switched on brings to the wall: its tiles and the
 shapes each can take, the sheets it can open, the numbers a goal can follow
@@ -45,9 +48,22 @@ export function CataloguePanel() {
                     <Text size="sm" tone="quiet">
                       {widget.id}
                     </Text>
-                    {widget.sizes.map((size) => (
-                      <Badge key={size} tone="plain" size="sm">
-                        {size}
+                    {widget.sizes.length === EVERY_SHAPE ? (
+                      <Badge
+                        tone="plain"
+                        size="sm"
+                      >{`Any shape, starts ${widget.sizes[0] ?? ''}`}</Badge>
+                    ) : (
+                      widget.sizes.map((size) => (
+                        <Badge key={size} tone="plain" size="sm">
+                          {size}
+                        </Badge>
+                      ))
+                    )}
+                    {widget.isRepeatable ? <Badge size="sm">Any number</Badge> : null}
+                    {widget.settings.map((field) => (
+                      <Badge key={field.key} size="sm" tone="plain">
+                        {`Set: ${field.label}`}
                       </Badge>
                     ))}
                     {widget.isPersonal ? <Badge size="sm">One person</Badge> : null}

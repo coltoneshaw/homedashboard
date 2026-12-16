@@ -17,6 +17,13 @@ type BoardItem struct {
 	Settings json.RawMessage `json:"settings,omitempty"`
 }
 
+// BoardGrid is a board's grid of square cells: how many go across the screen
+// and how many down. The screen sizes the squares so that many fit.
+type BoardGrid struct {
+	Across int `json:"across" minimum:"4" maximum:"8"`
+	Down   int `json:"down" minimum:"2" maximum:"4"`
+}
+
 // Board is one dashboard as the family arranged it.
 type Board struct {
 	Key string `json:"key"`
@@ -24,10 +31,15 @@ type Board struct {
 	// empty and the screen shows its own starting layout.
 	IsArranged bool        `json:"isArranged"`
 	Items      []BoardItem `json:"items"`
+	// Grid is left out for a board with no grid of its own: its rows share
+	// the height of the screen.
+	Grid *BoardGrid `json:"grid,omitempty"`
 }
 
 // BoardInput is the request body for PUT /api/v1/boards/{key}: the whole
 // arrangement, in order.
 type BoardInput struct {
 	Items []BoardItem `json:"items" maxItems:"100"`
+	// Grid is the board's grid of squares. Left out, the board has none.
+	Grid *BoardGrid `json:"grid,omitempty"`
 }
