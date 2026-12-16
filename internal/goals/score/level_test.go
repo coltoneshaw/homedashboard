@@ -15,17 +15,31 @@ func fund() Definition {
 // Group G: levels. A fund from 1,000 to 2,200: distance 1,200, share 100.
 func TestLevels(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupG())
+	runCases(t, levelEdges())
+}
+
+// best is a lift read by its best, open ended, from Monday 4 January 2027.
+func best() Definition {
+	return Definition{
+		Shape: ShapeLevel, Aggregate: Best, Step: q("0.5"),
+		Frame: FrameOpen, Rhythm: RhythmWhole, StartOn: day("2027-01-04"),
+	}
+}
+
+// lifts is three readings of the best lift, one in each of three weeks.
+func lifts() []Entry {
+	return []Entry{add("2027-01-05", "80"), add("2027-01-12", "82.5"), add("2027-01-19", "75")}
+}
+
+// groupG is group G's cases.
+func groupG() []scoreCase {
 	up := Track{HasTarget: true, Start: q("1000"), Target: q("2200")}
 	down := Track{HasTarget: true, Start: q("2200"), Target: q("1000")}
 	floored := up
 	floored.HasFloor, floored.Floor = true, q("900")
 	long := fund()
 	long.DueOn = day("2028-06-30")
-	best := Definition{
-		Shape: ShapeLevel, Aggregate: Best, Step: q("0.5"),
-		Frame: FrameOpen, Rhythm: RhythmWhole, StartOn: day("2027-01-04"),
-	}
-	lifts := []Entry{add("2027-01-05", "80"), add("2027-01-12", "82.5"), add("2027-01-19", "75")}
 
 	cases := []scoreCase{
 		{name: "a_fund_on_pace", trk: up, moments: at("2027-03-01", []Entry{add("2027-02-20", "1200")},
@@ -49,9 +63,10 @@ func TestLevels(t *testing.T) {
 		{name: "the_latest_reading_is_the_newest_by_date", trk: up, moments: at("2027-03-01",
 			[]Entry{add("2027-02-20", "1200"), add("2027-02-10", "1300")}, current("1200"), done("200"), lastOn("2027-02-20"))},
 		{
-			name: "a_best_level_with_no_end_has_no_status_and_no_ask", def: best, trk: Track{HasTarget: true, Start: q("65"), Target: q("100")},
-			moments: at("2027-01-20", lifts,
-				family(FamilyNone), current("82.5"), done("17.5"), of("35"), perMilleIs(500), health(NoHealth, ReasonNone), noAsk, noRunning, reached(false)),
+			name: "a_best_level_with_no_end_has_no_status_and_no_ask", def: best(), trk: Track{HasTarget: true, Start: q("65"), Target: q("100")},
+			moments: at("2027-01-20", lifts(),
+				family(FamilyNone), current("82.5"), done("17.5"), of("35"), perMilleIs(500), health(NoHealth, ReasonNone), noAsk, noRunning, reached(false),
+				streak(3, 3), record(Hit, Hit), missedLast(false), noCatchUp),
 		},
 	}
 	for i := range cases {
@@ -59,9 +74,15 @@ func TestLevels(t *testing.T) {
 			cases[i].def = fund()
 		}
 	}
-	runCases(t, cases)
+	return cases
+}
 
-	edges := []scoreCase{
+// levelEdges is what group G's named cases do not reach.
+func levelEdges() []scoreCase {
+	up := Track{HasTarget: true, Start: q("1000"), Target: q("2200")}
+	down := Track{HasTarget: true, Start: q("2200"), Target: q("1000")}
+	best := best()
+	return []scoreCase{
 		{
 			name: "of two readings on one day the last handed in counts", def: fund(), trk: up,
 			moments: at("2027-03-01", []Entry{add("2027-02-20", "1200"), add("2027-02-20", "1250")}, current("1250")),
@@ -106,8 +127,7 @@ func TestLevels(t *testing.T) {
 		},
 		{
 			name: "a level with no target is only where it stands", def: best, trk: Track{Start: q("65")},
-			moments: at("2027-01-20", lifts, family(FamilyNone), current("82.5"), done("0"), of("0"), perMilleIs(0), reached(false)),
+			moments: at("2027-01-20", lifts(), family(FamilyNone), current("82.5"), done("0"), of("0"), perMilleIs(0), reached(false)),
 		},
 	}
-	runCases(t, edges)
 }

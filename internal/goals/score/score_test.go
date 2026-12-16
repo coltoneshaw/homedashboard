@@ -243,8 +243,8 @@ func lastOn(want string) check {
 	}
 }
 
-// noStreakYet holds what the first kernel step leaves empty.
-func noStreakYet(t *testing.T, f Facts) {
+// noStreak holds that a goal has no streak and no record.
+func noStreak(t *testing.T, f Facts) {
 	t.Helper()
 	if f.Streak != (Streak{}) || len(f.Record) != 0 {
 		t.Errorf("streak is %+v and record %v, want none", f.Streak, f.Record)
@@ -389,6 +389,26 @@ func TestEditsStartsEndsAndTheCalendar(t *testing.T) {
 		f = Score(daily, target("7"), nil, old, change, nil, day("2027-06-03"))
 		for _, want := range []check{runningIn("2027-06-03", "2027-06-03"), of("6"), due("2")} {
 			want(t, f)
+		}
+
+		// Looking back at 2027 finds the two stretches: by a date until the
+		// end of May, then ten a week, whose first week is cut short.
+		withJuly := append(slices.Clone(old), add("2027-07-06", "4"))
+		got := Within(weekly, target("10"), nil, withJuly, change, nil, day("2027-01-01"), day("2027-12-31"))
+		if len(got) != 2 {
+			t.Fatalf("2027 is %d stretches: %+v", len(got), got)
+		}
+		byDate, weeks := got[0], got[1]
+		if byDate.From != day("2027-01-01") || byDate.To != day("2027-05-31") || byDate.Family != FamilyAddsUp ||
+			byDate.Marks != nil || byDate.StartsBefore || byDate.RunsOn || byDate.Added != q("35") {
+			t.Errorf("the stretch by a date is %+v", byDate)
+		}
+		if weeks.From != day("2027-06-01") || weeks.To != day("2027-12-31") || weeks.Family != FamilyStandsAlone ||
+			weeks.StartsBefore || !weeks.RunsOn || weeks.Added != q("4") {
+			t.Errorf("the weekly stretch is %+v", weeks)
+		}
+		if len(weeks.Marks) != 30 || weeks.Marks[0] != (Mark{From: day("2027-06-01"), To: day("2027-06-06"), Outcome: LeftOut}) {
+			t.Errorf("the weekly stretch holds %d marks from %+v", len(weeks.Marks), weeks.Marks[0])
 		}
 	})
 

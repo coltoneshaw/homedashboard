@@ -25,10 +25,27 @@ func firstDone(n int) []Entry {
 	return out
 }
 
-// Group H: steps and each one. The plan bound to weeks stands alone and
-// belongs to the second kernel step; the four trips are in TestEachOne.
+// Group H: steps and each one. The four trips are in TestEachOne.
 func TestStepsAndEachOne(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupH())
+}
+
+// planByWeek is two steps in each of the weeks of 4, 11 and 18 January 2027.
+func planByWeek() []Step {
+	weeks := []string{"2027-01-04", "2027-01-11", "2027-01-18"}
+	out := make([]Step, 0, 2*len(weeks))
+	for i, wk := range weeks {
+		for j := range 2 {
+			id := int64(2*i + j + 1)
+			out = append(out, Step{ID: id, Order: int(id), WeekOf: day(wk)})
+		}
+	}
+	return out
+}
+
+// groupH is group H's cases, but for the four trips.
+func groupH() []scoreCase {
 	open := Definition{Shape: ShapeSteps, Frame: FrameOpen, Rhythm: RhythmEach, StartOn: day("2027-01-01")}
 	withDays := []Step{
 		{ID: 1, Order: 1, DueOn: day("2027-02-01")},
@@ -37,6 +54,7 @@ func TestStepsAndEachOne(t *testing.T) {
 	}
 	gated := []Step{{ID: 1, Order: 1}, {ID: 2, Order: 2}, {ID: 9, Order: 3, IsGate: true}}
 	shuffled := []Step{{ID: 10, Order: 3}, {ID: 11, Order: 1}, {ID: 12, Order: 2}}
+	plan := Definition{Shape: ShapeSteps, Frame: FrameOpen, Rhythm: RhythmEach, WeekBound: true, StartOn: day("2027-01-04")}
 
 	cases := []scoreCase{
 		// Six undated steps over 90 days: one comes due at the end of 15 and
@@ -83,7 +101,7 @@ func TestStepsAndEachOne(t *testing.T) {
 		{name: "no_dates_at_all", def: open, steps: shuffled, moments: []moment{
 			{on: "2027-02-01", entries: []Entry{stepDone("2027-01-20", 11)}, want: []check{
 				family(FamilyNone), health(NoHealth, ReasonNone), done("1"), of("3"), perMilleIs(333),
-				askStep(12, ""), noStreakYet, reached(false), noRunning, lastOn("2027-01-20"),
+				askStep(12, ""), noStreak, reached(false), noRunning, lastOn("2027-01-20"),
 			}},
 			{on: "2027-02-01", want: []check{family(FamilyNone), health(NoHealth, ReasonNone), askStep(11, "")}},
 			{on: "2027-02-01", entries: []Entry{stepDone("2027-01-20", 11), stepDone("2027-01-21", 10), stepDone("2027-01-22", 12)}, want: []check{
@@ -100,6 +118,33 @@ func TestStepsAndEachOne(t *testing.T) {
 			{on: "2027-02-01", want: []check{of("0"), due("0"), reached(false), health(NoHealth, ReasonNotStarted), noAsk}},
 			{on: "2027-04-01", want: []check{reached(false), health(Behind, ReasonOverdue)}},
 		}},
+		// A plan bound to weeks stands alone: each week is hit when all its
+		// steps are ticked, whenever that was.
+		{name: "a_plan_week_by_week", def: plan, steps: planByWeek(), moments: []moment{
+			{on: "2027-01-18", entries: planTicks(1, 2, 3), want: []check{
+				family(FamilyStandsAlone), health(OnTrack, ReasonNone), record(Hit, Missed), missedLast(true), streak(0, 1),
+				running("0", "2"), askStep(5, "2027-01-24"), noCatchUp,
+			}},
+			{on: "2027-01-25", entries: planTicks(1, 2, 3, 5), want: []check{
+				health(Push, ReasonMissedRun), record(Hit, Missed, Missed), noRunning, noAsk, missedLast(false),
+			}},
+			{on: "2027-01-26", entries: append(planTicks(1, 2, 3, 5), stepDone("2027-01-26", 4)), want: []check{
+				health(OnTrack, ReasonNone), record(Hit, Hit, Missed), streak(0, 2), reached(false),
+			}},
+			{on: "2027-01-20", entries: planTicks(1, 2, 3, 4, 5, 6), want: []check{
+				health(OnTrack, ReasonDone), record(Hit, Hit), streak(3, 3), met(true), noAsk, reached(true),
+			}},
+			{on: "2027-01-03", want: []check{health(NoHealth, ReasonNotStarted), noRunning, noStreak}},
+		}},
 	}
-	runCases(t, cases)
+	return cases
+}
+
+// planTicks is the plan's steps ticked, each on the Monday of its week.
+func planTicks(ids ...int64) []Entry {
+	out := make([]Entry, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, stepDone(planByWeek()[id-1].WeekOf.String(), id))
+	}
+	return out
 }

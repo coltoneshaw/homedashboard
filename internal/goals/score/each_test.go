@@ -20,11 +20,46 @@ func weekOne(more ...string) []Entry {
 	return append(ticksOn("2027-01-04", "2027-01-06"), ticksOn(more...)...)
 }
 
-// Group C, the second table: fixed days, with no make-up day. The first
-// table, three times a week on any day, stands alone and belongs to the
-// second kernel step.
+// threeAWeek is group C's habit: three times a week on any days, counted by
+// the day, from Monday 4 January 2027. It stands alone.
+func threeAWeek() Definition {
+	return Definition{
+		Shape: ShapeTotal, Direction: AtLeast, Counting: CountDays, Step: q("1"),
+		Frame: FrameRepeating, Period: PeriodWeek, Rhythm: RhythmWeek,
+		StartOn: day("2027-01-04"),
+	}
+}
+
+// Group C: three times a week (stands alone), and fixed days with no
+// make-up day (adds up inside the week).
 func TestThreeTimesAWeekAndFixedDays(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupC())
+	runCases(t, fixedDayEdges())
+}
+
+// groupC is group C's cases: the first table, then Finn's class.
+func groupC() []scoreCase {
+	weekOneThree := ticksOn("2027-01-05", "2027-01-06", "2027-01-08")
+	weekTwoTwo := append(slices.Clone(weekOneThree), ticksOn("2027-01-12", "2027-01-14")...)
+	anyDays := []scoreCase{
+		{name: "none_yet_this_week", moments: at("2027-01-13", weekOneThree,
+			family(FamilyStandsAlone), health(OnTrack, ReasonNone), running("0", "3"), streak(1, 1), record(Hit))},
+		{name: "one_on_saturday_changes_nothing", moments: at("2027-01-16", append(slices.Clone(weekOneThree), tick("2027-01-12")),
+			health(OnTrack, ReasonNone), running("1", "3"), ask("2", "2027-01-17"))},
+		{name: "two_of_three_is_a_miss", moments: at("2027-01-18", weekTwoTwo,
+			health(OnTrack, ReasonNone), record(Hit, Missed), missedLast(true), streak(0, 1))},
+		{name: "done_this_week", moments: at("2027-01-22", append(slices.Clone(weekTwoTwo), ticksOn("2027-01-18", "2027-01-20", "2027-01-22")...),
+			health(OnTrack, ReasonDone), streak(1, 1), met(true), missedLast(false))},
+		{name: "two_ticks_on_one_day_count_once", moments: at("2027-01-06", ticksOn("2027-01-05", "2027-01-05", "2027-01-06"),
+			running("2", "3"), done("2"), of("3"))},
+		{name: "two_short_weeks_in_a_row", moments: at("2027-01-25", append(slices.Clone(weekTwoTwo), tick("2027-01-19")),
+			health(Push, ReasonMissedRun), record(Hit, Missed, Missed))},
+	}
+	for i := range anyDays {
+		anyDays[i].def, anyDays[i].trk = threeAWeek(), target("3")
+	}
+
 	wednesdayOff := []Skip{{From: day("2027-01-13"), To: day("2027-01-13")}}
 	cases := []scoreCase{
 		{name: "monday_is_not_due_while_it_runs", moments: at("2027-01-11", weekOne(),
@@ -40,24 +75,33 @@ func TestThreeTimesAWeekAndFixedDays(t *testing.T) {
 			due("2"), done("2"), short(0), health(OnTrack, ReasonDone), running("2", "2"), met(true), noAsk, reached(false))},
 		{name: "neither_by_thursday_is_behind_and_monday_starts_clean", moments: []moment{
 			{on: "2027-01-14", entries: weekOne(), want: []check{due("2"), done("0"), short(2000), health(Behind, ReasonNone), noAsk}},
-			{on: "2027-01-18", entries: weekOne(), want: []check{due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "2"), ask("1", "2027-01-18")}},
+			{on: "2027-01-18", entries: weekOne(), want: []check{
+				due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "2"), ask("1", "2027-01-18"),
+				record(Hit, Missed), missedLast(true), streak(0, 1),
+			}},
 		}},
 		{name: "a_skipped_scheduled_day_is_not_an_item", skips: wednesdayOff, moments: []moment{
-			{on: "2027-01-14", entries: weekOne("2027-01-11"), want: []check{due("1"), done("1"), of("1"), running("1", "1"), health(OnTrack, ReasonDone), noAsk}},
-			{on: "2027-01-18", entries: weekOne("2027-01-11"), want: []check{due("0"), health(OnTrack, ReasonNone), running("0", "2")}},
+			{on: "2027-01-14", entries: weekOne("2027-01-11"), want: []check{due("1"), done("1"), of("1"), running("1", "1"), health(OnTrack, ReasonDone), noAsk, streak(2, 2)}},
+			{on: "2027-01-18", entries: weekOne("2027-01-11"), want: []check{due("0"), health(OnTrack, ReasonNone), running("0", "2"), record(Hit, Hit), streak(2, 2), missedLast(false)}},
 		}},
 		// Three ticks, one of them on a scheduled day.
 		{name: "a_missed_day_misses_the_week", moments: []moment{
 			{on: "2027-01-16", entries: weekOne("2027-01-13", "2027-01-14", "2027-01-15"), want: []check{due("2"), done("1"), health(Push, ReasonNone), lastOn("2027-01-13")}},
-			{on: "2027-01-18", entries: weekOne("2027-01-13", "2027-01-14", "2027-01-15"), want: []check{due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "2"), lastOn("2027-01-13")}},
+			{on: "2027-01-18", entries: weekOne("2027-01-13", "2027-01-14", "2027-01-15"), want: []check{
+				due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "2"), lastOn("2027-01-13"),
+				record(Hit, Missed), streak(0, 1), missedLast(true),
+			}},
 		}},
 	}
 	for i := range cases {
 		cases[i].def, cases[i].trk = mondayAndWednesday(), target("3")
 	}
-	runCases(t, cases)
+	return slices.Concat(anyDays, cases)
+}
 
-	edges := []scoreCase{
+// fixedDayEdges is what group C's named cases do not reach for fixed days.
+func fixedDayEdges() []scoreCase {
+	return []scoreCase{
 		{
 			name: "the target is the weekdays whatever the track holds", def: mondayAndWednesday(), trk: Track{},
 			moments: at("2027-01-07", weekOne(), family(FamilyAddsUp), of("2"), done("2"), health(OnTrack, ReasonDone),
@@ -94,7 +138,6 @@ func TestThreeTimesAWeekAndFixedDays(t *testing.T) {
 			moments: at("2027-01-05", ticksOn("2027-01-05"), lastOn("2026-12-30")),
 		},
 	}
-	runCases(t, edges)
 }
 
 // yearOfTrips is four trips in 2027, counted each one: one comes due at the
@@ -111,6 +154,20 @@ func yearOfTrips() Definition {
 // four trips, and the edges of the spread.
 func TestEachOne(t *testing.T) {
 	t.Parallel()
+	runCases(t, eachOneCases())
+
+	t.Run("a spread of nothing", func(t *testing.T) {
+		t.Parallel()
+		trip := []Entry{add("2027-02-14", "1")}
+		f := Score(yearOfTrips(), target("0"), nil, trip, nil, nil, day("2027-05-01"))
+		for _, want := range []check{due("0"), of("0"), health(OnTrack, ReasonReached), noAsk} {
+			want(t, f)
+		}
+	})
+}
+
+// eachOneCases is group H's four trips and the edges of the spread.
+func eachOneCases() []scoreCase {
 	trip := []Entry{add("2027-02-14", "1")}
 	march := []Skip{{From: day("2027-03-01"), To: day("2027-03-31")}}
 	cases := []scoreCase{
@@ -178,13 +235,5 @@ func TestEachOne(t *testing.T) {
 				current("1001"), done("1"), of("4"), due("2"), health(Push, ReasonNone), ask("1", "2027-07-01")),
 		},
 	}
-	runCases(t, cases)
-
-	t.Run("a spread of nothing", func(t *testing.T) {
-		t.Parallel()
-		f := Score(yearOfTrips(), target("0"), nil, slices.Clone(trip), nil, nil, day("2027-05-01"))
-		for _, want := range []check{due("0"), of("0"), health(OnTrack, ReasonReached), noAsk} {
-			want(t, f)
-		}
-	})
+	return cases
 }

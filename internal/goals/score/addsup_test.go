@@ -27,6 +27,11 @@ func monthEnds(n int) []Entry {
 // Group A: a hundred by the end of March, 20 a month (adds up).
 func TestAHundredByTheEndOfMarch(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupA())
+}
+
+// groupA is group A's cases.
+func groupA() []scoreCase {
 	d, trk := hundredByMarch(), target("100")
 	cases := []scoreCase{
 		{name: "nothing_due_nothing_saved", moments: at("2026-11-20", nil,
@@ -62,7 +67,7 @@ func TestAHundredByTheEndOfMarch(t *testing.T) {
 	for i := range cases {
 		cases[i].def, cases[i].trk = d, trk
 	}
-	runCases(t, cases)
+	return cases
 }
 
 // twelveAYear is group E's goal: twelve a year from 1 January 2027, paced by
@@ -85,10 +90,22 @@ func oneEachMonth(n int) []Entry {
 	return out
 }
 
-// Group E: twelve a year, paced. The row that is not paced stands alone and
-// belongs to the second kernel step.
+// Group E: twelve a year, paced and not.
 func TestTwelveAYear(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupE())
+
+	t.Run("the weights of a year set up in june", func(t *testing.T) {
+		t.Parallel()
+		sl := slicesOf(RhythmMonth, day("2027-06-15"), day("2027-12-31"), nil)
+		if sl[0].Weight != 533_333 || weightOf(sl) != 6_533_333 {
+			t.Errorf("June weighs %d of %d, want 533333 of 6533333", sl[0].Weight, weightOf(sl))
+		}
+	})
+}
+
+// groupE is group E's cases.
+func groupE() []scoreCase {
 	d, trk := twelveAYear(), target("12")
 	june := twelveAYear()
 	june.StartOn = day("2027-06-15")
@@ -116,16 +133,27 @@ func TestTwelveAYear(t *testing.T) {
 			due("11"), health(OnTrack, ReasonNone), running("0", "1"), ask("1", "2027-12-31"))},
 		{name: "a_missed_year_then_a_clean_start", moments: at("2028-01-01", oneEachMonth(11),
 			due("0"), done("0"), of("12"), health(OnTrack, ReasonNone), running("0", "1"),
-			runningIn("2028-01-01", "2028-01-31"), reached(false))},
+			runningIn("2028-01-01", "2028-01-31"), reached(false),
+			record(Missed), missedLast(true), streak(0, 0))},
 		// The year is cut to 200 days of 365 and the target to 6 (6.575 down).
 		// June weighs 16 of 30 days, so W is 6,533,333.
 		{name: "set_up_in_june", def: june, moments: []moment{
 			{on: "2027-07-01", want: []check{of("6"), due("0.489"), health(NoHealth, ReasonNotStarted), running("0", "1")}},
 			{on: "2027-08-01", want: []check{of("6"), due("1.408"), share("0.918"), health(Push, ReasonNone), running("0", "2")}},
+			// That year was cut down, so its mark is left out: neither a hit
+			// nor a miss.
+			{on: "2028-01-01", want: []check{record(LeftOut), missedLast(false), streak(0, 0)}},
+			{on: "2028-01-01", entries: oneEachMonth(12), want: []check{record(LeftOut), streak(0, 0)}},
 		}},
 		{name: "four_a_year_by_the_quarter", def: quarterly, trk: target("4"), moments: []moment{
 			{on: "2027-04-01", want: []check{due("1"), share("1"), health(Push, ReasonNone)}},
 			{on: "2027-07-01", want: []check{due("2"), health(Behind, ReasonNone)}},
+		}},
+		// Not paced, the year is its own rhythm and stands alone: nothing is
+		// said until the year ends.
+		{name: "not_paced_stays_quiet", def: with(d, func(d *Definition) { d.Rhythm = RhythmYear }), moments: []moment{
+			{on: "2027-08-15", entries: oneEachMonth(3), want: []check{family(FamilyStandsAlone), health(OnTrack, ReasonNone), running("3", "12"), ask("9", "2027-12-31")}},
+			{on: "2027-12-30", entries: oneEachMonth(3), want: []check{family(FamilyStandsAlone), health(OnTrack, ReasonNone), running("3", "12")}},
 		}},
 		{name: "a_hundred_by_march_not_paced", def: whole, trk: target("100"), moments: []moment{
 			{on: "2027-03-01", want: []check{family(FamilyAddsUp), due("0"), share("100"), health(NoHealth, ReasonNotStarted), running("0", "100")}},
@@ -141,15 +169,7 @@ func TestTwelveAYear(t *testing.T) {
 			cases[i].trk = trk
 		}
 	}
-	runCases(t, cases)
-
-	t.Run("the weights of a year set up in june", func(t *testing.T) {
-		t.Parallel()
-		sl := slicesOf(RhythmMonth, day("2027-06-15"), day("2027-12-31"), nil)
-		if sl[0].Weight != 533_333 || weightOf(sl) != 6_533_333 {
-			t.Errorf("June weighs %d of %d, want 533333 of 6533333", sl[0].Weight, weightOf(sl))
-		}
-	})
+	return cases
 }
 
 // monthlyCap is group F's goal paced by the week: a cap of 300 a month from
@@ -162,9 +182,25 @@ func monthlyCap() Definition {
 	}
 }
 
-// Group F: a cap of 300 a month, paced by the week (adds up in the month).
+// Group F: a cap of 300 a month, paced by the week (adds up in the month)
+// and not paced (stands alone).
 func TestACapOfThreeHundredAMonth(t *testing.T) {
 	t.Parallel()
+	runCases(t, groupF())
+
+	t.Run("the weights of june and july", func(t *testing.T) {
+		t.Parallel()
+		if w := weightOf(slicesOf(RhythmWeek, day("2026-06-01"), day("2026-06-30"), nil)); w != 4_285_714 {
+			t.Errorf("June 2026 by the week weighs %d, want 4285714", w)
+		}
+		if w := weightOf(slicesOf(RhythmWeek, day("2026-07-01"), day("2026-07-31"), nil)); w != 4_428_570 {
+			t.Errorf("July 2026 by the week weighs %d, want 4428570", w)
+		}
+	})
+}
+
+// groupF is group F's cases.
+func groupF() []scoreCase {
 	may := []Entry{add("2026-05-12", "120"), add("2026-05-26", "80")}
 	weekOne := []Entry{add("2026-06-02", "40"), add("2026-06-06", "50")}
 	weekTwo := append(slices.Clone(weekOne), add("2026-06-10", "40"))
@@ -187,24 +223,41 @@ func TestACapOfThreeHundredAMonth(t *testing.T) {
 		// 300 x 714,285 / 4,428,570.
 		{name: "a_kept_month_then_a_clean_start", moments: at("2026-07-01", append(slices.Clone(may), add("2026-06-20", "280")),
 			due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "48.387"), left("48.387"),
-			runningIn("2026-07-01", "2026-07-05"))},
+			runningIn("2026-07-01", "2026-07-05"), record(Hit, Hit), missedLast(false), streak(2, 2))},
 		{name: "a_month_over_then_a_clean_start", moments: at("2026-07-01", append(slices.Clone(may), add("2026-06-20", "310")),
-			due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "48.387"))},
+			due("0"), done("0"), health(OnTrack, ReasonNone), running("0", "48.387"),
+			record(Hit, Missed), missedLast(true), streak(0, 1))},
 	}
 	for i := range cases {
 		cases[i].def, cases[i].trk = monthlyCap(), target("300")
 	}
-	runCases(t, cases)
+	return slices.Concat(cases, capNotPacedCases())
+}
 
-	t.Run("the weights of june and july", func(t *testing.T) {
-		t.Parallel()
-		if w := weightOf(slicesOf(RhythmWeek, day("2026-06-01"), day("2026-06-30"), nil)); w != 4_285_714 {
-			t.Errorf("June 2026 by the week weighs %d, want 4285714", w)
-		}
-		if w := weightOf(slicesOf(RhythmWeek, day("2026-07-01"), day("2026-07-31"), nil)); w != 4_428_570 {
-			t.Errorf("July 2026 by the week weighs %d, want 4428570", w)
-		}
-	})
+// capNotPacedCases is group F's cap with rhythm month: it stands alone, and a
+// month is kept or over as a whole.
+func capNotPacedCases() []scoreCase {
+	def := with(monthlyCap(), func(d *Definition) { d.Rhythm = RhythmMonth })
+	june := []Entry{add("2026-06-10", "310")}
+	july := append(slices.Clone(june), add("2026-07-10", "320"))
+	cases := []scoreCase{
+		{name: "under_the_cap_mid_month", moments: at("2026-06-18", []Entry{add("2026-06-10", "250")},
+			family(FamilyStandsAlone), health(OnTrack, ReasonNone), running("250", "300"), left("50"), met(false), noAsk, record(Hit))},
+		{name: "over_the_cap_mid_month", moments: at("2026-06-18", june,
+			health(Over, ReasonCapPassed), left("0"), noAsk)},
+		{name: "one_month_over_starts_clean", moments: at("2026-07-01", june,
+			health(OnTrack, ReasonNone), record(Hit, Missed), missedLast(true), streak(0, 1), running("0", "300"), left("300"))},
+		{name: "two_months_over_is_a_push", moments: at("2026-08-01", july,
+			health(Push, ReasonMissedRun), record(Hit, Missed, Missed), missedLast(true))},
+		{name: "three_months_over_is_behind", moments: at("2026-09-01", append(slices.Clone(july), add("2026-08-10", "305")),
+			health(Behind, ReasonMissedRun), record(Hit, Missed, Missed, Missed))},
+		{name: "a_kept_month_clears_it", moments: at("2026-09-01", append(slices.Clone(july), add("2026-08-10", "290")),
+			health(OnTrack, ReasonNone), record(Hit, Missed, Missed, Hit), streak(1, 1), missedLast(false))},
+	}
+	for i := range cases {
+		cases[i].def, cases[i].trk = def, target("300")
+	}
+	return cases
 }
 
 // TestRuleOneAtTheEdges holds what the named cases do not reach: skipped
