@@ -1,0 +1,217 @@
+import { useSyncExternalStore } from 'react';
+import { useFamily } from './useFamily';
+import type { FamilyPerson } from './useFamily';
+import { useLeave } from './useScreenLock';
+import { useSession, useStartFace } from './useSession';
+
+/**
+Who a face tap left here, for whoever asked: the person a write should name,
+and whether a parent is here.
+*/
+export interface Arrived {
+  forId: number;
+  isParent: boolean;
+}
+
+/**
+Called once a tapped face is here, or with nothing when it did not come to
+that (the pad was dismissed, the server said no).
+*/
+export type AfterFace = (arrived: Arrived | undefined) => void;
+
+/**
+What the shell holds beyond the session. Who is signed in is never kept
+here: the session says it.
+*/
+interface HereState {
+  /**
+  The kid a parent who is here is acting for.
+  */
+  actingForId?: number | undefined;
+  /**
+  Whether the shell itself opened the session: a face tap or a person's pad.
+  */
+  isOpenedHere: boolean;
+  /**
+  Whose pad is open, and who is waiting on it.
+  */
+  asking?: { id: number; after?: AfterFace } | undefined;
+  /**
+  The kid here by a face tap, to put back after kid lock borrows the screen.
+  */
+  faceKidId?: number | undefined;
+}
+
+const nobody: HereState = { isOpenedHere: false };
+const store: { state: HereState } = { state: nobody };
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+What the shell holds now, outside React: for the host's rules, which read
+it when the session changes.
+*/
+export function readHere(): HereState {
+  return store.state;
+}
+
+/**
+Changes what the shell holds and tells everyone who reads it, when anything
+did change. A change that changes nothing draws nothing: kid lock's question
+is answered between two draws, and an early one would take it away.
+*/
+export function changeHere(patch: Partial<HereState>) {
+  const before = store.state;
+  const next = { ...before, ...patch };
+  const keys = new Set([...Object.keys(before), ...Object.keys(next)]) as Set<keyof HereState>;
+  if ([...keys].every((key) => Object.is(before[key], next[key]))) return;
+  store.state = next;
+  for (const listener of listeners) listener();
+}
+
+/**
+Forgets everything the shell held about who is here. For tests, which share
+one module between them.
+*/
+export function resetHere() {
+  store.state = nobody;
+  for (const listener of listeners) listener();
+}
+
+/**
+What the shell holds, as state a component redraws on.
+*/
+export function useHereState(): HereState {
+  return useSyncExternalStore(subscribe, readHere, readHere);
+}
+
+/**
+Who is signed in on this screen, as one of the family: the session's person.
+Nobody with no server, or with only the sample family to name.
+*/
+function usePerson() {
+  const session = useSession().data;
+  const family = useFamily();
+  const personId = session?.personId;
+  const person =
+    personId === undefined || family.isSample
+      ? undefined
+      : family.people.find((each) => each.id === personId);
+  return { session, family, person };
+}
+
+/**
+What a tapped face does. It never navigates: a face says "this is me".
+
+| Who is here | Face tapped                | On a wall              | Elsewhere   |
+| Nobody      | A kid with no PIN          | signed in by the face  | their pad   |
+| Nobody      | Anyone with a PIN          | their pad              | the same    |
+| A kid       | Their own                  | nothing                | nothing     |
+| A kid       | Another kid with no PIN    | signed in by the face  | their pad   |
+| A kid       | Anyone with a PIN          | their pad              | the same    |
+| A parent    | A kid                      | acts for that kid      | the same    |
+| A parent    | Their own                  | acting ends            | the same    |
+| A parent    | The other parent           | that parent's pad      | the same    |
+
+`after` hears who is here afterwards; the shell's own callers use it.
+*/
+export function useSay(): (id: number, after?: AfterFace) => void {
+  const { session, family, person } = usePerson();
+  const start = useStartFace();
+  return (id, after) => {
+    const tapped = family.people.find((each) => each.id === id);
+    if (!session || !tapped || family.isSample) return;
+    if (person && !person.isKid) {
+      if (tapped.id === person.id) {
+        changeHere({ actingForId: undefined });
+        after?.({ forId: person.id, isParent: true });
+      } else if (tapped.isKid) {
+        changeHere({ actingForId: tapped.id });
+        after?.({ forId: tapped.id, isParent: true });
+      } else {
+        changeHere({ asking: { id: tapped.id, ...(after && { after }) } });
+      }
+      return;
+    }
+    if (person?.id === tapped.id) {
+      after?.({ forId: tapped.id, isParent: false });
+      return;
+    }
+    if (tapped.isKid && !tapped.hasPin && session.deviceKind === 'wall') {
+      start.mutate(
+        { personId: tapped.id },
+        {
+          onSuccess: () => {
+            changeHere({ isOpenedHere: true, faceKidId: tapped.id, actingForId: undefined });
+            after?.({ forId: tapped.id, isParent: false });
+          },
+          onError: () => {
+            after?.(undefined);
+          },
+        },
+      );
+      return;
+    }
+    changeHere({ asking: { id: tapped.id, ...(after && { after }) } });
+  };
+}
+
+/**
+Who is here on this screen, and what a face tap does. A module asks this,
+or asks `useAskWho`; it never starts or ends a session itself.
+*/
+export function useHere(): {
+  /**
+  Who is signed in on this screen, from the session and the family.
+  */
+  person?: FamilyPerson;
+  /**
+  The kid a parent who is here is acting for.
+  */
+  actingFor?: FamilyPerson;
+  /**
+  The person a write should name: actingFor, else person.
+  */
+  forId?: number;
+  /**
+  Whether a write here would name this person.
+  */
+  isMe: (id: number) => boolean;
+  /**
+  A face was tapped.
+  */
+  say: (id: number) => void;
+  /**
+  Ends being here.
+  */
+  done: () => Promise<void>;
+} {
+  const { session, family, person } = usePerson();
+  const here = useHereState();
+  const say = useSay();
+  const leave = useLeave();
+  const actingFor =
+    person && !person.isKid && here.actingForId !== undefined
+      ? family.people.find((each) => each.id === here.actingForId && each.isKid)
+      : undefined;
+  const forId = actingFor?.id ?? person?.id;
+  return {
+    ...(person && { person }),
+    ...(actingFor && { actingFor }),
+    ...(forId !== undefined && { forId }),
+    isMe: (id) => id === forId,
+    say: (id) => {
+      say(id);
+    },
+    done: async () => {
+      changeHere({ actingForId: undefined, faceKidId: undefined, isOpenedHere: false });
+      if (session?.kind === 'pin') await leave();
+    },
+  };
+}

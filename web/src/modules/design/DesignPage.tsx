@@ -189,6 +189,15 @@ const listFamily = [
   { name: 'Finn', color: philip.color },
   { name: 'Wren', color: winston.color },
 ] as const;
+// The made-up family the dock is drawn for, as nobody here, Finn here by his
+// face, and Alex here acting for Finn.
+const dockFamily = [
+  { id: 1, name: 'Alex', color: colton.color, left: 0 },
+  { id: 2, name: 'Jo', color: haley.color, left: 1 },
+  { id: 3, name: 'Finn', color: philip.color, left: 2 },
+  { id: 4, name: 'Wren', color: winston.color, left: 0 },
+] as const;
+const dockHere = [{}, { personId: 3 }, { personId: 1, actingForId: 3 }] as const;
 const listHeadings = ['Kitchen', 'Garden', 'Garage', 'Bedrooms', 'Outside'] as const;
 const listWords = ['Due Friday', 'Every week', 'Started Monday', 'Half done'] as const;
 const listGroups = listHeadings.map((heading, group) => ({
@@ -1035,18 +1044,24 @@ export function DesignPage() {
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces."
+          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Finn, and for Alex acting for Finn."
         >
-          <Dock
-            items={nav}
-            active="/today"
-            people={samplePeople}
-            isReading={isReading}
-            onToggleReading={() => {
-              setIsReading((previous) => !previous);
-            }}
-            onTalk={() => undefined}
-          />
+          <Stack gap="md">
+            {dockHere.map((here) => (
+              <Dock
+                key={JSON.stringify(here)}
+                items={nav}
+                active="/today"
+                people={dockFamily}
+                isReading={isReading}
+                onToggleReading={() => {
+                  setIsReading((previous) => !previous);
+                }}
+                onTalk={() => undefined}
+                here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
+              />
+            ))}
+          </Stack>
         </Specimen>
 
         <Specimen
