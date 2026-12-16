@@ -83,23 +83,23 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 - **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets the number back, or `undefined` when nothing is followed or what was followed has gone, and then shows what it would by hand.
 
   ```ts
-  { kind: 'follow', key: 'follow', label: 'Follow', types: ['limit'] }
+  { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }
   ```
 
-  `types` narrows what is offered: a tile that only makes sense for a budget category offers only those.
+  `kinds` narrows what is offered, by the publishing module's own word for a sort of number (`metric.kind`): a tile that only makes sense for a budget limit offers only those. Each is offered as "group: name", "Money: Groceries budget".
 
-- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number has an id, a name, the screen it lives on, a type, and where it stands now (`progress`, `status`, and a `history` when it has one). They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
+- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, `big` and `small` for a figure and the words under it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
 
 - **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows what was typed in, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
-A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`place`, as the hint) and how it is going (`status`, as a `GoalStatus`). `goalStanding` gives the sentence under a figure: "52% of the limit used".
+A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`group`, as the hint) and how it is going (`reading.status`, as a `Badge` with its tone and label). It draws the reading as given and works nothing out: `big` and `small` are the figure and the words under it, "52%" and "of the limit used".
 
 ### What linking can and cannot do today
 
 | | |
 |---|---|
 | Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
-| Can | Publish a count from any module: `progress: { kind: 'number', value, target, unit }` is drawn as "7 of 18 jobs" with no new code |
+| Can | Publish a count from any module: a reading of `big: '7'`, `small: 'of 18 jobs'` and its `percent` is drawn as "7 of 18 jobs" with no new code |
 | Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
