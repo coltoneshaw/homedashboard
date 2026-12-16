@@ -312,7 +312,7 @@ An eye button sits at the top of every wall screen, in the shell's tools beside 
 
 When a list or a board left something out for a reader who is not a parent, the screen shows one quiet line, or a tile-sized form of it: **"More for parents · PIN"**. Tapping it asks for a parent's PIN, and the screen is read again as that parent: the same act, through the same `useAskParent`, as the key at the top of the wall.
 
-**This part disagrees with main on purpose, and is open.** Since `2a4d11b`, `docs/visibility.md` says of the wall with nobody signed in that "nothing says there is more", and the key at the top is how a parent says they are there. The owner confirmed this hint in round 11, before main wrote that sentence. [08](08-shared-platform.md) D4 and [10-decisions.md](10-decisions.md) carry the question: keep the line and amend `docs/visibility.md`, or let the key be enough and drop D4. Goals works either way; nothing below depends on it.
+**Settled in P3.2: the line stays and `docs/visibility.md` is amended** (one bit, no count, no names, no blur). It disagreed with main on purpose: since `2a4d11b`, `docs/visibility.md` says of the wall with nobody signed in that "nothing says there is more", and the key at the top is how a parent says they are there. The owner confirmed this hint in round 11, before main wrote that sentence. [08](08-shared-platform.md) D4 and [10-decisions.md](10-decisions.md) carried the question: keep the line and amend `docs/visibility.md`, or let the key be enough and drop D4. The owner's rule: whoever can see a thing sees its values; at most a quiet "More for parents · PIN" line.
 
 What it carries:
 
@@ -443,6 +443,6 @@ Each is recorded in [10-decisions.md](10-decisions.md).
 | 7 | The move warning compares only what the bare wall sees | Accept; a move from "parents" to "one named kid" does not warn |
 | 8 | A parent acting for a kid still has every parent control on screen, and a kid who walks up inside the idle time inherits them | Accept; Done is how a parent leaves. Kid lock covers a wall left alone |
 | 9 | Settled in round 12: skipping a window and time away are a parent's, for themselves, a kid or everyone | Built so |
-| 11 | "More for parents · PIN" against main's "nothing says there is more" (section 6) | The owner chooses; Goals works with or without the line |
+| 11 | "More for parents · PIN" against main's "nothing says there is more" (section 6) | Settled in P3.2: the line stays and `docs/visibility.md` is amended |
 | 12 | A person cannot arrange their own Goals page: `goals.person.<id>` is a family board to the platform | Accept; changing it is a change to `canArrange` in `internal/httpapi/routes_boards.go`, a platform step that is not planned |
 | 10 | Once kids have PINs, letting a kid change their own goal needs grants | Phase 9, not scheduled |

@@ -115,9 +115,9 @@ func (q Quantity) Reveal() int64
 | Identifier | Behaviour |
 |---|---|
 | `Parse` | Reads an optional leading `-`, digits, and at most three decimal places (`"3.2"`, `"82.5"`, `"-4"`, `"7"`). Refuses anything else: a fourth decimal place, an exponent, a currency sign, a thousands separator, a `+`, any space, the empty string, a value outside `int64` thousandths. The error never repeats the input: `quantity: more than three decimal places`, `quantity: not a number`. Export the two as sentinel errors (`ErrTooPrecise`, `ErrNotANumber`) so a handler can word them. |
-| `Format` | Exactly `decimals` places, 0 to 3 (a value outside that range is clamped). Rounds half away from zero. No unit, no separator. `82500, 1 -> "82.5"`; `3200, 0 -> "3"`; `2500, 0 -> "3"`; `-2500, 0 -> "-3"`. |
+| `Format` | Exactly `decimals` places, 0 to 3 (a value outside that range is clamped). Rounds half away from zero. No unit, no separator. `82500, 1 -> "82.5"`; `3200, 0 -> "3"`; `2500, 0 -> "3"`; `-2500, 0 -> "-3"`. A value that rounds to nothing has no minus: `-400, 0 -> "0"`. |
 | `FloorTo`, `CeilTo` | The largest multiple of `step` not above `q`, and the smallest not below it. A step of zero or less is one thousandth. |
-| `MulDiv` | `q*num/den` rounded toward zero, through `math/big`. `den` must not be zero; a zero `den` panics with `quantity: division by zero`, and no caller in the kernel may pass one. |
+| `MulDiv` | `q*num/den` rounded toward zero, through `math/big`. An answer too large for an `int64` saturates at the largest or smallest there is. `den` must not be zero; a zero `den` panics with `quantity: division by zero`, and no caller in the kernel may pass one. |
 | `CmpProducts` | Compares `a*b` with `c*d` through `math/big`: -1, 0 or 1. |
 | `LogValue` | `slog.StringValue("[amount]")`, as `outside.Secret` does on main (`internal/outside/outside.go`). |
 | `Reveal` | The value as plain thousandths (`Quantity(3200).Reveal()` is `3200`). It is the one way a `Quantity` becomes a number for the wire. This package only defines it; who may call it is held later: phase 3's `TestOnlyPresentReveals` allows `internal/goals/present.go` and nothing else ([phase-03-schema-and-read-api.md](phase-03-schema-and-read-api.md), part G). No step of this phase calls it outside `quantity_test.go`. The kernel does its arithmetic on `Quantity` itself and through `MulDiv` and `CmpProducts`. Because the type is a named `int64`, the compiler does not stop an `int64(q)` conversion; code that builds a wire value uses `Reveal`, never the conversion, so that the phase 3 test sees every place a value leaves. |
@@ -136,7 +136,7 @@ export function formatQuantity(milli: number, decimals: number): string;
 export function parseQuantity(text: string, decimals: number): number | undefined;
 ```
 
-Both work in integers: no `toFixed`, no division of a float. `parseQuantity` trims nothing and refuses what `Parse` refuses, and additionally refuses more places than `decimals`. The helper adds no unit and no currency sign; a module never divides by 1000 by hand after this step.
+Both work in integers: no `toFixed`, no division of a float. `parseQuantity` trims nothing and refuses what `Parse` refuses, and additionally refuses more places than `decimals`. Its range is the safe integers (`Number.isSafeInteger`), not `int64`, and it never returns a negative zero. The helper adds no unit and no currency sign; a module never divides by 1000 by hand after this step.
 
 **The shared table.** `internal/quantity/testdata/cases.json` holds `format` rows (`milli`, `decimals`, `text`) and `parse` rows (`text`, `milli` or `refused: true`). The Go test and the web test both read it, so the two sides cannot drift. How the web test loads a file outside `web/` (a relative JSON import or `node:fs`) is the builder's choice; `tsconfig` on main does not set `resolveJsonModule`, and this was not tried.
 
@@ -419,7 +419,7 @@ func Score(d Definition, t Track, steps []Step, entries []Entry,
 
 **Builds: what "done" is** (`total.go`, `level.go`, `steps.go`): the table in 03 section 5.1. Two details 03 leaves to the code:
 
-- Level, `Latest`: the entry with the greatest `On`; of two on one day, the last handed in. `Best`: the reading nearest the target on the target's side of the start.
+- Level, `Latest`: the entry with the greatest `On`; of two on one day, the last handed in. `Best`: the reading furthest toward the target, so overshoot counts (as built; owner to confirm, [10-decisions.md](../architecture/10-decisions.md) section 6, question 38).
 - Level, `done`: `current - Start` when the target is above the start and `Start - current` when below, clamped to `0..distance`.
 
 **Builds: rule 1 (`addsup.go`).** The window `S..E` and its amount `A` are 03 section 6.1; a clipped repeating period's `A` is cut down per 03 section 4.1. With edits, take the terms that overlap `S..E`; each run with the same `Target`, `Start`, `Rhythm` and `DueOn` is a segment `a..b`. Walk them oldest first, carrying `dueSoFar` (zero at `S`):

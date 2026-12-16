@@ -244,7 +244,7 @@ Example (recomputed): ten miles a week, step 0.1, started on a Wednesday. The fi
 |---|---|
 | Total, counting `sum` | The sum of `Value` of entries with `from <= On <= min(to, asOfEff)` |
 | Total, counting `days` | 1000 times the number of distinct `On` in that range. Two ticks on one day are one. With fixed weekdays, only scheduled days that are not skipped count (section 8). |
-| Level | The distance covered. `current` is the reading that counts on or before `asOfEff` (`latest`: the greatest `On`; `best`: the one nearest the target), or `Start` with none. `distance = |Target - Start|`. `done` is how far `current` has moved from `Start` toward `Target`, clamped to `0..distance`. A debt and a fund are judged alike. |
+| Level | The distance covered. `current` is the reading that counts on or before `asOfEff` (`latest`: the greatest `On`; `best`: the one furthest toward the target, so overshoot counts; owner to confirm, [10-decisions.md](10-decisions.md) section 6, question 38), or `Start` with none. `distance = |Target - Start|`. `done` is how far `current` has moved from `Start` toward `Target`, clamped to `0..distance`. A debt and a fund are judged alike. |
 | Steps | 1000 times the number of live steps, gates left out, that have an entry with `On <= asOfEff` |
 
 Entries are sorted on a copy inside `Score`; the order they are handed in never matters.

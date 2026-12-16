@@ -992,6 +992,14 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
 | `leaves out the tile that needs a module that is off` | `needs` under the real `RegistryProvider` |
 | The existing playground tests | Pass |
 
+**As built**
+
+- The countdown starts at `1x1`: every listed tile at its first size filled six by three and hid the square. Seventeen cells are taken and the square is the eighteenth.
+- The sheet `design.thing` holds the same board as the page, `design.thing.1`, with the same tiles, kept tile, suggestions and template. The board's data is in `web/src/modules/design/playgroundBoard.ts`; `playgroundThing.tsx` holds only components (the react-refresh lint), and `module.ts` declares the widgets and the sheet.
+- The made-up widgets all have `subject: 'design.thing'`, so they are offered on the playground and on no board the family uses.
+- The first test is two, one for `canArrange: true` and one for false (`shows the tiles and no square to someone who may not arrange it`); the `needs` test has its pair, Money on (`shows the tile that needs a module while it is on`).
+- Fixed on the way, in files the step was told it may touch: the gallery is titled "Add a widget" as the square says; a suggestion's card is "Add the suggested …"; `Badge` exports `BadgeTone`, which `CountStrip` uses. `docs/modules.md` says the first two.
+
 **Done**
 
 - Every "Done" line of P1.1 to P1.15 still holds on the merged branch.
@@ -1101,11 +1109,11 @@ All ten are the reviewer's. The look at `/design/widgets` on the real wall is th
 
 ### P1.5's check: what was seen
 
-To be filled in by P1.5.
+Filled in by P1.16 from P1.5's `BoardSheet.test.tsx`, `Sheet.tsx` and `Sheet.module.css`, and P1.16's own playground test (`opens the thing as a board in a sheet and arranges it there`). What is for the wall is rows 1.9 and 1.22 of [wall-checks.md](wall-checks.md).
 
 | Question | Answer | Tested, read in the code, or for the wall |
 |---|---|---|
-| Stacking | Not yet checked | |
-| Focus | Not yet checked | |
-| The grid's height | Not yet checked | |
-| Dragging | Not yet checked | |
+| Stacking | Yes. The gallery and the tile editor open over the sheet and their controls can be pressed while it is open; picking a tile or saving a setting leaves the sheet open (`adds from the gallery inside the sheet`, `sets a tile inside the sheet`, and the playground's walk under the real shell and `SheetHost`). How the layers look is the wall's | Tested; the look for the wall |
+| Focus | Yes, after a fix in `Sheet.tsx`: Mantine closed the sheet together with the dialog over it on Escape. The sheet now handles Escape itself and closes only when it is the layer in front; focus returns into the sheet when the dialog closes (`closes only the dialog over it on Escape, and takes focus back`) | Tested |
+| The grid's height | Yes as far as the CSS goes: the sheet's content is a column and its body takes `flex: 1` with `min-height: 0`, so a fitted board or a grid of squares is sized to the body, not to the window behind it. jsdom lays nothing out | Read in the code; for the wall |
+| Dragging | Probably: `useTileDrag.ts` collects every scrolling ancestor of the board, nearest first, and the page last, so the sheet's own scrolling body is among them. Whether a tile stays under the finger after the sheet has scrolled cannot be shown in jsdom | Read in the code; for the wall |
