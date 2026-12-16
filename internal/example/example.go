@@ -14,6 +14,8 @@
 //   - telling the screens something changed, with kit.Tells on the write.
 //   - an outside system: declared as an Integration with the Sync that
 //     reads it.
+//   - GoalOffers: something that can become a goal, and the numbers for it
+//     (offer.go).
 //
 // Two things it does differently from a real module, so that the example
 // adds nothing to the app. Its plants are held in memory, where a real
@@ -33,6 +35,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -97,10 +100,14 @@ type PlantList struct {
 type Service struct {
 	deps home.Deps
 
-	// mu guards watered, which is nil while the module is off, and tip.
+	// mu guards watered, which is nil while the module is off, days and tip.
 	mu      sync.Mutex
 	watered map[string]time.Time
-	tip     string
+	// days is the local days each plant was watered on, each day once and in
+	// order: what the module offers as a goal (offer.go). It is kept while
+	// the module is off, as a real module's rows are.
+	days map[string][]dates.Date
+	tip  string
 }
 
 // New builds the service. It does nothing else: whatever needs the module
@@ -115,12 +122,18 @@ func (s *Service) Start(context.Context) error {
 	defer s.mu.Unlock()
 	now := s.deps.Clock.Now()
 	s.watered = map[string]time.Time{"Fern": now, "Basil": now, "Fig": now}
+	// Taking stock is not a watering: no day is added, and none is lost.
+	if s.days == nil {
+		s.days = map[string][]dates.Date{}
+	}
 	return nil
 }
 
 // Stop is called when the module goes off, and at shutdown. It lets go of
 // what Start took. It leaves its notices alone: the wall already keeps
 // quiet about a module that is off, and they are still true when it is back.
+// It keeps the days the plants were watered on too: what a module has
+// recorded outlives its switch, and a goal reads across one.
 func (s *Service) Stop(context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -262,8 +275,13 @@ type plantOutput struct {
 }
 
 func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, error) {
+	// The day a watering counts for is the household's, not the server's.
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("example: water plant: %w", err))
+	}
 	now := s.deps.Clock.Now()
-	if err := s.setWatered(in.Name, now); err != nil {
+	if err := s.setWatered(in.Name, now, dates.In(now, local.Loc)); err != nil {
 		// A wrapped store.ErrNotFound is a 404 through kit.Fail; nothing
 		// here writes a status code.
 		return nil, kit.Fail(ctx, s.deps.Log, err)
@@ -278,13 +296,18 @@ func (s *Service) water(ctx context.Context, in *waterInput) (*plantOutput, erro
 	return &plantOutput{Body: Plant{Name: in.Name, WateredAt: now}}, nil
 }
 
-func (s *Service) setWatered(name string, at time.Time) error {
+// setWatered records a watering at a time, on the household's day. A second
+// watering on one day is still one day.
+func (s *Service) setWatered(name string, at time.Time, on dates.Date) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.watered[name]; !ok {
 		return fmt.Errorf("example: plant %q: %w", name, store.ErrNotFound)
 	}
 	s.watered[name] = at
+	if i, found := slices.BinarySearchFunc(s.days[name], on, dates.Date.Compare); !found {
+		s.days[name] = slices.Insert(s.days[name], i, on)
+	}
 	return nil
 }
 

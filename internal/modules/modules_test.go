@@ -20,6 +20,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
@@ -184,17 +185,27 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 
 // Every offer in the dashboard's own list holds the form Goals relies on:
 // each is well formed, no key is listed twice, each key starts with its
-// module's id, and an integration it names is its own module's.
+// module's id, and an integration it names is its own module's. The example
+// is in no list the dashboard serves and its offer is the one a plug-in
+// copies, so it is listed here and held to the same form.
 func TestEveryOfferIsWellFormed(t *testing.T) {
 	t.Parallel()
-	src := modules.New(home.Deps{}).Deps().Src
-	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
-		t.Error(err)
-	}
-	for i := range src.GoalOffers {
-		if src.GoalOffers[i].Module == "" {
-			t.Errorf("%s was given no module", src.GoalOffers[i].Key)
+	listed := modules.New(home.Deps{}).Deps().Src
+	plants := modules.Of(home.Deps{}, []modules.Module{
+		{ID: example.ID, Name: "Plants", About: "Which plants want water.", Services: []any{example.New(home.Deps{})}},
+	}).Deps().Src
+	for _, src := range []*home.Sources{listed, plants} {
+		if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
+			t.Error(err)
 		}
+		for i := range src.GoalOffers {
+			if src.GoalOffers[i].Module == "" {
+				t.Errorf("%s was given no module", src.GoalOffers[i].Key)
+			}
+		}
+	}
+	if len(plants.GoalOffers) != 1 || plants.GoalOffers[0].Key != "example.waterings" || plants.GoalOffers[0].Module != example.ID {
+		t.Errorf("the example's offers, connected: %+v", plants.GoalOffers)
 	}
 }
 
