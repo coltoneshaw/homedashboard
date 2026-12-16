@@ -16,6 +16,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 ## 2. Go
 
 - Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbours do not matter.
+- Table-driven wherever cases share a shape: one `[]struct{ name ...; want ... }` of cases and one loop with `t.Run(tc.name, ...)`, each subtest parallel too unless the cases share a world (one database or server built once for all of them). A new case is a new row, not a new function. A test that walks one story step by step (log, then read, then hide, then read again) stays a story.
 - A database: `storetest.Open(t)` is a fresh one, cloned from a template that is migrated once per run.
 - A whole server: `moduletest.New(t)` is the real HTTP server over one such database, with every module registered. `env.AsParent(t)`, `env.AsDevice(t)` and `env.Anonymous()` are clients; `apitest.Do`, `Decode`, `WantStatus` and `WantProblem` make and check a call. `docs/building-a-module.md` section 9 is the worked example.
 - An outside system is an `httptest.Server` the test runs, and its secrets are given with `apitest.WithSecrets` and its real address sent to the fake with `apitest.WithOutside`; nothing reaches the internet (`docs/integrations.md` section 7).
@@ -23,6 +24,8 @@ How this project is tested, what each kind of test is for, and where a new one g
 - Postgres missing is a failure, not a skip.
 
 ## 3. Frontend
+
+Cases that share a shape are a table here too: `it.each` over a list of rows, each with a name.
 
 Everything is in `web/src/test`, imported from `@/test/renderUi`.
 
