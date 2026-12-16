@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // category is one budget category in one month, as the budget app has it.
-// The amounts are milliunits and never leave this package as amounts.
+// The amounts are milli and never leave this package as amounts.
 type category struct {
 	ID int64
 	// Ref is the budget app's own id for it.
@@ -19,7 +20,7 @@ type category struct {
 	// Month is the first day of the month the numbers are for.
 	Month dates.Date
 	// GroupRef is the budget app's own id for the group it is in, which
-	// outlasts the group's name. "" until the month is next read.
+	// outlasts the group's name.
 	GroupRef      string
 	Group, Name   string
 	Hidden        bool
@@ -27,12 +28,12 @@ type category struct {
 	SpentMilli    int64
 	// BalanceMilli is what is left in it at the end of the month.
 	BalanceMilli int64
-	// GoalType is the budget app's word for its target, "" for none;
-	// GoalTargetMilli what the target is and GoalPercent how far along.
-	GoalType        string
-	GoalTargetMilli int64
-	GoalPercent     int
-	SortOrder       int
+	// TargetKind is what it aims for, TargetMilli how much and
+	// TargetPercent how far along it is.
+	TargetKind    source.TargetKind
+	TargetMilli   int64
+	TargetPercent int
+	SortOrder     int
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
@@ -41,8 +42,8 @@ type category struct {
 func (c *category) same(o *category) bool {
 	return c.GroupRef == o.GroupRef && c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
 		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder &&
-		c.BalanceMilli == o.BalanceMilli && c.GoalType == o.GoalType && c.GoalTargetMilli == o.GoalTargetMilli &&
-		c.GoalPercent == o.GoalPercent
+		c.BalanceMilli == o.BalanceMilli && c.TargetKind == o.TargetKind && c.TargetMilli == o.TargetMilli &&
+		c.TargetPercent == o.TargetPercent
 }
 
 // differs says what about the budget app's side of two rows is not the
@@ -60,8 +61,8 @@ func (c *category) differs(o *category) string {
 		{c.BudgetedMilli != o.BudgetedMilli, "set aside"},
 		{c.SpentMilli != o.SpentMilli, "spent"},
 		{c.BalanceMilli != o.BalanceMilli, "left"},
-		{c.GoalType != o.GoalType || c.GoalTargetMilli != o.GoalTargetMilli, "target"},
-		{c.GoalPercent != o.GoalPercent, "target progress"},
+		{c.TargetKind != o.TargetKind || c.TargetMilli != o.TargetMilli, "target"},
+		{c.TargetPercent != o.TargetPercent, "target progress"},
 		{c.SortOrder != o.SortOrder, "order"},
 	} {
 		if each.is {
@@ -71,13 +72,15 @@ func (c *category) differs(o *category) string {
 	return strings.Join(how, ", ")
 }
 
-const categoryColumns = `id, outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order,
-	created_at, updated_at, balance_milli, goal_type, goal_target_milli, goal_percent, group_ref`
+const categoryColumns = `id, outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli,
+	balance_milli, target_kind, target_milli, target_percent, sort_order, created_at, updated_at`
 
 func scanCategory(row store.Row) (category, error) {
 	var c category
-	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli, &c.SortOrder,
-		&c.CreatedAt, &c.UpdatedAt, &c.BalanceMilli, &c.GoalType, &c.GoalTargetMilli, &c.GoalPercent, &c.GroupRef)
+	var target string
+	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.GroupRef, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli,
+		&c.BalanceMilli, &target, &c.TargetMilli, &c.TargetPercent, &c.SortOrder, &c.CreatedAt, &c.UpdatedAt)
+	c.TargetKind = source.TargetKind(target)
 	return c, err
 }
 
@@ -94,18 +97,18 @@ func listCategories(ctx context.Context, q store.Querier, month dates.Date) ([]c
 func saveCategory(ctx context.Context, q store.Querier, c *category, at time.Time) (category, error) {
 	return store.QueryOne(ctx, q, "save money category", scanCategory, `
 		INSERT INTO money_categories
-			(outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, sort_order, created_at, updated_at,
-			 balance_milli, goal_type, goal_target_milli, goal_percent, group_ref)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10, $11, $12, $13, $14)
+			(outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli, balance_milli,
+			 target_kind, target_milli, target_percent, sort_order, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
 		ON CONFLICT (month, outside_ref) DO UPDATE
-		SET group_name = EXCLUDED.group_name, name = EXCLUDED.name, hidden = EXCLUDED.hidden,
-		    budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
-		    sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at, balance_milli = EXCLUDED.balance_milli,
-		    goal_type = EXCLUDED.goal_type, goal_target_milli = EXCLUDED.goal_target_milli,
-		    goal_percent = EXCLUDED.goal_percent, group_ref = EXCLUDED.group_ref
+		SET group_ref = EXCLUDED.group_ref, group_name = EXCLUDED.group_name, name = EXCLUDED.name,
+		    hidden = EXCLUDED.hidden, budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
+		    balance_milli = EXCLUDED.balance_milli, target_kind = EXCLUDED.target_kind,
+		    target_milli = EXCLUDED.target_milli, target_percent = EXCLUDED.target_percent,
+		    sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
 		RETURNING `+categoryColumns,
-		c.Ref, c.Month, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.SortOrder, at,
-		c.BalanceMilli, c.GoalType, c.GoalTargetMilli, c.GoalPercent, c.GroupRef)
+		c.Ref, c.Month, c.GroupRef, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.BalanceMilli,
+		string(c.TargetKind), c.TargetMilli, c.TargetPercent, c.SortOrder, at)
 }
 
 // listShownCategories returns the categories the budget does not hide, of
@@ -171,10 +174,11 @@ const (
 	readTransactions = "transactions"
 )
 
-// read is how far one kind of thing has been read, and from which budget.
+// read is how far one kind of thing has been read, from which app's
+// budget.
 type read struct {
-	Budget    string
-	Knowledge int64
+	App, Budget string
+	Cursor      source.Cursor
 	// FilledAt is when it was last read whole; nil for never.
 	FilledAt *time.Time
 }
@@ -187,9 +191,11 @@ func listReads(ctx context.Context, q store.Querier) (map[string]read, error) {
 	}
 	rows, err := store.QueryAll(ctx, q, "list money reads", func(r store.Row) (row, error) {
 		var out row
-		err := r.Scan(&out.kind, &out.read.Budget, &out.read.Knowledge, &out.read.FilledAt)
+		var cursor string
+		err := r.Scan(&out.kind, &out.read.App, &out.read.Budget, &cursor, &out.read.FilledAt)
+		out.read.Cursor = source.Cursor(cursor)
 		return out, err
-	}, `SELECT kind, budget, knowledge, filled_at FROM money_reads ORDER BY kind`)
+	}, `SELECT kind, app, budget, cursor, filled_at FROM money_reads ORDER BY kind, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -203,12 +209,12 @@ func listReads(ctx context.Context, q store.Querier) (map[string]read, error) {
 // saveRead records how far a kind has been read.
 func saveRead(ctx context.Context, q store.Querier, kind string, r read, at time.Time) error {
 	return store.Exec(ctx, q, "save money read of "+kind, `
-		INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at, filled_at)
-		VALUES ($1, $2, $3, $4, $4, $5)
+		INSERT INTO money_reads (kind, app, budget, cursor, filled_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $6)
 		ON CONFLICT (kind) DO UPDATE
-		SET budget = EXCLUDED.budget, knowledge = EXCLUDED.knowledge, updated_at = EXCLUDED.updated_at,
-		    filled_at = EXCLUDED.filled_at`,
-		kind, r.Budget, r.Knowledge, at, r.FilledAt)
+		SET app = EXCLUDED.app, budget = EXCLUDED.budget, cursor = EXCLUDED.cursor, filled_at = EXCLUDED.filled_at,
+		    updated_at = EXCLUDED.updated_at`,
+		kind, r.App, r.Budget, string(r.Cursor), r.FilledAt, at)
 }
 
 // deleteEverything forgets all that was read, for when a parent has picked
@@ -226,11 +232,7 @@ func deleteEverything(ctx context.Context, q store.Querier) error {
 }
 
 // account is one account of the budget.
-type account struct {
-	Ref, Name, Kind                            string
-	OnBudget, Closed                           bool
-	BalanceMilli, ClearedMilli, UnclearedMilli int64
-}
+type account = source.Account
 
 // saveAccount writes an account.
 func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time) error {
@@ -243,7 +245,7 @@ func saveAccount(ctx context.Context, q store.Querier, a *account, at time.Time)
 		SET name = EXCLUDED.name, kind = EXCLUDED.kind, on_budget = EXCLUDED.on_budget, closed = EXCLUDED.closed,
 		    balance_milli = EXCLUDED.balance_milli, cleared_balance_milli = EXCLUDED.cleared_balance_milli,
 		    uncleared_balance_milli = EXCLUDED.uncleared_balance_milli, updated_at = EXCLUDED.updated_at`,
-		a.Ref, a.Name, a.Kind, a.OnBudget, a.Closed, a.BalanceMilli, a.ClearedMilli, a.UnclearedMilli, at)
+		a.Ref, a.Name, string(a.Kind), a.OnBudget, a.Closed, a.BalanceMilli, a.ClearedMilli, a.UnclearedMilli, at)
 }
 
 // deleteAccounts removes accounts the budget app deleted, and names them.
@@ -263,17 +265,17 @@ func deleteAccountsExcept(ctx context.Context, q store.Querier, refs []string) (
 func listAccounts(ctx context.Context, q store.Querier) ([]account, error) {
 	return store.QueryAll(ctx, q, "list money accounts", func(row store.Row) (account, error) {
 		var a account
-		err := row.Scan(&a.Ref, &a.Name, &a.Kind, &a.OnBudget, &a.Closed, &a.BalanceMilli, &a.ClearedMilli,
+		var kind string
+		err := row.Scan(&a.Ref, &a.Name, &kind, &a.OnBudget, &a.Closed, &a.BalanceMilli, &a.ClearedMilli,
 			&a.UnclearedMilli)
+		a.Kind = source.AccountKind(kind)
 		return a, err
 	}, `SELECT outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli
 		FROM money_accounts ORDER BY closed, name, id`)
 }
 
 // payee is who a transaction pays.
-type payee struct {
-	Ref, Name, TransferAccountRef string
-}
+type payee = source.Payee
 
 // listPayees returns every payee.
 func listPayees(ctx context.Context, q store.Querier) ([]payee, error) {
@@ -315,12 +317,10 @@ type transaction struct {
 	AmountMilli                int64
 	PayeeRef, PayeeName        string
 	CategoryRef, CategoryName  string
-	Memo, Cleared, Flag        string
+	Memo                       string
+	Cleared                    source.Cleared
 	Approved                   bool
 	TransferAccountRef         string
-	// MatchedRef is the transaction this one was matched with, "" for
-	// none.
-	MatchedRef string
 }
 
 // saveTransaction writes a transaction or a line.
@@ -328,17 +328,16 @@ func saveTransaction(ctx context.Context, q store.Querier, t *transaction, at ti
 	return store.Exec(ctx, q, "save money transaction", `
 		INSERT INTO money_transactions
 			(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
-			 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at, matched_ref)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16)
+			 category_name, memo, cleared, approved, transfer_account_ref, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14)
 		ON CONFLICT (outside_ref) DO UPDATE
 		SET parent_ref = EXCLUDED.parent_ref, account_ref = EXCLUDED.account_ref, happened_on = EXCLUDED.happened_on,
 		    amount_milli = EXCLUDED.amount_milli, payee_ref = EXCLUDED.payee_ref, payee_name = EXCLUDED.payee_name,
 		    category_ref = EXCLUDED.category_ref, category_name = EXCLUDED.category_name, memo = EXCLUDED.memo,
-		    cleared = EXCLUDED.cleared, approved = EXCLUDED.approved, flag = EXCLUDED.flag,
-		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at,
-		    matched_ref = EXCLUDED.matched_ref`,
+		    cleared = EXCLUDED.cleared, approved = EXCLUDED.approved,
+		    transfer_account_ref = EXCLUDED.transfer_account_ref, updated_at = EXCLUDED.updated_at`,
 		t.Ref, t.ParentRef, t.AccountRef, t.On, t.AmountMilli, t.PayeeRef, t.PayeeName, t.CategoryRef, t.CategoryName,
-		t.Memo, t.Cleared, t.Approved, t.Flag, t.TransferAccountRef, at, t.MatchedRef)
+		t.Memo, string(t.Cleared), t.Approved, t.TransferAccountRef, at)
 }
 
 // deleteTransactions removes transactions the budget app deleted, with
@@ -398,12 +397,14 @@ func listLines(ctx context.Context, q store.Querier, parent string) ([]transacti
 }
 
 const transactionColumns = `outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name,
-	category_ref, category_name, memo, cleared, approved, flag, transfer_account_ref, matched_ref`
+	category_ref, category_name, memo, cleared, approved, transfer_account_ref`
 
 func scanTransaction(row store.Row) (transaction, error) {
 	var t transaction
+	var cleared string
 	err := row.Scan(&t.Ref, &t.ParentRef, &t.AccountRef, &t.On, &t.AmountMilli, &t.PayeeRef, &t.PayeeName,
-		&t.CategoryRef, &t.CategoryName, &t.Memo, &t.Cleared, &t.Approved, &t.Flag, &t.TransferAccountRef, &t.MatchedRef)
+		&t.CategoryRef, &t.CategoryName, &t.Memo, &cleared, &t.Approved, &t.TransferAccountRef)
+	t.Cleared = source.Cleared(cleared)
 	return t, err
 }
 
@@ -413,9 +414,10 @@ type scheduled struct {
 	// that is not a line.
 	Ref, ParentRef, AccountRef string
 	FirstOn, NextOn            dates.Date
-	Frequency                  string
+	Every                      source.Frequency
 	AmountMilli                int64
-	PayeeName, CategoryName    string
+	PayeeRef, PayeeName        string
+	CategoryRef, CategoryName  string
 	Memo                       string
 }
 
@@ -423,27 +425,29 @@ type scheduled struct {
 func saveScheduled(ctx context.Context, q store.Querier, s *scheduled, at time.Time) error {
 	return store.Exec(ctx, q, "save money scheduled", `
 		INSERT INTO money_scheduled
-			(outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
-			 created_at, updated_at, parent_ref)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
+			(outside_ref, parent_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_ref, payee_name,
+			 category_ref, category_name, memo, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
 		ON CONFLICT (outside_ref) DO UPDATE
-		SET account_ref = EXCLUDED.account_ref, first_on = EXCLUDED.first_on, next_on = EXCLUDED.next_on,
-		    frequency = EXCLUDED.frequency, amount_milli = EXCLUDED.amount_milli, payee_name = EXCLUDED.payee_name,
-		    category_name = EXCLUDED.category_name, memo = EXCLUDED.memo, updated_at = EXCLUDED.updated_at,
-		    parent_ref = EXCLUDED.parent_ref`,
-		s.Ref, s.AccountRef, s.FirstOn, s.NextOn, s.Frequency, s.AmountMilli, s.PayeeName, s.CategoryName, s.Memo, at,
-		s.ParentRef)
+		SET parent_ref = EXCLUDED.parent_ref, account_ref = EXCLUDED.account_ref, first_on = EXCLUDED.first_on,
+		    next_on = EXCLUDED.next_on, frequency = EXCLUDED.frequency, amount_milli = EXCLUDED.amount_milli,
+		    payee_ref = EXCLUDED.payee_ref, payee_name = EXCLUDED.payee_name, category_ref = EXCLUDED.category_ref,
+		    category_name = EXCLUDED.category_name, memo = EXCLUDED.memo, updated_at = EXCLUDED.updated_at`,
+		s.Ref, s.ParentRef, s.AccountRef, s.FirstOn, s.NextOn, string(s.Every), s.AmountMilli, s.PayeeRef, s.PayeeName,
+		s.CategoryRef, s.CategoryName, s.Memo, at)
 }
 
 // listScheduled returns what is scheduled, the soonest first.
 func listScheduled(ctx context.Context, q store.Querier) ([]scheduled, error) {
 	return store.QueryAll(ctx, q, "list money scheduled", func(row store.Row) (scheduled, error) {
 		var s scheduled
-		err := row.Scan(&s.Ref, &s.AccountRef, &s.FirstOn, &s.NextOn, &s.Frequency, &s.AmountMilli, &s.PayeeName,
-			&s.CategoryName, &s.Memo, &s.ParentRef)
+		var every string
+		err := row.Scan(&s.Ref, &s.ParentRef, &s.AccountRef, &s.FirstOn, &s.NextOn, &every, &s.AmountMilli, &s.PayeeRef,
+			&s.PayeeName, &s.CategoryRef, &s.CategoryName, &s.Memo)
+		s.Every = source.Frequency(every)
 		return s, err
-	}, `SELECT outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
-		       parent_ref
+	}, `SELECT outside_ref, parent_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_ref, payee_name,
+		       category_ref, category_name, memo
 		FROM money_scheduled ORDER BY next_on, id`)
 }
 

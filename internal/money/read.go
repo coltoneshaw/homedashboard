@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -27,11 +26,6 @@ const (
 // mostPercent is the most a share is ever said to be: a category spent ten
 // times over says no more than one spent twenty times over.
 const mostPercent = 999
-
-// potGoals are the budget app's targets that build towards something: a
-// balance to reach, a balance to reach by a date, a debt to pay down. The
-// others are money to be spent in the month, which is a limit.
-var potGoals = []string{"TB", "TBD", "DEBT"}
 
 // Routes are the module's endpoints.
 func (s *Service) Routes(api huma.API) {
@@ -104,7 +98,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 // kind says whether a category is a pot being filled or a limit to stay
 // under.
 func (c *category) kind() string {
-	if slices.Contains(potGoals, c.GoalType) {
+	if c.TargetKind.IsPot() {
 		return kindPot
 	}
 	return kindLimit
@@ -116,7 +110,7 @@ func (c *category) kind() string {
 // has nothing to show.
 func (c *category) share() (int, bool) {
 	if c.kind() == kindPot {
-		return c.GoalPercent, c.GoalTargetMilli > 0 || c.GoalPercent > 0
+		return c.TargetPercent, c.TargetMilli > 0 || c.TargetPercent > 0
 	}
 	if c.BudgetedMilli <= 0 {
 		return 0, false
