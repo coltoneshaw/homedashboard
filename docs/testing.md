@@ -75,6 +75,20 @@ it('adds a plant and waters it', async () => {
 
 What a person sees and does: roles, labels and words, through `screen` and `userEvent`. Not class names, not a component's internals, not how many times something rendered. An error is asserted by the sentence the server gave.
 
+A tile with an amount on it is also asserted with the screen's numbers hidden. Render it under `NumbersHiddenContext` from `@/shared/ds` with `true`; the digits are not in the document and a mark named "Hidden" is:
+
+```tsx
+renderUi(
+  <NumbersHiddenContext value={true}>
+    <SavedTile />
+  </NumbersHiddenContext>,
+);
+expect(screen.queryByText('1,250')).not.toBeInTheDocument();
+expect(screen.getByRole('img', { name: 'Hidden' })).toBeVisible();
+```
+
+The eye that sets it is the shell's (`NumbersEye`, tested in `shared/board/NumbersEye.test.tsx`); a module's test does not press it.
+
 ## 4. Schemes
 
 Some tests check the rules rather than a behaviour, and fail with the rule in the message: every table against `docs/sql.md`, every query through the store's helpers, shipped migrations unchanged (`migrations.lock`), `api/openapi.json`, `web/src/lib/routes.ts`, `web/src/lib/wire.ts` and `docs/catalogue.json` current, every theme legible, every part on `/design` with its usage. When one fails, run the generator it names; do not edit the generated file.

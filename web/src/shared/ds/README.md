@@ -47,6 +47,14 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   every colour a person can be: pale, and none of them a colour the screen
   says something with. A theme's `active` is strong, is what an icon that is
   on is drawn in, and is nobody's.
+- **An amount on a tile is a `Figure`.** A count or an amount a module
+  draws in words goes through `<Figure value="1,250" />`, so the eye at the
+  top of the wall hides it with the rest: a mark as wide as the digits, named
+  "Hidden", and no digits in the page. A drawing with numbers on it reads
+  `useIsNumbersHidden()` and keeps its shape without them. It changes how the
+  screen looks to someone in the room and nothing else; the numbers are still
+  in the browser. `web/src/app/figures.test.ts` refuses a module that formats
+  a number without importing `Figure`.
 - **Colour means something.** Dark is the one most important thing on a
   screen, yellow is the whole family, a person's colour is that person, coral
   is "needs attention" and nothing else.
@@ -125,6 +133,7 @@ it is.
 | `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                           | selects and checkboxes in a row          |
 | `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                     | a caret and a collapse by hand           |
 | `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand      |
+| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                              | a number formatted into the words        |
 
 The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
