@@ -178,6 +178,86 @@ func (s *Service) OpenPinSession(ctx context.Context, deviceID, personID int64) 
 	return token, sess, nil
 }
 
+// The refusals of StartFace. Each is a "no" the screen can say in words.
+var (
+	// ErrFaceGone is a person who is not active.
+	ErrFaceGone = errors.New("auth: that person is not active")
+	// ErrFaceNotWall is a device that is not the wall: anywhere else, being
+	// someone takes their PIN.
+	ErrFaceNotWall = errors.New("auth: a face alone only works on a wall")
+	// ErrFaceParent is a parent, whether or not they have a PIN: there is no
+	// one-tap way to be a parent.
+	ErrFaceParent = errors.New("auth: a parent needs a PIN")
+	// ErrFaceHasPIN is a person who has a PIN: they type it.
+	ErrFaceHasPIN = errors.New("auth: that person has a PIN")
+)
+
+// StartFace opens a PIN session for the kid whose face was tapped on a
+// wall, with no PIN, and returns its token. It is the same session a PIN
+// opens (the same row, cookie and limits, one per device), so whatever
+// reads a signed-in kid reads this one unchanged. It is only for a kid with
+// no PIN at the wall; anyone else is refused with ErrFaceGone,
+// ErrFaceNotWall, ErrFaceParent or ErrFaceHasPIN, checked in that order,
+// and nobody that does not exist with store.ErrNotFound. A refusal ends
+// nothing. There is no PIN to guess, so the PIN throttle is not touched.
+func (s *Service) StartFace(ctx context.Context, deviceID, personID int64) (string, store.PinSession, error) {
+	if err := s.faceMay(ctx, deviceID, personID); err != nil {
+		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
+	}
+	var (
+		token string
+		sess  store.PinSession
+	)
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
+		return err
+	})
+	if err != nil {
+		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
+	}
+	// Asked again now that the session exists. A PIN set between the first
+	// check and the commit ended that person's sessions before this one was
+	// there to end. Setting a PIN stores it and then ends the person's
+	// sessions, so either this read sees the PIN or the end comes after this
+	// session and ends it.
+	if err := s.faceMay(ctx, deviceID, personID); err != nil {
+		if endErr := s.db.PinSessionEnd(ctx, sess.ID); endErr != nil {
+			// Not a refusal any more: the token is never handed out, but
+			// the failure is the one to report.
+			return "", store.PinSession{}, fmt.Errorf("auth: end a refused face session: %w", endErr)
+		}
+		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
+	}
+	return token, sess, nil
+}
+
+// faceMay is nil when a tap on personID's face may sign them in on the
+// device, or the refusal that says why not.
+func (s *Service) faceMay(ctx context.Context, deviceID, personID int64) error {
+	person, err := s.db.PersonGet(ctx, personID)
+	if err != nil {
+		return err
+	}
+	if !person.Active {
+		return ErrFaceGone
+	}
+	device, err := s.db.DeviceGet(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case device.Kind != "wall":
+		return ErrFaceNotWall
+	case person.Role != RoleKid:
+		// Anything but a kid is held to a PIN, a role added later included.
+		return ErrFaceParent
+	case person.PinHash != nil:
+		return ErrFaceHasPIN
+	}
+	return nil
+}
+
 func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, personID int64) (string, store.PinSession, error) {
 	// One person at a time on a device.
 	if err := s.db.PinSessionEndForDeviceTx(ctx, tx, deviceID); err != nil {
