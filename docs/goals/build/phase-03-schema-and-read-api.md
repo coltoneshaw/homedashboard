@@ -823,3 +823,19 @@ State: P3.1, P3.2, P3.3 and P3.5 are merged on `goals/phase-03` (pushed; P3.3 on
 - `listGoals` counts a closed goal's track in the roll-up's `counts` when a range reaches it (`goalsOpen` does not count it). P3.4 should settle whether `counts` is open goals only.
 - Wording from phase 2's templates worth a look in phase 4: "1 books", "1 steps each time" (no singular), a checklist with nothing done reads "Some steps done", and a share under one unit with no decimals prints "0 books each month".
 - The wire-fixture builder for `GoalContainerRef` is `goalContainerReference` (the lint refuses `Ref`); the builders map key is still `GoalContainerRef`. `wireFixtures.test.ts` now holds every Goals wire type to a builder.
+
+## From P3.4 (containers and the roll-up) — not yet applied
+- The roll-up is built once per request (`holdings` in `rollup.go`): every goal the reader may see is added to each container on its path. A live container counts open goals only; a closed goal in a live container is in no count. A put-away container counts what it holds, closed or not, scored as of its put-away day, and the live containers above it do not count it. This settles P3.3's open question for containers; `list-goals` with a range still counts a closed goal's track (unchanged).
+- A container shown by its own rule beneath a hidden one is listed with no `parentId`, a path of its own name alone, and its stored `depth`. The plan's "listed at the top" is that; `depth` is not renumbered.
+- `list-all-goal-entries` and `list-goal-container-entries` share `entriesAcross`.
+
+## From P3.6 (the old contract) — not yet applied
+- `TestTheOldGoalContractIsGone` matches each name as a whole word: the plug-in seam's `GoalSourceState`, `GoalSourceOK`, `GoalSourcePartial` and `GoalSourceMissing` (`internal/home/goaloffers.go`) share the prefix and stay. It skips `internal/httpapi/webui`, the git-ignored build output, where the old Goals page (phase 4's) still says quick-log.
+- Also changed beyond the table: `kit.OwnedBy`'s comment (it named the quick-log), the quick-log block of `TestModulesSwitchOff…` in `internal/httpapi/areas_test.go`, and `quick-log-goal` in `auth_test.go`'s capability list.
+
+## From P3.7 (exit) — not yet applied
+- The tests found one defect, fixed on `goals/p3.5-seed-weekdays`: the seed paced "Practice piano" (fixed weekdays) by the week; the kernel requires rhythm `each`, so every scored read of the seed answered 500. The schema does not hold this pairing (`weekdays` needs `period = 'week'` only); a later migration could add `CHECK (weekdays IS NULL OR rhythm = 'each')`. A single goal that fails to score fails the whole list; worth deciding in phase 5 whether a list should skip it and log.
+- The seed writes nothing after today, so this week's later days have no entries when it is run on a Monday. `TestALongGoalKeepsOneStreak` expects one swim per whole week (60), not 61.
+- The P3.7 tests run the seed on the made-up family (`TheFamily`, then `Seeded`), not `env.People` (the sample family), because tests are made-up-family only.
+- Section 6's `export DEV_DB=… LISTEN_ADDR=… VITE_PORT=…` line is stale: since #23 the Makefile derives the database and ports per checkout (`make ports`). Run `make db-create migrate seed` and `make dev-backend` with nothing exported.
+- PR: #24, against `goals/phase-02`. Section 6's independent review has not been run.
