@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homedashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homedashboard
+  template:
+    metadata:
+      labels:
+        app: homedashboard
+    spec:
+      containers:
+        - name: app
+          # Placeholder: replace with the published image and immutable digest.
+          image: homedashboard:REPLACE_WITH_IMAGE_TAG
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: homedashboard-db-app
+                  key: uri
+            - name: LISTEN_ADDR
+              value: 0.0.0.0:8080
+            - name: PUBLIC_URL
+              value: https://home-staging.silverhollow.xyz
+            - name: MIGRATE_ON_START
+              value: "true"
+            - name: COOKIE_SECURE
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homedashboard
+spec:
+  selector:
+    app: homedashboard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
