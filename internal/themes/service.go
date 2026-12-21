@@ -28,7 +28,7 @@ import (
 const Everyday = "everyday"
 
 // Keys are the themes the wall can draw, Everyday first.
-var Keys = []string{Everyday, "christmas"}
+var Keys = []string{Everyday, "christmas", "valentines", "easter", "halloween", "birthday"}
 
 // topic is what an open screen refetches when the theme changes. The day
 // job publishes it too, so a run begins and ends at midnight by itself.
@@ -57,12 +57,22 @@ func (s *Service) Routes(api huma.API) {
 		"Themes", auth.CapParent, kit.Status(http.StatusNoContent), kit.Tells("theme.changed", topic)), s.deleteRun)
 }
 
-// Seed gives Christmas its run. The seed command's --theme is shown over
-// the dates, so screenshots match whatever day they are taken on.
+// seeded are the runs a new household starts with: the draft dates
+// (docs/plan.md, open item 6). Easter moves every year and Birthday follows
+// each person's day, so neither has a fixed run; a parent shows them.
+var seeded = []run{
+	{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1},
+	{Theme: "valentines", FromMonth: 2, FromDay: 7, ToMonth: 2, ToDay: 14},
+	{Theme: "halloween", FromMonth: 10, FromDay: 24, ToMonth: 10, ToDay: 31},
+}
+
+// Seed gives the seasons their runs. The seed command's --theme is shown
+// over the dates, so screenshots match whatever day they are taken on.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
-	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}
-	if err := setRun(ctx, env.DB, christmas, env.DB.Now()); err != nil {
-		return fmt.Errorf("themes: seed: %w", err)
+	for _, r := range seeded {
+		if err := setRun(ctx, env.DB, r, env.DB.Now()); err != nil {
+			return fmt.Errorf("themes: seed: %w", err)
+		}
 	}
 	if !slices.Contains(Keys, env.ForceTheme) {
 		return nil

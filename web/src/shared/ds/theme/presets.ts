@@ -1,6 +1,21 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import type { MantineColorsTuple } from '@mantine/core';
-import { berry, ink, pine, spruce, sun } from './tokens';
+import {
+  berry,
+  blush,
+  cauldron,
+  grass,
+  ink,
+  moss,
+  pine,
+  plum,
+  pumpkin,
+  rose,
+  spruce,
+  sun,
+  tangerine,
+  violet,
+} from './tokens';
 
 /**
 A theme preset swaps the header banner, the colour scheme and the top
@@ -55,11 +70,62 @@ const christmas: WallPreset = {
   decoration: 'lights',
 };
 
+const valentines: WallPreset = {
+  key: 'valentines',
+  name: 'Valentine’s',
+  ground: '#fff0f6',
+  primary: plum,
+  accent: blush,
+  active: spruce,
+  banner: { fill: rose, greeting: 'Happy Valentine’s Day' },
+  decoration: 'none',
+};
+
+const easter: WallPreset = {
+  key: 'easter',
+  name: 'Easter',
+  ground: '#f4fbe6',
+  primary: moss,
+  accent: grass,
+  active: spruce,
+  banner: { fill: violet, greeting: 'Happy Easter' },
+  decoration: 'none',
+};
+
+const halloween: WallPreset = {
+  key: 'halloween',
+  name: 'Halloween',
+  ground: '#fff4e6',
+  primary: cauldron,
+  accent: tangerine,
+  active: spruce,
+  banner: { fill: pumpkin, greeting: 'Happy Halloween' },
+  decoration: 'none',
+};
+
+const birthday: WallPreset = {
+  key: 'birthday',
+  name: 'Birthday',
+  ground: '#f3efff',
+  primary: ink,
+  accent: sun,
+  active: spruce,
+  banner: { fill: violet, greeting: 'Happy Birthday' },
+  decoration: 'none',
+};
+
 /**
 Every theme the wall can be drawn with, Everyday first. The server names
 them by key (internal/themes), and a test there holds the two lists equal.
 */
-export const presets: readonly WallPreset[] = [everyday, christmas];
+export const presets: readonly WallPreset[] = [
+  everyday,
+  christmas,
+  valentines,
+  easter,
+  halloween,
+  birthday,
+];
 
 /**
 The preset for a key. A key this build cannot draw, or none, is Everyday:

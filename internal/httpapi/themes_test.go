@@ -43,7 +43,7 @@ func TestThemes(t *testing.T) {
 	if first.Active != "everyday" || first.Shown != "" {
 		t.Fatalf("nothing set: %+v", first)
 	}
-	if len(first.Themes) != 2 || first.Themes[0].Key != "everyday" || first.Themes[1].Run != nil {
+	if len(first.Themes) != 6 || first.Themes[0].Key != "everyday" || first.Themes[1].Run != nil {
 		t.Fatalf("the themes: %+v", first.Themes)
 	}
 
@@ -109,12 +109,12 @@ func TestThemes(t *testing.T) {
 		body   any
 		want   int
 	}{
-		{"a theme that does not exist", http.MethodPut, "/api/v1/themes/shown", wire.ThemeShownInput{Theme: "easter"}, http.StatusUnprocessableEntity},
-		{"a run for one that does not exist", http.MethodPut, "/api/v1/themes/easter/run", run(4, 1, 4, 20), http.StatusNotFound},
+		{"a theme that does not exist", http.MethodPut, "/api/v1/themes/shown", wire.ThemeShownInput{Theme: "retired"}, http.StatusUnprocessableEntity},
+		{"a run for one that does not exist", http.MethodPut, "/api/v1/themes/retired/run", run(4, 1, 4, 20), http.StatusNotFound},
 		{"a run for Everyday", http.MethodPut, "/api/v1/themes/everyday/run", run(1, 1, 12, 31), http.StatusConflict},
 		{"February 30", http.MethodPut, "/api/v1/themes/christmas/run", run(2, 30, 3, 1), http.StatusUnprocessableEntity},
 		{"month 13", http.MethodPut, "/api/v1/themes/christmas/run", run(13, 1, 1, 1), http.StatusUnprocessableEntity},
-		{"stopping one that does not exist", http.MethodDelete, "/api/v1/themes/easter/run", nil, http.StatusNotFound},
+		{"stopping one that does not exist", http.MethodDelete, "/api/v1/themes/retired/run", nil, http.StatusNotFound},
 	} {
 		if resp := apitest.Do(t, parent(), c.method, c.path, c.body); resp.StatusCode != c.want {
 			t.Errorf("%s: %d, want %d", c.name, resp.StatusCode, c.want)

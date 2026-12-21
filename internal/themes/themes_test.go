@@ -33,6 +33,39 @@ func TestTheKeysMatchTheDesignSystem(t *testing.T) {
 	}
 }
 
+func TestSeededRunsAreForThemesTheWallCanDraw(t *testing.T) {
+	t.Parallel()
+	for _, r := range seeded {
+		if !slices.Contains(Keys, r.Theme) {
+			t.Errorf("seeded run for %q, which is not a theme", r.Theme)
+		}
+	}
+}
+
+func TestActiveByDate(t *testing.T) {
+	t.Parallel()
+	runs := seeded
+	for _, c := range []struct {
+		name string
+		day  dates.Date
+		want string
+	}{
+		{"valentines first day", dates.New(2026, 2, 7), "valentines"},
+		{"valentines last day", dates.New(2026, 2, 14), "valentines"},
+		{"day after", dates.New(2026, 2, 15), Everyday},
+		{"halloween", dates.New(2026, 10, 31), "halloween"},
+		{"new year's day is still christmas", dates.New(2027, 1, 1), "christmas"},
+		{"easter has no run", dates.New(2026, 4, 5), Everyday},
+	} {
+		if got := active(c.day, "", runs); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+	if got := active(dates.New(2026, 6, 1), "easter", runs); got != "easter" {
+		t.Errorf("a shown theme with no run: %s, want easter", got)
+	}
+}
+
 func TestActive(t *testing.T) {
 	t.Parallel()
 	christmas := run{Theme: "christmas", FromMonth: 12, FromDay: 1, ToMonth: 1, ToDay: 1}

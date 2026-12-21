@@ -128,6 +128,150 @@ export const spruce: MantineColorsTuple = [
 ];
 
 /**
+Valentine plum, the dark surface of that preset.
+*/
+export const plum: MantineColorsTuple = [
+  '#f1ecef',
+  '#dbcfd6',
+  '#b79fad',
+  '#927085',
+  '#6e405c',
+  '#4a1033',
+  '#3d0d2a',
+  '#2f0a21',
+  '#220717',
+  '#15040e',
+];
+
+/**
+Valentine blush, the family colour of that preset.
+*/
+export const blush: MantineColorsTuple = [
+  '#fff9fb',
+  '#fff0f5',
+  '#ffe1ec',
+  '#ffd1e2',
+  '#ffc2d9',
+  '#ffb3cf',
+  '#d193aa',
+  '#a37384',
+  '#75525f',
+  '#47323a',
+];
+
+/**
+Valentine rose, the banner of that preset.
+*/
+export const rose: MantineColorsTuple = [
+  '#fceff3',
+  '#f7d6e2',
+  '#efadc4',
+  '#e685a7',
+  '#de5c89',
+  '#d6336c',
+  '#af2a59',
+  '#892145',
+  '#621732',
+  '#3c0e1e',
+];
+
+/**
+Easter moss, the dark surface of that preset.
+*/
+export const moss: MantineColorsTuple = [
+  '#eff1ed',
+  '#d8dbd2',
+  '#b1b7a4',
+  '#899277',
+  '#626e49',
+  '#3b4a1c',
+  '#303d17',
+  '#262f12',
+  '#1b220d',
+  '#111508',
+];
+
+/**
+Easter grass, the family colour of that preset.
+*/
+export const grass: MantineColorsTuple = [
+  '#fafdf5',
+  '#f3fbe5',
+  '#e8f7cb',
+  '#dcf4b2',
+  '#d1f098',
+  '#c5ec7e',
+  '#a2c267',
+  '#7e9751',
+  '#5b6d3a',
+  '#374223',
+];
+
+/**
+Easter violet, the banner of that preset.
+*/
+export const violet: MantineColorsTuple = [
+  '#f3f0fc',
+  '#e1d9f7',
+  '#c2b3f0',
+  '#a48de8',
+  '#8567e1',
+  '#6741d9',
+  '#5435b2',
+  '#422a8b',
+  '#2f1e64',
+  '#1d123d',
+];
+
+/**
+Halloween tangerine, the family colour of that preset.
+*/
+export const tangerine: MantineColorsTuple = [
+  '#fff8f1',
+  '#ffeedb',
+  '#ffddb8',
+  '#ffcb94',
+  '#ffba71',
+  '#ffa94d',
+  '#d18b3f',
+  '#a36c31',
+  '#754e23',
+  '#472f16',
+];
+
+/**
+Halloween cauldron, the dark surface of that preset.
+*/
+export const cauldron: MantineColorsTuple = [
+  '#eeedf0',
+  '#d5d1da',
+  '#aaa3b5',
+  '#807691',
+  '#55486c',
+  '#2b1a47',
+  '#23153a',
+  '#1c112d',
+  '#140c21',
+  '#0c0714',
+];
+
+/**
+Halloween pumpkin, the banner of that preset.
+*/
+export const pumpkin: MantineColorsTuple = [
+  '#fdf2ec',
+  '#fadece',
+  '#f6bd9e',
+  '#f19b6d',
+  '#ed7a3d',
+  '#e8590c',
+  '#be490a',
+  '#943908',
+  '#6b2906',
+  '#411903',
+];
+
+/**
 The colours a person can be. A person picks one of these and nothing else,
 so no one is ever the colour of something the screen is saying: yellow is
 the whole family, coral needs attention, and a theme's `active` is what is
