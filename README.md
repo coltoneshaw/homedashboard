@@ -73,7 +73,7 @@ make check
 
 This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
 
-`make test` runs on a Postgres of its own, never the dev database: the compose service `test-db` on 127.0.0.1:5450, one server every checkout shares, which `make test` starts when it is not running (`make test-db-up`). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server that is not a test server (`cluster_name`), so a stray `TEST_DATABASE_URL` cannot point them at real data. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
+`make test` runs on a Postgres of its own, never the dev database: the compose service `test-db`, which `make test` starts when it is not running (`make test-db-up`). Without `WORKER` it is one server every checkout shares, on 127.0.0.1:5450; with `WORKER=N` it is that worker's own, on 5460+N (see Working side by side). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server whose `cluster_name` is not exactly the test server's they were told to use (`TEST_DB_CLUSTER`, `homedashboard-test` when unset), so a stray `TEST_DATABASE_URL` cannot point them at real data or at another worker's server. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`, and as a worker also `TEST_DB_CLUSTER`, both as `make ports` shows them. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
 
 `make ui-e2e` is the browser test and is not part of the gate. It builds the binary, makes an empty scratch database, starts the server on a port of its own, and then does what a new household does: `parent add`, `device add`, open the enrol link, see the wall, unlock Admin with the PIN. It changes nothing in the dev database.
 
@@ -145,17 +145,19 @@ Make variables for development, set once in the shell or on the command line:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `DEV_DB` | `homedashboard`; in a worktree `homedashboard_<folder>` | The database `migrate`, `seed`, `dev`, `run`, `psql`, `db-create` and `db-recreate` use |
-| `LISTEN_ADDR` | `127.0.0.1:8080`; in a worktree `8100` + its slot | Where the Go server binds under `dev`, `dev-backend` and `run` |
-| `VITE_PORT` | `5173`; in a worktree `5200` + its slot | The Vite dev server's port: the one to open under `make dev` |
+| `WORKER` | (unset) | `1` to `9`: a worker's own slot, in any checkout. Sets every default below to the worker's own and refuses the household's database and ports (see Working side by side) |
+| `DEV_DB` | `homedashboard`; in a worktree `homedashboard_<folder>`; with `WORKER` `homedashboard_w<N>` | The database `migrate`, `seed`, `dev`, `run`, `psql`, `db-create` and `db-recreate` use |
+| `LISTEN_ADDR` | `127.0.0.1:8080`; in a worktree `8100` + its slot; with `WORKER` `8400` + N | Where the Go server binds under `dev`, `dev-backend` and `run` |
+| `VITE_PORT` | `5173`; in a worktree `5200` + its slot; with `WORKER` `5400` + N | The Vite dev server's port: the one to open under `make dev` |
 | `DEV_PUBLIC_URL` | `http://localhost:$VITE_PORT` | `PUBLIC_URL` for `dev`, `dev-backend` and `seed`, so enrol links point at Vite |
 | `DB_PORT` | `5440` | The dev Postgres port on the host |
-| `TEST_DB_PORT` | `5450` | The shared test Postgres port on the host |
+| `TEST_DB_PORT` | `5450`; with `WORKER` `5460` + N | The test Postgres port on the host: the shared one, or the worker's own |
+| `TEST_DB_CLUSTER` | `homedashboard-test`; with `WORKER` `homedashboard-test-w<N>` | The test server's `cluster_name`. The tests refuse a server whose name is not exactly this, and it must be `homedashboard-test` or start with `homedashboard-test-` |
 | `E2E_DB`, `E2E_ADDR` | `$DEV_DB_e2e`, the `LISTEN_ADDR` port + 1000 | The browser test's scratch database and server address |
 
 ## Working side by side
 
-Several checkouts (git worktrees) can be worked on at once on one machine. They share one dev Postgres container and one test Postgres container, and nothing else: each has its own dev database, server port and Vite port, and each test its own database.
+Several checkouts (git worktrees) can be worked on at once on one machine. They share one dev Postgres container and, unless they set `WORKER`, one test Postgres container, and nothing else: each has its own dev database, server port and Vite port, and each test its own database.
 
 Nothing has to be set: the main checkout has the household's database and ports, and a worktree has a database named for its folder and ports from a slot its folder name hashes to, the same every time. `make ports` shows them; exporting `DEV_DB`, `LISTEN_ADDR` or `VITE_PORT` still wins.
 
@@ -172,9 +174,36 @@ make dev
 - `make db-list` shows every database on the dev Postgres; `make db-drop DB=<name>` drops one. A database there lasts until it is dropped, so it is also the place for one a test or a screen should keep for a while. The household's `homedashboard` is never dropped by `db-drop`.
 - `make db-up` from any checkout starts or finds the same container (the compose project is named).
 - **Never** run `make db-down` or `make db-reset` while someone else is working: they take the dev database away from every checkout. `make db-create` and `make db-recreate` touch `DEV_DB` only.
-- `make check` uses no dev database: tests make their own databases on the shared test Postgres, so gates in different checkouts never collide. **Never** run `make test-db-down` while another checkout is testing: it fails their run. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
+- `make check` uses no dev database: tests make their own databases on the test Postgres (the shared one, or a worker's own), so gates in different checkouts never collide. **Never** run `make test-db-down` without `WORKER` while another checkout is testing: it stops the shared test server and fails their run. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
 - When a checkout is finished with, take its database and its directory away: `make db-drop DB=homedashboard_homedashboard_p3`, then `git worktree remove ../homedashboard-p3` from the main checkout.
 - A checkout's dev database holds only the migrations that checkout has. After merging a lower-numbered migration into a database that already has a higher one, run `make db-recreate`.
+
+### Workers
+
+A worker (a person or an agent working beside others) picks a slot with one variable, `WORKER=1` to `9`, exported once in its shell or given to each `make`. It gives the worker its own dev database, server, Vite and browser test ports, and its own test server, in ranges no hashed worktree slot reaches. It works the same in any checkout, the main one included: with `WORKER` set the checkout is never treated as the main one.
+
+| | No `WORKER` | `WORKER=N` |
+|---|---|---|
+| Dev database | `homedashboard` (main) or `homedashboard_<folder>` | `homedashboard_w<N>` |
+| Server | 8080 (main) or 8100 + slot | 8400 + N |
+| Vite | 5173 (main) or 5200 + slot | 5400 + N |
+| Browser test | the server's port + 1000 | 9400 + N |
+| Test server | compose project `homedashboard-test` on 5450, shared | `homedashboard-test-w<N>` on 5460 + N, the worker's own |
+
+```bash
+export WORKER=2
+make ports                                 # homedashboard_w2, 127.0.0.1:8402, 5402, test server on 5462
+make db-up db-create migrate seed
+make test                                  # starts homedashboard-test-w2 if it is not running
+make dev                                   # open http://localhost:5402
+make test-db-down                          # stops homedashboard-test-w2 only
+```
+
+- Exporting `DEV_DB`, `LISTEN_ADDR`, `VITE_PORT`, `TEST_DB_PORT` or `TEST_DB_CLUSTER` still wins over what `WORKER` gives.
+- With `WORKER` set, `dev`, `dev-backend`, `dev-frontend`, `run`, `seed`, `migrate`, `migrate-down`, `db-create` and `db-recreate` refuse to start when `DEV_DB` or `DATABASE_URL` names the household's `homedashboard`, or the server or Vite is on 8080 or 5173.
+- Anything other than one number from 1 to 9 is refused with a message; an empty `WORKER` is the same as unset.
+- A worker's test server stays up until it is stopped. `make test-db-down` with `WORKER` set stops that worker's and no other: not another worker's, not the shared one.
+- Two workers in one checkout still share its `bin/`, `tmp/`, `.tools`, `web/node_modules` and generated files; a worker with its own worktree shares none of them.
 
 ## Deploying
 
