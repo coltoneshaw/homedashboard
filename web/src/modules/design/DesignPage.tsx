@@ -126,6 +126,8 @@ interface PlantDraft {
   room: string;
   dryAfterDays: number;
   isIndoors: boolean;
+  repottedOn: string;
+  waterAt: string;
   waterers: readonly number[];
 }
 
@@ -134,6 +136,8 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'select', key: 'room', label: 'Room', options: ['Kitchen', 'Porch', 'Office'] },
   { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
+  { kind: 'date', key: 'repottedOn', label: 'Last repotted' },
+  { kind: 'time', key: 'waterAt', label: 'Water at' },
   { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
 ];
 const [colton, haley, philip, winston] = samplePeople;
@@ -160,6 +164,8 @@ export function DesignPage() {
     room: 'Kitchen',
     dryAfterDays: 3,
     isIndoors: true,
+    repottedOn: '2026-12-01',
+    waterAt: '08:00',
     waterers: [],
   });
   const [turn, setTurn] = useState(0);

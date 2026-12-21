@@ -306,6 +306,31 @@ describe('the bases', () => {
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Fig', days: 3 });
   });
 
+  it('asks for a day and a time of day, and says when one is missing', async () => {
+    interface Visit {
+      day: string;
+      at: string;
+    }
+    const fields: readonly FormField<Visit>[] = [
+      { kind: 'date', key: 'day', label: 'Day', isRequired: true },
+      { kind: 'time', key: 'at', label: 'Time' },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      const [draft, setDraft] = useState<Visit>({ day: '', at: '' });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+    renderUi(<Sample />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Day is needed')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText(/^Day/), '2026-12-24');
+    await userEvent.type(screen.getByLabelText(/^Time/), '09:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ day: '2026-12-24', at: '09:30' });
+  });
+
   it('picks several people by their faces in a form', async () => {
     interface Trip {
       who: readonly number[];

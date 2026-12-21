@@ -51,6 +51,18 @@ interface WordsField<Values> extends Shown<Values> {
   swatches?: readonly string[] | ((draft: Values) => readonly string[]);
 }
 
+interface MomentField<Values> extends Shown<Values> {
+  /**
+  A day is the API's `YYYY-MM-DD` and a time of day its `HH:MM`, which is
+  what the input holds, so nothing is converted in between.
+  */
+  kind: 'date' | 'time';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
+}
+
 interface ChoiceField<Values> extends Shown<Values> {
   kind: 'select';
   key: KeysOf<Values, string>;
@@ -90,6 +102,7 @@ an answer wrong.
 */
 export type FormField<Values> =
   | WordsField<Values>
+  | MomentField<Values>
   | ChoiceField<Values>
   | NumberField<Values>
   | SwitchField<Values>
@@ -109,6 +122,14 @@ function problemWith<Values>(field: FormField<Values>, value: unknown): string |
     case 'number': {
       const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
       return isInRange ? undefined : `A whole number from ${field.min} to ${field.max}`;
+    }
+    case 'date':
+    case 'time': {
+      const moment = typeof value === 'string' ? value : '';
+      if (moment === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      const isRight =
+        field.kind === 'date' ? /^\d{4}-\d{2}-\d{2}$/.test(moment) : /^\d{2}:\d{2}$/.test(moment);
+      return isRight ? undefined : `Check ${field.label.toLowerCase()}`;
     }
     case 'select':
     case 'switch':
@@ -170,6 +191,22 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           required={field.isRequired === true}
           inputMode="numeric"
           autoComplete="off"
+          value={words}
+          error={error}
+          onChange={(event) => {
+            write(event.currentTarget.value);
+          }}
+        />
+      );
+    }
+    case 'date':
+    case 'time': {
+      return (
+        <TextInput
+          type={field.kind}
+          label={field.label}
+          description={field.description}
+          required={field.isRequired === true}
           value={words}
           error={error}
           onChange={(event) => {

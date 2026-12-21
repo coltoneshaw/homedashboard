@@ -71,6 +71,12 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
       const isRight = value === '' || !field.pattern || field.pattern.test(value);
       return isRight ? value : undefined;
     }
+    case 'date': {
+      return typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})?$/.test(value) ? value : undefined;
+    }
+    case 'time': {
+      return typeof value === 'string' && /^(\d{2}:\d{2})?$/.test(value) ? value : undefined;
+    }
     case 'select': {
       const isOffered = field.options.some(
         (option) => (typeof option === 'string' ? option : option.value) === value,
