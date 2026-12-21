@@ -11,7 +11,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 | Frontend, a component | `make ui-test` | yes | a part of the design system, a hook, one screen's behaviour |
 | Frontend, a module end to end | `make ui-test` | yes | a module's pages, tiles and Admin as the shell mounts them, over a stubbed server |
 | Schemes | both | yes | the rules themselves: every table, query, migration, catalogue entry and theme |
-| Browser | `make ui-e2e` | no | what only the real binary in a real browser shows |
+| Browser | `make e2e` | no | what only the real binary in a real browser shows |
 
 ## 2. Go
 
@@ -83,13 +83,15 @@ Some tests check the rules rather than a behaviour, and fail with the rule in th
 
 The framework is in place and deliberately almost empty.
 
-- `make ui-e2e` builds the binary, creates an empty scratch database, starts the server on its own port (it migrates as it starts), seeds the sample family, runs `web/e2e`, and drops the database. It never touches the dev database. `E2E_VERBOSE=1` shows the server's log; `E2E_BASE_URL` runs against a server that is already up.
+- `make e2e` (the same as `make ui-e2e`) builds the binary, creates an empty scratch database, starts the server on its own port (it migrates as it starts), seeds the sample family, runs `web/e2e`, and drops the database. It never touches the dev database. `E2E_VERBOSE=1` shows the server's log; `E2E_BASE_URL` runs against a server that is already up.
 - `web/e2e/wall.ts` gives a spec an enrolled browser: `import { test } from './wall'`, and `page` is the wall. Asking for `asParent` too gives it after a parent's PIN.
+- `web/e2e/family.ts` is the fixture family, Alex and Jo (parents) and Finn and Wren (kids), and the seed's PINs. The binary's own seed has other names, so `seed.ts` renames the four through a parent's session before the first test. A spec, a screenshot or a fixture here uses these names and no others.
+- `web/e2e/journeys.spec.ts` holds the smoke journeys: a parent's PIN on the pad into Admin, People listing the four, Today opening on the wall. `smoke.spec.ts` keeps the load, deep link and integrations checks. The journey "a chore ticked on one screen shows on another" is skipped until `internal/chores` keeps rows (today it is the Foundation stub).
 - It is not part of `make check` or CI.
 
 What belongs here is only what a component test cannot see: the bundle loading from the binary, a deep link, cookies and enrolment across a reload, live updates between two browsers, drag and drop on a real layout. A module's own flows are `renderModule` tests, which run in milliseconds and are typed against the API.
 
-When to add more: once modules keep real data, add one spec per journey the family depends on (enrol a wall, tick a chore on one screen and see it on another, a kid locked out of a change), and put `ui-e2e` into the gate then. Until then the three smoke tests are the whole suite.
+When to add more: once modules keep real data, add one spec per journey the family depends on (tick a chore on one screen and see it on another, a kid locked out of a change), and put `e2e` into the gate then.
 
 ## 6. Adding a test
 

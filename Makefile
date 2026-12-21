@@ -83,7 +83,7 @@ export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/p
 export TEST_DB_PORT
 TEST_DB := docker compose --progress quiet -p $(APP)-test --profile test
 
-# The browser test (`make ui-e2e`) has a database and a port of its own, both
+# The browser test (`make e2e`, or `make ui-e2e`) has a database and a port of its own, both
 # derived from the checkout's, so it never touches DEV_DB or a server someone
 # has running, and two checkouts can run it at once.
 E2E_DB   ?= $(DEV_DB)_e2e
@@ -113,7 +113,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports \
         migrate migrate-down migrate-status seed psql \
@@ -250,6 +250,8 @@ ui-e2e: build ## Playwright against the real binary on a scratch database (needs
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@cd $(WEB_DIR) && E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
+
+e2e: ui-e2e ## The same as ui-e2e: the browser smoke suite
 
 ui-build: ## Build the frontend into the Go embed directory
 	@cd $(WEB_DIR) && $(YARN) build
