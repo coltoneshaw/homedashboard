@@ -23,7 +23,8 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Theme presets | `boards/V2Themes.dc.html` | `screenshots/V2Themes*.png` | Drafted: Christmas, Valentine's, Easter, Halloween, Birthday. Each swaps banner, colour scheme and decoration |
 | Admin, rewards tab | `boards/V2AdminRewards.dc.html` | `screenshots/V2AdminRewards.png` | Drafted |
 | Admin, themes tab | `boards/V2AdminThemes.dc.html` | `screenshots/V2AdminThemes*.png` | Drafted |
-| Calendar, Meals, House, Movies, Money | | | Not drawn |
+| Money | `boards/V2Money.dc.html` | `screenshots/V2Money.png` | Drafted; the parents-only tiles are not drawn |
+| Calendar, Meals, House, Movies | | | Not drawn |
 | Personal dashboard (adult) | | | Not drawn |
 | Idle photo collage, PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
