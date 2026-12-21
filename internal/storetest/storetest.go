@@ -8,10 +8,13 @@
 // by whoever first notices the migrations changed.
 //
 // TEST_DATABASE_URL must point at a test Postgres: the compose service
-// test-db, one server every checkout shares, which `make test` starts, here
-// and in CI. Each test's database is its own, named for when it was made, and
-// a run sweeps away what a killed run left behind (sweep). A test refuses any server whose cluster_name is not TestCluster, so
-// it can never make its databases on the dev server and the family's data.
+// test-db, which `make test` starts, here and in CI. Without WORKER that is
+// one server every checkout shares; a worker has one of its own. Each test's
+// database is its own, named for when it was made, and a run sweeps away what
+// a killed run left behind (sweep). A test refuses any server whose
+// cluster_name is not exactly the one TEST_DB_CLUSTER names (DefaultCluster
+// when unset), so it can never make its databases on the dev server and the
+// family's data, nor on another worker's test server.
 // When it is unset the test FAILS rather than skips: a silent skip reports
 // green for a suite that never ran.
 package storetest
@@ -57,9 +60,37 @@ func OpenUnmigrated(t *testing.T) *store.DB {
 	return openScratch(t, clock.System(), "")
 }
 
-// TestCluster is the cluster_name a test server is started with
-// (compose.yaml, test-db). A server without it is not one the tests may use.
-const TestCluster = "homedashboard-test"
+// DefaultCluster is the cluster_name of the shared test server (compose.yaml,
+// test-db). A worker's own server is named DefaultCluster + "-w<N>", and the
+// Makefile hands that name to the tests in TEST_DB_CLUSTER. A server whose
+// name is not the expected one is not one the tests may use.
+const DefaultCluster = "homedashboard-test"
+
+// wantCluster is the cluster_name the tests expect, from the value of
+// TEST_DB_CLUSTER: DefaultCluster when it is empty.
+func wantCluster(env string) string {
+	if env == "" {
+		return DefaultCluster
+	}
+	return env
+}
+
+// isTestServer refuses unless got, the server's cluster_name, is exactly
+// want. want itself must name a test server, DefaultCluster or a name that
+// starts with DefaultCluster + "-", so a stray TEST_DB_CLUSTER cannot declare
+// some other server one.
+func isTestServer(got, want string) error {
+	if want != DefaultCluster && !strings.HasPrefix(want, DefaultCluster+"-") {
+		return fmt.Errorf("TEST_DB_CLUSTER is %q, which does not name a test server (want %q or %q followed by a suffix): "+
+			"use `make test`, or export TEST_DB_CLUSTER as the Makefile does", want, DefaultCluster, DefaultCluster+"-")
+	}
+	if got != want {
+		return fmt.Errorf("TEST_DATABASE_URL is not the test server it should be (cluster_name %q, want %q): "+
+			"the tests make and drop databases, and will not do it on a server that may hold real data or another worker's tests. "+
+			"Use `make test`, or export TEST_DATABASE_URL and TEST_DB_CLUSTER as the Makefile does (make ports)", got, want)
+	}
+	return nil
+}
 
 var (
 	checkOnce sync.Once
@@ -82,7 +113,7 @@ func adminURL(t *testing.T) string {
 	admin := os.Getenv("TEST_DATABASE_URL")
 	if admin == "" {
 		t.Fatal("TEST_DATABASE_URL is not set: use `make test`, " +
-			"or start the test server with `make test-db-up` and export TEST_DATABASE_URL as the Makefile does")
+			"or start the test server with `make test-db-up` and export TEST_DATABASE_URL and TEST_DB_CLUSTER as the Makefile does")
 	}
 	checkOnce.Do(func() {
 		if errCheck = checkTestServer(admin); errCheck == nil {
@@ -161,12 +192,7 @@ func checkTestServer(admin string) error {
 	if err := conn.QueryRow(ctx, `SELECT current_setting('cluster_name')`).Scan(&cluster); err != nil {
 		return fmt.Errorf("ask TEST_DATABASE_URL what it is: %w", err)
 	}
-	if cluster != TestCluster {
-		return fmt.Errorf("TEST_DATABASE_URL is not a test server (cluster_name %q, want %q): "+
-			"the tests make and drop databases, and will not do it on a server that may hold real data. "+
-			"Use `make test`, or export TEST_DATABASE_URL as the Makefile does", cluster, TestCluster)
-	}
-	return nil
+	return isTestServer(cluster, wantCluster(os.Getenv("TEST_DB_CLUSTER")))
 }
 
 // urlFor is the admin URL pointed at another database on the same server.

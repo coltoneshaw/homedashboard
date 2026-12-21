@@ -55,3 +55,37 @@ func TestASweepTakesOnlyWhatAKilledRunLeft(t *testing.T) {
 		}
 	}
 }
+
+// TestOnlyTheNamedTestServerIsUsed holds the refusal that keeps tests off
+// real data and off another worker's server: the server's cluster_name must
+// be exactly the expected one, and the expected one must name a test server.
+// It needs no server.
+func TestOnlyTheNamedTestServerIsUsed(t *testing.T) {
+	t.Parallel()
+	if got := wantCluster(""); got != DefaultCluster {
+		t.Errorf("wantCluster(\"\") = %q, want %q", got, DefaultCluster)
+	}
+	if got := wantCluster("homedashboard-test-w2"); got != "homedashboard-test-w2" {
+		t.Errorf("wantCluster(w2) = %q, want it unchanged", got)
+	}
+
+	for _, c := range []struct {
+		name, got, want string
+		ok              bool
+	}{
+		{"the shared server", "homedashboard-test", "homedashboard-test", true},
+		{"a worker's own server", "homedashboard-test-w1", "homedashboard-test-w1", true},
+		{"the dev server, which has no cluster_name", "", "homedashboard-test", false},
+		{"another worker's server", "homedashboard-test-w2", "homedashboard-test-w1", false},
+		{"the shared server for a worker", "homedashboard-test", "homedashboard-test-w1", false},
+		{"a worker's server for the shared one", "homedashboard-test-w1", "homedashboard-test", false},
+		{"a name that only starts the same", "homedashboard-testing", "homedashboard-test", false},
+		{"a server named by a stray TEST_DB_CLUSTER", "homedashboard", "homedashboard", false},
+		{"a look-alike TEST_DB_CLUSTER", "homedashboard-testx", "homedashboard-testx", false},
+	} {
+		err := isTestServer(c.got, c.want)
+		if (err == nil) != c.ok {
+			t.Errorf("%s: isTestServer(%q, %q) = %v, want ok %v", c.name, c.got, c.want, err, c.ok)
+		}
+	}
+}
