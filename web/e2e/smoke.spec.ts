@@ -33,7 +33,7 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/integrations');
   const built = page.getByRole('list', { name: 'Integrations' });
   await expect(built.getByRole('listitem', { name: 'Google Calendar' })).toBeVisible();
-  await expect(built.getByRole('listitem', { name: 'Budget' })).toBeVisible();
+  await expect(built.getByRole('listitem', { name: 'YNAB' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
   // An integration's own link narrows the log to it.
   await built

@@ -1,9 +1,9 @@
 import { test as base, expect } from '@playwright/test';
 
 /**
-The seed's PINs: a parent's, and a kid's.
+The seed's PINs: both are parents' (the seed's kids have none).
 */
-const pins = { parent: '1234', kid: '4321' } as const;
+const pins = { parent: '1234', otherParent: '4321' } as const;
 
 /**
 `test` for a flow on the wall. Its `page` is a browser the family has
