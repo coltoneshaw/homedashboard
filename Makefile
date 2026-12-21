@@ -58,30 +58,57 @@ GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 # wins. Two folders can hash to one slot; `make dev` then refuses to start
 # on a port that is taken, and says which.
 #
+# A worker (a person or an agent working beside others) picks a slot on
+# purpose instead: WORKER=1 to 9, exported once or given on the command line.
+# It works the same in any checkout, the main one included, and gives the
+# worker its own dev database, ports and test server, in ranges no hashed
+# slot reaches:
+#
+#   WORKER=2  ->  homedashboard_w2, 127.0.0.1:8402, Vite 5402, browser test 9402,
+#                 test server homedashboard-test-w2 on 5462
+#
+# With WORKER set the checkout is never the main one: not the household's
+# database, not 8080, not 5173, and the dev targets refuse them (worker-guard).
+# Unset, nothing changes.
+#
 # DEV_DB is the database `make migrate`, `make seed`, `make dev`, `make run`
 # and `make psql` use. LISTEN_ADDR is where the Go server binds in
 # development. VITE_PORT is the Vite dev server's port, and the one to open in
 # a browser under `make dev`.
+WORKER ?=
+ifneq ($(strip $(WORKER)),)
+ifeq ($(and $(filter 1,$(words $(WORKER))),$(filter 1 2 3 4 5 6 7 8 9,$(WORKER))),)
+$(error WORKER must be one number from 1 to 9, got '$(WORKER)'. Unset it to use this checkout's own database and ports)
+endif
+endif
+WORKER := $(strip $(WORKER))
 CHECKOUT := $(notdir $(CURDIR))
-# A worktree's .git is a file; only the main checkout's is a directory.
-IS_MAIN  := $(if $(wildcard .git/HEAD),yes,)
+# A worktree's .git is a file; only the main checkout's is a directory. A
+# worker is never the main checkout, wherever it works.
+IS_MAIN  := $(if $(WORKER),,$(if $(wildcard .git/HEAD),yes,))
 SLOT     := $(shell echo $$(( $$(printf %s '$(CHECKOUT)' | cksum | cut -d' ' -f1) % 200 + 1 )))
 DB_PORT     ?= 5440
-DEV_DB      ?= $(if $(IS_MAIN),$(APP),$(APP)_$(shell printf %s '$(CHECKOUT)' | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '_' | cut -c1-44))
-LISTEN_ADDR ?= 127.0.0.1:$(if $(IS_MAIN),8080,$(shell echo $$(( 8100 + $(SLOT) ))))
-VITE_PORT   ?= $(if $(IS_MAIN),5173,$(shell echo $$(( 5200 + $(SLOT) ))))
+DEV_DB      ?= $(if $(WORKER),$(APP)_w$(WORKER),$(if $(IS_MAIN),$(APP),$(APP)_$(shell printf %s '$(CHECKOUT)' | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '_' | cut -c1-44)))
+LISTEN_ADDR ?= 127.0.0.1:$(if $(WORKER),$(shell echo $$(( 8400 + $(WORKER) ))),$(if $(IS_MAIN),8080,$(shell echo $$(( 8100 + $(SLOT) )))))
+VITE_PORT   ?= $(if $(WORKER),$(shell echo $$(( 5400 + $(WORKER) ))),$(if $(IS_MAIN),5173,$(shell echo $$(( 5200 + $(SLOT) )))))
 LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
 export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
 export DB_PORT
 
-# The tests' Postgres: the compose service test-db, one server for every
-# checkout, in memory, on TEST_DB_PORT, and never the dev one. `make test`
-# starts it; each test makes and drops a database of its own on it, and
-# storetest refuses any server that is not a test server.
-TEST_DB_PORT ?= 5450
+# The tests' Postgres: the compose service test-db, in memory, on
+# TEST_DB_PORT, and never the dev one. Without WORKER it is one server every
+# checkout shares (project homedashboard-test on 5450); a worker has one of its
+# own (homedashboard-test-w<N> on 5460+N), so stopping it touches nobody else.
+# `make test` starts it; each test makes and drops a database of its own on
+# it, and storetest refuses any server whose cluster_name is not exactly
+# TEST_DB_CLUSTER, so a worker's tests never run on another worker's server.
+TEST_DB_PORT    ?= $(if $(WORKER),$(shell echo $$(( 5460 + $(WORKER) ))),5450)
+TEST_DB_CLUSTER ?= $(APP)-test$(if $(WORKER),-w$(WORKER))
+TEST_DB_PROJECT := $(APP)-test$(if $(WORKER),-w$(WORKER))
 export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/postgres?sslmode=disable
 export TEST_DB_PORT
-TEST_DB := docker compose --progress quiet -p $(APP)-test --profile test
+export TEST_DB_CLUSTER
+TEST_DB := docker compose --progress quiet -p $(TEST_DB_PROJECT) --profile test
 
 # The browser test (`make ui-e2e`) has a database and a port of its own, both
 # derived from the checkout's, so it never touches DEV_DB or a server someone
@@ -115,7 +142,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports \
+        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports worker-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
@@ -175,7 +202,7 @@ lint-fix: $(GOLANGCI_LINT) ## golangci-lint with autofix
 vet: ## go vet
 	@go vet $(PKGS)
 
-test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on the shared test Postgres
+test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on this checkout's test Postgres (make ports)
 	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
 
 cover: test-db-up ## Go coverage summary
@@ -205,12 +232,12 @@ migrations-lock: test-db-up ## Record new migrations in migrations.lock; `make t
 	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
 	@echo "==> wrote internal/store/migrations/migrations.lock"
 
-test-db-up: ## Start the shared test Postgres (in memory) if it is not running, and wait for it
+test-db-up: ## Start this checkout's test Postgres (in memory) if it is not running, and wait for it
 	@$(TEST_DB) up -d --wait --no-recreate test-db
 
-test-db-down: ## Throw the shared test Postgres away (fails every test run in progress, in every checkout)
+test-db-down: ## Throw this checkout's test Postgres away (without WORKER the shared one: fails every test run in progress, in every checkout)
 	@$(TEST_DB) down
-	@echo "==> removed the test postgres"
+	@echo "==> removed the test postgres $(TEST_DB_PROJECT)"
 
 catalogue: ## Rewrite docs/catalogue.json from the modules; `make ui-test` fails when it is stale
 	@cd $(WEB_DIR) && $(YARN) vitest run src/app/catalogue.test.ts --update >/dev/null
@@ -287,14 +314,29 @@ docker-down: ## Stop the deploy stack and delete its volume
 # ── Local development ───────────────────────────────
 # Migrations apply with `make migrate`, never on air's restart: writing a
 # migration and applying it are two decisions.
-ports: ## This checkout's dev database and ports
+ports: ## This checkout's dev database, ports and test server
 	@echo "checkout     $(CHECKOUT)$(if $(IS_MAIN), (main),)"
+	@echo "WORKER       $(or $(WORKER),(none))"
 	@echo "DEV_DB       $(DEV_DB)"
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
 	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
 	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
+	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
-dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
+# A worker must never reach the household: with WORKER set, a DEV_DB,
+# DATABASE_URL, LISTEN_ADDR or VITE_PORT exported by hand that names the
+# household's database or ports stops every target that would use them. It
+# names the database, never the URL, which may hold a password. Without
+# WORKER it does nothing.
+worker-guard:
+ifneq ($(WORKER),)
+	@[[ "$(DEV_DB)" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
+	@db="$${DATABASE_URL##*/}"; db="$${db%%\?*}"; [[ "$$db" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DATABASE_URL names the household's database '$(APP)'. Unset DATABASE_URL: make derives it from DEV_DB"; exit 1; }
+	@[[ "$(LISTEN_PORT)" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
+	@[[ "$(VITE_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
+endif
+
+dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
@@ -302,22 +344,22 @@ dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PO
 	  (cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev) & \
 	  wait
 
-dev-backend: $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
+dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
-dev-frontend: ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
+dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
-run: ## Run the server once against the dev database, on LISTEN_ADDR
+run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
 # The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
-seed: ## Fill the dev database with the sample family (SEED_ARGS="--reset")
+seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
 	@$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
@@ -339,23 +381,23 @@ dev-db-name-check:
 	@[[ "$(DEV_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ ]] || { echo "!! DEV_DB must be a lower-case identifier, got '$(DEV_DB)'"; exit 1; }
 	@[[ "$(DEV_DB)" != postgres && "$(DEV_DB)" != template0 && "$(DEV_DB)" != template1 ]] || { echo "!! DEV_DB cannot be '$(DEV_DB)'"; exit 1; }
 
-db-create: dev-db-name-check ## Create the DEV_DB database when it is missing
+db-create: worker-guard dev-db-name-check ## Create the DEV_DB database when it is missing
 	@if [ "$$($(DB_ADMIN) psql -U $(APP) -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(DEV_DB)'")" = 1 ]; then \
 		echo "==> database $(DEV_DB) exists"; \
 	else \
 		$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB) && echo "==> created database $(DEV_DB)"; \
 	fi
 
-db-recreate: dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
+db-recreate: worker-guard dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB)
 	@echo "==> recreated database $(DEV_DB)"
 	@$(MAKE) --no-print-directory migrate
 
-migrate: ## Apply pending migrations to DEV_DB
+migrate: worker-guard ## Apply pending migrations to DEV_DB
 	@go run ./cmd/$(APP)-migrate up
 
-migrate-down: ## Roll back one migration on DEV_DB
+migrate-down: worker-guard ## Roll back one migration on DEV_DB
 	@go run ./cmd/$(APP)-migrate down
 
 migrate-status: ## List migrations on DEV_DB
