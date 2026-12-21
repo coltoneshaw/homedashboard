@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   clockIn,
+  clockOf,
   dayIn,
+  instantAt,
   daySpan,
   longDay,
   minutesIn,
@@ -47,5 +49,16 @@ describe('dates', () => {
     expect(weekdayName('2026-12-18')).toBe('Friday');
     expect(daySpan('2026-12-14', '2026-12-20')).toBe('December 14 to 20');
     expect(daySpan('2026-12-28', '2027-01-03')).toBe('December 28 to January 3');
+  });
+
+  it('turns a day and a time on the household clock into an instant and back', () => {
+    const zone = 'America/Chicago';
+    // Winter is six hours behind UTC, summer five.
+    expect(instantAt('2026-12-14', '17:00', zone)).toBe('2026-12-14T23:00:00.000Z');
+    expect(instantAt('2026-07-04', '17:00', zone)).toBe('2026-07-04T22:00:00.000Z');
+    // Either side of the change of clocks keeps the time on the wall.
+    expect(instantAt('2026-03-08', '09:30', zone)).toBe('2026-03-08T14:30:00.000Z');
+    expect(clockOf('2026-12-14T23:00:00.000Z', zone)).toBe('17:00');
+    expect(clockOf('2026-12-14T06:05:00.000Z', zone)).toBe('00:05');
   });
 });

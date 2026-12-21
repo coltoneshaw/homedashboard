@@ -177,3 +177,54 @@ export function stampWords(instant: string, timeZone: string): string {
     parts.find((each) => each.type === type)?.value ?? '';
   return `${part('month')} ${part('day')} ${part('hour')}:${part('minute')}:${part('second')}.${part('fractionalSecond')}`;
 }
+
+/**
+How far a zone's clock is ahead of UTC at an instant, in milliseconds.
+*/
+function offsetAt(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const onTheWall = Date.UTC(
+    read('year'),
+    read('month') - 1,
+    read('day'),
+    read('hour'),
+    read('minute'),
+  );
+  return onTheWall - Math.floor(instant / 60_000) * 60_000;
+}
+
+/**
+The instant it is when a zone's clock says a time on a day, as the API
+takes one: the two a form asks for, `YYYY-MM-DD` and `HH:MM`. A time the
+clocks skip over lands an hour later.
+*/
+export function instantAt(day: Day, clock: string, timeZone: string): string {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const [hour = 0, minute = 0] = clock.split(':').map(Number);
+  const onTheWall = Date.UTC(year, month - 1, date, hour, minute);
+  const first = onTheWall - offsetAt(onTheWall, timeZone);
+  const instant = onTheWall - offsetAt(first, timeZone);
+  return new Date(instant).toISOString();
+}
+
+function twoDigits(count: number): string {
+  return String(count).padStart(2, '0');
+}
+
+/**
+The time of day an instant the API sent falls on, in a zone, as a form
+holds it: `HH:MM`.
+*/
+export function clockOf(instant: string, timeZone: string): string {
+  const minutes = minutesOf(instant, timeZone);
+  return `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
+}

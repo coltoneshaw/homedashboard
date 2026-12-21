@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import type { Day } from '@/lib/dates';
 import { keysFor } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { CalendarFeedInput } from '@/lib/wire';
+import type { CalendarEventInput, CalendarFeedInput } from '@/lib/wire';
 
 const keys = keysFor('calendar');
 
@@ -54,5 +54,40 @@ export function useSetCalendarFeed() {
   return useChange(
     'PUT /calendar/feeds/{id}',
     ({ id, ...body }: CalendarFeedInput & { id: number }) => ({ path: { id }, body }),
+  );
+}
+
+/**
+Adds an event to one of the calendars.
+*/
+export function useAddCalendarEvent() {
+  return useChange('POST /calendar/events', (body: CalendarEventInput) => ({ body }));
+}
+
+/**
+Changes an event, or moves it to another calendar when the body names one.
+`isSeries` changes every occurrence of a repeating event, not just this one.
+*/
+export function useSetCalendarEvent() {
+  return useChange(
+    'PUT /calendar/events/{id}',
+    ({ id, isSeries, body }: { id: number; isSeries: boolean; body: CalendarEventInput }) => ({
+      path: { id },
+      body,
+      ...(isSeries && { query: { series: true } }),
+    }),
+  );
+}
+
+/**
+Removes an event, or every occurrence of a repeating one with `series`.
+*/
+export function useRemoveCalendarEvent() {
+  return useChange(
+    'DELETE /calendar/events/{id}',
+    ({ id, isSeries }: { id: number; isSeries: boolean }) => ({
+      path: { id },
+      ...(isSeries && { query: { series: true } }),
+    }),
   );
 }

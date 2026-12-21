@@ -1,3 +1,4 @@
+import { IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { addDays } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
@@ -15,6 +16,7 @@ import { CalendarBoard } from './CalendarBoard';
 import { FULL } from './calendarBoardIds';
 import { aheadOf, entryOf, monthAround, monthOf, scheduleOf, spansOf } from './calendarViews';
 import { EventDetails } from './EventDetails';
+import { EventForm } from './EventForm';
 import { useCalendarEvents } from './useCalendar';
 
 /**
@@ -59,6 +61,7 @@ export function DayView({
   const family = useFamily();
   const events = useCalendarEvents(now.today, now.today);
   const { onPick, details } = usePicked(events.data?.events ?? []);
+  const [isAdding, setIsAdding] = useState(false);
   const picked = family.people.filter((person) => only.includes(person.id));
   // Someone picked who has since left the family leaves everyone showing, not nobody.
   const shown = picked.length > 0 ? picked : family.people;
@@ -72,6 +75,16 @@ export function DayView({
         label={label}
         owner="family"
         query={events}
+        actions={[
+          {
+            label: 'Add event',
+            icon: IconPlus,
+            isForParents: true,
+            onRun: () => {
+              setIsAdding(true);
+            },
+          },
+        ]}
         {...(isOpenable && {
           onOpen: () => {
             open(FULL);
@@ -90,6 +103,15 @@ export function DayView({
         )}
       </WidgetTile>
       {details}
+      <OffBoard>
+        <EventForm
+          opened={isAdding}
+          day={now.today}
+          onClose={() => {
+            setIsAdding(false);
+          }}
+        />
+      </OffBoard>
     </>
   );
 }
