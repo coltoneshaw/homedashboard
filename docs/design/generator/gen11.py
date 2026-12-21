@@ -19,7 +19,7 @@ def stat(n,t,coral=False):
             '<span style="@FD@font-size:84px;font-weight:700;line-height:1">'+n+'</span><span style="font-size:26px;font-weight:800;line-height:1.1">'+t+'</span></div>')
 def money():
     # Budget overview
-    att=[('Groceries','Over',112),('Eating out','Over',104),('Fuel','Used up',100),('Clothes','Going fast',86)]
+    att=[('Pantry','Over',112),('Takeaway','Over',104),('Commuting','Used up',100),('Wardrobe','Going fast',86)]
     rows=''.join('<div style="display:grid;grid-template-columns:200px 1fr 190px 170px;align-items:center;gap:16px;height:52px;flex-shrink:0"><span style="@FD@font-size:30px;font-weight:600">'+n+'</span>'+bar(p,28,over=(w=='Over'))+'<span style="font-size:24px;font-weight:800;text-align:right">'+str(p)+'% used</span><span style="display:flex;justify-content:flex-end">'+word(w)+'</span></div>' for n,w,p in att)
     overview=tile('Budget overview','December',
         '<div style="display:flex;gap:18px;flex-shrink:0">'+stat('2','categories over',True)+stat('1','used up')+stat('9','on track')+'</div>'
@@ -37,18 +37,18 @@ def money():
         '<div style="flex:1;box-sizing:border-box;border:3px solid @INK@;border-radius:22px;background:@BG@;padding:12px 22px;display:flex;align-items:center;gap:20px"><span style="@FD@font-size:96px;font-weight:700;line-height:1">7</span><span style="font-size:28px;font-weight:800;line-height:1.15">to approve</span></div>'
         '<div style="flex:1;box-sizing:border-box;border:3px solid @INK@;border-radius:22px;background:@BG@;padding:12px 22px;display:flex;align-items:center;gap:20px"><span style="@FD@font-size:96px;font-weight:700;line-height:1">3</span><span style="font-size:28px;font-weight:800;line-height:1.15">with no category</span></div></div>',3)
     # Pots
-    pots=[('Holidays','Sinking fund','f',72),('Car repairs','Sinking fund','f',45),('Jo\'s course','Building up','h',58),('Finn\'s camp','Building up','p',31),('Wren\'s birthday','Sinking fund','k',88)]
+    pots=[('Holidays','Sinking fund','f',72),('Car fund','Sinking fund','f',45),('Jo\'s course','Building up','h',58),('Finn\'s camp','Building up','p',31),('Wren\'s birthday','Sinking fund','k',88)]
     prow=''.join('<div style="display:grid;grid-template-columns:260px 1fr 100px;align-items:center;gap:16px;height:72px;flex-shrink:0"><span style="display:flex;align-items:center;gap:12px;min-width:0"><span style="width:26px;height:26px;flex-shrink:0;border-radius:8px;border:3px solid @INK@;background:@'+c+'@"></span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="@FD@font-size:29px;font-weight:600;line-height:1.05;white-space:nowrap">'+n+'</span><span style="font-size:19px;font-weight:700;color:@MUTE@">'+k+'</span></span></span>'+bar(p,30,fill='@'+c+'@')+'<span style="font-size:26px;font-weight:800;text-align:right">'+str(p)+'%</span></div>' for n,k,c,p in pots)
     potsT=tile('Pots','Building up toward a goal','<div style="display:flex;flex-direction:column;gap:8px">'+prow+'</div>',5)
     # Coming up
-    bills=[('Tue','in 2 days','Power'),('Fri','in 5 days','Phone'),('Mon 28','in a week','Car insurance'),('Thu 31','in 10 days','Internet'),('Fri 1','in 11 days','Rent')]
+    bills=[('Tue','in 2 days','Lights'),('Fri','in 5 days','Mobile'),('Mon 28','in a week','Car cover'),('Thu 31','in 10 days','Broadband'),('Fri 1','in 11 days','Home loan')]
     brow=''.join('<div style="display:grid;grid-template-columns:120px 1fr auto;align-items:center;gap:14px;height:72px;flex-shrink:0"><span style="@FD@font-size:28px;font-weight:700;box-sizing:border-box;border:3px solid @INK@;border-radius:16px;background:@BG@;text-align:center;padding:8px 0">'+d+'</span><span style="@FD@font-size:30px;font-weight:600">'+n+'</span><span style="font-size:22px;font-weight:800;color:@MUTE@">'+w+'</span></div>' for d,w,n in bills)
     coming=tile('Coming up','Bills this fortnight','<div style="display:flex;flex-direction:column;gap:8px">'+brow+'</div>',4)
     # Year so far
     months=['J','F','M','A','M','J','J','A','S','O','N','D']
     over={2,6,10}
     cells=''.join('<span style="height:92px;box-sizing:border-box;border:3px solid @INK@;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:800;background:'+('@CORAL@' if i in over else ('#fff' if i<11 else '@BG@;border-style:dashed'))+'"><span>'+m+'</span></span>' for i,m in enumerate(months))
-    year=tile('Year so far','Groceries',
+    year=tile('Year so far','Pantry',
         '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex-shrink:0">'+cells+'</div>'
         '<div style="margin-top:auto;display:flex;flex-direction:column;gap:6px"><span style="@FD@font-size:46px;font-weight:700;line-height:1.05">Over in 3 of 11 months</span><span style="font-size:22px;font-weight:700;color:@MUTE@">Coral months went over. December is still going.</span></div>',3)
     right=pill('Parents only until you show a part of it',fs=22)+pill('Updated 8 minutes ago',bg='@f@',fs=22)
