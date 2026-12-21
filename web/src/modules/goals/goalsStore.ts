@@ -1,8 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { useFollowable } from '@/shared/board';
-import type { Metric } from '@/shared/board';
 import { goalPercent } from '@/shared/ds';
-import type { GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
+import type { GoalLinkOption, GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
 
@@ -174,18 +172,6 @@ function relinked(goal: Goal, linkId: string): Goal {
   return linkId === '' ? kept : { ...kept, linkId };
 }
 
-/**
-Gives each goal that follows something its number, status and history from there.
-*/
-function withLinks(goals: readonly Goal[], metrics: readonly Metric[]): readonly Goal[] {
-  return goals.map((goal) => {
-    const link = metrics.find((metric) => metric.id === goal.linkId);
-    if (!link) return goal;
-    const { progress, status, history } = link;
-    return { ...goal, progress, status, ...(history && { history }) };
-  });
-}
-
 function statusOf(parts: readonly { status: GoalStatusName }[]): GoalStatusName {
   if (parts.some((part) => part.status === 'behind')) return 'behind';
   return parts.some((part) => part.status === 'push') ? 'push' : 'on-track';
@@ -245,14 +231,15 @@ exist: they last while the app is open and start again on reload.
 */
 export function useGoals() {
   const stored = useSyncExternalStore(subscribe, () => state.goals);
-  const metrics = useFollowable();
-  const linkOf = (linkId: string | undefined) => metrics.find((metric) => metric.id === linkId);
+  // A draft goal follows nothing: the module is rebuilt on its own server.
+  const links: readonly GoalLinkOption[] = [];
+  const linkOf = (_linkId: string | undefined): GoalLinkOption | undefined => undefined;
   return {
-    goals: withGroups(withLinks(stored, metrics)),
+    goals: withGroups(stored),
     /**
-    Everything on the dashboard a goal can follow, from whichever modules are switched on.
+    Everything on the dashboard a goal can follow: nothing, for now.
     */
-    links: metrics,
+    links,
     linkOf,
     add,
     update,

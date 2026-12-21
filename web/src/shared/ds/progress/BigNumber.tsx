@@ -1,4 +1,5 @@
 import { Group, Stack } from '@mantine/core';
+import { Figure } from '../base/Figure';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
@@ -16,13 +17,14 @@ interface BigNumberProperties {
 }
 
 /**
-A goal as one big number, for a goal that only needs a glance.
+A goal as one big number, for a goal that only needs a glance. The number
+is a `Figure`, so it hides with the rest of the screen's numbers.
 */
 export function BigNumber({ big, small }: BigNumberProperties) {
   return (
     <Group gap="md" align="center" wrap="nowrap">
       <Title order={1} className={pick(classes, 'count')}>
-        {big}
+        <Figure value={big} />
       </Title>
       <Stack gap={0}>
         <Text kind="strong">{small}</Text>

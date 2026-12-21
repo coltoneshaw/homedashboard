@@ -363,10 +363,11 @@ A module's Admin section is a `CrudAdmin` from `@/shared/admin`, named in the mo
 | may this request change something that is this person's? | `kit.ActFor(ctx, personID)` | yes for a parent, for the wall with nobody signed in, and for a token; a kid who has signed in only for themselves. `home.ErrForbidden` otherwise, which `kit.Fail` answers as 403 |
 | may this request see or change something private to its owner? | `kit.OnlyOwner(ctx, ownerID)`, or `kit.IsOwner` to leave a row out of a list | only the owner, signed in as themselves: not the other parent, the wall or a token |
 | who did it, to write down? | `kit.Actor(ctx)` | the person signed in, or nobody for the wall and a token |
+| a write that is somebody's act (a logged run, a tick that earns stars): who did it, and who entered it? | `kit.DoneBy(ctx, s.deps.DB, personID)` | a signed-in kid: the kid, whoever is named. A signed-in parent: themselves for 0, otherwise the named person, entered by the parent (`kit.Refuse` for someone not active, `store.ErrNotFound` for nobody's id). Refused with the kit's own sentence for the wall with nobody signed in ("Tap your face first.") and a proxy sign-in linked to no person; `home.ErrForbidden` for a token |
 
 The wall is the family's shared screen, so with nobody signed in it may act for anyone, and anything a child does there takes the person from the request, not the session. Kid lock is what closes a wall, and it is the platform's. A job has no principal.
 
-A rule that is not one of these three is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
+A rule that is not one of these four is the module's own (a chore only its helper may tick): write it as a function in the module that returns `home.ErrForbidden`, and use `auth.From(ctx)` for the principal (`.Parent()`, `.Is(personID)`, `.PersonID`). When a second module needs the same rule, it moves into `who.go` with a row in its test's table; do not copy it.
 
 ## 9. Testing a module
 

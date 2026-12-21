@@ -1,5 +1,5 @@
-import { Group, Indicator, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { IconMicrophone, IconVolume } from '@tabler/icons-react';
+import { Group, Indicator, Popover, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { IconMicrophone, IconUsers, IconVolume } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { Icon } from '../base/Icon';
 import type { IconPicture } from '../base/Icon';
@@ -31,16 +31,49 @@ interface DockPerson {
 }
 
 /**
-Where the faces in the dock lead on a screen, and which one is chosen.
+Where each person's page is on a screen, for Pages and My page, and whose
+page is being shown.
 */
 export interface DockFaces {
   href: (id: number) => string;
   /**
-  What a face is called for screen readers: "Philip's goals".
+  What a link to someone's page is called: "Philip's goals".
   */
   label: (name: string) => string;
+  /**
+  Whose page this screen is showing, marked in Pages.
+  */
   activeId?: number;
 }
+
+/**
+Who is here on this screen, and what a tap on a face and Done do. The shell
+fills it from the session; the dock only draws it.
+*/
+export interface DockHere {
+  /**
+  Who is signed in on this screen. Their face is ringed.
+  */
+  personId?: number;
+  /**
+  The kid a parent who is here is acting for: their face is ringed, the
+  parent's keeps a small mark, and the dock reads "Alex for Finn".
+  */
+  actingForId?: number;
+  /**
+  A face was tapped: "this is me".
+  */
+  onFace: (id: number) => void;
+  /**
+  Done was tapped: being here ends.
+  */
+  onDone: () => void;
+}
+
+const meDefault: DockFaces = {
+  href: (id) => `/me/${String(id)}`,
+  label: (name) => `${name}'s day`,
+};
 
 interface DockProperties {
   /**
@@ -56,16 +89,24 @@ interface DockProperties {
   onToggleReading: () => void;
   onTalk: () => void;
   /**
-  What tapping a face does on this screen. Left out, a face opens that
-  person's own dashboard. A screen that can show itself for one person
-  (Goals) points the faces at that instead.
+  Where Pages and My page lead on this screen. Left out, each person's own
+  dashboard. A screen that can show itself for one person (Goals) points
+  them at that instead.
   */
   faces?: DockFaces;
+  /**
+  Who is here. Left out, nobody, and a face does nothing.
+  */
+  here?: DockHere;
 }
 
 /**
 The bar along the bottom of every wall screen: where to go, the two voice
 buttons and the faces. It sits low so the kids can reach it [DEV-11].
+
+A face is a button that says "this is me" and never goes anywhere. Pages
+lists everyone's page and changes nobody; My page and Done are there only
+while someone is here.
 */
 export function Dock({
   active,
@@ -74,8 +115,16 @@ export function Dock({
   isReading,
   onToggleReading,
   onTalk,
-  faces,
+  faces = meDefault,
+  here,
 }: DockProperties) {
+  const nameOf = (id: number | undefined) => people.find((person) => person.id === id)?.name;
+  const hereName = nameOf(here?.personId);
+  const forName = nameOf(here?.actingForId);
+  const forId = forName === undefined ? here?.personId : here?.actingForId;
+  let words = 'Tap your face';
+  if (hereName !== undefined)
+    words = forName === undefined ? hereName : `${hereName} for ${forName}`;
   return (
     <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
       <Group justify="space-between" gap="sm">
@@ -128,20 +177,65 @@ export function Dock({
         </Group>
         <Group gap="sm" wrap="nowrap">
           <Text size="sm" kind="strong" visibleFrom="lg">
-            Tap your face
+            {words}
           </Text>
-          {people.map((person) => (
-            <UnstyledButton
-              key={person.id}
-              component={Link}
-              to={faces ? faces.href(person.id) : `/me/${person.id}`}
-              aria-label={faces ? faces.label(person.name) : `${person.name}'s day`}
-              aria-current={faces?.activeId === person.id ? 'true' : undefined}
-              className={pick(classes, 'face')}
-            >
-              <PersonAvatar name={person.name} color={person.color} size="lg" left={person.left} />
-            </UnstyledButton>
-          ))}
+          {people.map((person) => {
+            const isFor = person.id === forId;
+            const isBehind = forName !== undefined && person.id === here?.personId;
+            return (
+              <UnstyledButton
+                key={person.id}
+                aria-label={person.name}
+                aria-pressed={isFor}
+                data-behind={isBehind || undefined}
+                className={pick(classes, 'face')}
+                onClick={() => {
+                  here?.onFace(person.id);
+                }}
+              >
+                <PersonAvatar
+                  name={person.name}
+                  color={person.color}
+                  size="lg"
+                  left={person.left}
+                />
+              </UnstyledButton>
+            );
+          })}
+          <Popover position="top-end" shadow="md" withinPortal>
+            <Popover.Target>
+              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
+                Pages
+              </Button>
+            </Popover.Target>
+            <Popover.Dropdown>
+              <Stack gap="xs">
+                {people.map((person) => (
+                  <Button
+                    key={person.id}
+                    kind="bare"
+                    size="md"
+                    justify="start"
+                    component={Link}
+                    to={faces.href(person.id)}
+                    aria-current={faces.activeId === person.id ? 'page' : undefined}
+                  >
+                    {faces.label(person.name)}
+                  </Button>
+                ))}
+              </Stack>
+            </Popover.Dropdown>
+          </Popover>
+          {forId === undefined || here === undefined ? null : (
+            <>
+              <Button size="lg" kind="soft" component={Link} to={faces.href(forId)}>
+                My page
+              </Button>
+              <Button size="lg" kind="primary" onClick={here.onDone}>
+                Done
+              </Button>
+            </>
+          )}
         </Group>
       </Group>
     </Panel>

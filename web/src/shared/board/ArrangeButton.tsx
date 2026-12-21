@@ -1,12 +1,21 @@
 import { Box, VisuallyHidden } from '@mantine/core';
 import { useState } from 'react';
-import { IconGridDots, IconLayoutDashboard, IconPlus } from '@tabler/icons-react';
-import { Badge, Button, IconButton, Icon } from '@/shared/ds';
+import {
+  IconGridDots,
+  IconLayoutDashboard,
+  IconPlus,
+  IconRestore,
+  IconTemplate,
+} from '@tabler/icons-react';
+import { Badge, Button, ConfirmDialog, IconButton, Icon } from '@/shared/ds';
 import type { BoardLayout } from './boardStore';
+import { subjectOf } from './frame';
+import type { BoardSubject } from './frame';
 import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
+import { offeredOn } from './offers';
 import { TilePicker } from './TilePicker';
-import type { Widget } from './widget';
+import type { Placement } from './widget';
 
 interface ArrangeButtonProperties {
   isArranging: boolean;
@@ -16,7 +25,12 @@ interface ArrangeButtonProperties {
   */
   layout: BoardLayout;
   /**
-  The person the board is for, when it is one person's.
+  The one thing the board is for. A widget for one kind of thing is
+  offered only when the subject is of that kind.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for: short for a subject of kind 'person'.
   */
   personId?: number;
   /**
@@ -28,6 +42,37 @@ interface ArrangeButtonProperties {
   the widgets that are for the parents alone.
   */
   isParentsBoard?: boolean;
+  /**
+  Tiles the page thinks belong on this board: the gallery's first group.
+  */
+  suggests?: readonly Placement[];
+  /**
+  The board this one starts from. While arranging, it adds "Use this
+  layout for every {label}", which saves this board's tiles, less what
+  `strip` takes out, as the template's, and "Back to the starting layout",
+  which forgets this board's own arrangement. The first is there only for
+  someone the server says may arrange the template too.
+  */
+  template?: BoardTemplate;
+}
+
+/**
+The board a board starts from, as arranging offers it.
+*/
+export interface BoardTemplate {
+  /**
+  The template board's key.
+  */
+  key: string;
+  /**
+  What every board that starts from it is, in a few words: "Use this layout for every {label}".
+  */
+  label: string;
+  /**
+  Takes out of this board's tiles every one that names this board's own
+  thing, so the template carries none of it.
+  */
+  strip: (items: readonly Placement[]) => readonly Placement[];
 }
 
 /**
@@ -37,25 +82,32 @@ parent, or the person whose page it is. For anyone else, and on the wall
 with nobody signed in, there is nothing here at all. While arranging is on,
 everything arranging needs beyond the tiles themselves is here in the
 header, over the page and not in it, and no wider on a phone than the
-button it replaces: the gallery of what can be added, the size of the grid, and whether the
-arrangement was saved. Nothing on the board moves to make room.
+button it replaces: the gallery of what can be added, the size of the grid, whether the
+arrangement was saved, and for a board that starts from another the way to share its layout or go
+back to the start. Nothing on the board moves to make room.
 */
 export function ArrangeButton({
   isArranging,
   onChange,
   layout,
+  subject,
   personId,
   palette,
   isParentsBoard = false,
+  suggests,
+  template,
 }: ArrangeButtonProperties) {
   const registry = useRegistry();
   const [isPicking, setIsPicking] = useState(false);
   const [isSizing, setIsSizing] = useState(false);
+  const [asking, setAsking] = useState<'share' | 'reset'>();
   if (!layout.canArrange) return null;
-  const isOffered = (widget: Widget) =>
-    (!palette || palette.includes(widget.id)) &&
-    (!widget.isPersonal || personId !== undefined) &&
-    (!widget.isParentsOnly || isParentsBoard);
+  const about = subjectOf(subject, personId);
+  const isOffered = offeredOn({
+    ...(palette && { palette }),
+    subject: about,
+    isParentsBoard,
+  });
   return (
     <>
       {isArranging && layout.saveError !== undefined ? (
@@ -91,6 +143,55 @@ export function ArrangeButton({
           icon={IconGridDots}
         />
       ) : null}
+      {isArranging && template && layout.canArrangeTemplate ? (
+        <IconButton
+          label={`Use this layout for every ${template.label}`}
+          onClick={() => {
+            setAsking('share');
+          }}
+          icon={IconTemplate}
+        />
+      ) : null}
+      {isArranging && template ? (
+        <IconButton
+          label="Back to the starting layout"
+          onClick={() => {
+            setAsking('reset');
+          }}
+          icon={IconRestore}
+        />
+      ) : null}
+      {template ? (
+        <ConfirmDialog
+          opened={isArranging && asking === 'share'}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+          title={`Use this layout for every ${template.label}?`}
+          confirmLabel="Use this layout"
+          kind="primary"
+          onConfirm={() => {
+            layout.saveAs(template.key, template.strip(layout.items));
+          }}
+        >
+          {`Every ${template.label} that has not been arranged on its own starts like this one.`}
+        </ConfirmDialog>
+      ) : null}
+      {template ? (
+        <ConfirmDialog
+          opened={isArranging && asking === 'reset'}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+          title="Back to the starting layout?"
+          confirmLabel="Start again"
+          onConfirm={() => {
+            layout.reset();
+          }}
+        >
+          How this board was arranged is forgotten, and it shows the layout it started with.
+        </ConfirmDialog>
+      ) : null}
       <GridPicker
         isOpen={isArranging && isSizing}
         onClose={() => {
@@ -107,7 +208,8 @@ export function ArrangeButton({
         layout={layout}
         modules={registry.modules}
         isOffered={isOffered}
-        {...(personId === undefined ? {} : { personId })}
+        {...(about && { subject: about })}
+        {...(suggests && { suggests })}
       />
       <Button
         kind={isArranging ? 'primary' : 'quiet'}

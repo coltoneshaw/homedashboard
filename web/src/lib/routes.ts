@@ -56,6 +56,7 @@ import type {
   Settings,
   SettingsInput,
   StarBank,
+  StartFaceSession,
   StartPinSession,
   ThemeRun,
   ThemeShownInput,
@@ -121,6 +122,7 @@ export interface Routes {
   'GET /pillars': { response: PillarList };
   'GET /session': { response: Session };
   'POST /session/device': { body: EnrollDevice; response: void };
+  'POST /session/face': { body: StartFaceSession; response: Session };
   'PUT /session/lock': { body: ScreenLock; response: Session };
   'DELETE /session/pin': { response: void };
   'POST /session/pin': { body: StartPinSession; response: Session };

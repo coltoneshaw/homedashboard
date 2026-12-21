@@ -132,7 +132,7 @@ How the year is going on one limit, a mark per month: under it, or over.
 */
 export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
   const followed = useFollowed(settings.follow);
-  const months = followed?.history ?? [];
+  const months = followed?.reading.history ?? [];
   if (!followed || months.length === 0) {
     return (
       <WidgetTile label="How the year is going">

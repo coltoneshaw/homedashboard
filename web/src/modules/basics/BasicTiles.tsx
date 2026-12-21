@@ -1,19 +1,7 @@
 import { Stack } from '@mantine/core';
 import { useFollowed, useNow, WidgetTile } from '@/shared/board';
-import type { WidgetProperties } from '@/shared/board';
-import {
-  BigNumber,
-  Countdown,
-  goalPercent,
-  goalStanding,
-  GoalStatus,
-  Notice,
-  Ring,
-  Text,
-  tileSpan,
-  Title,
-} from '@/shared/ds';
-import type { GoalProgress } from '@/shared/ds';
+import type { MetricReading, WidgetProperties } from '@/shared/board';
+import { Badge, BigNumber, Countdown, Notice, Ring, Text, tileSpan, Title } from '@/shared/ds';
 import { daysBetween, isDay, longDay } from '@/lib/dates';
 
 /**
@@ -97,13 +85,12 @@ export function CountdownTile({ settings }: WidgetProperties<CountdownSettings>)
 }
 
 /**
-A linked number as a figure to read from across the room and the words
-under it. A count shows the count; anything else shows how far along it is.
+How a linked number is going, as its module said it, for the corner of its tile.
 */
-function figureOf(progress: GoalProgress): { big: string; small: string } {
-  return progress.kind === 'number' && !progress.isPercentOnly
-    ? { big: String(progress.value), small: `of ${progress.target} ${progress.unit}` }
-    : { big: `${goalPercent(progress) ?? 0}%`, small: goalStanding(progress) };
+function statusOf(reading: MetricReading) {
+  return reading.status
+    ? { status: <Badge tone={reading.status.tone}>{reading.status.label}</Badge> }
+    : {};
 }
 
 /**
@@ -130,14 +117,14 @@ export function NumberTile({ settings }: WidgetProperties<NumberSettings>) {
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
   if (followed) {
-    const { progress, status } = followed;
+    const { big, small } = followed.reading;
     return (
       <WidgetTile
         label={title || followed.name}
-        hint={followed.place}
-        status={<GoalStatus status={status} />}
+        hint={followed.group}
+        {...statusOf(followed.reading)}
       >
-        <BigNumber {...figureOf(progress)} />
+        <BigNumber big={big} small={small} />
       </WidgetTile>
     );
   }
@@ -172,17 +159,15 @@ says how that is going and where it comes from.
 export function ProgressTile({ settings }: WidgetProperties<ProgressSettings>) {
   const { done, of, drawing } = settings;
   const followed = useFollowed(settings.follow);
-  const read = followed;
+  const read = followed?.reading;
   const title = settings.title.trim() || (followed?.name ?? 'Progress');
-  const percent = read
-    ? (goalPercent(read.progress) ?? 0)
-    : Math.round((Math.min(done, of) / of) * 100);
-  const standing = read ? goalStanding(read.progress) : `${done} of ${of}`;
+  const percent = read ? read.percent : Math.round((Math.min(done, of) / of) * 100);
+  const standing = read ? `${read.big} ${read.small}` : `${done} of ${of}`;
   return (
     <WidgetTile
       label={title}
-      hint={followed ? followed.place : standing}
-      {...(read && { status: <GoalStatus status={read.status} /> })}
+      hint={followed ? followed.group : standing}
+      {...(read && statusOf(read))}
     >
       {drawing === 'ring' ? (
         <Stack gap="xs">
@@ -190,7 +175,11 @@ export function ProgressTile({ settings }: WidgetProperties<ProgressSettings>) {
           {read ? <Text tone="quiet">{standing}</Text> : null}
         </Stack>
       ) : (
-        <BigNumber big={`${percent}%`} small={standing} />
+        <BigNumber
+          {...(read
+            ? { big: read.big, small: read.small }
+            : { big: `${percent}%`, small: standing })}
+        />
       )}
     </WidgetTile>
   );

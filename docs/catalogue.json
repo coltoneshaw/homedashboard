@@ -163,6 +163,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -176,6 +177,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -371,6 +373,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -759,6 +762,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -773,6 +777,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -788,6 +793,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -999,8 +1005,87 @@
         "/design",
         "/design/widgets"
       ],
-      "widgets": [],
-      "sheets": [],
+      "widgets": [
+        {
+          "id": "design.about",
+          "name": "The thing itself",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "3x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.list",
+          "name": "A long list",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "3x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.counts",
+          "name": "Counts and figures",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "3x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.who",
+          "name": "Somebody does it",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.needs",
+          "name": "Needs Money",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "needs": [
+            "money"
+          ],
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "design.thing"
+      ],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false

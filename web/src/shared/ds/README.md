@@ -4,17 +4,17 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                              |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                 |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`                                 |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                 |
-| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                              |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`                                                                     |
-| `progress/` | `Segments`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                       |
+| Folder      | What is in it                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                            |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                               |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                 |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                               |
+| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                            |
+| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`                                                                                   |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                              |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                     |
 
 ## Rules
 
@@ -47,6 +47,14 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   every colour a person can be: pale, and none of them a colour the screen
   says something with. A theme's `active` is strong, is what an icon that is
   on is drawn in, and is nobody's.
+- **An amount on a tile is a `Figure`.** A count or an amount a module
+  draws in words goes through `<Figure value="1,250" />`, so the eye at the
+  top of the wall hides it with the rest: a mark as wide as the digits, named
+  "Hidden", and no digits in the page. A drawing with numbers on it reads
+  `useIsNumbersHidden()` and keeps its shape without them. It changes how the
+  screen looks to someone in the room and nothing else; the numbers are still
+  in the browser. `web/src/app/figures.test.ts` refuses a module that formats
+  a number without importing `Figure`.
 - **Colour means something.** Dark is the one most important thing on a
   screen, yellow is the whole family, a person's colour is that person, coral
   is "needs attention" and nothing else.
@@ -124,11 +132,18 @@ it is.
 | `SidePanel`               | `title`, `name` (its width is remembered under it); beside the page, resized by its edge                                          | `Drawer`                                 |
 | `Filters`                 | `fields` (search, pick, many) , what it is narrowed to (`value`, `onChange`), `onClear`                                           | selects and checkboxes in a row          |
 | `Expander`                | `label`, `count`; a heading that folds away the list under it                                                                     | a caret and a collapse by hand           |
-| `Form`                    | `fields`, the draft (`value`, `onChange`), `onSubmit`                                                                             | inputs laid out and checked by hand      |
+| `Form`                    | `fields` (one `kind` each; `choices` picks several), the draft (`value`, `onChange`), `onSubmit`                                  | inputs laid out and checked by hand      |
+| `Figure`                  | `value` or its text; hidden with the screen's numbers (`NumbersHiddenContext`, `useIsNumbersHidden`)                              | a number formatted into the words        |
 
 The rule holds inside the design system too: every part outside `base/` and
 `theme/` is built from the bases, and lint refuses Mantine's own there as it
 does in a module. `Sheet` is the one exception, marked on its import.
+
+`Sheet` takes `title`, `lead`, `aside` and `actions`: buttons in its header
+after the title and before the close button (a board's Arrange, in
+`BoardSheet`). Its body is a column as tall as the sheet, so a part that
+takes `flex: 1` is sized to the sheet. A dialog opened from inside it sits
+over it, and Escape closes only whichever is in front.
 
 Still plain Mantine, on purpose: layout (`Group`, `Stack`, `SimpleGrid`,
 `Box`, `Grid`), which carries spacing and no meaning; a single input that is
@@ -165,7 +180,8 @@ screen follows.
 ## Adding a field kind
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
-kinds are text, textarea, secret, color, select, number, switch and people. A
+kinds are text, textarea, secret, color, select, number, switch, people and
+choices. A
 new one (a date, a time of day, one person) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
@@ -190,6 +206,14 @@ Not built yet, and where each goes when a module needs it: a **date** and a
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.
 
+**Many choices** (`kind: 'choices'`) fills a list of strings from `options`
+(`{ value, label, group? }`): one pressable row per option, like the people
+field, under its group's heading (ungrouped options first), scrolling inside
+a bounded height when the list is long. Required means at least one. It
+writes only values among its options, so a stored value no longer offered is
+dropped on the next change; with no options it says "Nothing to choose from
+yet." Searching within a long list is not built.
+
 ## Adding a part
 
 1. Put it in the family folder, with a doc comment saying when to use it.
@@ -210,7 +234,7 @@ A new kind is added in `goalProgress.ts`, `GoalDrawing.tsx` and the kinds list i
 
 ## Wall screens
 
-A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules.
+A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`.
 
 A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. `wallColumns` sets the column count on the wall itself, which is wider than the widest named breakpoint.
 
