@@ -69,3 +69,7 @@ Go API + Mantine UI in one binary, Postgres behind it. README.md has the stack, 
 
 - Base images are pinned by digest. Bump the tag and the digest together.
 - The runtime is distroless nonroot: no shell. Anything the container needs to run has to be in the Go binary.
+
+## Shipping
+
+- `docs/ship.md` is the path from a branch to a release. Pull request titles are typed (`feat: ...`, `fix: ...`, `ci: ...`) because the squash commit and the changelog take them. Merge is squash only. A release is merging release-please's `chore(main): release x.y.z` pull request; nobody pushes a tag. Only a published release is deployed.
