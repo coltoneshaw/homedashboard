@@ -93,6 +93,10 @@ DEV_DB      ?= $(if $(WORKER),$(APP)_w$(WORKER),$(if $(IS_MAIN),$(APP),$(APP)_$(
 LISTEN_ADDR ?= 127.0.0.1:$(if $(WORKER),$(shell echo $$(( 8400 + $(WORKER) ))),$(if $(IS_MAIN),8080,$(shell echo $$(( 8100 + $(SLOT) )))))
 VITE_PORT   ?= $(if $(WORKER),$(shell echo $$(( 5400 + $(WORKER) ))),$(if $(IS_MAIN),5173,$(shell echo $$(( 5200 + $(SLOT) )))))
 LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
+# is-port is yes when $(1) is one word of digits only. It is a make function,
+# so a value checked with it never reaches a shell.
+strip-digits = $(subst 0,,$(subst 1,,$(subst 2,,$(subst 3,,$(subst 4,,$(subst 5,,$(subst 6,,$(subst 7,,$(subst 8,,$(subst 9,,$(1)))))))))))
+is-port = $(if $(and $(filter 1,$(words $(1))),$(if $(call strip-digits,$(1)),,yes)),yes)
 export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
 export DB_PORT
 
@@ -113,10 +117,11 @@ TEST_DB := docker compose --progress quiet -p $(TEST_DB_PROJECT) --profile test
 
 # The browser test (`make ui-e2e`) has a database and a port of its own, both
 # derived from the checkout's, so it never touches DEV_DB or a server someone
-# has running, and two checkouts can run it at once.
+# has running, and two checkouts can run it at once. The port is only worked
+# out from a LISTEN_ADDR that ends in a port number; from anything else
+# E2E_ADDR is left empty, and e2e-guard refuses it.
 E2E_DB   ?= $(DEV_DB)_e2e
-E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 )))
-E2E_PORT := $(lastword $(subst :, ,$(E2E_ADDR)))
+E2E_ADDR ?= $(if $(call is-port,$(LISTEN_PORT)),127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 ))))
 E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
 
 # What the dev targets hand the Go server and Vite. Not exported to every
@@ -274,13 +279,23 @@ ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every fronten
 # whether the tests pass or not. E2E_DB goes into SQL as an identifier, so it
 # has to look like one. E2E_VERBOSE=1 shows the server's log.
 #
-# e2e-guard refuses an E2E_DB that is DEV_DB or the household's database,
-# with or without WORKER, before anything is built or dropped. Its lines carry
-# `+`, so `make -n ui-e2e` runs them too and shows the refusal; they only
-# compare strings.
+# e2e-guard, with or without WORKER and before anything is built or dropped,
+# refuses an E2E_DB that is not an identifier, is DEV_DB, the household's
+# database, postgres or a template, and an E2E_ADDR that does not end in a
+# colon and a port number (an empty one would put the server on 8080).
+#
+# Its lines carry `+`, so `make -n ui-e2e` runs them too and shows the
+# refusal. The values they check reach them only as environment variables
+# (GUARD_*), never pasted into the command, so the shell never runs any part
+# of a value, under -n or not: it only compares and matches them.
+e2e-guard: export GUARD_E2E_DB = $(E2E_DB)
+e2e-guard: export GUARD_E2E_ADDR = $(E2E_ADDR)
+e2e-guard: export GUARD_DEV_DB = $(DEV_DB)
 e2e-guard:
-	+@[[ "$(E2E_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$(E2E_DB)" != "$(DEV_DB)" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$(E2E_DB)'"; exit 1; }
-	+@[[ "$(E2E_DB)" != "$(APP)" ]] || { echo "!! E2E_DB is the household's database '$(APP)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e"; exit 1; }
+	+@[[ "$$GUARD_E2E_DB" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$$GUARD_E2E_DB" != "$$GUARD_DEV_DB" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$$GUARD_E2E_DB'"; exit 1; }
+	+@[[ "$$GUARD_E2E_DB" != "$(APP)" ]] || { echo "!! E2E_DB is the household's database '$(APP)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $${GUARD_DEV_DB}_e2e"; exit 1; }
+	+@[[ "$$GUARD_E2E_DB" != postgres && "$$GUARD_E2E_DB" != template0 && "$$GUARD_E2E_DB" != template1 ]] || { echo "!! E2E_DB cannot be '$$GUARD_E2E_DB', which ui-e2e would drop"; exit 1; }
+	+@re='^[][A-Za-z0-9.:-]*:[0-9]{1,5}$$'; [[ "$$GUARD_E2E_ADDR" =~ $$re ]] || { echo "!! E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$$GUARD_E2E_ADDR' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR (see make ports)"; exit 1; }
 
 ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`)
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
@@ -336,22 +351,38 @@ ports: ## This checkout's dev database, ports and test server
 # A worker must never reach the household: with WORKER set, a DEV_DB,
 # DATABASE_URL, LISTEN_ADDR, VITE_PORT or E2E_ADDR exported by hand that names
 # the household's database or ports stops every target that would use them.
-# It names the database, never the URL, which may hold a password. Without
-# WORKER it does nothing. Its lines carry `+`, so `make -n` runs them too and
-# shows the refusal; they only compare strings.
+# It names the database, never the URL, which may hold a password. A DEV_DB
+# that is not an identifier, or is postgres or a template, is refused. An empty
+# or malformed LISTEN_ADDR or VITE_PORT is refused too: the server and Vite
+# fall back to 8080 and 5173 when theirs is unusable. Without WORKER it does
+# nothing.
+#
+# Its lines carry `+`, so `make -n` runs them too and shows the refusal. As in
+# e2e-guard, the values reach them only as environment variables (GUARD_* and
+# the exported DATABASE_URL), so the shell never runs any part of a value.
+worker-guard: export GUARD_DEV_DB = $(DEV_DB)
+worker-guard: export GUARD_LISTEN_ADDR = $(LISTEN_ADDR)
+worker-guard: export GUARD_VITE_PORT = $(VITE_PORT)
+worker-guard: export GUARD_E2E_ADDR = $(E2E_ADDR)
 worker-guard:
 ifneq ($(WORKER),)
-	+@[[ "$(DEV_DB)" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
+	+@[[ "$$GUARD_DEV_DB" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$$GUARD_DEV_DB" != postgres && "$$GUARD_DEV_DB" != template0 && "$$GUARD_DEV_DB" != template1 ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of a database of its own, got '$$GUARD_DEV_DB'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
+	+@[[ "$$GUARD_DEV_DB" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
 	+@db="$${DATABASE_URL##*/}"; db="$${db%%\?*}"; [[ "$$db" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DATABASE_URL names the household's database '$(APP)'. Unset DATABASE_URL: make derives it from DEV_DB"; exit 1; }
-	+@[[ "$(LISTEN_PORT)" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
-	+@[[ "$(VITE_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
-	+@[[ "$(E2E_PORT)" != 8080 && "$(E2E_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but E2E_ADDR is on $(E2E_PORT), a household port. Unset E2E_ADDR (see make ports)"; exit 1; }
+	+@re='^[][A-Za-z0-9.:-]*:[0-9]{1,5}$$'; [[ "$$GUARD_LISTEN_ADDR" =~ $$re ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is not a host and a port, got '$$GUARD_LISTEN_ADDR'. Unset LISTEN_ADDR (see make ports)"; exit 1; }
+	+@[[ "$${GUARD_LISTEN_ADDR##*:}" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
+	+@[[ "$$GUARD_VITE_PORT" =~ ^[0-9]{1,5}$$ ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is not a port number, got '$$GUARD_VITE_PORT'. Unset VITE_PORT (see make ports)"; exit 1; }
+	+@[[ "$$GUARD_VITE_PORT" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
+	+@port="$${GUARD_E2E_ADDR##*:}"; [[ "$$port" != 8080 && "$$port" != 5173 ]] || { echo "!! WORKER=$(WORKER) but E2E_ADDR is on $$port, a household port. Unset E2E_ADDR (see make ports)"; exit 1; }
 endif
 
 # The dev Postgres is one container every checkout and worker shares, so a
 # worker never stops or resets it: with WORKER set, db-down and db-reset
-# refuse. Without WORKER they do what they always did.
-shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev Postgres on $(DB_PORT), which every checkout and worker shares. A worker does not. For a fresh database of your own use make db-recreate (drops and recreates $(DEV_DB) only, then migrates)"; exit 1
+# refuse. Without WORKER they do what they always did. The refusal line
+# carries `+` so `make -n` shows it; DB_PORT and DEV_DB reach it only as
+# environment variables, so the shell never runs any part of them.
+shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev Postgres on $$DB_PORT, which every checkout and worker shares. A worker does not. For a fresh database of your own use make db-recreate (drops and recreates $$GUARD_DEV_DB only, then migrates)"; exit 1
+db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
