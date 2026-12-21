@@ -83,6 +83,23 @@ $(error WORKER must be one number from 1 to 9, got '$(WORKER)'. Unset it to use 
 endif
 endif
 WORKER := $(strip $(WORKER))
+# With -i (or i in MAKEFLAGS) make ignores a failed command and carries on, so
+# a worker never runs with it.
+ifneq ($(WORKER),)
+ifneq ($(findstring i,$(firstword -$(MAKEFLAGS))),)
+$(error WORKER=$(WORKER) does not run with -i or --ignore-errors: a refusal would be ignored. Run make without it)
+endif
+# APP names the household's database and its role, and TEST_DB_PROJECT the
+# compose project test-db-down stops, so a worker cannot set either.
+ifneq ($(origin APP),file)
+$(error WORKER=$(WORKER) but APP is set from outside the Makefile. Unset it)
+endif
+ifneq ($(origin TEST_DB_PROJECT),undefined)
+$(error WORKER=$(WORKER) but TEST_DB_PROJECT is set. Unset it: the worker's own is $(APP)-test-w$(WORKER))
+endif
+endif
+# The household's database. override: no value from outside changes it.
+override HOUSEHOLD_DB := homedashboard
 CHECKOUT := $(notdir $(CURDIR))
 # A worktree's .git is a file; only the main checkout's is a directory. A
 # worker is never the main checkout, wherever it works.
@@ -92,12 +109,44 @@ DB_PORT     ?= 5440
 DEV_DB      ?= $(if $(WORKER),$(APP)_w$(WORKER),$(if $(IS_MAIN),$(APP),$(APP)_$(shell printf %s '$(CHECKOUT)' | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '_' | cut -c1-44)))
 LISTEN_ADDR ?= 127.0.0.1:$(if $(WORKER),$(shell echo $$(( 8400 + $(WORKER) ))),$(if $(IS_MAIN),8080,$(shell echo $$(( 8100 + $(SLOT) )))))
 VITE_PORT   ?= $(if $(WORKER),$(shell echo $$(( 5400 + $(WORKER) ))),$(if $(IS_MAIN),5173,$(shell echo $$(( 5200 + $(SLOT) )))))
+# Each value is fixed once, here, so a check and the command after it always
+# see the same text, whatever was supplied.
+override DB_PORT     := $(DB_PORT)
+override DEV_DB      := $(DEV_DB)
+override LISTEN_ADDR := $(LISTEN_ADDR)
+override VITE_PORT   := $(VITE_PORT)
 LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
-# is-port is yes when $(1) is one word of digits only. It is a make function,
-# so a value checked with it never reaches a shell.
-strip-digits = $(subst 0,,$(subst 1,,$(subst 2,,$(subst 3,,$(subst 4,,$(subst 5,,$(subst 6,,$(subst 7,,$(subst 8,,$(subst 9,,$(1)))))))))))
-is-port = $(if $(and $(filter 1,$(words $(1))),$(if $(call strip-digits,$(1)),,yes)),yes)
-export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
+
+# Value checks, all make functions, so a value checked with them never reaches
+# a shell. Each is yes or empty.
+#   exact      one word, no surrounding whitespace
+#   is-port    1 to 5 digits, no leading zero (08080 would be 8080 to Go and Vite)
+#   is-ident   a lower-case identifier of at most 63 characters
+#   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
+DIGITS := 0 1 2 3 4 5 6 7 8 9
+LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
+UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+drop-chars = $(if $(2),$(call drop-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+spread     = $(if $(2),$(call spread,$(subst $(firstword $(2)),$(firstword $(2)) ,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip $(1)),,$(1)),,yes)),yes)
+is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
+is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
+is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
+port-of    = $(lastword $(subst :, ,$(1)))
+
+# With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
+# worker-guard's check of DEV_DB covers it. One supplied from outside that
+# differs is refused, never read: a URL can name a database in too many ways.
+DEV_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
+ifneq ($(WORKER),)
+ifneq ($(origin DATABASE_URL),undefined)
+ifneq ($(DATABASE_URL),$(DEV_DATABASE_URL))
+$(error WORKER=$(WORKER) but DATABASE_URL is set from outside make. Unset it: make derives it from DEV_DB)
+endif
+endif
+override DATABASE_URL := $(DEV_DATABASE_URL)
+endif
+export DATABASE_URL      ?= $(DEV_DATABASE_URL)
 export DB_PORT
 
 # The tests' Postgres: the compose service test-db, in memory, on
@@ -122,6 +171,8 @@ TEST_DB := docker compose --progress quiet -p $(TEST_DB_PROJECT) --profile test
 # E2E_ADDR is left empty, and e2e-guard refuses it.
 E2E_DB   ?= $(DEV_DB)_e2e
 E2E_ADDR ?= $(if $(call is-port,$(LISTEN_PORT)),127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 ))))
+override E2E_DB   := $(E2E_DB)
+override E2E_ADDR := $(E2E_ADDR)
 E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
 
 # What the dev targets hand the Go server and Vite. Not exported to every
@@ -279,28 +330,34 @@ ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every fronten
 # whether the tests pass or not. E2E_DB goes into SQL as an identifier, so it
 # has to look like one. E2E_VERBOSE=1 shows the server's log.
 #
-# e2e-guard, with or without WORKER and before anything is built or dropped,
-# refuses an E2E_DB that is not an identifier, is DEV_DB, the household's
-# database, postgres or a template, and an E2E_ADDR that does not end in a
-# colon and a port number (an empty one would put the server on 8080).
+# e2e-check, with or without WORKER, refuses an E2E_DB that is not a
+# lower-case identifier, is DEV_DB, the household's database, postgres or a
+# template, an E2E_ADDR that is not a host and a port (an empty one would put
+# the server on 8080), and a set E2E_BASE_URL.
 #
-# Its lines carry `+`, so `make -n ui-e2e` runs them too and shows the
-# refusal. The values they check reach them only as environment variables
-# (GUARD_*), never pasted into the command, so the shell never runs any part
-# of a value, under -n or not: it only compares and matches them.
-e2e-guard: export GUARD_E2E_DB = $(E2E_DB)
-e2e-guard: export GUARD_E2E_ADDR = $(E2E_ADDR)
-e2e-guard: export GUARD_DEV_DB = $(DEV_DB)
-e2e-guard:
-	+@[[ "$$GUARD_E2E_DB" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$$GUARD_E2E_DB" != "$$GUARD_DEV_DB" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$$GUARD_E2E_DB'"; exit 1; }
-	+@[[ "$$GUARD_E2E_DB" != "$(APP)" ]] || { echo "!! E2E_DB is the household's database '$(APP)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $${GUARD_DEV_DB}_e2e"; exit 1; }
-	+@[[ "$$GUARD_E2E_DB" != postgres && "$$GUARD_E2E_DB" != template0 && "$$GUARD_E2E_DB" != template1 ]] || { echo "!! E2E_DB cannot be '$$GUARD_E2E_DB', which ui-e2e would drop"; exit 1; }
-	+@re='^[][A-Za-z0-9.:-]*:[0-9]{1,5}$$'; [[ "$$GUARD_E2E_ADDR" =~ $$re ]] || { echo "!! E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$$GUARD_E2E_ADDR' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR (see make ports)"; exit 1; }
+# The checks are make functions ending in $(error). They are written into the
+# recipe of ui-e2e itself, and make expands a whole recipe before it runs its
+# first line, so a refusal stops make before the drop is run or printed, under
+# -n, -k, -j or -o e2e-guard alike. -i cannot ignore a $(error). The e2e-guard
+# target runs the same checks early, so that without -j a refusal comes before
+# the build. No value reaches a shell before it has passed them.
+e2e-check = $(strip \
+  $(if $(call is-ident,$(E2E_DB)),,$(error E2E_DB must be a lower-case identifier of at most 63 characters, got '$(E2E_DB)')) \
+  $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
+  $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DB)),$(error E2E_DB cannot be '$(E2E_DB)', which ui-e2e would drop. Unset E2E_DB)) \
+  $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
+  $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)))
 
+e2e-guard:
+	@$(e2e-check)
+
+# E2E_BASE_URL would point the browser test at a server already running,
+# which could be the household's: e2e-check refuses it, and it is removed
+# from playwright's environment as well.
 ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`)
-	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
+	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
-	@cd $(WEB_DIR) && E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
 ui-build: ## Build the frontend into the Go embed directory
@@ -348,33 +405,33 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
-# A worker must never reach the household: with WORKER set, a DEV_DB,
-# DATABASE_URL, LISTEN_ADDR, VITE_PORT or E2E_ADDR exported by hand that names
-# the household's database or ports stops every target that would use them.
-# It names the database, never the URL, which may hold a password. A DEV_DB
-# that is not an identifier, or is postgres or a template, is refused. An empty
-# or malformed LISTEN_ADDR or VITE_PORT is refused too: the server and Vite
-# fall back to 8080 and 5173 when theirs is unusable. Without WORKER it does
-# nothing.
+# A worker must never reach the household. With WORKER set, worker-check
+# refuses a DEV_DB that is not a lower-case identifier or is the household's
+# database, postgres or a template; a LISTEN_ADDR that is not a host and a
+# port, or is on 8080; a VITE_PORT that is not a port number, or is 5173; an
+# E2E_ADDR on 8080 or 5173; and a DB_PORT that is not a port number. The
+# server and Vite fall back to 8080 and 5173 when theirs is unusable. A port
+# with a leading zero is refused. DATABASE_URL is always built from DEV_DB
+# (above), so this covers it. Without WORKER it does nothing.
 #
-# Its lines carry `+`, so `make -n` runs them too and shows the refusal. As in
-# e2e-guard, the values reach them only as environment variables (GUARD_* and
-# the exported DATABASE_URL), so the shell never runs any part of a value.
-worker-guard: export GUARD_DEV_DB = $(DEV_DB)
-worker-guard: export GUARD_LISTEN_ADDR = $(LISTEN_ADDR)
-worker-guard: export GUARD_VITE_PORT = $(VITE_PORT)
-worker-guard: export GUARD_E2E_ADDR = $(E2E_ADDR)
+# As with e2e-check, it is a make function ending in $(error), written into
+# the recipe of every target that uses these values, so -n, -k, -j, -i and
+# -o worker-guard cannot run the command without it. worker-guard runs it
+# early, so that without -j a refusal comes before anything is started.
+worker-check = $(if $(WORKER),$(strip \
+  $(if $(call is-ident,$(DEV_DB)),,$(error WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of at most 63 characters, got '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
+  $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB is the household's database '$(HOUSEHOLD_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
+  $(if $(filter postgres template0 template1,$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB cannot be '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
+  $(if $(call is-port,$(DB_PORT)),,$(error WORKER=$(WORKER) but DB_PORT is not a port number, got '$(DB_PORT)'. Unset DB_PORT)) \
+  $(if $(call is-addr,$(LISTEN_ADDR)),,$(error WORKER=$(WORKER) but LISTEN_ADDR is not a host and a port, got '$(LISTEN_ADDR)'. Unset LISTEN_ADDR, see make ports)) \
+  $(if $(filter 8080,$(call port-of,$(LISTEN_ADDR))),$(error WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR, see make ports)) \
+  $(if $(call is-port,$(VITE_PORT)),,$(error WORKER=$(WORKER) but VITE_PORT is not a port number, got '$(VITE_PORT)'. Unset VITE_PORT, see make ports)) \
+  $(if $(filter 5173,$(VITE_PORT)),$(error WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT, see make ports)) \
+  $(if $(E2E_ADDR),$(if $(call is-addr,$(E2E_ADDR)),,$(error WORKER=$(WORKER) but E2E_ADDR is not a host and a port, got '$(E2E_ADDR)'. Unset E2E_ADDR, see make ports))) \
+  $(if $(filter 8080 5173,$(call port-of,$(E2E_ADDR))),$(error WORKER=$(WORKER) but E2E_ADDR is on a household port. Unset E2E_ADDR, see make ports))))
+
 worker-guard:
-ifneq ($(WORKER),)
-	+@[[ "$$GUARD_DEV_DB" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$$GUARD_DEV_DB" != postgres && "$$GUARD_DEV_DB" != template0 && "$$GUARD_DEV_DB" != template1 ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of a database of its own, got '$$GUARD_DEV_DB'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
-	+@[[ "$$GUARD_DEV_DB" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
-	+@db="$${DATABASE_URL##*/}"; db="$${db%%\?*}"; [[ "$$db" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DATABASE_URL names the household's database '$(APP)'. Unset DATABASE_URL: make derives it from DEV_DB"; exit 1; }
-	+@re='^[][A-Za-z0-9.:-]*:[0-9]{1,5}$$'; [[ "$$GUARD_LISTEN_ADDR" =~ $$re ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is not a host and a port, got '$$GUARD_LISTEN_ADDR'. Unset LISTEN_ADDR (see make ports)"; exit 1; }
-	+@[[ "$${GUARD_LISTEN_ADDR##*:}" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
-	+@[[ "$$GUARD_VITE_PORT" =~ ^[0-9]{1,5}$$ ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is not a port number, got '$$GUARD_VITE_PORT'. Unset VITE_PORT (see make ports)"; exit 1; }
-	+@[[ "$$GUARD_VITE_PORT" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
-	+@port="$${GUARD_E2E_ADDR##*:}"; [[ "$$port" != 8080 && "$$port" != 5173 ]] || { echo "!! WORKER=$(WORKER) but E2E_ADDR is on $$port, a household port. Unset E2E_ADDR (see make ports)"; exit 1; }
-endif
+	@$(worker-check)
 
 # The dev Postgres is one container every checkout and worker shares, so a
 # worker never stops or resets it: with WORKER set, db-down and db-reset
@@ -385,7 +442,7 @@ shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev 
 db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
-	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
@@ -393,22 +450,22 @@ dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vi
 	  wait
 
 dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
-	@$(call port-free,$(VITE_PORT),VITE_PORT)
+	@$(worker-check)$(call port-free,$(VITE_PORT),VITE_PORT)
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
-	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
 # The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(worker-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and
@@ -432,46 +489,53 @@ else
 	@docker compose down -v
 endif
 
-# DEV_DB goes into SQL as an identifier, so it has to look like one.
-dev-db-name-check:
-	@[[ "$(DEV_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ ]] || { echo "!! DEV_DB must be a lower-case identifier, got '$(DEV_DB)'"; exit 1; }
-	@[[ "$(DEV_DB)" != postgres && "$(DEV_DB)" != template0 && "$(DEV_DB)" != template1 ]] || { echo "!! DEV_DB cannot be '$(DEV_DB)'"; exit 1; }
+# DEV_DB goes into SQL as an identifier, so it has to look like one. Like the
+# guards, the check is a make function, written into the recipes that use
+# DEV_DB as well, so no value reaches a shell before it has passed.
+dev-db-check = $(strip \
+  $(if $(call is-ident,$(DEV_DB)),,$(error DEV_DB must be a lower-case identifier of at most 63 characters, got '$(DEV_DB)')) \
+  $(if $(filter postgres template0 template1,$(DEV_DB)),$(error DEV_DB cannot be '$(DEV_DB)')))
+
+dev-db-name-check: worker-guard
+	@$(dev-db-check)
 
 db-create: worker-guard dev-db-name-check ## Create the DEV_DB database when it is missing
-	@if [ "$$($(DB_ADMIN) psql -U $(APP) -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(DEV_DB)'")" = 1 ]; then \
+	@$(worker-check)$(dev-db-check)if [ "$$($(DB_ADMIN) psql -U $(APP) -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$(DEV_DB)'")" = 1 ]; then \
 		echo "==> database $(DEV_DB) exists"; \
 	else \
 		$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB) && echo "==> created database $(DEV_DB)"; \
 	fi
 
 db-recreate: worker-guard dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
-	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
+	@$(worker-check)$(dev-db-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB)
 	@echo "==> recreated database $(DEV_DB)"
 	@$(MAKE) --no-print-directory migrate
 
 migrate: worker-guard ## Apply pending migrations to DEV_DB
-	@go run ./cmd/$(APP)-migrate up
+	@$(worker-check)go run ./cmd/$(APP)-migrate up
 
 migrate-down: worker-guard ## Roll back one migration on DEV_DB
-	@go run ./cmd/$(APP)-migrate down
+	@$(worker-check)go run ./cmd/$(APP)-migrate down
 
 migrate-status: worker-guard ## List migrations on DEV_DB
-	@go run ./cmd/$(APP)-migrate status
+	@$(worker-check)go run ./cmd/$(APP)-migrate status
 
 db-list: ## Every database on the dev Postgres, with its size
 	@$(DB_ADMIN) psql -U $(APP) -d postgres -c "SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' ORDER BY datname"
 
 # The household's own database is never dropped from here: db-reset is the
 # one way to lose it, and it says so.
+db-drop-check = $(strip \
+  $(if $(call is-ident,$(DB)),,$(error say which: make db-drop DB=<name>, see make db-list)) \
+  $(if $(filter $(HOUSEHOLD_DB) $(APP) postgres template0 template1,$(DB)),$(error $(DB) is not dropped from here)))
+
 db-drop: ## Drop one database from the dev Postgres: make db-drop DB=homedashboard_goals_p3_4
-	@[[ "$(DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ ]] || { echo "!! say which: make db-drop DB=<name> (see make db-list)"; exit 1; }
-	@[[ "$(DB)" != "$(APP)" && "$(DB)" != postgres && "$(DB)" != template0 && "$(DB)" != template1 ]] || { echo "!! $(DB) is not dropped from here"; exit 1; }
-	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DB)
+	@$(db-drop-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DB)
 	@echo "==> dropped database $(DB)"
 
 psql: worker-guard ## Shell on DEV_DB
-	@docker compose exec db psql -U $(APP) -d $(DEV_DB)
+	@$(worker-check)docker compose exec db psql -U $(APP) -d $(DEV_DB)
 
 # ── Project ─────────────────────────────────────────
 clean: ## Remove build output
