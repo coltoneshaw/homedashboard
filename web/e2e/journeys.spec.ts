@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { family } from './family';
+import { family, pins } from './family';
 import { test as wall } from './wall';
 
 // The smoke journeys a family depends on, run against the fixture family
@@ -9,21 +9,23 @@ import { test as wall } from './wall';
 wall('a parent signs in with a PIN on the pad and reaches Admin', async ({ page }) => {
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
-  for (const digit of '1234') {
+  for (const digit of pins.parent) {
     await page.getByRole('button', { name: digit, exact: true }).click();
   }
   await expect(page.getByRole('heading', { name: 'Admin', exact: true })).toBeVisible();
 });
 
-wall('People lists the fixture family', async ({ page, asParent }) => {
-  expect(asParent).toBeUndefined();
+wall('People lists the fixture family', async ({ page, asParent: _ }) => {
   await page.goto('/admin/people');
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
-  for (const person of family) {
-    await expect(page.getByText(person.name, { exact: true }).first()).toBeVisible();
+  // Exactly the four, in household order: nobody from the binary's own
+  // sample family is left behind. The name cell may lead with the avatar's
+  // initial, so each name is matched at the end of its cell.
+  const nameCells = page.locator('tbody tr td:first-child');
+  await expect(nameCells).toHaveCount(family.length);
+  for (const [index, person] of family.entries()) {
+    await expect(nameCells.nth(index)).toHaveText(new RegExp(`${person.name}$`));
   }
-  // Nobody from the binary's own sample family is left behind.
-  await expect(page.getByText('Colton')).toHaveCount(0);
 });
 
 wall('Today opens for the enrolled wall', async ({ page }) => {
