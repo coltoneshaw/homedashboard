@@ -68,8 +68,9 @@ GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 #                 test server homedashboard-test-w2 on 5462
 #
 # With WORKER set the checkout is never the main one: not the household's
-# database, not 8080, not 5173, and the dev targets refuse them (worker-guard).
-# Unset, nothing changes.
+# database, not 8080, not 5173, and the dev targets refuse them (worker-guard),
+# and db-down and db-reset refuse to touch the shared dev Postgres. Unset,
+# nothing changes.
 #
 # DEV_DB is the database `make migrate`, `make seed`, `make dev`, `make run`
 # and `make psql` use. LISTEN_ADDR is where the Go server binds in
@@ -115,6 +116,7 @@ TEST_DB := docker compose --progress quiet -p $(TEST_DB_PROJECT) --profile test
 # has running, and two checkouts can run it at once.
 E2E_DB   ?= $(DEV_DB)_e2e
 E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 )))
+E2E_PORT := $(lastword $(subst :, ,$(E2E_ADDR)))
 E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
 
 # What the dev targets hand the Go server and Vite. Not exported to every
@@ -142,7 +144,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports worker-guard \
+        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
@@ -271,8 +273,16 @@ ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every fronten
 # E2E_ADDR against E2E_DB, which is created empty here and dropped afterwards
 # whether the tests pass or not. E2E_DB goes into SQL as an identifier, so it
 # has to look like one. E2E_VERBOSE=1 shows the server's log.
-ui-e2e: build ## Playwright against the real binary on a scratch database (needs `make db-up`)
-	@[[ "$(E2E_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$(E2E_DB)" != "$(DEV_DB)" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$(E2E_DB)'"; exit 1; }
+#
+# e2e-guard refuses an E2E_DB that is DEV_DB or the household's database,
+# with or without WORKER, before anything is built or dropped. Its lines carry
+# `+`, so `make -n ui-e2e` runs them too and shows the refusal; they only
+# compare strings.
+e2e-guard:
+	+@[[ "$(E2E_DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ && "$(E2E_DB)" != "$(DEV_DB)" ]] || { echo "!! E2E_DB must be a lower-case identifier other than DEV_DB, got '$(E2E_DB)'"; exit 1; }
+	+@[[ "$(E2E_DB)" != "$(APP)" ]] || { echo "!! E2E_DB is the household's database '$(APP)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e"; exit 1; }
+
+ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`)
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@cd $(WEB_DIR) && E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
@@ -324,17 +334,24 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
 # A worker must never reach the household: with WORKER set, a DEV_DB,
-# DATABASE_URL, LISTEN_ADDR or VITE_PORT exported by hand that names the
-# household's database or ports stops every target that would use them. It
-# names the database, never the URL, which may hold a password. Without
-# WORKER it does nothing.
+# DATABASE_URL, LISTEN_ADDR, VITE_PORT or E2E_ADDR exported by hand that names
+# the household's database or ports stops every target that would use them.
+# It names the database, never the URL, which may hold a password. Without
+# WORKER it does nothing. Its lines carry `+`, so `make -n` runs them too and
+# shows the refusal; they only compare strings.
 worker-guard:
 ifneq ($(WORKER),)
-	@[[ "$(DEV_DB)" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
-	@db="$${DATABASE_URL##*/}"; db="$${db%%\?*}"; [[ "$$db" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DATABASE_URL names the household's database '$(APP)'. Unset DATABASE_URL: make derives it from DEV_DB"; exit 1; }
-	@[[ "$(LISTEN_PORT)" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
-	@[[ "$(VITE_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
+	+@[[ "$(DEV_DB)" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DEV_DB is the household's database '$(APP)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER)"; exit 1; }
+	+@db="$${DATABASE_URL##*/}"; db="$${db%%\?*}"; [[ "$$db" != "$(APP)" ]] || { echo "!! WORKER=$(WORKER) but DATABASE_URL names the household's database '$(APP)'. Unset DATABASE_URL: make derives it from DEV_DB"; exit 1; }
+	+@[[ "$(LISTEN_PORT)" != 8080 ]] || { echo "!! WORKER=$(WORKER) but LISTEN_ADDR is on 8080, the household's port. Unset LISTEN_ADDR (see make ports)"; exit 1; }
+	+@[[ "$(VITE_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but VITE_PORT is 5173, the household's port. Unset VITE_PORT (see make ports)"; exit 1; }
+	+@[[ "$(E2E_PORT)" != 8080 && "$(E2E_PORT)" != 5173 ]] || { echo "!! WORKER=$(WORKER) but E2E_ADDR is on $(E2E_PORT), a household port. Unset E2E_ADDR (see make ports)"; exit 1; }
 endif
+
+# The dev Postgres is one container every checkout and worker shares, so a
+# worker never stops or resets it: with WORKER set, db-down and db-reset
+# refuse. Without WORKER they do what they always did.
+shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev Postgres on $(DB_PORT), which every checkout and worker shares. A worker does not. For a fresh database of your own use make db-recreate (drops and recreates $(DEV_DB) only, then migrates)"; exit 1
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
 	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
@@ -364,17 +381,25 @@ seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="-
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and
-# db-reset take it away from all of them at once; db-create and db-recreate
-# touch DEV_DB only. The tests are never on it.
+# db-reset take it away from all of them at once, so a worker cannot run them;
+# db-create and db-recreate touch DEV_DB only. The tests are never on it.
 db-up: ## Start the dev Postgres and wait for it
 	@docker compose up -d --wait db
 	@echo "==> postgres ready on 127.0.0.1:$(DB_PORT)"
 
-db-down: ## Stop Postgres, keep its data (stops it for every checkout)
+db-down: ## Stop Postgres, keep its data (stops it for every checkout; refused with WORKER)
+ifneq ($(WORKER),)
+	+@$(call shared-dev-db-refusal,db-down,stop)
+else
 	@docker compose down
+endif
 
-db-reset: ## Stop Postgres and delete its volume (every checkout's databases)
+db-reset: ## Stop Postgres and delete its volume (every checkout's databases; refused with WORKER)
+ifneq ($(WORKER),)
+	+@$(call shared-dev-db-refusal,db-reset,stop and delete every database on)
+else
 	@docker compose down -v
+endif
 
 # DEV_DB goes into SQL as an identifier, so it has to look like one.
 dev-db-name-check:
@@ -400,7 +425,7 @@ migrate: worker-guard ## Apply pending migrations to DEV_DB
 migrate-down: worker-guard ## Roll back one migration on DEV_DB
 	@go run ./cmd/$(APP)-migrate down
 
-migrate-status: ## List migrations on DEV_DB
+migrate-status: worker-guard ## List migrations on DEV_DB
 	@go run ./cmd/$(APP)-migrate status
 
 db-list: ## Every database on the dev Postgres, with its size
@@ -414,7 +439,7 @@ db-drop: ## Drop one database from the dev Postgres: make db-drop DB=homedashboa
 	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DB)
 	@echo "==> dropped database $(DB)"
 
-psql: ## Shell on DEV_DB
+psql: worker-guard ## Shell on DEV_DB
 	@docker compose exec db psql -U $(APP) -d $(DEV_DB)
 
 # ── Project ─────────────────────────────────────────

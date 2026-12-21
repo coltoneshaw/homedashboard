@@ -173,7 +173,7 @@ make dev
 - `make dev`, `dev-backend`, `dev-frontend` and `run` refuse to start on a port something already listens on (two folders can hash to one slot), and say which.
 - `make db-list` shows every database on the dev Postgres; `make db-drop DB=<name>` drops one. A database there lasts until it is dropped, so it is also the place for one a test or a screen should keep for a while. The household's `homedashboard` is never dropped by `db-drop`.
 - `make db-up` from any checkout starts or finds the same container (the compose project is named).
-- **Never** run `make db-down` or `make db-reset` while someone else is working: they take the dev database away from every checkout. `make db-create` and `make db-recreate` touch `DEV_DB` only.
+- **Never** run `make db-down` or `make db-reset` while someone else is working: they take the dev database away from every checkout. With `WORKER` set they refuse. `make db-create` and `make db-recreate` touch `DEV_DB` only.
 - `make check` uses no dev database: tests make their own databases on the test Postgres (the shared one, or a worker's own), so gates in different checkouts never collide. **Never** run `make test-db-down` without `WORKER` while another checkout is testing: it stops the shared test server and fails their run. `make ui-e2e` derives its port and database from the checkout's, so those do not collide either.
 - When a checkout is finished with, take its database and its directory away: `make db-drop DB=homedashboard_homedashboard_p3`, then `git worktree remove ../homedashboard-p3` from the main checkout.
 - A checkout's dev database holds only the migrations that checkout has. After merging a lower-numbered migration into a database that already has a higher one, run `make db-recreate`.
@@ -200,10 +200,20 @@ make test-db-down                          # stops homedashboard-test-w2 only
 ```
 
 - Exporting `DEV_DB`, `LISTEN_ADDR`, `VITE_PORT`, `TEST_DB_PORT` or `TEST_DB_CLUSTER` still wins over what `WORKER` gives.
-- With `WORKER` set, `dev`, `dev-backend`, `dev-frontend`, `run`, `seed`, `migrate`, `migrate-down`, `db-create` and `db-recreate` refuse to start when `DEV_DB` or `DATABASE_URL` names the household's `homedashboard`, or the server or Vite is on 8080 or 5173.
+- With `WORKER` set, `dev`, `dev-backend`, `dev-frontend`, `run`, `seed`, `migrate`, `migrate-down`, `migrate-status`, `psql`, `db-create`, `db-recreate` and `ui-e2e` refuse to start when `DEV_DB` or `DATABASE_URL` names the household's `homedashboard`, the server or Vite is on 8080 or 5173, or the browser test's server (`E2E_ADDR`) is on either of them. The refusal comes before anything is built, created or dropped, and `make -n` shows it too.
+- With `WORKER` set, `db-down` and `db-reset` refuse: the dev Postgres is shared by every checkout and worker, so a worker never stops or resets it. For a fresh database of its own a worker runs `make db-recreate`, which drops and recreates its `DEV_DB` only.
+- `make ui-e2e` refuses `E2E_DB=homedashboard` always, with or without `WORKER`, as well as an `E2E_DB` equal to `DEV_DB`, before anything is dropped.
 - Anything other than one number from 1 to 9 is refused with a message; an empty `WORKER` is the same as unset.
 - A worker's test server stays up until it is stopped. `make test-db-down` with `WORKER` set stops that worker's and no other: not another worker's, not the shared one.
 - Two workers in one checkout still share its `bin/`, `tmp/`, `.tools`, `web/node_modules` and generated files; a worker with its own worktree shares none of them.
+
+What `WORKER` does not guard, on purpose or for now:
+
+- **Internal make variables set on the command line.** `DEV_VITE_ENV`, `DEV_SERVER_ENV`, `DEV_LOOP_ENV`, `E2E_DATABASE_URL`, `DB_ADMIN` and the like are how the Makefile hands values to its recipes; overriding one (for example `make dev-frontend DEV_VITE_ENV="VITE_PORT=5173 ..."`) bypasses the checks, which look at `DEV_DB`, `DATABASE_URL`, `LISTEN_ADDR`, `VITE_PORT` and `E2E_ADDR`. Guarding every internal variable is not worth what it costs; do not override them.
+- **`docker-run` and `docker-down`.** They run and delete the deploy stack from `deploy/compose.yml` (its own compose project and volume, published on `APP_PORT`, 8080 by default), not the dev database. They are for trying the image, not for development, and a worker has no reason to run them.
+- **`db-drop`.** It is not behind the worker guard, but it never drops `homedashboard`, `postgres` or the templates, with or without `WORKER`. It does drop any other database it is named, another checkout's or worker's included.
+- **Another checkout's database by name.** A worker that sets `DEV_DB` or `E2E_DB` to another checkout's or worker's database is not stopped; only the household's name is.
+- **Anything outside make.** `docker compose`, `psql` or `dropdb` typed by hand do not see `WORKER`.
 
 ## Deploying
 
