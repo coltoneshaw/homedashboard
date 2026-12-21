@@ -339,8 +339,8 @@ ui-check: ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ## Every fronten
 # recipe of ui-e2e itself, and make expands a whole recipe before it runs its
 # first line, so a refusal stops make before the drop is run or printed, under
 # -n, -k, -j or -o e2e-guard alike. -i cannot ignore a $(error). The e2e-guard
-# target runs the same checks early, so that without -j a refusal comes before
-# the build. No value reaches a shell before it has passed them.
+# target runs the same checks early, so that without -j or -o a refusal comes
+# before the build. No value reaches a shell before it has passed them.
 e2e-check = $(strip \
   $(if $(call is-ident,$(E2E_DB)),,$(error E2E_DB must be a lower-case identifier of at most 63 characters, got '$(E2E_DB)')) \
   $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
@@ -417,7 +417,7 @@ ports: ## This checkout's dev database, ports and test server
 # As with e2e-check, it is a make function ending in $(error), written into
 # the recipe of every target that uses these values, so -n, -k, -j, -i and
 # -o worker-guard cannot run the command without it. worker-guard runs it
-# early, so that without -j a refusal comes before anything is started.
+# early, so that without -j or -o a refusal comes before anything is started.
 worker-check = $(if $(WORKER),$(strip \
   $(if $(call is-ident,$(DEV_DB)),,$(error WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of at most 63 characters, got '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB is the household's database '$(HOUSEHOLD_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
