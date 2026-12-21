@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add a goal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#12402C}a:hover{color:#0B2A1D}
+.q{font:600 20px Fredoka,sans-serif;margin:0}
+.input{border:1px solid #C9D3C4;border-radius:14px;padding:14px 16px;font:600 18px Nunito,sans-serif;color:#15231B;background:#FFFFFF;box-sizing:border-box}
+.kind{border-radius:16px;padding:14px 16px;text-align:left;font:600 16px Nunito,sans-serif;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.pill{border-radius:999px;padding:10px 16px;font:700 15px Nunito,sans-serif;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px 32px;background:#F3F6F1;font-family:Nunito,sans-serif;color:#15231B;display:flex;flex-direction:column;gap:20px">
+
+<div style="display:flex;align-items:center;gap:16px">
+<a href="Main.dc.html" aria-label="Close" style="width:52px;height:52px;border-radius:50%;border:1px solid #C9D3C4;background:#FFFFFF;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#15231B">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</a>
+<h1 style="margin:0;font:600 32px Fredoka,sans-serif;flex-grow:1">Add a goal</h1>
+</div>
+
+<div style="display:flex;gap:28px;flex-grow:1;min-height:0">
+<div style="flex:1 1 0;background:#FFFFFF;border:1px solid #DCE3D8;border-radius:24px;padding:28px 30px;display:flex;flex-direction:column;gap:22px">
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<label for="title" class="q">What is it?</label>
+<input id="title" class="input" value="{{title}}" placeholder="Read 20 books together">
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="q">Whose is it?</div>
+<div style="display:flex;gap:10px;flex-wrap:wrap">
+<sc-for list="{{people}}" as="p" hint-placeholder-count="5">
+<button onClick="{{p.toggle}}" class="pill" style="border:2px solid {{p.border}};background:{{p.bg}};color:#15231B">{{p.name}}</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="q">How will you know it's going well?</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+<sc-for list="{{kinds}}" as="k" hint-placeholder-count="5">
+<button onClick="{{k.pick}}" class="kind" style="border:2px solid {{k.border}};background:{{k.bg}};color:#15231B"><span style="font-size:17px;font-weight:700">{{k.label}}</span><span style="font-size:14px;color:#4A5A50;font-weight:600">{{k.example}}</span></button>
+</sc-for>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="q">{{detailQ}}</div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:18px;font-weight:600">
+<sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+<span style="display:flex;align-items:center;gap:8px"><span style="color:#4A5A50">{{f.before}}</span><span class="input" style="padding:10px 14px">{{f.value}}</span></span>
+</sc-for>
+</div>
+</div>
+
+<div style="margin-top:auto;display:flex;align-items:center;gap:14px">
+<span style="font-size:15px;color:#4A5A50;flex-grow:1">Goes under <b style="color:#15231B">Together</b> · seen by whoever can see Together</span>
+<button style="border:0;border-radius:999px;padding:14px 26px;font:700 17px Nunito,sans-serif;color:#FFFFFF;background:#12402C">Add this goal</button>
+</div>
+</div>
+
+<div style="width:420px;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:13px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;color:#4A5A50">How it will look on the wall</div>
+<div style="background:#FFFFFF;border:1px solid #DCE3D8;border-radius:20px;padding:20px 22px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:flex-start;gap:10px"><div style="font:600 22px/1.15 Fredoka,sans-serif;flex-grow:1">{{title}}</div><span style="font-size:13px;font-weight:700;color:#4A5A50;border:1px solid #DCE3D8;border-radius:999px;padding:3px 9px">{{whoShort}}</span></div>
+<div style="font-size:17px;font-weight:700">{{figure}}</div>
+<div style="height:8px;border-radius:4px;background:#E7ECE4"></div>
+<div style="font-size:14px;color:#4A5A50">{{line}}</div>
+</div>
+<div style="background:#E9F0E6;border-radius:16px;padding:16px 18px;font-size:17px;line-height:1.45">{{sentence}}</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { kind: 'count', who: ['family'] };
+  }
+  renderVals() {
+    const kinds = [
+      { id: 'count', label: 'A number to reach', example: 'Read 20 books together', q: 'How many, and by when?', fields: [['', '20'], ['', 'books'], ['by', 'December 31'], ['keep pace by', 'the month']], figure: '0 of 20', line: 'About 2 come due each month', sentence: '20 books by December 31, kept pace by the month: about 2 come due each month.' },
+      { id: 'habit', label: 'Something we do regularly', example: 'Dinner at the table, 5 a week', q: 'How often?', fields: [['', '5'], ['times', 'a week']], figure: '0 of 5 this week', line: 'Starts this week', sentence: '5 times a week. Each week stands alone: a missed week doesn’t carry over.' },
+      { id: 'measure', label: 'A reading to improve', example: 'Plank from 30 to 120 seconds', q: 'From where, to where?', fields: [['from', '30'], ['to', '120'], ['', 'seconds'], ['by', 'June 30']], figure: '30 of 120 seconds', line: 'Best reading counts', sentence: 'From 30 to 120 seconds by June 30. Your best reading counts.' },
+      { id: 'steps', label: 'Steps to finish', example: 'Clear out the garage', q: 'What are the steps?', fields: [['1', 'Sort into keep and go'], ['2', 'Take the tip run'], ['+', 'Add a step']], figure: '0 of 2 steps', line: 'Next: sort into keep and go', sentence: '2 steps, in order. The tile shows the next one.' },
+      { id: 'date', label: 'A day to count down to', example: 'Run a 10k on March 7', q: 'When is it?', fields: [['on', 'March 7']], figure: '81 days to go', line: 'March 7', sentence: 'A countdown to March 7. Nothing to log.' },
+    ];
+    const k = kinds.find((x) => x.id === this.state.kind) || kinds[0];
+    const peopleDef = [
+      { id: 'family', name: 'The whole family' }, { id: 'a', name: 'Alex' }, { id: 'j', name: 'Jo' }, { id: 'f', name: 'Finn' }, { id: 'w', name: 'Wren' },
+    ];
+    const who = this.state.who;
+    const people = peopleDef.map((p) => {
+      const on = who.includes(p.id);
+      return {
+        name: p.name, border: on ? '#12402C' : '#C9D3C4', bg: on ? '#E9F0E6' : '#FFFFFF',
+        toggle: () => {
+          if (p.id === 'family') return this.setState({ who: ['family'] });
+          const rest = who.filter((x) => x !== 'family');
+          const next = rest.includes(p.id) ? rest.filter((x) => x !== p.id) : rest.concat(p.id);
+          this.setState({ who: next.length ? next : ['family'] });
+        },
+      };
+    });
+    const names = peopleDef.filter((p) => p.id !== 'family' && who.includes(p.id)).map((p) => p.name[0]);
+    return {
+      title: k.example,
+      people,
+      kinds: kinds.map((x) => ({ label: x.label, example: x.example, border: x.id === k.id ? '#12402C' : '#DCE3D8', bg: x.id === k.id ? '#E9F0E6' : '#FFFFFF', pick: () => this.setState({ kind: x.id }) })),
+      detailQ: k.q,
+      fields: k.fields.map(([before, value]) => ({ before, value })),
+      figure: k.figure, line: k.line, sentence: k.sentence,
+      whoShort: who.includes('family') ? 'Family' : names.join(' · '),
+    };
+  }
+}
+</script>
+</body>
+</html>

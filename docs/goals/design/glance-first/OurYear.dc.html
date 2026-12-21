@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A heading opened</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#12402C}a:hover{color:#0B2A1D}
+.pillar{background:#FFFFFF;border:1px solid #DCE3D8;border-radius:20px;padding:24px 26px;display:flex;align-items:center;gap:28px;text-decoration:none;color:#15231B}
+.dot{width:14px;height:14px;border-radius:50%}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;padding:28px 32px;background:#F3F6F1;font-family:Nunito,sans-serif;color:#15231B;display:flex;flex-direction:column;gap:24px">
+
+<div style="display:flex;align-items:center;gap:16px">
+<a href="Main.dc.html" aria-label="Back to Goals" style="width:52px;height:52px;border-radius:50%;border:1px solid #C9D3C4;background:#FFFFFF;display:flex;align-items:center;justify-content:center;text-decoration:none;color:#15231B">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+</a>
+<h1 style="margin:0;font:600 32px Fredoka,sans-serif;flex-grow:1">This year</h1>
+<button style="border:1px solid #C9D3C4;background:#FFFFFF;border-radius:999px;padding:12px 20px;font:700 16px Nunito,sans-serif;color:#15231B">Edit this heading</button>
+</div>
+
+<div style="background:#12402C;color:#FFFFFF;border-radius:24px;padding:36px 44px;display:flex;flex-direction:column;gap:12px">
+<div style="font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#B9D7C6">January 1 – December 31</div>
+<div style="font:600 64px/1 Fredoka,sans-serif">This year</div>
+<div style="font-size:22px;line-height:1.4;color:#E3F0E8">The heading's note: whatever the family wants to say about the year. Leave it empty and this line goes away.</div>
+<div style="display:flex;gap:24px;font-size:18px;font-weight:700;margin-top:6px"><span>9 on track</span><span style="color:#F6D7A0">2 need a push</span><span style="color:#F7B9B0">1 behind</span></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:14px">
+<a href="Main.dc.html" class="pillar">
+<div style="width:240px;font:600 26px Fredoka,sans-serif">Money</div>
+<div style="flex-grow:1;font-size:17px;color:#2B3A31">Its own note, if it has one.</div>
+<div style="display:flex;gap:6px" aria-hidden="true"><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#A3261A"></span></div>
+<div style="width:220px;text-align:right;font-size:17px;font-weight:700">3 on track · <span style="color:#A3261A">1 behind</span></div>
+</a>
+<a href="Main.dc.html" class="pillar">
+<div style="width:240px;font:600 26px Fredoka,sans-serif">Health</div>
+<div style="flex-grow:1;font-size:17px;color:#2B3A31"></div>
+<div style="display:flex;gap:6px" aria-hidden="true"><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#C77700"></span></div>
+<div style="width:220px;text-align:right;font-size:17px;font-weight:700">3 on track · <span style="color:#8A4B00">1 push</span></div>
+</a>
+<a href="Main.dc.html" class="pillar">
+<div style="width:240px;font:600 26px Fredoka,sans-serif">Together</div>
+<div style="flex-grow:1;font-size:17px;color:#2B3A31"></div>
+<div style="display:flex;gap:6px" aria-hidden="true"><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#12402C"></span><span class="dot" style="background:#C77700"></span></div>
+<div style="width:220px;text-align:right;font-size:17px;font-weight:700">3 on track · <span style="color:#8A4B00">1 push</span></div>
+</a>
+</div>
+
+<div style="display:flex;gap:14px;font-size:16px;color:#4A5A50;align-items:center">
+<span style="font-weight:700;color:#15231B">Put away</span><span>Last year · Summer holidays</span><span style="color:#B9C3B5">·</span><span>kept as they ended, opened from here</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

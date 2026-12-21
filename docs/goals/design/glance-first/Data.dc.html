@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>What each look needs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #DCE3D8;border-radius:16px;background:#FFFFFF;font-size:15px}
+.t th,.t td{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid #E7ECE4;line-height:1.4}
+.t thead th{font-size:13px;letter-spacing:0.5px;text-transform:uppercase;color:#4A5A50;background:#F7F9F5}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="width:1100px;box-sizing:border-box;padding:32px 36px;background:#F3F6F1;font-family:Nunito,sans-serif;color:#15231B;display:flex;flex-direction:column;gap:22px">
+
+<h1 style="margin:0;font:600 32px Fredoka,sans-serif">What each look needs</h1>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font:600 20px Fredoka,sans-serif">When the family looks</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width:22%">Moment</th><th scope="col" style="width:40%">The question</th><th scope="col" style="width:38%">Where it is answered</th></tr></thead>
+<tbody>
+<tr><th scope="row">Walking past the wall</th><td>Is anything slipping? What's mine?</td><td>The board: titles, one figure, a word only when something needs attention</td></tr>
+<tr><th scope="row">Something just happened</th><td>Where do I log it?</td><td>Tap the tile, log from the goal opened</td></tr>
+<tr><th scope="row">A regular look-back, however often a family does one</th><td>What needs a push, and what did we do?</td><td>A heading opened, then each goal's period by period</td></tr>
+<tr><th scope="row">A bigger review</th><td>Keep it, change it, finish it, or put it away?</td><td>The goal opened: start, target, what came due, the history; edit or put away</td></tr>
+<tr><th scope="row">A child's own page</th><td>How am I doing on mine?</td><td>The same tiles, theirs only, bigger</td></tr>
+<tr><th scope="row">Setting up</th><td>How do I write down what we want?</td><td>Add a goal: plain questions, a live tile beside them</td></tr>
+</tbody>
+</table>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font:600 20px Fredoka,sans-serif">The tile: four things, title first</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width:22%">On the tile</th><th scope="col" style="width:40%">From</th><th scope="col" style="width:38%">Rule</th></tr></thead>
+<tbody>
+<tr><th scope="row">Title</th><td>title (shortTitle when it won't fit)</td><td>The largest thing on the tile. Never under a label.</td></tr>
+<tr><th scope="row">Whose</th><td>ownerIds → faces</td><td>Small, beside the title. A family goal shows one quiet “Family” word; no colour fill.</td></tr>
+<tr><th scope="row">One figure</th><td>the track's done and target; daysLeft for a date</td><td>A sentence a child can read: “4 of 12”, “74 days to race day”.</td></tr>
+<tr><th scope="row">One line</th><td>pace, the next step, or the last entry</td><td>Only one: what to do next, else how it's going.</td></tr>
+<tr><th scope="row">Status word</th><td>state</td><td>Shown only for needs a push or behind. On track is silent.</td></tr>
+</tbody>
+</table>
+<div style="font-size:15px;color:#4A5A50;line-height:1.5">Off the tile, kept for the goal opened: the heading it sits under (the board's groups say it once), the streak and marks, the rhythm line, the ask, the log control on the wall.</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font:600 20px Fredoka,sans-serif">Opened: what the drill-in adds</h2>
+<table class="t">
+<thead><tr><th scope="col" style="width:22%">Part</th><th scope="col" style="width:40%">From</th><th scope="col" style="width:38%">State today</th></tr></thead>
+<tbody>
+<tr><th scope="row">Where it sits</th><td>containerPath</td><td>Sent</td></tr>
+<tr><th scope="row">Start, target, due</th><td>the track; startOn, dueOn</td><td>Sent; a reading's starting value is its first entry</td></tr>
+<tr><th scope="row">What came due by now</th><td>the track's expected-so-far</td><td>Sent</td></tr>
+<tr><th scope="row">Month by month</th><td>drawings / marks by period</td><td>Sent</td></tr>
+<tr><th scope="row">What has happened</th><td>entries: who, when, a note</td><td>Sent (list-goal-entries)</td></tr>
+<tr><th scope="row">Why it matters</th><td>a short sentence on the goal</td><td>Sent (get-goal: why)</td></tr>
+<tr><th scope="row">Heading's note and dates</th><td>container note, startOn, endOn</td><td>Sent</td></tr>
+</tbody>
+</table>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font:600 20px Fredoka,sans-serif">Changes to the plan this implies</h2>
+<ul style="margin:0;padding-left:22px;font-size:16px;line-height:1.6">
+<li>05 §5.1 tile anatomy drops from nine parts to the four above. The tile switches (streak, last, rhythm) move to the goal opened.</li>
+<li>The board groups tiles by heading (container), so a tile never names its heading.</li>
+<li>Owner colour is a face, never a tile fill. A family goal is plain.</li>
+<li>Status shows by exception. The top of the board says it once: “11 on track · 2 need a push · 1 behind”.</li>
+<li>05 §11's form becomes one screen of plain questions, with a live tile beside it. Each kind asks only its own: a number asks how many and by when; a habit asks how often.</li>
+<li>A heading opened (the year is just a heading) shows its note, a count, and one row per heading under it. No goal tiles on it.</li>
+</ul>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":1580}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
