@@ -36,6 +36,11 @@ async function openPractice() {
   return within(await screen.findByRole('dialog', { name: 'Soccer practice' }));
 }
 
+async function pressInDetails(name: string) {
+  const details = await openPractice();
+  await userEvent.click(details.getByRole('button', { name }));
+}
+
 describe('editing the calendar from the screen', () => {
   it('adds an event to a calendar that can be written to', async () => {
     const sent: CalendarEventInput[] = [];
@@ -134,7 +139,7 @@ describe('editing the calendar from the screen', () => {
         },
       }),
     });
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Change' }));
+    await pressInDetails('Change');
     const form = within(await screen.findByRole('dialog', { name: 'Change the event' }));
     // It starts as the event is: its words and its times on the household's clock.
     expect(await form.findByRole('textbox', { name: /Title/ })).toHaveValue('Soccer practice');
@@ -177,7 +182,7 @@ describe('editing the calendar from the screen', () => {
         },
       }),
     });
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Change' }));
+    await pressInDetails('Change');
     const form = within(await screen.findByRole('dialog', { name: 'Change the event' }));
     await userEvent.type(await form.findByRole('textbox', { name: /Title/ }), ' for Finn');
     await userEvent.click(form.getByRole('button', { name: 'Save' }));
@@ -200,7 +205,7 @@ describe('editing the calendar from the screen', () => {
       }),
     });
     for (const choice of ['Only this one', 'Every one in the series']) {
-      await userEvent.click((await openPractice()).getByRole('button', { name: 'Change' }));
+      await pressInDetails('Change');
       const form = within(await screen.findByRole('dialog', { name: 'Change the event' }));
       // A repeating event stays on its calendar, so it cannot be moved.
       expect(await form.findByRole('combobox', { name: 'Change' })).toBeVisible();
@@ -223,12 +228,12 @@ describe('editing the calendar from the screen', () => {
         },
       }),
     });
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Remove' }));
+    await pressInDetails('Remove');
     const ask = within(await screen.findByRole('dialog', { name: 'Remove Soccer practice?' }));
     await userEvent.click(ask.getByRole('button', { name: 'Keep it' }));
     expect(removed).toEqual([]);
 
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Remove' }));
+    await pressInDetails('Remove');
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: 'Remove Soccer practice?' })).getByRole(
         'button',
@@ -250,7 +255,7 @@ describe('editing the calendar from the screen', () => {
         },
       }),
     });
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Remove' }));
+    await pressInDetails('Remove');
     const ask = within(await screen.findByRole('dialog', { name: 'Remove Soccer practice?' }));
     expect(ask.getByText(/It repeats/)).toBeVisible();
     await userEvent.click(ask.getByRole('button', { name: 'Every one' }));
@@ -265,7 +270,7 @@ describe('editing the calendar from the screen', () => {
         'PUT /calendar/events/{id}': () => refuse(403, 'That calendar can only be read.'),
       }),
     });
-    await userEvent.click((await openPractice()).getByRole('button', { name: 'Change' }));
+    await pressInDetails('Change');
     const form = within(await screen.findByRole('dialog', { name: 'Change the event' }));
     await userEvent.click(await form.findByRole('button', { name: 'Save' }));
     expect(await form.findByText('That calendar can only be read.')).toBeVisible();
