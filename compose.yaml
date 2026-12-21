@@ -26,14 +26,16 @@ services:
       retries: 20
       start_period: 2s
 
-  # The tests' Postgres, never the one above: one server shared by every
-  # checkout, started by `make test` as a compose project of its own
-  # (homedashboard-test), so nothing done to the dev database touches it and
-  # nothing a test does can reach the dev data. Each test makes a database of
-  # its own on it and drops it (internal/storetest). It keeps everything in
-  # memory and skips every flush: a crash or a restart loses only test
-  # databases, and it starts empty. cluster_name is how storetest knows it is
-  # a test server; it refuses any other.
+  # The tests' Postgres, never the one above, started by `make test` as a
+  # compose project of its own, so nothing done to the dev database touches
+  # it and nothing a test does can reach the dev data. Without WORKER it is
+  # one server shared by every checkout (project homedashboard-test, port
+  # 5450); a worker gets its own (homedashboard-test-w<N>, 5460+N), named and
+  # numbered by the Makefile. Each test makes a database of its own on it and
+  # drops it (internal/storetest). It keeps everything in memory and skips
+  # every flush: a crash or a restart loses only test databases, and it
+  # starts empty. cluster_name is how storetest knows it is the test server
+  # it was told to use (TEST_DB_CLUSTER); it refuses any other.
   test-db:
     profiles: [test]
     image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
@@ -44,7 +46,7 @@ services:
     # Each test opens a scratch database with a pool of its own, under -race;
     # the default of 100 connections runs out.
     command: >-
-      postgres -c cluster_name=homedashboard-test -c max_connections=400
+      postgres -c cluster_name=${TEST_DB_CLUSTER:-homedashboard-test} -c max_connections=400
       -c fsync=off -c synchronous_commit=off -c full_page_writes=off
     tmpfs:
       - /var/lib/postgresql
