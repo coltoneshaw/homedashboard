@@ -43,32 +43,51 @@ GOVULNCHECK   := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
 GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
 
 # The development database from compose.yaml, on a loopback port chosen to
-# dodge a system Postgres. TEST_DATABASE_URL is the same server's admin
-# database: each test creates and drops a scratch database of its own.
+# dodge a system Postgres. The tests never use it: they have a server of
+# their own (test-db, below).
 #
-# Several checkouts share that one Postgres. Each exports its own DEV_DB,
-# LISTEN_ADDR and VITE_PORT once in the shell and then never meets the others:
+# Several checkouts share that one Postgres, and each has its own database
+# and ports without anyone setting them. The main checkout has the
+# household's: the database homedashboard, the server on 8080, Vite on 5173.
+# A worktree has a database named for its folder and a pair of ports from a
+# slot its folder name hashes to (1 to 200), the same every time:
 #
-#   export DEV_DB=homedashboard_p3 LISTEN_ADDR=127.0.0.1:8093 VITE_PORT=5183
-#   make db-up db-create migrate seed dev
+#   ../worktrees/goals-p3.4  ->  homedashboard_goals_p3_4, 127.0.0.1:81xx, 52xx
+#
+# `make ports` prints them. Exporting DEV_DB, LISTEN_ADDR or VITE_PORT still
+# wins. Two folders can hash to one slot; `make dev` then refuses to start
+# on a port that is taken, and says which.
 #
 # DEV_DB is the database `make migrate`, `make seed`, `make dev`, `make run`
 # and `make psql` use. LISTEN_ADDR is where the Go server binds in
 # development. VITE_PORT is the Vite dev server's port, and the one to open in
 # a browser under `make dev`.
+CHECKOUT := $(notdir $(CURDIR))
+# A worktree's .git is a file; only the main checkout's is a directory.
+IS_MAIN  := $(if $(wildcard .git/HEAD),yes,)
+SLOT     := $(shell echo $$(( $$(printf %s '$(CHECKOUT)' | cksum | cut -d' ' -f1) % 200 + 1 )))
 DB_PORT     ?= 5440
-DEV_DB      ?= $(APP)
-LISTEN_ADDR ?= 127.0.0.1:8080
-VITE_PORT   ?= 5173
+DEV_DB      ?= $(if $(IS_MAIN),$(APP),$(APP)_$(shell printf %s '$(CHECKOUT)' | tr 'A-Z' 'a-z' | tr -c 'a-z0-9' '_' | cut -c1-44))
+LISTEN_ADDR ?= 127.0.0.1:$(if $(IS_MAIN),8080,$(shell echo $$(( 8100 + $(SLOT) ))))
+VITE_PORT   ?= $(if $(IS_MAIN),5173,$(shell echo $$(( 5200 + $(SLOT) ))))
+LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
 export DATABASE_URL      ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(DEV_DB)?sslmode=disable
-export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/postgres?sslmode=disable
 export DB_PORT
+
+# The tests' Postgres: the compose service test-db, one server for every
+# checkout, in memory, on TEST_DB_PORT, and never the dev one. `make test`
+# starts it; each test makes and drops a database of its own on it, and
+# storetest refuses any server that is not a test server.
+TEST_DB_PORT ?= 5450
+export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/postgres?sslmode=disable
+export TEST_DB_PORT
+TEST_DB := docker compose --progress quiet -p $(APP)-test --profile test
 
 # The browser test (`make ui-e2e`) has a database and a port of its own, both
 # derived from the checkout's, so it never touches DEV_DB or a server someone
 # has running, and two checkouts can run it at once.
 E2E_DB   ?= $(DEV_DB)_e2e
-E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(lastword $(subst :, ,$(LISTEN_ADDR))) + 100 )))
+E2E_ADDR ?= 127.0.0.1:$(shell echo $$(( $(LISTEN_PORT) + 1000 )))
 E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslmode=disable
 
 # What the dev targets hand the Go server and Vite. Not exported to every
@@ -87,11 +106,16 @@ DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 # project is named, so this finds the one shared container from any checkout.
 DB_ADMIN := docker compose exec -T db
 
+# port-free stops a recipe when something already listens on a port: another
+# checkout's server on the same slot, or one left running.
+port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
+	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
+
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-clean \
+        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset db-create db-recreate dev-db-name-check \
+        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
@@ -103,7 +127,7 @@ help: ## List targets
 check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 	@echo "==> all checks passed"
 
-ci-go: fmt-check vet lint types-check test ## Go half of the gate (needs `make db-up`)
+ci-go: fmt-check vet lint types-check test ## Go half of the gate
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
 # script pointing at a moved file passes lint, typecheck and every test.
@@ -151,10 +175,10 @@ lint-fix: $(GOLANGCI_LINT) ## golangci-lint with autofix
 vet: ## go vet
 	@go vet $(PKGS)
 
-test: $(GOTESTSUM) ## Go tests, race + cover (needs `make db-up`)
+test: $(GOTESTSUM) test-db-up ## Go tests, race + cover, on the shared test Postgres
 	@$(GOTESTSUM) --format pkgname --format-hide-empty-pkg -- -race -cover -count=1 $(PKGS)
 
-cover: ## Go coverage summary
+cover: test-db-up ## Go coverage summary
 	@go test -race -coverprofile=coverage.out $(PKGS) >/dev/null && go tool cover -func=coverage.out | tail -1
 
 vuln: $(GOVULNCHECK) ## Scan dependencies and the toolchain for known vulnerabilities
@@ -173,18 +197,20 @@ types-check: ## Fail if the generated TypeScript is stale
 	fi
 	@rm -f $(WEB_DIR)/src/lib/wire.ts.check
 
-openapi: ## Rewrite api/openapi.json and web/src/lib/routes.ts from the routes (needs `make db-up`); `make test` fails when it is stale
+openapi: test-db-up ## Rewrite api/openapi.json and web/src/lib/routes.ts from the routes; `make test` fails when it is stale
 	@UPDATE_OPENAPI=1 go test ./internal/httpapi -run '^TestOpenAPIDocumentIsCommitted$$' -count=1 >/dev/null
 	@echo "==> wrote api/openapi.json and web/src/lib/routes.ts"
 
-migrations-lock: ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
+migrations-lock: test-db-up ## Record new migrations in migrations.lock; `make test` fails when one that is recorded changes
 	@UPDATE_MIGRATIONS_LOCK=1 go test ./internal/store -run '^TestShippedMigrationsNeverChange$$' -count=1 >/dev/null
 	@echo "==> wrote internal/store/migrations/migrations.lock"
 
-test-db-clean: ## Drop the tests' template databases and any scratch database a killed run left behind
-	@docker compose exec -T db psql -U $(APP) -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'hdtest_tmpl_%' OR datname LIKE 'test_%'" \
-		| while read -r name; do docker compose exec -T db psql -U $(APP) -d postgres -qc "DROP DATABASE IF EXISTS \"$$name\" WITH (FORCE)"; done
-	@echo "==> dropped the test databases"
+test-db-up: ## Start the shared test Postgres (in memory) if it is not running, and wait for it
+	@$(TEST_DB) up -d --wait --no-recreate test-db
+
+test-db-down: ## Throw the shared test Postgres away (fails every test run in progress, in every checkout)
+	@$(TEST_DB) down
+	@echo "==> removed the test postgres"
 
 catalogue: ## Rewrite docs/catalogue.json from the modules; `make ui-test` fails when it is stale
 	@cd $(WEB_DIR) && $(YARN) vitest run src/app/catalogue.test.ts --update >/dev/null
@@ -261,19 +287,31 @@ docker-down: ## Stop the deploy stack and delete its volume
 # ── Local development ───────────────────────────────
 # Migrations apply with `make migrate`, never on air's restart: writing a
 # migration and applying it are two decisions.
+ports: ## This checkout's dev database and ports
+	@echo "checkout     $(CHECKOUT)$(if $(IS_MAIN), (main),)"
+	@echo "DEV_DB       $(DEV_DB)"
+	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
+	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
+	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
+
 dev: $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
+	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
 	  (cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev) & \
 	  wait
 
 dev-backend: $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
+	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
+	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: ## Run the server once against the dev database, on LISTEN_ADDR
+	@$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
@@ -283,9 +321,9 @@ seed: ## Fill the dev database with the sample family (SEED_ARGS="--reset")
 	@$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
-# One Postgres container serves every checkout on the machine. db-down and
-# db-reset take it away from all of them at once, tests included; db-create
-# and db-recreate touch DEV_DB only.
+# One Postgres container serves every checkout's dev database. db-down and
+# db-reset take it away from all of them at once; db-create and db-recreate
+# touch DEV_DB only. The tests are never on it.
 db-up: ## Start the dev Postgres and wait for it
 	@docker compose up -d --wait db
 	@echo "==> postgres ready on 127.0.0.1:$(DB_PORT)"
@@ -322,6 +360,17 @@ migrate-down: ## Roll back one migration on DEV_DB
 
 migrate-status: ## List migrations on DEV_DB
 	@go run ./cmd/$(APP)-migrate status
+
+db-list: ## Every database on the dev Postgres, with its size
+	@$(DB_ADMIN) psql -U $(APP) -d postgres -c "SELECT datname AS database, pg_size_pretty(pg_database_size(datname)) AS size FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' ORDER BY datname"
+
+# The household's own database is never dropped from here: db-reset is the
+# one way to lose it, and it says so.
+db-drop: ## Drop one database from the dev Postgres: make db-drop DB=homedashboard_goals_p3_4
+	@[[ "$(DB)" =~ ^[a-z_][a-z0-9_]{0,62}$$ ]] || { echo "!! say which: make db-drop DB=<name> (see make db-list)"; exit 1; }
+	@[[ "$(DB)" != "$(APP)" && "$(DB)" != postgres && "$(DB)" != template0 && "$(DB)" != template1 ]] || { echo "!! $(DB) is not dropped from here"; exit 1; }
+	@$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DB)
+	@echo "==> dropped database $(DB)"
 
 psql: ## Shell on DEV_DB
 	@docker compose exec db psql -U $(APP) -d $(DEV_DB)
