@@ -1,5 +1,6 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
 import { use } from 'react';
+import { useElementSize } from '@mantine/hooks';
 import type { TileSize } from '@/shared/ds';
 import { Badge, Panel, PersonAvatar, Text, Tile, TileFrameContext, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
@@ -8,7 +9,6 @@ import { useFamily } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
-import classes from './WeekTile.module.css';
 
 interface Row {
   id: number;
@@ -141,9 +141,27 @@ function Faces({ rows }: { rows: readonly Row[] }) {
   );
 }
 
+/**
+The heights, in rem, a 2x2 tile needs for each part after the grid: the open jobs, a fourth of them, then the two closing lines. Embedded in another screen it has all the room it needs.
+*/
+const needs = { open: 23.2, closing: 27, fourth: 29.3 } as const;
+
+function roomFor(height: number | undefined) {
+  if (height === undefined) return { open: true, closing: true, fourth: true };
+  const rem =
+    height / Number(getComputedStyle(document.documentElement).fontSize.replace('px', ''));
+  return {
+    open: rem === 0 || rem >= needs.open,
+    closing: rem === 0 || rem >= needs.closing,
+    fourth: rem === 0 || rem >= needs.fourth,
+  };
+}
+
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
   const isEmbedded = use(TileFrameContext)?.isEmbedded === true;
+  const { ref, height } = useElementSize();
+  const room = roomFor(isEmbedded ? undefined : height);
   const rows: Row[] = board.people
     .map((chores) => ({ chores, person: people.find((one) => one.id === chores.personId) }))
     .filter((found) => found.person !== undefined)
@@ -178,8 +196,8 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
       ) : null}
       {size === '2x1' ? <Rows rows={rows} /> : null}
       {size === '2x2' ? (
-        <Box className={isEmbedded ? undefined : classes.fit}>
-          <Box className={classes.parts}>
+        <Box ref={ref} flex={1} mih={0} style={{ overflow: 'hidden' }}>
+          <Stack gap="md">
             <Group justify="space-between" align="baseline" wrap="wrap">
               <Group align="baseline" gap="sm" wrap="nowrap">
                 <Title order={1}>{done}</Title>
@@ -188,18 +206,13 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
             </Group>
             <Grid board={board} rows={rows} />
-            {open.length > 0 ? (
-              <Stack gap="xs" className={isEmbedded ? undefined : classes.open}>
+            {open.length > 0 && room.open ? (
+              <Stack gap="xs">
                 <Text size="sm" kind="strong">
                   Still open this week
                 </Text>
-                {open.slice(0, 4).map(({ row, job }, at) => (
-                  <Group
-                    key={`${row.id}-${job.id}`}
-                    wrap="nowrap"
-                    gap="sm"
-                    className={at === 3 && !isEmbedded ? classes.fourth : undefined}
-                  >
+                {open.slice(0, room.fourth ? 4 : 3).map(({ row, job }) => (
+                  <Group key={`${row.id}-${job.id}`} wrap="nowrap" gap="sm">
                     <PersonAvatar name={row.name} color={row.color} size="sm" />
                     <Text flex={1} miw={0}>
                       {job.title}
@@ -210,13 +223,15 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
                 ))}
               </Stack>
             ) : null}
-            <Stack gap="xs" className={isEmbedded ? undefined : classes.closing}>
-              {left ? (
-                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
-              ) : null}
-              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
-            </Stack>
-          </Box>
+            {room.closing ? (
+              <Stack gap="xs">
+                {left ? (
+                  <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
+                ) : null}
+                <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
+              </Stack>
+            ) : null}
+          </Stack>
         </Box>
       ) : null}
     </Tile>
