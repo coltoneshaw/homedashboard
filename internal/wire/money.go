@@ -8,7 +8,30 @@ type MoneyMonth struct {
 	Percent int `json:"percent" minimum:"0" maximum:"999"`
 }
 
-// MoneyCategory is one category of the budget as a share, never an amount.
+// MoneyAmounts is what a category holds in money, in whole cents. Only a
+// parent is ever sent one (see MoneyBudget); everyone else's answer has no
+// "amounts" at all.
+type MoneyAmounts struct {
+	// SpentCents and LimitCents are set for a limit: what has been spent
+	// this month, and what there was to spend (spent and what is left), the
+	// two the share is worked out from.
+	SpentCents *int64 `json:"spentCents,omitempty"`
+	LimitCents *int64 `json:"limitCents,omitempty"`
+	// SavedCents and TargetCents are set for a pot: what it holds now and,
+	// when it has one, what it aims for.
+	SavedCents  *int64 `json:"savedCents,omitempty"`
+	TargetCents *int64 `json:"targetCents,omitempty"`
+}
+
+// MoneySpend is what several limits spent this month, in whole cents, and
+// what there was to spend in them. Only a parent is sent one.
+type MoneySpend struct {
+	SpentCents int64 `json:"spentCents"`
+	LimitCents int64 `json:"limitCents"`
+}
+
+// MoneyCategory is one category of the budget as a share. Its amount is
+// sent to a parent only.
 type MoneyCategory struct {
 	// ID is the id it has under Admin, Visibility, and the one a tile or a
 	// goal follows it by: "money.category.<the budget's own id>".
@@ -27,10 +50,17 @@ type MoneyCategory struct {
 	// Months is the year that is kept, the oldest month first and this
 	// month last. A month the category had no limit or target in is left out.
 	Months []MoneyMonth `json:"months"`
+	// Amounts is the category in money. Absent unless the reader is a
+	// parent.
+	Amounts *MoneyAmounts `json:"amounts,omitempty"`
 }
 
 // MoneyBudget is the answer from GET /api/v1/money/budget: this month's
-// budget as its reader may see it. No amount of money is in it.
+// budget as its reader may see it. It is shares, and no amount of money, for
+// everyone but a parent: a parent (signed in by PIN at the wall, or through
+// the proxy, or a token with the admin scope) is also sent the amounts, in
+// the "amounts" and "...Cents" fields, which are left out of every other
+// reader's JSON altogether.
 type MoneyBudget struct {
 	// Month is the first day of the month the numbers are for, where the
 	// household lives.
@@ -54,11 +84,12 @@ type MoneyBudget struct {
 	Total *MoneyGroup `json:"total,omitempty"`
 	// Spending is each day of the month so far as a share of the month's
 	// busiest day, over the limits the reader may see. Every day from the
-	// 1st to today is in it, a day with nothing spent too. Never an amount.
+	// 1st to today is in it, a day with nothing spent too. Only a parent
+	// is sent the amounts (SpentCents).
 	Spending []MoneyDay `json:"spending"`
 	// Savings is the pots the reader may see, added up, at the end of each
 	// month that is kept: the oldest month first and this month last. Empty
-	// when they may see no pot. Never a balance.
+	// when they may see no pot. A balance is sent only to a parent (SavedCents).
 	Savings []MoneySavings `json:"savings"`
 	// Went is where this month's spending went: each limit the reader may
 	// see as a share of what the reader's limits spent together, the biggest
@@ -77,6 +108,9 @@ type MoneyDay struct {
 	// a quarter of the busiest day, 2 up to half, 3 up to three quarters,
 	// 4 the rest.
 	Level int `json:"level" minimum:"0" maximum:"4"`
+	// SpentCents is what was spent that day, in whole cents. Absent unless
+	// the reader is a parent.
+	SpentCents *int64 `json:"spentCents,omitempty"`
 }
 
 // MoneySavings is the savings at the end of one month, as shares.
@@ -90,6 +124,11 @@ type MoneySavings struct {
 	// that month; 100 is every target met and it is not above 100. Left out
 	// when the pots have no target.
 	OfTarget *int `json:"ofTarget,omitempty" minimum:"0" maximum:"100"`
+	// SavedCents is what the pots held at the end of that month, and
+	// TargetCents what their targets add up to (absent when none has one),
+	// in whole cents. Absent unless the reader is a parent.
+	SavedCents  *int64 `json:"savedCents,omitempty"`
+	TargetCents *int64 `json:"targetCents,omitempty"`
 }
 
 // MoneyWentShare is one category's share of this month's spending.
@@ -101,7 +140,7 @@ type MoneyWentShare struct {
 	Percent int `json:"percent" minimum:"1" maximum:"100"`
 }
 
-// MoneyGroup is several limits taken together, as a share, never an amount:
+// MoneyGroup is several limits taken together, as a share (and a parent also gets the amounts):
 // a group of the budget, or all of it.
 type MoneyGroup struct {
 	// ID is "money.group.<the budget's own id>" for a group, and
@@ -114,6 +153,9 @@ type MoneyGroup struct {
 	// Months is the year that is kept, the oldest first and this month
 	// last, over the same categories.
 	Months []MoneyMonth `json:"months"`
+	// Amounts is what those limits spent this month and had to spend.
+	// Absent unless the reader is a parent.
+	Amounts *MoneySpend `json:"amounts,omitempty"`
 }
 
 // MoneyComing is the answer from GET /api/v1/money/coming: what is
