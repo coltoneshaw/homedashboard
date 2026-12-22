@@ -76,6 +76,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	out := wire.MoneyBudget{
 		Month: kit.Date(this), Day: local.Today.Day, Days: days, Gone: local.Today.Day * 100 / days,
 		Categories: []wire.MoneyCategory{}, Groups: []wire.MoneyGroup{},
+		Spending: []wire.MoneyDay{}, Savings: []wire.MoneySavings{}, Went: []wire.MoneyWentShare{},
 	}
 	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
@@ -94,6 +95,8 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	}
 	// seen are the limits this reader is sent this month, by the budget's id.
 	seen := map[string]bool{}
+	// shown are all the categories this reader is sent, limits and pots.
+	shown := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
 	// oldest month first.
 	year := map[string][]wire.MoneyMonth{}
@@ -113,6 +116,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		if !ok || !sight.Can(false, chainOf(c.Ref, c.GroupRef)...) {
 			continue
 		}
+		shown[c.Ref] = true
 		out.Categories = append(out.Categories, wire.MoneyCategory{
 			ID: categoryThing(c.Ref), Name: c.Name, Group: c.Group, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
 		})
@@ -121,6 +125,13 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		}
 	}
 	out.Groups, out.Total = together(rows, seen, this)
+	// A pot is shown for every month it was kept, so its history is judged
+	// by this month's sight of it.
+	out.Savings = savingsOverTime(rows, shown, this)
+	out.Went = wentShares(rows, seen, this)
+	if out.Spending, err = s.dailySpending(ctx, this, local.Today, seen); err != nil {
+		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+	}
 	return out, nil
 }
 
