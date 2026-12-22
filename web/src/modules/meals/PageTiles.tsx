@@ -1,7 +1,15 @@
-import { SimpleGrid } from '@mantine/core';
 import { useNavigate } from 'react-router';
 import { OffBoard, useNow, useOpenSheet } from '@/shared/board';
-import { DinnerPicker, GroceryList, MealCard, StockList, Tile } from '@/shared/ds';
+import {
+  DinnerPicker,
+  FitGrid,
+  GroceryList,
+  MealCard,
+  MoreLine,
+  StockList,
+  Tile,
+  useFitting,
+} from '@/shared/ds';
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
 import { dinnerOptions, mealWeekFor } from './mealsFixtures';
@@ -19,22 +27,35 @@ export function DinnerCardsTile() {
   const plan = useDinnerPlan();
   const { today } = useNow();
   const week = mealWeekFor(today);
+  // Pictures first; a tile too short for them gets cards of words, then as many as fit.
+  const { ref, level, shown } = useFitting<HTMLDivElement>(
+    2,
+    week
+      .map(
+        (slot) =>
+          `${slot.date}${'meal' in slot ? slot.meal.title : (plan.planned[slot.date]?.title ?? '')}`,
+      )
+      .join('|'),
+  );
+  const isCompact = level > 0;
+  const count = shown ?? week.length;
   return (
     <>
       <Tile tone="group" name="The week's dinners">
-        <SimpleGrid cols={{ base: 1, xs: 2, md: 4, xl: 7 }} spacing="md">
-          {week.map((slot) => {
+        <FitGrid ref={ref} isCompact={isCompact}>
+          {week.slice(0, count).map((slot) => {
             if (!('meal' in slot)) {
               const picked = plan.planned[slot.date];
               const change = () => {
                 plan.open(slot.date);
               };
               return picked === undefined ? (
-                <MealCard key={slot.date} day={slot.day} onPick={change} />
+                <MealCard key={slot.date} day={slot.day} isCompact={isCompact} onPick={change} />
               ) : (
                 <MealCard
                   key={slot.date}
                   day={slot.day}
+                  isCompact={isCompact}
                   meal={{
                     title: picked.title,
                     ...(picked.isFromStock && { note: 'From what we have' }),
@@ -50,6 +71,7 @@ export function DinnerCardsTile() {
                 key={slot.date}
                 day={slot.day}
                 isToday={slot.isToday}
+                isCompact={isCompact}
                 meal={{
                   title: meal.title,
                   note: meal.note,
@@ -70,7 +92,8 @@ export function DinnerCardsTile() {
               />
             );
           })}
-        </SimpleGrid>
+          {count < week.length ? <MoreLine count={week.length - count} /> : null}
+        </FitGrid>
       </Tile>
       <OffBoard>
         <DinnerPicker

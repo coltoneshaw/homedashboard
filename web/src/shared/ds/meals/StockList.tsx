@@ -5,7 +5,11 @@ import { IconButton } from '../base/IconButton';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Notice } from '../layout/Notice';
+import { pick } from '../internal/pick';
+import { useFitting } from '../internal/useFitting';
 import { Tile } from '../layout/Tile';
+import { MoreLine } from './MoreLine';
+import classes from './fit.module.css';
 import { StockAdder } from './StockAdder';
 
 interface StockItem {
@@ -56,16 +60,21 @@ export function StockList({
   onAdd,
   onOpen,
 }: StockListProperties) {
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    items.map((item) => `${item.id}${item.count}`).join('|'),
+  );
+  const count = shown ?? items.length;
   return (
     <Tile label={label} {...(hint ? { hint } : {})} {...(onOpen ? { onOpen } : {})}>
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing here" />
       ) : (
-        <Stack gap="xs">
-          {items.map((item) => (
+        <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
+          {items.slice(0, count).map((item) => (
             <Panel key={item.id} kind="lane" radius="sm" px="sm" py="xs">
               <Group gap="sm" wrap="nowrap">
-                <Text kind="strong" flex={1} truncate>
+                <Text kind="strong" flex={1} miw={0}>
                   {item.name}
                 </Text>
                 <Badge tone="plain">{`${item.count} left`}</Badge>
@@ -92,6 +101,7 @@ export function StockList({
               </Group>
             </Panel>
           ))}
+          {count < items.length ? <MoreLine count={items.length - count} /> : null}
         </Stack>
       )}
       {onAdd ? (

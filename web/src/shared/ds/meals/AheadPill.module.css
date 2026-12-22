@@ -1,4 +1,17 @@
+/* Its words wrap inside it: the pill grows, the words are never cut. */
+.grow {
+  height: auto;
+  min-height: var(--badge-height);
+  max-width: 100%;
+}
+
 /* A Badge that can be tapped. */
 .pill {
   cursor: pointer;
+}
+
+.words {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }

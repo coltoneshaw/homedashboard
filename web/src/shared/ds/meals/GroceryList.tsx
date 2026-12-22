@@ -2,8 +2,12 @@ import { Group, SimpleGrid } from '@mantine/core';
 import { Badge } from '../base/Badge';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
+import { pick } from '../internal/pick';
+import { useFitting } from '../internal/useFitting';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
+import { MoreLine } from './MoreLine';
+import classes from './fit.module.css';
 
 interface GroceryItem {
   id: string;
@@ -38,6 +42,8 @@ usually comes from, and says which meal it is for. Tapping a row ticks it off.
 */
 export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
+  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
+  const count = shown ?? items.length;
   return (
     <Tile
       label="Groceries"
@@ -48,8 +54,13 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing on the list" />
       ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="xs">
-          {items.map((item) => (
+        <SimpleGrid
+          cols={{ base: 1, sm: 2, lg: 3 }}
+          spacing="xs"
+          ref={ref}
+          className={pick(classes, 'room')}
+        >
+          {items.slice(0, count).map((item) => (
             <TickRow
               key={item.id}
               label={item.name}
@@ -69,6 +80,7 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
                 : {})}
             />
           ))}
+          {count < items.length ? <MoreLine count={items.length - count} /> : null}
         </SimpleGrid>
       )}
       {onAdd || onSend ? (

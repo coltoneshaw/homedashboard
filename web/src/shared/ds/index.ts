@@ -115,6 +115,9 @@ export { DinnerPicker } from './meals/DinnerPicker';
 export { MealCard } from './meals/MealCard';
 export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';
+export { FitGrid } from './meals/FitGrid';
+export { MoreLine } from './meals/MoreLine';
+export { useFitting } from './internal/useFitting';
 
 // Rewards: what stars are for.
 export { RewardTile } from './rewards/RewardTile';
