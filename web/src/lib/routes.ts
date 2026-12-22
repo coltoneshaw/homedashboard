@@ -24,6 +24,7 @@ import type {
   ChoreJobs,
   ChoreTickInput,
   ChoreTickResult,
+  ChoreTicks,
   ChoresBoard,
   ConnectionStateList,
   Device,
@@ -121,6 +122,8 @@ export interface Routes {
   'PUT /chores/jobs/{id}': { path: { id: number }; body: ChoreJobInput; response: ChoreJob };
   'DELETE /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; response: ChoreTickResult };
   'PUT /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; body: ChoreTickInput; response: ChoreTickResult };
+  'GET /chores/ticks': { query?: { from?: string; to?: string }; response: ChoreTicks };
+  'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
@@ -230,6 +233,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /chores/jobs/{id}': ['chores'],
   'DELETE /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
   'PUT /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
+  'DELETE /chores/ticks/{id}': ['chores', 'todos', 'stars'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],

@@ -31,6 +31,7 @@ const (
 
 // registerTickRoutes wires the wall's reads and writes.
 func (s *Service) registerTickRoutes(api huma.API) {
+	s.registerDoneRoutes(api)
 	huma.Register(api, kit.Op("get-chores", http.MethodGet, "/chores", "The jobs for a week", "Chores", auth.CapWall,
 		kit.Describe("Each person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.")),
 		s.getBoard)
@@ -159,24 +160,31 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 	if t.TickedOn != local.Today && !auth.From(ctx).Parent() {
 		return change{}, kit.Refuse(laterSentence)
 	}
-	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+	return s.giveBack(ctx, &j, t, date, "")
+}
+
+// giveBack deletes a tick and takes the stars it earned back out of the bank,
+// in one transaction. A tick that is gone already is answered as it is; stars
+// that are spent answer 409.
+func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date, note string) (change, error) {
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		if err := deleteTick(ctx, tx, t.ID); err != nil {
 			return err
 		}
 		_, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
 			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
-			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID,
+			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID, Note: note,
 		})
 		return err
 	})
 	if errors.Is(err, store.ErrNotFound) {
 		// Someone else took the tick back first.
-		return s.asIs(ctx, &j, date)
+		return s.asIs(ctx, j, date)
 	}
 	if err = kit.When(err, store.ErrInsufficientStars, spentSentence); err != nil {
 		return change{}, fmt.Errorf("chores: untick job %d: %w", j.ID, err)
 	}
-	item, err := s.itemOn(ctx, &j, date)
+	item, err := s.itemOn(ctx, j, date)
 	return change{item: item, added: -t.Stars}, err
 }
 

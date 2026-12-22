@@ -638,6 +638,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "lastWeekWinner": {
+            "$ref": "#/components/schemas/ChoreWinner"
+          },
+          "starsLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "starsThisWeek": {
             "format": "int64",
             "type": "integer"
@@ -646,7 +653,8 @@
         "required": [
           "doneSoFar",
           "dueSoFar",
-          "starsThisWeek"
+          "starsThisWeek",
+          "starsLastWeek"
         ],
         "type": "object"
       },
@@ -928,6 +936,10 @@
               "null"
             ]
           },
+          "leftStars": {
+            "format": "int64",
+            "type": "integer"
+          },
           "leftThisWeek": {
             "format": "int64",
             "type": "integer"
@@ -936,18 +948,95 @@
             "format": "int64",
             "type": "integer"
           },
+          "place": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "placeLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "starsThisWeek": {
             "format": "int64",
             "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreWeek"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "personId",
-          "starsThisWeek",
           "doneSoFar",
           "dueSoFar",
           "leftThisWeek",
+          "leftStars",
           "jobs"
+        ],
+        "type": "object"
+      },
+      "ChoreTick": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "once"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "periodStart": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jobId",
+          "title",
+          "cadence",
+          "personId",
+          "tickedOn",
+          "periodStart",
+          "stars"
         ],
         "type": "object"
       },
@@ -984,6 +1073,65 @@
         ],
         "type": "object"
       },
+      "ChoreTicks": {
+        "additionalProperties": false,
+        "properties": {
+          "ticks": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTick"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ticks"
+        ],
+        "type": "object"
+      },
+      "ChoreWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "place": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekStart",
+          "stars",
+          "place"
+        ],
+        "type": "object"
+      },
+      "ChoreWinner": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoresBoard": {
         "additionalProperties": false,
         "properties": {
@@ -1011,6 +1159,9 @@
               "array",
               "null"
             ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
           },
           "monthStart": {
             "format": "date",
@@ -1042,7 +1193,8 @@
           "family",
           "people",
           "grabs",
-          "days"
+          "days",
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -7846,6 +7998,138 @@
           "Chores"
         ],
         "x-event": "chores.ticked",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "stars"
+        ]
+      }
+    },
+    "/chores/ticks": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first, for the days from one date to another (this week unless asked, at most 62 days). Jobs that were removed since are listed too.",
+        "operationId": "list-chore-ticks",
+        "parameters": [
+          {
+            "description": "The first day. The Monday of this week when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day. The Monday of this week when left out.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day. The Sunday of the week of the first day when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day. The Sunday of the week of the first day when left out.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTicks"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The jobs that were done",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
+      }
+    },
+    "/chores/ticks/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the tick back, on any day, and the stars it earned out of the bank. Answers 409 when those stars are spent. Written to the log with who did it.",
+        "operationId": "undo-chore-tick",
+        "parameters": [
+          {
+            "description": "The id of the tick.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the tick.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTickResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Undo a done job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.unticked",
         "x-module": "chores",
         "x-topics": [
           "chores",

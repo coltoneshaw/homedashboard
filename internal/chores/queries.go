@@ -132,3 +132,47 @@ func deleteTick(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("delete chore tick %d", id),
 		`DELETE FROM chore_ticks WHERE id = $1`, id)
 }
+
+// getJobAny returns a job whether it is archived or not: a tick keeps its
+// job after the job is removed. ErrNotFound when there is none.
+func getJobAny(ctx context.Context, q store.Querier, id int64) (job, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get chore job %d", id), scanJob, `
+		SELECT `+jobColumns+` FROM chore_jobs WHERE id = $1`, id)
+}
+
+// getTick returns one tick with its stars. ErrNotFound when there is none.
+func getTick(ctx context.Context, q store.Querier, id int64) (tick, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get chore tick %d", id), scanTick, `
+		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, l.amount
+		FROM chore_ticks t
+		JOIN star_ledger l ON l.id = t.star_entry_id
+		WHERE t.id = $1`, id)
+}
+
+// doneJob is a tick with what a parent needs to read it: the job's title and
+// cadence, kept after the job is removed.
+type doneJob struct {
+	tick
+	Title   string
+	Cadence string
+}
+
+func scanDoneJob(row store.Row) (doneJob, error) {
+	var d doneJob
+	err := row.Scan(&d.ID, &d.JobID, &d.PeriodStart, &d.PersonID, &d.TickedByID, &d.TickedOn, &d.StarEntryID, &d.Stars,
+		&d.Title, &d.Cadence)
+	return d, err
+}
+
+// listDone returns the ticks made from one day to another inclusive, newest
+// first, whether or not their jobs are still active.
+func listDone(ctx context.Context, q store.Querier, from, to dates.Date) ([]doneJob, error) {
+	return store.QueryAll(ctx, q, "list done chore jobs", scanDoneJob, `
+		SELECT t.id, t.job_id, t.period_start, t.person_id, t.ticked_by_id, t.ticked_on, t.star_entry_id, l.amount,
+		       j.title, j.cadence
+		FROM chore_ticks t
+		JOIN star_ledger l ON l.id = t.star_entry_id
+		JOIN chore_jobs j ON j.id = t.job_id
+		WHERE t.ticked_on BETWEEN $1 AND $2
+		ORDER BY t.ticked_on DESC, t.id DESC`, from, to)
+}
