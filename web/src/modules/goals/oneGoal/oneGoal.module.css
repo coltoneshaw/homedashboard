@@ -1,0 +1,146 @@
+/* What a one-goal tile is made of: the content fills the tile, top, middle and foot spread apart. */
+.body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+}
+
+/* The big number and what sits beside it; beside it wraps below on a narrow tile. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+.grow {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--mantine-spacing-md);
+  min-width: 0;
+
+  & > dt {
+    flex: 0 0 6.5em;
+  }
+
+  & > dd {
+    margin: 0;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.ruled {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  min-width: 0;
+
+  & > li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-md);
+    padding-block: var(--mantine-spacing-xs);
+    border-top: var(--wall-border-width) solid
+      var(--wall-hairline, var(--mantine-color-default-border));
+    min-width: 0;
+  }
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: var(--mantine-spacing-md);
+  width: 100%;
+}
+
+.chart {
+  position: relative;
+  flex: 1 1 8em;
+  min-width: 0;
+  min-height: 5em;
+  align-self: stretch;
+}
+
+.chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.axis {
+  position: relative;
+  height: 1.5em;
+  min-width: 0;
+}
+
+.strip {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.strip > li {
+  flex: 1;
+  min-width: 0;
+  height: 0.4em;
+  border-radius: var(--mantine-radius-xl);
+  background: color-mix(in srgb, var(--mantine-color-text) 14%, transparent);
+
+  &[data-state='done'] {
+    background: var(--mantine-color-text);
+  }
+
+  &[data-state='now'] {
+    background: var(--wall-active, var(--mantine-primary-color-filled));
+  }
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5em, 1fr));
+  gap: var(--mantine-spacing-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: var(--dot, var(--mantine-color-text));
+}
+
+/* The room a list has: it shows the whole rows that fit, and the rest are hidden (see FitList). */
+.fit {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}

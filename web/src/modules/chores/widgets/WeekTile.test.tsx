@@ -1,0 +1,46 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { choresStubs } from '@/test/choresHousehold';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse } from '@/test/stubApi';
+import { person, personList } from '@/test/wireFixtures';
+import { WeekTile } from './WeekTile';
+
+/**
+The people the household's chores belong to: Alex 2, Jo 3 and Fi 4.
+*/
+const family = () =>
+  personList({
+    people: [
+      person({ id: 2, name: 'Alex' }),
+      person({ id: 3, name: 'Jo', color: '#ffb3d4', sortOrder: 2 }),
+      person({ id: 4, name: 'Fi', color: '#9be7b8', role: 'kid', sortOrder: 3 }),
+    ],
+  });
+
+describe('WeekTile', () => {
+  it.each([
+    ['1x1' as const, '7 of 9', ['Most left: Alex, 2']],
+    ['2x1' as const, '3 of 3', []],
+    ['2x2' as const, '7 of 9', ['Still open this week', 'Last week the family added 14 ★']],
+  ])('draws the week at %s', async (size, count, words) => {
+    stubApi({ ...choresStubs(), 'GET /people': family });
+    renderUi(<WeekTile size={size} />);
+    expect(await screen.findByText('Jobs this week')).toBeVisible();
+    expect(await screen.findAllByText(new RegExp(count))).not.toHaveLength(0);
+    for (const word of words) expect(screen.getByText(word)).toBeVisible();
+  });
+
+  it('shows no stars for a person the race hides', async () => {
+    stubApi({ ...choresStubs(), 'GET /people': family });
+    renderUi(<WeekTile size="2x1" />);
+    expect(await screen.findByLabelText(/Fi: 1 of 2 jobs done/)).toBeVisible();
+    expect(screen.getAllByText('6 ★')).toHaveLength(2);
+  });
+
+  it('says so when the week cannot be read', async () => {
+    stubApi({ ...choresStubs(), 'GET /chores': () => refuse(500, 'Down') });
+    renderUi(<WeekTile size="2x1" />);
+    expect(await screen.findByText('Could not load')).toBeVisible();
+  });
+});
