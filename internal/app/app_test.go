@@ -713,7 +713,7 @@ func TestEnsureSchemaRefusesARealConnectionWithAStandIn(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg := config.Config{MockYNABURL: "http://127.0.0.1:8590"}
-			a := assemble(cfg, db, clock.System(), "test", nil)
+			a := assemble(cfg, db, clock.System(), "test", slog.New(slog.DiscardHandler))
 			err = a.EnsureSchema(t.Context())
 			if tc.refused != (err != nil) || (err != nil && !strings.Contains(err.Error(), "MOCK_YNAB_URL")) {
 				t.Fatalf("EnsureSchema = %v, refused want %v", err, tc.refused)
