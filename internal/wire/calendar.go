@@ -33,6 +33,21 @@ type CalendarEvent struct {
 	// IsRepeating is true for one occurrence of an event that repeats.
 	// Changing or removing it leaves the others alone.
 	IsRepeating bool `json:"isRepeating"`
+	// Sources are the calendars the event is on, by person then feed. Always
+	// at least one for an event of a calendar; two or more when the same
+	// event is on several calendars and was merged into one. Empty for a
+	// date another feature contributes.
+	Sources []CalendarEventSource `json:"sources"`
+}
+
+// CalendarEventSource is one calendar an event is on.
+type CalendarEventSource struct {
+	FeedID int64 `json:"feedId"`
+	// FeedName is the calendar's name, or "Busy" for a calendar that shows
+	// only its times.
+	FeedName string `json:"feedName"`
+	// PersonID is whose calendar it is; left out for the family's.
+	PersonID int64 `json:"personId,omitempty"`
 }
 
 // CalendarEventDetail is one event with all its calendar says about it, the

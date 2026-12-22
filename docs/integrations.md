@@ -150,9 +150,9 @@ The outside system is an `httptest.Server` the test runs; nothing reaches the in
 ```go
 env := moduletest.New(t,
 	apitest.WithOutside("https://api.ynab.com", fake.URL), // calls to the real address go to the fake
-	apitest.WithSecrets(map[string]map[string]string{"budget": {"CLIENT_ID": "id", "CLIENT_SECRET": "secret"}}))
+	apitest.WithSecrets(map[string]map[string]string{"ynab": {"CLIENT_ID": "id", "CLIENT_SECRET": "secret"}}))
 
-apitest.Authorize(t, env.AsParent(t), "budget", "a-code") // a parent connecting, as a browser would
+apitest.Authorize(t, env.AsParent(t), "ynab", "a-code") // a parent connecting, as a browser would
 ```
 
 A system whose address a parent sets (the example's almanac) is pointed at the fake through its field instead. Run the job from `env.Modules.Jobs()` and move `env.Clock` to make it due; assert on `GET /integrations`, the log and the notices. Make the fake answer 502 to see `failing`, refuse a refresh token to see "It needs connecting again.", and assert that no sentence a screen gets contains a secret, a token or the address, and that no call in the log carries a secret or a query. `internal/money/money_test.go` and `internal/calendar/calendar_test.go` are the worked ones.
@@ -161,7 +161,7 @@ A system whose address a parent sets (the example's almanac) is pointed at the f
 
 | Key | Module | Reads | Pace |
 |---|---|---|---|
-| `budget` | money | YNAB, OAuth, read-only, one connection for the household: this month's categories with what was set aside and spent, into `money_categories`. Amounts are kept and never sent to a screen | hourly |
+| `ynab` | money | YNAB, OAuth, read-only, one connection for the household: a year of months, the accounts, payees, transactions and what is scheduled, said in Money's own words (`internal/money/source`) by `internal/money/ynab`. A second budget app (Actual) is another `source.App` beside it (`docs/money/README.md`). Amounts are kept and never sent to a screen | hourly |
 | `google_calendar` | calendar | Google Calendar, OAuth, both ways (it reads which calendars there are, and reads and writes their events; an event added, changed or removed on the dashboard is written to Google first, as the parent whose connection reads that calendar, and never to one that is hidden, read-only or shows only its times), each parent's own account: the calendars they can see into `calendar_feeds` (hidden until a parent shows one), and the events of the shown ones for a year back and two ahead into `calendar_events` | 15 minutes; 1 while a calendar screen is open |
 
 A calendar two parents can both see is one feed, read through one of them; if that parent disconnects, the other's next sync takes it over with its settings. Between whole reads of the window (every six hours) only what changed is read.

@@ -198,8 +198,12 @@ func PlannedIntegrations() []Planned {
 			Detail: "School and activity emails turned into dates. Phase 9: voice and AI.",
 		},
 		{
-			Key: "budget", Name: "Budget",
-			Detail: "YNAB first, Actual Budget later. Bars without amounts. Phase 7: money.",
+			Key: "ynab", Name: "YNAB",
+			Detail: "The budget, read for Money. Bars without amounts. Phase 7: money.",
+		},
+		{
+			Key: "actual", Name: "Actual Budget",
+			Detail: "The budget once it has moved from YNAB, read the same way. Phase 7: money.",
 		},
 		{
 			Key: "immich", Name: "Immich",
