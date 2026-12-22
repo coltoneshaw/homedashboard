@@ -1,5 +1,5 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -45,5 +45,26 @@ describe('Dock', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Talk to me' }));
     expect(onToggleReading).toHaveBeenCalledOnce();
     expect(onTalk).toHaveBeenCalledOnce();
+  });
+
+  it('fades the right edge only while there is more to scroll to', () => {
+    const sizes = { scrollWidth: 600, clientWidth: 300 };
+    const spies = (['scrollWidth', 'clientWidth'] as const).map((key) =>
+      vi.spyOn(HTMLElement.prototype, key, 'get').mockImplementation(() => sizes[key]),
+    );
+    try {
+      renderDock();
+      const row = screen.getByRole('navigation').querySelector('[data-more]');
+      if (!row) throw new Error('no dock row');
+      expect(row).toHaveAttribute('data-more', 'true');
+      row.scrollLeft = 300;
+      fireEvent.scroll(row);
+      expect(row).toHaveAttribute('data-more', 'false');
+      row.scrollLeft = 100;
+      fireEvent.scroll(row);
+      expect(row).toHaveAttribute('data-more', 'true');
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 });

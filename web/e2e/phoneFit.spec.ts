@@ -40,7 +40,9 @@ for (const target of pages) {
     expect(asParent).toBeUndefined();
     await page.goto(target.path);
     await page.waitForLoadState('networkidle');
-    await page.screenshot({ path: info.outputPath(`${target.name.toLowerCase()}-phone.png`) });
+    await page.screenshot({
+      path: info.outputPath(`${target.name.toLowerCase()}-phone.png`),
+    });
 
     expect(await page.evaluate<string[]>(findOverflow)).toEqual([]);
 
@@ -55,3 +57,25 @@ for (const target of pages) {
     expect(await page.evaluate<boolean>(pageIsWider)).toBe(false);
   });
 }
+
+test('Money is reached by scrolling the dock to the end at 390 px', async ({
+  page,
+  asParent,
+}, info) => {
+  test.skip(info.project.name !== 'phone', 'the phone size only');
+  expect(asParent).toBeUndefined();
+  await page.goto('/today');
+  await page.waitForLoadState('networkidle');
+  const dock = page.getByRole('navigation', { name: 'Screens' });
+  const row = dock.getByRole('link').first().locator('xpath=..');
+  await expect(row).toHaveAttribute('data-more', 'true');
+  await page.evaluate(`(() => {
+    const row = document.querySelector('nav[aria-label="Screens"] [data-more]');
+    row.scrollLeft = row.scrollWidth;
+  })()`);
+  await expect(row).toHaveAttribute('data-more', 'false');
+  const money = dock.getByRole('link', { name: 'Money' });
+  await expect(money).toBeInViewport();
+  await money.click();
+  await expect(page).toHaveURL(/\/money/);
+});

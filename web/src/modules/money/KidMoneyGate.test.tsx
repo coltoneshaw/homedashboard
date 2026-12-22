@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBoards } from '@/shared/board';
 import { refuse } from '@/test/stubApi';
 import { renderModule } from '@/test/renderModule';
-import { session } from '@/test/wireFixtures';
+import { moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 
 async function tap(pin: string) {
@@ -18,6 +18,7 @@ describe('KidMoneyGate', () => {
 
   it("asks the wall for the kid's own PIN and sends no Money request before it is right", async () => {
     const board = vi.fn(() => refuse(404, 'none'));
+    const kidMoney = vi.fn(() => moneyKid());
     let here = session({ kind: 'device', canAdmin: false });
     const body = vi.fn();
     const ended = vi.fn();
@@ -31,6 +32,7 @@ describe('KidMoneyGate', () => {
           here = session({ kind: 'device', canAdmin: false });
         },
         'GET /boards/{key}': board,
+        'GET /money/kid': kidMoney,
         'POST /session/pin': (request) => {
           body(request.body);
           here = session({
@@ -45,10 +47,14 @@ describe('KidMoneyGate', () => {
     });
     expect(await screen.findByText(/, tap your PIN to open your money/)).toBeVisible();
     expect(board).not.toHaveBeenCalled();
+    expect(kidMoney).not.toHaveBeenCalled();
     await tap('1234');
-    await screen.findByRole('heading', { name: /money/i });
+    // The right PIN makes the session the kid's; the page shows their tiles
+    // and the gate stays mounted, so leaving can still end the PIN.
+    expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
+    expect(await screen.findByText('A little behind')).toBeVisible();
     expect(body).toHaveBeenCalledWith({ pin: '1234', personId: 3 });
-    expect(board).toHaveBeenCalled();
+    expect(kidMoney).toHaveBeenCalled();
     // Leaving the page ends the kid's PIN, so their money is shut again.
     view.unmount();
     await vi.waitFor(() => {
@@ -94,6 +100,7 @@ describe('KidMoneyGate', () => {
       api: {
         'GET /session': () => session({ kind: 'sso', canAdmin: false, personId: 3, role: 'kid' }),
         'GET /boards/{key}': () => refuse(404, 'none'),
+        'GET /money/kid': () => moneyKid(),
       },
     });
     expect(await screen.findByRole('heading', { name: /money/i })).toBeVisible();

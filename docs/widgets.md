@@ -80,6 +80,17 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
 7. **Test it** on a board with `renderModule` or `renderUi`: add it, set it, see what a person sees. `modules/design/PlaygroundPage.test.tsx` has one of each.
 
+## Colton's four standing rules
+
+Every widget keeps these (22 December). The checkable form, with what a machine checks and what a person does, is in [`tile-checklist.md`](tile-checklist.md).
+
+- [ ] **Phone type is small and stays in its box.** Use the shared text parts; they draw `phoneTypePx` at 390 px (title 24, item name 16, big number 22, body 14, label 11). Long text gets an ellipsis; nothing overlaps; no tile is taller than it needs to be.
+- [ ] **Progress bars are thin.** Draw them with `Segments`, `PaceBar` or `CategoryBars`: 6 px at most (`barMaxPx`), today mark 12 px at most (`todayMarkMaxPx`). Any other dark band is one line of text with small padding.
+- [ ] **Widgets are curated and full.** Each size in `sizes` is a chosen view that fills its space. Fill an empty area with the next most useful fact or drop the size. A legend goes behind an info button or on the opened screen.
+- [ ] **Widgets are small.** The first size in `sizes` is at most half the wall (9 of the 6 by 3 cells); most widgets are 1x1, 2x1 or 2x2. A bigger one needs a reason on its size sheet.
+
+The test in `web/src/app/tileChecklist.test.tsx` checks the bar heights and the default size, and `web/e2e/phoneFit.spec.ts` checks text overflow at 390 px. The type sizes and "curated and full" are a reviewer's tick.
+
 ## Linking a tile to data
 
 A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
