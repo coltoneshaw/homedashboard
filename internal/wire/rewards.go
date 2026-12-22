@@ -15,9 +15,9 @@ type RewardInput struct {
 
 // Reward is a reward in the shop and in Admin.
 type Reward struct {
-	ID int64 `json:"id"`
-	RewardInput
-	SortOrder int `json:"sortOrder"`
+	ID          int64 `json:"id"`
+	RewardInput `tstype:",extends"`
+	SortOrder   int `json:"sortOrder"`
 	// LastGot is when it was last chosen and not given back, absent when it
 	// never was. Only the shop fills it in.
 	LastGot *RewardGot `json:"lastGot,omitempty"`

@@ -22,9 +22,9 @@ type ChoreJobInput struct {
 
 // ChoreJob is a chore job as a parent sees it in Admin.
 type ChoreJob struct {
-	ID int64 `json:"id"`
-	ChoreJobInput
-	SortOrder int `json:"sortOrder"`
+	ID            int64 `json:"id"`
+	ChoreJobInput `tstype:",extends"`
+	SortOrder     int `json:"sortOrder"`
 }
 
 // ChoreJobs is the answer to listing jobs: the active ones, in order.
@@ -219,9 +219,9 @@ type ChoreTripInput struct {
 
 // ChoreTrip is a trip as a parent sees it.
 type ChoreTrip struct {
-	ID int64 `json:"id"`
-	ChoreTripInput
-	CreatedBy *int64 `json:"createdBy,omitempty"`
+	ID             int64 `json:"id"`
+	ChoreTripInput `tstype:",extends"`
+	CreatedBy      *int64 `json:"createdBy,omitempty"`
 }
 
 // ChoreTrips is the answer to listing trips, earliest first.
