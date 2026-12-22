@@ -1,0 +1,46 @@
+package wire
+
+// IdlePhoto is one picture the idle wall may show. The bytes are not here:
+// the wall asks for them at URL, in the size its slot needs.
+type IdlePhoto struct {
+	// ID names the photo for good, in a form that is safe in an address.
+	ID string `json:"id" doc:"Opaque and stable for as long as it is the same photo."`
+	// Shape says which slot it may go in: a photo only goes in a slot of its own shape.
+	Shape string `json:"shape" enum:"wide,tall,square" tstype:"'wide' | 'tall' | 'square'"`
+	// Width and Height are the original's, in pixels, so a slot can be sized before the image is in.
+	Width  int `json:"width" minimum:"1"`
+	Height int `json:"height" minimum:"1"`
+	// Color is the photo's dominant color, "#rrggbb": the slot's background until the image is in and during the fade.
+	Color string `json:"color" pattern:"^#[0-9a-f]{6}$"`
+	// URL is where the bytes are. Add ?size=small, medium or large.
+	URL string `json:"url" doc:"Add ?size=small|medium|large."`
+}
+
+// IdleSettings is what a parent sets for the idle wall.
+type IdleSettings struct {
+	// Album is the name of the album the photos come from.
+	Album string `json:"album" minLength:"1" maxLength:"80" doc:"The album's name. Default Dashboard."`
+	// SlotSeconds is how often one slot changes to a new photo.
+	SlotSeconds int `json:"slotSeconds" minimum:"5" maximum:"300" doc:"Default 10."`
+	// BigSlotMinutes is how often the big slot changes.
+	BigSlotMinutes int `json:"bigSlotMinutes" minimum:"1" maximum:"60" doc:"Default 5."`
+	// FadeSeconds is how long a change takes.
+	FadeSeconds int `json:"fadeSeconds" minimum:"0" maximum:"10" doc:"Default 2."`
+	// Shuffle plays the photos in a random order, none twice until all were shown. Off plays them in the album's order.
+	Shuffle bool `json:"shuffle" doc:"Default true."`
+}
+
+// IdlePhotos is the response of GET /api/v1/idle/photos: what the idle wall
+// shows now.
+type IdlePhotos struct {
+	// State is what the wall draws: the sample set while no photo service is
+	// connected, the album's photos, an album with nothing in it, or no album
+	// the reader may see.
+	State string `json:"state" enum:"placeholder,photos,empty,notFound" tstype:"'placeholder' | 'photos' | 'empty' | 'notFound'"`
+	// Photos is every photo of the album, none for empty and notFound.
+	Photos []IdlePhoto `json:"photos"`
+	// Settings are the album's name and the pace of the rotation.
+	Settings IdleSettings `json:"settings"`
+	// Version changes when the set of photos does.
+	Version string `json:"version" doc:"The same while the photos are the same, so a screen can skip a redraw."`
+}

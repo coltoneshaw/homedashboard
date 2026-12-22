@@ -1,0 +1,224 @@
+package idle
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"math"
+	"slices"
+	"sync"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// PlaceholderAlbum is the id of the generated album, which a parent can hide
+// like any other.
+const PlaceholderAlbum = "placeholder"
+
+// placeholderCount is how many pictures the sample set has: more than the
+// wall's eight slots, so rotation has something to rotate.
+const placeholderCount = 24
+
+// shapeCycle is the order shapes come in: over eight pictures, three wide,
+// three square and two tall, so the set is 9, 9 and 6.
+var shapeCycle = [8]Shape{Wide, Square, Tall, Square, Wide, Tall, Square, Wide}
+
+// originals are the dimensions each shape is generated as.
+var originals = map[Shape][2]int{Wide: {2400, 1500}, Tall: {1500, 2400}, Square: {1800, 1800}}
+
+// scene is one picture's colors: sky from top to bottom, the sun, two ranges
+// of hills and the trees on the nearer one.
+type scene struct {
+	top, bottom, sun, far, near, trees color.RGBA
+}
+
+func rgb(hex uint32) color.RGBA {
+	return color.RGBA{R: uint8(hex >> 16 & 0xff), G: uint8(hex >> 8 & 0xff), B: uint8(hex & 0xff), A: 255}
+}
+
+var scenes = [...]scene{
+	{rgb(0xffd9a0), rgb(0xffb98a), rgb(0xfff1c4), rgb(0x6f5a9c), rgb(0x40407a), rgb(0x40407a)},
+	{rgb(0xbfe6ff), rgb(0x9bd0f5), rgb(0xffffff), rgb(0x4a9d7a), rgb(0x2f725a), rgb(0x2f725a)},
+	{rgb(0x2d3a6a), rgb(0x4a4a82), rgb(0xfff1c4), rgb(0xc06a87), rgb(0xf6ae93), rgb(0xf0a08a)},
+	{rgb(0xfdd8e6), rgb(0xf9c3da), rgb(0xfff3d2), rgb(0x8c6cc0), rgb(0x5f4a9c), rgb(0x5f4a9c)},
+	{rgb(0xd6f0cf), rgb(0xbce6bb), rgb(0xfbf09a), rgb(0x4f9f66), rgb(0x2f6b49), rgb(0x2f6b49)},
+	{rgb(0xcfe5fb), rgb(0xb2d3f4), rgb(0xf4f9ff), rgb(0x6f8fc9), rgb(0x3c5c9b), rgb(0x3c5c9b)},
+	{rgb(0xffeec4), rgb(0xfde0a8), rgb(0xfffaee), rgb(0xde785d), rgb(0x84546b), rgb(0x84546b)},
+	{rgb(0x1f2a4d), rgb(0x3a3f7a), rgb(0xe8ecff), rgb(0x5a6cb0), rgb(0x2c3868), rgb(0x2c3868)},
+}
+
+// mix returns a blended with b, t of the way to b.
+func mix(a, b color.RGBA, t float64) color.RGBA {
+	t = min(max(t, 0), 1)
+	l := func(x, y uint8) uint8 { return uint8(math.Round(float64(x) + (float64(y)-float64(x))*t)) }
+	return color.RGBA{R: l(a.R, b.R), G: l(a.G, b.G), B: l(a.B, b.B), A: 255}
+}
+
+func hexOf(c color.RGBA) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
+
+// hash is a small deterministic mix of two numbers, in [0, 1). The set must
+// be the same on every server and every run, so nothing here is random.
+func hash(n, salt uint64) float64 {
+	x := n*0x9e3779b97f4a7c15 + salt*0xbf58476d1ce4e5b9 + 0x94d049bb133111eb
+	x ^= x >> 30
+	x *= 0xbf58476d1ce4e5b9
+	x ^= x >> 27
+	x *= 0x94d049bb133111eb
+	x ^= x >> 31
+	return float64(x>>11) / (1 << 53)
+}
+
+// placeholderPhoto describes the n-th sample picture.
+func placeholderPhoto(n int) Photo {
+	shape := shapeCycle[n%len(shapeCycle)]
+	dims := originals[shape]
+	sc := scenes[n%len(scenes)]
+	return Photo{
+		ID:    fmt.Sprintf("sample-%02d", n+1),
+		Width: dims[0], Height: dims[1],
+		Color:   hexOf(mix(sc.top, sc.bottom, 0.5)),
+		Version: "1",
+	}
+}
+
+// Placeholders is the source of generated pictures: gradients, hills and a
+// label, drawn by the server itself, the same every time, never a real
+// photo. It is what the idle wall shows until a photo service is connected.
+type Placeholders struct {
+	photos []Photo
+
+	mu    sync.Mutex
+	cache map[string][]byte
+}
+
+// NewPlaceholders builds the sample set. Nothing is drawn until it is asked for.
+func NewPlaceholders() *Placeholders {
+	p := &Placeholders{photos: make([]Photo, placeholderCount), cache: map[string][]byte{}}
+	for n := range p.photos {
+		p.photos[n] = placeholderPhoto(n)
+	}
+	return p
+}
+
+// Key names the source.
+func (*Placeholders) Key() string { return "placeholder" }
+
+// Album is always the sample set, whatever name was asked for.
+func (p *Placeholders) Album(context.Context, string) (Album, error) {
+	return Album{State: StatePlaceholder, ID: PlaceholderAlbum, Name: "Sample photos", Photos: append([]Photo(nil), p.photos...)}, nil
+}
+
+// Image draws a picture at a size, once: later asks get the same bytes.
+func (p *Placeholders) Image(ctx context.Context, id string, size Size) (Image, error) {
+	n := slices.IndexFunc(p.photos, func(each Photo) bool { return each.ID == id })
+	if n < 0 {
+		return Image{}, fmt.Errorf("idle: sample photo %q: %w", id, store.ErrNotFound)
+	}
+	if err := ctx.Err(); err != nil {
+		return Image{}, fmt.Errorf("idle: draw %s: %w", id, err)
+	}
+	key := id + "/" + string(size)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	b, ok := p.cache[key]
+	if !ok {
+		var err error
+		if b, err = draw(n, size); err != nil {
+			return Image{}, err
+		}
+		p.cache[key] = b
+	}
+	return Image{Bytes: b, ContentType: "image/jpeg"}, nil
+}
+
+// draw paints the n-th picture at the size and encodes it.
+func draw(n int, size Size) ([]byte, error) {
+	photo := placeholderPhoto(n)
+	w, h := size.Fit(photo.Width, photo.Height)
+	sc := scenes[n%len(scenes)]
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	aspect := float64(w) / float64(h)
+	seed := uint64(n) + 1 //nolint:gosec // G115: n is an index into the sample set, never negative
+
+	// Where the sun is, how big, and the shape of two ranges of hills.
+	sunX, sunY := 0.2+0.6*hash(seed, 1), 0.14+0.2*hash(seed, 2)
+	sunR := 0.07 + 0.03*hash(seed, 3)
+	phase1, phase2 := hash(seed, 4)*6.28, hash(seed, 5)*6.28
+	far := func(u float64) float64 {
+		return 0.58 + 0.06*math.Sin(u*aspect*3.1+phase1) + 0.02*math.Sin(u*aspect*7+phase2)
+	}
+	near := func(u float64) float64 {
+		return 0.74 + 0.05*math.Sin(u*aspect*2.3+phase2) + 0.015*math.Sin(u*aspect*6+phase1)
+	}
+
+	// Trees: narrow triangles standing on the far range.
+	type tree struct{ x, base, width, height float64 }
+	trees := make([]tree, 0, 5)
+	for i := range 5 {
+		x := (float64(i) + 0.2 + 0.6*hash(seed, uint64(10+i))) / 5
+		trees = append(trees, tree{x: x, base: far(x) + 0.03, width: 0.03 + 0.015*hash(seed, uint64(20+i)), height: 0.1 + 0.07*hash(seed, uint64(30+i))})
+	}
+
+	// The hills depend only on the column, so they are worked out once.
+	farAt, nearAt := make([]float64, w), make([]float64, w)
+	for x := range w {
+		u := (float64(x) + 0.5) / float64(w)
+		farAt[x], nearAt[x] = far(u), near(u)
+	}
+	fh := float64(h)
+	for y := range h {
+		v := (float64(y) + 0.5) / fh
+		sky := mix(sc.top, sc.bottom, v)
+		// Trees that reach this row.
+		var here []tree
+		for _, t := range trees {
+			if rise := (t.base - v) / t.height; rise > 0 && rise < 1 {
+				here = append(here, t)
+			}
+		}
+		for x := range w {
+			u := (float64(x) + 0.5) / float64(w)
+			px := sky
+			if d := math.Hypot((u-sunX)*aspect, v-sunY); d < sunR*2.4+2/fh {
+				px = mix(px, sc.sun, 0.28*cover((sunR*2.4-d)*fh))
+				px = mix(px, sc.sun, cover((sunR-d)*fh))
+			}
+			if v > farAt[x]-2/fh {
+				px = mix(px, sc.far, cover((v-farAt[x])*fh))
+			}
+			for _, t := range here {
+				rise := (t.base - v) / t.height
+				px = mix(px, sc.trees, cover((t.width*(1-rise)/2-math.Abs(u-t.x))*fh*aspect))
+			}
+			if v > nearAt[x]-2/fh {
+				px = mix(px, sc.near, cover((v-nearAt[x])*fh))
+			}
+			img.SetRGBA(x, y, px)
+		}
+	}
+	label(img, fmt.Sprintf("SAMPLE %02d %s", n+1, shapeWord(photo)))
+
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, img, &jpeg.Options{Quality: 82}); err != nil {
+		return nil, fmt.Errorf("idle: encode sample %d: %w", n+1, err)
+	}
+	return out.Bytes(), nil
+}
+
+func shapeWord(p Photo) string {
+	switch ShapeOf(p.Width, p.Height) {
+	case Wide:
+		return "WIDE"
+	case Tall:
+		return "TALL"
+	default:
+		return "SQUARE"
+	}
+}
+
+// cover turns a distance in pixels inside an edge into how much of the
+// pixel is covered: 0 outside, 1 a pixel in, smooth between.
+func cover(pixels float64) float64 { return min(max(pixels+0.5, 0), 1) }

@@ -55,6 +55,8 @@ import type {
   GoalStepSet,
   GoalTypeList,
   Health,
+  IdlePhotos,
+  IdleSettings,
   Integration,
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
@@ -178,6 +180,9 @@ export interface Routes {
   'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryLog; response: GoalEntry };
   'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
+  'GET /idle/photos': { response: IdlePhotos };
+  'GET /idle/settings': { response: IdleSettings };
+  'PUT /idle/settings': { body: IdleSettings; response: IdleSettings };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
@@ -299,6 +304,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /goals/{id}': ['goals'],
   'POST /goals/{id}/entries': ['goals', 'todos'],
   'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos'],
+  'PUT /idle/settings': ['idle'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

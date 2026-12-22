@@ -44,6 +44,9 @@ import {
   goalEntryList,
   goalEntryLog,
   health,
+  idlePhoto,
+  idlePhotos,
+  idleSettings,
   integration,
   integrationAccount,
   integrationAuthorize,
@@ -327,6 +330,16 @@ describe('wire fixtures', () => {
     expect(apiTokenInput().scope).toBe(apiToken().scope);
     expect(apiTokenCreated().secret.length).toBeGreaterThanOrEqual(20);
     expect(apiTokenCreated().token.lastUsedAt).toBeUndefined();
+  });
+
+  it('builds the idle photo set the server sends: nine wide, six tall, nine square', () => {
+    const { photos, state } = idlePhotos();
+    expect(state).toBe('placeholder');
+    const count = (shape: string) => photos.filter((p) => p.shape === shape).length;
+    expect([count('wide'), count('tall'), count('square')]).toEqual([9, 6, 9]);
+    expect(new Set(photos.map((p) => p.id)).size).toBe(photos.length);
+    expect(idlePhoto({ shape: 'tall', id: 'a' }).url).toBe('/api/v1/idle/photos/a/image');
+    expect(idleSettings({ shuffle: false })).toMatchObject({ album: 'Dashboard', shuffle: false });
   });
 
   it('keeps the todo and star numbers consistent with each other', () => {
