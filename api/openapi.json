@@ -1645,9 +1645,21 @@
             "minimum": 0,
             "type": "integer"
           },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyGroup"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "month": {
             "format": "date",
             "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyGroup"
           }
         },
         "required": [
@@ -1655,7 +1667,8 @@
           "day",
           "days",
           "gone",
-          "categories"
+          "categories",
+          "groups"
         ],
         "type": "object"
       },
@@ -1704,6 +1717,195 @@
         ],
         "type": "object"
       },
+      "MoneyCategoryKind": {
+        "additionalProperties": false,
+        "properties": {
+          "byTarget": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "chosen": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "is",
+          "byTarget",
+          "target",
+          "chosen"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKindInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCategoryKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "type": "object"
+      },
+      "MoneyComing": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyComingItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "until": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "items"
+        ],
+        "type": "object"
+      },
+      "MoneyComingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "every": {
+            "enum": [
+              "once",
+              "daily",
+              "weekly",
+              "every_other_week",
+              "twice_a_month",
+              "every_4_weeks",
+              "monthly",
+              "every_other_month",
+              "every_3_months",
+              "every_4_months",
+              "twice_a_year",
+              "yearly",
+              "every_other_year",
+              "other"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isIncome": {
+            "type": "boolean"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "payee": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "payee",
+          "on",
+          "category",
+          "every",
+          "isIncome"
+        ],
+        "type": "object"
+      },
+      "MoneyGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percent",
+          "months"
+        ],
+        "type": "object"
+      },
       "MoneyMonth": {
         "additionalProperties": false,
         "properties": {
@@ -1721,6 +1923,38 @@
         "required": [
           "month",
           "percent"
+        ],
+        "type": "object"
+      },
+      "MoneyReview": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "linkLabel": {
+            "type": "string"
+          },
+          "unapproved": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uncategorized": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unapproved",
+          "uncategorized",
+          "app",
+          "link",
+          "linkLabel"
         ],
         "type": "object"
       },
@@ -5085,6 +5319,210 @@
           }
         ],
         "summary": "This month's budget, as shares",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/categories": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThis month's categories that the budget does not hide, in its order, each with what it is on the screens, what its target makes it and why, and what a parent chose. Never an amount.",
+        "operationId": "list-money-category-kinds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Each category, as spending money or money that builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/categories/{ref}/kind": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA category that builds up (a sinking fund, savings) is a pot and is left out of what is left to spend. The kind target leaves it to its target again.",
+        "operationId": "set-money-category-kind",
+        "parameters": [
+          {
+            "description": "The budget app's own id for the category.",
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "description": "The budget app's own id for the category.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyCategoryKindInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say whether a category is spending money or builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-event": "money.category.kind",
+        "x-module": "money",
+        "x-topics": [
+          "money"
+        ]
+      }
+    },
+    "/money/coming": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent nothing.",
+        "operationId": "get-money-coming",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyComing"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What is scheduled in the next two weeks",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/review": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else is sent zeros.",
+        "operationId": "get-money-review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyReview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What waits for a parent in the budget app",
         "tags": [
           "Money"
         ],
