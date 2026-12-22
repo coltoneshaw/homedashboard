@@ -305,7 +305,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if !shownAs.Masked && chosen.SeriesRef != "" {
 		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
 	}
-	if !shownAs.Masked {
+	if !shownAs.Masked && !shownAs.Health {
 		out.Location, out.Notes, out.Link = chosen.Location, chosen.Notes, chosen.Link
 		for _, g := range chosen.Guests {
 			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
