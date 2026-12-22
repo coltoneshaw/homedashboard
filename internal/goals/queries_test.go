@@ -268,8 +268,8 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 		// goal_entries
 		{
 			"an entry on another goal's step", "goal_entries_step_fkey", `
-			INSERT INTO goal_entries (goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
-			VALUES ($2, $3, $4, '2027-01-05', 1000, $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, $4, '2027-01-05', 1000, $1, $1)`,
 			[]any{otherList.Goal.ID, otherList.Tracks[0].ID, list.Steps[1].ID},
 		},
 		{
@@ -280,36 +280,36 @@ func TestGoalSchemaRefusesBadRows(t *testing.T) {
 		},
 		{
 			"a step entry whose value is not 1000", "goal_entries_step_value_check", `
-			INSERT INTO goal_entries (goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
-			VALUES ($2, $3, $4, '2027-01-05', 2000, $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, $4, '2027-01-05', 2000, $1, $1)`,
 			[]any{list.Goal.ID, list.Tracks[0].ID, list.Steps[1].ID},
 		},
 		{
 			"a second live entry on one step", "goal_entries_step_once_key", `
-			INSERT INTO goal_entries (goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
-			VALUES ($2, $3, $4, '2027-01-06', 1000, $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, step_id, on_date, value_milli, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, $4, '2027-01-06', 1000, $1, $1)`,
 			[]any{list.Goal.ID, list.Tracks[0].ID, list.Steps[0].ID},
 		},
 		{
 			"an entry with origin source", "goal_entries_origin_check", `
-			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, origin, created_at, updated_at)
-			VALUES ($2, $3, '2027-01-05', 1000, 'source', $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, on_date, value_milli, origin, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, '2027-01-05', 1000, 'source', $1, $1)`,
 			[]any{count.Goal.ID, count.Tracks[0].ID},
 		},
 		{
 			"a note of 201 characters", "goal_entries_note_check", `
-			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, note, created_at, updated_at)
-			VALUES ($2, $3, '2027-01-05', 1000, repeat('a', 201), $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, on_date, value_milli, note, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, '2027-01-05', 1000, repeat('a', 201), $1, $1)`,
 			[]any{count.Goal.ID, count.Tracks[0].ID},
 		},
 		{
 			"a detail that is not an object", "goal_entries_detail_check", `
-			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, detail, created_at, updated_at)
-			VALUES ($2, $3, '2027-01-05', 1000, '[1, 2]', $1, $1)`,
+			INSERT INTO goal_entries (person_id, goal_id, track_id, on_date, value_milli, detail, created_at, updated_at)
+			VALUES ((SELECT person_id FROM goal_tracks WHERE id = $3), $2, $3, '2027-01-05', 1000, '[1, 2]', $1, $1)`,
 			[]any{count.Goal.ID, count.Tracks[0].ID},
 		},
 		{
-			"an entry for someone who does not exist", "goal_entries_person_id_fkey", `
+			"an entry for someone who is not the track's person", "goal_entries_track_person_check", `
 			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, person_id, created_at, updated_at)
 			VALUES ($2, $3, '2027-01-05', 1000, 999999, $1, $1)`,
 			[]any{count.Goal.ID, count.Tracks[0].ID},

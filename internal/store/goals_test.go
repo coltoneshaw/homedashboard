@@ -41,3 +41,35 @@ func init() {
 			FROM goal_steps s JOIN goal_tracks tr ON tr.goal_id = s.goal_id`, at)
 	})
 }
+
+func init() {
+	// 00030_goal_changes.sql: a row in each of its three tables, on the rows
+	// the 00029 seeder made: a revision of a target, a skipped week of the
+	// goal for the kid, and an edit that holds all eight old and new columns.
+	// The goal's container also gets a child, so the depth key rolls back
+	// over a row that uses it.
+	registerRoundTrip("30_goal_changes", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_containers (parent_container_id, depth, name, created_at, updated_at)
+			SELECT c.id, 2, 'Round trip inner', $1, $1 FROM goal_containers c WHERE c.name = 'Round trip'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_revisions (goal_id, track_id, field, old_milli, new_milli, effective_on, reason, created_at)
+			SELECT tr.goal_id, tr.id, 'target_milli', 5000, 8000, '2026-12-15', 'Aim higher', $1
+			FROM goal_tracks tr`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (goal_id, person_id, from_on, to_on, kind, reason, created_at)
+			SELECT tr.goal_id, tr.person_id, '2026-12-14', '2026-12-20', 'skip', 'Away at camp', $1
+			FROM goal_tracks tr`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_skips (person_id, from_on, to_on, kind, created_at)
+			SELECT tr.person_id, '2026-12-21', '2026-12-27', 'away', $1 FROM goal_tracks tr`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entry_edits (entry_id, action, old_on_date, new_on_date, old_value_milli, new_value_milli,
+				old_note, new_note, old_detail, new_detail, changed_by_id, created_at)
+			SELECT e.id, 'edit', '2026-12-14', '2026-12-13', 1000, 1000, '', 'a day earlier', '{}', '{}',
+				e.person_id, $1
+			FROM goal_entries e`, at)
+	})
+}
