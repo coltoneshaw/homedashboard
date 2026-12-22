@@ -19,6 +19,7 @@ export type { AdminSection, Module } from './module';
 export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
+export { MoreForParentsLine } from './MoreForParentsLine';
 export { OffBoard } from './OffBoard';
 export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';

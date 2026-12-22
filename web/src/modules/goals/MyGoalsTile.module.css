@@ -1,20 +1,21 @@
-/* One goal under another, each as tall as it needs. */
-.goals {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(calc(var(--mantine-spacing-xl) * 7), auto);
-  gap: var(--mantine-spacing-md);
-  flex: 1;
-  min-height: 0;
+/* A goal's row: the whole row is the tap target. */
+.row {
+  display: block;
+  width: 100%;
+  text-align: start;
 }
 
-/* Where the board fits the screen, the goals share the tile's height; many sit two across. */
-@media (min-width: 75em) and (min-height: 62em) {
-  .goals {
-    grid-auto-rows: minmax(0, 1fr);
-  }
+.big {
+  min-width: 0;
+}
 
-  .goals[data-goals='many'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* A drawing keeps its own height and never grows past the tile. */
+.drawing {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Goals sit under each other. */
+.goals {
+  min-width: 0;
 }
