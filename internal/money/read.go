@@ -1,16 +1,20 @@
 package money
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -28,11 +32,6 @@ const (
 // times over says no more than one spent twenty times over.
 const mostPercent = 999
 
-// potGoals are the budget app's targets that build towards something: a
-// balance to reach, a balance to reach by a date, a debt to pay down. The
-// others are money to be spent in the month, which is a limit.
-var potGoals = []string{"TB", "TBD", "DEBT"}
-
 // Routes are the module's endpoints.
 func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-money-budget", http.MethodGet, "/money/budget",
@@ -41,6 +40,17 @@ func (s *Service) Routes(api huma.API) {
 			"same for each month of the year that is kept. Never an amount. A reader is sent only the categories a "+
 			"parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen "+
 			"with nobody signed in only what is for everyone.")), s.getBudget)
+	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
+		"What is scheduled in the next two weeks", "Money", auth.CapWall,
+		kit.Describe("Each scheduled transaction that comes in the next fourteen days, by who is paid and when, "+
+			"soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills "+
+			"(Admin, Visibility); anyone else is sent nothing.")), s.getComing)
+	huma.Register(api, kit.Op("get-money-review", http.MethodGet, "/money/review",
+		"What waits for a parent in the budget app", "Money", auth.CapWall,
+		kit.Describe("How many transactions wait to be approved and how many have no category, with where to open "+
+			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
+			"is sent zeros.")), s.getReview)
+	s.kindRoutes(api)
 }
 
 type budgetOutput struct {
@@ -65,7 +75,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	days := local.Today.DaysInMonth()
 	out := wire.MoneyBudget{
 		Month: kit.Date(this), Day: local.Today.Day, Days: days, Gone: local.Today.Day * 100 / days,
-		Categories: []wire.MoneyCategory{},
+		Categories: []wire.MoneyCategory{}, Groups: []wire.MoneyGroup{},
 	}
 	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
@@ -75,6 +85,15 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	if err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
+	chosen, err := listCategoryKinds(ctx, s.deps.DB)
+	if err != nil {
+		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
+	}
+	for i := range rows {
+		rows[i].Chosen = chosen[rows[i].Ref]
+	}
+	// seen are the limits this reader is sent this month, by the budget's id.
+	seen := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
 	// oldest month first.
 	year := map[string][]wire.MoneyMonth{}
@@ -97,31 +116,155 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		out.Categories = append(out.Categories, wire.MoneyCategory{
 			ID: categoryThing(c.Ref), Name: c.Name, Group: c.Group, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
 		})
+		if c.kind() == kindLimit {
+			seen[c.Ref] = true
+		}
 	}
+	out.Groups, out.Total = together(rows, seen, this)
 	return out, nil
+}
+
+// sum is several limits' money, added up.
+//
+// Added up, a limit brings this month's money only: what was spent, and of
+// what is left, no more than was set aside this month. A fund saved up over
+// many months (for Christmas, or a yearly bill) is spending money only once
+// it is spent: counted whole, it would make the month look untouched. What
+// went over counts whole, since it comes off what else is left.
+type sum struct{ spent, left int64 }
+
+func (t *sum) add(c *category) {
+	t.spent += max(c.SpentMilli, 0)
+	if c.BalanceMilli < 0 {
+		t.left += c.BalanceMilli
+		return
+	}
+	t.left += min(c.BalanceMilli, max(c.BudgetedMilli, 0))
+}
+
+// used is how much of a limit is used this month, as a share of what there
+// was to spend: what is still available and what has been spent this month,
+// which is the money that was there whether it was set aside this month or
+// carried over from before. 100 is exactly used up, more is over (there is
+// less than nothing left), and a limit with nothing to spend and nothing
+// spent has no share. Money that came back (a refund) is not less than
+// nothing used. Only a limit with something left is under 100, so rounding
+// never calls one over that is not, or used up while money is left.
+func used(spent, balance int64) (int, bool) {
+	spent = max(spent, 0)
+	there := spent + balance
+	switch {
+	case balance < 0 && there <= 0:
+		return mostPercent, true
+	case balance < 0:
+		return int(min(max((spent*100+there/2)/there, 101), mostPercent)), true
+	case balance == 0 && spent == 0:
+		return 0, false
+	case balance == 0:
+		return 100, true
+	default:
+		return int(min((spent*100+there/2)/there, 99)), true
+	}
+}
+
+// together takes the limits a reader sees (seen, by the budget's id) group by
+// group and all at once, for this month and each month kept before it.
+// Only those limits are added: a group a reader sees one category of is
+// that category, and nothing of the rest of the group reaches them.
+func together(rows []category, seen map[string]bool, this dates.Date) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
+	type tally struct {
+		name   string
+		months map[dates.Date]*sum
+	}
+	byGroup := map[string]*tally{}
+	var order []string
+	all := &tally{name: "The whole budget", months: map[dates.Date]*sum{}}
+	for i := range rows {
+		c := &rows[i]
+		if _, ok := c.share(); !ok || !seen[c.Ref] || c.kind() != kindLimit || c.Month.After(this) {
+			continue
+		}
+		g, ok := byGroup[c.GroupRef]
+		if !ok {
+			g = &tally{months: map[dates.Date]*sum{}}
+			byGroup[c.GroupRef] = g
+			order = append(order, c.GroupRef)
+		}
+		for _, t := range []*tally{g, all} {
+			if t.months[c.Month] == nil {
+				t.months[c.Month] = &sum{}
+			}
+			t.months[c.Month].add(c)
+		}
+		if c.Month == this {
+			g.name = cmp.Or(c.Group, "No group")
+		}
+	}
+	shareOf := func(id string, t *tally) (wire.MoneyGroup, bool) {
+		now, ok := t.months[this]
+		if !ok {
+			return wire.MoneyGroup{}, false
+		}
+		percent, ok := used(now.spent, now.left)
+		if !ok {
+			return wire.MoneyGroup{}, false
+		}
+		g := wire.MoneyGroup{ID: id, Name: t.name, Percent: percent, Months: []wire.MoneyMonth{}}
+		months := slices.SortedFunc(maps.Keys(t.months), dates.Date.Compare)
+		for _, m := range months {
+			if p, ok := used(t.months[m].spent, t.months[m].left); ok {
+				g.Months = append(g.Months, wire.MoneyMonth{Month: kit.Date(m), Percent: p})
+			}
+		}
+		return g, true
+	}
+	groups = []wire.MoneyGroup{}
+	for _, ref := range order {
+		// A category the app keeps in no group counts only in the whole.
+		if ref == "" {
+			continue
+		}
+		if g, ok := shareOf(groupThing(ref), byGroup[ref]); ok {
+			groups = append(groups, g)
+		}
+	}
+	if whole, ok := shareOf(budgetThing, all); ok {
+		total = &whole
+	}
+	return groups, total
 }
 
 // kind says whether a category is a pot being filled or a limit to stay
 // under.
+//
+// A pot builds up: a savings or debt target, or a sinking fund (a spending
+// target that falls due less often than every month). What a parent has
+// said a category is comes before what its target makes it.
 func (c *category) kind() string {
-	if slices.Contains(potGoals, c.GoalType) {
+	switch {
+	case c.Chosen == chosenBuilding:
 		return kindPot
+	case c.Chosen == chosenSpending:
+		return kindLimit
+	case c.TargetKind.IsPot(), c.target().IsSinking():
+		return kindPot
+	default:
+		return kindLimit
 	}
-	return kindLimit
+}
+
+// target is the row's target as the budget app gave it.
+func (c *category) target() source.Target {
+	return source.Target{Kind: c.TargetKind, AmountMilli: c.TargetMilli, Percent: c.TargetPercent, EveryMonths: c.TargetEvery}
 }
 
 // share is the one number a screen is sent about a category in a month: how
 // far along a pot is, as the budget app works it out, or how much of what
-// was set aside has been spent. False for a category with neither, which
+// there was to spend this month has been spent (used). False for a category with neither, which
 // has nothing to show.
 func (c *category) share() (int, bool) {
 	if c.kind() == kindPot {
-		return c.GoalPercent, c.GoalTargetMilli > 0 || c.GoalPercent > 0
+		return c.TargetPercent, c.TargetMilli > 0 || c.TargetPercent > 0
 	}
-	if c.BudgetedMilli <= 0 {
-		return 0, false
-	}
-	// Money that came back (a refund) is not less than nothing used.
-	spent := max(c.SpentMilli, 0)
-	return int(min((spent*100+c.BudgetedMilli/2)/c.BudgetedMilli, mostPercent)), true
+	return used(c.SpentMilli, c.BalanceMilli)
 }
