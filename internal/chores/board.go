@@ -79,7 +79,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 			byPerson[*j.PersonID] = p
 		}
 		p.Jobs = append(p.Jobs, item)
-		if !item.IsDone && !(item.Cadence == "monthly" && item.Due == home.DueMonth) {
+		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
 			p.LeftThisWeek++
 		}
 	}

@@ -172,7 +172,7 @@ func TestUnTickingTakesTheStarsBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kinds := []string{}
+	kinds := make([]string, 0, len(ledger))
 	for _, e := range ledger {
 		kinds = append(kinds, e.Kind)
 	}
