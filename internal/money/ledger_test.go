@@ -153,7 +153,7 @@ func keepLedger(t *testing.T, env *apitest.Env) {
 		}
 	}
 	for _, s := range []money.Scheduled{
-		{Ref: "s-rent", AccountRef: "a-check", FirstOn: today, NextOn: today.AddDays(3), Every: source.FrequencyMonthly, AmountMilli: -1_500_000, PayeeName: "Rent", CategoryName: "Home"},
+		{Ref: "s-rent", AccountRef: "a-check", FirstOn: today, NextOn: today.AddDays(3), Every: source.FrequencyMonthly, AmountMilli: -1_500_000, PayeeName: "Rent", CategoryRef: "c-home", CategoryName: "Home"},
 		{Ref: "s-pay", AccountRef: "a-check", FirstOn: today, NextOn: today.AddDays(1), Every: source.FrequencyEveryOtherWeek, AmountMilli: 3_000_000, PayeeName: "Work"},
 		{Ref: "s-pay-line", ParentRef: "s-pay", AccountRef: "a-check", FirstOn: today, NextOn: today.AddDays(1), Every: source.FrequencyEveryOtherWeek, AmountMilli: 3_000_000, PayeeName: "Work"},
 		{Ref: "s-later", AccountRef: "a-check", FirstOn: today, NextOn: today.AddDays(20), Every: source.FrequencyYearly, AmountMilli: -50_000, PayeeName: "Insurance"},
@@ -177,8 +177,8 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 		rules  []rule
 		reader func(env *apitest.Env) *apitest.Client
 		sees   bool
-		// kid says the reader is a child, who is not told the category.
-		kid bool
+		// blank says the reader is not told the category, which is not theirs.
+		blank bool
 	}{
 		{name: "a parent", reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) }, sees: true},
 		{name: "the wall", reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) }},
@@ -194,7 +194,32 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 			sees:   true,
-			kid:    true,
+			blank:  true,
+		},
+		{
+			name: "a child given the bills and the category",
+			rules: []rule{
+				{"money.ledger", wire.VisibilityInput{Audience: "people"}},
+				{"money.category.c-home", wire.VisibilityInput{Audience: "people"}},
+			},
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
+			sees:   true,
+		},
+		{
+			name:   "the wall, given the bills but not the category",
+			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "everyone"}}},
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) },
+			sees:   true,
+			blank:  true,
+		},
+		{
+			name: "the wall, given the bills and the category",
+			rules: []rule{
+				{"money.ledger", wire.VisibilityInput{Audience: "everyone"}},
+				{"money.category.c-home", wire.VisibilityInput{Audience: "everyone"}},
+			},
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) },
+			sees:   true,
 		},
 		{
 			name:   "another child, when it was given to one",
@@ -225,7 +250,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			// three weeks out, never an amount.
 			if coming.Until != dates.Of(apitest.Now).AddDays(13).String() || len(coming.Items) != 2 ||
 				coming.Items[0].Payee != "Work" || !coming.Items[0].IsIncome || coming.Items[0].Every != "every_other_week" ||
-				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != map[bool]string{false: "Home", true: ""}[tc.kid] {
+				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != map[bool]string{false: "Home", true: ""}[tc.blank] {
 				t.Fatalf("coming: %+v", coming)
 			}
 			if review.Unapproved != 1 || review.Uncategorized != 2 || review.App != "YNAB" ||

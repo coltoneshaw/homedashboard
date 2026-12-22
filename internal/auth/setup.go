@@ -475,6 +475,16 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 		if err != nil {
 			return err
 		}
+		if mode == SetupNewParent {
+			// The PIN was checked free before the hash ran; check again with
+			// the lock that orders PIN changes held.
+			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
+				return err
+			}
+			if err := s.pinFree(ctx, 0, in.PIN); err != nil {
+				return err
+			}
+		}
 		if n > 0 || has != (mode == SetupExistingParent) {
 			gone = true
 			return nil
