@@ -134,6 +134,28 @@ export interface CalendarEvent {
    * Changing or removing it leaves the others alone.
    */
   isRepeating: boolean;
+  /**
+   * Sources are the calendars the event is on, by person then feed. Always
+   * at least one for an event of a calendar; two or more when the same
+   * event is on several calendars and was merged into one. Empty for a
+   * date another feature contributes.
+   */
+  sources: CalendarEventSource[];
+}
+/**
+ * CalendarEventSource is one calendar an event is on.
+ */
+export interface CalendarEventSource {
+  feedId: number /* int64 */;
+  /**
+   * FeedName is the calendar's name, or "Busy" for a calendar that shows
+   * only its times.
+   */
+  feedName: string;
+  /**
+   * PersonID is whose calendar it is; left out for the family's.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * CalendarEventDetail is one event with all its calendar says about it, the
