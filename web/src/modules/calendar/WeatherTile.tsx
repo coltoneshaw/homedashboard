@@ -72,7 +72,13 @@ function WeatherFace({
   ];
   return (
     <Stack gap="md" h="100%" justify="space-between">
-      <Group gap="md" align="center" wrap="nowrap">
+      <Group
+        gap="md"
+        align={cols < 2 ? 'flex-start' : 'center'}
+        wrap={cols < 2 ? 'wrap' : 'nowrap'}
+        data-testid="weather-hero"
+        data-stacked={cols < 2 ? 'true' : undefined}
+      >
         <Icon of={skyIcons[reading.sky]} size="hero" label={reading.summary} />
         <Title order={1} fz={temperaturePx} lh={1}>
           {degrees(reading.temp, units)}

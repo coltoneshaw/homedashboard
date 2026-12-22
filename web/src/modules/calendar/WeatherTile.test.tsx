@@ -30,6 +30,17 @@ describe('WeatherTile', () => {
     for (const words of hidden) expect(screen.queryByText(words)).toBeNull();
   });
 
+  it.each<[TileSize, boolean]>([
+    ['1x1', true],
+    ['1x2', true],
+    ['2x1', false],
+    ['3x2', false],
+  ])('stacks the icon and temperature at %s only when one cell wide', async (size, stacked) => {
+    renderUi(<WeatherTile settings={settings} size={size} />);
+    const hero = await screen.findByTestId('weather-hero');
+    expect(hero.dataset['stacked'] === 'true').toBe(stacked);
+  });
+
   it('shows Celsius and hides the days when asked', async () => {
     renderUi(
       <WeatherTile settings={{ ...settings, units: 'C', showForecast: false }} size="3x2" />,
