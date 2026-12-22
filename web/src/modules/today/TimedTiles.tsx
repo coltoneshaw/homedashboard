@@ -1,4 +1,5 @@
-import { Group, Stack } from '@mantine/core';
+import { Fragment } from 'react';
+import { Box, Group, Stack } from '@mantine/core';
 import { IconBackpack, IconSchool, IconSwimming } from '@tabler/icons-react';
 import { Badge, Icon, PersonAvatar, samplePeople, Text, Tile, Title } from '@/shared/ds';
 
@@ -49,17 +50,23 @@ morning is over.
 export function TomorrowsPlan() {
   return (
     <Tile label="Tomorrow's plan" tone="dark">
-      <Stack gap="sm">
+      <Box
+        display="grid"
+        style={{
+          gridTemplateColumns: 'auto auto 1fr',
+          columnGap: 'var(--mantine-spacing-sm)',
+          rowGap: 'var(--mantine-spacing-sm)',
+          alignItems: 'center',
+        }}
+      >
         {plan.map(([picture, time, what]) => (
-          <Group key={what} gap="sm" wrap="nowrap">
+          <Fragment key={what}>
             <Icon of={picture} size="md" />
-            <Text kind="strong" miw="var(--mantine-spacing-xl)">
-              {time}
-            </Text>
+            <Text kind="strong">{time}</Text>
             <Text>{what}</Text>
-          </Group>
+          </Fragment>
         ))}
-      </Stack>
+      </Box>
     </Tile>
   );
 }

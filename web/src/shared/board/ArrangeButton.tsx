@@ -1,6 +1,7 @@
 import { Box, VisuallyHidden } from '@mantine/core';
 import { useState } from 'react';
 import {
+  IconClock,
   IconGridDots,
   IconLayoutDashboard,
   IconPlus,
@@ -14,6 +15,9 @@ import type { BoardSubject } from './frame';
 import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
 import { offeredOn } from './offers';
+import { scheduleWords } from './schedule';
+import { ScheduleDialog } from './ScheduleDialog';
+import { TileNames } from './TileNames';
 import { TilePicker } from './TilePicker';
 import type { Placement } from './widget';
 
@@ -101,6 +105,7 @@ export function ArrangeButton({
   const [isPicking, setIsPicking] = useState(false);
   const [isSizing, setIsSizing] = useState(false);
   const [asking, setAsking] = useState<'share' | 'reset'>();
+  const [isTiming, setIsTiming] = useState(false);
   if (!layout.canArrange) return null;
   const about = subjectOf(subject, personId);
   const isOffered = offeredOn({
@@ -191,6 +196,38 @@ export function ArrangeButton({
         >
           How this board was arranged is forgotten, and it shows the layout it started with.
         </ConfirmDialog>
+      ) : null}
+      {isArranging ? (
+        <IconButton
+          label={
+            layout.schedule
+              ? `When this view shows: ${scheduleWords(layout.schedule)}`
+              : 'When this view shows: always'
+          }
+          onClick={() => {
+            setIsTiming(true);
+          }}
+          icon={IconClock}
+        />
+      ) : null}
+      {isArranging && isTiming ? (
+        <TileNames items={layout.items} widgets={registry.widget}>
+          {(tiles) => (
+            <ScheduleDialog
+              subject="This whole view"
+              kind="view"
+              {...(layout.schedule && { schedule: layout.schedule })}
+              tiles={tiles}
+              onSave={(next) => {
+                layout.setSchedule(next);
+                setIsTiming(false);
+              }}
+              onClose={() => {
+                setIsTiming(false);
+              }}
+            />
+          )}
+        </TileNames>
       ) : null}
       <GridPicker
         isOpen={isArranging && isSizing}

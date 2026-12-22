@@ -50,6 +50,7 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
 export { DayStrip } from './layout/DayStrip';
+export type { DayStripBar, DayStripTone } from './layout/DayStrip';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';

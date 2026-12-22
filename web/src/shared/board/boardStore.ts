@@ -187,6 +187,14 @@ export interface BoardLayout {
   */
   canArrangeTemplate: boolean;
   /**
+  Sets when a tile shows, or with nothing given makes it always shown.
+  */
+  setTileSchedule: (id: string, schedule?: Schedule) => void;
+  /**
+  Sets when the whole board shows, or with nothing given makes it always shown.
+  */
+  setSchedule: (schedule?: Schedule) => void;
+  /**
   Why the last change did not reach the server, when it did not. The change
   still shows on this screen until it is reloaded.
   */
@@ -303,6 +311,18 @@ export function useBoardLayout(
     },
     resize: (id, size) => {
       write(items.map((placement) => (placement.id === id ? { ...placement, size } : placement)));
+    },
+    setTileSchedule: (id, next) => {
+      write(
+        items.map((placement) => {
+          if (placement.id !== id) return placement;
+          const { schedule: _gone, ...rest } = placement;
+          return next ? { ...rest, schedule: next } : rest;
+        }),
+      );
+    },
+    setSchedule: (next) => {
+      keep({ items, ...(grid && { grid }), ...(next && { schedule: next }) });
     },
     configure: (id, settings) => {
       write(

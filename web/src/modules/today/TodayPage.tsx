@@ -19,13 +19,13 @@ const defaults: readonly Placement[] = [
   {
     id: 'today.leave',
     widget: 'today.leave',
-    size: '2x2',
+    size: '2x1',
     schedule: { hours: weekdays, whileOff: 'replace', replaceWith: 'today.plan' },
   },
   {
     id: 'today.plan',
     widget: 'today.plan',
-    size: '2x2',
+    size: '2x1',
     schedule: { hours: everyEvening, whileOff: 'closeUp' },
   },
   { id: 'meals.tonight', widget: 'meals.tonight', size: '2x1' },
