@@ -50,7 +50,7 @@
 
 .pill {
   box-sizing: border-box;
-  height: 1rem;
+  height: var(--mantine-spacing-lg);
   background: var(--wall-mark-empty, var(--wall-surface));
   border: var(--wall-bar-line) solid var(--wall-border);
   border-radius: var(--mantine-radius-xl);
