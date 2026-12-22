@@ -369,7 +369,6 @@ export function Dock({
       component="nav"
       aria-label="Screens"
       p="sm"
-      shadow="md"
       radius="xl"
       className={pick(classes, 'dock')}
     >

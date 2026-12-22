@@ -42,6 +42,7 @@ ends with room the band's measured height, so the last tile clears the dock.
   }
 
   .band {
+    padding-bottom: var(--mantine-spacing-xl);
     position: sticky;
     margin-top: auto;
     padding-inline: 0;
