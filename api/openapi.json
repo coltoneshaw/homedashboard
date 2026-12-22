@@ -2058,6 +2058,59 @@
         ],
         "type": "object"
       },
+      "NewsHeadline": {
+        "additionalProperties": false,
+        "properties": {
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "NewsHeadlines": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "headlines": {
+            "items": {
+              "$ref": "#/components/schemas/NewsHeadline"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "source",
+          "headlines",
+          "stale"
+        ],
+        "type": "object"
+      },
       "Notice": {
         "additionalProperties": false,
         "properties": {
@@ -2704,6 +2757,93 @@
         },
         "required": [
           "pin"
+        ],
+        "type": "object"
+      },
+      "StockQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "format": "double",
+            "type": "number"
+          },
+          "changePercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "high": {
+            "format": "double",
+            "type": "number"
+          },
+          "line": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "low": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "format": "double",
+            "type": "number"
+          },
+          "price": {
+            "format": "double",
+            "type": "number"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "price",
+          "change",
+          "changePercent",
+          "previous",
+          "low",
+          "high",
+          "line"
+        ],
+        "type": "object"
+      },
+      "StockQuotes": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/StockQuote"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "quotes",
+          "stale"
         ],
         "type": "object"
       },
@@ -5806,6 +5946,76 @@
         "x-module": "money"
       }
     },
+    "/news/headlines": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe newest headlines of the feed the tile names, or the module's default. Answers connected false, and no headlines, when no news source is set up. Reads are cached for ten minutes, and the last answer is sent (stale true) while the source is down. No provider is named.",
+        "operationId": "get-news-headlines",
+        "parameters": [
+          {
+            "description": "The feed to read; left out, the module's default.",
+            "explode": false,
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "description": "The feed to read; left out, the module's default.",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many headlines; left out or 0, six.",
+            "explode": false,
+            "in": "query",
+            "name": "count",
+            "schema": {
+              "description": "How many headlines; left out or 0, six.",
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsHeadlines"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Headlines for the news tile",
+        "tags": [
+          "News"
+        ],
+        "x-module": "basics"
+      }
+    },
     "/notices": {
       "delete": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a source that raised a notice and did not keep its id. Nothing up is not an error.",
@@ -6826,6 +7036,63 @@
         "tags": [
           "Stars"
         ]
+      }
+    },
+    "/stocks/quotes": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nToday's price, change and line for each symbol the tile names (comma separated), or the module's default symbols. Answers connected false when no price source is set up. Cached for a minute, and the last answer is sent (stale true) while the source is down.",
+        "operationId": "get-stock-quotes",
+        "parameters": [
+          {
+            "description": "Comma separated symbols, such as AAPL,VTI; left out, the module's default.",
+            "explode": false,
+            "in": "query",
+            "name": "symbols",
+            "schema": {
+              "description": "Comma separated symbols, such as AAPL,VTI; left out, the module's default.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockQuotes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Prices for the stocks tile",
+        "tags": [
+          "Stocks"
+        ],
+        "x-module": "basics"
       }
     },
     "/themes": {
