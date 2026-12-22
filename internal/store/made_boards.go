@@ -25,7 +25,7 @@ func scanMadeBoard(row Row) (MadeBoard, error) {
 	return b, nil
 }
 
-const madeBoardCols = `key, name, made_by, made_at`
+const madeBoardCols = `key, name, made_by_id, made_at`
 
 // MadeBoardsList returns every made board in the order they were made.
 func (db *DB) MadeBoardsList(ctx context.Context) ([]MadeBoard, error) {
@@ -51,7 +51,7 @@ func (db *DB) MadeBoardCreate(ctx context.Context, key, name string, madeBy int6
 	err := db.InTx(ctx, func(tx Tx) error {
 		var err error
 		out, err = QueryOne(ctx, tx, "create made board", scanMadeBoard, `
-			INSERT INTO made_boards (key, name, made_by, made_at) VALUES ($1, $2, $3, $4)
+			INSERT INTO made_boards (key, name, made_by_id, made_at) VALUES ($1, $2, $3, $4)
 			RETURNING `+madeBoardCols, key, name, by, db.Now())
 		if err != nil || !everyone {
 			return err
