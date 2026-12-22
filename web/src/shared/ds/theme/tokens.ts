@@ -204,6 +204,12 @@ export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
 One border width for every outlined thing, and one offset for the hard shadow in two depths.
 */
 export const borderPx = 2;
+/*
+The smallest a thing a thumb must hit may be, on any screen, and the
+thickness of the ring that shows where the keyboard is.
+*/
+export const touchPx = 44;
+export const focusRingPx = 3;
 export const shadowPx = { sm: 3, md: 6 } as const;
 
 /**

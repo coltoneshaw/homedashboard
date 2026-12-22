@@ -52,6 +52,53 @@ type MoneyBudget struct {
 	// Total is every limit the reader may see, together: how much of the
 	// month's spending money is used. Left out when they may see none.
 	Total *MoneyGroup `json:"total,omitempty"`
+	// Spending is each day of the month so far as a share of the month's
+	// busiest day, over the limits the reader may see. Every day from the
+	// 1st to today is in it, a day with nothing spent too. Never an amount.
+	Spending []MoneyDay `json:"spending"`
+	// Savings is the pots the reader may see, added up, at the end of each
+	// month that is kept: the oldest month first and this month last. Empty
+	// when they may see no pot. Never a balance.
+	Savings []MoneySavings `json:"savings"`
+	// Went is where this month's spending went: each limit the reader may
+	// see as a share of what the reader's limits spent together, the biggest
+	// first. Empty when nothing was spent.
+	Went []MoneyWentShare `json:"went"`
+}
+
+// MoneyDay is how much was spent on one day of this month, as a share.
+type MoneyDay struct {
+	// Day is the day of the month, 1 to 31.
+	Day int `json:"day" minimum:"1" maximum:"31"`
+	// Percent is the day as a share of the month's busiest day so far: 100
+	// for that day, 0 for a day with nothing spent.
+	Percent int `json:"percent" minimum:"0" maximum:"100"`
+	// Level is Percent in five steps for a shade: 0 nothing spent, 1 up to
+	// a quarter of the busiest day, 2 up to half, 3 up to three quarters,
+	// 4 the rest.
+	Level int `json:"level" minimum:"0" maximum:"4"`
+}
+
+// MoneySavings is the savings at the end of one month, as shares.
+type MoneySavings struct {
+	// Month is the first day of the month, YYYY-MM-DD.
+	Month string `json:"month" format:"date"`
+	// OfHighest is the savings as a share of their highest month that is
+	// kept: 100 for the highest.
+	OfHighest int `json:"ofHighest" minimum:"0" maximum:"100"`
+	// OfTarget is the savings as a share of the targets of the same pots in
+	// that month; 100 is every target met and it is not above 100. Left out
+	// when the pots have no target.
+	OfTarget *int `json:"ofTarget,omitempty" minimum:"0" maximum:"100"`
+}
+
+// MoneyWentShare is one category's share of this month's spending.
+type MoneyWentShare struct {
+	// ID is "money.category.<the budget's own id>", as MoneyCategory.ID.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Percent is a whole number; the shares of one answer add up to 100.
+	Percent int `json:"percent" minimum:"1" maximum:"100"`
 }
 
 // MoneyGroup is several limits taken together, as a share, never an amount:

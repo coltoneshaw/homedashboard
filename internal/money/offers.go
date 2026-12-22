@@ -39,25 +39,27 @@ var money = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: quantity
 
 // GoalOffers are the numbers Money keeps that can become goals: an account's
 // balance, and what went out of some categories. Money imports nothing of
-// Goals and names none of its tables. Both answer amounts from Money's own
-// tables; who may see a goal made from them is decided on the goal.
+// Goals and names none of its tables. Both answer real amounts from Money's
+// own tables, so both lock their audience to parents: no goal made from them
+// may be shown to a child or the wall (docs/money/README.md, sections 1 and 8).
 func (s *Service) GoalOffers() []home.GoalOffer {
 	return []home.GoalOffer{{
-		Key:         offerBalance,
-		Label:       "An account's balance",
-		Blurb:       "Save up in an account, or pay one down.",
-		Shape:       home.GoalShapeLevel,
-		Aggregate:   home.GoalLatest,
-		Unit:        money,
-		For:         []string{home.GoalForHousehold},
-		Fields:      []home.GoalField{{Key: fieldAccount, Label: "Account", Kind: home.GoalFieldOne, Required: true, Choices: s.accountChoices}},
-		Hand:        home.GoalHandNone,
-		Audience:    home.GoalAudienceParents,
-		Integration: ynab.Key,
-		Open:        openBudget,
-		Check:       s.checkAccount,
-		Since:       s.since,
-		Read:        s.readBalance,
+		Key:            offerBalance,
+		Label:          "An account's balance",
+		Blurb:          "Save up in an account, or pay one down.",
+		Shape:          home.GoalShapeLevel,
+		Aggregate:      home.GoalLatest,
+		Unit:           money,
+		For:            []string{home.GoalForHousehold},
+		Fields:         []home.GoalField{{Key: fieldAccount, Label: "Account", Kind: home.GoalFieldOne, Required: true, Choices: s.accountChoices}},
+		Hand:           home.GoalHandNone,
+		Audience:       home.GoalAudienceParents,
+		AudienceLocked: true,
+		Integration:    ynab.Key,
+		Open:           openBudget,
+		Check:          s.checkAccount,
+		Since:          s.since,
+		Read:           s.readBalance,
 	}, {
 		Key:       offerSpending,
 		Label:     "Spending in some categories",
@@ -73,13 +75,14 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 			{Key: fieldCategories, Label: "Categories", Kind: home.GoalFieldMany, Choices: s.categoryChoices},
 			{Key: fieldGroup, Label: "Group", Kind: home.GoalFieldOne, Choices: s.groupChoices},
 		},
-		Hand:        home.GoalHandNone,
-		Audience:    home.GoalAudienceParents,
-		Integration: ynab.Key,
-		Open:        openBudget,
-		Check:       s.checkSpending,
-		Since:       s.since,
-		Read:        s.readSpending,
+		Hand:           home.GoalHandNone,
+		Audience:       home.GoalAudienceParents,
+		AudienceLocked: true,
+		Integration:    ynab.Key,
+		Open:           openBudget,
+		Check:          s.checkSpending,
+		Since:          s.since,
+		Read:           s.readSpending,
 	}}
 }
 
