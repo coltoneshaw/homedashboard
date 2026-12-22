@@ -16,6 +16,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 ## 2. Go
 
 - Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbours do not matter.
+- Table-driven wherever cases differ only in their inputs and what is expected: a slice or map of cases, each with a name, run in a loop (with `t.Run` and `t.Parallel()` when a case needs its own world). One test per behaviour, not one per case. A story that has to happen in order (connect, sync, fail, recover) is the exception and stays one test.
 - A database: `storetest.Open(t)` is a fresh one, cloned from a template that is migrated once per run.
 - A whole server: `moduletest.New(t)` is the real HTTP server over one such database, with every module registered. `env.AsParent(t)`, `env.AsDevice(t)` and `env.Anonymous()` are clients; `apitest.Do`, `Decode`, `WantStatus` and `WantProblem` make and check a call. `docs/building-a-module.md` section 9 is the worked example.
 - An outside system is an `httptest.Server` the test runs, and its secrets are given with `apitest.WithSecrets` and its real address sent to the fake with `apitest.WithOutside`; nothing reaches the internet (`docs/integrations.md` section 7).
@@ -25,6 +26,8 @@ How this project is tested, what each kind of test is for, and where a new one g
 ## 3. Frontend
 
 Everything is in `web/src/test`, imported from `@/test/renderUi`.
+
+Cases that differ only in what goes in and what is expected are one `it.each` table, as in Go.
 
 ### The server: `stubApi`
 

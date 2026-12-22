@@ -628,8 +628,10 @@ export interface MoneyCategory {
    */
   kind: 'limit' | 'pot';
   /**
-   * Percent is how much of this month's limit is used (100 or more is
-   * over), or how far along a pot is.
+   * Percent is how far along a pot is, or how much of a limit is used:
+   * of what there was to spend this month (what is still available and
+   * what has been spent), how much has been spent. 100 is exactly used up
+   * and more is over: only a limit with money left is under 100.
    */
   percent: number /* int */;
   /**
@@ -664,6 +666,149 @@ export interface MoneyBudget {
    * month nor a target, is not among them.
    */
   categories: MoneyCategory[];
+  /**
+   * Groups are the budget's groups that hold a limit the reader may see,
+   * each as how much of those limits is used together, in the budget's
+   * order.
+   */
+  groups: MoneyGroup[];
+  /**
+   * Total is every limit the reader may see, together: how much of the
+   * month's spending money is used. Left out when they may see none.
+   */
+  total?: MoneyGroup;
+}
+/**
+ * MoneyGroup is several limits taken together, as a share, never an amount:
+ * a group of the budget, or all of it.
+ */
+export interface MoneyGroup {
+  /**
+   * ID is "money.group.<the budget's own id>" for a group, and
+   * "money.budget" for the whole budget.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is MoneyCategory.Percent for its limits added together: 100
+   * is exactly used up, and more is over.
+   */
+  percent: number /* int */;
+  /**
+   * Months is the year that is kept, the oldest first and this month
+   * last, over the same categories.
+   */
+  months: MoneyMonth[];
+}
+/**
+ * MoneyComing is the answer from GET /api/v1/money/coming: what is
+ * scheduled in the next days, by who is paid and when. Never an amount.
+ */
+export interface MoneyComing {
+  /**
+   * Until is the last day it looks at, YYYY-MM-DD.
+   */
+  until: string;
+  /**
+   * Items are the soonest first. Empty when nothing is coming, or the
+   * reader may not see what is scheduled.
+   */
+  items: MoneyComingItem[];
+}
+/**
+ * MoneyComingItem is one scheduled transaction.
+ */
+export interface MoneyComingItem {
+  /**
+   * ID is the budget app's own id for it.
+   */
+  id: string;
+  /**
+   * Payee is who is paid, or who pays when IsIncome.
+   */
+  payee: string;
+  /**
+   * On is the day it next comes, YYYY-MM-DD.
+   */
+  on: string;
+  /**
+   * Category is the category it is in; "" for a split or a transfer.
+   */
+  category: string;
+  /**
+   * Every is how often it comes.
+   */
+  every: 'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other';
+  /**
+   * IsIncome says money comes in rather than goes out.
+   */
+  isIncome: boolean;
+}
+/**
+ * MoneyReview is the answer from GET /api/v1/money/review: how much in the
+ * budget app waits for a parent, as counts.
+ */
+export interface MoneyReview {
+  /**
+   * Unapproved is how many transactions wait to be approved.
+   */
+  unapproved: number /* int */;
+  /**
+   * Uncategorized is how many transactions, or lines of a split, in an
+   * account on the budget have no category yet.
+   */
+  uncategorized: number /* int */;
+  /**
+   * App names the budget app they are in, and Link is where a parent
+   * opens the budget in it with LinkLabel on the button. All three are ""
+   * until the budget has been read.
+   */
+  app: string;
+  link: string;
+  linkLabel: string;
+}
+/**
+ * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+ * category of this month, and whether it is spending money or builds up.
+ */
+export interface MoneyCategoryKinds {
+  categories: MoneyCategoryKind[];
+}
+/**
+ * MoneyCategoryKind is one category as a parent sorts it: spending money
+ * (a limit on a screen) or money that builds up (a pot), and why.
+ */
+export interface MoneyCategoryKind {
+  /**
+   * ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  group: string;
+  /**
+   * Is is what it is on the screens: what a parent chose, or else what
+   * its target makes it.
+   */
+  is: 'spending' | 'building';
+  /**
+   * ByTarget is what its target makes it, and Target says why in words.
+   */
+  byTarget: 'spending' | 'building';
+  target: string;
+  /**
+   * Chosen is what a parent said it is, or target when they left it to
+   * what its target makes it.
+   */
+  chosen: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+ */
+export interface MoneyCategoryKindInput {
+  /**
+   * Kind is spending, building, or target to leave it to its target.
+   */
+  kind: 'target' | 'spending' | 'building';
 }
 
 //////////
