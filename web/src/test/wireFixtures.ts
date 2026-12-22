@@ -6,6 +6,7 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Sounds,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -615,7 +616,7 @@ export function deviceInput(overrides: Partial<DeviceInput> = {}): DeviceInput {
 }
 
 export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCreated {
-  const token = enrollDevice().token;
+  const code = enrollDevice().token;
   return {
     // Just made, so never seen.
     device: {
@@ -626,8 +627,7 @@ export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCre
       colorScheme: 'auto',
       createdAt: NOW,
     },
-    token,
-    enrollUrl: `http://dashboard.test/enroll#${token}`,
+    enrollUrl: `http://dashboard.test/enroll#${code}`,
     ...overrides,
   };
 }
@@ -1203,6 +1203,19 @@ export function moneyKid(overrides: Partial<MoneyKid> = {}): MoneyKid {
     ],
     gone: 45,
     daysLeft: 17,
+    ...overrides,
+  };
+}
+
+export function sounds(overrides: Partial<Sounds> = {}): Sounds {
+  return {
+    muted: false,
+    quietHours: { enabled: true, start: '21:00', end: '07:00' },
+    quietNow: false,
+    calendars: [
+      { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
+      { feedId: 2, name: 'Haley', chime: false, minutesBefore: 5 },
+    ],
     ...overrides,
   };
 }

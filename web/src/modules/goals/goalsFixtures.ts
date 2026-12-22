@@ -50,9 +50,9 @@ export const sampleYear = {
   retreat: { done: 0, sessions: 6, next: 'Annual vision · 45 minutes · not scheduled' },
   dates: [
     { when: 'March', what: 'Half marathon' },
-    { when: 'Apr 24', what: "Jim's wedding" },
-    { when: 'Jul 8 to 12', what: 'Wyoming' },
-    { when: 'Aug 28 to Sep 6', what: 'Italy' },
+    { when: 'May 15', what: "A friend's wedding" },
+    { when: 'Jun 19 to 26', what: 'Beach week' },
+    { when: 'Oct 1 to 3', what: 'Camping trip' },
   ],
 } as const;
 

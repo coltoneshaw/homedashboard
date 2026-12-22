@@ -65,7 +65,12 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	if err := f.svc.SetPIN(t.Context(), f.alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
-	f.device, f.deviceToken, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
+	var code string
+	_, code, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.device, f.deviceToken, err = f.svc.EnrolDevice(t.Context(), code)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +615,11 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 	}
 
 	// A session only works on the device it was started on.
-	_, phoneToken, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	_, phoneCode, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -684,7 +693,11 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	token = f.signIn(t)
-	_, newDeviceToken, err := f.svc.DeviceRotate(ctx, f.device.ID)
+	_, newCode, err := f.svc.DeviceRotate(ctx, f.device.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, newDeviceToken, err := f.svc.EnrolDevice(ctx, newCode)
 	if err != nil {
 		t.Fatal(err)
 	}
