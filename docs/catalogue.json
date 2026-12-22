@@ -235,11 +235,9 @@
           "id": "chores.mine",
           "name": "My jobs",
           "sizes": [
-            "2x2",
-            "2x3",
-            "1x2",
-            "1x3",
-            "2x1"
+            "1x1",
+            "2x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -252,8 +250,8 @@
           "id": "chores.stars",
           "name": "My stars",
           "sizes": [
-            "2x1",
-            "1x1"
+            "1x1",
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
