@@ -21,9 +21,8 @@ spec:
       automountServiceAccountToken: false
       # Keeps HOMEDASHBOARD_* service variables out of the environment.
       enableServiceLinks: false
-      # Above the server's 15s shutdown timeout. Drain on SIGTERM (readiness
-      # answering 503 before the listener closes) plugs in here when the
-      # server does it: raise this by the drain time.
+      # Above the 5s drain (DRAIN_DELAY: readiness answers 503 before the
+      # listener closes) plus the 15s SHUTDOWN_TIMEOUT. Raise it if either does.
       terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
@@ -38,18 +37,16 @@ spec:
         - name: migrate
           image: &image ghcr.io/coltoneshaw/homedashboard@sha256:REPLACE_WITH_RELEASE_DIGEST
           command: [/usr/local/bin/homedashboard-migrate, up]
-          env: &dbEnv
+          env:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: homedashboard-db-app
                   key: uri
-          envFrom: &configEnv
+          # Migrating needs the settings and the database, not the SSO secret.
+          envFrom:
             - configMapRef:
                 name: homedashboard-config
-            - secretRef:
-                name: homedashboard-sso
-                optional: true
           securityContext: &containerSecurity
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -205,7 +205,9 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
 # MOCK_YNAB=yes and MOCK_GOOGLE=yes (with `make mock` running) reroute YNAB and
 # Google Calendar to the stand-ins on MOCK_ADDR.
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))
+# DRAIN_DELAY=0: no one routes to a dev server, and air's kill_delay is shorter
+# than the default drain, so a restart would end in SIGKILL.
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR) DRAIN_DELAY=0$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
@@ -238,7 +240,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
@@ -390,6 +392,11 @@ ui-typecheck: ## tsc
 
 ui-test: ## vitest
 	@cd $(WEB_DIR) && $(YARN) test
+
+# Work in progress only: the tests that import what this branch changed. The
+# gate and CI run the whole suite (ui-test), so this never replaces it.
+ui-test-changed: ## vitest on what this branch changed against origin/main (fast, not the gate)
+	@cd $(WEB_DIR) && $(YARN) vitest run --changed origin/main --passWithNoTests
 
 ui-deadcode: ## knip: unused files, deps and exports
 	@cd $(WEB_DIR) && $(YARN) deadcode

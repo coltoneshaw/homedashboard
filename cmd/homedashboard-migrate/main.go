@@ -35,11 +35,15 @@ func run(args []string) error {
 	if len(args) == 0 {
 		return errors.New("usage: homedashboard-migrate up | down | down-to N | status")
 	}
-	cfg, err := config.FromEnv()
+	cfg, err := config.MigrateFromEnv()
 	if err != nil {
 		return err
 	}
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	var handler slog.Handler = slog.NewTextHandler(os.Stderr, nil)
+	if cfg.LogFormat == "json" {
+		handler = slog.NewJSONHandler(os.Stderr, nil)
+	}
+	log := slog.New(handler)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

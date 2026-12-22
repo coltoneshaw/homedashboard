@@ -45,8 +45,8 @@ Merging the release pull request tags the commit `vX.Y.Z` and makes a draft GitH
 
 1. checks the tag is semver and on main,
 2. runs the gate on that commit (the same Makefile targets as CI),
-3. builds the image with `VERSION` set to the tag and checks `homedashboard version` says it, and reports the tarball's sha256 as an output of the `image` job,
-4. and only when all of that is green, downloads the artifact by its id, checks the tarball against that output (not against a file in the artifact), then pushes `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z` and publishes the release with the image's digest in its notes.
+3. builds the image for `linux/amd64` and `linux/arm64` (the Raspberry Pi) with `VERSION` set to the tag, runs `homedashboard version` in each and checks it says the tag, and reports the tarball's sha256 as an output of the `image` job,
+4. and only when all of that is green, downloads the artifact by its id, checks the tarball against that output (not against a file in the artifact), then pushes `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z`, both platforms under one tag and digest, and publishes the release with the image's digest in its notes.
 
 A failed run publishes nothing. Fix the cause on main through a pull request; the next release pull request carries it.
 
