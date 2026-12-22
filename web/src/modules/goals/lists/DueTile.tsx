@@ -8,6 +8,7 @@ import { Figure, ListRow, PersonAvatar, RowList, Text } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useAllGoalEntries } from '../api/useAllGoalEntries';
 import { useGoalList } from '../api/useGoalList';
+import { LogButton } from '../parts/LogButton';
 import { cost, fitting, room } from './fit';
 import { askOf, openAsks, ownersOf } from './goalLines';
 import type { Ask, Who } from './goalLines';
@@ -20,7 +21,15 @@ function headingOf(by: Day, sunday: Day): string {
   return by <= sunday ? 'By Sunday' : `By ${shortDay(by)}`;
 }
 
-function AskRow({ item, people }: { item: Ask; people: readonly Who[] }) {
+function AskRow({
+  item,
+  people,
+  isLoggable,
+}: {
+  item: Ask;
+  people: readonly Who[];
+  isLoggable: boolean;
+}) {
   const person =
     item.track.personId === undefined
       ? undefined
@@ -37,6 +46,7 @@ function AskRow({ item, people }: { item: Ask; people: readonly Who[] }) {
           {askOf(item.goal, item.ask)}
         </Text>
       </Stack>
+      {isLoggable ? <LogButton goal={item.goal} track={item.track} /> : null}
     </Group>
   );
 }
@@ -81,6 +91,10 @@ function CountFaces({ asks, people }: { asks: readonly Ask[]; people: readonly W
 }
 
 interface ViewProperties {
+  /**
+  Draws a Log button on each ask. Left out in the gallery, which asks the server for nothing.
+  */
+  isLoggable?: boolean;
   goals: readonly Goal[];
   entries: readonly GoalEntry[];
   size: TileSize;
@@ -91,7 +105,14 @@ interface ViewProperties {
 /**
 Still to do, by size: how many are left and the soonest; this week's asks; and with room, the asks by the end of the month and what was done this week.
 */
-export function DueView({ goals, entries, size, people, today }: ViewProperties) {
+export function DueView({
+  goals,
+  entries,
+  size,
+  people,
+  today,
+  isLoggable = false,
+}: ViewProperties) {
   const asks = openAsks(goals);
   const [soonest] = asks;
   if (size === '1x1') {
@@ -128,7 +149,12 @@ export function DueView({ goals, entries, size, people, today }: ViewProperties)
         aria-label="Still to do"
       >
         {asks.slice(0, shown).map((item) => (
-          <AskRow key={`${item.goal.id}-${item.track.trackId}`} item={item} people={people} />
+          <AskRow
+            key={`${item.goal.id}-${item.track.trackId}`}
+            item={item}
+            people={people}
+            isLoggable={isLoggable}
+          />
         ))}
       </SimpleGrid>
     );
@@ -161,7 +187,12 @@ export function DueView({ goals, entries, size, people, today }: ViewProperties)
           <Text kind="label">{heading}</Text>
           <RowList label={heading} isRuled>
             {items.map((item) => (
-              <AskRow key={`${item.goal.id}-${item.track.trackId}`} item={item} people={people} />
+              <AskRow
+                key={`${item.goal.id}-${item.track.trackId}`}
+                item={item}
+                people={people}
+                isLoggable={isLoggable}
+              />
             ))}
           </RowList>
         </Stack>
@@ -210,6 +241,7 @@ export function DueTile({ size }: WidgetProperties<Record<string, never>>) {
           size={size}
           people={people}
           today={today}
+          isLoggable
         />
       )}
     </WidgetTile>
