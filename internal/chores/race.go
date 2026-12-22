@@ -37,7 +37,7 @@ func (s *Service) race(ctx context.Context, monday dates.Date, family []store.Pe
 	}
 	for i := range family {
 		id := family[i].ID
-		r.visible[id] = sight.Can(true, personStarsThing(id), starsThing)
+		r.visible[id] = sight.Can(true, personRaceThing(id), raceThing)
 	}
 	r.kept = sight.Kept()
 	done, err := listDone(ctx, s.deps.DB, monday.AddDays(-7*pastWeeks), monday.AddDays(6))

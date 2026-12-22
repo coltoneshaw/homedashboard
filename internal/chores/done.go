@@ -133,23 +133,26 @@ func (s *Service) nameOf(ctx context.Context, id int64, fallback string) string 
 	return p.Name
 }
 
-// The things a parent can show or hide.
-const starsThing = ID + ".stars"
+// The things a parent can show or hide: the star race, and each person's
+// place in it. They hide the race only (places, weekly totals, the four
+// weeks and the winner). The jobs, their stars and what is done are the
+// family's and are always sent.
+const raceThing = ID + ".race"
 
-func personStarsThing(id int64) string { return fmt.Sprintf("%s.%d", starsThing, id) }
+func personRaceThing(id int64) string { return fmt.Sprintf("%s.%d", raceThing, id) }
 
-// Things lists what a parent can show or hide (home.Visibles): the family's
-// stars, and each person's under it. All are open until a parent says
+// Things lists what a parent can show or hide (home.Visibles): the star
+// race, and each person in it under it. All are open until a parent says
 // otherwise, so the race is on the wall.
 func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	family, err := s.deps.DB.PeopleList(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("chores: things: %w", err)
 	}
-	out := []home.Thing{{ID: starsThing, Name: "Stars and the race", Open: true}}
+	out := []home.Thing{{ID: raceThing, Name: "The star race", Open: true}}
 	for i := range family {
 		out = append(out, home.Thing{
-			ID: personStarsThing(family[i].ID), Name: family[i].Name + "'s stars", Parent: starsThing, Open: true,
+			ID: personRaceThing(family[i].ID), Name: family[i].Name + " in the race", Parent: raceThing, Open: true,
 		})
 	}
 	return out, nil

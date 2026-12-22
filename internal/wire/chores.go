@@ -75,9 +75,12 @@ type ChoreWeek struct {
 
 // ChorePerson is one person's jobs and week.
 //
-// The stars and places are the person's own and go only to a reader a parent
-// has said may see them (Admin, Visibility, "<Name>'s stars"): for anyone
-// else they are left out, and so is the person from every place and total.
+// A parent can leave a person out of the race (Admin, Visibility, "<Name> in
+// the race"). For a reader who may not see them the weekly totals, places and
+// four weeks are left out, and so is the person from every place, the
+// family's total and last week's winner. This hides the race only: the jobs,
+// each job's stars, what is done and leftStars are the family's and always
+// sent.
 type ChorePerson struct {
 	PersonID int64 `json:"personId"`
 	// StarsThisWeek is what the person's ticks earned this week, less any

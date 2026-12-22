@@ -124,10 +124,10 @@ func TestNoWinnerWithoutAStarOrWithATie(t *testing.T) {
 	}
 }
 
-func TestAPersonsStarsGoOnlyToThoseWhoMaySeeThem(t *testing.T) {
+func TestAPersonLeftOutOfTheRaceHasNoPlaceOrTotal(t *testing.T) {
 	t.Parallel()
 	w := raceWorld(t)
-	rule := apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/"+url.PathEscape("chores.stars."+strconv.FormatInt(w.fiID, 10)),
+	rule := apitest.Do(t, w.parent, http.MethodPut, "/api/v1/visibility/"+url.PathEscape("chores.race."+strconv.FormatInt(w.fiID, 10)),
 		wire.VisibilityInput{Audience: "parents"})
 	apitest.WantStatus(t, rule, http.StatusOK)
 
@@ -156,10 +156,10 @@ func TestAPersonsStarsGoOnlyToThoseWhoMaySeeThem(t *testing.T) {
 				}
 			}
 			if seen := fi.StarsThisWeek != nil || fi.StarsLastWeek != nil || fi.Place != nil || fi.PlaceLastWeek != nil || len(fi.Weeks) > 0; seen != tc.fiSeen {
-				t.Fatalf("Fi's stars sent = %v: %+v", seen, fi)
+				t.Fatalf("Fi's race places sent = %v: %+v", seen, fi)
 			}
 			if fi.PersonID != w.fiID || len(fi.Jobs) != 2 {
-				t.Fatalf("Fi's jobs are the family's: %+v", fi)
+				t.Fatalf("Fi's jobs and their stars are the family's: %+v", fi)
 			}
 			if b.IsMoreForParents != tc.more || (b.Family.LastWeekWinner != nil) != tc.winner {
 				t.Fatalf("more = %v, winner = %+v", b.IsMoreForParents, b.Family.LastWeekWinner)
