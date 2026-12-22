@@ -301,6 +301,21 @@ A signed-in user is matched to a person by the "Sign-in name" set in Admin, unde
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
+### A staging build on the stand-ins
+
+`deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret:
+
+```bash
+POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com MOCK_PUBLIC_URL=https://staging-mock.example.com \
+  docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
+```
+
+The stand-ins are the `mock` target of the same Dockerfile, a second small image built only when asked for, so the release image carries no development tool. The overlay runs it as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 (`MOCK_PORT` changes it).
+
+A parent's browser is sent to the stand-in's own sign-in page, and it cannot reach `mock` on the compose network. `MOCK_PUBLIC_URL` is the address the browser uses instead; the app still calls the stand-ins at their own address. It defaults to `http://localhost:8501`, which is right for a browser on the same machine. For another machine, or behind a proxy, set it to the address that reaches port 8501.
+
+A build with the stand-ins set ignores `INTEGRATION_<KEY>_*` and refuses to start over a database that holds a real YNAB or Google connection (see "Running with the mocks"). Disconnect them in Admin, Integrations first, or give staging a database of its own. The stand-ins forget their tokens when they restart, so connect again after one.
+
 ## Deploying on Kubernetes
 
 `deploy/k8s` is a kustomize base and an example overlay. Copy `overlays/example` into your cluster repo, replace its placeholders (host, image digest, storage class, the ingress controller's namespace) and apply it. `make k8s-check` builds both and checks them against the Kubernetes and CRD schemas; the Kubernetes version it checks against is `K8S_VERSION` in the Makefile. It needs the CloudNativePG operator and Traefik CRDs in the cluster.
