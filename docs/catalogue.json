@@ -100,6 +100,39 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "calendar.weather",
+          "name": "Weather",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "place",
+              "label": "Label",
+              "kind": "text"
+            },
+            {
+              "key": "units",
+              "label": "Temperature",
+              "kind": "select"
+            },
+            {
+              "key": "showForecast",
+              "label": "Show the days after today",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -842,6 +875,39 @@
       "name": "Basic tiles",
       "pages": [],
       "widgets": [
+        {
+          "id": "basics.clock",
+          "name": "Clock",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "hours",
+              "label": "Hours",
+              "kind": "select"
+            },
+            {
+              "key": "showDate",
+              "label": "Show the day and date",
+              "kind": "switch"
+            },
+            {
+              "key": "showSeconds",
+              "label": "Show seconds",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
         {
           "id": "basics.note",
           "name": "A note",
