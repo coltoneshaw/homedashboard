@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Route, Routes } from 'react-router';
 import { renderUi } from '@/test/renderUi';
 import { refuse, stubApi } from '@/test/stubApi';
-import { personList, session } from '@/test/wireFixtures';
+import { deviceList, personList, session, settings } from '@/test/wireFixtures';
 import { AdminPage } from './AdminPage';
 
 function renderAdmin(route: string) {
@@ -62,11 +62,16 @@ describe('AdminPage', () => {
   });
 
   it('goes to a section from the menu and marks it as the current one', async () => {
+    stubApi({
+      'GET /session': parent,
+      'GET /settings': () => settings(),
+      'GET /devices': () => deviceList(),
+    });
     renderAdmin('/admin');
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
     await userEvent.click(within(menu).getByRole('link', { name: 'Devices' }));
     expect(screen.getByRole('heading', { name: 'Devices' })).toBeVisible();
-    expect(screen.getByRole('row', { name: /Kitchen wall/ })).toBeVisible();
+    expect(await screen.findByRole('row', { name: /Living room wall/ })).toBeVisible();
     await userEvent.click(within(menu).getByRole('link', { name: 'Integrations' }));
     expect(screen.getByRole('heading', { name: 'Integrations' })).toBeVisible();
   });

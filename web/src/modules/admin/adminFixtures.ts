@@ -5,17 +5,6 @@ Each list is replaced by its own endpoints.
 */
 
 /**
-A screen that has been let in, and the token it holds.
-*/
-export interface DeviceRow {
-  id: string;
-  name: string;
-  kind: string;
-  lastSeen: string;
-  isRevoked: boolean;
-}
-
-/**
 A message sent out when something happens.
 */
 export interface WebhookRow {
@@ -30,29 +19,10 @@ export interface WebhookRow {
 Everything these sections keep while the app is open.
 */
 export interface AdminState {
-  devices: readonly DeviceRow[];
   webhooks: readonly WebhookRow[];
 }
 
 export const startingAdmin: AdminState = {
-  devices: [
-    { id: 'd-wall', name: 'Kitchen wall', kind: 'Wall', lastSeen: 'Just now', isRevoked: false },
-    {
-      id: 'd-laptop',
-      name: 'Alex’s laptop',
-      kind: 'Laptop',
-      lastSeen: 'Today, 8:12 am',
-      isRevoked: false,
-    },
-    {
-      id: 'd-phone',
-      name: 'Jo’s phone',
-      kind: 'Phone',
-      lastSeen: 'Yesterday',
-      isRevoked: false,
-    },
-    { id: 'd-tablet', name: 'Old tablet', kind: 'Wall', lastSeen: 'October 3', isRevoked: true },
-  ],
   webhooks: [
     {
       id: 'w-chore',
@@ -72,7 +42,6 @@ export const startingAdmin: AdminState = {
 };
 
 export const roles = ['Adult', 'Kid'] as const;
-export const deviceKinds = ['Wall', 'Laptop', 'Phone'] as const;
 export const webhookEvents = [
   'A chore is done',
   'A reward is bought',
