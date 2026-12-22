@@ -50,6 +50,19 @@ export interface CatalogueEntry {
   }[];
   sheets: readonly string[];
   /**
+  The kinds of goal it offers, by the key the server knows them by.
+  */
+  goalOffers: readonly { type: string }[];
+  /**
+  The ready-made goals it brings, and the widgets each one's board starts with.
+  */
+  goalTemplates: readonly {
+    id: string;
+    name: string;
+    type: string;
+    board: readonly { widget: string; size: string }[];
+  }[];
+  /**
   True when it publishes numbers a tile or a goal can follow. Which ones
   is the server's answer for whoever asks, so none is named here.
   */
@@ -85,8 +98,23 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
+    goalOffers: (module.goalOffers ?? []).map((offer) => ({
+      type: offer.type,
+    })),
+    goalTemplates: (module.goalTemplates ?? []).map((template) => ({
+      id: template.id,
+      name: template.name,
+      type: template.type,
+      board: template.board.map((tile) => ({
+        widget: tile.widget,
+        size: tile.size,
+      })),
+    })),
     hasMetrics: module.metrics !== undefined,
-    admin: (module.admin ?? []).map((section) => ({ path: section.path, label: section.label })),
+    admin: (module.admin ?? []).map((section) => ({
+      path: section.path,
+      label: section.label,
+    })),
     hasAttention: module.useAttention !== undefined,
   }));
 }

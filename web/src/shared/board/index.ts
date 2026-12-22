@@ -12,6 +12,8 @@ export { fieldSettings } from './fieldSettings';
 export { useFrame } from './frame';
 export type { BoardSubject } from './frame';
 export type { Metric, MetricReading, MetricSource } from './metric';
+export { defineGoalOffer } from './goalOffer';
+export { defineGoalTemplate, templateProblems } from './goalTemplate';
 export { defineModule } from './module';
 export type { AdminSection, Module } from './module';
 export { BoardPage } from './BoardPage';

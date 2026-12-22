@@ -1,0 +1,188 @@
+import { IconRun } from '@tabler/icons-react';
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderUi, stubApi } from '@/test/renderUi';
+import { defineGoalOffer } from './goalOffer';
+import { defineGoalTemplate, templateProblems } from './goalTemplate';
+import type { TemplateTile } from './goalTemplate';
+import { defineModule } from './module';
+import { RegistryProvider } from './RegistryProvider';
+import { createRegistry, useRegistry } from './registry';
+import { defineWidget, noSettings } from './widget';
+
+const clock = () =>
+  defineWidget({
+    id: 'a.clock',
+    name: 'Clock',
+    sizes: ['1x1'],
+    parse: noSettings,
+    Component: () => null,
+  });
+
+const both = () =>
+  defineWidget({
+    id: 'a.both',
+    name: 'Both',
+    sizes: ['1x1'],
+    needsModules: ['b'],
+    parse: noSettings,
+    Component: () => null,
+  });
+const ids = (widgets: readonly { id: string }[] | undefined) => widgets?.map((each) => each.id);
+
+describe('createRegistry', () => {
+  it('refuses two widgets with one id', () => {
+    const twice = defineModule({
+      id: 'a',
+      name: 'A',
+      widgets: [clock(), clock()],
+    });
+    expect(() => createRegistry([twice])).toThrow('Two widgets are called "a.clock"');
+  });
+
+  it('finds a widget by id, and nothing for one no module brings', () => {
+    const registry = createRegistry([defineModule({ id: 'a', name: 'A', widgets: [clock()] })]);
+    expect(registry.widget('a.clock')?.name).toBe('Clock');
+    expect(registry.widget('b.gone')).toBeUndefined();
+  });
+
+  it('leaves out a widget whose needed module is off', () => {
+    // The list the registry is given is the modules that are on, so B being absent is B off.
+    const registry = createRegistry([
+      defineModule({ id: 'a', name: 'A', widgets: [clock(), both()] }),
+    ]);
+    expect(registry.widget('a.both')).toBeUndefined();
+    expect(ids(registry.widgets)).toEqual(['a.clock']);
+    expect(ids(registry.modules[0]?.widgets)).toEqual(['a.clock']);
+  });
+
+  it('brings it back when the needed module is on', () => {
+    const registry = createRegistry([
+      defineModule({ id: 'a', name: 'A', widgets: [clock(), both()] }),
+      defineModule({ id: 'b', name: 'B' }),
+    ]);
+    expect(registry.widget('a.both')?.name).toBe('Both');
+    expect(ids(registry.widgets)).toEqual(['a.clock', 'a.both']);
+    expect(ids(registry.modules[0]?.widgets)).toEqual(['a.clock', 'a.both']);
+  });
+});
+
+const offer = (type: string) => defineGoalOffer({ type, icon: IconRun });
+const template = (
+  id: string,
+  type = 'a.miles',
+  board: readonly TemplateTile[] = [{ widget: 'a.clock', size: '1x1' }],
+) => defineGoalTemplate({ id, name: id, blurb: '', type, form: {}, board });
+
+describe('goal offers and templates', () => {
+  it("flattens every module's goal offers and templates", () => {
+    const registry = createRegistry([
+      defineModule({
+        id: 'a',
+        name: 'A',
+        goalOffers: [offer('a.miles')],
+        goalTemplates: [template('a.run')],
+      }),
+      defineModule({ id: 'b', name: 'B', goalOffers: [offer('b.pages')] }),
+    ]);
+    expect(registry.goalOffers.map((each) => each.type)).toEqual(['a.miles', 'b.pages']);
+    expect(registry.goalTemplates.map((each) => each.id)).toEqual(['a.run']);
+    expect(registry.goalOffer('b.pages')?.type).toBe('b.pages');
+    expect(registry.goalOffer('a.gone')).toBeUndefined();
+  });
+
+  it.each([
+    {
+      name: 'goal offers for one type',
+      modules: [
+        defineModule({ id: 'a', name: 'A', goalOffers: [offer('a.miles')] }),
+        defineModule({ id: 'b', name: 'B', goalOffers: [offer('a.miles')] }),
+      ],
+      message: 'Two goal offers are called "a.miles"',
+    },
+    {
+      name: 'templates with one id',
+      modules: [
+        defineModule({
+          id: 'a',
+          name: 'A',
+          goalTemplates: [template('a.run'), template('a.run')],
+        }),
+      ],
+      message: 'Two goal templates are called "a.run"',
+    },
+  ])('refuses two $name', ({ modules, message }) => {
+    expect(() => createRegistry(modules)).toThrow(message);
+  });
+
+  it('says what is wrong with a template', () => {
+    const problems = templateProblems([
+      defineModule({
+        id: 'a',
+        name: 'A',
+        widgets: [clock()],
+        goalOffers: [offer('b.miles')],
+        goalTemplates: [
+          template('a.fine', 'a.miles'),
+          template('a.built-in', 'count'),
+          template('c.stray'),
+          template('a.foreign', 'b.miles'),
+          template('a.nobody', 'a.miles', [{ widget: 'z.gone', size: '1x1' }]),
+          template('a.big', 'a.miles', [{ widget: 'a.clock', size: '2x2' }]),
+        ],
+      }),
+    ]);
+    expect(problems).toHaveLength(5);
+    expect(problems.join('\n')).toContain('"b.miles" is not named after its module "a"');
+    expect(problems.join('\n')).toContain('"c.stray" is not named after its module "a"');
+    expect(problems.join('\n')).toContain('"a.foreign" makes "b.miles"');
+    expect(problems.join('\n')).toContain('"z.gone", which no module brings');
+    expect(problems.join('\n')).toContain('"a.clock" at 2x2');
+  });
+});
+
+const said = (isEnabled: boolean, pages: string[]) => ({
+  modules: [{ id: 'a', name: 'A', about: '', isEnabled, isCore: false, pages }],
+});
+
+function Counts() {
+  const registry = useRegistry();
+  return (
+    <p>
+      {registry.goalOffers.length} offers, {registry.goalTemplates.length} templates
+    </p>
+  );
+}
+
+describe("the registry under the server's say", () => {
+  const manifest = defineModule({
+    id: 'a',
+    name: 'A',
+    routes: [
+      { path: '/a', Component: () => null },
+      { path: '/a/secret', Component: () => null },
+    ],
+    goalOffers: [offer('a.miles')],
+    goalTemplates: [template('a.run')],
+  });
+
+  it("drops a switched-off module's offers and templates", async () => {
+    stubApi({ 'GET /modules': () => said(false, []) });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Counts />
+      </RegistryProvider>,
+    );
+    expect(await screen.findByText('0 offers, 0 templates')).toBeInTheDocument();
+  });
+
+  it('keeps the offers of a module whose page is left out', async () => {
+    stubApi({ 'GET /modules': () => said(true, ['/a']) });
+    renderUi(
+      <RegistryProvider modules={[manifest]}>
+        <Counts />
+      </RegistryProvider>,
+    );
+    expect(await screen.findByText('1 offers, 1 templates')).toBeInTheDocument();
+  });
+});

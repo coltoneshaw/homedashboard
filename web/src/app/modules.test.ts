@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createRegistry } from '@/shared/board';
+import { createRegistry, templateProblems, type Module } from '@/shared/board';
+import { offerModule } from '@/test/offerModule';
 import { modules } from './modules';
 
 describe('modules', () => {
@@ -76,5 +77,25 @@ describe('modules', () => {
         }
       }
     }
+  });
+
+  it.each([
+    {
+      name: 'goal offer',
+      key: (module: Module) => (module.goalOffers ?? []).map((each) => each.type),
+    },
+    {
+      name: 'goal template',
+      key: (module: Module) => (module.goalTemplates ?? []).map((each) => each.id),
+    },
+  ])('names every $name after its module', ({ key }) => {
+    for (const module of modules) {
+      for (const name of key(module)) expect(name.startsWith(`${module.id}.`)).toBe(true);
+    }
+  });
+
+  it('gives every template a type of its own module or a built-in, and puts on its board only widgets some module brings, at a size they allow', () => {
+    expect(templateProblems(modules)).toEqual([]);
+    expect(templateProblems([...modules, offerModule])).toEqual([]);
   });
 });

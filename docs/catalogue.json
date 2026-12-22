@@ -38,6 +38,8 @@
         }
       ],
       "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
@@ -150,6 +152,8 @@
       "sheets": [
         "calendar.full"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [
         {
@@ -279,6 +283,8 @@
         "chores.grabs",
         "chores.wheel"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [
         {
@@ -379,6 +385,8 @@
       "sheets": [
         "meals.dinner"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [
         {
@@ -475,6 +483,8 @@
       "sheets": [
         "goals.goal"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [
         {
@@ -591,6 +601,8 @@
       "sheets": [
         "house.lights"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
@@ -712,6 +724,8 @@
       "sheets": [
         "movies.film"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
@@ -948,6 +962,8 @@
         }
       ],
       "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": true,
       "admin": [
         {
@@ -1028,6 +1044,8 @@
         }
       ],
       "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [
         {
@@ -1315,6 +1333,8 @@
         }
       ],
       "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
@@ -1409,6 +1429,8 @@
       "sheets": [
         "design.thing"
       ],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
@@ -1421,6 +1443,8 @@
       ],
       "widgets": [],
       "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false
