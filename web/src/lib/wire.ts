@@ -32,6 +32,34 @@ export interface BoardItem {
    * as given; the widget reads it back through its own parser.
    */
   settings?: unknown;
+  /**
+   * Schedule is when the tile shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
+}
+/**
+ * Schedule says when a tile, or a whole board, shows, in the household's local
+ * time. A tile or board with none is always shown. A refused schedule is a 400
+ * with a plain message: not 7 days, a mask past 24 bits, no hours at all, a
+ * replaceWith that is missing, the tile itself, not on the board or replacing
+ * the tile that replaces it.
+ */
+export interface Schedule {
+  /**
+   * Hours is 7 masks, Monday first. Bit 0 of a mask is 00:00 to 01:00, bit
+   * 23 is 23:00 to 24:00.
+   */
+  hours: number /* int */[];
+  /**
+   * WhileOff is "closeUp" (the other tiles fill the space) or "replace".
+   * Left out on a board's schedule, which has only hours.
+   */
+  whileOff?: string;
+  /**
+   * ReplaceWith is the id of another tile on the same board. Required when
+   * WhileOff is "replace", and left out otherwise.
+   */
+  replaceWith?: string;
 }
 /**
  * BoardGrid is a board's grid of square cells: how many go across the screen
@@ -58,6 +86,11 @@ export interface Board {
    */
   grid?: BoardGrid;
   /**
+   * Schedule is when the whole board shows (its hours only). Left out, it
+   * is always shown.
+   */
+  schedule?: Schedule;
+  /**
    * CanArrange says whether whoever asked may arrange this board: a parent
    * any board, and a person their own page unless a parent has locked it.
    * A screen offers arranging only when it is true.
@@ -74,6 +107,10 @@ export interface BoardInput {
    * Grid is the board's grid of squares. Left out, the board has none.
    */
   grid?: BoardGrid;
+  /**
+   * Schedule is when the whole board shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
 }
 /**
  * MadeBoard is a board a parent made, as the dock and Admin list it.

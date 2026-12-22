@@ -116,6 +116,9 @@
           },
           "key": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -163,6 +166,9 @@
               "array",
               "null"
             ]
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -177,6 +183,9 @@
             "maxLength": 120,
             "minLength": 1,
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           },
           "settings": {},
           "size": {
@@ -2500,6 +2509,31 @@
         },
         "required": [
           "pillars"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "replaceWith": {
+            "type": "string"
+          },
+          "whileOff": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours"
         ],
         "type": "object"
       },
