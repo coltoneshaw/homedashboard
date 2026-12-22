@@ -1,0 +1,3 @@
+{"data":{"month":{"month":"2026-12-01","categories":[
+{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
+{"id":"c-eating","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000}]}}}

@@ -20,6 +20,18 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 - Every CI check is green first. A red check is fixed on the branch, never merged around.
 - `gh pr merge <n> --squash`.
 
+## Queue a PR
+
+Instead of merging by hand, add the `queue` label to a pull request once its reviews are recorded. The queue (`.github/workflows/merge-queue.yml`) never decides readiness; the owner or steward does.
+
+- It takes queued pull requests one at a time, oldest label first, and only while `go`, `web`, `image` and `e2e` are green on main.
+- It updates the branch from main and squash-merges when `go`, `web`, `image` and `e2e` pass in the pull request's own checks (the same ones the ruleset counts, not other runs on the commit). The update is a bot push, so GitHub holds the pull request's CI run as `action_required`; the queue approves that run through the API with the workflow token, no extra secret. If it cannot approve, the PR leaves the queue with that reason; then update the branch yourself (`PUT /pulls/{n}/update-branch` with your credentials), wait for green, and requeue. The pull request title is the commit title. It then starts CI and the release PR update on main.
+- A dry run (Actions, Merge queue, Run workflow, `dry_run` and `gate_pr`) reports a pull request's gate without changing anything. It runs when a label is added, after CI runs, every 10 minutes, or by hand (Actions, Merge queue, Run workflow).
+
+A comment starting "left the queue:" means the label was removed and the PR was skipped: a conflict with main, a failed or timed-out check (named), a held CI run it could not approve, a fork PR, or a refused merge. Fix it and add the label again.
+
+To pull a PR out, remove the `queue` label. Do this before pushing to its branch.
+
 ## 3. Release
 
 release-please (`.github/workflows/release-please.yml`) runs on every push to main and keeps a pull request titled `chore(main): release x.y.z` up to date, with the next version and the changelog worked out from the typed titles since the last release:

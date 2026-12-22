@@ -114,6 +114,14 @@ Sentences the phase's refusals use. The words are fixed here so server tests and
 | An entry dated after today | 422 | "That day has not come yet." |
 | A value with more decimal places than the goal shows | 422 | "Use no more decimal places than this goal shows." |
 | An edit that would change whose entry it is, or its step | 422 | "Remove it and log it again." |
+| An entry on a goal with more than one track that names no track and no person who holds one | 422 | "Say whose number this is." |
+| An entry on a goal of steps that names no step, or a step that is not on the goal or was removed | 422 | "Pick a step on this list." |
+| An entry that names a step on a goal that has no steps | 422 | "This goal has no steps to tick." |
+| An entry on a goal whose type takes no hand entry | 422 | "There is nothing to log on this goal." |
+| An entry's detail that is not an object, or is over 1 KiB | 422 | "Keep the details short." |
+| An edit that moves a tick onto a day that already has one | 409 | "That day already has one." |
+| An edit or removal of an entry that was already removed | 409 | "That one was removed." |
+| An edit or removal of an entry that was copied from a source | 409 | "This one was not logged by hand." |
 | A container under one that is put away | 409 | "That one is put away." |
 | Putting away a container with an open goal inside | 422 | "Close or move what is still running in here first." |
 | A fifth level | 409 | "Containers go four deep at most." |

@@ -1,3 +1,4 @@
+import { rem } from '@mantine/core';
 import { screen, waitFor } from '@testing-library/react';
 import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
@@ -80,6 +81,11 @@ describe('the bases', () => {
     expect(screen.getByRole('link', { name: /People/ })).toHaveAttribute('href', '/admin/people');
     expect(screen.getByRole('heading', { level: 3, name: 'People' })).toBeVisible();
     expect(screen.getByText('Names and PINs.')).toBeVisible();
+  });
+
+  it('draws the hero icon at 150px', () => {
+    renderUi(<Icon of={IconLock} size="hero" label="Weather" />);
+    expect(screen.getByRole('img', { name: 'Weather' }).getAttribute('width')).toBe(rem(150));
   });
 
   it('names an icon button by its label', () => {
