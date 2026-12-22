@@ -1,0 +1,94 @@
+--- a/web/src/modules/money/MoneyAdmin.tsx	2026-12-22 02:09:02.689973510 +0000
++++ b/web/src/modules/money/MoneyAdmin.tsx	2026-12-22 03:38:40.306178429 +0000
+@@ -2,7 +2,7 @@
+ import { IconPencil } from '@tabler/icons-react';
+ import { useState } from 'react';
+ import type { MoneyCategoryKind } from '@/lib/wire';
+-import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
++import { Badge, DataTable, Dialog, Form, IconButton, Panel, Text, Title } from '@/shared/ds';
+ import type { FormField } from '@/shared/ds';
+ import { QueryState } from '@/shared/ui/QueryState';
+ import { useMoneyKinds, useSetMoneyKind } from './useMoneyKinds';
+@@ -32,7 +32,7 @@
+       key: 'chosen',
+       label: 'This category is',
+       options: [
+-        { value: 'target', label: `As its target says: ${draft ? words[draft.byTarget] : ''}` },
++        { value: 'target', label: `Automatic: ${draft ? words[draft.byTarget] : ''}` },
+         { value: 'spending', label: words.spending },
+         { value: 'building', label: words.building },
+       ],
+@@ -42,13 +42,23 @@
+     <Stack gap="md">
+       <Stack gap={0}>
+         <Title order={2}>Money</Title>
+-        <Text tone="quiet">
+-          Which categories are this month&apos;s spending money and which build up, like a sinking
+-          fund for the escrow or Christmas. What builds up shows as a pot and is left out of what is
+-          left to spend. A target in the budget app that falls due less often than every month
+-          builds up on its own.
+-        </Text>
++        <Text tone="quiet">Say for each category of this month what kind of money it is.</Text>
+       </Stack>
++      <Panel kind="fill" p="md">
++        <Stack gap="xs">
++          <Text>
++            <Text kind="strong" span>Spending</Text> is money for this month. It counts in what is left to spend.
++          </Text>
++          <Text>
++            <Text kind="strong" span>Building up</Text> is a pot that grows from month to month, like the escrow, Christmas
++            or savings. It shows as a pot and is left out of what is left to spend.
++          </Text>
++          <Text tone="quiet">
++            Until a parent chooses, a target in the budget app that falls due less often than every
++            month builds up, and everything else is spending.
++          </Text>
++        </Stack>
++      </Panel>
+       <QueryState query={kinds} errorTitle="Could not load the budget's categories">
+         {(list) => (
+           <DataTable<MoneyCategoryKind>
+@@ -59,11 +69,20 @@
+             columns={[
+               { header: 'Category', cell: (category) => category.name, isRowHeader: true },
+               { header: 'Group', cell: (category) => category.group },
+-              { header: 'Is', cell: (category) => words[category.is] },
+               {
+-                header: 'Why',
++                header: 'Is',
++                cell: (category) => (
++                  <Badge tone={category.is === 'building' ? 'strong' : 'plain'}>
++                    {words[category.is]}
++                  </Badge>
++                ),
++              },
++              {
++                header: 'Chosen by',
+                 cell: (category) =>
+-                  category.chosen === 'target' ? category.target : 'A parent said so',
++                  category.chosen === 'target'
++                    ? `Automatic: ${category.target}`
++                    : 'A parent',
+               },
+             ]}
+             actions={(category) => (
+@@ -92,6 +111,11 @@
+         title={`Edit ${draft?.name ?? ''}`}
+       >
+         {draft ? (
++          <Stack gap="md">
++            <Text tone="quiet">
++              Spending counts in what is left to spend. Building up is a pot that grows from month
++              to month and is left out. Automatic follows the budget app&apos;s target.
++            </Text>
+           <Form
+             fields={fields}
+             value={draft}
+@@ -108,6 +132,7 @@
+               );
+             }}
+           />
++          </Stack>
+         ) : null}
+       </Dialog>
+     </Stack>
