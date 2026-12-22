@@ -133,6 +133,18 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "calendar.timer",
+          "name": "Timer",
+          "sizes": [
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -143,6 +155,10 @@
         {
           "path": "calendar",
           "label": "Calendar"
+        },
+        {
+          "path": "sounds",
+          "label": "Sounds"
         }
       ],
       "hasAttention": false
