@@ -23,7 +23,7 @@ export { RegistryProvider } from './RegistryProvider';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
-export { useFamily } from './useFamily';
+export { useFamily, usePeopleIds } from './useFamily';
 export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';

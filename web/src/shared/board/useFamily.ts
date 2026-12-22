@@ -61,3 +61,18 @@ export function useFamily(): Family {
     })),
   };
 }
+
+/**
+The ids of the people the server keeps, in the order a parent gave them, or
+nothing until they have loaded. Unlike `useFamily` it never falls back to the
+sample family, so a real household never flashes people it does not have.
+*/
+export function usePeopleIds(): readonly number[] | undefined {
+  const query = useQuery({
+    queryKey: qk.people.list(),
+    queryFn: () => api('GET /people'),
+    retry: false,
+    staleTime: 30_000,
+  });
+  return query.data?.people.map((person) => person.id);
+}

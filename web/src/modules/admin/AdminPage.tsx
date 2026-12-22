@@ -5,6 +5,7 @@ import { ParentOnly, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
 import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
+import { HouseholdAdmin } from './HouseholdAdmin';
 import { IntegrationsAdmin } from './IntegrationsAdmin';
 import { LogsAdmin } from './LogsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
@@ -24,6 +25,12 @@ const first: readonly AdminSection[] = [
     label: 'People',
     about: 'Names, colours, who is a grown-up, and PINs.',
     Component: PeopleAdmin,
+  },
+  {
+    path: 'household',
+    label: 'Household',
+    about: 'Time zone, the weekly reset, dinner time and where the house is.',
+    Component: HouseholdAdmin,
   },
 ];
 

@@ -104,7 +104,7 @@ A linked tile should say three things, as the basic tiles do: what it is linked 
 |---|---|
 | Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
 | Can | Publish a count from any module: a reading of `big: '7'`, `small: 'of 18 jobs'` and its `percent` is drawn as "7 of 18 jobs" with no new code |
-| Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
+| Cannot | Show an amount to anyone but a parent. Money publishes shares (how far, not how much) to the family view, a child and a locked wall, on purpose; a parent who has tapped their PIN is also sent the amounts (`amounts`, `...Cents`), and a tile shows them only when they are in the answer, never by a rule of its own |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
 | Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws the `gone` state, the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |

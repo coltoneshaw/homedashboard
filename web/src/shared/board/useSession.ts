@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { StartFaceSession, StartPinSession } from '@/lib/wire';
+import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
@@ -15,7 +16,46 @@ export function useSession() {
     // A screen with no server behind it is nobody, at once.
     retry: false,
     staleTime: 30_000,
+    // While a parent's PIN is on the screen, ask again: it runs out on the
+    // server's clock, and nothing else tells the screen (see useSessionEnds).
+    refetchInterval: (query) => (isParentAtScreen(query.state.data) ? ASK_WHILE_PARENT : false),
   });
+}
+
+const ASK_WHILE_PARENT = 15_000;
+
+/**
+Drops everything fetched while a parent was here, and fetches what is on the
+screen again. Marking it stale is not enough: stale data is still drawn, first
+when a screen opens again and for good if the fetch fails, and a parent's
+amounts must not outlast the parent. Who the screen is stays, as it was just
+asked.
+*/
+export async function forgetWhatAParentWasSent(client: QueryClient) {
+  await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
+}
+
+function isParentAtScreen(session: Session | undefined) {
+  return session?.canAdmin === true && session.kind === 'pin';
+}
+
+/**
+Fetches everything again when a parent's PIN ends without anyone tapping
+Sign out: it runs out when nobody touches the screen. What a parent was sent
+(the amounts in Money) is only theirs, so the screen must not keep it: the
+next fetch is what everyone at the wall is sent. Signing in and out already
+fetch again; this is the third way a parent stops being there. Mounted once,
+by the button that says a parent is.
+*/
+export function useSessionEnds() {
+  const client = useQueryClient();
+  const session = useSession();
+  const hadParent = useRef(false);
+  const isParent = isParentAtScreen(session.data);
+  useEffect(() => {
+    if (!isParent && hadParent.current) void forgetWhatAParentWasSent(client);
+    hadParent.current = isParent;
+  }, [client, isParent]);
 }
 
 /**

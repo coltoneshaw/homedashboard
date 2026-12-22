@@ -143,7 +143,9 @@ describe('widgets of a connection that is off', () => {
     ];
     show(onlyBudget);
     expect(await screen.findByText('Nothing to show here yet')).toBeInTheDocument();
-    expect(await screen.findByText(/Connect YNAB or Actual Budget in Admin/)).toBeInTheDocument();
+    const detail = await screen.findByText(/Connect YNAB in Admin/);
+    expect(detail).toBeInTheDocument();
+    expect(detail).not.toHaveTextContent('Actual Budget');
     await userEvent.click(await screen.findByRole('button', { name: 'Open Connections' }));
   });
 

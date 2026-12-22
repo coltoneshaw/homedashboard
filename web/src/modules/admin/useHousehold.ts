@@ -2,23 +2,26 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { Settings } from '@/lib/wire';
+import type { Settings, SettingsInput } from '@/lib/wire';
 
 /**
 The household's settings: its zone, the day of the weekly reset, dinner
-time and how long a screen waits before it forgets who is here.
+time, how long a screen waits before it forgets who is here, and its place
+when the reader is a parent.
 */
 export function useHousehold() {
   return useQuery({
-    queryKey: qk.settings.all(),
+    queryKey: qk.settings.list(),
     queryFn: () => api('GET /settings'),
+    retry: false,
   });
 }
 
 /**
 Changes the seconds a screen waits before it forgets who is here. The
 server takes every setting at once, so the others go back as they were
-read. Every screen reads its session again and its timer follows.
+read; the place is left out, so the stored one is kept. Every screen reads
+its session again and its timer follows.
 */
 export function useSaveIdleSeconds() {
   return useChange(
@@ -32,4 +35,12 @@ export function useSaveIdleSeconds() {
       },
     }),
   );
+}
+
+/**
+Saves the household's settings. The server replaces the whole record, so
+the caller always sends every field, the place included.
+*/
+export function useSaveHousehold() {
+  return useChange('PUT /settings', (body: SettingsInput) => ({ body }));
 }

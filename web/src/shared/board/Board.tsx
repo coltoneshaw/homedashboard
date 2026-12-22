@@ -156,7 +156,11 @@ function NothingConnected({ names }: { names: readonly string[] }) {
     <Notice
       kind="not-connected"
       title="Nothing to show here yet"
-      detail={`Connect ${[...new Set(names)].join(' or ')} in Admin, under Integrations, and this page fills in.`}
+      detail={
+        names.length > 0
+          ? `Connect ${[...new Set(names)].join(' or ')} in Admin, under Integrations, and this page fills in.`
+          : 'What this page needs cannot be connected yet.'
+      }
       action={
         <Button
           onClick={() => {
