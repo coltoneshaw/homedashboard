@@ -2821,6 +2821,46 @@
         ],
         "type": "object"
       },
+      "LeaveTime": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "start",
+          "title"
+        ],
+        "type": "object"
+      },
+      "LeaveTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "leaveTimes": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveTime"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "leaveTimes"
+        ],
+        "type": "object"
+      },
       "LiveChange": {
         "additionalProperties": false,
         "properties": {
@@ -4197,6 +4237,38 @@
         ],
         "type": "object"
       },
+      "PlanItem": {
+        "additionalProperties": false,
+        "properties": {
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "isAllDay",
+          "title",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "additionalProperties": false,
         "properties": {
@@ -4944,6 +5016,34 @@
           "todo",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "TomorrowPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "more": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -10200,6 +10300,94 @@
         "x-topics": [
           "themes"
         ]
+      }
+    },
+    "/today/leave-times": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor each person, the first event today that involves them and starts before 10:00 in the household's timezone. People with no such event are left out. All-day events never count; an event on everyone's calendar involves every active person. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-leave-times",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveTimes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "When each person leaves today",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
+      }
+    },
+    "/today/tomorrow": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nTomorrow's events in start order (all-day first), at most 6, with the people involved. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-tomorrows-plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomorrowPlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tomorrow's plan",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
       }
     },
     "/todos": {
