@@ -67,6 +67,9 @@ describe('an event on two calendars', () => {
     expect(end).toHaveAttribute('data-joined', 'end');
     expect(start).toHaveTextContent('Parent meeting');
     expect(end).not.toHaveTextContent('Parent meeting');
+    // The first column draws all of it, in both people's colours; the second is not drawn.
+    expect(start).toHaveStyle({ '--joined-count': '2' });
+    expect(start?.getAttribute('style')).toMatch(/--joined-fill: linear-gradient\(.*\)/);
   });
 
   it('says in the sheet which calendars it is on and why it is shown once', async () => {

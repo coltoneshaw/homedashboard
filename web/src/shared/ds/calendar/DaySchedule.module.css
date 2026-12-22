@@ -23,20 +23,49 @@
   padding-left: calc(var(--mantine-spacing-xl) * 1.25);
 }
 
-/* One block across the people it is for: the seam between their columns goes. */
+/*
+One block across the people it is for: the first column draws all of it, wide
+enough to cover the columns after it and their gaps, in each person's colour in
+turn. Their own parts stay in the markup, so each column still holds the event,
+but are not drawn.
+*/
 .person :global(.mantine-DayView-event)[data-joined='start'] {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-right: 0;
+  width: calc(
+    var(--joined-count) * 100% + (var(--joined-count) - 1) * var(--mantine-spacing-xs)
+  ) !important;
+  z-index: 2;
+  background: var(--joined-fill) !important;
 }
 
+/* The first column's room for blocks is narrower by the hours beside it; the columns after it are not. */
+.person[data-first] :global(.mantine-DayView-event)[data-joined='start'] {
+  width: calc(
+    var(--joined-count) * 100% + (var(--joined-count) - 1) *
+      (var(--mantine-spacing-xs) + var(--mantine-spacing-xl) * 1.25)
+  ) !important;
+}
+
+.person :global(.mantine-DayView-event)[data-joined='middle'],
 .person :global(.mantine-DayView-event)[data-joined='end'] {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  border-left: 0;
+  visibility: hidden;
 }
 
-.person :global(.mantine-DayView-event)[data-joined='middle'] {
-  border-radius: 0;
-  border-inline: 0;
+/* Nothing between the column and the block may cut it off at the column's edge. */
+.person :global(*):has([data-joined='start']) {
+  overflow: visible !important;
+}
+
+.person:has([data-joined='start']) {
+  position: relative;
+  z-index: 2;
+}
+
+/* The block runs past its column on purpose, so there is nothing to scroll to. */
+.person :global(.mantine-ScrollArea-scrollbar) {
+  display: none;
+}
+
+/* Mantine paints a plain colour on the event's own inner box: put the two colours there too. */
+.person :global(.mantine-DayView-event)[data-joined='start'] > * {
+  background: var(--joined-fill);
 }

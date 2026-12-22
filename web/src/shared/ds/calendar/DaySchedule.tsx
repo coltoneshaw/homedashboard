@@ -21,10 +21,19 @@ interface PersonEvent {
   isBackdrop?: boolean;
   /**
   Where this column's part of an event on two calendars sits in the block
-  across the people it is for: the first column writes the title and the
-  names, the others carry the block on in their own colour.
+  across the people it is for: the first column draws the whole block, with
+  the title and the names; the others keep their place in the markup but are
+  not drawn.
   */
-  joined?: { place: 'start' | 'middle' | 'end'; names: string };
+  joined?: {
+    place: 'start' | 'middle' | 'end';
+    names: string;
+    /**
+    The colour of each person it is for, in column order: the block across
+    them is drawn in each person's colour in turn.
+    */
+    colors: readonly string[];
+  };
 }
 
 interface SchedulePerson {
@@ -67,6 +76,12 @@ function reads(minutes: number): string {
 }
 
 /**
+A person's colour as CSS: a Mantine colour name, or a colour as written.
+*/
+const fill = (color: string) =>
+  /^[a-z]+$/i.test(color) ? `var(--mantine-color-${color}-filled)` : color;
+
+/**
 An hour or more has room for two lines; anything shorter gets one.
 */
 const roomyMinutes = 60;
@@ -95,7 +110,7 @@ export function DaySchedule({
           color: person.color,
           variant: 'filled',
           display: event.isBackdrop ? 'background' : 'default',
-          ...(event.joined && { payload: { place: event.joined.place } }),
+          ...(event.joined && { payload: event.joined }),
         }));
         return (
           <Stack
@@ -124,11 +139,22 @@ export function DaySchedule({
               })}
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
               renderEvent={(event, properties) => {
-                const place = (event.payload as { place?: string } | undefined)?.place;
+                const joined = event.payload as PersonEvent['joined'];
+                if (!joined) return <UnstyledButton {...properties} />;
+                const count = joined.colors.length;
+                const stops = joined.colors.map(
+                  (each, at) => `${fill(each)} ${(at * 100) / count}% ${((at + 1) * 100) / count}%`,
+                );
                 return (
                   <UnstyledButton
                     {...properties}
-                    {...(place && { 'aria-label': event.title, 'data-joined': place })}
+                    aria-label={event.title}
+                    data-joined={joined.place}
+                    style={{
+                      ...properties.style,
+                      '--joined-count': count,
+                      '--joined-fill': `linear-gradient(to right, ${stops.join(', ')})`,
+                    }}
                   />
                 );
               }}

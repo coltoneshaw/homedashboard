@@ -20,6 +20,12 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   await page.goto('/calendar');
   const merged = page.getByRole('button', { name: /^Pick up Fi/ }).first();
   await expect(merged).toBeVisible();
+  // One block across Alex's and Jo's columns: it runs from Alex's column to the far edge of Jo's.
+  const block = await merged.boundingBox();
+  const jo = await page.locator('[data-joined="end"]').first().boundingBox();
+  expect((block?.x ?? 0) + (block?.width ?? 0)).toBeGreaterThanOrEqual(
+    (jo?.x ?? 0) + (jo?.width ?? 0) - 2,
+  );
   await merged.click();
   const sheet = page.getByRole('dialog', { name: 'Pick up Fi' });
   await expect(sheet.getByText('On calendars')).toBeVisible();
@@ -27,6 +33,9 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   await expect(sheet.getByText('Jo, Google')).toBeVisible();
   await expect(sheet.getByText('Not merged')).toBeVisible();
   await expect(sheet.getByText(/different time, so two events/)).toBeVisible();
+  // The picture at the end shows the day, not the sheet.
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
 });
 
 test('the rolling month is named, ranged and always has its navigation', async ({

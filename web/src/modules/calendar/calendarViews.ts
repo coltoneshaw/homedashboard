@@ -99,7 +99,10 @@ export function scheduleOf(
           title: event.title,
           start: first < day ? 0 : minutesOf(event.start, timeZone),
           end: last > day ? DAY_MINUTES : minutesOf(event.end, timeZone),
-          ...(place !== undefined && names !== undefined && { joined: { place, names } }),
+          ...(place !== undefined &&
+            names !== undefined && {
+              joined: { place, names, colors: who.map((each) => each.color) },
+            }),
         };
       }),
   }));
