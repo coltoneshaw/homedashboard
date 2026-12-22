@@ -76,21 +76,7 @@ func (s Sight) Can(open bool, chain ...string) bool {
 	if s.all {
 		return true
 	}
-	for _, id := range chain {
-		rule, ok := s.rules[id]
-		if !ok {
-			continue
-		}
-		switch rule.Audience {
-		case store.AudienceEveryone:
-			return true
-		case store.AudiencePeople:
-			return s.answer(s.personID != 0 && slices.Contains(rule.PersonIDs, s.personID))
-		default:
-			return s.answer(false)
-		}
-	}
-	return s.answer(open)
+	return s.answer(Resolve(s.rules, open, chain...).Allows(s.personID))
 }
 
 // Names says whether the nearest rule on the chain gives the thing to people
@@ -140,4 +126,46 @@ func (s Sight) answer(may bool) bool {
 		s.kept.Store(true)
 	}
 	return may
+}
+
+// Effective is who a thing is for once every rule above it has been read:
+// the one answer Sight.Can applies and GET /visibility lists, so the two
+// cannot disagree.
+type Effective struct {
+	// Audience is one of the store.Audience constants.
+	Audience string
+	// PersonIDs are who is named, for store.AudiencePeople.
+	PersonIDs []int64
+	// From is the id of the thing whose rule decided; empty when no rule on
+	// the chain did and the thing's own open did.
+	From string
+}
+
+// Resolve reads who a thing is for. chain is the thing's id and then the id
+// of each thing it is in, nearest first. The nearest rule on the chain
+// decides; with none, open does: everyone when true, the parents when false.
+func Resolve(rules map[string]store.VisibilityRule, open bool, chain ...string) Effective {
+	for _, id := range chain {
+		if r, ok := rules[id]; ok {
+			return Effective{Audience: r.Audience, PersonIDs: r.PersonIDs, From: id}
+		}
+	}
+	if open {
+		return Effective{Audience: store.AudienceEveryone}
+	}
+	return Effective{Audience: store.AudienceParents}
+}
+
+// Allows says whether a viewer may see what this is for. personID is the
+// child signed in as themselves, or 0. A parent is never asked: they see
+// everything.
+func (e Effective) Allows(personID int64) bool {
+	switch e.Audience {
+	case store.AudienceEveryone:
+		return true
+	case store.AudiencePeople:
+		return personID != 0 && slices.Contains(e.PersonIDs, personID)
+	default:
+		return false
+	}
 }
