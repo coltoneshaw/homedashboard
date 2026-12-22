@@ -279,6 +279,20 @@ func listAccounts(ctx context.Context, q store.Querier) ([]account, error) {
 		FROM money_accounts ORDER BY closed, name, id`)
 }
 
+// getAccount returns one account by the budget app's id, or store.ErrNotFound
+// when it is gone.
+func getAccount(ctx context.Context, q store.Querier, ref string) (account, error) {
+	return store.QueryOne(ctx, q, "get money account", func(row store.Row) (account, error) {
+		var a account
+		var kind string
+		err := row.Scan(&a.Ref, &a.Name, &kind, &a.OnBudget, &a.Closed, &a.BalanceMilli, &a.ClearedMilli,
+			&a.UnclearedMilli)
+		a.Kind = source.AccountKind(kind)
+		return a, err
+	}, `SELECT outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli
+		FROM money_accounts WHERE outside_ref = $1`, ref)
+}
+
 // payee is who a transaction pays.
 type payee = source.Payee
 
@@ -592,8 +606,8 @@ func listSpendingByDay(
 		GROUP BY t.happened_on ORDER BY t.happened_on`, from, to, categoryRefs, groupRefs)
 }
 
-// hasTransactions says whether the ledger has ever been read whole.
-func hasTransactions(ctx context.Context, q store.Querier) (bool, error) {
+// ledgerReadWhole says whether the ledger has ever been read whole.
+func ledgerReadWhole(ctx context.Context, q store.Querier) (bool, error) {
 	reads, err := listReads(ctx, q)
 	if err != nil {
 		return false, err
