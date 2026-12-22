@@ -35,4 +35,30 @@ describe('Page', () => {
     renderUi(<Page title="Winnie's day">Hers</Page>, { route: '/goals/reset' });
     expect(screen.getByRole('heading', { level: 2, name: "Winnie's day" })).toBeVisible();
   });
+
+  it('draws controls beside the title and actions at the far end', () => {
+    stubApi({});
+    renderUi(
+      <Page title="Calendar" controls={<p>Switcher</p>} actions={<p>Nav</p>}>
+        Body
+      </Page>,
+      { route: '/goals/reset' },
+    );
+    expect(screen.getByText('Switcher')).toBeVisible();
+    expect(screen.getByText('Nav')).toBeVisible();
+  });
+
+  it('stacks on a phone only when the page has controls', () => {
+    stubApi({});
+    const withControls = renderUi(
+      <Page title="Calendar" controls={<p>Switcher</p>}>
+        Body
+      </Page>,
+      { route: '/goals/reset' },
+    );
+    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(2);
+    withControls.unmount();
+    const plain = renderUi(<Page title="Goals">Body</Page>, { route: '/goals/reset' });
+    expect(plain.container.querySelectorAll('[class*="stacked"]')).toHaveLength(0);
+  });
 });

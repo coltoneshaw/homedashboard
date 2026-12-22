@@ -954,7 +954,7 @@ It uses `t.Context()` and checks, each with its own message:
 | `Frames`, `Periods`, `Rhythms` | empty (everything the shape allows) |
 | `Fields` | one: key `plant`, label "Plant", kind `GoalFieldOne`, required; `Choices` lists the plants by name, sorted, `Value` and `Label` the name, no `Thing` (the example lists no `home.Thing`; the doc comment says a real module asks `kit.Sees` here) |
 | `Hand`, `Match` | `GoalHandBeside`; zero (any tick that day matches, for counting days) |
-| `Audience`, `CatchUp`, `Integration` | empty, false, empty |
+| `Audience`, `AudienceLocked`, `CatchUp`, `Integration` | empty, false, false, empty |
 | `Check` | `GoalSourceMissing` with "That plant is no longer here." when the picked plant is not one of the plants; `GoalSourceOK` otherwise |
 | `Since`, `Suggest`, `Open`, `Drawings`, `Words` | nil |
 | `Read` | below |
