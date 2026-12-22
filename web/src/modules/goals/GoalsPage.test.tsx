@@ -81,18 +81,27 @@ describe('GoalsPage', () => {
 
   it('starts the main page on the goals of the family, one tile each', async () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
-    for (const title of ['Read twelve books', 'Walk three times a week', 'Book the ferry', 'Pick the holiday']) {
+    for (const title of [
+      'Read twelve books',
+      'Walk three times a week',
+      'Book the ferry',
+      'Pick the holiday',
+    ]) {
       expect(await screen.findByRole('heading', { name: title })).toBeVisible();
     }
   });
 
-  it('says a goal nobody owns is the family\'s', async () => {
+  it("says a goal nobody owns is the family's", async () => {
     renderModule(goalsModule, {
       at: '/goals',
       api: {
         ...goalsStubs(),
-        'GET /goals': () => goalList({ goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })] }),
-        'GET /goal-series/{id}': () => goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
+        'GET /goals': () =>
+          goalList({
+            goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })],
+          }),
+        'GET /goal-series/{id}': () =>
+          goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
       },
     });
     expect(await screen.findByRole('heading', { name: 'Clear the garage' })).toBeVisible();
@@ -123,7 +132,9 @@ describe('GoalsPage', () => {
     await screen.findByRole('heading', { name: 'Pick the holiday' });
     const before = titles();
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await user.click(await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }));
+    await user.click(
+      await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }),
+    );
     expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
   });
 });
