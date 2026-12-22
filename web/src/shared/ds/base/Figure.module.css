@@ -1,0 +1,15 @@
+/* A figure's digits all take the same width, so a number that changes does not jump. */
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Where the digits were: a bar as wide as they were, in the colour of the words around it. */
+.mark {
+  display: inline-block;
+  width: var(--figure-width);
+  height: 0.6em;
+  border-radius: var(--mantine-radius-xl);
+  background-color: currentcolor;
+  opacity: 0.25;
+  vertical-align: middle;
+}

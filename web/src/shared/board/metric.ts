@@ -1,14 +1,51 @@
-import type { GoalLinkOption, GoalProgress, GoalStatusName, TrendPoint } from '@/shared/ds';
+import type { TrendPoint } from '@/shared/ds';
+
+/**
+Where a published number stands now, ready to draw. The module that
+publishes it says it in its own words; a tile only draws what it is given.
+*/
+export interface MetricReading {
+  /**
+  How far along, 0 to 100.
+  */
+  percent: number;
+  /**
+  The figure and the words under it: "7" and "of 18 jobs", or "52%" and
+  "of the limit used".
+  */
+  big: string;
+  small: string;
+  /**
+  How it is going, in the publishing module's words, with a `Badge` tone.
+  */
+  status?: { tone: 'plain' | 'good' | 'attention' | 'urgent'; label: string };
+  /**
+  Where it stood before, oldest first, for a tile that charts it.
+  */
+  history?: readonly TrendPoint[];
+}
 
 /**
 A number a module keeps that something else can follow instead of being
-kept up by hand: a savings pot, a budget category. A tile or a goal that
-follows one takes its progress, status and history from it.
+kept up by hand: a savings pot, a budget category. A tile that follows one
+draws its reading.
 */
-export interface Metric extends GoalLinkOption {
-  progress: GoalProgress;
-  status: GoalStatusName;
-  history?: readonly TrendPoint[];
+export interface Metric {
+  id: string;
+  /**
+  What it is called where it lives: "Groceries budget".
+  */
+  name: string;
+  /**
+  Where it lives, as a parent reads it: "Money".
+  */
+  group: string;
+  /**
+  The publishing module's own word for what sort of number it is: 'pot',
+  'limit'. A `follow` field may offer only some kinds.
+  */
+  kind: string;
+  reading: MetricReading;
 }
 
 /**

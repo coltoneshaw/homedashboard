@@ -1,7 +1,7 @@
 import { api } from '@/lib/api';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
-import type { Metric, MetricSource } from '@/shared/board';
-import type { GoalStatusName, TrendPoint } from '@/shared/ds';
+import type { Metric, MetricReading, MetricSource } from '@/shared/board';
+import type { TrendPoint } from '@/shared/ds';
 import { monthShort } from './budgetWords';
 import { moneyKeys } from './useBudget';
 
@@ -9,42 +9,54 @@ function history(category: MoneyCategory): TrendPoint[] {
   return category.months.map((each) => ({ label: monthShort(each.month), value: each.percent }));
 }
 
-function limitStatus(used: number, gone: number): GoalStatusName {
-  if (used >= 100) return 'behind';
-  return used > gone ? 'push' : 'on-track';
+/**
+How a limit is going: fine while the month has gone faster than the money,
+a push once the money has gone faster, and behind once it is all used.
+*/
+function limitStatus(used: number, gone: number): NonNullable<MetricReading['status']> {
+  if (used >= 100) return { tone: 'urgent', label: 'Behind' };
+  return used > gone
+    ? { tone: 'attention', label: 'Needs a push' }
+    : { tone: 'plain', label: 'On track' };
 }
 
 /**
 One category as a number to follow: a pot as how far along it is, a limit
-as how much of it is used against how much of the month has gone. Its id is
-the one it has under Admin, Visibility.
+as how much of it is used against how much of the month has gone. Always a
+share, never an amount. Its id is the one it has under Admin, Visibility.
 */
 function metricOf(category: MoneyCategory, gone: number): Metric {
+  const percent = Math.max(0, Math.min(category.percent, 100));
   if (category.kind === 'pot') {
     return {
       id: category.id,
       name: category.name,
-      place: 'Money',
-      type: 'money',
-      progress: {
-        kind: 'number',
-        value: category.percent,
-        target: 100,
-        unit: 'percent',
-        isPercentOnly: true,
+      group: 'Money',
+      kind: 'pot',
+      reading: {
+        percent,
+        big: `${category.percent}%`,
+        small: 'of the way',
+        status:
+          category.percent >= 100
+            ? { tone: 'good', label: 'Done' }
+            : { tone: 'plain', label: 'On track' },
+        history: history(category),
       },
-      status: category.percent >= 100 ? 'done' : 'on-track',
-      history: history(category),
     };
   }
   return {
     id: category.id,
     name: `${category.name} budget`,
-    place: 'Money',
-    type: 'limit',
-    progress: { kind: 'limit', used: category.percent, pace: gone },
-    status: limitStatus(category.percent, gone),
-    history: history(category),
+    group: 'Money',
+    kind: 'limit',
+    reading: {
+      percent,
+      big: `${percent}%`,
+      small: category.percent >= 100 ? 'Limit reached' : 'of the limit used',
+      status: limitStatus(category.percent, gone),
+      history: history(category),
+    },
   };
 }
 

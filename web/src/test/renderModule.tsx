@@ -6,16 +6,31 @@ import type { Stubs } from './stubApi';
 import { personList, session } from './wireFixtures';
 
 /**
-Who is at the screen: a parent who has given their PIN, the wall as it is
-enrolled, or a browser nobody has enrolled.
+Who is at the screen: a parent who has given their PIN, a kid signed in on
+the wall, the wall as it is enrolled with nobody here, or a browser nobody
+has enrolled.
 */
-type Who = 'parent' | 'wall' | 'nobody';
+type Who = 'parent' | 'kid' | 'wall' | 'nobody';
 
-const sessions = {
-  parent: () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
-  wall: () => session({ kind: 'device', canAdmin: false }),
-  nobody: () => refuse(401, 'This browser is not enrolled.'),
-};
+// Who is signed in when the test does not say: the seed family's first
+// parent, and its first kid.
+const firstOf = { parent: 1, kid: 3 } as const;
+
+function sessionOf(who: Who, personId?: number) {
+  switch (who) {
+    case 'parent':
+    case 'kid': {
+      const id = personId ?? firstOf[who];
+      return () => session({ kind: 'pin', canAdmin: who === 'parent', personId: id, role: who });
+    }
+    case 'wall': {
+      return () => session({ kind: 'device', canAdmin: false });
+    }
+    case 'nobody': {
+      return () => refuse(401, 'This browser is not enrolled.');
+    }
+  }
+}
 
 /**
 The platform's side of the server, quiet: who is asking, the seed family,
@@ -23,9 +38,9 @@ the everyday theme, every module on, nothing wanting attention and no board
 arranged yet. A test names only the routes its module adds or the ones it
 wants to answer differently.
 */
-function quietServer(who: Who): Stubs {
+function quietServer(who: Who, personId?: number): Stubs {
   return {
-    'GET /session': sessions[who],
+    'GET /session': sessionOf(who, personId),
     'GET /people': () => personList(),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => ({ modules: [] }),
@@ -44,7 +59,15 @@ interface Mounted {
   differently, keyed and typed like `stubApi`.
   */
   api?: Stubs;
+  /**
+  Who is at the screen. Left out, a parent.
+  */
   who?: Who;
+  /**
+  Which person is signed in, for a parent or a kid. Left out, the seed
+  family's first of them.
+  */
+  personId?: number;
   /**
   Other modules to register beside it, when the page shows their widgets.
   */
@@ -62,9 +85,9 @@ drives the page as a person would.
 */
 export function renderModule(
   module: Module,
-  { at, api = {}, who = 'parent', beside = [] }: Mounted,
+  { at, api = {}, who = 'parent', personId, beside = [] }: Mounted,
 ) {
-  stubApi({ ...quietServer(who), ...api });
+  stubApi({ ...quietServer(who, personId), ...api });
   const registered = [module, ...beside];
   return renderUi(
     <Routes>
@@ -86,11 +109,11 @@ Admin draws it: `renderAdmin(choresModule, 'rewards')`.
 export function renderAdmin(
   module: Module,
   section: string,
-  { api = {}, who = 'parent' }: Pick<Mounted, 'api' | 'who'> = {},
+  { api = {}, who = 'parent', personId }: Pick<Mounted, 'api' | 'who' | 'personId'> = {},
 ) {
   const found = module.admin?.find((each) => each.path === section);
   if (!found) throw new Error(`${module.id} has no Admin section "${section}"`);
-  stubApi({ ...quietServer(who), ...api });
+  stubApi({ ...quietServer(who, personId), ...api });
   return renderUi(<found.Component />, {
     route: `/admin/${section}`,
     surface: 'admin',

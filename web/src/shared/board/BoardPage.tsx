@@ -2,9 +2,12 @@ import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { Callout } from '@/shared/ds';
 import { ArrangeButton } from './ArrangeButton';
+import type { BoardTemplate } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
+import { subjectOf } from './frame';
+import type { BoardSubject } from './frame';
 import { Page } from './Page';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
@@ -23,7 +26,12 @@ interface BoardPageProperties extends PageFrame {
   */
   defaults: readonly Placement[];
   /**
-  The person the board is for, passed to every widget on it.
+  The one thing the board is for, passed to every widget on it. Its key
+  then names the thing too: `<module>.<kind>.<id>`.
+  */
+  subject?: BoardSubject;
+  /**
+  The person the board is for: short for a subject of kind 'person'.
   */
   personId?: number;
   /**
@@ -33,10 +41,40 @@ interface BoardPageProperties extends PageFrame {
   */
   grid?: BoardGrid;
   /**
+  Tiles the board always carries. They can be moved and resized, and a
+  parent cannot take one off it; one a stored arrangement lacks is put first.
+  */
+  keeps?: readonly Placement[];
+  /**
+  The key of the board this one starts from: until it is arranged on its
+  own, it shows that board's stored arrangement before its `defaults`.
+  */
+  startsFrom?: string;
+  /**
+  Puts this board's own thing into the tiles it starts from.
+  */
+  rewrite?: (template: readonly Placement[]) => readonly Placement[];
+  /**
+  How arranging offers the board it starts from: "Use this layout for every
+  {label}", saving its tiles less what `strip` takes out, and "Back to the
+  starting layout". Needs `startsFrom`.
+  */
+  template?: Omit<BoardTemplate, 'key'>;
+  /**
   True for a board that is the parents' own: while arranging, it is offered
   the tiles that are for the parents alone.
   */
   isParentsBoard?: boolean;
+  /**
+  Tiles the page thinks belong on this board, with their settings and
+  sizes: the first group of the gallery, less any already on it.
+  */
+  suggests?: readonly Placement[];
+  /**
+  The page's say that nobody arranges this board, whatever the server
+  answers: a thing that has been put away. No Arrange and no "Add a widget".
+  */
+  isFixed?: boolean;
   /**
   A header of the page's own in place of the title bar, given the Arrange
   button to put in it: Today's clock.
@@ -51,7 +89,8 @@ interface BoardPageProperties extends PageFrame {
 /**
 A page that is a board, which is what a module's first page nearly always
 is: the page's frame, the tiles the family arranged (or the ones it starts
-with), and the Arrange button behind a parent's PIN. A page gives its key
+with), the Arrange button and the "Add a widget" square for whoever may
+arrange it. A page gives its key
 and its starting tiles and nothing else. Who may open the page is not its
 business: a page a reader may not see is not in the router they are given.
 A page that needs more than a board (a layout that follows something)
@@ -60,28 +99,44 @@ composes `Page`, `Board` and `useBoardLayout` itself, as Goals does.
 export function BoardPage({
   board,
   defaults,
+  subject,
   personId,
   isParentsBoard = false,
+  suggests,
+  isFixed = false,
   grid,
+  keeps,
+  startsFrom,
+  rewrite,
+  template,
   header,
   actions,
   children,
   ...frame
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
-  const now = useNow();
+  const about = subjectOf(subject, personId);
+  const layout = useBoardLayout(board, {
+    defaults,
+    ...(grid && { grid }),
+    ...(keeps && { keeps }),
+    ...(startsFrom !== undefined && { startsFrom }),
+    ...(rewrite && { rewrite }),
+  });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
-  const isArrangingNow = isArranging && layout.canArrange;
+  const isArrangingNow = isArranging && layout.canArrange && !isFixed;
+  const now = useNow();
   // A whole board whose times are off is not on the wall, though a parent can still arrange it.
   const isOff = !isArrangingNow && !isOn(layout.schedule, now.today, now.minutes);
-  const arrange = (
+  const arrange = isFixed ? null : (
     <ArrangeButton
       isArranging={isArrangingNow}
       onChange={setIsArranging}
       layout={layout}
       isParentsBoard={isParentsBoard}
-      {...(personId === undefined ? {} : { personId })}
+      {...(about && { subject: about })}
+      {...(suggests && { suggests })}
+      {...(startsFrom !== undefined && template && { template: { key: startsFrom, ...template } })}
     />
   );
   return (
@@ -108,7 +163,10 @@ export function BoardPage({
           isArranging={isArrangingNow}
           rows="fit"
           columns={{ base: 1, sm: 2, lg: 6 }}
-          {...(personId === undefined ? {} : { personId })}
+          isParentsBoard={isParentsBoard}
+          isFixed={isFixed}
+          {...(about && { subject: about })}
+          {...(suggests && { suggests })}
         />
       )}
       {children}

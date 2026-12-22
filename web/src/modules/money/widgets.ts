@@ -83,7 +83,7 @@ export const yearSoFarWidget = defineWidget({
   sizes: ['2x1', '3x1', '1x1'],
   ...fieldSettings<YearSettings>({
     defaults: { follow: '' },
-    fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', types: ['limit'] }],
+    fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', kinds: ['limit'] }],
   }),
   Component: YearSoFarTile,
 });
