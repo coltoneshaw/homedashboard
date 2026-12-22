@@ -23,7 +23,6 @@ export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useFamily } from './useFamily';
 export { useFollowable, useFollowed } from './useFollowed';
-export type { Followed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
