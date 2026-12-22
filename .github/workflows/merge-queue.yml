@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       gate_sha:
-        description: 'Check this commit instead of the head of main (for a dry run)'
+        description: 'Dry runs only: check this commit instead of the head of main. Ignored otherwise'
         type: string
         default: ''
 
@@ -117,7 +117,8 @@ jobs:
 
           # The gate on main. Returns 0 only when green; waits for a run in progress.
           main_green() {
-            local sha=${GATE_SHA:-}
+            local sha=""
+            [ "$DRY_RUN" = true ] && sha=${GATE_SHA:-}
             [ -z "$sha" ] && sha=$(main_sha)
             local s
             if [ "$DRY_RUN" = true ]; then s=$(gate "$sha"); else s=$(wait_gate "$sha" "$MAIN_WAIT_MIN"); fi
