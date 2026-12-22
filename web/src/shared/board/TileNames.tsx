@@ -29,7 +29,7 @@ function Level({ items, widgets, rest, labels, children }: LevelProperties) {
   for (const choice of choices) next.set(`${widget?.id}|${choice.id}`, choice.label);
   if (others.length > 0)
     return (
-      <Level items={items} widgets={widgets} rest={others} labels={next}>
+      <Level key={others[0]?.id} items={items} widgets={widgets} rest={others} labels={next}>
         {children}
       </Level>
     );
@@ -56,7 +56,8 @@ export function TileNames({ items, widgets, children }: TileNamesProperties) {
   ];
   if (used.length === 0) return children([]);
   return (
-    <Level items={items} widgets={widgets} rest={used} labels={new Map()}>
+    // Keyed by its widget, so a level never runs another widget's hook.
+    <Level key={used[0]?.id} items={items} widgets={widgets} rest={used} labels={new Map()}>
       {children}
     </Level>
   );
