@@ -122,7 +122,7 @@ export function useSessionFollowsRefusals() {
 }
 
 /**
-Enrols this browser as the device an enrol link names, then asks the server
+Enrolls this browser as the device an enroll link names, then asks the server
 who the screen is now: everything fetched before was fetched as nobody, so
 all of it is fetched again. The token is a credential: it goes in the body
 and nowhere else.

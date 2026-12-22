@@ -103,7 +103,7 @@ export function PeopleAdmin() {
       {(rows) => (
         <CrudAdmin
           title="People"
-          about="Everyone with a face on the wall. A PIN says who is there and a colour says whose something is, so no two people share either."
+          about="Everyone with a face on the wall. A PIN says who is there and a color says whose something is, so no two people share either."
           addLabel="Add a person"
           rows={rows}
           blank={{ ...blank, place: rows.length, color: freeColours(rows)[0] ?? blank.color }}
@@ -127,12 +127,12 @@ export function PeopleAdmin() {
             {
               kind: 'color',
               key: 'color',
-              label: 'Colour',
+              label: 'Color',
               isRequired: true,
               // A colour is one person's: only the ones nobody else has are offered.
               swatches: (draft) => freeColours(rows, draft.id),
               pattern: /^#[\da-f]{6}$/i,
-              patternError: 'Pick a colour',
+              patternError: 'Pick a color',
             },
             { kind: 'select', key: 'role', label: 'Adult or kid', options: roles },
             {

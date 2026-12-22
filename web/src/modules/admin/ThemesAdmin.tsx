@@ -169,8 +169,8 @@ export function ThemesAdmin() {
       <Stack gap={0}>
         <Title order={2}>Themes</Title>
         <Text tone="quiet">
-          A theme changes the banner, the colours and the decoration. It never moves anything or
-          changes a person’s colour.
+          A theme changes the banner, the colors and the decoration. It never moves anything or
+          changes a person’s color.
         </Text>
       </Stack>
       {editing === undefined && admin.error ? (
@@ -202,9 +202,9 @@ export function ThemesAdmin() {
               columns={[
                 { header: 'Theme', cell: (preset) => preset.name },
                 {
-                  header: 'Colours',
+                  header: 'Colors',
                   cell: (preset) => (
-                    <Group gap="xs" wrap="nowrap" role="img" aria-label={`${preset.name} colours`}>
+                    <Group gap="xs" wrap="nowrap" role="img" aria-label={`${preset.name} colors`}>
                       <ColorSwatch color={preset.ground} />
                       <ColorSwatch color={preset.primary[9]} />
                       <ColorSwatch color={preset.accent[5]} />
