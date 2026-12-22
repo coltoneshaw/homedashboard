@@ -252,7 +252,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 		HasReachedTarget: f.ReachedTarget,
 		Cells:            cellsOf(g, t),
 		Series:           seriesOfTrack(g, t, o),
-		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g.row, g.typ) && canLog(v.who, ids), LogPersonIDs: ids},
+		Can:              wire.GoalTrackCan{CanLog: canLogByHand(g.row, g.typ) && canLog(v.who, t.row, ids), LogPersonIDs: ids},
 	}
 	if g.row.Audience == audienceHousehold {
 		out.PersonID = nil
@@ -873,12 +873,12 @@ func thin(points []wire.GoalPoint) []wire.GoalPoint {
 // presentEntry is one entry on the wire. A household entry names nobody;
 // who entered an entry is sent only when it is for one parent and the other
 // entered it. withGoal adds the goal's id and title, for a list across
-// goals.
-func presentEntry(e entryRow, g goalRow, roles map[int64]string, isEdited, withGoal bool) wire.GoalEntry {
+// goals. CanChange says whether who may edit or remove it now.
+func presentEntry(who auth.Principal, e entryRow, g goalRow, roles map[int64]string, isEdited, withGoal bool) wire.GoalEntry {
 	out := wire.GoalEntry{
 		ID: e.ID, TrackID: e.TrackID, StepID: e.StepID, On: kit.Date(e.OnDate), ValueMilli: e.ValueMilli.Reveal(),
 		PersonID: e.PersonID, Note: e.Note, Detail: e.Detail, Origin: e.Origin, IsVoided: e.VoidedAt != nil,
-		IsEdited: isEdited,
+		IsEdited: isEdited, CanChange: canChange(who, e) && e.VoidedAt == nil && !isClosed(g),
 	}
 	if len(out.Detail) == 0 {
 		out.Detail = []byte(`{}`)
@@ -1030,6 +1030,31 @@ func rhythmsOf(t types.Type) []string {
 		if allowed[r] {
 			out = append(out, string(r))
 		}
+	}
+	return out
+}
+
+// presentEntryEdit is one row of an entry's record on the wire.
+func presentEntryEdit(r entryEditRow) wire.GoalEntryEdit {
+	out := wire.GoalEntryEdit{At: r.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"), ByID: r.ChangedByID}
+	switch r.Action {
+	case actionEdit:
+		out.Kind = "changed"
+		out.OldOn, out.NewOn = optDate(r.OldOnDate), optDate(r.NewOnDate)
+		if r.OldValueMilli != nil {
+			out.OldValueMilli = kit.Ptr(r.OldValueMilli.Reveal())
+		}
+		if r.NewValueMilli != nil {
+			out.NewValueMilli = kit.Ptr(r.NewValueMilli.Reveal())
+		}
+		out.OldNote, out.NewNote = r.OldNote, r.NewNote
+		out.OldDetail, out.NewDetail = r.OldDetail, r.NewDetail
+	case actionRemove:
+		out.Kind = "removed"
+	case "restore":
+		out.Kind = "restored"
+	default:
+		out.Kind = "superseded"
 	}
 	return out
 }

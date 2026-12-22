@@ -336,6 +336,13 @@ func listTracks(ctx context.Context, q store.Querier, goalIDs []int64) ([]trackR
 		ORDER BY goal_id, sort_order, id`, goalIDs)
 }
 
+// lockTrack holds a track's row until the transaction ends, so two writes to
+// the same track take turns.
+func lockTrack(ctx context.Context, q store.Querier, id int64) (trackRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal track %d", id), scanTrack,
+		`SELECT `+trackColumns+` FROM goal_tracks WHERE id = $1 FOR UPDATE`, id)
+}
+
 // stepRow is one goal_steps row: one thing to tick on a list.
 type stepRow struct {
 	ID        int64
