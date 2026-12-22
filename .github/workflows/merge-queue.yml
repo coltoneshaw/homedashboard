@@ -2,7 +2,7 @@ name: Merge queue
 
 # GitHub's own merge queue is not available to a private personal repository,
 # so this is the nearest thing. A pull request labelled `queue` is brought up
-# to date with main, put through the gate (go, web, image) on that exact head,
+# to date with main, put through the gate (go, web, image, e2e) on that exact head,
 # and squash-merged, one at a time, oldest label first. The queue never
 # decides readiness: the owner or steward adds the label once reviews are
 # recorded. Removing the label pulls a pull request out. docs/ship.md
@@ -65,11 +65,11 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          CHECKS=(go web image)
+          CHECKS=(go web image e2e)
 
           log() { echo "queue: $*"; }
 
-          # green | red:<name> | pending, for the three required checks on a sha.
+          # green | red:<name> | pending, for the four required checks on a sha.
           gate() {
             local sha=$1 runs name c state=green
             runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate --jq '.check_runs[] | {name, status, conclusion, id}' | jq -s '.') || { echo pending; return; }
@@ -123,7 +123,7 @@ jobs:
             local s
             if [ "$DRY_RUN" = true ]; then s=$(gate "$sha"); else s=$(wait_gate "$sha" "$MAIN_WAIT_MIN"); fi
             if [ "$s" = green ]; then log "main ${sha:0:8} is green"; return 0; fi
-            log "stopping: main ${sha:0:8} gate is $s (go, web, image must all be success)"
+            log "stopping: main ${sha:0:8} gate is $s (go, web, image, e2e must all be success)"
             return 1
           }
 
