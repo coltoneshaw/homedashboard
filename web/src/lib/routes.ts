@@ -63,6 +63,7 @@ import type {
   TodoResult,
   Visibility,
   VisibilityInput,
+  Weather,
 } from './wire';
 
 export interface Routes {
@@ -136,6 +137,7 @@ export interface Routes {
   'GET /visibility': { response: Visibility };
   'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
+  'GET /weather': { response: Weather };
 }
 
 // What each write makes stale: the topics its operation declares with kit.Tells

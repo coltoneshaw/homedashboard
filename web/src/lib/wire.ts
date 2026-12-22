@@ -1636,3 +1636,81 @@ export interface VisibilityInput {
    */
   personIds?: number /* int64 */[];
 }
+
+//////////
+// source: weather.go
+
+/**
+ * WeatherHour is one step of the day's forecast on the weather tile.
+ */
+export interface WeatherHour {
+  /**
+   * At is the hour the step is for, in the household's timezone.
+   */
+  at: string /* RFC3339 */;
+  /**
+   * Sky is the icon to draw.
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * TempF is the temperature in degrees Fahrenheit.
+   */
+  tempF: number /* int */;
+}
+/**
+ * WeatherDay is one day after today in the forecast.
+ */
+export interface WeatherDay {
+  /**
+   * Date is the day, YYYY-MM-DD.
+   */
+  date: string;
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * HighF and LowF are in degrees Fahrenheit.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+}
+/**
+ * Weather is the answer from GET /api/v1/weather: everything the weather
+ * tile shows at its largest size. Temperatures are Fahrenheit; the tile
+ * converts for a household that reads Celsius.
+ */
+export interface Weather {
+  /**
+   * Connected is false when there is no source: every other field is then
+   * empty and the tile says it is not connected yet.
+   */
+  connected: boolean;
+  /**
+   * ObservedAt is when the reading was taken.
+   */
+  observedAt: string /* RFC3339 */;
+  tempF: number /* int */;
+  feelsF: number /* int */;
+  /**
+   * Sky is the icon to draw and Summary the word for it ("Cloudy").
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  summary: string;
+  /**
+   * HighF and LowF are today's.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+  windMph: number /* int */;
+  humidityPct: number /* int */;
+  /**
+   * RainPct is the chance of rain today.
+   */
+  rainPct: number /* int */;
+  /**
+   * Hours are the next steps of today, soonest first.
+   */
+  hours: WeatherHour[];
+  /**
+   * Days are the days after today, soonest first.
+   */
+  days: WeatherDay[];
+}

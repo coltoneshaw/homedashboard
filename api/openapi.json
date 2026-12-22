@@ -2956,6 +2956,155 @@
           "height"
         ],
         "type": "object"
+      },
+      "Weather": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "feelsF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "highF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherHour"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "humidityPct": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lowF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rainPct": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tempF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "windMph": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "observedAt",
+          "tempF",
+          "feelsF",
+          "sky",
+          "summary",
+          "highF",
+          "lowF",
+          "windMph",
+          "humidityPct",
+          "rainPct",
+          "hours",
+          "days"
+        ],
+        "type": "object"
+      },
+      "WeatherDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "highF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lowF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "sky",
+          "highF",
+          "lowF"
+        ],
+        "type": "object"
+      },
+      "WeatherHour": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          },
+          "tempF": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "sky",
+          "tempF"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7353,6 +7502,50 @@
           "visibility",
           "modules"
         ]
+      }
+    },
+    "/weather": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything the weather tile shows. With no source, connected is false and the rest is empty.",
+        "operationId": "get-weather",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weather"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The weather reading",
+        "tags": [
+          "Weather"
+        ],
+        "x-module": "calendar"
       }
     }
   },
