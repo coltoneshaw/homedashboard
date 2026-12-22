@@ -94,11 +94,15 @@ type Page struct {
 	Under string
 	// Closed is who sees it when no parent has said: the parents alone.
 	Closed bool
-	// Kids lists the page for a child signed in as themselves even when it
-	// is Closed. The page then shows that child their own screen, and the
-	// server answers its endpoints for them alone. Nobody else gains it.
-	Kids bool
+	// KidName, when set, gives the page a child's own screen: a thing under
+	// the page ("money.page.kid"), open, named this in Admin. A child signed
+	// in as themselves is sent the page while the nearest rule on that
+	// screen or the pages above it lets them, and with none they are.
+	KidName string
 }
+
+// kidThing is the id the page's child's own screen is kept under.
+func (m Module) kidThing(p Page) string { return pageThing(m.ID, p) + ".kid" }
 
 // pageThing is the id a page's rule is kept under.
 func pageThing(module string, p Page) string {
@@ -148,6 +152,11 @@ func (m Module) PageThings() []home.Thing {
 		}
 	}
 	under("", "")
+	for _, p := range m.Pages {
+		if p.KidName != "" {
+			things = append(things, home.Thing{ID: m.kidThing(p), Name: p.KidName, Parent: pageThing(m.ID, p), Open: true})
+		}
+	}
 	return things
 }
 
@@ -156,11 +165,18 @@ func (m Module) PageThings() []home.Thing {
 func (m Module) PagesFor(sight kit.Sight) []string {
 	paths := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
-		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || p.Kids && sight.Child() {
+		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || m.kidMaySee(sight, p) {
 			paths = append(paths, p.Path)
 		}
 	}
 	return paths
+}
+
+// kidMaySee is whether a child signed in as themselves is let open a page
+// as their own screen: the nearest rule on the screen or the pages above
+// it decides, and with none they are.
+func (m Module) kidMaySee(sight kit.Sight, p Page) bool {
+	return p.KidName != "" && sight.Child() && sight.Can(true, append([]string{m.kidThing(p)}, m.pageChain(p)...)...)
 }
 
 // Router is a service with endpoints of its own. It registers them with
@@ -255,8 +271,9 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
 			// The parents' own page, until one of them shows it to someone. A child
-			// signed in as themselves is listed it too: it is their own screen.
-			Pages:    []Page{{Path: "/money", Closed: true, Kids: true}},
+			// signed in as themselves has their own screen at it, under it: a rule
+			// on the page or on that screen decides.
+			Pages:    []Page{{Path: "/money", Closed: true, KidName: "A child's own Money screen"}},
 			Services: []any{money.New(deps.For("money"))},
 		},
 		{

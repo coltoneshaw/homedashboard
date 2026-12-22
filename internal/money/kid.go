@@ -40,8 +40,25 @@ type kidOutput struct {
 	Body wire.MoneyKid
 }
 
+// The thing of the Money page, and of a child's own screen under it. The
+// modules list declares the second (Page.KidName); a test holds the two equal.
+const (
+	pageThing      = "money.page"
+	kidScreenThing = "money.page.kid"
+)
+
+// getKid answers the child who asks, unless a parent has hidden the page or
+// the child's own screen from them.
 func (s *Service) getKid(ctx context.Context, _ *struct{}) (*kidOutput, error) {
 	if !auth.From(ctx).Kid() {
+		return nil, kit.Fail(ctx, s.deps.Log, home.ErrForbidden)
+	}
+	sight, err := kit.Sees(ctx, s.deps.DB)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("money: kid: %w", err))
+	}
+	// The page's rule is held here, not only left out of GET /modules.
+	if !sight.Can(true, kidScreenThing, pageThing) {
 		return nil, kit.Fail(ctx, s.deps.Log, home.ErrForbidden)
 	}
 	out, err := s.kid(ctx)

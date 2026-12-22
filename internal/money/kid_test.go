@@ -282,39 +282,130 @@ func TestAKidIsSentNothingOfTheFamilyBudget(t *testing.T) {
 	}
 }
 
-// A kid signed in as themselves is let open the Money page, which for them
-// is their own screen; nobody else is let in who was not before.
-func TestAKidIsListedTheMoneyPageAndNobodyElseNewly(t *testing.T) {
+// A child signed in as themselves has their own Money screen, a thing under
+// the Money page: with no rule they are sent the page and answered
+// GET /money/kid, and a parent's rule on the page or on the screen decides,
+// the nearer one first. Nobody else gains it.
+func TestAKidsMoneyScreenFollowsAParentsRules(t *testing.T) {
 	t.Parallel()
-	env := moduletest.New(t)
-	family := aKidFamily(t, env.DB)
+	type rule struct {
+		thing    string
+		audience string
+		people   func(kidFamily) []int64
+	}
+	only := func(pick func(kidFamily) store.Person) func(kidFamily) []int64 {
+		return func(f kidFamily) []int64 { return []int64{pick(f).ID} }
+	}
+	jo := only(func(f kidFamily) store.Person { return f.jo })
 	for _, tc := range []struct {
-		name   string
-		client *apitest.Client
-		want   bool
+		name  string
+		rules []rule
+		// who is asking; wantPage and wantKid are the answers for each.
+		cases []struct {
+			who  string
+			page bool
+			kid  int
+		}
 	}{
-		{"a kid with their PIN session", env.AsPerson(t, family.jo.ID), true},
-		{"a sibling with their PIN session", env.AsPerson(t, family.fi.ID), true},
-		{"a parent", env.AsPerson(t, family.alex.ID), true},
-		{"a wall with nobody signed in", env.AsDevice(t), false},
-		{"a token that reads", env.AsService(t, "read"), false},
+		{"no rule", nil, []struct {
+			who  string
+			page bool
+			kid  int
+		}{
+			{"parent", true, http.StatusForbidden},
+			{"the kid", true, http.StatusOK},
+			{"a sibling", true, http.StatusOK},
+			{"face tap, no PIN", true, http.StatusOK},
+			{"bare wall", false, http.StatusForbidden},
+			{"read token", false, http.StatusForbidden},
+		}},
+		{"page for the parents", []rule{{"money.page", "parents", nil}}, []struct {
+			who  string
+			page bool
+			kid  int
+		}{
+			{"parent", true, http.StatusForbidden},
+			{"the kid", false, http.StatusForbidden},
+			{"a sibling", false, http.StatusForbidden},
+			{"face tap, no PIN", false, http.StatusForbidden},
+			{"bare wall", false, http.StatusForbidden},
+		}},
+		{"page for Jo only", []rule{{"money.page", "people", jo}}, []struct {
+			who  string
+			page bool
+			kid  int
+		}{
+			{"the kid", true, http.StatusOK},
+			{"a sibling", false, http.StatusForbidden},
+		}},
+		{"kid screen for the parents", []rule{{"money.page.kid", "parents", nil}}, []struct {
+			who  string
+			page bool
+			kid  int
+		}{
+			{"parent", true, http.StatusForbidden},
+			{"the kid", false, http.StatusForbidden},
+			{"a sibling", false, http.StatusForbidden},
+			{"face tap, no PIN", false, http.StatusForbidden},
+		}},
+		{"kid screen for everyone under a closed page", []rule{
+			{"money.page", "parents", nil}, {"money.page.kid", "everyone", nil},
+		}, []struct {
+			who  string
+			page bool
+			kid  int
+		}{
+			{"the kid", true, http.StatusOK},
+			{"a sibling", true, http.StatusOK},
+			{"bare wall", false, http.StatusForbidden},
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			resp := apitest.Do(t, tc.client, http.MethodGet, "/api/v1/modules", nil)
-			apitest.WantStatus(t, resp, http.StatusOK)
-			var list wire.ModuleList
-			if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
-				t.Fatal(err)
-			}
-			_ = resp.Body.Close()
-			got := false
-			for _, m := range list.Modules {
-				if m.ID == "money" {
-					got = slices.Contains(m.Pages, "/money")
+			t.Parallel()
+			env := moduletest.New(t)
+			family := aKidFamily(t, env.DB)
+			parent := env.AsPerson(t, family.alex.ID)
+			for _, r := range tc.rules {
+				in := wire.VisibilityInput{Audience: r.audience}
+				if r.people != nil {
+					in.PersonIDs = r.people(family)
 				}
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+r.thing, in), http.StatusOK)
 			}
-			if got != tc.want {
-				t.Fatalf("/money listed: %v, want %v", got, tc.want)
+			clients := map[string]func() *apitest.Client{
+				"parent":    func() *apitest.Client { return parent },
+				"the kid":   func() *apitest.Client { return env.AsPerson(t, family.jo.ID) },
+				"a sibling": func() *apitest.Client { return env.AsPerson(t, family.fi.ID) },
+				"face tap, no PIN": func() *apitest.Client {
+					wall := env.AsDevice(t)
+					apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/face",
+						wire.StartFaceSession{PersonID: family.jo.ID}), http.StatusOK)
+					return wall
+				},
+				"bare wall":  func() *apitest.Client { return env.AsDevice(t) },
+				"read token": func() *apitest.Client { return env.AsService(t, "read") },
+			}
+			for _, c := range tc.cases {
+				client := clients[c.who]()
+				resp := apitest.Do(t, client, http.MethodGet, "/api/v1/modules", nil)
+				apitest.WantStatus(t, resp, http.StatusOK)
+				var list wire.ModuleList
+				if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+					t.Fatal(err)
+				}
+				_ = resp.Body.Close()
+				got := false
+				for _, m := range list.Modules {
+					if m.ID == "money" {
+						got = slices.Contains(m.Pages, "/money")
+					}
+				}
+				if got != c.page {
+					t.Errorf("%s: /money listed: %v, want %v", c.who, got, c.page)
+				}
+				kid := apitest.Do(t, client, http.MethodGet, "/api/v1/money/kid", nil)
+				apitest.WantStatus(t, kid, c.kid)
+				_ = kid.Body.Close()
 			}
 		})
 	}

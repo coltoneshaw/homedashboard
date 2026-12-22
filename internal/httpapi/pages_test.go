@@ -49,7 +49,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 			return thing.ID == id && thing.Module == module && thing.Parent == under && thing.IsOpen == open
 		})
 	}
-	if !has("money.page", "money", "", false) || !has("goals.page", "goals", "", true) ||
+	if !has("money.page", "money", "", false) || !has("money.page.kid", "money", "money.page", true) || !has("goals.page", "goals", "", true) ||
 		!has("goals.page.year", "goals", "goals.page", true) || !has("meals.page.stock", "meals", "meals.page", true) ||
 		slices.ContainsFunc(listed, func(thing wire.VisibleThing) bool {
 			return thing.Module == "today" || thing.Module == "admin" || thing.Module == "me"
@@ -75,7 +75,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 		t.Fatalf("a rule on a page told %v", got)
 	}
 	want("the child it was given to", ts.AsPerson(t, fi), "money", "/money")
-	want("another child", ts.AsPerson(t, wren), "money", "/money")
+	want("another child", ts.AsPerson(t, wren), "money")
 	want("the wall", wall, "money")
 	want("a parent", parent, "money", "/money")
 
