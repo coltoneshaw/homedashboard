@@ -997,7 +997,8 @@
       "name": "Design system",
       "pages": [
         "/design",
-        "/design/widgets"
+        "/design/widgets",
+        "/design/mockups/house"
       ],
       "widgets": [],
       "sheets": [],
