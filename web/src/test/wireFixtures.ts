@@ -22,6 +22,9 @@ import type {
   GoalMark,
   GoalCatchUp,
   GoalRecord,
+  GoalYear,
+  GoalYearWindow,
+  GoalLostStreak,
   GoalAsk,
   GoalCell,
   GoalPoint,
@@ -822,6 +825,32 @@ export function goalRecord(overrides: Partial<GoalRecord> = {}): GoalRecord {
       goalMark({ from: '2026-11-30', to: '2026-12-06', label: '30 Nov to 6 Dec' }),
       goalMark(),
     ],
+    ...overrides,
+  };
+}
+
+export function goalYearWindow(overrides: Partial<GoalYearWindow> = {}): GoalYearWindow {
+  return {
+    from: '2026-12-14',
+    to: '2026-12-20',
+    mark: 'done',
+    inStreak: true,
+    isToday: false,
+    ...overrides,
+  };
+}
+
+export function goalLostStreak(overrides: Partial<GoalLostStreak> = {}): GoalLostStreak {
+  return { length: 4, unit: 'week', endedOn: '2026-11-30', ...overrides };
+}
+
+export function goalYear(overrides: Partial<GoalYear> = {}): GoalYear {
+  return {
+    unit: 'week',
+    windows: [goalYearWindow()],
+    streakNow: 1,
+    best: 4,
+    missedCount: 0,
     ...overrides,
   };
 }

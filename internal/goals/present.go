@@ -278,6 +278,9 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 		out.Streak = &wire.GoalStreak{Count: f.Streak.Count, Best: f.Streak.Best, Label: streakLabel(f.Streak.Count, g.def)}
 	}
 	out.Record = recordOf(g, t, o.marks)
+	if o.span == spanYear {
+		out.Year = yearOf(g, t)
+	}
 	if !f.LastOn.IsZero() {
 		out.LastOn = kit.Ptr(kit.Date(f.LastOn))
 		out.LastLabel = fill(g.typ.Words.Last.InWords, map[string]string{"{ago}": agoWords(f.LastOn, g.asOf)})

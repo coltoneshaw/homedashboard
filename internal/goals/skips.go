@@ -24,6 +24,11 @@ import (
 // weeks for a goal judged by the day or the week and leaves it as the days
 // themselves for a month or longer.
 func skipsFor(g goalRow, t trackRow, owners []int64, d score.Definition, skips, away []skipRow) []score.Skip {
+	return append(ownSkipsFor(g, t, skips), awayFor(g, t, owners, d, away)...)
+}
+
+// ownSkipsFor is the goal's own skips and pauses for a track, as stored.
+func ownSkipsFor(g goalRow, t trackRow, skips []skipRow) []score.Skip {
 	var out []score.Skip
 	for i := range skips {
 		s := skips[i]
@@ -34,6 +39,12 @@ func skipsFor(g goalRow, t trackRow, owners []int64, d score.Definition, skips, 
 			out = append(out, score.Skip{From: s.FromOn, To: s.ToOn})
 		}
 	}
+	return out
+}
+
+// awayFor is the time away that counts for a track, each run widened by
+// score.Away: skipsFor without the goal's own skips.
+func awayFor(g goalRow, t trackRow, owners []int64, d score.Definition, away []skipRow) []score.Skip {
 	var runs []score.Skip
 	for i := range away {
 		a := away[i]
@@ -47,6 +58,7 @@ func skipsFor(g goalRow, t trackRow, owners []int64, d score.Definition, skips, 
 	if t.PersonID == nil && g.Audience != audienceHousehold {
 		runs = append(runs, everyoneAway(owners, away)...)
 	}
+	out := make([]score.Skip, 0, len(runs))
 	for _, r := range runs {
 		out = append(out, score.Away(d, r.From, r.To))
 	}

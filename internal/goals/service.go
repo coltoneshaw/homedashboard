@@ -151,6 +151,7 @@ type scoredTrack struct {
 	kEntries []score.Entry
 	revs     []score.Revision // the goal's dated edits that apply to this track
 	skips    []score.Skip     // the days that are not time for it
+	away     []score.Skip     // of those, the ones that are time away, widened
 	facts    score.Facts
 }
 
@@ -430,6 +431,7 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 		for _, t := range g.tracks {
 			t.revs = revisionsFor(t.row, revisions)
 			t.skips = skipsFor(g.row, t.row, owners, def, skips, away)
+			t.away = awayFor(g.row, t.row, owners, def, away)
 			if err := score.Validate(def, t.trk); err != nil {
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
 			}

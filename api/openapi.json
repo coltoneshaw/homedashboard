@@ -2296,6 +2296,33 @@
         ],
         "type": "object"
       },
+      "GoalLostStreak": {
+        "additionalProperties": false,
+        "properties": {
+          "endedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "length": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "length",
+          "unit",
+          "endedOn"
+        ],
+        "type": "object"
+      },
       "GoalMark": {
         "additionalProperties": false,
         "properties": {
@@ -3422,6 +3449,9 @@
           "trackId": {
             "format": "int64",
             "type": "integer"
+          },
+          "year": {
+            "$ref": "#/components/schemas/GoalYear"
           }
         },
         "required": [
@@ -3617,6 +3647,91 @@
           "label",
           "decimals",
           "stepMilli"
+        ],
+        "type": "object"
+      },
+      "GoalYear": {
+        "additionalProperties": false,
+        "properties": {
+          "best": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastLost": {
+            "$ref": "#/components/schemas/GoalLostStreak"
+          },
+          "missedCount": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "streakNow": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week"
+            ],
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/GoalYearWindow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "unit",
+          "windows",
+          "streakNow",
+          "best",
+          "missedCount"
+        ],
+        "type": "object"
+      },
+      "GoalYearWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "inStreak": {
+            "type": "boolean"
+          },
+          "isToday": {
+            "type": "boolean"
+          },
+          "mark": {
+            "enum": [
+              "done",
+              "missed",
+              "streakEnded",
+              "skipped",
+              "away",
+              "notYet"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "mark",
+          "inStreak",
+          "isToday"
         ],
         "type": "object"
       },

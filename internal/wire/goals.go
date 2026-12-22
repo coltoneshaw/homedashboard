@@ -204,6 +204,52 @@ type GoalTrack struct {
 	Series           []GoalPoint  `json:"series"`
 	Amounts          *GoalAmounts `json:"amounts,omitempty"`
 	Can              GoalTrackCan `json:"can"`
+	// Year is the track's last 52 weeks as day or week marks. Only
+	// get-goal-series with span=year sets it, and only for a goal judged by
+	// the day or the week.
+	Year *GoalYear `json:"year,omitempty"`
+}
+
+// GoalYearWindow is one cell of the year grid: a day for an every-day goal,
+// a week (Monday to Sunday) for a weekly one.
+type GoalYearWindow struct {
+	// From is the window's first day; To its last.
+	From string `json:"from" format:"date"`
+	To   string `json:"to" format:"date"`
+	// Mark is done, missed, streakEnded (the miss that ended a streak),
+	// skipped (a skip covers the whole window), away (time away covers it)
+	// or notYet (before the goal's start, after today, today's window while
+	// it is not done yet, or a day the goal did not ask for).
+	Mark string `json:"mark" enum:"done,missed,streakEnded,skipped,away,notYet" tstype:"'done' | 'missed' | 'streakEnded' | 'skipped' | 'away' | 'notYet'"`
+	// InStreak is true for the windows of the streak running now: from its
+	// first done window to its last, skipped and away ones between included.
+	InStreak bool `json:"inStreak"`
+	// IsToday is true for the window that holds today.
+	IsToday bool `json:"isToday"`
+}
+
+// GoalLostStreak is the newest streak that ended, when none is running.
+type GoalLostStreak struct {
+	Length int    `json:"length" minimum:"1"`
+	Unit   string `json:"unit" enum:"day,week" tstype:"'day' | 'week'"`
+	// EndedOn is the first day of the window that was missed.
+	EndedOn string `json:"endedOn" format:"date"`
+}
+
+// GoalYear is one track's last 52 weeks, scored by the server.
+type GoalYear struct {
+	Unit string `json:"unit" enum:"day,week" tstype:"'day' | 'week'"`
+	// Windows are oldest first: 52 weeks, or the 364 days of them.
+	Windows []GoalYearWindow `json:"windows"`
+	// StreakNow is the streak running today and Best the longest there has
+	// been, in windows.
+	StreakNow int `json:"streakNow" minimum:"0"`
+	Best      int `json:"best" minimum:"0"`
+	// MissedCount is the missed windows (streakEnded included) among
+	// Windows.
+	MissedCount int `json:"missedCount" minimum:"0"`
+	// LastLost is left out while a streak is running or none ever ended.
+	LastLost *GoalLostStreak `json:"lastLost,omitempty"`
 }
 
 // GoalCan is what the reader may do with a goal.

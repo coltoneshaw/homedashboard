@@ -652,6 +652,75 @@ export interface GoalTrack {
   series: GoalPoint[];
   amounts?: GoalAmounts;
   can: GoalTrackCan;
+  /**
+   * Year is the track's last 52 weeks as day or week marks. Only
+   * get-goal-series with span=year sets it, and only for a goal judged by
+   * the day or the week.
+   */
+  year?: GoalYear;
+}
+/**
+ * GoalYearWindow is one cell of the year grid: a day for an every-day goal,
+ * a week (Monday to Sunday) for a weekly one.
+ */
+export interface GoalYearWindow {
+  /**
+   * From is the window's first day; To its last.
+   */
+  from: string;
+  to: string;
+  /**
+   * Mark is done, missed, streakEnded (the miss that ended a streak),
+   * skipped (a skip covers the whole window), away (time away covers it)
+   * or notYet (before the goal's start, after today, today's window while
+   * it is not done yet, or a day the goal did not ask for).
+   */
+  mark: 'done' | 'missed' | 'streakEnded' | 'skipped' | 'away' | 'notYet';
+  /**
+   * InStreak is true for the windows of the streak running now: from its
+   * first done window to its last, skipped and away ones between included.
+   */
+  inStreak: boolean;
+  /**
+   * IsToday is true for the window that holds today.
+   */
+  isToday: boolean;
+}
+/**
+ * GoalLostStreak is the newest streak that ended, when none is running.
+ */
+export interface GoalLostStreak {
+  length: number /* int */;
+  unit: 'day' | 'week';
+  /**
+   * EndedOn is the first day of the window that was missed.
+   */
+  endedOn: string;
+}
+/**
+ * GoalYear is one track's last 52 weeks, scored by the server.
+ */
+export interface GoalYear {
+  unit: 'day' | 'week';
+  /**
+   * Windows are oldest first: 52 weeks, or the 364 days of them.
+   */
+  windows: GoalYearWindow[];
+  /**
+   * StreakNow is the streak running today and Best the longest there has
+   * been, in windows.
+   */
+  streakNow: number /* int */;
+  best: number /* int */;
+  /**
+   * MissedCount is the missed windows (streakEnded included) among
+   * Windows.
+   */
+  missedCount: number /* int */;
+  /**
+   * LastLost is left out while a streak is running or none ever ended.
+   */
+  lastLost?: GoalLostStreak;
 }
 /**
  * GoalCan is what the reader may do with a goal.
