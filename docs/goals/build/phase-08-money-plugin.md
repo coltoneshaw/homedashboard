@@ -18,7 +18,7 @@ Names marked **new** do not exist on the working tree (`2a4d11b`). Everything el
 
 Money becomes the first real plug-in and proves the seam. A parent can make a goal that follows an account's balance (saving up, paying down) and a goal that follows spending in chosen categories or one group (a weekly or a monthly limit), from ready-made templates that bring their own starting board.
 
-**The proof is that this phase changes no file of Goals.** Every behaviour a family sees for a budget-linked goal (the copy into entries, the windows, pause and resume, who sees it, the refused hand entry, the link out) is already Goals' behaviour for any offer, built in phase 7 against the fake offer. Money only declares.
+**The proof is that this phase changes no file of Goals.** Every behavior a family sees for a budget-linked goal (the copy into entries, the windows, pause and resume, who sees it, the refused hand entry, the link out) is already Goals' behavior for any offer, built in phase 7 against the fake offer. Money only declares.
 
 When the phase ends, these exist:
 
@@ -193,7 +193,7 @@ func isOwed(kind string) bool
 
 The offer's fields are exactly the table in [09](../architecture/09-plugins.md), section 1.4. The points an agent must not get wrong:
 
-| Part | Behaviour |
+| Part | Behavior |
 |---|---|
 | `Key`, `Shape`, `Aggregate` | `money.balance`; level; latest. `Direction` and `Counting` are left empty (`ValidGoalOffer` refuses them on a level). |
 | `Unit` | Kind money, two decimals, step ten thousandths (one cent). |
@@ -268,7 +268,7 @@ func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (
 
 `GoalOffers` returns both offers. The fields are exactly the table in [09](../architecture/09-plugins.md), section 1.5.
 
-| Part | Behaviour |
+| Part | Behavior |
 |---|---|
 | `Key`, `Shape`, `Direction`, `Counting` | `money.spending`; total; at most; sum. |
 | `Frames`, `Periods` | Repeating; a week or a month. The strings are the constants P2.5 declared in `home`. |
@@ -364,7 +364,7 @@ No web test in this phase renders Goals' form with Money's templates: that scree
 **Done.**
 
 - [ ] `git diff --stat` for the step shows files under `web/src/modules/money` and `docs/catalogue.json` only.
-- [ ] No import from `@/modules/goals` or any other module; no colour, weight or variant named; no Tabler icon rendered.
+- [ ] No import from `@/modules/goals` or any other module; no color, weight or variant named; no Tabler icon rendered.
 - [ ] The catalogue lists two offers and four templates under Money.
 - [ ] `make check` is green.
 

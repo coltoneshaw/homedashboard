@@ -828,6 +828,7 @@ func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) 
 	out := wire.GoalEntry{
 		ID: e.ID, TrackID: e.TrackID, StepID: e.StepID, On: kit.Date(e.OnDate), ValueMilli: e.ValueMilli.Reveal(),
 		PersonID: e.PersonID, Note: e.Note, Detail: e.Detail, Origin: e.Origin, IsVoided: e.VoidedAt != nil,
+		EnteredAt: e.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	if len(out.Detail) == 0 {
 		out.Detail = []byte(`{}`)

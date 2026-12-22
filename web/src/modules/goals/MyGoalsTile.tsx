@@ -1,10 +1,14 @@
 import { Box } from '@mantine/core';
 import { Link } from 'react-router';
 import { useFamily, useFrame, useOpenSheet } from '@/shared/board';
-import { Button, GoalCard, GoalDrawing, goalStanding, Notice, pick, Tile } from '@/shared/ds';
+import { Button, Notice, pick, Tile } from '@/shared/ds';
 import { GOAL_SHEET } from './goalsBoard';
 import { useGoals } from './goalsStore';
 import classes from './MyGoalsTile.module.css';
+import { GoalCard } from './parts/GoalCard';
+import { GoalDrawing } from './parts/GoalDrawing';
+import { goalStanding } from './parts/goalProgress';
+import { wireOf } from './sampleWire';
 
 /**
 More goals than this and they sit two across.
@@ -47,13 +51,13 @@ export function MyGoalsTile() {
         {mine.map((goal) => {
           const owners = family.filter((person) => goal.ownerIds.includes(person.id));
           const [only] = owners;
+          const wire = wireOf(goal);
           return (
             <GoalCard
               key={goal.id}
-              title={goal.title}
-              pillar={goal.pillar}
+              goal={wire.goal}
+              track={wire.track}
               owners={owners}
-              status={goal.status}
               {...(goal.progress.kind === 'countdown'
                 ? {}
                 : { standing: goalStanding(goal.progress) })}
@@ -62,8 +66,7 @@ export function MyGoalsTile() {
               }}
             >
               <GoalDrawing
-                progress={goal.progress}
-                label={goal.title}
+                {...wire}
                 isFilling
                 {...(only && owners.length === 1 ? { color: only.color } : {})}
               />

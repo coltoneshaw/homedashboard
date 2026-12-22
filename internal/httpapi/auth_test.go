@@ -304,7 +304,7 @@ func TestOriginCheck(t *testing.T) {
 	// Public writes are checked too: enrolling sets a cookie.
 	enrol := map[string]any{"token": strings.Repeat("x", 30)}
 	if resp := apitest.Do(t, ts.Anonymous().With("Origin", "https://evil.example"), http.MethodPost, "/api/v1/session/device", enrol); resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("a foreign enrol: status %d, want 403", resp.StatusCode)
+		t.Fatalf("a foreign enroll: status %d, want 403", resp.StatusCode)
 	}
 }
 
@@ -325,7 +325,7 @@ func TestSameOriginUsesPublicURLHostAndPort(t *testing.T) {
 	}
 }
 
-// The sign-in proxy's headers through the whole stack: honoured from the
+// The sign-in proxy's headers through the whole stack: honored from the
 // proxy with its secret, ignored otherwise.
 func TestSSOThroughTheAPI(t *testing.T) {
 	t.Parallel()

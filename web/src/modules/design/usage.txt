@@ -162,11 +162,6 @@
 ### SpinWheel
 <SpinWheel prizes={prizes} turn={turn} onSpin={spin} isSpinning={isSpinning} />
 
-### GoalCard
-<GoalCard title="Read 20 books" pillar="Learning" owners={[fi]} status="on-track" standing="12 of 20 books">
-  <Segments total={20} filled={12} label="Read 20 books" color={fi.color} size="sm" />
-</GoalCard>
-
 ### PageBar
 <PageBar title="Goals" onBack={goBack} actions={<Button color="sun">Add a goal</Button>} />
 

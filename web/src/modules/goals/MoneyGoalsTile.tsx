@@ -1,6 +1,9 @@
 import { Group, Stack } from '@mantine/core';
-import { GoalDrawing, goalStanding, Notice, Text, Tile } from '@/shared/ds';
+import { Notice, Text, Tile } from '@/shared/ds';
 import { useGoals } from './goalsStore';
+import { GoalDrawing } from './parts/GoalDrawing';
+import { goalStanding } from './parts/goalProgress';
+import { wireOf } from './sampleWire';
 
 /**
 The family's money goals as shares, never amounts.
@@ -24,7 +27,7 @@ export function MoneyGoalsTile() {
                   {goalStanding(goal.progress)}
                 </Text>
               </Group>
-              <GoalDrawing progress={goal.progress} label={goal.title} size="lg" />
+              <GoalDrawing {...wireOf(goal)} size="lg" />
             </Stack>
           ))}
         </Stack>

@@ -63,7 +63,7 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | New goal, step 1 | `boards/V2NewGoal.dc.html` | `screenshots/V2NewGoal.png` | Drafted; steps 2 and 3 not drawn |
 | Our year | `boards/V2Year.dc.html` | `screenshots/V2Year.png` | Drafted |
 | Sunday reset | `boards/V2Reset.dc.html` | `screenshots/V2Reset.png` | Drafted |
-| Theme presets | `boards/V2Themes.dc.html` | `screenshots/V2Themes*.png` | Drafted: Christmas, Valentine's, Easter, Halloween, Birthday. Each swaps banner, colour scheme and decoration |
+| Theme presets | `boards/V2Themes.dc.html` | `screenshots/V2Themes*.png` | Drafted: Christmas, Valentine's, Easter, Halloween, Birthday. Each swaps banner, color scheme and decoration |
 | Admin, rewards tab | `boards/V2AdminRewards.dc.html` | `screenshots/V2AdminRewards.png` | Drafted |
 | Admin, themes tab | `boards/V2AdminThemes.dc.html` | `screenshots/V2AdminThemes*.png` | Drafted |
 | Calendar, Meals, Money | | | Drawn after V2, see the index |
@@ -79,8 +79,8 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 
 - Ground `#f2f0fa`, ink `#1d1d27`, 3 px ink borders, 28 to 32 px corners, hard offset shadow.
 - Fonts: Fredoka for headings and numbers, Nunito for text.
-- Colour means a person: Alex `#9ec9ff`, Jo `#ffb3d4`, Fi `#9be7b8`, Wren `#cbb8ff`. The mockups use these made-up names, never the real family's. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
-- A theme preset swaps the header banner, the colour scheme (background, accent, dark surfaces, shadow) and the top decoration. It never changes layout or person colours.
+- Color means a person: Alex `#9ec9ff`, Jo `#ffb3d4`, Fi `#9be7b8`, Wren `#cbb8ff`. The mockups use these made-up names, never the real family's. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
+- A theme preset swaps the header banner, the color scheme (background, accent, dark surfaces, shadow) and the top decoration. It never changes layout or person colors.
 - No dollar amounts or payees on any wall screen.
 
 ## Regenerating

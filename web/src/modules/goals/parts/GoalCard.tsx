@@ -1,14 +1,10 @@
 import { Group, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { Text } from '../base/Text';
-import { Title } from '../base/Title';
-import { pick } from '../internal/pick';
-import { Tile } from '../layout/Tile';
-import type { TileSize } from '../layout/tileSize';
-import { PersonAvatar } from '../people/PersonAvatar';
+import type { Goal, GoalTrack } from '@/lib/wire';
+import { PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
 import classes from './GoalCard.module.css';
 import { GoalStatus } from './GoalStatus';
-import type { GoalStatusName } from './GoalStatus';
 
 interface GoalCardContentProperties {
   title: string;
@@ -75,12 +71,12 @@ export function GoalCardContent({
   );
 }
 
-interface GoalCardProperties extends GoalCardContentProperties {
+interface GoalCardProperties extends Omit<GoalCardContentProperties, 'title'> {
+  goal: Goal;
   /**
-  The small label over the title: the part of life or the group it belongs to.
+  The number the tile shows: one of the goal's tracks.
   */
-  pillar: string;
-  status: GoalStatusName;
+  track: GoalTrack;
   /**
   The tile's shape in a TileGrid. A chart wants "2x2" or "2x1"; a bar or a few boxes fit "1x1".
   */
@@ -93,15 +89,15 @@ drawing. A family goal sits on yellow. On a board the family can arrange,
 use the goals module's tile instead, which adds the settings and the
 arranging controls.
 */
-export function GoalCard({ pillar, status, size, ...content }: GoalCardProperties) {
+export function GoalCard({ goal, track, size, ...content }: GoalCardProperties) {
   return (
     <Tile
-      label={pillar}
+      label={goal.containerPath.at(-1)?.name ?? ''}
       tone={content.owners.length === 0 ? 'sun' : 'plain'}
       {...(size ? { size } : {})}
-      actions={<GoalStatus status={status} />}
+      actions={<GoalStatus track={track} />}
     >
-      <GoalCardContent {...content} />
+      <GoalCardContent title={goal.title} {...content} />
     </Tile>
   );
 }

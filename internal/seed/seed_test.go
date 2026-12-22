@@ -85,7 +85,7 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 		t.Errorf("printed PINs: %+v", result.PINs)
 	}
 
-	// One wall device, and the printed link enrols it.
+	// One wall device, and the printed link enrolls it.
 	devices, err := f.db.DeviceList(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -95,10 +95,10 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 	}
 	code, found := strings.CutPrefix(result.EnrollURL, "http://wall.test/enroll#")
 	if !found {
-		t.Fatalf("enrol link %q", result.EnrollURL)
+		t.Fatalf("enroll link %q", result.EnrollURL)
 	}
 	if !strings.HasPrefix(code, "hde_") {
-		t.Errorf("the printed link carries %q, not an enrol code", code)
+		t.Errorf("the printed link carries %q, not an enroll code", code)
 	}
 	if tokens, _ := f.db.APITokenList(ctx); len(tokens) != 0 {
 		t.Errorf("the seed made service tokens: %+v", tokens)
@@ -153,7 +153,7 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 	f.check(t, first)
 
 	// Again with --reset: emptied and seeded afresh, not doubled. The old
-	// enrol link is gone with the old device.
+	// enroll link is gone with the old device.
 	second, err := f.run(t, seed.Options{Reset: true})
 	if err != nil {
 		t.Fatal(err)
@@ -164,11 +164,11 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 	}
 	oldCode := strings.TrimPrefix(first.EnrollURL, "http://wall.test/enroll#")
 	if _, _, err := f.auth.EnrolDevice(t.Context(), oldCode); !errors.Is(err, store.ErrNotFound) {
-		t.Errorf("the old enrol link still works after a reset: %v", err)
+		t.Errorf("the old enroll link still works after a reset: %v", err)
 	}
 	newCode := strings.TrimPrefix(second.EnrollURL, "http://wall.test/enroll#")
 	if _, token, err := f.auth.EnrolDevice(t.Context(), newCode); err != nil || token == newCode {
-		t.Errorf("the printed link does not enrol the wall: %v", err)
+		t.Errorf("the printed link does not enroll the wall: %v", err)
 	}
 
 	// And a third time, to be sure a reset leaves a database a reset can

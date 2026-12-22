@@ -142,12 +142,12 @@ type personPayload struct {
 	Role     string `json:"role"`
 }
 
-// colourTaken gives the clash over a colour its own sentence: a colour says
+// colourTaken gives the clash over a color its own sentence: a color says
 // whose something is, so two people never share one. Any other error passes
 // through.
 func colourTaken(err error) error {
 	if errors.Is(err, store.ErrConflict) && strings.Contains(err.Error(), "people_color_key") {
-		return kit.Refuse("Someone else is already that colour.")
+		return kit.Refuse("Someone else is already that color.")
 	}
 	return err
 }

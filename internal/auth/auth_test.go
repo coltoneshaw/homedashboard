@@ -321,7 +321,7 @@ func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
 	// With SSO off, even a perfect set of headers is nothing.
 	off := newFixture(t, start)
 	if got := off.resolve(t, auth.Request{RemoteAddr: proxyAddr, Header: headers(full)}).Principal; got.Kind != auth.KindNone {
-		t.Fatalf("SSO is off but the headers were honoured: %+v", got)
+		t.Fatalf("SSO is off but the headers were honored: %+v", got)
 	}
 }
 
@@ -973,7 +973,7 @@ func TestParentAddAndPinReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	if alex.Color == jo.Color || alex.SortOrder <= jo.SortOrder {
-		t.Fatalf("a second parent should get the next colour and place: %+v then %+v", jo, alex)
+		t.Fatalf("a second parent should get the next color and place: %+v then %+v", jo, alex)
 	}
 
 	if _, err := svc.ParentAdd(ctx, "Alex", "9753"); !errors.Is(err, store.ErrConflict) {

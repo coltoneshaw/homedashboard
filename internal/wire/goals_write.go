@@ -1,0 +1,73 @@
+package wire
+
+// GoalNew is what making a goal says. The type decides the shape, the unit
+// and what is counted; the rest is the parent's.
+type GoalNew struct {
+	// ContainerID is the container the goal sits in.
+	ContainerID int64  `json:"containerId" minimum:"1"`
+	Title       string `json:"title" minLength:"1" maxLength:"80"`
+	ShortTitle  string `json:"shortTitle,omitempty" maxLength:"24"`
+	// TypeKey is a key from GET /goal-types.
+	TypeKey string `json:"typeKey" minLength:"2" maxLength:"63"`
+	Frame   string `json:"frame" enum:"by_date,year,repeating,open" tstype:"'by_date' | 'year' | 'repeating' | 'open'"`
+	// Rhythm is what it is paced by; left out for a date. Left out otherwise,
+	// the type's suggestion is used.
+	Rhythm string `json:"rhythm,omitempty" enum:"each,day,week,month,quarter,year,whole" tstype:"'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole'"`
+	// Period is what a repeating target is over; given only when repeating.
+	Period string `json:"period,omitempty" enum:"day,week,month,year" tstype:"'day' | 'week' | 'month' | 'year'"`
+	// Weekdays is a bit mask, Monday 1 to Sunday 64; left out for any day.
+	Weekdays int `json:"weekdays,omitempty" minimum:"0" maximum:"127"`
+	// StartMilli is where a reading begins; left out when it has no start.
+	StartMilli  *int64 `json:"startMilli,omitempty"`
+	TargetMilli *int64 `json:"targetMilli,omitempty"`
+	FloorMilli  *int64 `json:"floorMilli,omitempty"`
+	// UnitKind, UnitLabel and Decimals are taken only where the type lets a
+	// parent choose them.
+	UnitKind  string `json:"unitKind,omitempty" enum:"count,distance,weight,duration,money,percent" tstype:"'count' | 'distance' | 'weight' | 'duration' | 'money' | 'percent'"`
+	UnitLabel string `json:"unitLabel,omitempty" maxLength:"16"`
+	Decimals  *int   `json:"decimals,omitempty" minimum:"0" maximum:"2"`
+	StartOn   string `json:"startOn" format:"date"`
+	// DueOn is the end day. A year goal left without one ends on 31 December.
+	DueOn    string `json:"dueOn,omitempty" format:"date"`
+	Audience string `json:"audience" enum:"people,household" tstype:"'people' | 'household'"`
+	Tracking string `json:"tracking" enum:"shared,each" tstype:"'shared' | 'each'"`
+	// OwnerIDs is whose goal it is; empty for the household.
+	OwnerIDs   []int64 `json:"ownerIds" nullable:"false"`
+	SupportIDs []int64 `json:"supportIds,omitempty"`
+	Why        string  `json:"why,omitempty" maxLength:"300"`
+	// Steps are a list's steps, in order; given only for a list.
+	Steps []GoalStepNew `json:"steps,omitempty"`
+}
+
+// GoalStepNew is one step of a new list.
+type GoalStepNew struct {
+	Title string `json:"title" minLength:"1" maxLength:"120"`
+	// WeekOf is the Monday of the week the step belongs to.
+	WeekOf string `json:"weekOf,omitempty" format:"date"`
+	DueOn  string `json:"dueOn,omitempty" format:"date"`
+	// IsGate is a step only a parent ticks.
+	IsGate bool `json:"isGate"`
+}
+
+// GoalChange is what changing a goal says: every field is left out to leave
+// it as it is. State and Outcome close a goal, or open a closed one again.
+type GoalChange struct {
+	Title       *string `json:"title,omitempty" minLength:"1" maxLength:"80"`
+	ShortTitle  *string `json:"shortTitle,omitempty" maxLength:"24"`
+	Why         *string `json:"why,omitempty" maxLength:"300"`
+	ContainerID *int64  `json:"containerId,omitempty" minimum:"1"`
+	Rhythm      *string `json:"rhythm,omitempty" enum:"each,day,week,month,quarter,year,whole" tstype:"'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole'"`
+	// TargetMilli and FloorMilli change the target of every number the goal
+	// has now.
+	TargetMilli *int64  `json:"targetMilli,omitempty"`
+	FloorMilli  *int64  `json:"floorMilli,omitempty"`
+	DueOn       *string `json:"dueOn,omitempty" format:"date"`
+	// State closed needs an Outcome. State active opens a closed goal again.
+	State   *string `json:"state,omitempty" enum:"active,closed" tstype:"'active' | 'closed'"`
+	Outcome *string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`
+}
+
+// GoalStepSet is a step ticked or put back.
+type GoalStepSet struct {
+	IsDone bool `json:"isDone"`
+}

@@ -204,7 +204,7 @@ function PlantsTile() {
   return (
     <WidgetTile
       label="Plants"
-      owner="family"                     // whose it is; never a colour
+      owner="family"                     // whose it is; never a color
       query={plants}                     // loading, failed and empty are drawn for you
       isEmpty={(list) => list.plants.length === 0}
       emptyTitle="No plants yet"
@@ -221,7 +221,7 @@ function PlantsTile() {
 
 - `query`: pass the query and draw only the data. `shared/board/WidgetTile.test.tsx` shows each state.
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
-- `owner` and `emphasis` (`lead`, `alarm`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
+- `owner` and `emphasis` (`lead`, `alarm`, `normal`, `quiet`): the theme turns them into color. A module never names a color or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget lists only the sizes drawn on its module's approved size sheet, and each size is its own designed view, not the same view with detail left out (`docs/tile-checklist.md` section 2, `docs/widgets.md` step 2).
 - A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
 - **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are tracked under the Platform track in `docs/plan.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down, locked or has nothing to show, and checks its id, settings and gallery preview. For the empty case a tile that fetches declares `emptyState` on its `defineWidget` (the answer each route it asks gives when there is nothing, typed from the server); the test fails if the tile is blank, crashes or asks for a route it did not declare. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
@@ -284,7 +284,7 @@ A module draws nothing from scratch. From the bottom up:
 | The family | `useFamily()` | `@/shared/board` |
 | Today, the time, the household's zone | `useNow()`, and `lib/dates` to move and write a day | `@/shared/board`, `@/lib/dates` |
 
-A module says what a thing is for and how much it matters, and never a colour or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`: "The bases" lists them, "Adding a base" and "Adding a part" are the steps) and shown on `/design`, not styled in the module.
+A module says what a thing is for and how much it matters, and never a color or a variant. When a module needs a look that is not here, it is added to the design system (`web/src/shared/ds/README.md`: "The bases" lists them, "Adding a base" and "Adding a part" are the steps) and shown on `/design`, not styled in the module.
 
 ### Calling the API
 
@@ -422,6 +422,6 @@ A module's screens are tested the same way, from the module's own folder: `rende
 - Put SQL outside `internal/store`, or a store type on the wire.
 - Check the module's switch yourself, or return an error's text in a 500.
 - Draw a banner, a toast or a badge of your own for something that wants attention: raise a notice.
-- Name a colour in a widget, or keep a tile's shape or settings in the module: the board has them.
+- Name a color in a widget, or keep a tile's shape or settings in the module: the board has them.
 - Fail on stored settings. Parse them, with defaults.
 - Import `internal/goals` or name a `goal_*` table. Offer the number as a goal instead (section 6, "Offering something as a goal").

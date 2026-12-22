@@ -50,7 +50,7 @@ type MigrationState struct {
 
 // withProvider runs fn against a goose provider bound to the embedded
 // migrations. The Postgres session lock means two migrators (a deploy
-// overlapping a `make migrate`) serialise instead of racing, and the lock dies
+// overlapping a `make migrate`) serialize instead of racing, and the lock dies
 // with the connection if a migrator is killed.
 func (db *DB) withProvider(
 	ctx context.Context,

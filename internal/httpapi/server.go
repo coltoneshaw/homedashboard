@@ -396,7 +396,7 @@ func cookieValue(ctx huma.Context, name string) string {
 
 // sameOrigin is the cross-site check for writes: a request that carries an
 // Origin must come from the host it was sent to, or from PUBLIC_URL. With
-// SameSite cookies this is the CSRF defence. A request with no Origin (curl,
+// SameSite cookies this is the CSRF defense. A request with no Origin (curl,
 // a service token, an old browser on a same-origin GET turned POST) passes:
 // it carries no ambient cookie a third-party page could ride.
 func (s *Server) sameOrigin(origin, host string) bool {

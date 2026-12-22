@@ -8,8 +8,8 @@ import (
 )
 
 func init() {
-	// 00041_rewards.sql: a reward.
-	registerRoundTrip("41_rewards", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00042_rewards.sql: a reward.
+	registerRoundTrip("42_rewards", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO rewards (title, cost, is_on_wheel, created_at, updated_at)

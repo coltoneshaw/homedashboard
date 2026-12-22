@@ -513,7 +513,7 @@ A streak is windows hit in a row. It is the first thing a repeating goal says ab
 | Counting on | A goal made by "Do this again" carries the earlier goal's marks in `Track.Before`. On reaching its own first window with `StreakFrom` unset, the streak carries on into them. The run of misses never reads `Before`: a goal done again starts clean. |
 | New Year | Nothing happens. A habit with no end date runs through every 1 January and its streak with it. |
 
-**The flame** is how the streak is drawn (the part is in [05-widgets-and-boards.md](05-widgets-and-boards.md)): a flame icon through the design system's `Icon`, tone `active` while the count is one or more and `quiet` at zero, and the count in the goal's own windows ("5 wk", "12 days"). It is a tone, never a colour. With no streak the tile shows the best one as the thing to beat.
+**The flame** is how the streak is drawn (the part is in [05-widgets-and-boards.md](05-widgets-and-boards.md)): a flame icon through the design system's `Icon`, tone `active` while the count is one or more and `quiet` at zero, and the count in the goal's own windows ("5 wk", "12 days"). It is a tone, never a color. With no streak the tile shows the best one as the thing to beat.
 
 ### 10.1 Goals with no status: the streak instead
 
@@ -638,7 +638,7 @@ The text is counts in matching words: "4 on track · 2 to pick up · 1 behind", 
 
 ### 15.5 Tones as design-system values
 
-"Quiet", "calm", "attention", "alert" and "good" above are meanings. Their mapping onto the `tone` values of `Badge` and `Icon` in `web/src/shared/ds` (`plain`, `good`, `attention`, `urgent`, `quiet` exist on main) is fixed in [05-widgets-and-boards.md](05-widgets-and-boards.md). A widget never names a colour.
+"Quiet", "calm", "attention", "alert" and "good" above are meanings. Their mapping onto the `tone` values of `Badge` and `Icon` in `web/src/shared/ds` (`plain`, `good`, `attention`, `urgent`, `quiet` exist on main) is fixed in [05-widgets-and-boards.md](05-widgets-and-boards.md). A widget never names a color.
 
 ### 15.6 Hidden numbers
 

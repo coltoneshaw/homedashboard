@@ -1,0 +1,232 @@
+package goals
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/goals/types"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// tickMilli is the value of a tick, and of a step ticked.
+const tickMilli = 1000
+
+// registerEntryWrites registers logging an entry and voiding one.
+func (s *Service) registerEntryWrites(api huma.API) {
+	huma.Register(api, kit.Op("log-goal-entry", http.MethodPost, "/goals/{id}/entries",
+		"Log an entry on a goal", tag, auth.CapWall,
+		kit.Describe("Writes one dated fact on one of the goal's numbers. Only someone the number is for may log "+
+			"it, or a parent for anyone; a screen with nobody signed in logs nothing."),
+		kit.Tells("goals.entry.logged", moduleID)), s.logGoalEntry)
+	huma.Register(api, kit.Op("void-goal-entry", http.MethodDelete, "/goal-entries/{id}",
+		"Void an entry", tag, auth.CapWall,
+		kit.Describe("Takes an entry back: it stays listed, marked, and is not counted. Voiding one already "+
+			"voided answers it as it is."),
+		kit.Tells("goals.entry.voided", moduleID)), s.voidGoalEntry)
+}
+
+type logEntryInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The goal's id."`
+	Body wire.GoalEntryLog
+}
+
+type entryOutput struct {
+	Body wire.GoalEntry
+}
+
+func (s *Service) logGoalEntry(ctx context.Context, in *logEntryInput) (*entryOutput, error) {
+	out, err := s.logEntry(ctx, in.ID, in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &entryOutput{Body: out}, nil
+}
+
+func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryLog) (wire.GoalEntry, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalEntry{}, err
+	}
+	g, err := s.one(ctx, v, goalID)
+	if err != nil {
+		return wire.GoalEntry{}, err
+	}
+	i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == in.TrackID })
+	if i < 0 {
+		return wire.GoalEntry{}, kit.Invalid("That number is not on this goal.")
+	}
+	track := g.tracks[i].row
+	if !canLogByHand(g.row, g.typ) {
+		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
+	}
+
+	day := v.today
+	if in.On != "" {
+		if day, err = kit.ParseDate("on", in.On); err != nil {
+			return wire.GoalEntry{}, err
+		}
+	}
+	switch {
+	case day.After(v.today):
+		return wire.GoalEntry{}, kit.Invalid("That day has not come yet.")
+	case day.Before(g.row.StartOn):
+		return wire.GoalEntry{}, kit.Invalid("That is before this goal began.")
+	}
+
+	ids := logPersonIDs(g.row, track, g.people, v.people, day)
+	if !canLog(v.who, ids) {
+		return wire.GoalEntry{}, home.ErrForbidden
+	}
+	actor, _ := kit.Actor(ctx)
+
+	person, err := entryPerson(g, track, in.PersonID, ids, actor)
+	if err != nil {
+		return wire.GoalEntry{}, err
+	}
+	if person != nil {
+		if err := kit.ActFor(ctx, *person); err != nil {
+			return wire.GoalEntry{}, err
+		}
+	}
+	if err := entryValue(g, in, v.who); err != nil {
+		return wire.GoalEntry{}, err
+	}
+
+	made, err := insertEntry(ctx, s.deps.DB, entryRow{
+		GoalID: g.row.ID, TrackID: track.ID, StepID: in.StepID, OnDate: day, ValueMilli: quantity.Quantity(in.ValueMilli),
+		PersonID: person, RecordedByID: &actor, Origin: "hand", Note: in.Note,
+	}, s.deps.Clock.Now())
+	if err != nil {
+		err = kit.When(err, store.ErrConflict, "That step is already ticked.")
+		return wire.GoalEntry{}, fmt.Errorf("goals: log entry on goal %d: %w", g.row.ID, err)
+	}
+	return presentEntry(made, g.row, rolesOf(v), false), nil
+}
+
+// entryPerson is whose an entry on a track is: the track's person; nobody on
+// a household goal; on a shared number, the person named, or the one
+// signed in, who must be among those who may log it.
+func entryPerson(g *scoredGoal, track trackRow, named *int64, ids []int64, actor int64) (*int64, error) {
+	switch {
+	case track.PersonID != nil:
+		if named != nil && *named != *track.PersonID {
+			return nil, kit.Invalid("That number belongs to someone else.")
+		}
+		return track.PersonID, nil
+	case g.row.Audience == audienceHousehold:
+		if named != nil {
+			return nil, kit.Invalid("A goal for the household credits nobody in particular.")
+		}
+		return nil, nil
+	}
+	who := actor
+	if named != nil {
+		who = *named
+	}
+	if !slices.Contains(ids, who) {
+		return nil, kit.Invalid("That person is not one this goal is for.")
+	}
+	return &who, nil
+}
+
+// entryValue checks the value and the step against the goal's shape and
+// type: a list takes a tick of a step, and only a parent ticks a gate.
+func entryValue(g *scoredGoal, in wire.GoalEntryLog, who auth.Principal) error {
+	if g.row.Shape == shapeSteps {
+		i := slices.IndexFunc(g.steps, func(st stepRow) bool { return in.StepID != nil && st.ID == *in.StepID })
+		switch {
+		case in.StepID == nil:
+			return kit.Invalid("Say which step was done.")
+		case i < 0:
+			return kit.Invalid("That step is not on this goal.")
+		case in.ValueMilli != tickMilli:
+			return kit.Invalid("A step is done or not: its value is one.")
+		case g.steps[i].IsGate && !canManage(who):
+			return home.ErrForbidden
+		}
+		return nil
+	}
+	if in.StepID != nil {
+		return kit.Invalid("Only a list has steps.")
+	}
+	switch {
+	case g.typ.Log == types.LogReading && in.ValueMilli < 0:
+		return kit.Invalid("A reading is not below nothing.")
+	case g.typ.Log != types.LogReading && in.ValueMilli <= 0:
+		return kit.Invalid("An entry is more than nothing.")
+	}
+	return nil
+}
+
+type voidEntryInput struct {
+	ID int64 `path:"id" minimum:"1" doc:"The entry's id."`
+}
+
+func (s *Service) voidGoalEntry(ctx context.Context, in *voidEntryInput) (*entryOutput, error) {
+	out, err := s.void(ctx, in.ID)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &entryOutput{Body: out}, nil
+}
+
+func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalEntry{}, err
+	}
+	e, err := getEntry(ctx, s.deps.DB, id)
+	if err != nil {
+		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
+	}
+	// A goal the reader may not see hides its entries alike.
+	g, err := s.one(ctx, v, e.GoalID)
+	if err != nil {
+		return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
+	}
+	allowed := canManage(v.who)
+	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool { return t.row.ID == e.TrackID }); i >= 0 {
+		day := e.OnDate
+		allowed = canLog(v.who, logPersonIDs(g.row, g.tracks[i].row, g.people, v.people, day))
+	}
+	if !allowed {
+		return wire.GoalEntry{}, home.ErrForbidden
+	}
+	// A closed goal, or one that takes nothing by hand, keeps its entries as
+	// they are: nobody could log one back. A parent may still take one out.
+	if !canLogByHand(g.row, g.typ) && !canManage(v.who) {
+		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
+	}
+	if e.StepID != nil && !canManage(v.who) &&
+		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
+		return wire.GoalEntry{}, home.ErrForbidden
+	}
+	if e.PersonID != nil {
+		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
+			return wire.GoalEntry{}, err
+		}
+	}
+	if e.VoidedAt == nil {
+		e, err = voidEntry(ctx, s.deps.DB, id, s.deps.Clock.Now())
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
+		}
+		if err != nil {
+			// Voided by someone else a moment ago.
+			if e, err = getEntry(ctx, s.deps.DB, id); err != nil {
+				return wire.GoalEntry{}, fmt.Errorf("goals: void entry %d: %w", id, err)
+			}
+		}
+	}
+	return presentEntry(e, g.row, rolesOf(v), false), nil
+}

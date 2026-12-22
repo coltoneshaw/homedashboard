@@ -45,7 +45,7 @@ type Config struct {
 	// ShutdownTimeout bounds how long in-flight requests get to finish.
 	ShutdownTimeout time.Duration
 
-	// PublicURL is the address people reach the app at, used in enrol links
+	// PublicURL is the address people reach the app at, used in enroll links
 	// and QR codes. Defaults to http:// and the listen address.
 	PublicURL string
 	// Secrets are the tokens for outside systems: every INTEGRATION_<KEY>_<NAME>
@@ -70,7 +70,7 @@ type Config struct {
 	// screenshots only. Zero means the real clock.
 	ClockFixed time.Time
 
-	// SSOEnabled honours the sign-in proxy's headers. It needs
+	// SSOEnabled honors the sign-in proxy's headers. It needs
 	// TrustedProxies and SSOProxySecret.
 	SSOEnabled bool
 	// TrustedProxies are the networks the sign-in proxy connects from.

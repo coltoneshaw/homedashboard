@@ -40,10 +40,10 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | DEV-9 | Light level and presence come from Home Assistant sensors, not hardware wired to the Pi | interview | Decided |
 | DEV-7 | Automatic screen wake and sleep | spec | Decided |
 | DEV-10 | The wall UI is designed for the 27-inch 4K panel at 1.5x scaling (2560 x 1440 layout); kiosk zoom stays adjustable | interview | Decided |
-| DEV-14 | Themes are preconfigured presets (Christmas, Valentine's, Easter, Halloween, Birthday, plus the everyday default). A preset swaps a set of components: the header banner, the colour scheme (background, accent, dark surfaces, shadow) and the top decoration. Layout and each person's colour never change. Presets turn on by date, can be forced on or off in Admin, and can be copied to make new ones | interview | Decided |
+| DEV-14 | Themes are preconfigured presets (Christmas, Valentine's, Easter, Halloween, Birthday, plus the everyday default). A preset swaps a set of components: the header banner, the color scheme (background, accent, dark surfaces, shadow) and the top decoration. Layout and each person's color never change. Presets turn on by date, can be forced on or off in Admin, and can be copied to make new ones | interview | Decided |
 | DEV-11 | A bottom dock holds navigation, voice and faces, so the kids can reach them | design | Proposed |
 | DEV-12 | No more than four blocks on a wall screen; anything more goes on its own page | interview ("very crammed") | Proposed |
-| DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Colour means a person; yellow means the whole family | interview | Decided |
+| DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Color means a person; yellow means the whole family | interview | Decided |
 | DEV-8 | Degrades gracefully when an integration is unavailable. A widget of a connection that is off or never set up is hidden from the wall and the gallery (22 December); one that is on but failing keeps its tile and shows the error notice | spec | Decided |
 
 ### Profiles and access
@@ -51,7 +51,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
 | PRO-0 | Four profiles to start: two parents and two kids. Nobody else yet, but more can be added in admin | interview | Decided |
-| PRO-1 | Each family member has a profile with a face/photo and a colour | interview, spec | Decided |
+| PRO-1 | Each family member has a profile with a face/photo and a color | interview, spec | Decided |
 | PRO-2 | Kids' faces sit on the home screen; tapping one opens that child's personalized dashboard | interview | Decided |
 | PRO-3 | Tapping a face opens that person's normal dashboard with no PIN. A PIN only unlocks more (step-up), it is never needed for everyday use | interview | Decided |
 | PRO-4 | A personal dashboard flips back to the family dashboard after inactivity | interview | Decided, timeout Open |
@@ -69,18 +69,18 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
 | ADM-1 | An admin console for parents | interview | Decided |
-| ADM-2 | Create and edit profiles (name, photo, colour, PIN, role) | interview | Decided |
+| ADM-2 | Create and edit profiles (name, photo, color, PIN, role) | interview | Decided |
 | ADM-3 | Configure integrations (connect accounts, pick calendars, budget, etc.) | interview ("other things") | Proposed |
 | ADM-4 | Configure chores, rewards, thresholds and goals | spec | Proposed |
 | ADM-5 | Admin is plain and functional (standard Mantine forms and tables). It does not use the wall's playful style, and is used from a laptop or phone, not the wall | interview | Decided |
 | ADM-6 | Admin is a large part of the product: everything the wall shows must be editable there without touching the database | interview | Decided |
-| ADM-10 | People: profiles, colours, photos, PINs, roles, birthdays, link to Authentik user | interview | Proposed |
+| ADM-10 | People: profiles, colors, photos, PINs, roles, birthdays, link to Authentik user | interview | Proposed |
 | ADM-11 | Chores: job list, who does it, weekly or monthly, teams and rotation, stars per job | interview | Proposed |
 | ADM-12 | Rewards: reward list, star prices, on-wheel flag, spin cost, manual bank adjustment, redemption history | interview | Proposed |
 | ADM-13 | Meals: recipes, week plan, prep steps with lead time, usual store per grocery item | interview | Proposed |
 | ADM-14 | Goals: pillars, the year's word and guiding question, goal visibility, review rhythm, dates to protect | interview | Proposed |
 | ADM-15 | Calendar: which calendars feed the wall, how each maps to a person, what is hidden or shown under a neutral label | interview | Proposed |
-| ADM-16 | Themes: list of presets, on or off, run dates, show now, copy a preset and edit its banner, colours and decoration | interview | Decided |
+| ADM-16 | Themes: list of presets, on or off, run dates, show now, copy a preset and edit its banner, colors and decoration | interview | Decided |
 | ADM-17 | Integrations: connect and check status of Home Assistant, YNAB, calendars, Immich, Strava, Seerr, speakers, n8n webhooks | interview | Proposed |
 | ADM-18 | Devices: kiosk tokens, idle timeout, dark sensing, which screens a device shows | interview | Proposed |
 | ADM-19 | Movies and money: approval queues and their rules | interview | Proposed |
@@ -116,7 +116,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | CHR-5 | Configurable reward thresholds | spec | Decided |
 | CHR-6 | Rotating parent/child teams | spec | Decided |
 | CHR-7 | Travel mode when Alex is away | spec | Decided |
-| CHR-20 | Reward progress is shown as stars: every job ticked lights a star in that person's colour; stars are banked as a family (CHR-22) | interview | Proposed |
+| CHR-20 | Reward progress is shown as stars: every job ticked lights a star in that person's color; stars are banked as a family (CHR-22) | interview | Proposed |
 | CHR-21 | Parents keep a reward menu in Admin. The family either picks from the menu or spins a wheel of the same rewards. A spin costs 20 stars. There is no weekly limit and no parent swap; the 14 December proposal of one spin a week with a parent swap is closed | 22 December | Decided |
 | CHR-22 | Each reward has its own star price, so bigger rewards take longer to earn. Stars go into one family bank and carry over from week to week; the family spends or saves them together. Spin cost and star-per-job values are set in Admin | interview | Decided |
 | CHR-24 | Parents' jobs earn stars for the family bank the same way the kids' do | interview | Decided |
@@ -316,5 +316,5 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 19:** Wants the chore reward metric to be more fun: a predefined list of rewards to pick from, or a wheel to spin.
 - **2026-12-14, round 20:** Likes the stars and wheel. Rewards should cost different numbers of stars; think the system through more. Needs a read-aloud button for the kids. Rewards must be easy to edit in Admin.
 - **2026-12-14, round 21:** Stars carry over and are banked as a family. Admin does not need to be pretty or fun, but there will be a lot of it. Asked for everything, designs included, to be drafted; designs rendered with Playwright, checked, and saved under `docs/design/`.
-- **2026-12-14, round 22:** Themes should swap components (a banner and the colour scheme) as preconfigured presets. Parents earn stars for the family too. No PIN for spending stars; the PIN is only there so real numbers are not shown to a passer-by.
+- **2026-12-14, round 22:** Themes should swap components (a banner and the color scheme) as preconfigured presets. Parents earn stars for the family too. No PIN for spending stars; the PIN is only there so real numbers are not shown to a passer-by.
 - **2026-12-14, round 23:** Designs approved to build from. Build it modular with reusable components on the agreed backend; wall first, scaling to laptop and phone.

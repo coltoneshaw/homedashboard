@@ -22,10 +22,10 @@ describe('DesignPage', () => {
     ]) {
       expect(screen.getByRole('heading', { name })).toBeVisible();
     }
-    expect(screen.getAllByRole('img', { name: 'Read 20 books: 12 of 20' })).toHaveLength(3);
+    expect(screen.getAllByRole('img', { name: 'Read 20 books: 12 of 20' })).toHaveLength(2);
     expect(
       screen.getAllByRole('img', { name: 'Half marathon training: step 2 of 7' }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it('ticks a row', async () => {

@@ -22,6 +22,9 @@ type GoalEntry struct {
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// EnteredAt is when it was logged. On is the day it counts for; this is
+	// the moment it was typed in.
+	EnteredAt string `json:"enteredAt" format:"date-time"`
 	// EnteredByID is set only when the entry is for one parent and the other
 	// parent entered it. Who entered an entry is otherwise not sent.
 	EnteredByID *int64 `json:"enteredById,omitempty"`
@@ -29,6 +32,22 @@ type GoalEntry struct {
 	// left out on one goal's list.
 	GoalID    *int64 `json:"goalId,omitempty"`
 	GoalTitle string `json:"goalTitle,omitempty"`
+}
+
+// GoalEntryLog is what logging an entry on a goal says. Left out, On is
+// today, and PersonID is the track's person, or the person signed in.
+type GoalEntryLog struct {
+	// TrackID is the number it is for.
+	TrackID int64 `json:"trackId" minimum:"1"`
+	// On is the day it counts for, not after today.
+	On string `json:"on,omitempty" format:"date"`
+	// ValueMilli is the amount, the reading, or 1000 for a tick.
+	ValueMilli int64 `json:"valueMilli"`
+	// StepID is the step ticked, on a list; the value is then 1000.
+	StepID *int64 `json:"stepId,omitempty" minimum:"1"`
+	// PersonID is who did it, on a shared number several people may log.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+	Note     string `json:"note,omitempty" maxLength:"200"`
 }
 
 // GoalEntryList is a list of entries, newest first.

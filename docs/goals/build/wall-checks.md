@@ -77,7 +77,7 @@ Written before the phase is built. The exit step (P4.9) completes this section f
 |---|---|---|---|---|
 | 4.1 | Open `/goals` and stand across the room, as each reader | Every tile's title and status can be read; the board fits six by three with no scrollbar | Yes | Not yet tried |
 | 4.2 | Find a `1x1` goal tile | Its four signals are all legible | Yes | Not yet tried |
-| 4.3 | Open a goal with eight seeded weeks and look at its record | Hit, missed, caught up, skipped and left out can be told apart at a distance, and not by colour alone | Yes | Not yet tried |
+| 4.3 | Open a goal with eight seeded weeks and look at its record | Hit, missed, caught up, skipped and left out can be told apart at a distance, and not by color alone | Yes | Not yet tried |
 | 4.4 | Open "2027", then a container inside it; drag the list | The list of everything scrolls inside its tile; the board does not move | Yes | Not yet tried |
 | 4.5 | Open a goal of each shape from a tile | The sheet's board fits; the kept tile and the history line read | Yes | Not yet tried |
 | 4.6 | Look at Today on a wall nobody has arranged | The two goal tiles fit one screen with the rest | Yes | Not yet tried |

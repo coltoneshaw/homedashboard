@@ -66,6 +66,9 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 	return s, nil
 }
 
+// Child reports whether the viewer is a child signed in as themselves.
+func (s Sight) Child() bool { return s.personID != 0 }
+
 // Can says whether the viewer may see a thing. chain is its id and then the
 // id of each thing it is in, nearest first; open is the thing's own
 // home.Thing.Open. The nearest rule decides, and with none, open does.

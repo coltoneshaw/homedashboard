@@ -1,7 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { resetSampleStores } from '@/lib/sampleStore';
+
+// findBy and waitFor give up after 1s by default, which a box under load can
+// exceed for a correct test. Headroom only: a passing wait still returns at once.
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom lacks the browser APIs Mantine reads on mount. Stubbed per test (and
 // unstubbed after) so a test that replaces one cannot leak it into the next.

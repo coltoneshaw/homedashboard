@@ -25,14 +25,14 @@ Prerequisites: Go, Node 26 with corepack (`npm install -g corepack`), Docker.
 make db-up        # Postgres on 127.0.0.1:5440
 make ui-install   # frontend dependencies
 make migrate      # create the schema in the dev database
-make seed         # the sample family; prints an enrol link and four PINs
+make seed         # the sample family; prints an enroll link and four PINs
 make dev          # air (Go, on LISTEN_ADDR) and Vite (on VITE_PORT) with hot reload
 ```
 
 `make seed` ends with something like this:
 
 ```
-Open this on the wall to enrol it as "Living room wall":
+Open this on the wall to enroll it as "Living room wall":
   http://localhost:5173/enroll#hdd_...
 
 Sample PINs, to change in Admin:
@@ -42,7 +42,7 @@ Sample PINs, to change in Admin:
   Wren  1357
 ```
 
-Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
+Open that link in a browser. It enrolls the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
 
 The link is for `make dev`, where the browser talks to Vite. To use the binary alone (`make build`, then `make run`), open the same link on the Go server's address instead: the part after the `#` is the same.
 
@@ -62,7 +62,7 @@ An empty database has no parent to sign in as and no screen to sign in on. Two c
 
 ```bash
 homedashboard parent add Sam               # asks for the PIN; or --pin 2468
-homedashboard device add "Living room wall"   # prints the enrol link; --kind browser for a phone
+homedashboard device add "Living room wall"   # prints the enroll link; --kind browser for a phone
 ```
 
 In development, run them through the dev database with `go run ./cmd/homedashboard parent add Sam` (with `DATABASE_URL` and `PUBLIC_URL` set as the Makefile sets them), or just use `make seed`.
@@ -77,7 +77,7 @@ This is what CI runs and what has to pass before a push. It runs, in order: Go f
 
 `make test` runs on a Postgres of its own, never the dev database: the compose service `test-db`, which `make test` starts when it is not running (`make test-db-up`). Without `WORKER` it is one server every checkout shares, on 127.0.0.1:5450; with `WORKER=N` it is that worker's own, on 5460+N (see Working side by side). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server whose `cluster_name` is not exactly the test server's they were told to use (`TEST_DB_CLUSTER`, `homedashboard-test` when unset), so a stray `TEST_DATABASE_URL` cannot point them at real data or at another worker's server. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`, and as a worker also `TEST_DB_CLUSTER`, both as `make ports` shows them. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
 
-`make ui-e2e` is the browser test and is not part of the gate. It builds the binary, makes an empty scratch database, starts the server on a port of its own, and then does what a new household does: `parent add`, `device add`, open the enrol link, see the wall, unlock Admin with the PIN. It changes nothing in the dev database.
+`make ui-e2e` is the browser test and is not part of the gate. It builds the binary, makes an empty scratch database, starts the server on a port of its own, and then does what a new household does: `parent add`, `device add`, open the enroll link, see the wall, unlock Admin with the PIN. It changes nothing in the dev database.
 
 ## Common tasks
 
@@ -104,7 +104,7 @@ homedashboard healthcheck     exit 0 when the local server answers /healthz
 homedashboard version         print the build version
 
 homedashboard seed [--reset] [--theme everyday]         fill an empty database with the sample family
-homedashboard device add <name> [--kind wall|browser]   add a screen and print its enrol link
+homedashboard device add <name> [--kind wall|browser]   add a screen and print its enroll link
 homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
 homedashboard pin reset <name> [--pin 1234]             give someone a new PIN and clear their lockouts
 
@@ -121,7 +121,7 @@ Environment only, read in `internal/config`:
 |---|---|---|
 | `DATABASE_URL` | (required) | Postgres DSN |
 | `LISTEN_ADDR` | `127.0.0.1:8080` (`0.0.0.0:8080` in the image) | HTTP bind address |
-| `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enrol links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
+| `PUBLIC_URL` | `http://` + the listen address | The address people type to reach the app. Enroll links and QR codes are built from it, and a browser's writes are accepted from it, so behind a proxy it must be the proxy's address |
 | `COOKIE_SECURE` | `false` | `true` once the app is served over HTTPS, so the cookies are `Secure` |
 | `LOG_FORMAT` | `text` (`json` in the image) | `text` or `json` |
 | `MIGRATE_ON_START` | `false` (`true` in `deploy/compose.yml`) | Apply pending migrations before serving |
@@ -129,7 +129,7 @@ Environment only, read in `internal/config`:
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
 | `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
 | `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
-| `AUTH_SSO_ENABLED` | `false` | Honour the sign-in proxy's headers (see below) |
+| `AUTH_SSO_ENABLED` | `false` | Honor the sign-in proxy's headers (see below) |
 | `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs the proxy connects from |
 | `AUTH_SSO_PROXY_SECRET` | (unset) | The secret the proxy adds on the signed-in route; at least 32 characters |
 | `AUTH_SSO_SECRET_HEADER` | `X-HD-Proxy-Secret` | The header that carries the secret |
@@ -152,7 +152,7 @@ Make variables for development, set once in the shell or on the command line:
 | `DEV_DB` | `homedashboard`; in a worktree `homedashboard_<folder>`; with `WORKER` `homedashboard_w<N>` | The database `migrate`, `seed`, `dev`, `run`, `psql`, `db-create` and `db-recreate` use |
 | `LISTEN_ADDR` | `127.0.0.1:8080`; in a worktree `8100` + its slot; with `WORKER` `8400` + N | Where the Go server binds under `dev`, `dev-backend` and `run` |
 | `VITE_PORT` | `5173`; in a worktree `5200` + its slot; with `WORKER` `5400` + N | The Vite dev server's port: the one to open under `make dev` |
-| `DEV_PUBLIC_URL` | `http://localhost:$VITE_PORT` | `PUBLIC_URL` for `dev`, `dev-backend` and `seed`, so enrol links point at Vite |
+| `DEV_PUBLIC_URL` | `http://localhost:$VITE_PORT` | `PUBLIC_URL` for `dev`, `dev-backend` and `seed`, so enroll links point at Vite |
 | `DB_PORT` | `5440` | The dev Postgres port on the host |
 | `TEST_DB_PORT` | `5450`; with `WORKER` `5460` + N | The test Postgres port on the host: the shared one, or the worker's own |
 | `TEST_DB_CLUSTER` | `homedashboard-test`; with `WORKER` `homedashboard-test-w<N>` | The test server's `cluster_name`. The tests refuse a server whose name is not exactly this, and it must be `homedashboard-test` or start with `homedashboard-test-` |
@@ -256,11 +256,11 @@ The image is distroless and has no shell, so everything it needs to do is a subc
 
 Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
 
-Set `PUBLIC_URL` to the address people type. Enrol links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defence).
+Set `PUBLIC_URL` to the address people type. Enroll links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defense).
 
 ### Sign-in through Authentik (forward-auth)
 
-The wall has no keyboard and signs in with its device cookie, so it cannot sit behind a login page. Phones and laptops can. Both reach the app through the same reverse proxy, which means the proxy's address alone proves nothing about who a request is from. The app therefore honours the proxy's identity headers only when all three hold:
+The wall has no keyboard and signs in with its device cookie, so it cannot sit behind a login page. Phones and laptops can. Both reach the app through the same reverse proxy, which means the proxy's address alone proves nothing about who a request is from. The app therefore honors the proxy's identity headers only when all three hold:
 
 1. `AUTH_SSO_ENABLED=true`;
 2. the connection comes from an address in `AUTH_TRUSTED_PROXIES`;
@@ -279,7 +279,7 @@ The stripping on the device route is not optional. Without it anyone who can rea
 
 A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
 
-Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enrol each device on the route it will use.
+Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
 ## Layout
 
@@ -325,4 +325,4 @@ Rules the layout depends on (the linters enforce most of them; `CLAUDE.md` has t
 - Every API operation is built with `kit.Op()` with a capability (`public`, `wall` or `parent`); one middleware checks it.
 - A feature never imports another feature. What two features need goes through `internal/home` on the server and `web/src/shared` in the browser.
 - Frontend layering: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. A `.tsx` file never calls `useQuery` directly; queries live in named hooks in `.ts` files.
-- The wall is drawn at 2560 x 1440 and scaled to the screen; under 1900 px wide it stacks. Wall CSS is sized in `--u` (one design pixel) and coloured by the tokens in `web/src/shared/ds/theme/tokens.ts`. Admin is plain Mantine.
+- The wall is drawn at 2560 x 1440 and scaled to the screen; under 1900 px wide it stacks. Wall CSS is sized in `--u` (one design pixel) and colored by the tokens in `web/src/shared/ds/theme/tokens.ts`. Admin is plain Mantine.

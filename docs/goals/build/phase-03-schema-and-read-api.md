@@ -428,7 +428,7 @@ func (s *Service) Routes(api huma.API) { s.registerReads(api) }
 
 **H. `routes_read.go`: six operations.** Each is built with `kit.Op(id, method, path, summary, "Goals", auth.CapWall)`, has an `OperationID`, a summary and the tag, and ends in `kit.Fail(ctx, s.deps.Log, err)`. A handler never writes a status code.
 
-| Operation | Path | Input | Behaviour |
+| Operation | Path | Input | Behavior |
 |---|---|---|---|
 | `list-goal-types` | GET `/goal-types` | none | `types.Describe` of each type in `Registry.All()`, in the registry's order. Five types in this phase. |
 | `list-goals` | GET `/goals` | `from`, `to`, `containerId` (`minimum:"1"`), `kit.ForPerson`, `state` (`enum:"active,done,closed,archived"`) | The table below. Answers `GoalList` with `rollup` (`score.Count` over the facts of every live track in the answer) and `isMoreForParents` from `v.sight.Kept()`, read after the last `Can`. |
@@ -528,7 +528,7 @@ Handlers and the roll-up. Every wire type it answers with came from P3.3, `GoalR
    - A put-away container rolls up what is in it, each goal scored as of the day it was put away or the day the goal was closed, whichever is earlier (`ScoreUntil`). In this phase "what is in it" is what its goals' `container_id` says today; what was in it on the day arrives with revisions in phase 5 and the look-back in phase 6. Say so in the handler's doc comment.
 2. **Three operations**, each `auth.CapWall`, tag `Goals`, ending in `kit.Fail`.
 
-   | Operation | Path | Input | Behaviour |
+   | Operation | Path | Input | Behavior |
    |---|---|---|---|
    | `list-goal-containers` | GET `/goal-containers` | `state` (`enum:"live,put_away,all"`; without it, live) | `GoalContainerList`: a flat list in `tree.Ordered()` order of the containers the reader may see, each with `parentId`, `depth`, `path`, `isPutAway` (it or one above it), `putAwayOn` (its own stamp) and its roll-up for this reader. `isMoreForParents` from `v.sight.Kept()`. With no container at all the answer is `{"containers": [], "isMoreForParents": false}` and nothing else. |
    | `get-goal-container` | GET `/goal-containers/{id}` | `kit.IDPath` | `GoalContainerDetail`: the container, its path, the containers directly inside it that the reader may see, each with its roll-up, and the goals directly in it that the reader may see. 404 for an id that does not exist and for one `Can` refuses. No hint. |

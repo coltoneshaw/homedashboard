@@ -95,10 +95,10 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 	return nil
 }
 
-// EnrolCodeLife is how long an enrol link works.
+// EnrolCodeLife is how long an enroll link works.
 const EnrolCodeLife = time.Hour
 
-// DeviceAdd adds a device and returns it with an enrol code, shown once. The
+// DeviceAdd adds a device and returns it with an enroll code, shown once. The
 // device starts with a token nobody is shown, so it cannot be reached until
 // the code is redeemed. Only hashes are stored.
 func (s *Service) DeviceAdd(ctx context.Context, p store.DeviceParams) (store.Device, string, error) {
@@ -130,12 +130,12 @@ func (s *Service) newEnrolCode(ctx context.Context, deviceID int64) (string, err
 		return "", err
 	}
 	if err := s.db.DeviceEnrolCodeAdd(ctx, deviceID, HashToken(code), s.clk.Now().Add(EnrolCodeLife)); err != nil {
-		return "", fmt.Errorf("auth: add enrol code: %w", err)
+		return "", fmt.Errorf("auth: add enroll code: %w", err)
 	}
 	return code, nil
 }
 
-// DeviceRotate cuts a device off and returns a new enrol code for it. The old
+// DeviceRotate cuts a device off and returns a new enroll code for it. The old
 // token stops working at once, along with any PIN session on the device; the
 // device is reachable again when the code is redeemed.
 func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Device, string, error) {
@@ -154,7 +154,7 @@ func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Devic
 	return device, code, nil
 }
 
-// EnrolDevice redeems an enrol code: the device gets a new token, returned
+// EnrolDevice redeems an enroll code: the device gets a new token, returned
 // here, and the code never works again. store.ErrNotFound for any code that
 // is unknown, used, expired or whose device is gone.
 func (s *Service) EnrolDevice(ctx context.Context, code string) (store.Device, string, error) {
@@ -188,7 +188,7 @@ func (s *Service) APITokenAdd(ctx context.Context, name, scope string) (store.AP
 var defaultColors = []string{"#9ec9ff", "#ffb3d4", "#9be7b8", "#cbb8ff"}
 
 // ParentAdd creates a parent with a PIN: the first step on an empty database.
-// The initial and the colour get defaults to change in Admin.
+// The initial and the color get defaults to change in Admin.
 func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

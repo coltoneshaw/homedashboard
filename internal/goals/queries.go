@@ -425,6 +425,21 @@ func insertEntry(ctx context.Context, q store.Querier, e entryRow, at time.Time)
 		e.Note, detail, e.VoidedAt, at)
 }
 
+// getEntry reads one entry by id, voided or not.
+func getEntry(ctx context.Context, q store.Querier, id int64) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal entry %d", id), scanEntry,
+		`SELECT `+entryColumns+` FROM goal_entries WHERE id = $1`, id)
+}
+
+// voidEntry marks an entry removed at a time. An entry already voided is not
+// found, and keeps the time it was voided at.
+func voidEntry(ctx context.Context, q store.Querier, id int64, at time.Time) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("void goal entry %d", id), scanEntry, `
+		UPDATE goal_entries SET voided_at = $2, updated_at = $2
+		WHERE id = $1 AND voided_at IS NULL
+		RETURNING `+entryColumns, id, at)
+}
+
 // listLiveEntries reads what scoring reads: every entry on the tracks named
 // that is not voided, track by track, oldest first.
 func listLiveEntries(ctx context.Context, q store.Querier, trackIDs []int64) ([]entryRow, error) {
@@ -465,4 +480,23 @@ func maskOrNull(mask int) *int {
 		return nil
 	}
 	return &mask
+}
+
+// updateGoal writes what a parent may change on a goal: its place, words,
+// end day, pace and closing. It never touches the goal's type, frame or
+// people. store.ErrNotFound when there is no such goal.
+func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
+		UPDATE goals SET container_id = $2, title = $3, short_title = $4, why = $5, due_on = $6, rhythm = $7,
+			closed_on = $8, outcome = $9, updated_at = $10
+		WHERE id = $1
+		RETURNING `+goalColumns,
+		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
+}
+
+// updateTrackTargets writes a track's target and floor.
+func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `
+		UPDATE goal_tracks SET target_milli = $2, floor_milli = $3, updated_at = $4 WHERE id = $1`,
+		tr.ID, tr.TargetMilli, tr.FloorMilli, at)
 }

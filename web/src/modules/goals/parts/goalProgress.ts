@@ -2,7 +2,10 @@
 What a goal's progress is and how to say it in words, for everything that shows a goal.
 */
 
-import type { GoalStatusName } from './GoalStatus';
+/**
+How a goal is going on the sample screens: on track, needs a push, behind or done.
+*/
+export type GoalStatusName = 'on-track' | 'push' | 'behind' | 'done';
 
 /**
 How far a goal has come, by the kind of goal it is. Every goal is one of

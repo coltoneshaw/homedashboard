@@ -67,8 +67,14 @@ func TestThePagesMatchTheFrontend(t *testing.T) {
 		if !slices.Equal(server, frontend[m.ID]) {
 			t.Errorf("%s: the server lists the pages %v, its manifest has %v", m.ID, server, frontend[m.ID])
 		}
+		kids := 0
+		for _, p := range m.Pages {
+			if p.KidName != "" {
+				kids++
+			}
+		}
 		listed := m.PageThings()
-		if want := len(m.Pages); m.Core && len(listed) != 0 || !m.Core && len(listed) != want {
+		if want := len(m.Pages) + kids; m.Core && len(listed) != 0 || !m.Core && len(listed) != want {
 			t.Errorf("%s: %d pages as %d things", m.ID, want, len(listed))
 		}
 		for i, thing := range listed {
