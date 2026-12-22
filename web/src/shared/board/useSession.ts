@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
+import type { QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartPinSession } from '@/lib/wire';
@@ -23,6 +24,17 @@ export function useSession() {
 
 const ASK_WHILE_PARENT = 15_000;
 
+/**
+Drops everything fetched while a parent was here, and fetches what is on the
+screen again. Marking it stale is not enough: stale data is still drawn, first
+when a screen opens again and for good if the fetch fails, and a parent's
+amounts must not outlast the parent. Who the screen is stays, as it was just
+asked.
+*/
+export async function forgetWhatAParentWasSent(client: QueryClient) {
+  await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
+}
+
 function isParentAtScreen(session: Session | undefined) {
   return session?.canAdmin === true && session.kind === 'pin';
 }
@@ -41,7 +53,7 @@ export function useSessionEnds() {
   const hadParent = useRef(false);
   const isParent = isParentAtScreen(session.data);
   useEffect(() => {
-    if (!isParent && hadParent.current) void client.invalidateQueries();
+    if (!isParent && hadParent.current) void forgetWhatAParentWasSent(client);
     hadParent.current = isParent;
   }, [client, isParent]);
 }

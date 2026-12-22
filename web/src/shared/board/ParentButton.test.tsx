@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { qk } from '@/lib/queryKeys';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
@@ -21,6 +22,34 @@ function Probe() {
       }}
     >
       The PIN runs out
+    </button>
+  );
+}
+
+/*
+Fetches the budget once, as a tile that is then gone from the screen.
+*/
+function Seed() {
+  useBudgetProbe();
+  return null;
+}
+
+function Reader() {
+  const budget = useBudgetProbe();
+  return <p>{JSON.stringify(budget.data ?? 'nothing')}</p>;
+}
+
+function Later() {
+  const [shown, show] = useState(false);
+  return shown ? (
+    <Reader />
+  ) : (
+    <button
+      onClick={() => {
+        show(true);
+      }}
+    >
+      Open Money
     </button>
   );
 }
@@ -97,5 +126,44 @@ describe('ParentButton', () => {
     await vi.waitFor(() => {
       expect(fetched).toBe(2);
     });
+  });
+
+  it('never serves what a parent was sent once the PIN has run out, mounted or not, fetch failing or not', async () => {
+    let isParent = true;
+    let isFailing = false;
+    stubApi({
+      'DELETE /session/pin': () => undefined,
+      'GET /session': () =>
+        session(
+          isParent
+            ? { kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }
+            : { kind: 'device', canAdmin: false },
+        ),
+      'GET /money/budget': () => {
+        if (!isParent && isFailing) return refuse(500, 'down');
+        return (isParent ? { amounts: 1 } : { shares: 1 }) as never;
+      },
+    });
+    renderUi(
+      <>
+        <ParentButton />
+        <Seed />
+        <Later />
+      </>,
+    );
+    await screen.findByRole('button', { name: 'A parent is signed in. Sign out' });
+    // The parent's answer is in the cache, and nothing is drawing it.
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Open Money' })).toBeVisible();
+    });
+    isParent = false;
+    isFailing = true;
+    await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Open Money' }));
+    // Never the parent's answer, even while the new fetch fails.
+    await vi.waitFor(() => {
+      expect(screen.getByText('"nothing"')).toBeVisible();
+    });
+    expect(screen.queryByText(/amounts/)).not.toBeInTheDocument();
   });
 });
