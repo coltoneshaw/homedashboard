@@ -66,10 +66,12 @@ The rows share the height left on the screen. Each is at least as tall as
 what is in it, and what is left over is shared out between them, so a row of
 short tiles gives its room to a row of tall ones and nothing is cut off.
 Narrower than a laptop the grid scrolls instead, each row still only as
-tall as what is in it.
+tall as what is in it. A row never grows past a bit over one unit, so a
+page with only a few tiles keeps them small instead of stretching each to
+the height of the screen.
 */
 .grid[data-rows='fit'] {
-  grid-auto-rows: auto;
+  grid-auto-rows: minmax(auto, calc(var(--mantine-spacing-xl) * 9.4 * 1.25));
 }
 
 @media (min-width: 75em) {
