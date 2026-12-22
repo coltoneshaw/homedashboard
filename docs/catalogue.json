@@ -105,9 +105,7 @@
           "id": "calendar.timer",
           "name": "Timer",
           "sizes": [
-            "3x2",
-            "2x2",
-            "3x3"
+            "3x2"
           ],
           "isRepeatable": false,
           "settings": [],

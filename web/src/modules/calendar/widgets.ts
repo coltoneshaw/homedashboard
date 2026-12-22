@@ -54,7 +54,7 @@ export const calendarSheet = defineSheet({ id: FULL, Component: CalendarSheet })
 export const timerWidget = defineWidget({
   id: TIMER,
   name: 'Timer',
-  sizes: ['3x2', '2x2', '3x3'],
+  sizes: ['3x2'],
   parse: noSettings,
   Preview: TimerPreview,
   Component: TimerTile,

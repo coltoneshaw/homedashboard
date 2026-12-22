@@ -1,5 +1,5 @@
 import { Group, Stack, Switch, TextInput } from '@mantine/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Sounds, SoundsInput } from '@/lib/wire';
 import { Button, Panel, Text, Title } from '@/shared/ds';
 import { useSaveSounds, useSounds } from '@/shared/sounds';
@@ -65,6 +65,9 @@ function Time({
   onSave: (value: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
   return (
     <TextInput
       type="time"

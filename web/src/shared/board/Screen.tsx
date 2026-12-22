@@ -130,7 +130,6 @@ export function Screen({ children, people, ...frame }: Frame) {
       <SheetHost />
       <AlertHost />
       <SoundHost />
-
       <LockHost />
     </WallScreen>
   );
