@@ -83,6 +83,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		Integration:    ynab.Key,
 		Open:           openBudget,
 		Check:          s.checkSpending,
+		Suggest:        s.suggestSpending,
 		Since:          s.keptSince,
 		Read:           s.readSpending,
 	}}
@@ -372,4 +373,39 @@ func (s *Service) readSpending(ctx context.Context, ask home.GoalAsk) (home.Goal
 		})
 	}
 	return answer, nil
+}
+
+// suggestSpending is the budget's own target for what was picked, to be
+// copied once into the form. Only a target to spend each month counts: the
+// kind "spend", falling due every month. A pot (balance, balance by, debt),
+// a set-aside and a yearly or other sinking target never do. When any picked
+// category has no such target, nothing is suggested. goal_percent and
+// spent_milli are never read.
+func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (quantity.Quantity, bool, error) {
+	cats, groups := picked[fieldCategories], picked[fieldGroup]
+	if (len(cats) == 0) == (len(groups) == 0) || len(groups) > 1 {
+		return 0, false, nil
+	}
+	all, err := listTargets(ctx, s.deps.DB)
+	if err != nil {
+		return 0, false, fmt.Errorf("money: suggest spending: %w", err)
+	}
+	var sum int64
+	found := 0
+	for i := range all {
+		c := &all[i]
+		if len(groups) == 1 && c.GroupRef != groups[0] || len(cats) > 0 && !slices.Contains(cats, c.Ref) {
+			continue
+		}
+		found++
+		t := c.Target
+		if t.Kind != source.TargetSpend || t.AmountMilli <= 0 || t.IsSinking() {
+			return 0, false, nil
+		}
+		sum += t.AmountMilli
+	}
+	if found == 0 || (len(cats) > 0 && found != len(cats)) {
+		return 0, false, nil
+	}
+	return quantity.Quantity(sum), true, nil
 }
