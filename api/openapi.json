@@ -7886,7 +7886,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.created",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8014,7 +8014,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.changed",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8160,7 +8160,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.restored",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8220,7 +8220,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.put_away",
         "x-module": "goals",
         "x-topics": [
           "goals"

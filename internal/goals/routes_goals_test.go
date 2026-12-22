@@ -54,6 +54,10 @@ func TestMakeGoalRefusals(t *testing.T) {
 		{"a start that is a date no one has", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.StartOn = "2027-02-30" }, http.StatusUnprocessableEntity},
 		{"a unit the type fixes", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.UnitLabel = "runs" }, http.StatusUnprocessableEntity},
 		{"a start equal to the target", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.StartMilli = b.TargetMilli }, http.StatusUnprocessableEntity},
+		{"a year goal due in another year", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) {
+			b.TypeKey, b.Frame, b.Period, b.Rhythm, b.StartOn, b.DueOn = "count", "year", "", "month", "2027-01-01", "2029-12-31"
+			b.Audience, b.Tracking, b.OwnerIDs = "household", "shared", []int64{}
+		}, http.StatusUnprocessableEntity},
 		{"a zero target is a target", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.TargetMilli = &none }, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -217,6 +221,25 @@ func TestChangeGoal(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		if g := apitest.Decode[wire.GoalDetail](t, resp); g.State != "active" || g.Outcome != "" {
 			t.Errorf("opened %+v", g)
+		}
+	})
+	t.Run("a closed goal", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			change wire.GoalChange
+			status int
+		}{
+			{"closed again", wire.GoalChange{State: s("closed"), Outcome: s("dropped")}, http.StatusConflict},
+			{"opened with an outcome", wire.GoalChange{State: s("active"), Outcome: s("reached")}, http.StatusUnprocessableEntity},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				habit := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "missed"))
+				path := fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID)
+				apitest.WantStatus(t, send(t, w.parent(t), http.MethodPatch, path, tc.change), tc.status)
+				if got := read[wire.GoalDetail](t, w.parent(t), path); got.State != "closed" || got.Outcome != "missed" {
+					t.Errorf("after the refusal the goal reads %q, %q; it must stay as it was", got.State, got.Outcome)
+				}
+			})
 		}
 	})
 	t.Run("a goal that is not there", func(t *testing.T) {

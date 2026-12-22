@@ -180,3 +180,34 @@ func TestPuttingAContainerAwayAndBack(t *testing.T) {
 	apitest.WantStatus(t, put(outer.ID, http.MethodDelete), http.StatusOK)
 	apitest.WantStatus(t, put(inner.ID, http.MethodDelete), http.StatusOK)
 }
+
+func TestPutAwayWithOnlyClosedGoalsAndMakingInOnePutAway(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	done := goals.AContainer(t, w.db, goals.Named("Done"))
+	goals.ACount(t, w.db, goals.PlacedIn(done), goals.ClosedOn(march10, "reached"))
+	away := goals.AContainer(t, w.db, goals.Named("Away"), goals.PutAwayOn(march10))
+	below := goals.AContainer(t, w.db, goals.Named("Below"), goals.Inside(away))
+	parent := w.parent(t)
+
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, containersPath+"/"+strconv.FormatInt(done.ID, 10)+"/put-away", nil), http.StatusOK)
+
+	for _, tc := range []struct {
+		name      string
+		container int64
+		status    int
+	}{
+		{"a container put away", done.ID, http.StatusConflict},
+		{"one put away itself", away.ID, http.StatusConflict},
+		{"one below another put away", below.ID, http.StatusConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := aNewHabit(w, tc.container)
+			apitest.WantStatus(t, send(t, parent, http.MethodPost, "/api/v1/goals", body), tc.status)
+		})
+	}
+	t.Run("one brought back", func(t *testing.T) {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, containersPath+"/"+strconv.FormatInt(done.ID, 10)+"/put-away", nil), http.StatusOK)
+		apitest.WantStatus(t, send(t, parent, http.MethodPost, "/api/v1/goals", aNewHabit(w, done.ID)), http.StatusOK)
+	})
+}
