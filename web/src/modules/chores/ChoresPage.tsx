@@ -1,4 +1,4 @@
-import { BoardPage, useFamily } from '@/shared/board';
+import { BoardPage, Page, useFamily } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from './api/useChoresBoard';
@@ -27,21 +27,28 @@ The Chores screen, a board: each person's jobs, the week, the star bank, the job
 export function ChoresPage() {
   const board = useChoresBoard();
   const { people: family } = useFamily();
+  // Until the answer comes the page is only its frame, with the loading or the error in it.
+  if (!board.data) {
+    return (
+      <Page title="Chores · this week">
+        <QueryState query={board} errorTitle="Could not load the chores">
+          {() => null}
+        </QueryState>
+      </Page>
+    );
+  }
+  const { people } = board.data;
   return (
-    <QueryState query={board} errorTitle="Could not load the chores">
-      {({ people }) => (
-        <BoardPage
-          board="chores"
-          defaults={defaultsFor(people.map((person) => person.personId))}
-          title="Chores · this week"
-          people={family.flatMap((who) => {
-            const person = people.find((candidate) => candidate.personId === who.id);
-            return person
-              ? { id: who.id, name: who.name, color: who.color, left: person.leftThisWeek }
-              : [];
-          })}
-        />
-      )}
-    </QueryState>
+    <BoardPage
+      board="chores"
+      defaults={defaultsFor(people.map((person) => person.personId))}
+      title="Chores · this week"
+      people={family.flatMap((who) => {
+        const person = people.find((candidate) => candidate.personId === who.id);
+        return person
+          ? { id: who.id, name: who.name, color: who.color, left: person.leftThisWeek }
+          : [];
+      })}
+    />
   );
 }
