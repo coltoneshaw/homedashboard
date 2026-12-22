@@ -63,7 +63,8 @@ describe('PersonPage', () => {
   it('offers the faces when nobody has that id', async () => {
     renderUi(page, { route: '/me/99' });
     expect(screen.getByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /Wren/ }));
+    // The picker's face, by the name under it: the dock's face only says who is here.
+    await userEvent.click(screen.getByRole('heading', { name: 'Wren' }));
     expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
   });
 });

@@ -75,14 +75,21 @@ func (s *Service) ClearPIN(ctx context.Context, personID int64) error {
 	return s.storePinHash(ctx, personID, nil)
 }
 
+// storePinHash saves the PIN, ends the person's sessions and forgets the
+// wrong guesses in one transaction. If any step fails none of them is kept,
+// so a PIN is never saved while the old sessions stay open. The throttle
+// clear is inside it so a saved PIN never leaves a screen locked by guesses.
 func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string) error {
-	if err := s.db.PersonSetPinHash(ctx, personID, hash); err != nil {
-		return fmt.Errorf("auth: store pin: %w", err)
-	}
-	if err := s.db.PinSessionEndForPerson(ctx, personID); err != nil {
-		return fmt.Errorf("auth: store pin: %w", err)
-	}
-	if err := s.db.PinThrottleClear(ctx); err != nil {
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
+			return err
+		}
+		if err := s.db.PinSessionEndForPersonTx(ctx, tx, personID); err != nil {
+			return err
+		}
+		return s.db.PinThrottleClearTx(ctx, tx)
+	})
+	if err != nil {
 		return fmt.Errorf("auth: store pin: %w", err)
 	}
 	return nil

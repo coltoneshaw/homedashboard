@@ -11,10 +11,9 @@ import { WidgetTile } from './WidgetTile';
 const pot: Metric = {
   id: 'pot',
   name: 'Camp pot',
-  place: 'Money',
-  type: 'limit',
-  progress: { kind: 'number', value: 3, target: 5, unit: 'jobs' },
-  status: 'on-track',
+  group: 'Money',
+  kind: 'limit',
+  reading: { percent: 60, big: '3', small: 'of 5 jobs' },
 };
 
 function Tile({ id }: { id: string }) {

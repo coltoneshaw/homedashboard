@@ -27,6 +27,11 @@ export interface CatalogueEntry {
     */
     settings: readonly { key: string; label: string; kind: string }[];
     /**
+    The kind of thing it shows, for a widget that only goes on a board for
+    one thing of that kind.
+    */
+    subject?: string;
+    /**
     True for a widget that only goes on one person's board.
     */
     isPersonal: boolean;
@@ -34,6 +39,10 @@ export interface CatalogueEntry {
     True for a widget offered only on a board behind the parent PIN.
     */
     isParentsOnly: boolean;
+    /**
+    The other modules that must be on for it to be offered, for a widget that needs any.
+    */
+    needs?: readonly string[];
     /**
     The notice types whose count the tile carries.
     */
@@ -69,8 +78,10 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       sizes: widget.sizes,
       isRepeatable: widget.isRepeatable,
       settings: widget.fields,
+      ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
+      ...(widget.needsModules.length > 0 && { needs: widget.needsModules }),
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),
