@@ -326,3 +326,6 @@ const isHidden = useIsNumbersHidden();
 ### SpendCalendar
 <SpendCalendar month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" />
 // levels: 0 to 4 per day, index 0 is the 1st
+
+### MoreForParents
+<MoreForParents onAsk={askForPin} />
