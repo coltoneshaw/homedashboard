@@ -186,6 +186,17 @@ type Event struct {
 	Kind      string
 	DayLabel  string
 	TimeLabel string
+	// Sources are the calendars the event is on, by person then feed. Empty
+	// for a date another feature contributes.
+	Sources []EventFeed
+}
+
+// EventFeed is one calendar an event is on. Name is "Busy" for a calendar
+// that shows only its times.
+type EventFeed struct {
+	FeedID   int64
+	Name     string
+	PersonID int64
 }
 
 // EventSource is the calendar: stored entries expanded, masked for the

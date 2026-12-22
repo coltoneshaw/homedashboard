@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -205,11 +206,39 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if !sight.Can(true, feedThing(e.FeedID), feedsThing) {
 		return nil, kit.Fail(ctx, s.deps.Log, store.ErrNotFound)
 	}
-	shownAs := shown(&e, local)
+	// The same event on other calendars the viewer sees is this one too.
+	near, err := listShownEvents(ctx, s.deps.DB, e.StartsAt, e.EndsAt.Add(time.Millisecond))
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	mine := shown(&e, local)
+	key := keyOf(&mine)
+	var seen []home.Event
+	keptBy := map[string]*event{}
+	for i := range near {
+		if !sight.Can(true, feedThing(near[i].FeedID), feedsThing) {
+			continue
+		}
+		as := shown(&near[i], local)
+		if near[i].ID == e.ID || keyOf(&as) == key {
+			seen = append(seen, as)
+			keptBy[as.ID] = &near[i]
+		}
+	}
+	shownAs := mine
+	chosen := &e
+	merged := mergeSame(seen)
+	for i := range merged {
+		m := &merged[i]
+		if slices.ContainsFunc(m.Sources, func(f home.EventFeed) bool { return f.FeedID == e.FeedID }) {
+			shownAs, chosen = *m, keptBy[m.ID]
+			break
+		}
+	}
 	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
 	if !shownAs.Masked {
-		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
-		for _, g := range e.Guests {
+		out.Location, out.Notes, out.Link = chosen.Location, chosen.Notes, chosen.Link
+		for _, g := range chosen.Guests {
 			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
 		}
 	}
