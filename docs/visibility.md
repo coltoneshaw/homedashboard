@@ -80,6 +80,7 @@ A budget group read before groups were kept by YNAB's id has none until the budg
 Who sees something is this document. Who arranges a board is a second, smaller rule, kept beside the boards (`canArrange`, `internal/httpapi/routes_boards.go`) and not a visibility rule:
 
 - **A person's page is theirs.** The board `me.<id>` belongs to that person. Every other board (Today, Money, a module's page) is the whole family's.
+- **A board a parent made is the parents'.** A parent makes, names and removes boards (`/made-boards`); each is a thing `board.<key>` in Admin, Visibility, starting for the parents alone (or Everyone, if the maker said so). Only parents arrange, rename or remove one, even a child who may see it; a reader who may not see it gets 404 on every route for it, as for a key nothing answers. Removing one takes its arrangement and its rule and touches nothing its tiles showed.
 - **A parent arranges any board.** A person arranges their own page, signed in as themselves. Nobody else arranges anything: not a brother or sister, not the wall with nobody signed in, not a token without the admin scope.
 - **A parent can lock a kid's page** (Admin, People, "Can arrange their own page"; `people.board_locked`). Nobody starts locked. A locked kid's page is arranged only by a parent.
 - **The server says and the server holds.** `GET /boards/{key}` answers `canArrange` for whoever asked, and the Arrange button is on the screen only when it is true. `PUT` and `DELETE` are refused with 403 for anyone else.

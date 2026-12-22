@@ -1,6 +1,7 @@
 import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
+import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
   approvalsWidget,
@@ -22,4 +23,12 @@ export const moneyModule = defineModule({
   routes: [{ path: '/money', Component: MoneyPage }],
   widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
   metrics: moneyMetrics,
+  admin: [
+    {
+      path: 'money',
+      label: 'Money',
+      about: 'Which categories are spending money and which build up, like a sinking fund.',
+      Component: MoneyAdmin,
+    },
+  ],
 });

@@ -1,5 +1,7 @@
 import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
+import type { MantineTheme } from '@mantine/core';
+import { wallVariables } from './wallVariables';
 import { everyday, presetOf, presets } from './presets';
 import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
 
@@ -125,6 +127,23 @@ describe('presets', () => {
       expect(
         Math.max(contrast(chalk[0], banner), contrast(surfaces.onFill, banner)),
       ).toBeGreaterThanOrEqual(READABLE);
+    },
+  );
+});
+
+describe('daylight bar colours', () => {
+  it.each(presets.map((preset) => [preset.name, preset] as const))(
+    '%s resolves a night and a day colour in both schemes',
+    (_name, preset) => {
+      const resolved = wallVariables({ other: { preset } } as unknown as MantineTheme);
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const name of ['--wall-daylight-night', '--wall-daylight-day'] as const) {
+          expect(resolved[scheme][name]).toMatch(/^#[0-9a-f]{6}$/);
+        }
+        expect(resolved[scheme]['--wall-daylight-night']).not.toBe(
+          resolved[scheme]['--wall-daylight-day'],
+        );
+      }
     },
   );
 });

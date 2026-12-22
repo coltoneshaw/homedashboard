@@ -8,11 +8,11 @@ import (
 )
 
 func init() {
-	// 00032_goals.sql: a row in each of its six tables, so the round trip
+	// 00033_goals.sql: a row in each of its six tables, so the round trip
 	// runs its Down over rows. A list of steps is the one shape that puts a
 	// row in all six: a container, a goal in it, the kid on the goal, the
 	// kid's track, a step, and an entry that ticks the step.
-	registerRoundTrip("32_goals", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("33_goals", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `

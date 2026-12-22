@@ -4,6 +4,12 @@
 #
 #   POSTGRES_PASSWORD=... docker compose -f deploy/compose.yml up -d --build
 #
+# Connection secrets (INTEGRATIONS_SEAL_KEY and every INTEGRATION_<KEY>_<NAME>)
+# are not listed here, because the connection keys change. They go in an env
+# file on the host, deploy/app.env by default or the path in APP_ENV_FILE
+# (relative to deploy/), mode 600, never committed. See deploy/app.env.example
+# and the README's "Deploying" section. The file is optional.
+#
 # Required values use `:?` so a missing secret stops `up` with its name
 # instead of starting a database with an empty password. CI parses this file
 # (`docker compose config`) so a typo is found before a deploy is.
@@ -36,6 +42,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - path: ${APP_ENV_FILE:-./app.env}
+        required: false
     environment:
       DATABASE_URL: postgres://homedashboard:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/homedashboard?sslmode=disable
       # A deployment migrates on start; the dev loop never does (see the

@@ -71,6 +71,7 @@ import type {
   LivePing,
   MoneyBudget,
   MoneyCategory,
+  MoneyCategoryKind,
   MoneyGroup,
   MoneyMonth,
   Person,
@@ -1114,6 +1115,22 @@ function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
     name: 'Everyday',
     percent: 58,
     months: [moneyMonth({ month: '2026-11-01', percent: 95 }), moneyMonth({ percent: 58 })],
+    ...overrides,
+  };
+}
+
+/**
+A category as a parent sorts it: Groceries, spending money as its target says.
+*/
+export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): MoneyCategoryKind {
+  return {
+    id: 'money.category.c-groceries',
+    name: 'Groceries',
+    group: 'Everyday',
+    is: 'spending',
+    byTarget: 'spending',
+    target: 'Spent every month',
+    chosen: 'target',
     ...overrides,
   };
 }
