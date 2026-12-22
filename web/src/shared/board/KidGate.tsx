@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
-import { Dialog, everyday, PinPad, Text, ThemedMantine } from '@/shared/ds';
+import { Dialog, everyday, Text, ThemedMantine } from '@/shared/ds';
+import { PinAsk } from './PinAsk';
 import { useFamily } from './useFamily';
 import { forgetWhatAParentWasSent, useSession, useStartPin } from './useSession';
 import { useLeave } from './useScreenLock';
@@ -27,6 +28,10 @@ interface KidGateProperties {
   asks the server for nothing, until then.
   */
   children: ReactNode;
+  /**
+  What the PIN opens, as it follows "to open": "your money".
+  */
+  purpose?: string;
 }
 
 const NO_PIN_SET = 409;
@@ -40,14 +45,19 @@ each of them is sent. When the kid's PIN ends, or the page is left, what was
 fetched for them is dropped and the PIN session is ended, so the next person
 at the wall is not shown it.
 */
-export function KidGate({ personId, onClose, backdrop, children }: KidGateProperties) {
+export function KidGate({
+  personId,
+  onClose,
+  backdrop,
+  children,
+  purpose = 'this page',
+}: KidGateProperties) {
   const client = useQueryClient();
   const session = useSession();
   const { people } = useFamily();
   const start = useStartPin();
   const leave = useLeave();
   const kid = people.find((person) => person.id === personId);
-  const name = kid?.name ?? 'Your';
 
   const who = session.data;
   const isTheKid = who?.role === 'kid' && who.personId === personId;
@@ -88,22 +98,17 @@ export function KidGate({ personId, onClose, backdrop, children }: KidGateProper
           start.reset();
           onClose();
         }}
-        title={`${name}'s PIN`}
+        title={kid ? `${kid.name}'s PIN` : 'Your PIN'}
         centered
         size="lg"
       >
         <Stack gap="lg" align="center">
           {hasNoPin ? (
-            <Text kind="strong">{`${name} has no PIN yet. Ask a parent to set one in Admin.`}</Text>
+            <Text kind="strong">{`${kid ? kid.name : 'This person'} has no PIN yet. Ask a parent to set one in Admin.`}</Text>
           ) : (
             <>
-              <Text kind="strong">{`${name}, tap your PIN to open your money`}</Text>
-              <PinPad
-                {...(start.error ? { error: start.error.message } : {})}
-                onComplete={(pin) => {
-                  start.mutate({ pin, personId });
-                }}
-              />
+              <Text kind="strong">{`Tap your PIN to open ${purpose}`}</Text>
+              <PinAsk start={start} who={{ personId }} />
             </>
           )}
         </Stack>

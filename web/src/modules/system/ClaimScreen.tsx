@@ -174,6 +174,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
   const asked = useRef(false);
 
   const ask = () => {
+    if (start.isPending) return;
     setBlocked(undefined);
     finish.reset();
     start.mutate(undefined, {
@@ -272,7 +273,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
         <Text size="xl" tone="quiet">
           {start.error.message}
         </Text>
-        <Button size="xl" onClick={ask}>
+        <Button size="xl" loading={start.isPending} onClick={ask}>
           New code
         </Button>
       </Frame>
@@ -289,13 +290,21 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
         <Title order={1} ta="center">
           Code ran out
         </Title>
-        <Button size="xl" onClick={ask}>
+        <Button size="xl" loading={start.isPending} onClick={ask}>
           New code
         </Button>
       </Frame>
     );
   } else {
-    body = <Live code={held.code} left={minutesLeft(expiresAt - now)} onNew={ask} foot={foot} />;
+    body = (
+      <Live
+        code={held.code}
+        left={minutesLeft(expiresAt - now)}
+        onNew={ask}
+        isBusy={start.isPending}
+        foot={foot}
+      />
+    );
   }
 
   return <ThemedMantine surface={everyday}>{body}</ThemedMantine>;
@@ -308,11 +317,13 @@ function Live({
   code,
   left,
   onNew,
+  isBusy,
   foot,
 }: {
   code: string;
   left: string;
   onNew: () => void;
+  isBusy: boolean;
   foot: ReactNode;
 }) {
   const { isCopied, copy } = useCopy(code);
@@ -332,7 +343,7 @@ function Live({
         >
           Copy code
         </Button>
-        <Button kind="quiet" size="xl" onClick={onNew}>
+        <Button kind="quiet" size="xl" loading={isBusy} onClick={onNew}>
           New code
         </Button>
         <Text size="sm" role="status" tone="quiet" miw="4rem">

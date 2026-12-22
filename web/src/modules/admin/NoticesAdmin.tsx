@@ -81,7 +81,10 @@ export function NoticesAdmin() {
                     <Button
                       kind="quiet"
                       aria-label={`Take down: ${notice.title}`}
+                      loading={clear.isPending && clear.variables === notice.id}
+                      disabled={clear.isPending}
                       onClick={() => {
+                        if (clear.isPending) return;
                         clear.mutate(notice.id);
                       }}
                     >

@@ -101,6 +101,7 @@ export function MoneyAdmin() {
                 kind="soft"
                 label={`Edit ${category.name}`}
                 onClick={() => {
+                  save.reset();
                   setDraft({
                     id: category.id,
                     name: category.name,
@@ -117,6 +118,7 @@ export function MoneyAdmin() {
       <Dialog
         opened={draft !== undefined}
         onClose={() => {
+          save.reset();
           setDraft(undefined);
         }}
         title={`Edit ${draft?.name ?? ''}`}
@@ -132,7 +134,9 @@ export function MoneyAdmin() {
               value={draft}
               onChange={setDraft}
               error={save.error?.message}
+              isBusy={save.isPending}
               onSubmit={(done) => {
+                if (save.isPending) return;
                 save.mutate(
                   { id: done.id, kind: done.chosen },
                   {

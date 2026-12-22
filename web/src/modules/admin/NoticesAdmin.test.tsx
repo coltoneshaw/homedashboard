@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
+import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
 const garage: Notice = {
@@ -52,5 +53,27 @@ describe('NoticesAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send a test' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Send an urgent test' }));
     expect(sent).toHaveLength(2);
+  });
+
+  it('two quick taps on Take down send one request', async () => {
+    let deletes = 0;
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: [garage] }),
+      'DELETE /notices/{id}': () => {
+        deletes += 1;
+        return new Response(null, { status: 204 });
+      },
+    });
+    const { release } = holdWrites();
+    renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });
+    const take = await screen.findByRole('button', { name: 'Take down: The garage is open' });
+    await userEvent.click(take);
+    await userEvent.click(take);
+    release();
+    await waitFor(() => {
+      expect(deletes).toBe(1);
+    });
+    expect(screen.queryByText('That did not work')).toBeNull();
   });
 });
