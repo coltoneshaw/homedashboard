@@ -18,6 +18,10 @@ interface PinPadProperties {
   Shown under the dots: "That PIN is not right".
   */
   error?: string;
+  /**
+  True while a try is being checked: the keys are off and no digit is taken.
+  */
+  isBusy?: boolean;
 }
 
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
@@ -25,9 +29,10 @@ const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 /**
 Big number keys for a parent PIN. Mantine's PinInput shows how many digits are typed, never the digits; the keys are the only way in, so no keyboard pops up on the wall.
 */
-export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
+export function PinPad({ length = 4, onComplete, error, isBusy = false }: PinPadProperties) {
   const [typed, setTyped] = useState('');
   const press = (digit: string) => {
+    if (isBusy) return;
     const next = typed + digit;
     if (next.length >= length) {
       setTyped('');
@@ -60,6 +65,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
             key={digit}
             kind="quiet"
             size="lg"
+            disabled={isBusy}
             onClick={() => {
               press(digit);
             }}
@@ -71,6 +77,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
         <Button
           kind="quiet"
           size="lg"
+          disabled={isBusy}
           onClick={() => {
             press('0');
           }}
@@ -81,6 +88,7 @@ export function PinPad({ length = 4, onComplete, error }: PinPadProperties) {
           kind="bare"
           size="lg"
           aria-label="Delete"
+          disabled={isBusy}
           onClick={() => {
             setTyped(typed.slice(0, -1));
           }}

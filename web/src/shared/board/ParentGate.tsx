@@ -1,5 +1,6 @@
 import { Stack } from '@mantine/core';
-import { Dialog, PinPad, Text } from '@/shared/ds';
+import { Dialog, Text } from '@/shared/ds';
+import { PinAsk } from './PinAsk';
 import { useStartPin } from './useSession';
 
 interface ParentGateProperties {
@@ -40,18 +41,12 @@ export function ParentGate({ purpose, isOpen, onClose, onUnlocked }: ParentGateP
     >
       <Stack gap="lg" align="center">
         <Text kind="strong">Tap your PIN</Text>
-        <PinPad
-          {...(start.error ? { error: start.error.message } : {})}
-          onComplete={(pin) => {
-            start.mutate(
-              { pin, parentOnly: true },
-              {
-                onSuccess: () => {
-                  start.reset();
-                  onUnlocked();
-                },
-              },
-            );
+        <PinAsk
+          start={start}
+          who={{ parentOnly: true }}
+          onSignedIn={() => {
+            start.reset();
+            onUnlocked();
           }}
         />
       </Stack>

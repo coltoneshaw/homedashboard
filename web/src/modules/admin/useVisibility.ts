@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
-import type { Visibility, VisibilityInput, VisibilityRule, VisibleThing } from '@/lib/wire';
+import type { VisibilityRule } from '@/lib/wire';
 
 /**
 Who besides the parents sees a thing: the whole family, the children named, or nobody.
@@ -10,22 +11,9 @@ Who besides the parents sees a thing: the whole family, the children named, or n
 export type Audience = Pick<VisibilityRule, 'audience' | 'personIds'>;
 
 /**
-True when two answers let the same people see.
-*/
-export function isSameAudience(one: Audience, other: Audience): boolean {
-  return (
-    one.audience === other.audience &&
-    (one.audience !== 'people' ||
-      (one.personIds.length === other.personIds.length &&
-        one.personIds.every((id) => other.personIds.includes(id))))
-  );
-}
-
-/**
 Everything the modules keep that can be shown to some of the family, and
-who sees each. The server works out the same answer for every reader
-(`kit.Sees`): the nearest rule above a thing decides, and with none, the
-thing's own `isOpen`.
+who sees each. The server works out who sees a thing (`effective`, and
+`inheritedFrom` when a rule above decides); the screen only draws it.
 */
 export function useVisibility() {
   const query = useQuery({
@@ -34,63 +22,67 @@ export function useVisibility() {
     retry: false,
     staleTime: 30_000,
   });
-  const things = query.data?.things ?? [];
-  const rules = query.data?.rules ?? [];
-  const ruleFor = (id: string) => rules.find((rule) => rule.thing === id);
-  /**
-  Who sees a thing with no rule of its own: who sees the thing it is in, or
-  at the top, whoever its module says.
-  */
-  const inherited = (thing: VisibleThing): Audience => {
-    const parent = things.find((each) => each.id === thing.parent);
-    if (parent) return ruleFor(parent.id) ?? inherited(parent);
-    return { audience: thing.isOpen ? 'everyone' : 'parents', personIds: [] };
-  };
-  return {
-    query,
-    things,
-    ruleFor,
-    inherited,
-    seen: (thing: VisibleThing): Audience => ruleFor(thing.id) ?? inherited(thing),
-    /**
-    Who sees the thing a thing is in; the parents alone, above the top.
-    */
-    above: (thing: VisibleThing): Audience => {
-      const parent = things.find((each) => each.id === thing.parent);
-      return parent
-        ? (ruleFor(parent.id) ?? inherited(parent))
-        : { audience: 'parents', personIds: [] };
-    },
-  };
+  return { query, things: query.data?.things ?? [] };
 }
 
 /**
-Says who sees a thing. An answer that is what the thing would have anyway
-is kept as no rule at all, so it goes on following what it is in. This
-screen shows the answer at once and the server's follows.
+Says who sees a thing, or clears its own rule so it follows what it is in.
+Every pick is sent, even when it is what the thing already has: the server
+decides, and a rule on the thing itself is how a parent pins it. A write in
+flight blocks the next, so a double tap sends once.
 */
 export function useSetVisibility() {
-  const client = useQueryClient();
   const put = useChange(
     'PUT /visibility/{thing}',
-    ({ thing, ...body }: VisibilityInput & { thing: string }) => ({ path: { thing }, body }),
+    ({ thing, audience, personIds }: Audience & { thing: string }) => ({
+      path: { thing },
+      body: { audience, personIds: [...personIds] },
+    }),
   );
   const forget = useChange('DELETE /visibility/{thing}', (thing: string) => ({
     path: { thing },
   }));
+  const [isBusy, setBusy] = useState(false);
+  const [error, setError] = useState<Error>();
+  const running = useRef(false);
+
+  const didSettle = async (writes: readonly Promise<unknown>[]) => {
+    const results = await Promise.allSettled(writes);
+    const refused = results.find((result) => result.status === 'rejected');
+    if (!refused) return true;
+    const reason: unknown = refused.reason;
+    setError(reason instanceof Error ? reason : new Error('That did not work.'));
+    return false;
+  };
+  const didRunOnce = async (start: () => readonly Promise<unknown>[]) => {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(true);
+    setError(undefined);
+    const isDone = await didSettle(start());
+    running.current = false;
+    setBusy(false);
+    return isDone;
+  };
+
   return {
-    give: (thing: string, { audience, personIds }: Audience, isSameAsInherited: boolean) => {
-      const held = client.getQueryData<Visibility>(qk.visibility.list());
-      const rules = held?.rules ?? [];
-      const rest = rules.filter((rule) => rule.thing !== thing);
-      if (held)
-        client.setQueryData<Visibility>(qk.visibility.list(), {
-          ...held,
-          rules: isSameAsInherited ? rest : [...rest, { thing, audience, personIds }],
-        });
-      if (!isSameAsInherited) put.mutate({ thing, audience, personIds: [...personIds] });
-      else if (rest.length !== rules.length) forget.mutate(thing);
+    /**
+    Writes the audience on each thing. True when the server took them all.
+    */
+    give: (things: readonly string[], { audience, personIds }: Audience) =>
+      didRunOnce(() => things.map((thing) => put.mutateAsync({ thing, audience, personIds }))),
+    /**
+    Clears each thing's own rule. True when the server took them all.
+    */
+    clear: (things: readonly string[]) =>
+      didRunOnce(() => things.map((thing) => forget.mutateAsync(thing))),
+    /**
+    Forgets the last refusal, for when the dialog closes.
+    */
+    reset: () => {
+      setError(undefined);
     },
-    error: put.error ?? forget.error,
+    isBusy,
+    error,
   };
 }

@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { Session } from '@/lib/wire';
-import { Dialog, PinPad, Text } from '@/shared/ds';
+import { Dialog, Text } from '@/shared/ds';
+import { PinAsk } from './PinAsk';
 import { useStartPin } from './useSession';
 
 interface PersonGateProperties {
@@ -43,18 +44,12 @@ export function PersonGate({ person, isOpen, onClose, onSignedIn }: PersonGatePr
       {person.hasPin ? (
         <Stack gap="lg" align="center">
           <Text kind="strong">Tap your PIN</Text>
-          <PinPad
-            {...(start.error ? { error: start.error.message } : {})}
-            onComplete={(pin) => {
-              start.mutate(
-                { pin, personId: person.id },
-                {
-                  onSuccess: (session) => {
-                    start.reset();
-                    onSignedIn(session);
-                  },
-                },
-              );
+          <PinAsk
+            start={start}
+            who={{ personId: person.id }}
+            onSignedIn={(session) => {
+              start.reset();
+              onSignedIn(session);
             }}
           />
         </Stack>
