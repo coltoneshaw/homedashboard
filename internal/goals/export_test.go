@@ -46,6 +46,8 @@ var (
 	StartingOn  = startingOn
 	ClosedOn    = closedOn
 	Logged      = logged
+	GetGoal     = getGoal
+	VoidEntry   = voidEntry
 	EnteredBy   = enteredBy
 	DoneBy      = doneBy
 	Ticking     = ticking
