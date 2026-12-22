@@ -20,6 +20,8 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     yarn install --immutable
 COPY web/ ./
 COPY internal/httpapi/webui/.keep /src/internal/httpapi/webui/.keep
+# The quantity cases are shared with the Go tests; the type-check reads them.
+COPY internal/quantity/testdata/cases.json /src/internal/quantity/testdata/cases.json
 RUN yarn build
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build

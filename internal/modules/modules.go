@@ -9,6 +9,8 @@
 //   - Jobber: its background jobs, which rest while the module is off.
 //   - home.Integrator: the outside systems it uses. One that declares a
 //     Sync gets its job from here too.
+//   - home.GoalOfferer: the things it has that can become goals, and the
+//     numbers for them.
 //   - Seeder: its sample rows.
 //   - Starter and Stopper: what it does when its module comes on and goes
 //     off, at boot, at shutdown and when a parent flips the switch.
@@ -328,6 +330,15 @@ func (r *Registry) connect() {
 				for i := range declared {
 					declared[i].Module = m.ID
 					src.Integrations = append(src.Integrations, declared[i])
+				}
+			}
+			if v, ok := svc.(home.GoalOfferer); ok {
+				offered := v.GoalOffers()
+				for i := range offered {
+					// A copy: the service's own list keeps no module.
+					offer := offered[i]
+					offer.Module = m.ID
+					src.GoalOffers = append(src.GoalOffers, offer)
 				}
 			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {
