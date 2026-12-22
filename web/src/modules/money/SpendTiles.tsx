@@ -16,12 +16,7 @@ import {
   tileSpan,
 } from '@/shared/ds';
 import { Cents } from './amounts';
-import {
-  againstLastWeek,
-  bigDayCount,
-  biggestDay,
-  dearestWeekday,
-} from './budgetFacts';
+import { againstLastWeek, bigDayCount, biggestDay, dearestWeekday } from './budgetFacts';
 import classes from './Money.module.css';
 import { FAINT } from './colors';
 import { Big, Dot } from './parts';

@@ -1,7 +1,16 @@
 import { Box, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, limitFill, limitMark, ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
+import {
+  Figure,
+  limitFill,
+  limitMark,
+  ListRow,
+  RowList,
+  rowsForSize,
+  Text,
+  tileSpan,
+} from '@/shared/ds';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords } from './amounts';
 import { categoryWords, limitCounts } from './budgetFacts';
