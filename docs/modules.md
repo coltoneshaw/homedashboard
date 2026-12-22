@@ -158,10 +158,14 @@ export const meals = defineModule({
   board: mealsBoard, // its screen and dock item, with a default layout
   widgets: [dinnerTonight, mealWeek, groceryList, stock],
   sheets: [recipeSheet, dinnerPicker],
+  goalOffers: [defineGoalOffer({ type: 'meals.dinners', icon: IconToolsKitchen2 })], // the screen half of what it offers Goals
+  goalTemplates: [dinnersTemplate], // ready-made goals; `defineGoalTemplate`
   notifications: [toBuy],
   admin: [mealsAdmin],
 });
 ```
+
+`goalOffers` and `goalTemplates` are the web half of the plug-in seam (`docs/goals/architecture/04-plugin-seam.md`, section 6). An offer's `type` and a template's `id` start with the module's id and a dot. A template's `type` is one of its own module's offers or a built-in type with no dot. The registry refuses two offers for one type and two templates with one id, and `templateProblems` (held by `app/modules.test.ts`) says what is wrong with a list.
 
 `app/modules.ts` is the one list. The router, the dock, Admin's navigation, the tile picker, the sheet host and the `/design` gallery are all derived from it.
 

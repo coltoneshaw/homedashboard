@@ -138,6 +138,10 @@ defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
 
 A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
 
+## A goal template's board
+
+A `goalTemplate` (`docs/modules.md`) starts a new goal's board with tiles it names by widget id, such as `goals.goal` beside its own module's widgets. A string is not an import, so the layering rule does not stop it. A tile of another module keeps that module's rules: it is dropped while that module is off or when its `needs` are not met, and its size must be one of that widget's `sizes`. `templateProblems` checks the names and sizes over the real list.
+
 ## The grid a board is on
 
 A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from "Size of the grid": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.

@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react';
 import type { DockItem } from '@/shared/ds';
+import type { GoalOfferUi } from './goalOffer';
+import type { GoalTemplate } from './goalTemplate';
 import type { MetricSource } from './metric';
 import type { Sheet } from './sheet';
 import type { Widget } from './widget';
@@ -62,6 +64,14 @@ export interface Module {
   Where the numbers it keeps come from, for a tile or a goal to follow.
   */
   metrics?: MetricSource;
+  /**
+  The screen half of the things it offers as goals.
+  */
+  goalOffers?: readonly GoalOfferUi[];
+  /**
+  Ready-made goals it brings.
+  */
+  goalTemplates?: readonly GoalTemplate[];
   /**
   How many things each person still has to do because of this module, by
   person id. The shell adds every module's together for the faces in the dock.
