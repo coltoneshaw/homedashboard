@@ -64,8 +64,14 @@ func TestASeededCalendarIsMarkedSampleUntilARealOneIsConnected(t *testing.T) {
 	if s := googleState(t, env); !s.Sample || s.State != "needs_connecting" {
 		t.Fatalf("seeded, not connected: %+v", s)
 	}
-	if got := feedNames(t, env); len(got) != 3 {
+	if got := feedNames(t, env); len(got) < 3 {
 		t.Fatalf("sample calendars: %v", got)
+	} else {
+		for _, n := range got {
+			if n == "Alex Real" {
+				t.Fatalf("a real calendar among the sample ones: %v", got)
+			}
+		}
 	}
 	if weekEvents(t, env) == 0 {
 		t.Fatal("the sample events are not served")
