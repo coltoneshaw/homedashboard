@@ -29,7 +29,7 @@ func (s *Service) getBoard(ctx context.Context, in *boardInput) (*boardOutput, e
 			return nil, kit.Fail(ctx, s.deps.Log, err)
 		}
 		if date != local.Today && !auth.From(ctx).Parent() {
-			return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("Only a parent can look at another week."))
+			return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("Only a parent can look at another week."))
 		}
 	}
 	board, err := s.board(ctx, date)

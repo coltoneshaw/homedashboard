@@ -11,6 +11,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -168,6 +169,10 @@ func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (cha
 		})
 		return err
 	})
+	if errors.Is(err, store.ErrNotFound) {
+		// Someone else took the tick back first.
+		return s.asIs(ctx, &j, date)
+	}
 	if err = kit.When(err, store.ErrInsufficientStars, spentSentence); err != nil {
 		return change{}, fmt.Errorf("chores: untick job %d: %w", j.ID, err)
 	}
@@ -254,6 +259,13 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("chores: %w", err)
 	}
+	// The to-do route tells nobody for a source, so the source does, as the
+	// chores routes do.
+	event := eventTicked
+	if !done {
+		event = eventUnticked
+	}
+	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
 	return home.TodoChange{Todo: toTodo(&j, &c.item), StarsAdded: c.added}, nil
 }
 

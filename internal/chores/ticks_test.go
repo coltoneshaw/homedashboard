@@ -451,7 +451,7 @@ func TestOnlyAParentLooksAtAnotherWeek(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.owned(t, w.fiID, "weekly", 2)
-	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodGet, "/api/v1/chores?date=2026-12-07", nil), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodGet, "/api/v1/chores?date=2026-12-07", nil), http.StatusConflict)
 	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodGet, "/api/v1/chores?date="+monday, nil), http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, w.env.AsDevice(t), http.MethodGet, "/api/v1/chores", nil), http.StatusOK)
 	if b := w.board(t, w.parent, "?date=2026-12-07"); b.WeekStart != "2026-12-07" || len(b.People[0].Jobs) != 1 || b.People[0].Jobs[0].IsDone {
@@ -483,7 +483,13 @@ func TestTheTodoListTicksThroughTheSameRule(t *testing.T) {
 	if got := todos(); !got.Items[0].Done {
 		t.Fatalf("done: %+v", got.Items)
 	}
+	if want := "chores.ticked: chores,todos,stars"; countOf(w.published(), want) != 1 {
+		t.Fatalf("a tick from the to-do list tells %v, want %q once", w.published(), want)
+	}
 	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodDelete, path, nil), http.StatusOK)
+	if want := "chores.unticked: chores,todos,stars"; countOf(w.published(), want) != 1 {
+		t.Fatalf("an un-tick from the to-do list tells %v, want %q once", w.published(), want)
+	}
 	apitest.WantStatus(t, apitest.Do(t, w.fi, http.MethodPut, "/api/v1/todos/chore/9999/done", nil), http.StatusNotFound)
 }
 
