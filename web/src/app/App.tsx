@@ -1,6 +1,7 @@
 import { AppShell, Group } from '@mantine/core';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
+import { useReloadOnNewVersion } from '@/lib/newVersion';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
 import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
@@ -74,6 +75,7 @@ function ModuleRoutes() {
 export function App() {
   const session = useSession();
   useLiveUpdates(session.data?.kind !== 'none');
+  useReloadOnNewVersion();
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />
