@@ -35,7 +35,7 @@ func (s *Service) registerGoalWrites(api huma.API) {
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
 			"for logging an entry."),
-		kit.Tells("goals.step.set", moduleID)), s.setGoalStepRoute)
+		kit.Tells("goals.step.set", moduleID, "todos")), s.setGoalStepRoute)
 }
 
 type createGoalInput struct {

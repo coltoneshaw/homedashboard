@@ -23,11 +23,11 @@ import (
 
 // todoItem is one to-do with what ticking or un-ticking it needs.
 type todoItem struct {
-	todo    home.Todo
-	goal    *scoredGoal
-	track   *scoredTrack
-	stepID  int64 // zero for a day
-	entryID int64 // the live entry that ticked it; zero when none did
+	todo     home.Todo
+	goal     *scoredGoal
+	track    *scoredTrack
+	stepID   int64   // zero for a day
+	entryIDs []int64 // the live entries that ticked it; none when it is not ticked
 }
 
 // Key names the to-do source.
@@ -74,8 +74,8 @@ func ticksOnList(g *scoredGoal, t *scoredTrack, day dates.Date) bool {
 }
 
 // todoIDOfAsk is the to-do an ask is on the list as; empty when it is on none.
-func todoIDOfAsk(g *scoredGoal, t *scoredTrack, a *wire.GoalAsk) string {
-	if a == nil || !a.IsTickable || !ticksOnList(g, t, g.asOf) {
+func todoIDOfAsk(v *view, g *scoredGoal, t *scoredTrack, a *wire.GoalAsk) string {
+	if _, away := v.tree.PutAwayOn(g.row.ContainerID); away || a == nil || !a.IsTickable || !ticksOnList(g, t, g.asOf) {
 		return ""
 	}
 	if a.StepID != nil {
@@ -107,22 +107,23 @@ func (s *Service) todoItems(ctx context.Context, v *view, day dates.Date) ([]tod
 // todosOf is one track's to-dos for a day: one for a day that counts days; for
 // a list, each step ticked that day and, today, the step it asks for next.
 func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order int) []todoItem {
-	item := func(title string, stepID, entryID int64, n int) todoItem {
+	item := func(title string, stepID int64, entryIDs []int64, n int) todoItem {
 		return todoItem{
 			todo: home.Todo{
 				Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: *t.row.PersonID,
-				Done: entryID != 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
+				Done: len(entryIDs) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
 			},
-			goal: g, track: t, stepID: stepID, entryID: entryID,
+			goal: g, track: t, stepID: stepID, entryIDs: entryIDs,
 		}
 	}
 	if g.def.Shape != score.ShapeSteps {
+		var ticks []int64
 		for i := range t.entries {
 			if t.entries[i].OnDate == day {
-				return []todoItem{item(g.row.Title, 0, t.entries[i].ID, 0)}
+				ticks = append(ticks, t.entries[i].ID)
 			}
 		}
-		return []todoItem{item(g.row.Title, 0, 0, 0)}
+		return []todoItem{item(g.row.Title, 0, ticks, 0)}
 	}
 	var out []todoItem
 	ticked := map[int64]bool{}
@@ -130,11 +131,11 @@ func (g *scoredGoal) todosOf(t *scoredTrack, day dates.Date, today bool, order i
 		e := &t.entries[i]
 		if e.StepID != nil && e.OnDate == day {
 			ticked[*e.StepID] = true
-			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, e.ID, len(out)))
+			out = append(out, item(g.stepTitle(*e.StepID), *e.StepID, []int64{e.ID}, len(out)))
 		}
 	}
 	if a := t.facts.Ask; today && a != nil && a.StepID != 0 && !ticked[a.StepID] {
-		out = append(out, item(g.stepTitle(a.StepID), a.StepID, 0, len(out)))
+		out = append(out, item(g.stepTitle(a.StepID), a.StepID, nil, len(out)))
 	}
 	return out
 }
@@ -203,7 +204,13 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 			}
 			_, err = s.logEntry(ctx, it.goal.row.ID, in, originTodo)
 		default:
-			_, err = s.void(ctx, it.entryID)
+			// Every live entry of the day, so two ticks made at once
+			// are both taken back.
+			for _, entryID := range it.entryIDs {
+				if _, err = s.void(ctx, entryID); err != nil {
+					break
+				}
+			}
 		}
 		if err != nil {
 			return home.TodoChange{}, fmt.Errorf("goals: set todo %q done: %w", id, err)
@@ -212,7 +219,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		if !done {
 			topic = "goals.entry.voided"
 		}
-		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID}})
+		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos"}})
 	}
 	it.todo.Done = done
 	return home.TodoChange{Todo: it.todo}, nil

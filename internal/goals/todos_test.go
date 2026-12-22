@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -81,7 +82,7 @@ func TestTickingAGoalTodoLogsAndUnTickingVoids(t *testing.T) {
 	if len(entries) != 1 || !entries[0].IsVoided {
 		t.Errorf("after un-ticking the goal holds %+v, want the entry voided", entries)
 	}
-	if want := []string{"goals.entry.logged: goals", "goals.entry.voided: goals"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos", "goals.entry.voided: goals,todos"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 
@@ -116,6 +117,43 @@ func TestGoalTodoRefusals(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			apitest.WantStatus(t, send(t, tc.client(), http.MethodPut, todoPath(tc.id), nil), tc.status)
+		})
+	}
+}
+
+func TestGoalTodoListLeavesOutWhatIsNotAskedOrSeen(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	finn := w.env.AsPerson(t, w.finn.ID)
+	asked := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	skipped := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.With(func(g *goals.GoalRow) { g.Weekdays, g.Rhythm = 1, "each" })) // Mondays; the 10th is a Wednesday
+	later := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.StartingOn(dates.New(2027, 3, 11)))
+	private := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	w.forParents(t, goals.GoalThing(private.Goal.ID))
+
+	listed := func(c *apitest.Client, g goals.MadeGoal) bool {
+		return slices.ContainsFunc(goalTodos(t, c, "2027-03-10"), func(td wire.Todo) bool { return td.ID == fmt.Sprint(g.Tracks[0].ID) })
+	}
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		goal   goals.MadeGoal
+		want   bool
+	}{
+		{"a goal asked today", func() *apitest.Client { return finn }, asked, true},
+		{"a weekday the goal skips", func() *apitest.Client { return finn }, skipped, false},
+		{"a day before the goal began", func() *apitest.Client { return finn }, later, false},
+		{"a private goal, for a reader who may not see it", func() *apitest.Client { return finn }, private, false},
+		{"a private goal, for a parent", func() *apitest.Client { return w.parent(t) }, private, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := listed(tc.client(), tc.goal); got != tc.want {
+				t.Errorf("listed is %v, want %v", got, tc.want)
+			}
+			if !tc.want {
+				resp := send(t, tc.client(), http.MethodPut, todoPath(fmt.Sprint(tc.goal.Tracks[0].ID)), nil)
+				apitest.WantStatus(t, resp, http.StatusNotFound)
+			}
 		})
 	}
 }

@@ -229,7 +229,7 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	if g.row.Outcome == "" {
 		out.Ask = w.ask(f)
 		if out.Ask != nil {
-			out.Ask.TodoID = todoIDOfAsk(g, t, out.Ask)
+			out.Ask.TodoID = todoIDOfAsk(v, g, t, out.Ask)
 		}
 	}
 	out.Amounts = amountsOf(g, t)
