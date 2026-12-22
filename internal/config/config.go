@@ -42,7 +42,9 @@ type Config struct {
 	// loop only: writing a migration restarts the server before it is
 	// applied, and a server that stopped then stays down.
 	WaitForMigrations bool
-	// ShutdownTimeout bounds how long in-flight requests get to finish.
+	// ShutdownTimeout bounds how long in-flight requests get to finish after the
+	// drain. SHUTDOWN_TIMEOUT sets it; keep the orchestrator's grace period above
+	// it plus the drain.
 	ShutdownTimeout time.Duration
 
 	// PublicURL is the address people reach the app at, used in enroll links
@@ -90,6 +92,13 @@ type Config struct {
 	PinMaxAge time.Duration
 }
 
+// The bounds of SHUTDOWN_TIMEOUT. Under a second cuts requests off; over five
+// minutes outlasts any grace period an orchestrator gives.
+const (
+	MinShutdownTimeout = time.Second
+	MaxShutdownTimeout = 5 * time.Minute
+)
+
 // ErrNoDatabaseURL is returned when DATABASE_URL is unset.
 var ErrNoDatabaseURL = errors.New("config: DATABASE_URL is required")
 
@@ -99,7 +108,6 @@ func FromEnv() (Config, error) {
 		DatabaseURL:     os.Getenv("DATABASE_URL"),
 		ListenAddr:      getenv("LISTEN_ADDR", "127.0.0.1:8080"),
 		LogFormat:       getenv("LOG_FORMAT", "text"),
-		ShutdownTimeout: 15 * time.Second,
 		SSOProxySecret:  os.Getenv("AUTH_SSO_PROXY_SECRET"),
 		SSOSecretHeader: getenv("AUTH_SSO_SECRET_HEADER", "X-HD-Proxy-Secret"),
 		SSOUserHeader:   getenv("AUTH_SSO_USER_HEADER", "X-authentik-username"),
@@ -136,6 +144,13 @@ func FromEnv() (Config, error) {
 	}
 	if cfg.SSOEnabled, err = parseBool("AUTH_SSO_ENABLED"); err != nil {
 		return Config{}, err
+	}
+	if cfg.ShutdownTimeout, err = parseDuration("SHUTDOWN_TIMEOUT", 15*time.Second); err != nil {
+		return Config{}, err
+	}
+	if cfg.ShutdownTimeout < MinShutdownTimeout || cfg.ShutdownTimeout > MaxShutdownTimeout {
+		return Config{}, fmt.Errorf("config: SHUTDOWN_TIMEOUT must be between %s and %s, got %s",
+			MinShutdownTimeout, MaxShutdownTimeout, cfg.ShutdownTimeout)
 	}
 	if cfg.PinIdleTimeout, err = parseDuration("PIN_IDLE_TIMEOUT", 5*time.Minute); err != nil {
 		return Config{}, err

@@ -9041,7 +9041,7 @@
     },
     "/health": {
       "get": {
-        "description": "Open to anyone.\n\nThe build version and whether the database answers. Answers 503 with the same body when a dependency is down, so a monitor can read the reason.",
+        "description": "Open to anyone.\n\nThe build version and whether the database answers. Answers 503 with the same body when a dependency is down or the server is shutting down, so a monitor can read the reason.",
         "operationId": "get-health",
         "responses": {
           "200": {
