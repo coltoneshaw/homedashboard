@@ -52,11 +52,11 @@ export function WallHeader({ time, period, date, pills, aside }: WallHeaderPrope
       {preset?.decoration === 'lights' ? <Lights /> : null}
       <Group justify="space-between" align="center" gap="lg">
         <Group gap="lg" align="center" wrap="nowrap">
-          <Title order={1}>
+          <Title order={1} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
             {time}
             {period ? ' ' : null}
             {period ? (
-              <Text span size="md" tone="quiet" ml="xs">
+              <Text span size="md" tone="quiet" ml="xs" style={{ verticalAlign: 'baseline' }}>
                 {period}
               </Text>
             ) : null}
