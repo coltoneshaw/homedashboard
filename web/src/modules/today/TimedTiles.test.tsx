@@ -28,6 +28,24 @@ describe('LeaveTimes', () => {
     expect(screen.queryByText('in -65 min')).toBeNull();
   });
 
+  it('shows only whole rows at 2x1 and counts the rest', async () => {
+    stubApi({
+      'GET /people': () => personList(),
+      'GET /today/leave-times': () => ({
+        leaveTimes: [
+          { personId: 1, start: at('09:00'), title: 'A' },
+          { personId: 2, start: at('09:10'), title: 'B' },
+          { personId: 3, start: at('09:20'), title: 'C' },
+        ],
+      }),
+    });
+    renderUi(<LeaveTimes size="2x1" />);
+    expect(await screen.findByText('9:00')).toBeVisible();
+    expect(screen.getByText('9:10')).toBeVisible();
+    expect(screen.queryByText('9:20')).toBeNull();
+    expect(screen.getByText('+ 1 more')).toBeVisible();
+  });
+
   it('says nobody leaves early when the server has no leave times', async () => {
     stubApi({
       'GET /people': () => personList(),
@@ -49,15 +67,37 @@ describe('LeaveTimes', () => {
   });
 });
 
+const planItem = (hour: number, title: string) => ({
+  start: `2026-12-15T${String(hour).padStart(2, '0')}:00:00Z`,
+  isAllDay: false,
+  title,
+  personIds: [1],
+});
+
 describe('TomorrowsPlan', () => {
   it('lists tomorrow with times, all-day first, and how many more', async () => {
     stubApi({
       'GET /today/tomorrow': () => ({
         date: '2026-12-15',
         items: [
-          { start: '2026-12-15T06:00:00Z', isAllDay: true, title: 'Nana visits', personIds: [1] },
-          { start: '2026-12-15T14:00:00Z', isAllDay: false, title: 'School run', personIds: [2] },
-          { start: '2026-12-15T21:30:00Z', isAllDay: false, title: 'Swimming', personIds: [3] },
+          {
+            start: '2026-12-15T06:00:00Z',
+            isAllDay: true,
+            title: 'Nana visits',
+            personIds: [1],
+          },
+          {
+            start: '2026-12-15T14:00:00Z',
+            isAllDay: false,
+            title: 'School run',
+            personIds: [2],
+          },
+          {
+            start: '2026-12-15T21:30:00Z',
+            isAllDay: false,
+            title: 'Swimming',
+            personIds: [3],
+          },
         ],
         more: 2,
       }),
@@ -70,8 +110,30 @@ describe('TomorrowsPlan', () => {
     expect(screen.getByText('+ 2 more')).toBeVisible();
   });
 
+  it('shows only whole rows at 2x1 and adds the hidden ones to the count', async () => {
+    stubApi({
+      'GET /today/tomorrow': () => ({
+        date: '2026-12-15',
+        items: [
+          planItem(14, 'One'),
+          planItem(15, 'Two'),
+          planItem(16, 'Three'),
+          planItem(17, 'Four'),
+          planItem(18, 'Five'),
+        ],
+        more: 1,
+      }),
+    });
+    renderUi(<TomorrowsPlan size="2x1" />);
+    expect(await screen.findByText('Three')).toBeVisible();
+    expect(screen.queryByText('Four')).toBeNull();
+    expect(screen.getByText('+ 3 more')).toBeVisible();
+  });
+
   it('says nothing is planned', async () => {
-    stubApi({ 'GET /today/tomorrow': () => ({ date: '2026-12-15', items: [], more: 0 }) });
+    stubApi({
+      'GET /today/tomorrow': () => ({ date: '2026-12-15', items: [], more: 0 }),
+    });
     renderUi(<TomorrowsPlan />);
     expect(await screen.findByText('Nothing planned for tomorrow')).toBeVisible();
   });
