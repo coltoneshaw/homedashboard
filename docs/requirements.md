@@ -44,7 +44,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | DEV-11 | A bottom dock holds navigation, voice and faces, so the kids can reach them | design | Proposed |
 | DEV-12 | No more than four blocks on a wall screen; anything more goes on its own page | interview ("very crammed") | Proposed |
 | DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Colour means a person; yellow means the whole family | interview | Decided |
-| DEV-8 | Degrades gracefully when an integration is unavailable | spec | Decided |
+| DEV-8 | Degrades gracefully when an integration is unavailable. A widget of a connection that is off or never set up is hidden from the wall and the gallery (22 December); one that is on but failing keeps its tile and shows the error notice | spec | Decided |
 
 ### Profiles and access
 

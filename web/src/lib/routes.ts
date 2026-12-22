@@ -18,6 +18,7 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ConnectionStateList,
   Device,
   DeviceCreated,
   DeviceInput,
@@ -109,6 +110,7 @@ export interface Routes {
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
   'POST /integrations/{key}/authorize': { path: { key: string }; body: IntegrationAuthorizeInput; response: IntegrationAuthorize };

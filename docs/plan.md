@@ -51,7 +51,7 @@ A module is done when:
 
 - Modules never import each other. They meet through typed contracts (`docs/modules.md`).
 - A tile is declared once, as a widget, and every board that shows it uses that declaration.
-- Outside connections are built against a recorded stand-in and show "not connected yet" without a key [DEV-8].
+- Outside connections are built against a recorded stand-in and leave out their widgets, from the wall and the gallery, until the connection is on [DEV-8]. Colton decided this on 22 December: it replaces the "not connected yet" notice on a tile.
 - Shared parts are built once, by Platform. A module does not build its own.
 
 ## 5. What each module is, as decided on 22 December
