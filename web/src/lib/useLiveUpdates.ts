@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { API_PREFIX } from './api';
-import type { LiveChange } from './wire';
+import { noteServerVersion } from './newVersion';
+import type { LiveChange, LiveHello } from './wire';
 
 function topicsOf(data: unknown): readonly string[] {
   if (typeof data !== 'string') return [];
@@ -30,7 +31,15 @@ export function useLiveUpdates(isEnrolled = true) {
     if (!isEnrolled || typeof EventSource === 'undefined') return;
     const stream = new EventSource(`${API_PREFIX}/events`);
     let hasConnected = false;
-    const onHello = () => {
+    const onHello = (event: Event) => {
+      if (event instanceof MessageEvent && typeof event.data === 'string') {
+        try {
+          const hello = JSON.parse(event.data) as Partial<LiveHello>;
+          if (typeof hello.version === 'string') noteServerVersion(hello.version);
+        } catch {
+          // A hello without a version says nothing about one.
+        }
+      }
       if (hasConnected) void client.invalidateQueries();
       hasConnected = true;
     };

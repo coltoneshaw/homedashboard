@@ -3,6 +3,7 @@ import { NumbersHiddenContext, SchemeToggle, WallScreen } from '@/shared/ds';
 import { AlertHost } from './AlertHost';
 import { HereHost } from './HereHost';
 import { LockButton } from './LockButton';
+import { UpdateButton } from './UpdateButton';
 import { LockHost } from './LockHost';
 import { NumbersEye } from './NumbersEye';
 import { ParentButton } from './ParentButton';
@@ -128,6 +129,7 @@ export function Screen({ children, people, ...frame }: Frame) {
         preset={preset}
         tools={
           <>
+            <UpdateButton />
             <NumbersEye />
             <SoundChip />
             <SchemeToggle />
