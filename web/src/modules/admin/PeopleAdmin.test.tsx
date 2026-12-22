@@ -99,7 +99,7 @@ describe('PeopleAdmin', () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
-    await userEvent.click(screen.getByRole('textbox', { name: /Colour/ }));
+    await userEvent.click(screen.getByRole('textbox', { name: /Color/ }));
     // Alex is sky and Fi is mint; pink and lilac are free.
     expect(await screen.findByRole('button', { name: '#cbb8ff' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '#9ec9ff' })).not.toBeInTheDocument();

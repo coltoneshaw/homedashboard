@@ -23,7 +23,7 @@ const first: readonly AdminSection[] = [
   {
     path: 'people',
     label: 'People',
-    about: 'Names, colours, who is a grown-up, and PINs.',
+    about: 'Names, colors, who is a grown-up, and PINs.',
     Component: PeopleAdmin,
   },
   {

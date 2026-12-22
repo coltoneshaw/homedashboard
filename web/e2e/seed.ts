@@ -5,7 +5,7 @@ import { family, pins } from './family';
 
 /**
 Fills the scratch database with the sample family before the first test. The
-seed prints a one-use enrol code; this redeems it once and keeps the device
+seed prints a one-use enroll code; this redeems it once and keeps the device
 token the server sets in the `hd_device` cookie as E2E_DEVICE_TOKEN, so a test
 can put that cookie on its browser. It runs after the server is up, so the
 tables are there. With no binary (a run against a server someone else
@@ -24,7 +24,7 @@ export default async function seed() {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const code = /hde_[\w-]+/.exec(printed)?.[0];
-  if (!code) throw new Error('the seed did not print an enrol code');
+  if (!code) throw new Error('the seed did not print an enroll code');
   await deactivateExtras(code);
 }
 
@@ -41,7 +41,7 @@ async function deactivateExtras(code: string) {
     const enrolled = await api.post('/api/v1/session/device', {
       data: { token: code },
     });
-    if (!enrolled.ok()) throw new Error('the seed device did not enrol');
+    if (!enrolled.ok()) throw new Error('the seed device did not enroll');
     const { cookies } = await api.storageState();
     const cookie = cookies.find((c) => c.name === 'hd_device');
     if (!cookie) throw new Error('enrolling set no device token');
