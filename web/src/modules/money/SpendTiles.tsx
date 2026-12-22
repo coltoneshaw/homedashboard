@@ -54,19 +54,19 @@ function Letters() {
   );
 }
 
-function Month({ data, ratio }: { data: MoneyBudget; ratio?: number }) {
+function Month({ data }: { data: MoneyBudget }) {
   const offset = weekdayOf(data.month) - 1;
   const cells = Array.from(
     { length: Math.ceil((offset + data.days) / 7) * 7 },
     (_, index) => index - offset + 1,
   );
   return (
-    <Stack gap="xs" flex={1} miw={0}>
+    <Stack gap="xs" flex={1} miw={0} mih={0}>
       <Letters />
       <Box
         className={pick(classes, 'week')}
-        mod={{ wide: ratio !== undefined }}
-        {...(ratio !== undefined && { style: { '--square-ratio': String(ratio) } })}
+        mod={{ wide: true }}
+        style={{ '--weeks': String(cells.length / 7) }}
         role="img"
         aria-label={`Spending on each day of ${data.month.slice(0, 7)}`}
       >
@@ -136,7 +136,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
           return (
             <Flex flex={1} gap="xl" mih={0} align="stretch">
               <Box style={{ flex: '0 0 43%', minWidth: 0 }}>
-                <Month data={data} ratio={1.8} />
+                <Month data={data} />
               </Box>
               <Stack gap="xs" justify="space-between" flex={1} miw={0}>
                 <Big value={String(bigDays)} small={bigDaysWords} />
@@ -153,7 +153,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
         }
         return (
           <Stack flex={1} gap="lg" mih={0} justify="space-between">
-            <Month data={data} ratio={1.25} />
+            <Month data={data} />
             <Group justify="space-between" wrap="nowrap" align="flex-end">
               <Big value={String(bigDays)} small={bigDaysWords} />
               <Stack gap={0} align="flex-end">
@@ -244,7 +244,8 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
           );
         }
         if (rows === 1) {
-          const wide = Math.floor(height * 0.96) || 190;
+          // The ring leaves the names at least half the row, so a narrow tile keeps them whole.
+          const wide = Math.floor(Math.min(height * 0.96, width * 0.36)) || 190;
           const all = (
             <DonutChart
               size={wide}
