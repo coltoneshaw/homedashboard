@@ -312,7 +312,7 @@ export function WentTile() {
         return (
           <Group gap="lg" wrap="nowrap" align="center" flex={1}>
             <DonutChart
-              size="calc(var(--mantine-spacing-xl) * 4)"
+              size={120}
               thickness={20}
               strokeWidth={0}
               withTooltip={false}
