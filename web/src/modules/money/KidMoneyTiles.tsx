@@ -103,7 +103,8 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                   ['--drawing-height' as string]: '100%',
                 }}
               >
-                <Ring value={goal.percent} label={goal.name} {...(color ? { color } : {})} />
+                {/* The tile is already painted in the kid's colour; the arc stays dark so it shows on it. */}
+                <Ring value={goal.percent} label={goal.name} />
               </Box>
             </Box>
             <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
@@ -233,7 +234,11 @@ export function KidClimbTile() {
               }))}
               dataKey="label"
               series={[
-                { name: 'value', label: 'How far', color: color ?? 'var(--mantine-color-teal-6)' },
+                {
+                  name: 'value',
+                  label: 'How far',
+                  color: color ?? 'var(--mantine-color-teal-6)',
+                },
               ]}
               curveType="natural"
               unit="%"
@@ -349,6 +354,7 @@ export function KidBuysTile() {
             <BigNumber big={String(spending.buysThisWeek)} small="so far" />
             <MarkRow
               label="Days this week with a buy"
+              variant="pills"
               marks={spending.buysByDay.map((count, index) => ({
                 label: WEEK[index] ?? '',
                 state: count > 0 ? ('done' as const) : ('open' as const),
@@ -382,7 +388,7 @@ export function KidLastTile() {
         if (spending.left <= 0) {
           return (
             <Stack gap="sm" flex={1} justify="space-between">
-              <BigNumber big={spending.words} small="this month" />
+              <BigNumber stacked big={spending.words} small="this month" />
             </Stack>
           );
         }
@@ -390,7 +396,11 @@ export function KidLastTile() {
         const isSmall = perDay < 1;
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={isSmall ? 'Less than 1%' : `${perDay}%`} small="a day" />
+            <BigNumber
+              stacked={isSmall}
+              big={isSmall ? 'Less than 1%' : `${perDay}%`}
+              small="a day"
+            />
             <Text size="md">
               {isSmall
                 ? 'Use less than 1% of your spending money each day and it lasts to the end of the month'

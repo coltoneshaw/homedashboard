@@ -98,23 +98,23 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 - **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets a state back: `loading`, `failed` (with `error` and `retry`), `unlinked` (nothing followed), `gone` (what was followed is no longer sent) or `ready` (with the `metric`). Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the shared loading, error and empty states are drawn; the render child gets the metric. `goneTitle` and `goneDetail` word the gone state for the tile.
 
   ```ts
-  { kind: 'follow', key: 'follow', label: 'Follow', types: ['limit'] }
+  { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }
   ```
 
-  `types` narrows what is offered: a tile that only makes sense for a budget category offers only those.
+  `kinds` narrows what is offered, by the publishing module's own word for a sort of number (`metric.kind`): a tile that only makes sense for a budget limit offers only those. Each is offered as "group: name", "Money: Groceries budget".
 
-- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number has an id, a name, the screen it lives on, a type, and where it stands now (`progress`, `status`, and a `history` when it has one). They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
+- **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, `big` and `small` for a figure and the words under it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
 
 - **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `gone` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
-A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`place`, as the hint) and how it is going (`status`, as a `GoalStatus`). `goalStanding` gives the sentence under a figure: "52% of the limit used".
+A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`group`, as the hint) and how it is going (`reading.status`, as a `Badge` with its tone and label). It draws the reading as given and works nothing out: `big` and `small` are the figure and the words under it, "52%" and "of the limit used".
 
 ### What linking can and cannot do today
 
 | | |
 |---|---|
 | Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
-| Can | Publish a count from any module: `progress: { kind: 'number', value, target, unit }` is drawn as "7 of 18 jobs" with no new code |
+| Can | Publish a count from any module: a reading of `big: '7'`, `small: 'of 18 jobs'` and its `percent` is drawn as "7 of 18 jobs" with no new code |
 | Cannot | Show an amount to anyone but a parent. Money publishes shares (how far, not how much) to the family view, a child and a locked wall, on purpose; a parent who has tapped their PIN is also sent the amounts (`amounts`, `...Cents`), and a tile shows them only when they are in the answer, never by a rule of its own |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
@@ -130,6 +130,29 @@ A `people` field shows the family's faces and keeps the ids picked. The widget d
 
 A person who has since left the family is still in the stored ids, so filter the family by the ids, not the ids by the family, and fall back to everyone when nobody picked is left.
 
+## A widget for one kind of thing
+
+A widget that shows one thing, a person's day or one plan, says the kind of thing it is for with `subject`, `'person'` or `'<module>.<noun>'`. The gallery then offers it only on a board whose subject is of that kind (`docs/modules.md` section 7), and the tile reads which one from `useFrame().subject`:
+
+```ts
+defineWidget({ id: 'design.thing', name: 'The thing', subject: 'design.thing', ... })
+// in the tile: const id = useFrame()?.subject?.id;
+```
+
+`isPersonal: true` is the same as `subject: 'person'`, and a widget that gives both with another kind is refused when it is declared. A widget with no `subject` is offered on every board and may still read `useFrame()?.subject` to narrow what it shows. A widget for one kind that a page puts on a board with no subject by its `defaults` is drawn with `useFrame()?.subject` undefined, and decides for itself what that means. The catalogue lists each widget's `subject`.
+
+A widget can also arrive on a board from a page's suggestion (`suggests`, `docs/modules.md` section 7) with its size and settings already filled in, so its `parse` must accept settings it did not write itself, and fall back rather than throw on any it does not understand.
+
+## A widget that needs another module
+
+A tile that reads two modules says which other module it needs with `needs`, a list of module ids. It is offered only while every one of them is switched on; a placed tile is skipped, and keeps its place, while one is off (`docs/modules.md` section 7). A widget never checks a switch itself:
+
+```ts
+defineWidget({ id: 'design.both', name: 'Both', needs: ['money'], ... })
+```
+
+A module whose page is kept from the reader is still on, so the tile is still offered and asks the server for what that reader is sent. The catalogue lists each widget's `needs`.
+
 ## The grid a board is on
 
 A board can be on a grid of squares: so many cells across the screen and so many down (`BoardGrid`, 4 to 8 across and 2 to 4 down). The grid is part of the board, saved with its tiles (`grid` on `PUT /boards/{key}`), and a parent sets it while arranging from "Size of the grid": a small picture of the grid, dragged or tapped to the corner it should reach. A page says the grid it starts on with `grid` on `BoardPage` (or on `useBoardLayout`); a board with none shares the height of the screen between its rows, as every board did before.
@@ -141,5 +164,5 @@ What that means for a widget: it is scaled, not rearranged. A tile that should s
 ## Rules that still hold
 
 - A widget's id starts with its module's id, and a module never imports another: a board names a widget by its id string.
-- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`.
+- A widget only the parents should see is `isParentsOnly`; one that shows one person's things is `isPersonal` and reads who from `useFrame().personId`; one for another kind of thing names it with `subject`.
 - A widget never names a colour or a theme, and its `parse` never throws.

@@ -44,6 +44,11 @@ export interface Now {
   True when there is no server and the clock stands at the sample moment.
   */
   isSample: boolean;
+  /**
+  The moment itself, in milliseconds, for working out how long ago
+  something was.
+  */
+  at: number;
 }
 
 /**
@@ -85,5 +90,6 @@ export function useNow(): Now {
     minutes: minutesIn(moment, timezone),
     timezone,
     isSample: server === undefined,
+    at: moment.getTime(),
   };
 }

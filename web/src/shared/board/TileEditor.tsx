@@ -61,7 +61,7 @@ export function TileEditor({
           <TilePreview
             widget={widget}
             placement={drawn}
-            personId={frame.personId}
+            subject={frame.subject}
             {...(box && { box })}
           />
         </Box>
@@ -108,7 +108,7 @@ export function TileEditor({
           <TilePreview
             widget={widget}
             placement={drawn}
-            personId={frame.personId}
+            subject={frame.subject}
             {...(box && { box })}
           />
         </ScheduleDialog>

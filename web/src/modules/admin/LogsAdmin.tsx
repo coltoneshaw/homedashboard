@@ -1,5 +1,6 @@
 import { Code, CopyButton, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { stampWords } from '@/lib/dates';
 import type { LogCall, LogChange, LogEntry } from '@/lib/wire';
@@ -8,6 +9,7 @@ import {
   Badge,
   Button,
   DataTable,
+  Figure,
   Filters,
   Panel,
   SidePanel,
@@ -55,10 +57,14 @@ function actorWords({ actor }: LogEntry): string {
   return actor.name === '' ? actor.kind : actor.name;
 }
 
-function tookWords(milliseconds: number): string {
-  return milliseconds < 1000
-    ? `${String(milliseconds)} ms`
-    : `${(milliseconds / 1000).toFixed(2)} s`;
+function tookWords(milliseconds: number) {
+  return (
+    <Figure
+      value={
+        milliseconds < 1000 ? `${String(milliseconds)} ms` : `${(milliseconds / 1000).toFixed(2)} s`
+      }
+    />
+  );
 }
 
 /**
@@ -75,7 +81,7 @@ function Record({
   onFollow: (requestId: string) => void;
 }) {
   const record = JSON.stringify(entry, null, 2);
-  const attributes: [string, string][] = [
+  const attributes: [string, ReactNode][] = [
     ['time', stampWords(entry.time, timezone)],
     ['level', entry.level],
     ['code', entry.code],
@@ -91,11 +97,11 @@ function Record({
     ['ip', entry.ip],
     ['requestId', entry.requestId],
     ['duration', tookWords(entry.durationMs)],
-    ...Object.entries(entry.fields).map(([name, value]): [string, string] => [name, value]),
+    ...Object.entries(entry.fields).map(([name, value]): [string, ReactNode] => [name, value]),
   ];
   return (
     <Stack gap="lg">
-      <DataTable<[string, string]>
+      <DataTable<[string, ReactNode]>
         rows={attributes.filter(([, value]) => value !== '')}
         rowKey={([name]) => name}
         minWidth={280}

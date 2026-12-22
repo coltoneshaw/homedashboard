@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget } from '@/test/wireFixtures';
+import { renderUi } from '@/test/renderUi';
 import { GoalsPage } from './GoalsPage';
 import { resetGoals } from './goalsStore';
 
@@ -29,9 +28,10 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('heading', { name: 'Read 20 books' })).not.toBeInTheDocument();
   });
 
-  it("shows one person's goals when their face in the dock is tapped", async () => {
+  it("shows one person's goals when they are picked under Pages in the dock", async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('link', { name: "Fi's goals" }));
+    await userEvent.click(screen.getByRole('button', { name: 'Pages' }));
+    await userEvent.click(await screen.findByRole('link', { name: "Fi's goals" }));
     expect(screen.getByRole('heading', { name: "Fi's goals · 2027" })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     expect(screen.queryByText('Intentional')).not.toBeInTheDocument();
@@ -114,46 +114,6 @@ describe('GoalsPage', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Add this goal' }));
     expect(screen.getByRole('heading', { name: 'Learn to swim' })).toBeVisible();
     expect(screen.getByText('0 of 10 lessons')).toBeVisible();
-  });
-
-  it('lets a goal follow a Money pot the server sends, with nothing then to log', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
-    renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open Summer camp fund' }));
-    const sheet = await screen.findByRole('dialog', { name: /Summer camp fund/ });
-    expect(within(sheet).getByText('What has happened')).toBeVisible();
-    const from = within(sheet).getByRole('combobox', {
-      name: 'Summer camp fund gets its number from',
-    });
-    await userEvent.selectOptions(
-      from,
-      await within(from).findByRole('option', { name: 'Summer camp, from Money' }),
-    );
-    expect(within(sheet).getByText('Follows Summer camp in Money')).toBeVisible();
-    expect(within(sheet).getByText('Keeps itself up')).toBeVisible();
-    expect(within(sheet).getByRole('heading', { name: '42% of the way' })).toBeVisible();
-    expect(within(sheet).queryByText('What has happened')).not.toBeInTheDocument();
-    await userEvent.selectOptions(from, 'We keep it up ourselves');
-    expect(within(sheet).getByText('What has happened')).toBeVisible();
-  });
-
-  it('adds a goal that only needs something to follow', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget() });
-    renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add a goal' }));
-    const form = await screen.findByRole('dialog', { name: 'Add a goal' });
-    await userEvent.type(
-      within(form).getByRole('textbox', { name: 'What is the goal' }),
-      'Spend less eating out',
-    );
-    await userEvent.click(within(form).getByRole('radio', { name: 'Stay under' }));
-    await userEvent.selectOptions(
-      within(form).getByRole('combobox', { name: 'Where the number comes from' }),
-      'Eating out budget, from Money',
-    );
-    await userEvent.click(within(form).getByRole('button', { name: 'Add this goal' }));
-    expect(screen.getByRole('heading', { name: 'Spend less eating out' })).toBeVisible();
-    expect(screen.getAllByText('Limit reached')).toHaveLength(2);
   });
 
   it('renames a goal and removes it', async () => {

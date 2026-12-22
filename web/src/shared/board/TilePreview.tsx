@@ -1,7 +1,7 @@
 import { Box } from '@mantine/core';
 import { pick, TileFrameContext, tileSpan } from '@/shared/ds';
-import { FrameContext } from './frame';
-import type { Frame, TileBox } from './frame';
+import { FrameContext, framedSubject } from './frame';
+import type { BoardSubject, Frame, TileBox } from './frame';
 import classes from './TilePreview.module.css';
 import type { Placement, Widget } from './widget';
 
@@ -13,7 +13,10 @@ interface TilePreviewProperties {
   The tile to draw: its shape and its settings.
   */
   placement: Placement;
-  personId: number | undefined;
+  /**
+  The one thing the board is for, as the board would hand it to the tile.
+  */
+  subject: BoardSubject | undefined;
   /**
   Small, for a gallery of many. Left out, the size it is on the wall.
   */
@@ -35,7 +38,7 @@ the tile a parent is setting. It is only a picture: nothing in it can be pressed
 export function TilePreview({
   widget,
   placement,
-  personId,
+  subject,
   isSmall = false,
   isSample = false,
   box,
@@ -44,7 +47,7 @@ export function TilePreview({
   const frame: Frame = {
     placement,
     sizes: widget.sizes,
-    ...(personId !== undefined && { personId }),
+    ...framedSubject(subject),
     isArranging: false,
     onResize: nothing,
     onGrab: nothing,
