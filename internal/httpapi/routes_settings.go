@@ -33,6 +33,8 @@ func toWireSettings(st store.Settings) wire.Settings {
 		ResetWeekday: st.ResetWeekday,
 		DinnerTime:   st.DinnerTime.String(),
 		IdleSeconds:  st.IdleSeconds,
+		Latitude:     st.Latitude,
+		Longitude:    st.Longitude,
 	}
 }
 
@@ -55,6 +57,9 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		return nil, huma.Error422UnprocessableEntity(
 			"timezone must be an IANA zone name, such as America/Chicago")
 	}
+	if (in.Body.Latitude == nil) != (in.Body.Longitude == nil) {
+		return nil, huma.Error422UnprocessableEntity("latitude and longitude are both given or both left empty")
+	}
 	dinner, err := dates.ParseTimeOfDay(in.Body.DinnerTime)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity("dinnerTime must be a time, as HH:MM")
@@ -64,6 +69,8 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		ResetWeekday: in.Body.ResetWeekday,
 		DinnerTime:   dinner,
 		IdleSeconds:  in.Body.IdleSeconds,
+		Latitude:     in.Body.Latitude,
+		Longitude:    in.Body.Longitude,
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
