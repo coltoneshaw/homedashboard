@@ -174,7 +174,7 @@ describe('the sheet of a merged event', () => {
       entryId: 10,
       title: 'parent  Meeting',
       personIds: [2],
-      sources: [haley],
+      sources: [jo],
       start: '2026-12-15T01:00:00Z',
       end: '2026-12-15T02:00:00Z',
       timeLabel: '7:00 to 8:00',
