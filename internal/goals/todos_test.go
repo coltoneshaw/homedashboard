@@ -1,0 +1,121 @@
+package goals_test
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/goals"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// goalTodos is what the to-do list holds for the source "goal" on a day.
+func goalTodos(t *testing.T, c *apitest.Client, day string) []wire.Todo {
+	t.Helper()
+	return read[wire.TodoList](t, c, "/api/v1/todos?source=goal&date="+day).Items
+}
+
+func todoPath(id string) string { return "/api/v1/todos/goal/" + id + "/done" }
+
+func TestGoalTodosListWhatPeopleTick(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	goals.AHabit(t, w.db)                          // a household number: nobody's to tick
+	goals.AMeasure(t, w.db, goals.ForEach(w.finn)) // not a tick
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.ClosedOn(march10, "reached")) // closed: none
+	goals.Logged(t, w.db, habit.Tracks[1], march10, *goals.Whole(1))
+
+	got := goalTodos(t, w.parent(t), "2027-03-10")
+	type row struct {
+		id     string
+		person int64
+		done   bool
+	}
+	rows := make([]row, 0, len(got))
+	for _, td := range got {
+		rows = append(rows, row{td.ID, td.PersonID, td.Done})
+	}
+	want := []row{
+		{fmt.Sprint(habit.Tracks[0].ID), w.finn.ID, false},
+		{fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID), w.finn.ID, false},
+		{fmt.Sprint(habit.Tracks[1].ID), w.wren.ID, true},
+	}
+	order := func(r row) int { return slices.IndexFunc(want, func(w row) bool { return w.id == r.id }) }
+	slices.SortFunc(rows, func(a, b row) int { return order(a) - order(b) })
+	if !slices.Equal(rows, want) {
+		t.Errorf("the list holds %+v, want %+v", rows, want)
+	}
+
+	detail := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", habit.Goal.ID))
+	if a := detail.Tracks[0].Ask; a == nil || a.TodoID != fmt.Sprint(habit.Tracks[0].ID) {
+		t.Errorf("the ask says %+v, want to-do %d", a, habit.Tracks[0].ID)
+	}
+}
+
+func TestTickingAGoalTodoLogsAndUnTickingVoids(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	published := w.env.Published(t)
+	finn := w.env.AsPerson(t, w.finn.ID)
+	id := fmt.Sprint(habit.Tracks[0].ID)
+
+	apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK)
+	apitest.WantStatus(t, send(t, finn, http.MethodPut, todoPath(id), nil), http.StatusOK) // nothing more
+	entries := read[wire.GoalEntryList](t, finn, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
+	if len(entries) != 1 || entries[0].Origin != "todo" || entries[0].On != "2027-03-10" || entries[0].IsVoided {
+		t.Fatalf("after ticking twice the goal holds %+v, want one entry from the list", entries)
+	}
+	if got := goalTodos(t, finn, "2027-03-10"); !slices.ContainsFunc(got, func(td wire.Todo) bool { return td.ID == id && td.Done }) {
+		t.Errorf("after ticking, the list holds %+v", got)
+	}
+
+	apitest.WantStatus(t, send(t, finn, http.MethodDelete, todoPath(id), nil), http.StatusOK)
+	apitest.WantStatus(t, send(t, finn, http.MethodDelete, todoPath(id), nil), http.StatusOK) // nothing more
+	entries = read[wire.GoalEntryList](t, finn, fmt.Sprintf("/api/v1/goals/%d/entries", habit.Goal.ID)).Entries
+	if len(entries) != 1 || !entries[0].IsVoided {
+		t.Errorf("after un-ticking the goal holds %+v, want the entry voided", entries)
+	}
+	if want := []string{"goals.entry.logged: goals", "goals.entry.voided: goals"}; !slices.Equal(published(), want) {
+		t.Errorf("published %q, want %q", published(), want)
+	}
+
+	// A list's next step is ticked as a step.
+	stepID := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
+	apitest.WantStatus(t, send(t, w.parent(t), http.MethodPut, todoPath(stepID), nil), http.StatusOK)
+	list := read[wire.GoalEntryList](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d/entries", steps.Goal.ID)).Entries
+	if len(list) != 1 || list[0].StepID == nil || *list[0].StepID != steps.Steps[0].ID || list[0].Origin != "todo" {
+		t.Errorf("after ticking the step the goal holds %+v", list)
+	}
+}
+
+func TestGoalTodoRefusals(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
+	steps := goals.AChecklist(t, w.db, goals.ForEach(w.finn))
+	gate := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[1].ID)
+	first := fmt.Sprintf("%d-%d", steps.Tracks[0].ID, steps.Steps[0].ID)
+	for _, tc := range []struct {
+		name   string
+		client func() *apitest.Client
+		id     string
+		status int
+	}{
+		{"a kid ticks another's", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, fmt.Sprint(habit.Tracks[1].ID), http.StatusForbidden},
+		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, fmt.Sprint(habit.Tracks[0].ID), http.StatusForbidden},
+		{"a parent ticks a kid's", func() *apitest.Client { return w.parent(t) }, fmt.Sprint(habit.Tracks[0].ID), http.StatusOK},
+		{"a kid ticks their step", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, first, http.StatusOK},
+		{"a gate is never on the list", func() *apitest.Client { return w.parent(t) }, gate, http.StatusNotFound},
+		{"a number that is not there", func() *apitest.Client { return w.parent(t) }, "99999", http.StatusNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			apitest.WantStatus(t, send(t, tc.client(), http.MethodPut, todoPath(tc.id), nil), tc.status)
+		})
+	}
+}

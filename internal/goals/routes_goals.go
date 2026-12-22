@@ -567,7 +567,7 @@ func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) 
 	}
 	switch {
 	case done && ticked == 0:
-		_, err = s.logEntry(ctx, goalID, wire.GoalEntryLog{TrackID: track.ID, ValueMilli: tickMilli, StepID: &stepID})
+		_, err = s.logEntry(ctx, goalID, wire.GoalEntryLog{TrackID: track.ID, ValueMilli: tickMilli, StepID: &stepID}, originHand)
 	case !done && ticked != 0:
 		_, err = s.void(ctx, ticked)
 	}
