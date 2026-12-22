@@ -1,4 +1,4 @@
-import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
@@ -114,7 +114,7 @@ export function MealCard({
     );
     return (
       <Panel kind={meal ? (isToday ? 'accent' : 'surface') : 'dashed'} radius="md" px="md" py="xs">
-        <Group gap="sm" justify="space-between">
+        <Group gap="sm" justify="space-between" h="100%">
           {meal && onOpen ? (
             <UnstyledButton
               aria-label={`Open ${meal.title}`}
@@ -148,9 +148,11 @@ export function MealCard({
     );
   }
   const glance = (
-    <Stack gap="sm">
+    <Stack gap="sm" h="100%">
       <Title order={5}>{isToday ? `${day} · Tonight` : day}</Title>
-      <MealPicture title={meal.title} {...(meal.photo ? { src: meal.photo } : {})} />
+      <Box className={pick(fit, 'picture')}>
+        <MealPicture title={meal.title} {...(meal.photo ? { src: meal.photo } : {})} />
+      </Box>
       <Stack gap={0}>
         <Title order={4}>{meal.title}</Title>
         {meal.sides && meal.sides.length > 0 ? (
@@ -171,11 +173,15 @@ export function MealCard({
       countLabel={`to buy for ${meal.title}`}
     >
       {onOpen ? (
-        <UnstyledButton aria-label={`Open ${meal.title}`} onClick={onOpen}>
+        <UnstyledButton
+          aria-label={`Open ${meal.title}`}
+          onClick={onOpen}
+          className={pick(fit, 'glance')}
+        >
           {glance}
         </UnstyledButton>
       ) : (
-        glance
+        <Box className={pick(fit, 'glance')}>{glance}</Box>
       )}
       <Group gap="xs" mt="auto">
         {meal.cook ? (
