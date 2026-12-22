@@ -177,8 +177,14 @@ func (a *App) Handler() http.Handler {
 
 // EnsureSchema applies pending migrations when the configuration says to, and
 // otherwise refuses to go on with a stale schema: by name, rather than in
-// whatever query first touches a missing column.
+// whatever query first touches a missing column. It also refuses a schema
+// newer than this build knows.
 func (a *App) EnsureSchema(ctx context.Context) error {
+	// A schema newer than this build refuses in both modes: a rolled-back
+	// image must not run on tables it does not understand.
+	if err := a.DB.CheckSchemaNotAhead(ctx); err != nil {
+		return err
+	}
 	if a.Config.MigrateOnStart {
 		_, err := a.DB.Migrate(ctx, a.Log)
 		return err

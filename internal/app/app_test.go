@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -423,6 +424,33 @@ func TestEnsureSchema(t *testing.T) {
 	}
 	if _, err := a.DB.SettingsGet(t.Context()); err != nil {
 		t.Fatalf("after migrating on start: %v", err)
+	}
+}
+
+// A schema newer than the binary refuses in both modes and names both versions;
+// the same version starts.
+func TestEnsureSchemaRefusesNewer(t *testing.T) {
+	t.Parallel()
+	for _, migrate := range []bool{false, true} {
+		t.Run(fmt.Sprintf("migrate_on_start=%v", migrate), func(t *testing.T) {
+			t.Parallel()
+			db, address := storetest.OpenWithURL(t)
+			a := newApp(t, db, clock.System())
+			a.Config.MigrateOnStart = migrate
+			if err := a.EnsureSchema(t.Context()); err != nil {
+				t.Fatalf("same version: %v", err)
+			}
+			storetest.PretendNewerSchema(t, address, 99999)
+			err := a.EnsureSchema(t.Context())
+			if !errors.Is(err, store.ErrSchemaAhead) {
+				t.Fatalf("newer schema: %v", err)
+			}
+			for _, want := range []string{"99999", "newer image", "migrate down"} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("message %q lacks %q", err, want)
+				}
+			}
+		})
 	}
 }
 
