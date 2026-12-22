@@ -39,7 +39,8 @@ func TestTheOldBudgetConnectionIsDeleted(t *testing.T) {
 			VALUES ($1, $2, $3, $4, $4)`, key, person.ID, "hash-"+key, foundationAt)
 	}
 
-	if n, err := db.Migrate(ctx, nil); err != nil || n != 1 {
+	// 00031 and every migration after it, so a later one does not break this.
+	if n, err := db.Migrate(ctx, nil); err != nil || n < 1 {
 		t.Fatalf("migrate: applied %d, err %v", n, err)
 	}
 
