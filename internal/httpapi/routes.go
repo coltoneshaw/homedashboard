@@ -28,6 +28,7 @@ func (s *Server) areas() []area {
 		{"", s.registerSettings},
 		{"", s.registerPeople},
 		{"", s.registerDevices},
+		{"", s.registerClaims},
 		{"", s.registerTodos},
 		{"", s.registerBoards},
 		{"", s.registerMadeBoards},
