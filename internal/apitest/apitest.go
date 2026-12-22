@@ -115,6 +115,16 @@ func WithOutside(realAddress, fake string) Option {
 	}
 }
 
+// realSystems are the outside addresses the server's own modules call. Each
+// answers 503 at once unless a test routes it to a fake (WithOutside), which
+// replaces it. A new integration's address belongs here.
+var realSystems = []string{
+	"https://api.ynab.com", "https://app.ynab.com",
+	"https://accounts.google.com", "https://oauth2.googleapis.com", "https://www.googleapis.com",
+	"https://feeds.npr.org", "https://feeds.bbci.co.uk", "https://www.pbs.org",
+	"https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com",
+}
+
 // SealKey is the INTEGRATIONS_SEAL_KEY every test server is started with.
 const SealKey = "dGVzdC1zZWFsLWtleS10ZXN0LXNlYWwta2V5LTEyMzQ="
 
@@ -139,6 +149,16 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	runtime, err := outside.NewRuntime("test", SealKey)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Nothing in a test reaches the internet: an address no test routed to
+	// a fake of its own is answered at once with a 503, whatever the
+	// network or the load.
+	closed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "no outside system in a test", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(closed.Close)
+	for _, real := range realSystems {
+		runtime.Reroute(real, closed.URL)
 	}
 	for from, to := range cfg.routes {
 		runtime.Reroute(from, to)

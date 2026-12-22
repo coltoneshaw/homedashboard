@@ -1,27 +1,31 @@
-import { IconLock } from '@tabler/icons-react';
-import { useNavigate } from 'react-router';
-import { Button, Icon, Text } from '@/shared/ds';
-import { WidgetTile } from '@/shared/board';
+import { MoreForParentsLine, useFrame, WidgetTile } from '@/shared/board';
+import { MoreForParents } from '@/shared/ds';
+import { useGoalList } from './api/useGoalList';
 
 /**
-Says there is more behind the parent PIN: the server sends one bit, never a
-count or a name, and the board places this tile only when it is set.
+What is kept behind the parent PIN, said as the platform says it: one line,
+drawn only when the server left something out for this reader. It names no
+goal and counts none. With nothing left out there is no tile; loading and a failed read are drawn
+as they are on every tile.
 */
 export function KeptTile() {
-  const navigate = useNavigate();
+  const personId = useFrame()?.personId;
+  const list = useGoalList({ state: 'active', ...(personId !== undefined && { personId }) });
+  if (list.data && !list.data.isMoreForParents) return null;
   return (
-    <WidgetTile label="Behind the parent PIN" emphasis="quiet">
-      <Text kind="strong">More goals for the parents</Text>
-      <Button
-        kind="quiet"
-        mt="auto"
-        leftSection={<Icon of={IconLock} />}
-        onClick={() => {
-          void navigate('/money');
-        }}
-      >
-        Open Money
-      </Button>
+    <WidgetTile label="Kept goals" emphasis="quiet" query={list}>
+      {() => <MoreForParentsLine isMore form="tile" />}
+    </WidgetTile>
+  );
+}
+
+/**
+The gallery's drawing of the tile.
+*/
+export function KeptPreview() {
+  return (
+    <WidgetTile label="Kept goals" emphasis="quiet">
+      <MoreForParents form="tile" onAsk={() => undefined} />
     </WidgetTile>
   );
 }

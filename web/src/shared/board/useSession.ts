@@ -158,3 +158,18 @@ export function useFinishClaim() {
     },
   });
 }
+
+/**
+Takes the session an answer gave this browser (a setup, say) as who the
+screen is, and fetches everything again: all of it was fetched as nobody.
+Returns the function that does it, so a screen can show a last word first.
+*/
+export function useAdoptSession() {
+  const client = useQueryClient();
+  return async (adopted: Session) => {
+    client.setQueryData(qk.session.all(), adopted);
+    await client.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
+    });
+  };
+}

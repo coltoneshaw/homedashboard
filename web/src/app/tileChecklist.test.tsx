@@ -47,13 +47,7 @@ Tiles that fetch and have no Preview yet, each in a module another owner is
 building. Each needs its owner to add a Preview; remove the line when it
 lands. The check is not weakened for them: a tile not listed here fails.
 */
-const fetchWithoutPreviewTasks = new Set<string>([
-  'today.leave',
-  'today.plan',
-  'goals.kept',
-  'goals.mine',
-  'goals.money',
-]);
+const fetchWithoutPreviewTasks = new Set<string>(['today.leave', 'today.plan', 'goals.money']);
 
 function cells(size: string) {
   const [across = 0, down = 0] = size.split('x').map(Number);
