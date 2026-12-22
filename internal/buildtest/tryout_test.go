@@ -10,7 +10,7 @@ import (
 
 // tryout runs deploy/tryout.sh with a docker that only writes down what it
 // was asked, in a repository made for the test.
-func tryout(t *testing.T, args []string, env []string) (out string, err error, dir string) {
+func tryout(t *testing.T, args []string, env []string) (out, dir string, err error) {
 	t.Helper()
 	dir = t.TempDir()
 	repo := filepath.Join(dir, "repo")
@@ -54,7 +54,7 @@ func tryout(t *testing.T, args []string, env []string) (out string, err error, d
 	cmd.Dir = dir
 	cmd.Env = append([]string{"PATH=" + bin + ":" + os.Getenv("PATH"), "HOME=" + dir, "DOCKER_LOG=" + filepath.Join(dir, "docker.log")}, env...)
 	b, err := cmd.CombinedOutput()
-	return string(b), err, dir
+	return string(b), dir, err
 }
 
 func TestTryoutRefusals(t *testing.T) {
@@ -74,7 +74,7 @@ func TestTryoutRefusals(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			out, err, dir := tryout(t, tc.args, nil)
+			out, dir, err := tryout(t, tc.args, nil)
 			if err == nil || !strings.Contains(out, tc.want) {
 				t.Fatalf("want a refusal with %q, got err=%v\n%s", tc.want, err, out)
 			}
@@ -87,7 +87,7 @@ func TestTryoutRefusals(t *testing.T) {
 
 func TestTryoutMovesTheOldSourceAsideAndBuilds(t *testing.T) {
 	t.Parallel()
-	out, err, dir := tryout(t, []string{"try-1", "app.env", "work/src"}, nil)
+	out, dir, err := tryout(t, []string{"try-1", "app.env", "work/src"}, nil)
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -121,7 +121,7 @@ func TestTryoutKeepsTheOldSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The source named by absolute path, so the test can see beside it.
-	out, err, _ := tryout(t, []string{"try-2", "app.env", src}, []string{"TRYOUT_STAGING=yes"})
+	out, _, err := tryout(t, []string{"try-2", "app.env", src}, []string{"TRYOUT_STAGING=yes"})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

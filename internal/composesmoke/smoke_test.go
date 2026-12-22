@@ -196,9 +196,10 @@ func (s *stack) teardown() {
 func (s *stack) setupCodes(ctx context.Context) []string {
 	s.t.Helper()
 	logs := s.mustCompose(ctx, "logs", "--no-color", "--no-log-prefix", "app")
-	var codes []string
 	re := regexp.MustCompile(`Setup code: ([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})\.`)
-	for _, m := range re.FindAllStringSubmatch(logs, -1) {
+	found := re.FindAllStringSubmatch(logs, -1)
+	codes := make([]string, 0, len(found))
+	for _, m := range found {
 		codes = append(codes, m[1])
 	}
 	return codes
@@ -276,7 +277,7 @@ func (c *client) page(ctx context.Context, target string) string {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		c.t.Fatalf("GET %s: status %d", target, resp.StatusCode)
 	}
 	return string(raw)
@@ -426,7 +427,7 @@ func TestComposePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GET /events: %v", err)
 	}
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /events: status %d", resp.StatusCode)
 	}
 	hello := false
