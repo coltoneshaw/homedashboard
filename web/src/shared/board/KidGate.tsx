@@ -18,6 +18,11 @@ interface KidGateProperties {
   */
   onClose: () => void;
   /**
+  Drawn behind the ask while it is open: the page's frame with none of the
+  kid's data in it, so the ask sits over a dimmed page, not a blank one.
+  */
+  backdrop?: ReactNode;
+  /**
   What is held back until the kid's own PIN is right. It is not drawn, so it
   asks the server for nothing, until then.
   */
@@ -35,7 +40,7 @@ each of them is sent. When the kid's PIN ends, or the page is left, what was
 fetched for them is dropped and the PIN session is ended, so the next person
 at the wall is not shown it.
 */
-export function KidGate({ personId, onClose, children }: KidGateProperties) {
+export function KidGate({ personId, onClose, backdrop, children }: KidGateProperties) {
   const client = useQueryClient();
   const session = useSession();
   const { people } = useFamily();
@@ -76,6 +81,7 @@ export function KidGate({ personId, onClose, children }: KidGateProperties) {
   // The ask draws before any board does, so it brings its own Mantine provider.
   return (
     <ThemedMantine surface={everyday}>
+      {backdrop}
       <Dialog
         opened
         onClose={() => {

@@ -10,16 +10,22 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 
 ## 1. Branch and pull request
 
-- One change, one branch, one pull request. `make check` passes before every push.
+- One change, one branch, one pull request. Every pull request targets `main` and is one small change. No phase branches and no stacking on another open pull request. An unfinished screen ships hidden: left out of its module's manifest, or its module switched off.
+- Before every push: `make ui-install` in a new worktree (once), then `make fmt ui-fmt`, then `make check`.
 - The title is typed: `<type>: <what changes>`, for example `feat: chores widget on the wall` or `fix: kid lock asks once`. Types are `feat`, `fix`, `perf`, `revert`, `docs`, `refactor`, `test`, `build`, `ci` and `chore`. A breaking change says so with `!`, as in `feat!: ...`.
 - The title becomes the commit on main and the changelog line, so it says what changes for the family or the code, not what you did.
 
-## 2. Merge
+## 2. Review and merge
 
 - Squash only: the repository allows nothing else, and the squashed commit takes the pull request's title.
-- Every CI check is green first. A red check is fixed on the branch, never merged around.
-- `gh pr merge <n> --squash`.
-- An ordinary pull request is squash-merged by whoever gives its last needed review, in the same run, once `go`, `web`, `image` and `e2e` are green. No label is needed.
+- Merging is by auto-merge: `gh pr merge <n> --auto --squash`. GitHub merges the pull request once `go`, `web`, `image` and `e2e` are green. A red check is fixed on the branch, never merged around, and nobody uses an admin override.
+- A `docs:` or `test:` pull request that changes only docs or only tests needs no review. Its author turns on auto-merge when opening it.
+- Everything else gets one review. The reviewer who gives the last needed review turns on auto-merge in the same run and does not come back.
+- When a pull request needs both a review and a security review, it is one run by one reviewer.
+- QA is after merge, on the try-out build. A PIN, money amounts and who sees what are checked before merge.
+- A pull request behind main still merges. `gh pr update-branch <n>` brings one up to date; it does not resolve conflicts, which the owner fixes by merging main in.
+- After auto-merge is on, only a merge of main or a fix for a red check is pushed. Anything else turns auto-merge off (`gh pr merge <n> --disable-auto`) and goes back to review.
+- The release pull request is never set to auto-merge. Merging it is the owner's alone.
 
 The merge queue is disabled. Do not add a `queue` label.
 
@@ -56,8 +62,10 @@ Only a published release is deployed, by its tag or the digest in its notes, nev
 
 ## Rules for agents
 
-- Squash-merge an ordinary pull request when you give its last needed review and `go`, `web`, `image` and `e2e` are green, with no label.
-- Merge the release pull request only when the owner asks for it.
+- Turn on auto-merge (`gh pr merge <n> --auto --squash`) when you give the last needed review, in the same run. Turn it on when you open a `docs:` or `test:` pull request that changes only docs or only tests.
+- Do not turn on auto-merge for your own feature or fix, or for a pull request with changes requested.
+- Run `make fmt ui-fmt` and `make check` before every push.
+- Never merge the release pull request unless the owner asks for it, and never set it to auto-merge.
 - Never push to main, and never push, move or delete a `v*` tag.
 - Never skip or weaken a failing check to get a release out.
 - Changes to the workflows or this path need the owner's approval.

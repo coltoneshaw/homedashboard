@@ -101,6 +101,26 @@ func deleteFeedsGone(ctx context.Context, q store.Querier, accountID int64, refs
 		DELETE FROM calendar_feeds WHERE account_id = $1 AND outside_ref <> ALL($2::text[])`, accountID, refs)
 }
 
+// samplePrefix starts the outside ref of every calendar a seed writes.
+const samplePrefix = "sample-"
+
+// holdsSample says whether any calendar is one a seed wrote, read through no
+// account. Real refs are the system's own ids, never this.
+func (s *Service) holdsSample(ctx context.Context) (bool, error) {
+	n, err := store.QueryOne(ctx, s.deps.DB, "count sample calendars", func(r store.Row) (int, error) {
+		var n int
+		err := r.Scan(&n)
+		return n, err
+	}, `SELECT count(*) FROM calendar_feeds WHERE account_id IS NULL AND outside_ref LIKE $1`, samplePrefix+"%")
+	return n > 0, err
+}
+
+// deleteSampleFeeds removes the calendars a seed wrote, with their events.
+func deleteSampleFeeds(ctx context.Context, q store.Querier) (int, error) {
+	return store.ExecCount(ctx, q, "delete sample calendars", `
+		DELETE FROM calendar_feeds WHERE account_id IS NULL AND outside_ref LIKE $1`, samplePrefix+"%")
+}
+
 // event is one event of a feed, repeats already written out one by one.
 type event struct {
 	ID     int64
