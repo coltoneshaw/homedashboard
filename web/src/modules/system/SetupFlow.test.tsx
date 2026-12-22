@@ -7,8 +7,8 @@ import { SetupFlow } from './SetupFlow';
 
 const CODE = 'K7QM-3XPD-HR4T';
 
-async function typeCode(code = CODE) {
-  await userEvent.type(screen.getByRole('textbox', { name: /Setup code/ }), code);
+async function typeCode() {
+  await userEvent.type(screen.getByRole('textbox', { name: /Setup code/ }), CODE);
   await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 }
 
