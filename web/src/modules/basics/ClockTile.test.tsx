@@ -1,14 +1,27 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { TileSize } from '@/shared/ds';
 import { ClockTile } from './ClockTile';
 import type { ClockSettings } from './ClockTile';
-import * as daylight from './daylight';
 
-const settings: ClockSettings = { hours: '12', showSeconds: false, showDate: true };
+const settings: ClockSettings = {
+  hours: '12',
+  showSeconds: false,
+  showDate: true,
+};
+
+const sun = {
+  configured: true,
+  sunrise: '2026-12-14T13:18:00Z',
+  sunset: '2026-12-14T22:21:00Z',
+};
 
 describe('ClockTile', () => {
+  beforeEach(() => {
+    stubApi({ 'GET /sun': () => sun });
+  });
+
   it('draws the sample moment, 10:05 on Monday 14 December, small', async () => {
     renderUi(<ClockTile settings={settings} size="1x1" />);
     expect(await screen.findByText('10:05')).toBeVisible();
@@ -26,7 +39,9 @@ describe('ClockTile', () => {
     expect(await screen.findByText('Monday')).toBeVisible();
     expect(screen.getByText('Daylight left: 6 hr 16 min')).toBeVisible();
     expect(
-      screen.getByRole('progressbar', { name: 'How much of the daylight has passed' }),
+      screen.getByRole('progressbar', {
+        name: 'How much of the daylight has passed',
+      }),
     ).toBeVisible();
   });
 
@@ -43,12 +58,24 @@ describe('ClockTile', () => {
     expect(screen.queryByText('Monday')).toBeNull();
   });
 
-  it('says it is loading and when it did not load', () => {
-    vi.spyOn(daylight, 'useDaylight').mockReturnValue({
-      isPending: true,
-      isError: false,
-    } as ReturnType<typeof daylight.useDaylight>);
+  it('leaves the daylight out when no place is set', async () => {
+    stubApi({
+      'GET /sun': () => ({ configured: false, sunrise: '', sunset: '' }),
+    });
+    renderUi(<ClockTile settings={settings} size="1x2" />);
+    expect(await screen.findByText('10:05')).toBeVisible();
+    expect(screen.queryByText(/Daylight left/)).toBeNull();
+  });
+
+  it('says it is loading', () => {
     renderUi(<ClockTile settings={settings} size="2x1" />);
     expect(screen.getByText('Loading')).toBeVisible();
+  });
+
+  it('says it did not load, with Try again', async () => {
+    stubApi({ 'GET /sun': () => refuse(500, 'Sun is down') });
+    renderUi(<ClockTile settings={settings} size="2x1" />);
+    expect(await screen.findByText('This did not load')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });

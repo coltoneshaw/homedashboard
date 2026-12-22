@@ -1,12 +1,12 @@
 import { Flex, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCloud, IconCloudRain, IconSun } from '@tabler/icons-react';
-import { WidgetTile } from '@/shared/board';
+import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Icon, Text, tileSpan, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useWeather } from './useWeather';
-import { sampleReading } from './weatherReading';
+import { readingFrom, sampleWeather } from './weatherReading';
 import type { Sky, WeatherReading } from './weatherReading';
 
 /**
@@ -18,8 +18,16 @@ export interface WeatherSettings {
   showForecast: boolean;
 }
 
-const skyIcons = { sun: IconSun, cloud: IconCloud, rain: IconCloudRain } as const;
-const skyWords: Record<Sky, string> = { sun: 'Sunny', cloud: 'Cloudy', rain: 'Rain' };
+const skyIcons = {
+  sun: IconSun,
+  cloud: IconCloud,
+  rain: IconCloudRain,
+} as const;
+const skyWords: Record<Sky, string> = {
+  sun: 'Sunny',
+  cloud: 'Cloudy',
+  rain: 'Rain',
+};
 
 const degrees = (value: number, units: 'C' | 'F') =>
   `${units === 'C' ? Math.round(((value - 32) * 5) / 9) : value}°`;
@@ -65,7 +73,7 @@ function WeatherFace({
   return (
     <Stack gap="md" h="100%" justify="space-between">
       <Group gap="md" align="center" wrap="nowrap">
-        <Icon of={skyIcons[reading.sky]} size="xl" label={reading.summary} />
+        <Icon of={skyIcons[reading.sky]} size="hero" label={reading.summary} />
         <Title order={1} fz={temperaturePx} lh={1}>
           {degrees(reading.temp, units)}
         </Title>
@@ -187,18 +195,24 @@ The weather tile: today's reading for the household's place.
 */
 export function WeatherTile({ settings, size }: WidgetProperties<WeatherSettings>) {
   const query = useWeather();
+  const { timezone } = useNow();
   return (
     <WidgetTile
       label="Weather"
       hint={settings.place}
       query={query}
+      isEmpty={(weather) => !weather.connected}
       emptyTitle="No forecast yet"
       emptyDetail="The forecast has nothing for this place today."
     >
-      {(reading) => <WeatherFace reading={reading} size={size} settings={settings} />}
+      {(weather) => (
+        <WeatherFace reading={readingFrom(weather, timezone)} size={size} settings={settings} />
+      )}
     </WidgetTile>
   );
 }
+
+const previewReading = readingFrom(sampleWeather, 'America/Chicago');
 
 /**
 The weather tile with a made-up reading, for the gallery.
@@ -207,7 +221,7 @@ export function WeatherPreview({ size = '2x2' }: { size?: TileSize }) {
   return (
     <WidgetTile label="Weather" hint="Home">
       <WeatherFace
-        reading={sampleReading}
+        reading={previewReading}
         size={size}
         settings={{ place: 'Home', units: 'F', showForecast: true }}
       />

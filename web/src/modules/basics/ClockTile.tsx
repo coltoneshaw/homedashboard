@@ -4,10 +4,11 @@ import { IconSunrise, IconSunset } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Icon, PaceBar, Text, tileSpan, Title } from '@/shared/ds';
+import { Icon, Text, tileSpan, Title } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { addDays, daysBetween, longDay, weekdayName, weekdayOf } from '@/lib/dates';
-import { sampleDaylight, useDaylight } from './daylight';
+import classes from './ClockTile.module.css';
+import { daylightFrom, sampleDaylight, useSun } from './daylight';
 import type { Daylight } from './daylight';
 
 /**
@@ -33,7 +34,10 @@ function clockWords(minutes: number, hours: '12' | '24') {
   const h = Math.floor(minutes / 60) % 24;
   const m = pad(minutes % 60);
   if (hours === '24') return { time: `${pad(h)}:${m}`, period: '' };
-  return { time: `${h % 12 === 0 ? 12 : h % 12}:${m}`, period: h < 12 ? 'am' : 'pm' };
+  return {
+    time: `${h % 12 === 0 ? 12 : h % 12}:${m}`,
+    period: h < 12 ? 'am' : 'pm',
+  };
 }
 
 /**
@@ -64,7 +68,7 @@ function useSeconds(isOn: boolean) {
   return pad(seconds);
 }
 
-function Daylight({
+function DaylightBar({
   daylight,
   now,
   hours,
@@ -84,7 +88,16 @@ function Daylight({
         <Icon of={IconSunrise} />
         <Text size="sm">{`${rise.time} ${rise.period}`.trim()}</Text>
         <Box style={{ flex: 1 }}>
-          <PaceBar value={through} label="How much of the daylight has passed" size="sm" />
+          <Box
+            className={classes['track']}
+            role="progressbar"
+            aria-label="How much of the daylight has passed"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(through)}
+          >
+            <Box className={classes['fill']} __vars={{ '--through': `${through}%` }} />
+          </Box>
         </Box>
         <Icon of={IconSunset} />
         <Text size="sm">{`${set.time} ${set.period}`.trim()}</Text>
@@ -108,7 +121,7 @@ function ClockFace({
   settings,
 }: {
   now: Now;
-  daylight: Daylight;
+  daylight: Daylight | null;
   size: TileSize;
   settings: ClockSettings;
 }) {
@@ -169,14 +182,14 @@ function ClockFace({
             {weekdayName(now.today).slice(0, 3)} {shortMonthDay}
           </Text>
         ) : null}
-        {isRow ? (
+        {daylight && isRow ? (
           <Box style={{ flex: 1 }}>
-            <Daylight daylight={daylight} now={now.minutes} hours={settings.hours} />
+            <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
           </Box>
         ) : null}
-        {rows >= 2 ? (
+        {daylight && rows >= 2 ? (
           <Box mt="sm" w="100%">
-            <Daylight daylight={daylight} now={now.minutes} hours={settings.hours} />
+            <DaylightBar daylight={daylight} now={now.minutes} hours={settings.hours} />
           </Box>
         ) : null}
         {hasMonth ? (
@@ -235,23 +248,42 @@ The clock tile: the household's time, from the server's clock.
 */
 export function ClockTile({ settings, size }: WidgetProperties<ClockSettings>) {
   const now = useNow();
-  const query = useDaylight();
+  const query = useSun();
   return (
     <WidgetTile label="Clock" query={query}>
-      {(daylight) => <ClockFace now={now} daylight={daylight} size={size} settings={settings} />}
+      {(sun) => (
+        <ClockFace
+          now={now}
+          daylight={daylightFrom(sun, now.timezone)}
+          size={size}
+          settings={settings}
+        />
+      )}
     </WidgetTile>
   );
 }
 
 /**
+The moment the gallery draws: five past ten on Monday the 14th, which needs no
+server.
+*/
+const sampleNow: Now = {
+  today: '2026-12-14',
+  date: 'Monday, December 14',
+  time: '10:05',
+  minutes: 605,
+  timezone: 'America/Chicago',
+  isSample: true,
+};
+
+/**
 The clock tile with the sample day, for the gallery.
 */
 export function ClockPreview() {
-  const now = useNow();
   return (
     <WidgetTile label="Clock">
       <ClockFace
-        now={now}
+        now={sampleNow}
         daylight={sampleDaylight}
         size="2x2"
         settings={{ hours: '12', showSeconds: false, showDate: true }}

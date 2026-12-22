@@ -1,18 +1,26 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { TileSize } from '@/shared/ds';
-import * as useWeatherModule from './useWeather';
+import { sampleWeather } from './weatherReading';
 import { WeatherTile } from './WeatherTile';
 import type { WeatherSettings } from './WeatherTile';
 
-const settings: WeatherSettings = { place: 'Home', units: 'F', showForecast: true };
+const settings: WeatherSettings = {
+  place: 'Home',
+  units: 'F',
+  showForecast: true,
+};
 
 describe('WeatherTile', () => {
+  beforeEach(() => {
+    stubApi({ 'GET /weather': () => sampleWeather });
+  });
+
   it.each<[TileSize, string[], string[]]>([
     ['1x1', ['34°', 'Cloudy'], ['Wind', 'Wed']],
-    ['2x1', ['34°', 'High 38°, low 27°', 'Snow after 4'], ['Wed']],
-    ['1x2', ['Coats and boots today. Bring an umbrella for pickup.', 'Feels like'], ['Wed']],
+    ['2x1', ['34°', 'High 38°, low 27°', '60% chance of rain'], ['Wed']],
+    ['1x2', ['Coats and boots today. Bring an umbrella.', 'Feels like'], ['Wed']],
     ['3x2', ['Wed', 'Fri', 'Feels like 28°'], []],
   ])('draws %s with what fits', async (size, shown, hidden) => {
     renderUi(<WeatherTile settings={settings} size={size} />);
@@ -31,23 +39,20 @@ describe('WeatherTile', () => {
   });
 
   it('says it is loading', () => {
-    vi.spyOn(useWeatherModule, 'useWeather').mockReturnValue({
-      isPending: true,
-      isError: false,
-    } as ReturnType<typeof useWeatherModule.useWeather>);
     renderUi(<WeatherTile settings={settings} size="2x1" />);
     expect(screen.getByText('Loading')).toBeVisible();
   });
 
-  it('says it did not load, with the message and Try again', () => {
-    vi.spyOn(useWeatherModule, 'useWeather').mockReturnValue({
-      isPending: false,
-      isError: true,
-      error: new Error('Weather is down'),
-      refetch: vi.fn(),
-    } as unknown as ReturnType<typeof useWeatherModule.useWeather>);
+  it('says it has no forecast when the source is not connected', async () => {
+    stubApi({ 'GET /weather': () => ({ ...sampleWeather, connected: false }) });
     renderUi(<WeatherTile settings={settings} size="2x1" />);
-    expect(screen.getByText('This did not load')).toBeVisible();
+    expect(await screen.findByText('No forecast yet')).toBeVisible();
+  });
+
+  it('says it did not load, with the message and Try again', async () => {
+    stubApi({ 'GET /weather': () => refuse(500, 'Weather is down') });
+    renderUi(<WeatherTile settings={settings} size="2x1" />);
+    expect(await screen.findByText('This did not load')).toBeVisible();
     expect(screen.getByText('Weather is down')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
   });

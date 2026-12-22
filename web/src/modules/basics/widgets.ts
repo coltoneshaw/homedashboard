@@ -183,6 +183,7 @@ export const clockWidget = defineWidget({
       },
     ],
   }),
+  emptyState: { 'GET /sun': () => ({ configured: false, sunrise: '', sunset: '' }) },
   Preview: ClockPreview,
   Component: ClockTile,
 });

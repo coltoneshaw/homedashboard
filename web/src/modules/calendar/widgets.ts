@@ -81,6 +81,23 @@ export const weatherWidget = defineWidget({
       { kind: 'switch', key: 'showForecast', label: 'Show the days after today' },
     ],
   }),
+  emptyState: {
+    'GET /weather': () => ({
+      connected: false,
+      observedAt: '',
+      tempF: 0,
+      feelsF: 0,
+      sky: 'sun',
+      summary: '',
+      highF: 0,
+      lowF: 0,
+      windMph: 0,
+      humidityPct: 0,
+      rainPct: 0,
+      hours: [],
+      days: [],
+    }),
+  },
   Preview: WeatherPreview,
   Component: WeatherTile,
 });

@@ -1,19 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
 import { keysFor } from '@/lib/queryKeys';
-import { sampleReading } from './weatherReading';
-import type { WeatherReading } from './weatherReading';
+import type { Weather } from '@/lib/wire';
 
 const calendarKeys = keysFor('calendar');
 
 /**
-The weather reading for the household. Until the weather endpoint (COL-219)
-merges, this answers with the seeded sample; then only `queryFn` changes to
-`api('GET /weather')`.
+The weather reading for the household.
 */
 export function useWeather() {
-  return useQuery<WeatherReading>({
+  return useQuery<Weather>({
     queryKey: calendarKeys.sub('weather'),
-    queryFn: () => Promise.resolve(sampleReading),
+    queryFn: () => api('GET /weather'),
     staleTime: 10 * 60_000,
   });
 }
