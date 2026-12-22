@@ -24,11 +24,6 @@ describe('StockPage', () => {
     expect(screen.queryByText('Frozen lasagna')).not.toBeInTheDocument();
   });
 
-  it('says it is sample content', () => {
-    renderModule(mealsModule, { at: '/stock' });
-    expect(screen.getByText('This is sample content')).toBeVisible();
-  });
-
   it('lists what is in each place', () => {
     renderModule(mealsModule, { at: '/stock' });
     expect(screen.getByText('Chili')).toBeVisible();

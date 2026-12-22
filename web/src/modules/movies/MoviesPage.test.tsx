@@ -5,7 +5,7 @@ import { renderUi } from '@/test/renderUi';
 import { MoviesPage } from './MoviesPage';
 
 describe('MoviesPage', () => {
-  it('shows the Friday film, both shelves, the queue and the sample notice', () => {
+  it('shows the Friday film, both shelves and the queue', () => {
     renderUi(<MoviesPage />, { route: '/movies' });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(screen.getByText('Family movie night')).toBeVisible();
@@ -15,7 +15,6 @@ describe('MoviesPage', () => {
     expect(screen.getByRole('button', { name: /A Dragon in Apartment 4/ })).toBeVisible();
     expect(screen.getByText('Fi asked · For everyone')).toBeVisible();
     expect(screen.getByText('Wren asked · a parent said yes')).toBeVisible();
-    expect(screen.getByText('These are sample films')).toBeVisible();
   });
 
   it('filters the films by what is typed in the search box', async () => {

@@ -32,7 +32,6 @@ export function ResetPage() {
 
   return (
     <Page
-      isSample
       status={
         <>
           <Badge tone="plain" size="lg">

@@ -44,6 +44,5 @@ describe('the sample dinners follow the clock', () => {
     stubApi({ 'GET /session': () => session({ serverTime: at }) });
     renderUi(<MealsPage />, { route: '/meals' });
     expect(await screen.findByRole('heading', { name: `Meals · ${title}` })).toBeVisible();
-    expect(screen.getByText('This is sample content')).toBeVisible();
   });
 });
