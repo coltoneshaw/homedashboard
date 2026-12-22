@@ -1,0 +1,234 @@
+name: Release
+
+# A vX.Y.Z tag on a commit of main becomes a published GitHub release and the
+# image ghcr.io/coltoneshaw/homedashboard:vX.Y.Z, stamped with the tag. Tags
+# come from release-please (release-please.yml): merging its release pull
+# request creates the tag and a draft release with the changelog. Nobody
+# pushes a tag by hand. docs/ship.md is the guide.
+#
+# The run puts that exact commit through the gate (the same Makefile targets
+# ci.yml runs) while it builds the image, and pushes and publishes only if
+# every job passed. The job that builds what ships uses no caches and holds no
+# write access; publish is the only job that can write, and it runs no build
+# code.
+on:
+  push:
+    tags: ['v*']
+
+# Each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/coltoneshaw/homedashboard
+
+jobs:
+  # Only a semver tag on a commit of main is released. Anything else means the
+  # tag came from somewhere it should not have.
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The main-ancestry and exact-match checks need history and tags.
+          fetch-depth: 0
+
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a semver release tag (vMAJOR.MINOR.PATCH)"; exit 1
+          fi
+          sha=$(git rev-parse "$TAG^{commit}")
+          if [ "$sha" != "$RUN_SHA" ]; then
+            echo "::error::$TAG points at ${sha:0:8}, not ${RUN_SHA:0:8}, the commit this run was started for"; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$TAG points at ${sha:0:8}, which is not on main"; exit 1
+          fi
+          [ "$(git describe --tags --exact-match "$sha")" = "$TAG" ] || {
+            echo "::error::git describe does not give $TAG for ${sha:0:8}; is another tag on the same commit?"; exit 1; }
+
+  # The gate, on the tagged commit itself: the go and web jobs below are
+  # ci.yml's, step for step. They are copied rather than called because ci.yml
+  # has no workflow_call trigger; keep the two in step until it does. They
+  # keep CI's caches: they decide pass or fail and ship nothing.
+  go:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
+
+      # fmt-check, vet, lint, types-check, and test (race) on the in-memory
+      # test Postgres, as in ci.yml.
+      - run: make ci-go
+
+      - run: make vuln
+
+  web:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+
+      # Node 26 no longer bundles corepack; install the pinned version.
+      - run: npm install -g corepack@0.37.0 && corepack enable
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: web/.yarn/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-install
+
+      # format, lint (zero warnings), typecheck, unit tests, dead code, build.
+      - run: make ci-web
+
+  # The image that ships, linux/amd64, stamped with the tag, saved as a
+  # tarball for publish to push. Read-only and no caches: a cache another
+  # workflow wrote could put its contents into what is published.
+  image:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # What publish checks against: the id of the artifact this job uploaded
+    # and the sha256 of the tarball in it. Job outputs travel with the run,
+    # not inside the artifact, so nothing else in the run can swap both.
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      tarball-sha256: ${{ steps.build.outputs.tarball-sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # As in ci.yml: the compose file is the deployment. The password is a
+      # parse-only value: nothing starts.
+      - name: Validate the deploy compose file
+        env:
+          POSTGRES_PASSWORD: ci-parse-only
+        run: docker compose -f deploy/compose.yml config --quiet
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build and save the image
+        id: build
+        env:
+          TAG: ${{ github.ref_name }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docker buildx build --no-cache --load \
+            --platform linux/amd64 \
+            --build-arg "VERSION=$TAG" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.version=$TAG" \
+            -t "$IMAGE:$TAG" .
+          got=$(docker run --rm "$IMAGE:$TAG" version)
+          [ "$got" = "$TAG" ] || { echo "::error::the image's version says '$got', want $TAG"; exit 1; }
+          mkdir -p dist
+          docker save "$IMAGE:$TAG" | gzip -1 > "dist/homedashboard-$TAG-linux-amd64.tar.gz"
+          sum=$(sha256sum "dist/homedashboard-$TAG-linux-amd64.tar.gz" | cut -d' ' -f1)
+          echo "tarball-sha256=$sum" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        id: upload
+        with:
+          name: release-image
+          path: dist/
+          retention-days: 1
+          compression-level: 0 # already gzip
+          if-no-files-found: error
+
+  # The only job that can write. It waits for the gate and the build, checks
+  # the tarball against the checksum the image job reported, pushes the image to GHCR, and publishes
+  # release-please's draft release with the image reference in it. It checks
+  # out nothing and runs no build code. A published release cannot change,
+  # which is why the draft is checked first.
+  publish:
+    needs: [go, web, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # publish the release
+      packages: write # push the image to ghcr.io
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          # By the id this run's image job uploaded, not by name.
+          artifact-ids: ${{ needs.image.outputs.artifact-id }}
+          path: dist
+          merge-multiple: true
+
+      - name: Push the image and publish the release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          WANT_SHA256: ${{ needs.image.outputs.tarball-sha256 }}
+        run: |
+          set -euo pipefail
+          cd dist
+          # Against the checksum the image job reported, not a file in the artifact.
+          [ -n "$WANT_SHA256" ] || { echo "::error::the image job reported no digest"; exit 1; }
+          echo "$WANT_SHA256  homedashboard-$TAG-linux-amd64.tar.gz" | sha256sum -c -
+          [ "$(find . -mindepth 1 | wc -l)" = 1 ] || { echo "::error::the artifact holds more than the tarball"; exit 1; }
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          if [ "$draft" != true ]; then
+            echo "::error::$TAG is already published; a published release cannot change"; exit 1
+          fi
+          docker load < "homedashboard-$TAG-linux-amd64.tar.gz"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG")
+          docker logout ghcr.io
+          notes=$(gh release view "$TAG" --json body --jq .body)
+          { printf '%s\n\n## Image\n\n' "$notes"; echo "\`$ref\`"; } > notes.md
+          gh release edit "$TAG" --notes-file notes.md --draft=false --latest
+          echo "::notice::published $TAG: https://github.com/$GH_REPO/releases/tag/$TAG ($ref)"
+
+  # DEPLOY PLACEHOLDER. There is no staging or production yet, so nothing
+  # deploys. When there is, a deploy job goes here: `needs: publish`, its own
+  # environment, least privilege, and it deploys the image reference publish
+  # wrote into the release, never a branch or a checkout. Until then a person
+  # deploys a published release by its tag (docs/ship.md).
