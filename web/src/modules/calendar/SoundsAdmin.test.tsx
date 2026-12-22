@@ -37,7 +37,7 @@ describe('SoundsAdmin', () => {
     expect(screen.getByLabelText('From')).toHaveValue('21:00');
     expect(screen.getByLabelText('To')).toHaveValue('07:00');
     expect(screen.getByRole('switch', { name: 'Chime for Family' })).toBeChecked();
-    expect(screen.getByRole('switch', { name: 'Chime for Haley' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Chime for Jo' })).not.toBeChecked();
     expect(screen.getByRole('button', { name: '10 minutes before, Family' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -50,8 +50,8 @@ describe('SoundsAdmin', () => {
     await userEvent.click(await screen.findByRole('switch', { name: 'Sounds are on' }));
     expect(puts[0]?.muted).toBe(true);
     expect(puts[0]?.calendars).toHaveLength(2);
-    await userEvent.click(await screen.findByRole('switch', { name: 'Chime for Haley' }));
-    await userEvent.click(screen.getByRole('button', { name: '10 minutes before, Haley' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Chime for Jo' }));
+    await userEvent.click(screen.getByRole('button', { name: '10 minutes before, Jo' }));
     const last = puts.at(-1);
     expect(last?.calendars).toEqual([
       { feedId: 1, chime: true, minutesBefore: 10 },

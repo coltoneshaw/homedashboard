@@ -1,6 +1,6 @@
 # Staging manifests (drafts)
 
-**These are drafts. Do not apply them to any cluster.** Several values are placeholders that would fail or point at the wrong thing, and nothing here has been checked against the live cluster. Any deploy, to staging or production, is Colton's to approve.
+**These are drafts. Do not apply them to any cluster.** Several values are placeholders that would fail or point at the wrong thing, and nothing here has been checked against the live cluster. Any deploy, to staging or production, is the owner's to approve.
 
 They describe homedashboard at `home-staging.silverhollow.xyz`: a namespace, a CloudNativePG database, the app Deployment and Service, and a Traefik IngressRoute behind Authentik forward-auth. They assume the CloudNativePG and Traefik CRDs already exist. `postgres.yaml` uses the upstream CloudNativePG API, `postgresql.cnpg.io/v1`; the version beekeeper runs is not confirmed.
 
@@ -32,7 +32,7 @@ Before `AUTH_SSO_ENABLED` is turned on, staging also needs: the Traefik pod or n
 - From outside the cluster: only through the IngressRoute, which has the forward-auth Middleware on its only route.
 - Inside the cluster: the Service is `ClusterIP` and there is no NetworkPolicy, so any pod in the cluster can reach the app on 8080 without Authentik. The app's own sign-in still applies. Whether beekeeper adds a NetworkPolicy per app is one of the conventions below.
 
-## Open inputs from Colton
+## Open inputs from the owner
 
 All of these are needed before staging is applied. They are not being asked yet; Frank will ask when staging is on the plan.
 

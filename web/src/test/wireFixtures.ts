@@ -1214,7 +1214,7 @@ export function sounds(overrides: Partial<Sounds> = {}): Sounds {
     quietNow: false,
     calendars: [
       { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
-      { feedId: 2, name: 'Haley', chime: false, minutesBefore: 5 },
+      { feedId: 2, name: 'Jo', chime: false, minutesBefore: 5 },
     ],
     ...overrides,
   };
