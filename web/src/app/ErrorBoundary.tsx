@@ -36,16 +36,14 @@ export class ErrorBoundary extends Component<Properties, Held> {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '1.5rem',
-          padding: '2rem',
           fontFamily: 'system-ui, sans-serif',
           textAlign: 'center',
         }}
       >
-        <h1 style={{ margin: 0 }}>This did not load</h1>
+        <h1>This did not load</h1>
         <button
           type="button"
-          style={{ fontSize: '1.25rem', padding: '0.75rem 1.5rem' }}
+          style={{ fontSize: 'larger' }}
           onClick={() => {
             location.reload();
           }}
