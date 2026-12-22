@@ -90,6 +90,37 @@ func (s Sight) Can(open bool, chain ...string) bool {
 	return s.answer(open)
 }
 
+// Names says whether the nearest rule on the chain gives the thing to people
+// and names this viewer: it was given to them, as against being for everyone.
+// It is false for a parent, who is not named by being allowed, and it does
+// not count as a refusal (Kept).
+func (s Sight) Names(chain ...string) bool {
+	if s.all || s.personID == 0 {
+		return false
+	}
+	for _, id := range chain {
+		if rule, ok := s.rules[id]; ok {
+			return rule.Audience == store.AudiencePeople && slices.Contains(rule.PersonIDs, s.personID)
+		}
+	}
+	return false
+}
+
+// ForEveryone says whether the nearest rule on the chain gives the thing to
+// everyone. It is false with no rule, whatever the thing's own Open says, and
+// does not count as a refusal (Kept).
+func (s Sight) ForEveryone(chain ...string) bool {
+	if s.all {
+		return false
+	}
+	for _, id := range chain {
+		if rule, ok := s.rules[id]; ok {
+			return rule.Audience == store.AudienceEveryone
+		}
+	}
+	return false
+}
+
 // Kept says whether this viewer has been refused anything so far: true once
 // any Can has answered no. It is always false for a parent. It says nothing
 // about what was kept back or how much. Kept is as wide as what was asked:

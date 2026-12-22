@@ -1848,6 +1848,114 @@ export interface MoneyCategoryKindInput {
    */
   kind: 'target' | 'spending' | 'building';
 }
+/**
+ * MoneyKid is the answer from GET /api/v1/money/kid: what a child is sent on
+ * their Money screen, as shares and words. Never an amount, and nothing of
+ * a sibling's or of the family's budget: only their own saving goal, their
+ * own spending money and the goals the whole family shares.
+ */
+export interface MoneyKid {
+  /**
+   * Goal is the building-up category a parent gave this child. Left out
+   * when they have none.
+   */
+  goal?: MoneyKidGoal;
+  /**
+   * Spending is the spending category a parent gave this child. Left out
+   * when they have none.
+   */
+  spending?: MoneyKidSpending;
+  /**
+   * Family are the building-up categories a parent showed to everyone.
+   */
+  family: MoneyKidFamilyGoal[];
+  /**
+   * Gone is how much of this month has passed, 0 to 100, and DaysLeft how
+   * many days of it are left, today included.
+   */
+  gone: number /* int */;
+  daysLeft: number /* int */;
+}
+/**
+ * MoneyKidGoal is a child's own saving goal.
+ */
+export interface MoneyKidGoal {
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Pace is where the goal would be today if it kept to its plan, 0 to 100.
+   */
+  pace: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Ahead of plan", "On
+   * track", "A little behind" or "Reached".
+   */
+  words: 'Ahead of plan' | 'On track' | 'A little behind' | 'Reached';
+  /**
+   * DoneBy is the first day of the month it is done at the pace so far.
+   * Left out when it is already done or is not moving.
+   */
+  doneBy?: string;
+  /**
+   * Climb is how far along it was at the end of each of the last six
+   * months, the oldest first.
+   */
+  climb: MoneyMonth[];
+  /**
+   * Streak is how many months in a row, ending this month, something was
+   * set aside; LastSix is whether each of the last six months had, the
+   * oldest first.
+   */
+  streak: number /* int */;
+  lastSix: boolean[];
+}
+/**
+ * MoneyKidSpending is a child's own spending money.
+ */
+export interface MoneyKidSpending {
+  /**
+   * Left is how much of this month's spending money is left, 0 to 100.
+   */
+  left: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Room to spare", "Some
+   * left", "Nearly gone" or "All used up".
+   */
+  words: 'Room to spare' | 'Some left' | 'Nearly gone' | 'All used up';
+  /**
+   * BuysThisWeek is how many buys there were this week; BuysByDay is how
+   * many on each day, Monday first. Counts, never amounts.
+   */
+  buysThisWeek: number /* int */;
+  buysByDay: number /* int */[];
+  /**
+   * KeptByMonth is how much was left over at the end of each earlier
+   * month (up to six), the oldest first, 0 to 100.
+   */
+  keptByMonth: MoneyMonth[];
+}
+/**
+ * MoneyKidFamilyGoal is a goal the whole family shares.
+ */
+export interface MoneyKidFamilyGoal {
+  /**
+   * ID is "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Words say how far along it is: "Just starting", "Getting there", "On
+   * track", "Almost there" or "Reached".
+   */
+  words: 'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached';
+}
 
 //////////
 // source: notices.go
