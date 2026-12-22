@@ -683,6 +683,18 @@
           "notices": []
         },
         {
+          "id": "money.spending",
+          "name": "Spending day by day",
+          "sizes": [
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.year",
           "name": "How the year is going",
           "sizes": [

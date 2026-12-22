@@ -34,7 +34,7 @@ describe('modules', () => {
     const widgets = modules.find((module) => module.id === 'money')?.widgets ?? [];
     // The budget's tiles show what the server sends their reader, so nothing here holds them back.
     const open = widgets.filter((widget) => !widget.isParentsOnly).map((widget) => widget.id);
-    expect(open).toEqual(['money.used', 'money.days', 'money.budget', 'money.year']);
+    expect(open).toEqual(['money.used', 'money.days', 'money.budget', 'money.spending', 'money.year']);
     expect(widgets).toHaveLength(open.length);
   });
 
