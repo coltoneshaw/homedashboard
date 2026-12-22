@@ -34,7 +34,6 @@ export function DinnerCardsTile() {
                 <MealCard
                   key={slot.date}
                   day={slot.day}
-
                   meal={{
                     title: picked.title,
                     ...(picked.isFromStock && { note: 'From what we have' }),
@@ -50,7 +49,6 @@ export function DinnerCardsTile() {
                 key={slot.date}
                 day={slot.day}
                 isToday={slot.isToday}
-
                 meal={{
                   title: meal.title,
                   note: meal.note,
