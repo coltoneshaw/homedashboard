@@ -45,11 +45,26 @@ const pet = defineWidget({
   ),
 });
 
+const sampleClock = defineWidget({
+  id: 'sample.sampleClock',
+  name: 'A sample clock',
+  sizes: ['1x1'],
+  parse: noSettings,
+  isSample: true,
+  Component: () => (
+    <WidgetTile label="Sample clock">
+      <Text>Last line</Text>
+    </WidgetTile>
+  ),
+});
+
 const sample = defineModule({
   id: 'sample',
   name: 'Sample',
   widgets: [clock, pet],
 });
+
+const sampleOnly = defineModule({ id: 'sample', name: 'Sample', widgets: [sampleClock] });
 
 const defaults: readonly Placement[] = [
   { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
@@ -79,7 +94,30 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
 
 const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
 
+function OneSample() {
+  const layout = useBoardLayout('sample', {
+    defaults: [{ id: 'sample.sampleClock', widget: 'sample.sampleClock', size: '1x1' }],
+  });
+  return (
+    <RegistryProvider modules={[sampleOnly]}>
+      <Board layout={layout} isArranging={false} />
+    </RegistryProvider>
+  );
+}
+
 describe('Board', () => {
+  it("gives a sample tile's note its own row, not a place over the tile", () => {
+    resetBoards();
+    renderUi(<OneSample />);
+    const tile = screen.getByTestId('sample-tile');
+    const note = screen.getByTestId('sample-note');
+    expect(tile).toContainElement(screen.getByText('Last line'));
+    expect(tile).not.toContainElement(note);
+    expect(tile.parentElement).toBe(note.parentElement);
+    expect(tile.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(note).getByText('This is sample content')).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     resetBoards();
   });

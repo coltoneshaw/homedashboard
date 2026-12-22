@@ -1,6 +1,7 @@
-import { BoardPage, useNow } from '@/shared/board';
+import { BoardPage, useNow, useSession } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { monthName } from './budgetWords';
+import { KidMoneyPage } from './KidMoneyPage';
 
 /**
 How the Money screen starts: the budget used and the days left, the money
@@ -30,6 +31,11 @@ whoever opens it is sent, are both the server's answer to who is asking
 */
 export function MoneyPage() {
   const { today } = useNow();
+  const session = useSession().data;
+  // A kid, on their own phone or after their own PIN at the wall, is sent
+  // their own Money screen: the server sends the kid's read to nobody else.
+  if (session?.role === 'kid' && session.personId !== undefined)
+    return <KidMoneyPage personId={session.personId} />;
   return (
     <BoardPage
       board="money"

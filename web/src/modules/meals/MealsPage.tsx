@@ -1,4 +1,5 @@
-import { BoardPage } from '@/shared/board';
+import { daySpan, weekOf } from '@/lib/dates';
+import { BoardPage, useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { Button } from '@/shared/ds';
 
@@ -19,11 +20,13 @@ grocery list and the freezer. Ticks last while the app is open until the
 Meals endpoints exist.
 */
 export function MealsPage() {
+  const week = weekOf(useNow().today);
   return (
     <BoardPage
       board="meals"
       defaults={defaults}
-      title="Meals · December 14 to 20"
+      isSample
+      title={`Meals · ${daySpan(week[0] ?? '', week[6] ?? '')}`}
       actions={
         <>
           <Button kind="family">Plan next week</Button>

@@ -9,6 +9,17 @@ import {
   YearSoFarTile,
 } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
+import {
+  KidBuysTile,
+  KidClimbTile,
+  KidDaysLeftTile,
+  KidFamilyGoalsTile,
+  KidGoalTile,
+  KidKeptTile,
+  KidLastTile,
+  KidSpendingTile,
+  KidStreakTile,
+} from './KidMoneyTiles';
 
 // Every tile here reads the budget, from YNAB or, once it has moved, Actual
 // Budget: it shows when either is on.
@@ -103,4 +114,105 @@ export const savingsWidget = defineWidget({
   parse: noSettings,
   emptyState: nothingSpent,
   Component: SavingsTile,
+});
+
+// A kid's own Money screen. Each tile reads GET /money/kid, which the server
+// sends only to that kid; they sit on a person's board and never on the
+// parents'.
+
+function kidEmpty() {
+  return { family: [], gone: 0, daysLeft: 0 };
+}
+
+const KID_EMPTY = { 'GET /money/kid': kidEmpty };
+
+export const kidGoalWidget = defineWidget({
+  id: 'money.kid.goal',
+  needs: BUDGET,
+  name: 'My saving goal',
+  sizes: ['2x2', '2x1', '1x1'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidGoalTile,
+});
+export const kidSpendingWidget = defineWidget({
+  id: 'money.kid.spending',
+  needs: BUDGET,
+  name: 'My spending money',
+  sizes: ['2x1', '2x2'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidSpendingTile,
+});
+export const kidStreakWidget = defineWidget({
+  id: 'money.kid.streak',
+  needs: BUDGET,
+  name: 'Saving streak',
+  sizes: ['1x1', '2x1'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidStreakTile,
+});
+export const kidDaysWidget = defineWidget({
+  id: 'money.kid.days',
+  needs: BUDGET,
+  name: 'Days left',
+  sizes: ['1x1', '2x1'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidDaysLeftTile,
+});
+export const kidClimbWidget = defineWidget({
+  id: 'money.kid.climb',
+  needs: BUDGET,
+  name: 'My goal, month by month',
+  sizes: ['2x1', '2x2'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidClimbTile,
+});
+export const kidKeptWidget = defineWidget({
+  id: 'money.kid.kept',
+  needs: BUDGET,
+  name: 'Spending money left over',
+  sizes: ['2x1', '2x2'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidKeptTile,
+});
+export const kidFamilyWidget = defineWidget({
+  id: 'money.kid.family',
+  needs: BUDGET,
+  name: 'Our family goals',
+  sizes: ['4x1', '2x2'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidFamilyGoalsTile,
+});
+export const kidBuysWidget = defineWidget({
+  id: 'money.kid.buys',
+  needs: BUDGET,
+  name: 'Buys this week',
+  sizes: ['1x1', '2x1'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidBuysTile,
+});
+export const kidLastWidget = defineWidget({
+  id: 'money.kid.last',
+  needs: BUDGET,
+  name: 'Make it last',
+  sizes: ['1x1', '2x1'],
+  isPersonal: true,
+  parse: noSettings,
+  emptyState: KID_EMPTY,
+  Component: KidLastTile,
 });

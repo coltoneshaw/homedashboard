@@ -9,6 +9,7 @@ const GRABS = 'chores.grabs';
 
 export const grabsWidget = defineWidget({
   id: GRABS,
+  isSample: true,
   name: 'Up for grabs',
   sizes: ['1x1', '1x2', '2x1'],
   parse: noSettings,
