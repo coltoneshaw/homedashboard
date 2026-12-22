@@ -59,6 +59,22 @@ describe('KidMoneyPage', () => {
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
   });
 
+  it('draws the buys-this-week days as seven pills with the letters beneath', async () => {
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    const strip = await screen.findByRole('img', { name: 'Days this week with a buy: 3 of 7' });
+    const pills = [...strip.querySelectorAll('[data-part="pill"]')];
+    expect(pills).toHaveLength(7);
+    expect(pills.filter((pill) => (pill as HTMLElement).dataset['state'] === 'done')).toHaveLength(
+      3,
+    );
+    const letters = [...strip.querySelectorAll('[data-part="letter"]')];
+    expect(letters.map((letter) => letter.textContent).join('')).toBe('MTWTFSS');
+    expect(pills.every((pill) => pill.textContent === '')).toBe(true);
+  });
+
   it('scales the left-over bars to the highest month', async () => {
     renderModule(moneyModule, {
       at: AT,
