@@ -56,12 +56,16 @@ interface PaceViewProperties {
   Logs what the tile's button asks. Left out, there is no button.
   */
   onLog?: () => void;
+  /**
+  True while a log is on its way: the button waits.
+  */
+  isBusy?: boolean;
 }
 
 /**
 What is still asked this window, how long is left, and the log button; with room, the year against what had come due, the windows hit and the last entry.
 */
-export function PaceView({ goal, track, size, today, onLog }: PaceViewProperties) {
+export function PaceView({ goal, track, size, today, onLog, isBusy = false }: PaceViewProperties) {
   const { running, ask } = track;
   const left =
     running?.ofMilli === undefined
@@ -118,7 +122,13 @@ export function PaceView({ goal, track, size, today, onLog }: PaceViewProperties
         </Box>
         {onLog ? (
           <Box>
-            <Button kind="family" size="sm" leftSection={<Icon of={IconPlus} />} onClick={onLog}>
+            <Button
+              kind="family"
+              size="sm"
+              leftSection={<Icon of={IconPlus} />}
+              loading={isBusy}
+              onClick={onLog}
+            >
               {ask?.isTickable === true ? 'Tick' : 'Log'}
             </Button>
           </Box>
@@ -144,9 +154,11 @@ export function PaceTile(properties: WidgetProperties<OneGoalSettings>) {
             track={track}
             size={properties.size}
             today={today}
+            isBusy={log.isPending}
             {...(!isArranging && track.can.canLog && goal.can.canLogByHand
               ? {
                   onLog: () => {
+                    if (log.isPending) return;
                     log.mutate({
                       id: goal.id,
                       entry: { trackId: track.trackId, valueMilli: amount > 0 ? amount : 1000 },

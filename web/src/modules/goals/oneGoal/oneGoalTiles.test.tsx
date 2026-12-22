@@ -24,6 +24,7 @@ import {
   personList,
   session,
 } from '@/test/wireFixtures';
+import { holdWrites } from '@/test/holdWrites';
 import { AboutTile } from './AboutTile';
 import { HistoryTile } from './HistoryTile';
 import { PaceTile } from './PaceTile';
@@ -299,4 +300,48 @@ describe('the one-goal tiles', () => {
   ])('reads settings %j as series %s', (raw, id) => {
     expect(parseOneGoal(raw)).toEqual({ seriesId: id });
   });
+
+  it.each([
+    {
+      place: 'the Log button of the pace tile',
+      goal: () => habit(),
+      tile: <PaceTile settings={settings} size="1x1" />,
+      button: 'Log',
+      route: 'POST /goals/{id}/entries',
+    },
+    {
+      place: 'the Tick button of the steps tile',
+      goal: () =>
+        habit({
+          shape: 'steps',
+          steps: [
+            goalStep({ id: 2, title: 'Pedal on the grass', sortOrder: 2 }),
+            goalStep({ id: 3, title: 'Start off alone', sortOrder: 3 }),
+          ],
+        }),
+      tile: <StepsTile settings={settings} size="1x1" />,
+      button: 'Tick',
+      route: 'PUT /goals/{id}/steps/{stepId}',
+    },
+  ] as const)(
+    'two quick taps on $place send one request',
+    async ({ goal, tile, button, route }) => {
+      let sent = 0;
+      serve(goal(), {
+        [route]: () => {
+          sent += 1;
+          return route.startsWith('PUT') ? habit() : goalEntry();
+        },
+      });
+      const { release } = holdWrites();
+      renderUi(tile);
+      const tap = await screen.findByRole('button', { name: button });
+      await userEvent.click(tap);
+      await userEvent.click(tap);
+      release();
+      await waitFor(() => {
+        expect(sent).toBe(1);
+      });
+    },
+  );
 });

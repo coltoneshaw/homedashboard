@@ -1,4 +1,5 @@
 import { Group, Stack } from '@mantine/core';
+import { useRef } from 'react';
 import { useClearNotice, useNoticeList, useRaiseNotice } from '@/shared/board';
 import { Badge, Button, Callout, Notice, Panel, Text, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -13,6 +14,8 @@ what one looks like on the wall and whether it reaches a phone.
 export function NoticesAdmin() {
   const notices = useNoticeList();
   const clear = useClearNotice();
+  // Notices being taken down, kept apart from render so two taps in one tick send one request.
+  const going = useRef(new Set<number>());
   const raise = useRaiseNotice();
   const test = (level: 'attention' | 'urgent') => {
     raise.mutate({
@@ -81,8 +84,16 @@ export function NoticesAdmin() {
                     <Button
                       kind="quiet"
                       aria-label={`Take down: ${notice.title}`}
+                      loading={clear.isPending && clear.variables === notice.id}
+                      disabled={clear.isPending}
                       onClick={() => {
-                        clear.mutate(notice.id);
+                        if (going.current.has(notice.id)) return;
+                        going.current.add(notice.id);
+                        clear.mutate(notice.id, {
+                          onSettled: () => {
+                            going.current.delete(notice.id);
+                          },
+                        });
                       }}
                     >
                       Take down

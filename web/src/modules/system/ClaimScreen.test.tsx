@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import type { DeviceClaim, DeviceClaimState } from '@/lib/wire';
+import { holdWrites } from '@/test/holdWrites';
 import { ClaimScreen } from './ClaimScreen';
 
 const NOW = '2026-12-22T18:00:00Z';
@@ -235,6 +236,24 @@ describe('the screen of a browser that is not enrolled', () => {
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'New code' }));
     expect(await screen.findByText('Try again in 40 sec')).toBeVisible();
+    expect(asked).toBe(2);
+  });
+
+  it('two quick taps on New code mint one code', async () => {
+    let asked = 0;
+    stubApi({
+      'POST /session/claim': () => {
+        asked += 1;
+        return claim({ expiresAt: asked === 1 ? PAST : FAR, code: 'CCCC-DDDD' });
+      },
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    const fresh = await screen.findByRole('button', { name: 'New code' });
+    const { release } = holdWrites();
+    await userEvent.click(fresh);
+    await userEvent.click(fresh);
+    release();
+    expect(await screen.findByRole('group', { name: 'Code CCCC DDDD' })).toBeVisible();
     expect(asked).toBe(2);
   });
 });

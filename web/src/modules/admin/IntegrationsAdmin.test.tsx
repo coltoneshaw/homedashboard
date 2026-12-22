@@ -11,6 +11,7 @@ import {
   plannedIntegration,
   session,
 } from '@/test/wireFixtures';
+import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
 describe('IntegrationsAdmin', () => {
@@ -325,5 +326,40 @@ describe('IntegrationsAdmin', () => {
     expect(await panel.findByRole('row', { name: /Soccer practice/ })).toHaveTextContent(
       'Tuesday, December 15, 5:00 to 6:00',
     );
+  });
+
+  it('two quick taps on Connect an account start one sign-in', async () => {
+    let started = 0;
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /people': () => personList(),
+      'GET /session': () => session({ personId: 1, kind: 'pin', role: 'parent', canAdmin: true }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_connecting',
+            isPerPerson: true,
+            isShared: true,
+            fields: [],
+          }),
+        ],
+      }),
+      'POST /integrations/{key}/authorize': () => {
+        started += 1;
+        return { url: '#sent-again' };
+      },
+    });
+    const { release } = holdWrites();
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const connect = await screen.findByRole('button', { name: 'Connect an account' });
+    await userEvent.click(connect);
+    await userEvent.click(connect);
+    release();
+    await waitFor(() => {
+      expect(location.hash).toBe('#sent-again');
+    });
+    expect(started).toBe(1);
   });
 });

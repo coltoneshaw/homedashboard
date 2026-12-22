@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin } from '@/test/renderModule';
 import { calendarFeed } from '@/test/wireFixtures';
+import { holdWrites } from '@/test/holdWrites';
 import { calendarModule } from './module';
 
 describe('CalendarAdmin', () => {
@@ -59,5 +60,41 @@ describe('CalendarAdmin', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('cell', { name: 'Busy only' })).toBeVisible();
     expect(saved).toEqual([['2', { shows: 'busy', personId: 1 }]]);
+  });
+
+  it('two quick taps on Save send one request, for a calendar and for the month view', async () => {
+    const sent: string[] = [];
+    renderAdmin(calendarModule, 'calendar', {
+      api: {
+        'GET /calendar/feeds': () => ({
+          feeds: [calendarFeed({ id: 2, name: 'Work', shows: 'hidden', personId: 1 })],
+        }),
+        'GET /modules/{id}/settings': () => ({ settings: { monthView: 'calendar' } }),
+        'PUT /calendar/feeds/{id}': () => {
+          sent.push('feed');
+          return calendarFeed({ id: 2, name: 'Work' });
+        },
+        'PUT /modules/{id}/settings': ({ body }) => {
+          sent.push('month');
+          return body;
+        },
+      },
+    });
+    const { release } = holdWrites();
+    const month = await screen.findByRole('combobox', { name: 'Month view' });
+    await userEvent.selectOptions(month, 'Rolling');
+    const save = month.closest('form');
+    if (!save) throw new Error('the month view is not a form');
+    const saveMonth = within(save).getByRole('button', { name: 'Save' });
+    await userEvent.click(saveMonth);
+    await userEvent.click(saveMonth);
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Work' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Work' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    release();
+    await waitFor(() => {
+      expect(sent.toSorted((a, b) => a.localeCompare(b))).toEqual(['feed', 'month']);
+    });
   });
 });

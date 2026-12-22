@@ -1,6 +1,7 @@
 import { Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
-import { PinPad, Text, Title } from '@/shared/ds';
+import { Text, Title } from '@/shared/ds';
+import { PinAsk } from './PinAsk';
 import { useSession, useSessionFollowsRefusals, useStartPin } from './useSession';
 
 interface ParentOnlyProperties {
@@ -27,12 +28,7 @@ export function ParentOnly({ name, children }: ParentOnlyProperties) {
     <Stack gap="lg" align="center" py="xl">
       <Title order={2}>{name} needs a parent</Title>
       <Text tone="quiet">Tap your PIN to carry on.</Text>
-      <PinPad
-        {...(start.error ? { error: start.error.message } : {})}
-        onComplete={(pin) => {
-          start.mutate({ pin, parentOnly: true });
-        }}
-      />
+      <PinAsk start={start} who={{ parentOnly: true }} />
     </Stack>
   );
 }

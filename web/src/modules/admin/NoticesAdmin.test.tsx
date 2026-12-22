@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import type { Notice } from '@/lib/wire';
+import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
 const garage: Notice = {
@@ -52,5 +53,32 @@ describe('NoticesAdmin', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Send a test' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Send an urgent test' }));
     expect(sent).toHaveLength(2);
+  });
+
+  it('two quick taps on Take down send one request', async () => {
+    let deletes = 0;
+    let up = [garage];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /notices': () => ({ notices: up }),
+      'DELETE /notices/{id}': () => {
+        deletes += 1;
+        up = [];
+        return new Response(null, { status: 204 });
+      },
+    });
+    const { release } = holdWrites();
+    renderUi(<AdminPage />, { route: '/notices', surface: 'admin' });
+    const take = await screen.findByRole('button', { name: 'Take down: The garage is open' });
+    // Two taps before the screen has drawn again: the row goes at once, so a slower second tap has nothing to hit.
+    act(() => {
+      take.click();
+      take.click();
+    });
+    release();
+    await waitForElementToBeRemoved(take);
+    await screen.findByText('Nothing is up');
+    expect(deletes).toBe(1);
+    expect(screen.queryByText('That did not work')).toBeNull();
   });
 });

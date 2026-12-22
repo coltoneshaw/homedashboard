@@ -63,7 +63,9 @@ function MonthViewForm({ saved }: { saved: CalendarSettings }) {
         value={draft}
         onChange={setDraft}
         error={save.error?.message}
+        isBusy={save.isPending}
         onSubmit={(done) => {
+          if (save.isPending) return;
           save.mutate(done);
         }}
       />
@@ -163,7 +165,9 @@ export function CalendarAdmin() {
             value={draft}
             onChange={setDraft}
             error={save.error?.message}
+            isBusy={save.isPending}
             onSubmit={(done) => {
+              if (save.isPending) return;
               save.mutate(
                 {
                   id: done.id,

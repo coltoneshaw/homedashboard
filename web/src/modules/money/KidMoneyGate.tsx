@@ -14,6 +14,7 @@ export function KidMoneyGate({ personId }: { personId: number }) {
   return (
     <KidGate
       personId={personId}
+      purpose="your money"
       backdrop={<Page {...frame}>{null}</Page>}
       onClose={() => {
         void navigate('/today');
