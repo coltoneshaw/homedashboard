@@ -24,7 +24,7 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 
 Instead of merging by hand, add the `queue` label to a pull request once its reviews are recorded. The queue (`.github/workflows/merge-queue.yml`) never decides readiness; the owner or steward does.
 
-- It takes queued pull requests one at a time, oldest label first, and only while `go`, `web` and `image` are green on main.
+- It takes queued pull requests one at a time, oldest label first, and only while `go`, `web`, `image` and `e2e` are green on main.
 - It updates the branch from main, runs CI on the new head, and squash-merges when the three checks pass. The pull request title is the commit title. It then starts CI and the release PR update on main.
 - It runs when a label is added, after CI runs, every 10 minutes, or by hand (Actions, Merge queue, Run workflow).
 
