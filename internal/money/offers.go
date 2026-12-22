@@ -379,8 +379,8 @@ func (s *Service) readSpending(ctx context.Context, ask home.GoalAsk) (home.Goal
 // copied once into the form. Only a target to spend each month counts: the
 // kind "spend", falling due every month. A pot (balance, balance by, debt),
 // a set-aside and a yearly or other sinking target never do. When any picked
-// category has no such target, nothing is suggested. goal_percent and
-// spent_milli are never read.
+// category has no such target, nothing is suggested. The month's own
+// percent and spent figure are never read.
 func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (quantity.Quantity, bool, error) {
 	cats, groups := picked[fieldCategories], picked[fieldGroup]
 	if (len(cats) == 0) == (len(groups) == 0) || len(groups) > 1 {

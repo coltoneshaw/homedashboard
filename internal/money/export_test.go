@@ -73,3 +73,9 @@ func SaveWholeRead(ctx context.Context, db *store.DB, kind, app, budget string) 
 
 // IsOwed is isOwed, for the tests.
 func IsOwed(kind source.AccountKind) bool { return isOwed(kind) }
+
+// DeleteTransactions is deleteTransactions, for the tests.
+func DeleteTransactions(ctx context.Context, q store.Querier, refs ...string) error {
+	_, err := deleteTransactions(ctx, q, refs)
+	return err
+}

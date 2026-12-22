@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
@@ -149,5 +150,116 @@ func TestTheBudgetsTargetIsOnlyASuggestion(t *testing.T) {
 	save(money.Category{Ref: "c-1", GroupRef: "g1", Group: "G", Name: "One", TargetKind: source.TargetSpend, TargetMilli: 100_000, TargetEvery: 1, TargetPercent: 3, SpentMilli: 77_000})
 	if got, ok, _ := o.spends.Suggest(ctx, home.GoalPicked{"categories": {"c-1", "c-2"}}); !ok || got.Reveal() != 150_000 {
 		t.Errorf("after the month's figures changed: %d, %v", got.Reveal(), ok)
+	}
+}
+
+// Each amount is counted once, whatever happens to its transaction or to the
+// month's own figures.
+func TestSpendingCountsEachAmountOnce(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	month := o.today.MonthStart()
+	d := month
+	for _, c := range []money.Category{
+		{Ref: "c-hid", Month: month, GroupRef: "g1", Group: "G", Name: "Hidden", Hidden: true, SpentMilli: 1},
+		{Ref: "c-b", Month: month, GroupRef: "g1", Group: "G", Name: "B", SpentMilli: 1},
+		{Ref: "c-c", Month: month, GroupRef: "g2", Group: "H", Name: "C", SpentMilli: 1},
+	} {
+		if err := money.SaveCategory(ctx, o.env.DB, &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(picked home.GoalPicked, from, to dates.Date) map[string]int64 {
+		t.Helper()
+		got, err := o.spends.Read(ctx, home.GoalAsk{Picked: picked, People: []int64{0}, From: from, To: to})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return values(got)
+	}
+	day := func(x dates.Date) string { return "day:" + x.String() }
+	hid := home.GoalPicked{"categories": {"c-hid"}}
+
+	// A hidden picked category still counts.
+	o.save(t, money.Transaction{Ref: "h1", AccountRef: "a", On: d, AmountMilli: -7_000, CategoryRef: "c-hid"})
+	if v := read(hid, d, d); v[day(d)] != 7_000 || len(v) != 1 {
+		t.Errorf("hidden category: %v", v)
+	}
+	// A corrected amount changes that day's reading and keeps its ref.
+	o.save(t, money.Transaction{Ref: "h1", AccountRef: "a", On: d, AmountMilli: -9_000, CategoryRef: "c-hid"})
+	if v := read(hid, d, d); v[day(d)] != 9_000 || len(v) != 1 {
+		t.Errorf("corrected amount: %v", v)
+	}
+	// A moved transaction changes two days.
+	o.save(t, money.Transaction{Ref: "h1", AccountRef: "a", On: d.AddDays(2), AmountMilli: -9_000, CategoryRef: "c-hid"})
+	if v := read(hid, d, d.AddDays(3)); v[day(d.AddDays(2))] != 9_000 || len(v) != 1 {
+		t.Errorf("moved: %v (the old day has no reading, the new day has it)", v)
+	}
+	// A deleted transaction leaves the answer.
+	if err := money.DeleteTransactions(ctx, o.env.DB, "h1"); err != nil {
+		t.Fatal(err)
+	}
+	if v := read(hid, d, d.AddDays(3)); len(v) != 0 {
+		t.Errorf("deleted: %v", v)
+	}
+
+	// A group gains a category and loses one, with nothing picked again.
+	o.save(t, money.Transaction{Ref: "b1", AccountRef: "a", On: d, AmountMilli: -1_000, CategoryRef: "c-b"})
+	o.save(t, money.Transaction{Ref: "c1", AccountRef: "a", On: d, AmountMilli: -2_000, CategoryRef: "c-c"})
+	g1 := home.GoalPicked{"group": {"g1"}}
+	if v := read(g1, d, d); v[day(d)] != 1_000 {
+		t.Errorf("group before: %v", v)
+	}
+	next := month.AddMonths(1)
+	for _, c := range []money.Category{
+		{Ref: "c-b", Month: next, GroupRef: "g1", Group: "G", Name: "B"},
+		{Ref: "c-c", Month: next, GroupRef: "g1", Group: "G", Name: "C"},        // gains c-c
+		{Ref: "c-hid", Month: next, GroupRef: "g3", Group: "Z", Name: "Hidden"}, // loses c-hid
+	} {
+		if err := money.SaveCategory(ctx, o.env.DB, &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o.save(t, money.Transaction{Ref: "b2", AccountRef: "a", On: next, AmountMilli: -4_000, CategoryRef: "c-b"})
+	o.save(t, money.Transaction{Ref: "c2", AccountRef: "a", On: next, AmountMilli: -8_000, CategoryRef: "c-c"})
+	o.save(t, money.Transaction{Ref: "h2", AccountRef: "a", On: next, AmountMilli: -16_000, CategoryRef: "c-hid"})
+	v := read(g1, d, next)
+	if v[day(d)] != 1_000 || v[day(next)] != 12_000 || len(v) != 2 {
+		t.Errorf("group gains c-c and loses c-hid from next month: %v", v)
+	}
+
+	// A week that straddles a month end adds up the same both ways.
+	end := month.MonthEnd()
+	from, to := end.AddDays(-3), end.AddDays(3)
+	for i := -3; i <= 3; i++ {
+		o.save(t, money.Transaction{Ref: "w" + string(rune('a'+i+3)), AccountRef: "a", On: end.AddDays(i), AmountMilli: int64(-(i + 4)) * 100, CategoryRef: "c-b"})
+	}
+	sum := func(v map[string]int64) (n int64) {
+		for _, x := range v {
+			n += x
+		}
+		return n
+	}
+	pick := home.GoalPicked{"categories": {"c-b"}}
+	whole := sum(read(pick, from, to))
+	split := sum(read(pick, from, end)) + sum(read(pick, end.AddDays(1), to))
+	if whole != split || whole == 0 {
+		t.Errorf("straddling week: whole %d, in two months %d", whole, split)
+	}
+
+	// The month's own percent and spent figure change no reading.
+	before := read(pick, from, to)
+	if err := money.SaveCategory(ctx, o.env.DB, &money.Category{Ref: "c-b", Month: month, GroupRef: "g1", Group: "G", Name: "B", SpentMilli: 99_000, TargetPercent: 77}); err != nil {
+		t.Fatal(err)
+	}
+	after := read(pick, from, to)
+	if len(before) != len(after) {
+		t.Fatalf("readings changed: %v then %v", before, after)
+	}
+	for k, x := range before {
+		if after[k] != x {
+			t.Errorf("%s changed from %d to %d", k, x, after[k])
+		}
 	}
 }
