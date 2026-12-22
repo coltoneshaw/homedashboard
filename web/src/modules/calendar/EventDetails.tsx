@@ -66,7 +66,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
                   </Text>
                 </Group>
                 <Text size="sm" tone="quiet">
-                  Shown once because the title and the time are the same on both calendars.
+                  Shown once because the title and the time are the same on each calendar.
                 </Text>
               </Stack>
             ) : null}

@@ -8,7 +8,9 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--mantine-spacing-xs);
+  width: 100%;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .title {
@@ -28,4 +30,12 @@
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.1em;
+}
+
+/* A narrow cell (the phone) has room for the title or the tag, not both. The
+   title wins: the two colours already say whose it is, and the sheet lists them. */
+@container (max-width: 7em) {
+  .tag {
+    display: none;
+  }
 }
