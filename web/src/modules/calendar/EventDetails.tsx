@@ -1,9 +1,10 @@
 import { Group, Stack } from '@mantine/core';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
 import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
-import { useNow } from '@/shared/board';
-import { Dialog, Text, TextLink } from '@/shared/ds';
+import { useFamily, useNow } from '@/shared/board';
+import { Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { isMerged } from './calendarViews';
 import { useCalendarEvent } from './useCalendar';
 
 const answers: Record<CalendarGuest['response'], string> = {
@@ -38,6 +39,7 @@ who is invited.
 export function EventDetails({ id, onClose }: EventDetailsProperties) {
   const now = useNow();
   const event = useCalendarEvent(id);
+  const family = useFamily();
   return (
     <Dialog
       opened={id !== undefined}
@@ -49,6 +51,25 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
         {(detail) => (
           <Stack gap="sm">
             <Text kind="strong">{when(detail.event, now.timezone)}</Text>
+            {isMerged(detail.event) && !detail.event.isMasked ? (
+              <Stack gap="xs">
+                <Group gap="xs" wrap="nowrap">
+                  {family.people
+                    .filter((person) => detail.event.personIds.includes(person.id))
+                    .map((person) => (
+                      <PersonAvatar key={person.id} name={person.name} color={person.color} />
+                    ))}
+                  <Text size="sm">
+                    {`On ${String(detail.event.sources.length)} calendars: ${detail.event.sources
+                      .map((source) => source.feedName)
+                      .join(', ')}`}
+                  </Text>
+                </Group>
+                <Text size="sm" tone="quiet">
+                  Shown once because the title and the time are the same on each calendar.
+                </Text>
+              </Stack>
+            ) : null}
             {detail.location === '' ? null : <Text>{detail.location}</Text>}
             {detail.notes === '' ? null : (
               <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
