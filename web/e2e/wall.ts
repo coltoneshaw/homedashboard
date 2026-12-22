@@ -18,7 +18,7 @@ export const test = base.extend<{ asParent: undefined }>({
     if (!token) {
       throw new Error('no device token: run through `make ui-e2e`, or set E2E_DEVICE_TOKEN');
     }
-    await page.context().addCookies([{ name: 'hd_device', value: token, url: baseURL ?? '' }]);
+    await page.context().addCookies([{ name: 'hd_device', value: token, url: String(baseURL) }]);
     await provide(page);
   },
   asParent: async ({ page }, provide) => {

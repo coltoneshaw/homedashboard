@@ -40,7 +40,8 @@ async function deactivateExtras(code: string) {
       data: { token: code },
     });
     if (!enrolled.ok()) throw new Error('the seed device did not enrol');
-    const cookie = (await api.storageState()).cookies.find((c) => c.name === 'hd_device');
+    const { cookies } = await api.storageState();
+    const cookie = cookies.find((c) => c.name === 'hd_device');
     if (!cookie) throw new Error('enrolling set no device token');
     process.env['E2E_DEVICE_TOKEN'] = cookie.value;
     const signedIn = await api.post('/api/v1/session/pin', {
