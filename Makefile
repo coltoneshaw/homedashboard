@@ -123,16 +123,16 @@ LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
 #   is-port    1 to 5 digits, no leading zero (08080 would be 8080 to Go and Vite)
 #   is-ident   a lower-case identifier of at most 63 characters
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
-DIGITS := 0 1 2 3 4 5 6 7 8 9
-LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
-UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
-drop-chars = $(if $(2),$(call drop-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-spread     = $(if $(2),$(call spread,$(subst $(firstword $(2)),$(firstword $(2)) ,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip $(1)),,$(1)),,yes)),yes)
-is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
-is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
-is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
-port-of    = $(lastword $(subst :, ,$(1)))
+override DIGITS := 0 1 2 3 4 5 6 7 8 9
+override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
+override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+override drop-chars = $(if $(2),$(call drop-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+override spread     = $(if $(2),$(call spread,$(subst $(firstword $(2)),$(firstword $(2)) ,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+override exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip $(1)),,$(1)),,yes)),yes)
+override is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
+override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
+override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
+override port-of    = $(lastword $(subst :, ,$(1)))
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
@@ -421,7 +421,7 @@ ports: ## This checkout's dev database, ports and test server
 # the recipe of every target that uses these values, so -n, -k, -j, -i and
 # -o worker-guard cannot run the command without it. worker-guard runs it
 # early, so that without -j or -o a refusal comes before anything is started.
-worker-check = $(if $(WORKER),$(strip \
+override worker-check = $(if $(WORKER),$(strip \
   $(if $(call is-ident,$(DEV_DB)),,$(error WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of at most 63 characters, got '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB is the household's database '$(HOUSEHOLD_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
   $(if $(filter postgres template0 template1,$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB cannot be '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
@@ -446,18 +446,37 @@ worker-guard:
 # environment: `make migrate-down HOUSEHOLD_OK=yes`.
 # Like worker-check it is a make function written into each recipe, so -n, -k,
 # -j and -o cannot run the command without it.
+# This guard is there to catch accidents, not someone set on getting round it.
 # MAKEFLAGS=HOUSEHOLD_OK=yes or GNUMAKEFLAGS=HOUSEHOLD_OK=yes in the environment
-# would give HOUSEHOLD_OK the origin "command line", so household-check refuses
-# any HOUSEHOLD_OK in either. It reads make's own starting environment from
-# /proc (Linux only; without /proc this refusal does not fire), because newer
-# make versions export command-line variables back to $(shell) as MAKEFLAGS.
+# would give HOUSEHOLD_OK the origin "command line", and other things the
+# environment can hand make (a variable of any name, an --eval, MAKEFILES) can
+# switch the check off the same way. So household-check refuses a guarded
+# target when make's starting environment has: a word with = or a backslash in
+# it, a --, an --eval or -E, or the environment-overrides flag (-e, also inside
+# a bundle like -ke, or as the first word without a dash) in MAKEFLAGS or
+# GNUMAKEFLAGS, or a non-empty MAKEFILES. Plain flags such as -k or -j4 are
+# fine. Any short-flag word containing e or E is refused, which is more than
+# needed and on purpose. An eval or MAKEFILES runs before this file is read, so
+# every function the guard uses is defined with override: nothing from the
+# environment, an eval or a makefile can redefine it. It reads that environment from /proc (Linux
+# only; without /proc this refusal does not fire), because newer make versions
+# export command-line variables back to $(shell) as MAKEFLAGS.
 # It does not look at MAKELEVEL, which the environment can set too. No sub-make
 # runs a guarded target, so none needs an inherited opt-in.
-household-in-makeflags = $(findstring HOUSEHOLD_OK,$(shell tr '\0' '\n' < /proc/$$PPID/environ 2>/dev/null | grep -aE '^(GNU)?MAKEFLAGS='))
-household-check = $(if $(household-in-makeflags),$(error HOUSEHOLD_OK is in the MAKEFLAGS or GNUMAKEFLAGS environment variable. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
+override household-env-pattern = ^(GNU)?MAKEFLAGS=[[:space:]]*[^-=\\[:space:]]*[eE]|^(GNU)?MAKEFLAGS=([^[:space:]]*[[:space:]]+)*(--|[^[:space:]]*[=\\][^[:space:]]*|-[^-[:space:]]*[eE][^[:space:]]*|--e[^[:space:]]*)([[:space:]].*)?$$|^MAKEFILES=.
+# The read runs once, at parse time, in /bin/sh with fixed flags and an absolute
+# grep: bash's startup file and function variables, make's shell flags and PATH
+# in the environment cannot make it report nothing, and grep runs with LC_ALL=C
+# so the locale in the environment cannot make the pattern miss. SHELL goes back
+# to bash straight after.
+override SHELL := /bin/sh
+override .SHELLFLAGS := -c
+override household-in-env := $(strip $(shell LC_ALL=C /usr/bin/grep -azqE '$(household-env-pattern)' /proc/$$PPID/environ 2>/dev/null && echo yes))
+override SHELL := /bin/bash
+override household-check = $(if $(household-in-env),$(error The environment sets make up to skip this check: MAKEFLAGS or GNUMAKEFLAGS has a variable assignment, --, an eval, the environment-overrides flag or a backslash, or MAKEFILES is set. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
   $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
-seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
+override seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 
 # The dev Postgres is one container every checkout and worker shares, so a
 # worker never stops or resets it: with WORKER set, db-down and db-reset

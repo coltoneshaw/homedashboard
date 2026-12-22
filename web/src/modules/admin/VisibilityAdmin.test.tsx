@@ -90,7 +90,7 @@ describe('VisibilityAdmin', () => {
     await click('Open Kids');
     await click('Change who sees Swimming');
     const dialog = await screen.findByRole('dialog', { name: 'Who else sees Swimming' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Philip' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(server.rules()).toEqual([
@@ -101,11 +101,11 @@ describe('VisibilityAdmin', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(line('Swimming').getByText('P')).toBeInTheDocument();
+    expect(line('Swimming').getByText('F')).toBeInTheDocument();
 
     await click('Change who sees Swimming');
     const again = await screen.findByRole('dialog', { name: 'Who else sees Swimming' });
-    await userEvent.click(within(again).getByRole('button', { name: 'Philip' }));
+    await userEvent.click(within(again).getByRole('button', { name: 'Fi' }));
     await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
     // What it would have anyway is kept as no rule at all.
     await waitFor(() => {
@@ -139,7 +139,7 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Camp' }));
     await click('Edit the 2 picked');
     const dialog = await screen.findByRole('dialog', { name: 'Who else sees the 2 picked' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Winston' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Wren' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(server.rules().map((rule) => rule.thing)).toEqual([

@@ -2,7 +2,7 @@
 Sample content for the draft Sunday reset: what there is to set up for the week to come.
 */
 export const sampleNextWeek = {
-  streak: 'Best streak: Winston made the bed 5 days in a row',
+  streak: 'Best streak: Wren made the bed 5 days in a row',
   items: [
     {
       id: 'meals',
@@ -13,7 +13,7 @@ export const sampleNextWeek = {
     },
     {
       id: 'away',
-      title: 'Colton is away',
+      title: 'Alex is away',
       detail: 'Wednesday to Friday',
       action: 'Turn travel mode on',
       done: 'Travel mode on',
@@ -21,7 +21,7 @@ export const sampleNextWeek = {
     {
       id: 'teams',
       title: 'Chore teams swap',
-      detail: 'Colton + Winston · Haley + Philip',
+      detail: 'Alex + Wren · Jo + Fi',
       action: 'Swap them',
       done: 'Swapped',
     },
