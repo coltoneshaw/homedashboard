@@ -100,6 +100,9 @@ import type {
   SetPin,
   Settings,
   SettingsInput,
+  SetupCheck,
+  SetupCheckInput,
+  SetupInput,
   Sounds,
   SoundsInput,
   StarAdjust,
@@ -231,6 +234,8 @@ export interface Routes {
   'PUT /session/lock': { body: ScreenLock; response: Session };
   'DELETE /session/pin': { response: void };
   'POST /session/pin': { body: StartPinSession; response: Session };
+  'POST /session/setup': { body: SetupInput; response: Session };
+  'POST /session/setup/check': { body: SetupCheckInput; response: SetupCheck };
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
@@ -321,6 +326,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /rewards/{id}/buy': ['chores', 'stars'],
   'POST /session/claim/finish': ['devices'],
   'PUT /session/lock': ['session'],
+  'POST /session/setup': ['devices'],
   'PUT /settings': ['settings', 'session'],
   'POST /stars/adjust': ['stars'],
   'PUT /stars/rules': ['stars', 'chores'],

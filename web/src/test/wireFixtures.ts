@@ -95,6 +95,9 @@ import type {
   StarBank,
   StarLight,
   ScreenLock,
+  SetupCheck,
+  SetupCheckInput,
+  SetupInput,
   StartFaceSession,
   StartPinSession,
   Todo,
@@ -408,6 +411,25 @@ export function enrollDevice(overrides: Partial<EnrollDevice> = {}): EnrollDevic
 
 export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
   return { isLocked: true, ...overrides };
+}
+
+export function setupCheck(overrides: Partial<SetupCheck> = {}): SetupCheck {
+  return { firstParent: 'new', ...overrides };
+}
+
+export function setupCheckInput(overrides: Partial<SetupCheckInput> = {}): SetupCheckInput {
+  return { setupCode: 'K7QM-3XPD-HR4T', ...overrides };
+}
+
+export function setupInput(overrides: Partial<SetupInput> = {}): SetupInput {
+  return {
+    setupCode: 'K7QM-3XPD-HR4T',
+    name: 'Sam',
+    pin: '2468',
+    deviceName: 'Living room wall',
+    kind: 'wall',
+    ...overrides,
+  };
 }
 
 export function startFaceSession(overrides: Partial<StartFaceSession> = {}): StartFaceSession {

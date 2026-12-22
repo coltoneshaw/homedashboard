@@ -58,7 +58,19 @@ Nothing is shown to a browser the household has not enrolled.
 
 ### Starting from nothing
 
-An empty database has no parent to sign in as and no screen to sign in on. Two commands on the host make the first of each:
+An empty database has no parent to sign in as and no screen to sign in on. There are two ways in.
+
+**The setup code.** While no screen is enrolled, the server prints one line to its own stderr, at start and again each hour as the old code lapses:
+
+```
+Setup code: K7QM-3XPD-HR4T. Works once, until 19:05. Open https://dashboard.example and choose "First time?".
+```
+
+In a container that line is the boot log (`docker compose logs app`, or `kubectl logs` under Kubernetes); run as a binary it is the terminal. Open the address in a browser, choose "First time?" and type the code. On a fresh install you then name yourself and pick a PIN, which makes the first parent; if a parent with a PIN already exists, or every screen was removed later, you type that parent's PIN instead. The browser becomes a screen and you land signed in, ready to add the others in Admin.
+
+The code is made by the binary and kept in memory only, hashed. It is never written to a log handler, the database, an error or a response, so the one line above is the only place it exists. It works once and for an hour; a restart prints a new one and kills the old. It cannot exist while any screen is enrolled, and one printed before a screen was added is refused afterward. Guessing is limited to 5 wrong codes per address in 15 minutes, 20 wrong codes in all kill the code until the next one is printed, and so do 5 wrong parent PINs.
+
+**Two commands on the host** make the first parent and screen without a code:
 
 ```bash
 homedashboard parent add Sam               # asks for the PIN; or --pin 2468
@@ -254,6 +266,8 @@ docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard paren
 docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard device add "Living room wall"
 ```
 
+Or read the setup code from the boot log (`docker compose -f deploy/compose.yml logs app | grep 'Setup code'`) and use "First time?" on the screen.
+
 The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
 
 Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
@@ -340,7 +354,7 @@ kubectl -n homedashboard exec deploy/homedashboard -- \
   /usr/local/bin/homedashboard device add "Living room wall"
 ```
 
-When the server prints a setup code, it is a plain line in the pod's log: `kubectl -n homedashboard logs deploy/homedashboard | grep 'Setup code'`. A restart prints a new code and ends the old one. A log shipper keeps that line, so on a fresh install with no parent anyone who can read the cluster's logs within the hour could claim the household. Adding a parent first closes that: once a parent exists the code also needs their PIN.
+Or skip the commands and use the setup code. The server prints it as a plain line in the pod's log: `kubectl -n homedashboard logs deploy/homedashboard | grep 'Setup code'`. It lapses after an hour and a fresh one is printed while no screen is enrolled; a restart prints a new code and ends the old one. A log shipper keeps that line, so on a fresh install with no parent anyone who can read the cluster's logs within the hour could claim the household. Adding a parent first closes that: once a parent exists the code also needs their PIN.
 
 ## Layout
 

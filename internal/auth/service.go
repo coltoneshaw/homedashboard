@@ -76,6 +76,8 @@ type Service struct {
 	clk clock.Clock
 	log *slog.Logger
 	cfg Config
+	// setup is the live setup code, in memory only.
+	setup *setupState
 }
 
 // New builds a Service. Zero values in cfg get the defaults.
@@ -92,7 +94,7 @@ func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
 	if cfg.Params == (Params{}) {
 		cfg.Params = DefaultParams
 	}
-	return &Service{db: db, clk: clk, log: log, cfg: cfg}
+	return &Service{db: db, clk: clk, log: log, cfg: cfg, setup: newSetupState()}
 }
 
 // PinIdleTimeout is how long a PIN session lasts without input.

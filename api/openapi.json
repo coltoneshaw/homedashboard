@@ -6469,6 +6469,74 @@
         ],
         "type": "object"
       },
+      "SetupCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "firstParent": {
+            "enum": [
+              "new",
+              "existing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstParent"
+        ],
+        "type": "object"
+      },
+      "SetupCheckInput": {
+        "additionalProperties": false,
+        "properties": {
+          "setupCode": {
+            "maxLength": 16,
+            "minLength": 12,
+            "type": "string"
+          }
+        },
+        "required": [
+          "setupCode"
+        ],
+        "type": "object"
+      },
+      "SetupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceName": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "wall",
+              "browser"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[0-9]{4,8}$",
+            "type": "string"
+          },
+          "setupCode": {
+            "maxLength": 16,
+            "minLength": 12,
+            "type": "string"
+          }
+        },
+        "required": [
+          "setupCode",
+          "pin",
+          "deviceName",
+          "kind"
+        ],
+        "type": "object"
+      },
       "Sounds": {
         "additionalProperties": false,
         "properties": {
@@ -14234,6 +14302,101 @@
           }
         ],
         "summary": "Sign in with a PIN",
+        "tags": [
+          "Session"
+        ]
+      }
+    },
+    "/session/setup": {
+      "post": {
+        "description": "Open to anyone.\n\nSpends the setup code. This browser becomes a device, and a parent is signed in on it: made from `name` and `pin` when firstParent is `new`, or the existing parent whose PIN is sent. Sets `hd_device` and `hd_pin`. The code is checked before anything else. 404 and 429 as for a check; 401 for a PIN that is no parent's, which counts toward the address's five; 409 for a name taken or an enrolled screen.",
+        "operationId": "finish-setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set up this screen with the setup code",
+        "tags": [
+          "Session"
+        ],
+        "x-event": "device.created",
+        "x-topics": [
+          "devices"
+        ]
+      }
+    },
+    "/session/setup/check": {
+      "post": {
+        "description": "Open to anyone.\n\nFor a browser that is not enrolled. Says which form comes next, without using the code up: `new` when nobody can sign in yet, `existing` when a parent has a PIN. The code is the one the server printed in its log or terminal. A wrong code, a lapsed one and none issued all answer the same 404; five wrong from one address in fifteen minutes is a 429, with Retry-After. 409 on an enrolled screen.",
+        "operationId": "check-setup-code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupCheckInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Look at a setup code",
         "tags": [
           "Session"
         ]

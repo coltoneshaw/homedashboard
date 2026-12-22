@@ -3165,6 +3165,49 @@ export interface ScreenLock {
    */
   isLocked: boolean;
 }
+/**
+ * SetupCheckInput is the request body for POST /api/v1/session/setup/check.
+ */
+export interface SetupCheckInput {
+  /**
+   * SetupCode is the code the server printed. Case, spaces and dashes do not
+   * matter.
+   */
+  setupCode: string;
+}
+/**
+ * SetupCheck is the answer from POST /api/v1/session/setup/check: which form
+ * the screen shows next.
+ */
+export interface SetupCheck {
+  /**
+   * FirstParent is new when nobody can sign in yet (the person names
+   * themselves and picks a PIN), or existing when a parent has a PIN (the
+   * person types it).
+   */
+  firstParent: 'new' | 'existing';
+}
+/**
+ * SetupInput is the request body for POST /api/v1/session/setup.
+ */
+export interface SetupInput {
+  setupCode: string;
+  /**
+   * Name is the first parent's name. Sent when firstParent is new; ignored
+   * otherwise.
+   */
+  name?: string;
+  /**
+   * PIN is the new parent's PIN when firstParent is new, or an existing
+   * parent's PIN when it is existing.
+   */
+  pin: string;
+  /**
+   * DeviceName is what this screen is called.
+   */
+  deviceName: string;
+  kind: 'wall' | 'browser';
+}
 
 //////////
 // source: shared.go

@@ -10,9 +10,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -42,6 +44,10 @@ type App struct {
 	// DrainDelay is how long Run answers readiness with 503 before it closes
 	// the listener. It starts as Config.DrainDelay.
 	DrainDelay time.Duration
+	// SetupOut is where the setup code is printed: the process's stderr, so
+	// that in a container it is the boot log and on a host the terminal. It is
+	// never the logger, so no log handler can carry the code.
+	SetupOut io.Writer
 
 	// drainWait returns what ends the drain. Nil means a timer of DrainDelay;
 	// a test sets it to end the drain on its own signal.
@@ -157,7 +163,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay, SetupOut: os.Stderr}
 }
 
 // Close releases the database connections.
@@ -226,7 +232,7 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		worker.Run(ctx, a.Modules.Jobs(), a.Log)
+		worker.Run(ctx, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.Log)
 	}()
 
 	errc := make(chan error, 1)
