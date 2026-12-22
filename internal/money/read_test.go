@@ -235,7 +235,6 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 	for name, c := range map[string]*apitest.Client{
 		"the family view": env.AsDevice(t),
 		"a locked wall":   locked,
-		"a child":         env.AsPerson(t, fi),
 		"a reading token": env.AsService(t, "read"),
 		"a writing token": env.AsService(t, "write"),
 	} {
@@ -243,6 +242,12 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 		if len(got.Categories) != 3 || amountWords.MatchString(raw) {
 			t.Fatalf("%s is sent an amount (%d categories): %s", name, len(got.Categories), raw)
 		}
+	}
+
+	// A child is sent the categories that name them, and here none does:
+	// the whole budget given to everyone is the family's, not theirs.
+	if raw, got := body(env.AsPerson(t, fi)); len(got.Categories) != 0 || len(got.Groups) != 0 || amountWords.MatchString(raw) {
+		t.Fatalf("a child is sent the family's budget: %s", raw)
 	}
 
 	// A parent is sent them, in whole cents.
