@@ -151,7 +151,7 @@ function Done() {
   return (
     <Frame>
       <Icon of={IconCircleCheck} size="hero" tone="active" />
-      <Title order={1}>Kitchen wall is set up</Title>
+      <Title order={1} ta="center">Kitchen wall is set up</Title>
       <Box style={{ display: 'flex', gap: 'var(--mantine-spacing-md)', flexWrap: 'wrap', justifyContent: 'center' }}>
         <Button size="xl">Add a device</Button>
         <Button size="xl" kind="quiet">

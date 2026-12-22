@@ -14,7 +14,7 @@ function Code({ code }: { code: string }) {
       gap="0.6em"
       wrap="nowrap"
       aria-label={`${first} ${second}`}
-      style={{ fontSize: fitToScreen(260, 0.2), lineHeight: 1 }}
+      style={{ fontSize: fitToScreen(260, 0.16), lineHeight: 1 }}
     >
       {[first, second].map((group) => (
         <Title
@@ -80,7 +80,9 @@ export function ClaimScreen({ state }: { state: string }) {
       <Title order={2} ta="center">Add this screen</Title>
       <Code code="K7QM-3XPD" />
       <Text size="xl" ta="center">
-        Type it in <span style={{ whiteSpace: 'nowrap' }}>Admin › Devices › Add a device</span>
+        Type it in
+        <br />
+        Admin › Devices › Add a device
       </Text>
       <Text size="lg" tone="quiet">
         9 min left

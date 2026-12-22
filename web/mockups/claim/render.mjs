@@ -94,6 +94,7 @@ async function shot(screen, state, size) {
 }
 
 for (const [screen, { title, states }] of Object.entries(screens)) {
+  if (process.env.ONLY && process.env.ONLY !== screen) continue;
   const rows = [];
   for (const [state, caption] of states) {
     const files = [];
