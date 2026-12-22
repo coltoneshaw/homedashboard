@@ -218,7 +218,6 @@ func TestHouseholdOptIn(t *testing.T) {
 		{"GNUMAKEFLAGS=--"},
 		{"MAKEFLAGS=--eval=x:=1"},
 		{"MAKEFLAGS=-k --eval x:=1"},
-		{"GNUMAKEFLAGS=--eval"},
 		{"MAKEFLAGS=-E x:=1"},
 		{"MAKEFILES=/dev/null"},
 		{"MAKEFLAGS=e"},
@@ -235,6 +234,14 @@ func TestHouseholdOptIn(t *testing.T) {
 			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "The environment sets make up to skip this check") {
 				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
 			}
+		}
+	}
+	// A bare --eval with no argument is stopped by make itself before the
+	// makefile is read, so it never reaches the guard; it must still fail.
+	for _, d := range destructive {
+		args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+		if out, err := runMake(t, []string{"GNUMAKEFLAGS=--eval"}, args...); err == nil {
+			t.Fatalf("%s with a bare --eval must fail:\n%s", d.name, out)
 		}
 	}
 	// Ordinary flags in the environment keep working, and an empty MAKEFILES
