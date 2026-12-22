@@ -27,7 +27,8 @@
 
 /* On a phone the row wraps and Got it takes the whole width. */
 @media (max-width: 48em) {
-  .text {
+  .text,
+  .when {
     flex: 1 1 100%;
   }
 
