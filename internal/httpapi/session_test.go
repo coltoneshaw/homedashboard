@@ -607,6 +607,46 @@ func TestAKidSignedInByFaceArrangesTheirOwnPage(t *testing.T) {
 	want(own, false)
 }
 
+// Saving a new PIN and ending the person's sessions are one commit. If ending
+// the sessions fails, the new PIN is not kept, so the old one still works and
+// the same save can be tried again.
+func TestAFailedSessionEndKeepsTheOldPin(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	ctx := t.Context()
+	if err := ts.Auth.SetPIN(ctx, kid.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Exec(ctx, ts.Server.db, "break ending sessions", `
+		CREATE FUNCTION refuse_session_end() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'no ending sessions'; END $$;
+		CREATE TRIGGER refuse_session_end BEFORE UPDATE ON pin_sessions
+		FOR EACH ROW EXECUTE FUNCTION refuse_session_end()`); err != nil {
+		t.Fatal(err)
+	}
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}), http.StatusOK)
+
+	if err := ts.Auth.SetPIN(ctx, kid.ID, "1357"); err == nil {
+		t.Fatal("a new PIN whose session end failed was saved without error")
+	}
+	got, err := ts.Server.db.PersonGet(ctx, kid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PinHash == nil {
+		t.Fatal("the PIN was cleared by a failed save")
+	}
+	if same, err := auth.VerifyPIN("2468", *got.PinHash); err != nil || !same {
+		t.Fatalf("the old PIN after a failed save: same=%v err=%v", same, err)
+	}
+	if s := getSession(t, wall); s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("the session after a failed save: %+v", s)
+	}
+}
+
 // Saving the change and ending the sessions are one commit. If ending the
 // sessions fails, the new role is not kept, so the same save can be tried
 // again and still ends them.

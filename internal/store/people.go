@@ -135,7 +135,16 @@ func (db *DB) personUpdate(ctx context.Context, q Querier, id int64, p PersonPar
 
 // PersonSetPinHash stores a new PIN hash, or clears the PIN when hash is nil.
 func (db *DB) PersonSetPinHash(ctx context.Context, id int64, hash *string) error {
-	return ExecOne(ctx, db, fmt.Sprintf("set pin for person %d", id),
+	return db.personSetPinHash(ctx, db, id, hash)
+}
+
+// PersonSetPinHashTx is PersonSetPinHash inside a transaction.
+func (db *DB) PersonSetPinHashTx(ctx context.Context, tx Tx, id int64, hash *string) error {
+	return db.personSetPinHash(ctx, tx, id, hash)
+}
+
+func (db *DB) personSetPinHash(ctx context.Context, q Querier, id int64, hash *string) error {
+	return ExecOne(ctx, q, fmt.Sprintf("set pin for person %d", id),
 		`UPDATE people SET pin_hash = $2, updated_at = $3 WHERE id = $1`, id, hash, db.Now())
 }
 

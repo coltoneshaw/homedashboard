@@ -142,3 +142,8 @@ func (db *DB) PinThrottleSaveTx(ctx context.Context, tx Tx, th PinThrottle) erro
 func (db *DB) PinThrottleClear(ctx context.Context) error {
 	return Exec(ctx, db, "clear pin throttle", `DELETE FROM pin_throttle`)
 }
+
+// PinThrottleClearTx is PinThrottleClear inside a transaction.
+func (db *DB) PinThrottleClearTx(ctx context.Context, tx Tx) error {
+	return Exec(ctx, tx, "clear pin throttle", `DELETE FROM pin_throttle`)
+}
