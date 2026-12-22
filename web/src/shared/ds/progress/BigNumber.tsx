@@ -26,8 +26,12 @@ A goal as one big number, for a goal that only needs a glance.
 export function BigNumber({ big, small, stacked }: BigNumberProperties) {
   if (stacked) {
     return (
-      <Stack gap="xs" miw={0} data-layout="stacked">
-        <Title order={1} phone="bigNumber" className={pick(classes, 'words')}>
+      <Stack gap="xs" miw={0} className={pick(classes, 'wordsBox')} data-layout="stacked">
+        <Title
+          order={1}
+          phone="bigNumber"
+          className={`${pick(classes, 'words')} ${pick(classes, 'wordsFit')}`}
+        >
           {big}
         </Title>
         <Text kind="strong">{small}</Text>
