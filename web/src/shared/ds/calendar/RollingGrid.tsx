@@ -91,7 +91,10 @@ export function RollingGrid({ weeks, events, onPick }: RollingGridProperties) {
                   <>
                     <span className={pick(classes, 'title')}>{event.title}</span>
                     {event.tag === undefined ? null : (
-                      <span className={pick(classes, 'tag')}>{event.tag}</span>
+                      <>
+                        <span className={pick(classes, 'tag')}>{event.tag}</span>
+                        <span className={pick(classes, 'dot')} aria-hidden="true" />
+                      </>
                     )}
                   </>
                 );

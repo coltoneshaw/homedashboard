@@ -218,15 +218,16 @@ function RollingMonth() {
       >
         {(list) => (
           <Stack gap="sm">
-            <Group gap="sm" justify="space-between">
+            <Group gap="sm" justify="space-between" wrap="wrap">
               {back > 0 ? (
                 <Badge tone="family">{`Showing from ${shortDay(from)}`}</Badge>
               ) : (
                 <span />
               )}
-              <Group gap="xs">
+              <Group gap={4} wrap="nowrap">
                 <Button
                   kind="soft"
+                  size="sm"
                   onClick={() => {
                     setBack(back + 1);
                   }}
@@ -235,6 +236,7 @@ function RollingMonth() {
                 </Button>
                 <Button
                   kind={back === 0 ? 'primary' : 'soft'}
+                  size="sm"
                   aria-current={back === 0 ? 'date' : undefined}
                   onClick={() => {
                     setBack(0);
@@ -244,6 +246,7 @@ function RollingMonth() {
                 </Button>
                 <Button
                   kind="soft"
+                  size="sm"
                   aria-label="Later weeks"
                   disabled={back === 0}
                   onClick={() => {

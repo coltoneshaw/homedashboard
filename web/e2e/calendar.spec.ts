@@ -23,8 +23,8 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   await merged.click();
   const sheet = page.getByRole('dialog', { name: 'Pick up Winston' });
   await expect(sheet.getByText('On calendars')).toBeVisible();
-  await expect(sheet.getByText('Colton, Google')).toBeVisible();
-  await expect(sheet.getByText('Haley, Google')).toBeVisible();
+  await expect(sheet.getByText('Alex, Google')).toBeVisible();
+  await expect(sheet.getByText('Jo, Google')).toBeVisible();
   await expect(sheet.getByText('Not merged')).toBeVisible();
   await expect(sheet.getByText(/different time, so two events/)).toBeVisible();
 });
