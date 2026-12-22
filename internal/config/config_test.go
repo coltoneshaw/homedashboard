@@ -265,7 +265,7 @@ func TestFromEnvDrainDelay(t *testing.T) {
 		want        time.Duration
 		bad         bool
 	}{
-		{"default", "", 5 * time.Second, false},
+		{"default", "", 0, false},
 		{"set", "8s", 8 * time.Second, false},
 		{"none, as the dev loop sets it", "0", 0, false},
 		{"none with a unit", "0s", 0, false},
