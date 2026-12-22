@@ -146,7 +146,8 @@ function boxOf(face: Element): { left: number; right: number } {
   const ring = getComputedStyle(face);
   if (ring.outlineStyle !== 'none') {
     const reach =
-      (Number.parseFloat(ring.outlineWidth) || 0) + (Number.parseFloat(ring.outlineOffset) || 0);
+      (Number(ring.outlineWidth.replace(/px$/, '')) || 0) +
+      (Number(ring.outlineOffset.replace(/px$/, '')) || 0);
     left -= reach;
     right += reach;
   }
