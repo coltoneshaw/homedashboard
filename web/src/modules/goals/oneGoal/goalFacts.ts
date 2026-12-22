@@ -43,10 +43,8 @@ export function nounFor(count: number, noun: string): string {
 A number of the goal's own unit: 12 for 12000 milli, to the places the unit shows.
 */
 export function inUnits(milli: number, decimals: number): string {
-  return (milli / 1000).toLocaleString('en-US', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const scale = 10 ** decimals;
+  return String(Math.round((milli / 1000) * scale) / scale);
 }
 
 /**
