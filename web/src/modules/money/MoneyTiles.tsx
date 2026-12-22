@@ -8,6 +8,7 @@ import {
   MarkRow,
   Notice,
   PaceBar,
+  SpendCalendar,
   Text,
   tileSpan,
   Title,
@@ -231,6 +232,37 @@ export function DaysLeftTile() {
           </Stack>
         );
       }}
+    </WidgetTile>
+  );
+}
+
+/**
+Spending day by day: the month as a calendar where a darker square is a
+bigger spending day. Shares of the busiest day, never an amount.
+*/
+export function SpendCalendarTile() {
+  const budget = useBudget();
+  return (
+    <WidgetTile
+      label="Spending day by day"
+      owner="family"
+      query={budget}
+      isEmpty={(data) => data.spending.length === 0}
+      emptyTitle="No spending to show"
+      emptyDetail="A parent says who sees each part of the budget under Visibility."
+    >
+      {(data) => (
+        <SpendCalendar
+          month={data.month}
+          passedDays={data.day}
+          today={data.day}
+          levels={Array.from(
+            { length: data.days },
+            (_, index) => data.spending.find((entry) => entry.day === index + 1)?.level ?? 0,
+          )}
+          label={`Spending on each of the first ${data.day} days of the month`}
+        />
+      )}
     </WidgetTile>
   );
 }

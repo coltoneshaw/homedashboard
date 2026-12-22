@@ -3,7 +3,13 @@ import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
-import { budgetUsedWidget, budgetWidget, daysLeftWidget, yearSoFarWidget } from './widgets';
+import {
+  budgetUsedWidget,
+  budgetWidget,
+  daysLeftWidget,
+  spendCalendarWidget,
+  yearSoFarWidget,
+} from './widgets';
 
 /**
 The month's budget as shares, beside the money goals. Its
@@ -15,7 +21,13 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [budgetUsedWidget, daysLeftWidget, budgetWidget, yearSoFarWidget],
+  widgets: [
+    budgetUsedWidget,
+    daysLeftWidget,
+    budgetWidget,
+    spendCalendarWidget,
+    yearSoFarWidget,
+  ],
   metrics: moneyMetrics,
   admin: [
     {

@@ -1,5 +1,5 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { BudgetTile, BudgetUsedTile, DaysLeftTile, YearSoFarTile } from './MoneyTiles';
+import { BudgetTile, BudgetUsedTile, DaysLeftTile, SpendCalendarTile, YearSoFarTile } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
 
 // The budget's own tiles show what the server sends whoever is at the
@@ -40,4 +40,12 @@ export const yearSoFarWidget = defineWidget({
     fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', types: ['limit'] }],
   }),
   Component: YearSoFarTile,
+});
+
+export const spendCalendarWidget = defineWidget({
+  id: 'money.spending',
+  name: 'Spending day by day',
+  sizes: ['2x2'],
+  parse: noSettings,
+  Component: SpendCalendarTile,
 });
