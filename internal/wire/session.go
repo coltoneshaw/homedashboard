@@ -108,3 +108,33 @@ type ScreenLock struct {
 	// IsLocked locks this screen, or unlocks it.
 	IsLocked bool `json:"isLocked"`
 }
+
+// SetupCheckInput is the request body for POST /api/v1/session/setup/check.
+type SetupCheckInput struct {
+	// SetupCode is the code the server printed. Case, spaces and dashes do not
+	// matter.
+	SetupCode string `json:"setupCode" minLength:"12" maxLength:"16"`
+}
+
+// SetupCheck is the answer from POST /api/v1/session/setup/check: which form
+// the screen shows next.
+type SetupCheck struct {
+	// FirstParent is new when nobody can sign in yet (the person names
+	// themselves and picks a PIN), or existing when a parent has a PIN (the
+	// person types it).
+	FirstParent string `json:"firstParent" enum:"new,existing" tstype:"'new' | 'existing'"`
+}
+
+// SetupInput is the request body for POST /api/v1/session/setup.
+type SetupInput struct {
+	SetupCode string `json:"setupCode" minLength:"12" maxLength:"16"`
+	// Name is the first parent's name. Sent when firstParent is new; ignored
+	// otherwise.
+	Name string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	// PIN is the new parent's PIN when firstParent is new, or an existing
+	// parent's PIN when it is existing.
+	PIN string `json:"pin" pattern:"^[0-9]{4,8}$"`
+	// DeviceName is what this screen is called.
+	DeviceName string `json:"deviceName" minLength:"1" maxLength:"60"`
+	Kind       string `json:"kind" enum:"wall,browser" tstype:"'wall' | 'browser'"`
+}

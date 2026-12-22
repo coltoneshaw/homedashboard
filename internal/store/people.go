@@ -105,8 +105,24 @@ func (db *DB) PersonBySSOSubject(ctx context.Context, subject string) (Person, e
 // PersonCreate adds a person. ErrConflict when the name, the color or the
 // SSO subject is taken.
 func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) {
+	return db.personCreate(ctx, db, p)
+}
+
+// PersonCreateTx is PersonCreate inside a transaction.
+func (db *DB) PersonCreateTx(ctx context.Context, tx Tx, p PersonParams) (Person, error) {
+	return db.personCreate(ctx, tx, p)
+}
+
+// ParentWithPinTx reports whether an active parent has a PIN: someone who can
+// already sign in.
+func (db *DB) ParentWithPinTx(ctx context.Context, tx Tx) (bool, error) {
+	return QueryOne(ctx, tx, "look for a parent with a PIN", Value[bool],
+		`SELECT EXISTS (SELECT 1 FROM people WHERE role = 'parent' AND active AND pin_hash IS NOT NULL)`)
+}
+
+func (db *DB) personCreate(ctx context.Context, q Querier, p PersonParams) (Person, error) {
 	at := db.timeOr(p.CreatedAt)
-	return QueryOne(ctx, db, "create person", scanPerson, `
+	return QueryOne(ctx, q, "create person", scanPerson, `
 		INSERT INTO people (name, initial, color, role, birthday, sso_subject, sort_order, active, board_locked, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
 		RETURNING `+personColumns,

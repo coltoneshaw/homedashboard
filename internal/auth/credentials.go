@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
@@ -206,15 +204,7 @@ func (s *Service) ParentAdd(ctx context.Context, name, pin string) (store.Person
 	if err != nil {
 		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
 	}
-	first, _ := utf8.DecodeRuneInString(name)
-	person, err := s.db.PersonCreate(ctx, store.PersonParams{
-		Name:      name,
-		Initial:   string(unicode.ToUpper(first)),
-		Color:     defaultColors[count%len(defaultColors)],
-		Role:      RoleParent,
-		SortOrder: count,
-		Active:    true,
-	})
+	person, err := s.db.PersonCreate(ctx, newParentParams(name, count))
 	if err != nil {
 		return store.Person{}, fmt.Errorf("auth: add parent: %w", err)
 	}
