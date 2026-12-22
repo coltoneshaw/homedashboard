@@ -98,7 +98,16 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 	}
 	f.made[eventID] = body
 	body["id"], body["status"], body["etag"] = eventID, "confirmed", fmt.Sprintf(`"w%d"`, len(f.writes))
-	if _, repeats := body["recurrence"]; repeats {
+	if rule, sent := body["recurrence"]; sent && rule == nil {
+		// Stopped repeating: the occurrences are gone and the event is the
+		// one that is left, with no rule.
+		delete(body, "recurrence")
+		delete(f.series, eventID)
+		f.events[calendarID] = f.without(f.events[calendarID], eventID)
+		whole, _ := json.Marshal(body)
+		f.events[calendarID] = strings.TrimPrefix(f.events[calendarID]+","+string(whole), ",")
+		f.changes[calendarID] = string(whole)
+	} else if sent {
 		// Google writes a repeating event out as its occurrences: two here,
 		// a week apart, each naming the event it is one of.
 		start, _ := body["start"].(map[string]any)
@@ -117,10 +126,26 @@ func (f *fakeGoogle) write(w http.ResponseWriter, r *http.Request, who string) {
 		}
 		whole, _ := json.Marshal(body)
 		f.series[eventID] = string(whole)
-		f.events[calendarID] = strings.TrimPrefix(f.events[calendarID]+items, ",")
+		f.events[calendarID] = strings.TrimPrefix(f.without(f.events[calendarID], eventID)+items, ",")
 		f.changes[calendarID] = strings.TrimPrefix(items, ",")
 	}
 	_ = json.NewEncoder(w).Encode(body)
+}
+
+// without is a calendar's events with the occurrences of a repeating event,
+// and the event itself, left out.
+func (f *fakeGoogle) without(events, id string) string {
+	var items []json.RawMessage
+	_ = json.Unmarshal([]byte("["+events+"]"), &items)
+	var kept []string
+	for _, item := range items {
+		var one struct{ ID, RecurringEventID string }
+		_ = json.Unmarshal(item, &one)
+		if one.RecurringEventID != id && one.ID != id {
+			kept = append(kept, string(item))
+		}
+	}
+	return strings.Join(kept, ",")
 }
 
 func (f *fakeGoogle) set(change func(*fakeGoogle)) {
@@ -979,6 +1004,53 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	party.FeedID = feeds["Colton"].ID
 	if got := apitest.WantProblem(t, set(both[1].EntryID, "", party), http.StatusUnprocessableEntity); got != "A repeating event stays on its calendar." {
 		t.Fatalf("moving one occurrence: %q", got)
+	}
+
+	// How it repeats is told in the details, and changed with the series.
+	// A repeat that was set on one occurrence alone is refused.
+	if got := about(both[1].EntryID); got.Repeats != "weekly" || got.RepeatCount != 2 {
+		t.Fatalf("the details of an occurrence: %+v", got)
+	}
+	again := later
+	again.Repeats = "daily"
+	if got := apitest.WantProblem(t, set(both[1].EntryID, "", again), http.StatusUnprocessableEntity); got !=
+		"How an event repeats is changed for every occurrence, not one. Change the whole series." {
+		t.Fatalf("a repeat for one occurrence: %q", got)
+	}
+	again.Repeats, again.RepeatCount = "monthly", 12
+	apitest.WantStatus(t, set(both[1].EntryID, "?series=true", again), http.StatusOK)
+	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=MONTHLY;COUNT=12"]`) {
+		t.Fatalf("what Google was given for a new rule: %s", said)
+	}
+	both = lessons()
+	if got := about(both[0].EntryID); len(both) != 2 || got.Repeats != "monthly" || got.RepeatCount != 12 {
+		t.Fatalf("after the rule changed: %+v, %+v", got, both)
+	}
+	// Left out, how it repeats stays as it is.
+	again.Repeats, again.RepeatCount = "", 0
+	apitest.WantStatus(t, set(both[0].EntryID, "?series=true", again), http.StatusOK)
+	if strings.Contains(last(), "recurrence") {
+		t.Fatalf("a change that left the rule alone sent it: %s", last())
+	}
+	// Stopped: one event is left, which no longer repeats.
+	again.Repeats = "never"
+	resp = set(lessons()[0].EntryID, "?series=true", again)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if said := last(); !strings.Contains(said, `"recurrence":null`) {
+		t.Fatalf("what Google was given to stop it: %s", said)
+	}
+	if one := lessons(); len(one) != 1 || one[0].IsRepeating || about(one[0].EntryID).Repeats != "" {
+		t.Fatalf("after it stopped repeating: %+v", one)
+	}
+	// An event that happens once starts repeating from itself.
+	single := lessons()[0]
+	again.Repeats, again.RepeatCount = "weekly", 2
+	apitest.WantStatus(t, set(single.EntryID, "", again), http.StatusOK)
+	if said := last(); !strings.Contains(said, `"recurrence":["RRULE:FREQ=WEEKLY;COUNT=2"]`) {
+		t.Fatalf("what Google was given to start a repeat: %s", said)
+	}
+	if two := lessons(); len(two) != 2 || !two[0].IsRepeating || about(two[0].EntryID).Repeats != "weekly" {
+		t.Fatalf("after it started repeating: %+v", two)
 	}
 
 	// What Google says about an event is read with it: where, the notes,

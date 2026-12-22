@@ -121,6 +121,41 @@ describe('WidgetTile refused reads', () => {
   });
 });
 
+function MoneyTile({ isLive = false }: { isLive?: boolean }) {
+  const query = useTestDinner();
+  return (
+    <WidgetTile
+      label="Budget"
+      query={query}
+      {...(isLive
+        ? {}
+        : {
+            notConnected: {
+              title: 'Budget is not connected',
+              detail: 'A parent can connect it.',
+            },
+          })}
+    >
+      {(dinner) => <Text>{dinner.dishes.join(' and ')}</Text>}
+    </WidgetTile>
+  );
+}
+
+describe('WidgetTile not connected', () => {
+  it('draws the not-connected notice, not an error or an empty list, and goes live without it', async () => {
+    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { dishes: ['Fajitas'] } }) });
+    const view = renderUi(<MoneyTile />);
+    expect(screen.getByRole('status')).toHaveTextContent('Budget is not connected');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+    view.unmount();
+
+    renderUi(<MoneyTile isLive />);
+    expect(await screen.findByText('Fajitas')).toBeVisible();
+    expect(screen.queryByText('Budget is not connected')).not.toBeInTheDocument();
+  });
+});
+
 describe('WidgetTile actions', () => {
   const wall = session({ kind: 'device', canAdmin: false });
 

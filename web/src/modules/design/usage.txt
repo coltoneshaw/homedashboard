@@ -271,3 +271,11 @@ const fields: readonly FormField<Plant>[] = [
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>
+
+### CategoryBars
+<CategoryBars label="Limits" closeAt={85} categories={[{ id: 'a', name: 'Alpha', percent: 90, amount: '90 of 100' }]} />
+// amount is drawn only when given
+
+### SpendCalendar
+<SpendCalendar month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" />
+// levels: 0 to 4 per day, index 0 is the 1st

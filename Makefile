@@ -158,7 +158,10 @@ export DB_PORT
 # TEST_DB_CLUSTER, so a worker's tests never run on another worker's server.
 TEST_DB_PORT    ?= $(if $(WORKER),$(shell echo $$(( 5460 + $(WORKER) ))),5450)
 TEST_DB_CLUSTER ?= $(APP)-test$(if $(WORKER),-w$(WORKER))
-TEST_DB_PROJECT := $(APP)-test$(if $(WORKER),-w$(WORKER))
+# override: the project test-db-down stops is never taken from the command
+# line or the environment, with or without WORKER (without it, a stray value
+# could stop the shared dev Postgres).
+override TEST_DB_PROJECT := $(APP)-test$(if $(WORKER),-w$(WORKER))
 export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/postgres?sslmode=disable
 export TEST_DB_PORT
 export TEST_DB_CLUSTER
@@ -433,6 +436,21 @@ worker-check = $(if $(WORKER),$(strip \
 worker-guard:
 	@$(worker-check)
 
+# Without WORKER, the three targets that destroy or roll back data (db-recreate,
+# migrate-down and seed with --reset) refuse the household's database: DEV_DB
+# equal to HOUSEHOLD_DB (the main checkout, or DEV_DB=homedashboard), and a
+# DATABASE_URL from outside make, which migrate-down and seed (and the migrate
+# at the end of db-recreate) connect to instead of DEV_DB. With WORKER set
+# worker-check already covers both, since DATABASE_URL is rebuilt from DEV_DB.
+# The one way through is HOUSEHOLD_OK=yes on the command line, never the
+# environment: `make migrate-down HOUSEHOLD_OK=yes`.
+# Like worker-check it is a make function written into each recipe, so -n, -k,
+# -j and -o cannot run the command without it.
+household-check = $(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
+  $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
+  $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make ($(origin DATABASE_URL))): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
+seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
+
 # The dev Postgres is one container every checkout and worker shares, so a
 # worker never stops or resets it: with WORKER set, db-down and db-reset
 # refuse. Without WORKER they do what they always did. The refusal line
@@ -465,7 +483,7 @@ run: worker-guard ## Run the server once against the dev database, on LISTEN_ADD
 # The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(worker-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(worker-check)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and
@@ -507,7 +525,7 @@ db-create: worker-guard dev-db-name-check ## Create the DEV_DB database when it 
 	fi
 
 db-recreate: worker-guard dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
-	@$(worker-check)$(dev-db-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
+	@$(worker-check)$(call household-check,db-recreate)$(dev-db-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB)
 	@echo "==> recreated database $(DEV_DB)"
 	@$(MAKE) --no-print-directory migrate
@@ -516,7 +534,7 @@ migrate: worker-guard ## Apply pending migrations to DEV_DB
 	@$(worker-check)go run ./cmd/$(APP)-migrate up
 
 migrate-down: worker-guard ## Roll back one migration on DEV_DB
-	@$(worker-check)go run ./cmd/$(APP)-migrate down
+	@$(worker-check)$(call household-check,migrate-down)go run ./cmd/$(APP)-migrate down
 
 migrate-status: worker-guard ## List migrations on DEV_DB
 	@$(worker-check)go run ./cmd/$(APP)-migrate status
