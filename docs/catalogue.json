@@ -7,7 +7,36 @@
       "pages": [
         "/today"
       ],
-      "widgets": [],
+      "widgets": [
+        {
+          "id": "today.leave",
+          "name": "Leave times",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "today.plan",
+          "name": "Tomorrow's plan",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
       "sheets": [],
       "hasMetrics": false,
       "admin": [],
@@ -71,6 +100,51 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "calendar.weather",
+          "name": "Weather",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "place",
+              "label": "Label",
+              "kind": "text"
+            },
+            {
+              "key": "units",
+              "label": "Temperature",
+              "kind": "select"
+            },
+            {
+              "key": "showForecast",
+              "label": "Show the days after today",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "calendar.timer",
+          "name": "Timer",
+          "sizes": [
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -81,6 +155,10 @@
         {
           "path": "calendar",
           "label": "Calendar"
+        },
+        {
+          "path": "sounds",
+          "label": "Sounds"
         }
       ],
       "hasAttention": false
@@ -647,6 +725,30 @@
       ],
       "widgets": [
         {
+          "id": "money.used",
+          "name": "Budget used",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.budget",
           "name": "This month's budget",
           "sizes": [
@@ -662,31 +764,39 @@
           "notices": []
         },
         {
-          "id": "money.approvals",
-          "name": "Waiting for a yes",
+          "id": "money.spending",
+          "name": "Spending day by day",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
           "notices": []
         },
         {
-          "id": "money.decided",
-          "name": "Decided",
+          "id": "money.went",
+          "name": "Where the money went",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.savings",
+          "name": "All savings",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
           "notices": []
         },
         {
@@ -710,23 +820,141 @@
           "notices": []
         },
         {
-          "id": "money.checkin",
-          "name": "Monthly check-in",
+          "id": "money.kid.goal",
+          "name": "My saving goal",
           "sizes": [
+            "2x2",
             "2x1",
-            "1x1",
-            "3x1"
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.spending",
+          "name": "My spending money",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.streak",
+          "name": "Saving streak",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.climb",
+          "name": "My goal, month by month",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.kept",
+          "name": "Spending money left over",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.family",
+          "name": "Our family goals",
+          "sizes": [
+            "4x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.buys",
+          "name": "Buys this week",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.last",
+          "name": "Make it last",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
           "notices": []
         }
       ],
       "sheets": [],
       "hasMetrics": true,
-      "admin": [],
+      "admin": [
+        {
+          "path": "money",
+          "label": "Money"
+        }
+      ],
       "hasAttention": false
     },
     {
@@ -814,6 +1042,39 @@
       "name": "Basic tiles",
       "pages": [],
       "widgets": [
+        {
+          "id": "basics.clock",
+          "name": "Clock",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "hours",
+              "label": "Hours",
+              "kind": "select"
+            },
+            {
+              "key": "showDate",
+              "label": "Show the day and date",
+              "kind": "switch"
+            },
+            {
+              "key": "showSeconds",
+              "label": "Show seconds",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
         {
           "id": "basics.note",
           "name": "A note",
@@ -991,6 +1252,66 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "basics.news",
+          "name": "News headlines",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "source",
+              "label": "Which source",
+              "kind": "select"
+            },
+            {
+              "key": "count",
+              "label": "Most headlines to show",
+              "kind": "number"
+            },
+            {
+              "key": "showAge",
+              "label": "Show how old each one is",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "basics.stocks",
+          "name": "Stock prices",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "symbols",
+              "label": "Which symbols",
+              "kind": "textarea"
+            },
+            {
+              "key": "showPrice",
+              "label": "Show the price",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [],
@@ -1003,7 +1324,9 @@
       "name": "Design system",
       "pages": [
         "/design",
-        "/design/widgets"
+        "/design/widgets",
+        "/design/mockups/tile-states",
+        "/design/mockups/phone"
       ],
       "widgets": [
         {

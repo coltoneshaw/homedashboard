@@ -1,6 +1,7 @@
 import { AppShell, Group } from '@mantine/core';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
+import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
 import { RegistryProvider, useRegistry } from '@/shared/board';
@@ -20,7 +21,8 @@ function AdminShell() {
         </AppShell.Header>
         <AppShell.Main>
           <Routes>
-            <Route path="/" element={<StatusPage />} />
+            <Route path="/status" element={<StatusPage />} />
+            <Route path="/enroll" element={<EnrollPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AppShell.Main>
@@ -31,8 +33,9 @@ function AdminShell() {
 
 /**
 The shell. Every page comes from a module in `modules.ts`; nothing here
-names one. An address no module answers, or one whose module is switched
-off, gets the plain status page.
+names one, except that the start opens the wall. An address no module
+answers, or one whose module is switched off, gets the plain shell: the
+enrol link's page, the status page, or Page not found.
 */
 function ModuleRoutes() {
   const registry = useRegistry();
@@ -43,6 +46,7 @@ function ModuleRoutes() {
           <Route key={route.path} path={route.path} element={<route.Component />} />
         )),
       )}
+      <Route path="/" element={<Navigate to="/today" replace />} />
       <Route path="*" element={<AdminShell />} />
     </Routes>
   );

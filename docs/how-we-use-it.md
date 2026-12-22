@@ -120,7 +120,7 @@ Pulled from YNAB for 2026, with no amounts shown on screen:
 4. What are the family's real 2027 goals, to replace the sample ones?
 5. Does money get any presence on Today beyond the two lines in "This week together"?
 6. What dates should each theme run? The draft dates are guesses.
-7. What does an adult's own dashboard show when Colton or Haley taps their face?
+7. What does an adult's own dashboard show when Alex or Jo taps their face?
 
 ## 7. From the 2027 plan (read 2026-12-14)
 

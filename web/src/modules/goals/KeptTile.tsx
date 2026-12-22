@@ -1,6 +1,6 @@
 import { IconLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
-import { Button, Text, Icon } from '@/shared/ds';
+import { Button, countOf, Text, Icon } from '@/shared/ds';
 import { useFrame, WidgetTile } from '@/shared/board';
 import { useGoals } from './goalsStore';
 
@@ -19,9 +19,7 @@ export function KeptTile() {
   if (kept === 0) return null;
   return (
     <WidgetTile label="Behind the parent PIN" emphasis="quiet">
-      <Text kind="strong">
-        {kept === 1 ? '1 goal kept for the parents' : `${kept} goals kept for the parents`}
-      </Text>
+      <Text kind="strong">{`${countOf(kept, 'goal')} kept for the parents`}</Text>
       <Button
         kind="quiet"
         mt="auto"

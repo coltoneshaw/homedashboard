@@ -1,5 +1,6 @@
 import { Group, Indicator, Popover, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconMicrophone, IconUsers, IconVolume } from '@tabler/icons-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../base/Icon';
 import type { IconPicture } from '../base/Icon';
@@ -37,7 +38,7 @@ page is being shown.
 export interface DockFaces {
   href: (id: number) => string;
   /**
-  What a link to someone's page is called: "Philip's goals".
+  What a link to someone's page is called: "Fi's goals".
   */
   label: (name: string) => string;
   /**
@@ -125,10 +126,32 @@ export function Dock({
   let words = 'Tap your face';
   if (hereName !== undefined)
     words = forName === undefined ? hereName : `${hereName} for ${forName}`;
+  const itemsReference = useRef<HTMLDivElement>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const measure = useCallback(() => {
+    const row = itemsReference.current;
+    if (!row) return;
+    setHasMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure, items]);
+
   return (
     <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
-      <Group justify="space-between" gap="sm">
-        <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')} maw="100%">
+      <Group justify="space-between" gap="sm" wrap="nowrap" className={pick(classes, 'bar')}>
+        <Group
+          ref={itemsReference}
+          gap="xs"
+          wrap="nowrap"
+          className={pick(classes, 'items')}
+          data-more={hasMore ? 'true' : 'false'}
+          onScroll={measure}
+        >
           {items.map((item) => (
             <UnstyledButton
               key={item.to}
@@ -145,7 +168,7 @@ export function Dock({
               >
                 <Stack gap={0} align="center">
                   <Icon of={item.icon} className={pick(classes, 'icon')} />
-                  <Text size="sm" kind="strong" inherit={false}>
+                  <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
                     {item.label}
                   </Text>
                 </Stack>
@@ -175,7 +198,7 @@ export function Dock({
             Read to me
           </Button>
         </Group>
-        <Group gap="sm" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap" className={pick(classes, 'faces')}>
           <Text size="sm" kind="strong" visibleFrom="lg">
             {words}
           </Text>
@@ -204,7 +227,7 @@ export function Dock({
           })}
           <Popover position="top-end" shadow="md" withinPortal>
             <Popover.Target>
-              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
+              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />} visibleFrom="sm">
                 Pages
               </Button>
             </Popover.Target>
@@ -228,7 +251,13 @@ export function Dock({
           </Popover>
           {forId === undefined || here === undefined ? null : (
             <>
-              <Button size="lg" kind="soft" component={Link} to={faces.href(forId)}>
+              <Button
+                size="lg"
+                kind="soft"
+                component={Link}
+                to={faces.href(forId)}
+                visibleFrom="sm"
+              >
                 My page
               </Button>
               <Button size="lg" kind="primary" onClick={here.onDone}>

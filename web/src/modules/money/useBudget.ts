@@ -6,7 +6,7 @@ export const moneyKeys = keysFor('money');
 
 /**
 This month's budget as the server sends it to whoever is at this screen:
-shares, never amounts, and only the categories a parent has said they may see.
+shares, and the amounts too when a parent is at it (never otherwise), and only the categories a parent has said they may see.
 */
 export function useBudget() {
   return useQuery({

@@ -28,6 +28,10 @@ export interface Now {
   */
   time: string;
   /**
+  Whether `time` is morning or evening: "am" or "pm".
+  */
+  period: 'am' | 'pm';
+  /**
   Minutes since midnight, for a day's timeline.
   */
   minutes: number;
@@ -40,6 +44,11 @@ export interface Now {
   True when there is no server and the clock stands at the sample moment.
   */
   isSample: boolean;
+  /**
+  The moment itself, in milliseconds, for working out how long ago
+  something was.
+  */
+  at: number;
 }
 
 /**
@@ -72,12 +81,15 @@ export function useNow(): Now {
   const since = isMoving && passed.saidAt === saidAt ? passed.since : 0;
   const moment = new Date(base + since);
   const today = dayIn(moment, timezone);
+  const clock = clockIn(moment, timezone);
   return {
     today,
     date: longDay(today),
-    time: clockIn(moment, timezone),
+    time: clock.time,
+    period: clock.period,
     minutes: minutesIn(moment, timezone),
     timezone,
     isSample: server === undefined,
+    at: moment.getTime(),
   };
 }

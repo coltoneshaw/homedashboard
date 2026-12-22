@@ -69,23 +69,23 @@ func todoTitles(list wire.TodoList) []string {
 func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
+	alex, fi := ts.Person(t, "Alex"), ts.Person(t, "Fi")
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{
 		{
-			Source: "chore", ID: "7-2", Title: "Philip: bins", PersonID: philip.ID, HelperIDs: []int64{colton.ID},
+			Source: "chore", ID: "7-2", Title: "Fi: bins", PersonID: fi.ID, HelperIDs: []int64{alex.ID},
 			Due: home.DueToday, Cadence: "weekly", Stars: 1, Note: "Before 7", DayPart: home.DayPartAnytime, Order: 2,
 		},
-		{Source: "chore", ID: "7-1", Title: "Philip: room", PersonID: philip.ID, Due: home.DueMonth, Cadence: "monthly", Stars: 3, DayPart: home.DayPartAnytime, Order: 1, Done: true},
-		{Source: "chore", ID: "8", Title: "Colton: mow", PersonID: colton.ID, Due: home.DueLater, DayPart: home.DayPartAnytime},
+		{Source: "chore", ID: "7-1", Title: "Fi: room", PersonID: fi.ID, Due: home.DueMonth, Cadence: "monthly", Stars: 3, DayPart: home.DayPartAnytime, Order: 1, Done: true},
+		{Source: "chore", ID: "8", Title: "Alex: mow", PersonID: alex.ID, Due: home.DueLater, DayPart: home.DayPartAnytime},
 	}}
 	tasks := &fakeTodos{key: "task", todos: []home.Todo{
-		{Source: "task", ID: "3", Title: "Colton: call the school", PersonID: colton.ID, Due: home.DueToday, DayPart: home.DayPartAnytime},
+		{Source: "task", ID: "3", Title: "Alex: call the school", PersonID: alex.ID, Due: home.DueToday, DayPart: home.DayPartAnytime},
 	}}
 	meals := &fakeTodos{key: "mealPrep", todos: []home.Todo{
-		{Source: "mealPrep", ID: "5", Title: "Colton: thaw the chicken", PersonID: colton.ID, Due: home.DueToday, DayPart: home.DayPartMorning},
+		{Source: "mealPrep", ID: "5", Title: "Alex: thaw the chicken", PersonID: alex.ID, Due: home.DueToday, DayPart: home.DayPartMorning},
 	}}
 	goals := &fakeTodos{key: "goal", todos: []home.Todo{
-		{Source: "goal", ID: "12-2026-12-14", Title: "Philip: read", PersonID: philip.ID, Due: home.DueToday, DayPart: home.DayPartAnytime},
+		{Source: "goal", ID: "12-2026-12-14", Title: "Fi: read", PersonID: fi.ID, Due: home.DueToday, DayPart: home.DayPartAnytime},
 	}}
 	ts.Src.Todos = []home.TodoSource{chores, tasks, meals, goals}
 	wall := ts.AsDevice(t)
@@ -97,10 +97,10 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 		t.Fatalf("date %q, want today, %s", list.Date, testToday)
 	}
 	want := []string{
-		// Colton sorts first; morning before anytime; task before chore.
-		"Colton: thaw the chicken", "Colton: call the school", "Colton: mow",
-		// Philip: goal before chore, chores in their own order, done or not.
-		"Philip: read", "Philip: room", "Philip: bins",
+		// Alex sorts first; morning before anytime; task before chore.
+		"Alex: thaw the chicken", "Alex: call the school", "Alex: mow",
+		// Fi: goal before chore, chores in their own order, done or not.
+		"Fi: read", "Fi: room", "Fi: bins",
 	}
 	if got := todoTitles(list); !slices.Equal(got, want) {
 		t.Fatalf("order:\n got %q\nwant %q", got, want)
@@ -108,7 +108,7 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 
 	// Every field crosses the wire.
 	bins := list.Items[5]
-	if bins.Source != "chore" || bins.ID != "7-2" || bins.PersonID != philip.ID || !slices.Equal(bins.HelperIDs, []int64{colton.ID}) ||
+	if bins.Source != "chore" || bins.ID != "7-2" || bins.PersonID != fi.ID || !slices.Equal(bins.HelperIDs, []int64{alex.ID}) ||
 		bins.Done || bins.Due != "today" || bins.Cadence == nil || *bins.Cadence != "weekly" || bins.Stars != 1 || bins.Note != "Before 7" {
 		t.Fatalf("a chore on the wire: %+v", bins)
 	}
@@ -126,13 +126,13 @@ func TestTodosAggregateEverySourceInOrder(t *testing.T) {
 	}
 
 	// Narrowed.
-	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?personId="+itoa(philip.ID), nil))
-	if got := todoTitles(list); !slices.Equal(got, []string{"Philip: read", "Philip: room", "Philip: bins"}) {
-		t.Fatalf("for Philip: %q", got)
+	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?personId="+itoa(fi.ID), nil))
+	if got := todoTitles(list); !slices.Equal(got, []string{"Fi: read", "Fi: room", "Fi: bins"}) {
+		t.Fatalf("for Fi: %q", got)
 	}
-	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?source=chore&personId="+itoa(colton.ID), nil))
-	if got := todoTitles(list); !slices.Equal(got, []string{"Colton: mow"}) {
-		t.Fatalf("Colton's chores: %q", got)
+	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?source=chore&personId="+itoa(alex.ID), nil))
+	if got := todoTitles(list); !slices.Equal(got, []string{"Alex: mow"}) {
+		t.Fatalf("Alex's chores: %q", got)
 	}
 	// Any date can be read.
 	list = apitest.Decode[wire.TodoList](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/todos?date=2026-12-25", nil))
@@ -164,9 +164,9 @@ func TestTodosWithNoSourcesYet(t *testing.T) {
 func TestTickingATodo(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	philip := ts.Person(t, "Philip")
+	fi := ts.Person(t, "Fi")
 	chores := &fakeTodos{key: "chore", todos: []home.Todo{
-		{Source: "chore", ID: "7-2", Title: "Bins", PersonID: philip.ID, Due: home.DueToday, Stars: 2},
+		{Source: "chore", ID: "7-2", Title: "Bins", PersonID: fi.ID, Due: home.DueToday, Stars: 2},
 	}}
 	ts.Src.Todos = []home.TodoSource{chores}
 	// The bank the answer reports.
@@ -224,8 +224,8 @@ func TestTickingATodo(t *testing.T) {
 func TestTickingForAnotherDate(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	philip := ts.Person(t, "Philip")
-	chores := &fakeTodos{key: "chore", todos: []home.Todo{{Source: "chore", ID: "7", PersonID: philip.ID, Stars: 1}}}
+	fi := ts.Person(t, "Fi")
+	chores := &fakeTodos{key: "chore", todos: []home.Todo{{Source: "chore", ID: "7", PersonID: fi.ID, Stars: 1}}}
 	ts.Src.Todos = []home.TodoSource{chores}
 
 	const yesterday, lastYear, tomorrow = "2026-12-13", "2025-12-14", "2026-12-15"
@@ -235,7 +235,7 @@ func TestTickingForAnotherDate(t *testing.T) {
 		parent bool
 	}{
 		{"the wall", ts.AsDevice(t), false},
-		{"a kid by PIN", ts.AsPerson(t, philip.ID), false},
+		{"a kid by PIN", ts.AsPerson(t, fi.ID), false},
 		{"a write token", ts.AsService(t, auth.ScopeWrite), false},
 		{"a parent by PIN", ts.AsParent(t), true},
 		{"an admin token", ts.AsService(t, auth.ScopeAdmin), true},
@@ -296,7 +296,7 @@ func TestStarBank(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	ctx := t.Context()
-	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
+	alex, fi := ts.Person(t, "Alex"), ts.Person(t, "Fi")
 	apply := func(e store.StarEntry) {
 		t.Helper()
 		err := ts.DB.InTx(ctx, func(tx store.Tx) error {
@@ -318,22 +318,22 @@ func TestStarBank(t *testing.T) {
 	}
 
 	apply(store.StarEntry{Kind: "adjust", Amount: 8, Note: "Carried over", CreatedAt: testNow.AddDate(0, 0, -14)})
-	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &colton.ID, CreatedAt: testNow.Add(-2 * time.Hour)})
-	apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &philip.ID, CreatedAt: testNow.Add(-time.Hour)})
+	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &alex.ID, CreatedAt: testNow.Add(-2 * time.Hour)})
+	apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &fi.ID, CreatedAt: testNow.Add(-time.Hour)})
 
 	bank := apitest.Decode[wire.StarBank](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/stars", nil))
 	if bank.Balance != 12 || bank.SpinCost != 20 || bank.StarsToSpin != 8 || bank.AddedThisWeek != 4 || len(bank.Lights) != 12 {
 		t.Fatalf("bank: %+v", bank)
 	}
-	// Oldest first: eight nobody earned, then Colton's one, then Philip's
+	// Oldest first: eight nobody earned, then Alex's one, then Fi's
 	// three.
 	for i, light := range bank.Lights {
 		var want int64
 		switch {
 		case i == 8:
-			want = colton.ID
+			want = alex.ID
 		case i > 8:
-			want = philip.ID
+			want = fi.ID
 		}
 		switch {
 		case want == 0 && light.PersonID != nil:

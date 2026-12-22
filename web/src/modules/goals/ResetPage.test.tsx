@@ -14,7 +14,12 @@ describe('ResetPage', () => {
     renderUi(<ResetPage />, { route: '/goals/reset' });
     expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeVisible();
     expect(screen.getByText('jobs done')).toBeVisible();
-    expect(screen.getByRole('progressbar', { name: /^Philip: \d of \d jobs done$/ })).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: /^Fi: \d of \d jobs done$/ })).toBeVisible();
+  });
+
+  it('says it is sample content', () => {
+    renderUi(<ResetPage />, { route: '/goals/reset' });
+    expect(screen.getByText('This is sample content')).toBeVisible();
   });
 
   it('checks in on a shared goal from the list', async () => {

@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	if wall.IdleSeconds != nil || wall.LastSeenAt != nil || !wall.CreatedAt.Equal(foundationAt) {
 		t.Fatalf("new device: %+v", wall)
 	}
-	phone := foundationDevice(t, db, "Colton's phone", "hash-phone")
+	phone := foundationDevice(t, db, "Alex's phone", "hash-phone")
 
 	if _, err := db.DeviceCreate(ctx, store.DeviceParams{
 		Name: "Living room wall", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: "hash-other",
@@ -116,7 +117,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
 	wall := foundationDevice(t, db, "Living room wall", "hash-wall")
 
 	open := func(tokenHash string) store.PinSession {
@@ -125,7 +126,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		err := db.InTx(ctx, func(tx store.Tx) error {
 			var err error
 			sess, err = db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
-				TokenHash: tokenHash, DeviceID: wall.ID, PersonID: colton.ID,
+				TokenHash: tokenHash, DeviceID: wall.ID, PersonID: alex.ID,
 				ExpiresAt: clk.Now().Add(30 * time.Minute),
 			})
 			return err
@@ -179,7 +180,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		t.Fatal("PinSessionEndForDeviceTx left the session open")
 	}
 	open("pin-3")
-	if err := db.PinSessionEndForPerson(ctx, colton.ID); err != nil {
+	if err := db.PinSessionEndForPerson(ctx, alex.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := db.PinSessionByTokenHash(ctx, "pin-3"); got.EndedAt == nil {
@@ -298,11 +299,11 @@ func TestAForeignKeyRefusalIsErrReferenced(t *testing.T) {
 	t.Parallel()
 	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
 	ctx := t.Context()
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
 
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		_, err := db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
-			TokenHash: "pin-orphan", DeviceID: 999_999, PersonID: colton.ID,
+			TokenHash: "pin-orphan", DeviceID: 999_999, PersonID: alex.ID,
 			ExpiresAt: foundationAt.Add(time.Hour),
 		})
 		return err
@@ -312,5 +313,58 @@ func TestAForeignKeyRefusalIsErrReferenced(t *testing.T) {
 	}
 	if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("one refusal matched two errors: %v", err)
+	}
+}
+
+func init() {
+	// 00038_device_enrol_codes.sql: one code, on a device made for the round trip.
+	registerRoundTrip("38_device_enrol_codes", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		d, err := db.DeviceCreate(ctx, store.DeviceParams{
+			Name: "Round trip screen", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: "hash-round-trip-screen",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "hash-round-trip-code", foundationAt.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestEnrolCodeRedeem(t *testing.T) {
+	t.Parallel()
+	clk := clock.Fixed(foundationAt)
+	db := storetest.OpenAt(t, clk)
+	ctx := t.Context()
+	d := foundationDevice(t, db, "Hall", "hash-hidden")
+	if err := db.DeviceEnrolCodeAdd(ctx, d.ID, "code-1", clk.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// Until it is redeemed the device's token still stands.
+	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); err != nil {
+		t.Fatalf("the token before a redeem: %v", err)
+	}
+	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-new"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DeviceByTokenHash(ctx, "hash-hidden"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("the old token after a redeem: %v", err)
+	}
+	if _, err := db.DeviceByTokenHash(ctx, "hash-new"); err != nil {
+		t.Fatalf("the new token: %v", err)
+	}
+	if _, err := db.DeviceEnrolRedeem(ctx, "code-1", "hash-other"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("a second redeem: %v", err)
+	}
+	// A newer code retires the one before it.
+	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-2", clk.Now().Add(time.Hour))
+	_ = db.DeviceEnrolCodeAdd(ctx, d.ID, "code-3", clk.Now().Add(time.Hour))
+	if _, err := db.DeviceEnrolRedeem(ctx, "code-2", "hash-x"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("a superseded code: %v", err)
+	}
+	clk.Advance(time.Hour)
+	if _, err := db.DeviceEnrolRedeem(ctx, "code-3", "hash-x"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("an expired code: %v", err)
 	}
 }

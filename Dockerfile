@@ -10,7 +10,7 @@
 # On an arm64 Mac building for amd64 that skips qemu emulation of the Go
 # compiler (~5x slower) and the Node build (~3x). Go cross-compiles from
 # TARGETOS/TARGETARCH, and Node emits plain JS, so neither cares.
-FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS web
+FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS web
 WORKDIR /src/web
 # Node 26 no longer bundles corepack; install the pinned version.
 RUN npm install -g corepack@0.37.0 && corepack enable
@@ -24,7 +24,7 @@ COPY internal/httpapi/webui/.keep /src/internal/httpapi/webui/.keep
 COPY internal/quantity/testdata/cases.json /src/internal/quantity/testdata/cases.json
 RUN yarn build
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

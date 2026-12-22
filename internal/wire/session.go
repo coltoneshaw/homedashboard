@@ -57,6 +57,10 @@ type StartPinSession struct {
 	// ParentOnly refuses a PIN that is right but not a parent's, without
 	// signing anyone in. For the things on the wall only a grown-up does.
 	ParentOnly bool `json:"parentOnly,omitempty"`
+	// PersonID names who the PIN must belong to, for a screen that asks one
+	// person for theirs. Another person's PIN, even a right one, is a wrong
+	// guess and opens nothing. Left out, the PIN says who is there.
+	PersonID int64 `json:"personId,omitempty" minimum:"1"`
 }
 
 // StartFaceSession is the request body for POST /api/v1/session/face.
@@ -74,6 +78,13 @@ type Settings struct {
 	// DinnerTime is HH:MM in the household's zone.
 	DinnerTime  string `json:"dinnerTime"`
 	IdleSeconds int    `json:"idleSeconds"`
+	// PlaceSet says a household place has been entered. Anyone signed in may
+	// read it; the Clock gets its sunrise and sunset from GET /sun.
+	PlaceSet bool `json:"placeSet"`
+	// Latitude and Longitude are the household's place in degrees. They are
+	// sent to a parent only (for the Admin form), and are null when not set.
+	Latitude  *float64 `json:"latitude" nullable:"true" tstype:"number | null"`
+	Longitude *float64 `json:"longitude" nullable:"true" tstype:"number | null"`
 }
 
 // SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -84,6 +95,12 @@ type SettingsInput struct {
 	ResetWeekday int    `json:"resetWeekday" minimum:"1" maximum:"7"`
 	DinnerTime   string `json:"dinnerTime" pattern:"^([01][0-9]|2[0-3]):[0-5][0-9]$"`
 	IdleSeconds  int    `json:"idleSeconds" minimum:"15" maximum:"3600"`
+	// Latitude and Longitude are both given or both left out. Left out, the
+	// stored place is kept.
+	Latitude  *float64 `json:"latitude,omitempty" nullable:"true" minimum:"-90" maximum:"90" tstype:"number | null"`
+	Longitude *float64 `json:"longitude,omitempty" nullable:"true" minimum:"-180" maximum:"180" tstype:"number | null"`
+	// ClearPlace removes the stored place. It cannot be sent with a place.
+	ClearPlace bool `json:"clearPlace,omitempty"`
 }
 
 // ScreenLock is the request body for PUT /api/v1/session/lock.

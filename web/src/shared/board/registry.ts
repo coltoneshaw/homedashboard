@@ -15,6 +15,11 @@ export interface Registry {
   sheets: readonly Sheet[];
   metrics: readonly MetricSource[];
   widget: (id: string) => Widget | undefined;
+  /**
+  The widgets left out because every connection they need is off, by id,
+  with the name of what to connect. Their placements are kept in the layout.
+  */
+  waiting: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -26,7 +31,9 @@ what it needs is switched on again.
 function lessUnmet(modules: readonly Module[]): readonly Module[] {
   const on = new Set(modules.map((module) => module.id));
   return modules.map((module) => {
-    const widgets = module.widgets?.filter((widget) => widget.needs.every((id) => on.has(id)));
+    const widgets = module.widgets?.filter((widget) =>
+      widget.needsModules.every((id) => on.has(id)),
+    );
     return widgets && widgets.length !== module.widgets?.length ? { ...module, widgets } : module;
   });
 }
@@ -35,9 +42,12 @@ function lessUnmet(modules: readonly Module[]): readonly Module[] {
 Builds the registry from the list of modules that are on. An id used
 twice is a mistake that would otherwise show the wrong tile, so it
 throws. A widget that needs a module not in the list is left out
-everywhere, and a board keeps its place (`needs`).
+everywhere, and a board keeps its place (`needsModules`).
 */
-export function createRegistry(all: readonly Module[]): Registry {
+export function createRegistry(
+  all: readonly Module[],
+  waiting: ReadonlyMap<string, readonly string[]> = new Map(),
+): Registry {
   const ids = new Set<string>();
   const everyWidget = all.flatMap((module) => module.widgets ?? []);
   for (const widget of everyWidget) {
@@ -60,6 +70,7 @@ export function createRegistry(all: readonly Module[]): Registry {
     sheets,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     widget: (id) => byId.get(id),
+    waiting,
   };
 }
 

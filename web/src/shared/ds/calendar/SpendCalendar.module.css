@@ -1,0 +1,85 @@
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  gap: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    flex-direction: row;
+  }
+}
+
+.calendar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.week,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.grid {
+  flex: 1;
+  grid-auto-rows: 1fr;
+  gap: var(--mantine-spacing-xs);
+
+  /* Stacked on a phone there is no height to share out: each day is a square. */
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex: none;
+    grid-auto-rows: auto;
+
+    & .day {
+      aspect-ratio: 1;
+    }
+  }
+}
+
+.legend {
+  align-self: flex-start;
+}
+
+.day,
+.swatch {
+  --heat-0: var(--wall-mark-empty, var(--wall-surface));
+  --heat-1: color-mix(in srgb, var(--mantine-color-blue-6) 25%, transparent);
+  --heat-2: color-mix(in srgb, var(--mantine-color-blue-6) 50%, transparent);
+  --heat-3: color-mix(in srgb, var(--mantine-color-blue-6) 75%, transparent);
+  --heat-4: var(--mantine-color-blue-7);
+
+  border-radius: var(--mantine-radius-md);
+
+  &[data-level='0'] {
+    background: var(--heat-0);
+  }
+  &[data-level='1'] {
+    background: var(--heat-1);
+  }
+  &[data-level='2'] {
+    background: var(--heat-2);
+  }
+  &[data-level='3'] {
+    background: var(--heat-3);
+  }
+  &[data-level='4'] {
+    background: var(--heat-4);
+  }
+}
+
+.swatch {
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xs);
+}
+
+.day[data-state='future'] {
+  border: var(--wall-border-width) dashed var(--wall-border);
+}
+
+.day[data-today] {
+  outline: var(--wall-border-width) solid var(--mantine-color-text);
+  outline-offset: var(--mantine-spacing-xs);
+}

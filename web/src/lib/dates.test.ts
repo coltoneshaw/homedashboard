@@ -18,8 +18,17 @@ describe('dates', () => {
     const moment = new Date('2026-12-15T04:05:00Z');
     expect(dayIn(moment, 'America/Chicago')).toBe('2026-12-14');
     expect(dayIn(moment, 'Europe/London')).toBe('2026-12-15');
-    expect(clockIn(moment, 'America/Chicago')).toBe('10:05');
+    expect(clockIn(moment, 'America/Chicago')).toEqual({ time: '10:05', period: 'pm' });
     expect(minutesIn(moment, 'America/Chicago')).toBe(22 * 60 + 5);
+  });
+
+  it('tells morning from evening on the clock', () => {
+    const zone = 'America/Chicago';
+    const at = (iso: string) => clockIn(new Date(iso), zone);
+    expect(at('2026-12-15T01:30:00Z')).toEqual({ time: '7:30', period: 'pm' });
+    expect(at('2026-12-14T13:30:00Z')).toEqual({ time: '7:30', period: 'am' });
+    expect(at('2026-12-14T06:05:00Z')).toEqual({ time: '12:05', period: 'am' });
+    expect(at('2026-12-14T18:00:00Z')).toEqual({ time: '12:00', period: 'pm' });
   });
 
   it('moves by days across a month and a year', () => {

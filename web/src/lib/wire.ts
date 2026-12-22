@@ -32,6 +32,34 @@ export interface BoardItem {
    * as given; the widget reads it back through its own parser.
    */
   settings?: unknown;
+  /**
+   * Schedule is when the tile shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
+}
+/**
+ * Schedule says when a tile, or a whole board, shows, in the household's local
+ * time. A tile or board with none is always shown. A refused schedule is a 400
+ * with a plain message: not 7 days, a mask past 24 bits, no hours at all, a
+ * replaceWith that is missing, the tile itself, not on the board or replacing
+ * the tile that replaces it.
+ */
+export interface Schedule {
+  /**
+   * Hours is 7 masks, Monday first. Bit 0 of a mask is 00:00 to 01:00, bit
+   * 23 is 23:00 to 24:00.
+   */
+  hours: number /* int */[];
+  /**
+   * WhileOff is "closeUp" (the other tiles fill the space) or "replace".
+   * Left out on a board's schedule, which has only hours.
+   */
+  whileOff?: string;
+  /**
+   * ReplaceWith is the id of another tile on the same board. Required when
+   * WhileOff is "replace", and left out otherwise.
+   */
+  replaceWith?: string;
 }
 /**
  * BoardGrid is a board's grid of square cells: how many go across the screen
@@ -58,6 +86,11 @@ export interface Board {
    */
   grid?: BoardGrid;
   /**
+   * Schedule is when the whole board shows (its hours only). Left out, it
+   * is always shown.
+   */
+  schedule?: Schedule;
+  /**
    * CanArrange says whether whoever asked may arrange this board: a parent
    * any board, and a person their own page unless a parent has locked it.
    * A screen offers arranging only when it is true.
@@ -74,6 +107,60 @@ export interface BoardInput {
    * Grid is the board's grid of squares. Left out, the board has none.
    */
   grid?: BoardGrid;
+  /**
+   * Schedule is when the whole board shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
+}
+/**
+ * MadeBoard is a board a parent made, as the dock and Admin list it.
+ */
+export interface MadeBoard {
+  /**
+   * Key is the board's address, /boards/{key}. The server picks it from the
+   * name when the board is made and it never changes after a rename.
+   */
+  key: string;
+  /**
+   * Name is what the dock and the page title show.
+   */
+  name: string;
+  /**
+   * MadeBy is the id of the parent who made it; left out when that person
+   * has since left the family or a token made it.
+   */
+  madeBy?: number /* int64 */;
+  /**
+   * MadeAt is when it was made.
+   */
+  madeAt: string /* RFC3339 */;
+}
+/**
+ * MadeBoardList is the response of GET /api/v1/made-boards: the boards a
+ * parent made that whoever asked may see, in the order they were made.
+ */
+export interface MadeBoardList {
+  boards: MadeBoard[];
+}
+/**
+ * MadeBoardInput is the body of POST /api/v1/made-boards.
+ */
+export interface MadeBoardInput {
+  /**
+   * Name is trimmed, and is 1 to 40 characters.
+   */
+  name: string;
+  /**
+   * Everyone shows the new board to the whole family. Left false, it is
+   * for the parents alone until a parent says otherwise in Admin.
+   */
+  everyone: boolean;
+}
+/**
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ */
+export interface MadeBoardRename {
+  name: string;
 }
 
 //////////
@@ -88,8 +175,8 @@ export interface CalendarEvent {
    */
   id: string;
   /**
-   * Title is what it is, or "Busy" for an event of a calendar that only
-   * shows its times.
+   * Title is what it is, "Busy" for an event of a calendar that only
+   * shows its times, or "Appointment" for a health one.
    */
   title: string;
   start: string /* RFC3339 */;
@@ -107,6 +194,17 @@ export interface CalendarEvent {
    * IsMasked is true when the words were left out.
    */
   isMasked: boolean;
+  /**
+   * IsHealth is true for an event of a calendar a parent marked as health.
+   * It is sent as "Appointment" with no place; the sheet shows "Private
+   * details hidden".
+   */
+  isHealth: boolean;
+  /**
+   * Location is where it is. Empty when there is none, when the words were
+   * left out, and for a health event.
+   */
+  location: string;
   /**
    * PersonIDs are whose it is; empty for everyone's.
    */
@@ -134,6 +232,28 @@ export interface CalendarEvent {
    * Changing or removing it leaves the others alone.
    */
   isRepeating: boolean;
+  /**
+   * Sources are the calendars the event is on, by person then feed. Always
+   * at least one for an event of a calendar; two or more when the same
+   * event is on several calendars and was merged into one. Empty for a
+   * date another feature contributes.
+   */
+  sources: CalendarEventSource[];
+}
+/**
+ * CalendarEventSource is one calendar an event is on.
+ */
+export interface CalendarEventSource {
+  feedId: number /* int64 */;
+  /**
+   * FeedName is the calendar's name, or "Busy" for a calendar that shows
+   * only its times.
+   */
+  feedName: string;
+  /**
+   * PersonID is whose calendar it is; left out for the family's.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * CalendarEventDetail is one event with all its calendar says about it, the
@@ -144,7 +264,7 @@ export interface CalendarEventDetail {
   /**
    * Location is where it is, Notes what its calendar says about it, as
    * words alone, and Link its page in that calendar. All empty when the
-   * words were left out.
+   * words were left out, and for a health event.
    */
   location: string;
   notes: string;
@@ -153,6 +273,21 @@ export interface CalendarEventDetail {
    * Guests are who is invited.
    */
   guests: CalendarGuest[];
+  /**
+   * Repeats is how the event repeats, for an occurrence of one that does:
+   * daily, weekly, monthly or yearly, read from the repeating event in
+   * Google. Left out for an event that does not repeat, and for one whose
+   * rule the form cannot show (on certain days, every other week, until a
+   * date, or one Google could not be asked for just now). The web shows
+   * such an event as repeating, read only, and sends no repeats when it
+   * is changed.
+   */
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /**
+   * RepeatCount is how many times it happens in all, when Repeats is set
+   * and it stops after that many. Left out when it goes on or Repeats is left out.
+   */
+  repeatCount?: number /* int */;
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -183,13 +318,19 @@ export interface CalendarEventInput {
   end: string /* RFC3339 */;
   isAllDay: boolean;
   /**
-   * Repeats makes a new event repeat from its start. Left out, it
-   * happens once. Only when adding.
+   * Repeats says how it repeats. Adding: left out (or "never"), it
+   * happens once. Changing: left out, how it repeats stays as it is;
+   * "never" stops a repeating event repeating (it becomes one event, the
+   * first of them); daily, weekly, monthly or yearly sets the rule, and
+   * starts an event that happens once repeating from its start. A rule
+   * is changed for every occurrence, so on a repeating event it needs
+   * series=true; given for one occurrence on its own it is refused.
    */
-  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
   /**
-   * RepeatCount is how many times it happens in all. Left out, it goes
-   * on.
+   * RepeatCount is how many times it happens in all, with a Repeats of
+   * daily, weekly, monthly or yearly. Left out, it goes on. Ignored
+   * without one.
    */
   repeatCount?: number /* int */;
   /**
@@ -227,6 +368,11 @@ export interface CalendarFeed {
    */
   shows: 'everything' | 'busy' | 'hidden';
   /**
+   * IsHealth is true when every event of it goes out as "Appointment" with
+   * no place, notes, link or guests.
+   */
+  isHealth: boolean;
+  /**
    * ReadAsPersonID is the parent whose connection it is read through.
    * Left out when that parent has disconnected.
    */
@@ -255,6 +401,10 @@ export interface CalendarFeedInput {
    */
   personId?: number /* int64 */;
   shows: 'everything' | 'busy' | 'hidden';
+  /**
+   * IsHealth marks the calendar as health. Left out, it stays as it is.
+   */
+  isHealth?: boolean;
 }
 
 //////////
@@ -299,11 +449,9 @@ export interface DeviceInput {
 export interface DeviceCreated {
   device: Device;
   /**
-   * Token is shown once; only its hash is stored.
-   */
-  token: string;
-  /**
    * EnrollURL is the address to open on the device, also drawn as a QR code.
+   * It carries a single-use code that lapses after an hour, never the
+   * device's own token. Shown once.
    */
   enrollUrl: string;
 }
@@ -339,6 +487,90 @@ export interface ApiTokenCreated {
    * Secret is shown once; only its hash is stored.
    */
   secret: string;
+}
+
+//////////
+// source: feeds.go
+
+/**
+ * NewsHeadline is one story on the news tile. No provider is named.
+ */
+export interface NewsHeadline {
+  title: string;
+  /**
+   * Topic is a word or two for what it is about; left out when unknown.
+   */
+  topic?: string;
+  /**
+   * PublishedAt is when it came out, RFC 3339; left out when the source
+   * does not say.
+   */
+  publishedAt?: string;
+}
+/**
+ * NewsHeadlines is the answer from GET /api/v1/news/headlines.
+ */
+export interface NewsHeadlines {
+  /**
+   * Connected is false when no news source is set up yet: Headlines is
+   * then empty and the tile says so. It is true with no headlines when
+   * the source has nothing new.
+   */
+  connected: boolean;
+  /**
+   * Source is the feed that was read: the one asked for, or the default.
+   */
+  source: string;
+  headlines: NewsHeadline[];
+  /**
+   * UpdatedAt is when the provider was last read, RFC 3339; left out when
+   * it has not been.
+   */
+  updatedAt?: string;
+  /**
+   * Stale is true when the provider did not answer and these are the last
+   * that did.
+   */
+  stale: boolean;
+}
+/**
+ * StockQuote is one symbol on the stocks tile. Prices are dollars: that is
+ * a market price, not household money (FIN-2 does not apply).
+ */
+export interface StockQuote {
+  symbol: string;
+  name: string;
+  price: number /* float64 */;
+  /**
+   * Change is the move since yesterday's close, in dollars, and
+   * ChangePercent the same as a percentage of it.
+   */
+  change: number /* float64 */;
+  changePercent: number /* float64 */;
+  previous: number /* float64 */;
+  low: number /* float64 */;
+  high: number /* float64 */;
+  /**
+   * Line is today's price at intervals, oldest first; empty when the
+   * source gave no points.
+   */
+  line: number /* float64 */[];
+}
+/**
+ * StockQuotes is the answer from GET /api/v1/stocks/quotes.
+ */
+export interface StockQuotes {
+  /**
+   * Connected is false when no price source is set up yet.
+   */
+  connected: boolean;
+  /**
+   * Quotes are in the order the symbols were asked. A symbol the source
+   * does not know is left out.
+   */
+  quotes: StockQuote[];
+  updatedAt?: string;
+  stale: boolean;
 }
 
 //////////
@@ -1285,7 +1517,36 @@ export interface MoneyMonth {
   percent: number /* int */;
 }
 /**
- * MoneyCategory is one category of the budget as a share, never an amount.
+ * MoneyAmounts is what a category holds in money, in whole cents. Only a
+ * parent is ever sent one (see MoneyBudget); everyone else's answer has no
+ * "amounts" at all.
+ */
+export interface MoneyAmounts {
+  /**
+   * SpentCents and LimitCents are set for a limit: what has been spent
+   * this month, and what there was to spend (spent and what is left), the
+   * two the share is worked out from.
+   */
+  spentCents?: number /* int64 */;
+  limitCents?: number /* int64 */;
+  /**
+   * SavedCents and TargetCents are set for a pot: what it holds now and,
+   * when it has one, what it aims for.
+   */
+  savedCents?: number /* int64 */;
+  targetCents?: number /* int64 */;
+}
+/**
+ * MoneySpend is what several limits spent this month, in whole cents, and
+ * what there was to spend in them. Only a parent is sent one.
+ */
+export interface MoneySpend {
+  spentCents: number /* int64 */;
+  limitCents: number /* int64 */;
+}
+/**
+ * MoneyCategory is one category of the budget as a share. Its amount is
+ * sent to a parent only.
  */
 export interface MoneyCategory {
   /**
@@ -1304,8 +1565,10 @@ export interface MoneyCategory {
    */
   kind: 'limit' | 'pot';
   /**
-   * Percent is how much of this month's limit is used (100 or more is
-   * over), or how far along a pot is.
+   * Percent is how far along a pot is, or how much of a limit is used:
+   * of what there was to spend this month (what is still available and
+   * what has been spent), how much has been spent. 100 is exactly used up
+   * and more is over: only a limit with money left is under 100.
    */
   percent: number /* int */;
   /**
@@ -1313,10 +1576,19 @@ export interface MoneyCategory {
    * month last. A month the category had no limit or target in is left out.
    */
   months: MoneyMonth[];
+  /**
+   * Amounts is the category in money. Absent unless the reader is a
+   * parent.
+   */
+  amounts?: MoneyAmounts;
 }
 /**
  * MoneyBudget is the answer from GET /api/v1/money/budget: this month's
- * budget as its reader may see it. No amount of money is in it.
+ * budget as its reader may see it. It is shares, and no amount of money, for
+ * everyone but a parent: a parent (signed in by PIN at the wall, or through
+ * the proxy, or a token with the admin scope) is also sent the amounts, in
+ * the "amounts" and "...Cents" fields, which are left out of every other
+ * reader's JSON altogether.
  */
 export interface MoneyBudget {
   /**
@@ -1340,6 +1612,347 @@ export interface MoneyBudget {
    * month nor a target, is not among them.
    */
   categories: MoneyCategory[];
+  /**
+   * Groups are the budget's groups that hold a limit the reader may see,
+   * each as how much of those limits is used together, in the budget's
+   * order.
+   */
+  groups: MoneyGroup[];
+  /**
+   * Total is every limit the reader may see, together: how much of the
+   * month's spending money is used. Left out when they may see none.
+   */
+  total?: MoneyGroup;
+  /**
+   * Spending is each day of the month so far as a share of the month's
+   * busiest day, over the limits the reader may see. Every day from the
+   * 1st to today is in it, a day with nothing spent too. Only a parent
+   * is sent the amounts (SpentCents).
+   */
+  spending: MoneyDay[];
+  /**
+   * Savings is the pots the reader may see, added up, at the end of each
+   * month that is kept: the oldest month first and this month last. Empty
+   * when they may see no pot. A balance is sent only to a parent (SavedCents).
+   */
+  savings: MoneySavings[];
+  /**
+   * Went is where this month's spending went: each limit the reader may
+   * see as a share of what the reader's limits spent together, the biggest
+   * first. Empty when nothing was spent.
+   */
+  went: MoneyWentShare[];
+}
+/**
+ * MoneyDay is how much was spent on one day of this month, as a share.
+ */
+export interface MoneyDay {
+  /**
+   * Day is the day of the month, 1 to 31.
+   */
+  day: number /* int */;
+  /**
+   * Percent is the day as a share of the month's busiest day so far: 100
+   * for that day, 0 for a day with nothing spent.
+   */
+  percent: number /* int */;
+  /**
+   * Level is Percent in five steps for a shade: 0 nothing spent, 1 up to
+   * a quarter of the busiest day, 2 up to half, 3 up to three quarters,
+   * 4 the rest.
+   */
+  level: number /* int */;
+  /**
+   * SpentCents is what was spent that day, in whole cents. Absent unless
+   * the reader is a parent.
+   */
+  spentCents?: number /* int64 */;
+}
+/**
+ * MoneySavings is the savings at the end of one month, as shares.
+ */
+export interface MoneySavings {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * OfHighest is the savings as a share of their highest month that is
+   * kept: 100 for the highest.
+   */
+  ofHighest: number /* int */;
+  /**
+   * OfTarget is the savings as a share of the targets of the same pots in
+   * that month; 100 is every target met and it is not above 100. Left out
+   * when the pots have no target.
+   */
+  ofTarget?: number /* int */;
+  /**
+   * SavedCents is what the pots held at the end of that month, and
+   * TargetCents what their targets add up to (absent when none has one),
+   * in whole cents. Absent unless the reader is a parent.
+   */
+  savedCents?: number /* int64 */;
+  targetCents?: number /* int64 */;
+}
+/**
+ * MoneyWentShare is one category's share of this month's spending.
+ */
+export interface MoneyWentShare {
+  /**
+   * ID is "money.category.<the budget's own id>", as MoneyCategory.ID.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is a whole number; the shares of one answer add up to 100.
+   */
+  percent: number /* int */;
+}
+/**
+ * MoneyGroup is several limits taken together, as a share (and a parent also gets the amounts):
+ * a group of the budget, or all of it.
+ */
+export interface MoneyGroup {
+  /**
+   * ID is "money.group.<the budget's own id>" for a group, and
+   * "money.budget" for the whole budget.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is MoneyCategory.Percent for its limits added together: 100
+   * is exactly used up, and more is over.
+   */
+  percent: number /* int */;
+  /**
+   * Months is the year that is kept, the oldest first and this month
+   * last, over the same categories.
+   */
+  months: MoneyMonth[];
+  /**
+   * Amounts is what those limits spent this month and had to spend.
+   * Absent unless the reader is a parent.
+   */
+  amounts?: MoneySpend;
+}
+/**
+ * MoneyComing is the answer from GET /api/v1/money/coming: what is
+ * scheduled in the next days, by who is paid and when. Never an amount.
+ */
+export interface MoneyComing {
+  /**
+   * Until is the last day it looks at, YYYY-MM-DD.
+   */
+  until: string;
+  /**
+   * Items are the soonest first. Empty when nothing is coming, or the
+   * reader may not see what is scheduled.
+   */
+  items: MoneyComingItem[];
+}
+/**
+ * MoneyComingItem is one scheduled transaction.
+ */
+export interface MoneyComingItem {
+  /**
+   * ID is the budget app's own id for it.
+   */
+  id: string;
+  /**
+   * Payee is who is paid, or who pays when IsIncome.
+   */
+  payee: string;
+  /**
+   * On is the day it next comes, YYYY-MM-DD.
+   */
+  on: string;
+  /**
+   * Category is the category it is in; "" for a split or a transfer.
+   */
+  category: string;
+  /**
+   * Every is how often it comes.
+   */
+  every: 'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other';
+  /**
+   * IsIncome says money comes in rather than goes out.
+   */
+  isIncome: boolean;
+}
+/**
+ * MoneyReview is the answer from GET /api/v1/money/review: how much in the
+ * budget app waits for a parent, as counts.
+ */
+export interface MoneyReview {
+  /**
+   * Unapproved is how many transactions wait to be approved.
+   */
+  unapproved: number /* int */;
+  /**
+   * Uncategorized is how many transactions, or lines of a split, in an
+   * account on the budget have no category yet.
+   */
+  uncategorized: number /* int */;
+  /**
+   * App names the budget app they are in, and Link is where a parent
+   * opens the budget in it with LinkLabel on the button. All three are ""
+   * until the budget has been read.
+   */
+  app: string;
+  link: string;
+  linkLabel: string;
+}
+/**
+ * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+ * category of this month, and whether it is spending money or builds up.
+ */
+export interface MoneyCategoryKinds {
+  categories: MoneyCategoryKind[];
+}
+/**
+ * MoneyCategoryKind is one category as a parent sorts it: spending money
+ * (a limit on a screen) or money that builds up (a pot), and why.
+ */
+export interface MoneyCategoryKind {
+  /**
+   * ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  group: string;
+  /**
+   * Is is what it is on the screens: what a parent chose, or else what
+   * its target makes it.
+   */
+  is: 'spending' | 'building';
+  /**
+   * ByTarget is what its target makes it, and Target says why in words.
+   */
+  byTarget: 'spending' | 'building';
+  target: string;
+  /**
+   * Chosen is what a parent said it is, or target when they left it to
+   * what its target makes it.
+   */
+  chosen: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+ */
+export interface MoneyCategoryKindInput {
+  /**
+   * Kind is spending, building, or target to leave it to its target.
+   */
+  kind: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyKid is the answer from GET /api/v1/money/kid: what a child is sent on
+ * their Money screen, as shares and words. Never an amount, and nothing of
+ * a sibling's or of the family's budget: only their own saving goal, their
+ * own spending money and the goals the whole family shares.
+ */
+export interface MoneyKid {
+  /**
+   * Goal is the building-up category a parent gave this child. Left out
+   * when they have none.
+   */
+  goal?: MoneyKidGoal;
+  /**
+   * Spending is the spending category a parent gave this child. Left out
+   * when they have none.
+   */
+  spending?: MoneyKidSpending;
+  /**
+   * Family are the building-up categories a parent showed to everyone.
+   */
+  family: MoneyKidFamilyGoal[];
+  /**
+   * Gone is how much of this month has passed, 0 to 100, and DaysLeft how
+   * many days of it are left, today included.
+   */
+  gone: number /* int */;
+  daysLeft: number /* int */;
+}
+/**
+ * MoneyKidGoal is a child's own saving goal.
+ */
+export interface MoneyKidGoal {
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Pace is where the goal would be today if it kept to its plan, 0 to 100.
+   */
+  pace: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Ahead of plan", "On
+   * track", "A little behind" or "Reached".
+   */
+  words: 'Ahead of plan' | 'On track' | 'A little behind' | 'Reached';
+  /**
+   * DoneBy is the first day of the month it is done at the pace so far.
+   * Left out when it is already done or is not moving.
+   */
+  doneBy?: string;
+  /**
+   * Climb is how far along it was at the end of each of the last six
+   * months, the oldest first.
+   */
+  climb: MoneyMonth[];
+  /**
+   * Streak is how many months in a row, ending this month, something was
+   * set aside; LastSix is whether each of the last six months had, the
+   * oldest first.
+   */
+  streak: number /* int */;
+  lastSix: boolean[];
+}
+/**
+ * MoneyKidSpending is a child's own spending money.
+ */
+export interface MoneyKidSpending {
+  /**
+   * Left is how much of this month's spending money is left, 0 to 100.
+   */
+  left: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Room to spare", "Some
+   * left", "Nearly gone" or "All used up".
+   */
+  words: 'Room to spare' | 'Some left' | 'Nearly gone' | 'All used up';
+  /**
+   * BuysThisWeek is how many buys there were this week; BuysByDay is how
+   * many on each day, Monday first. Counts, never amounts.
+   */
+  buysThisWeek: number /* int */;
+  buysByDay: number /* int */[];
+  /**
+   * KeptByMonth is how much was left over at the end of each earlier
+   * month (up to six), the oldest first, 0 to 100.
+   */
+  keptByMonth: MoneyMonth[];
+}
+/**
+ * MoneyKidFamilyGoal is a goal the whole family shares.
+ */
+export interface MoneyKidFamilyGoal {
+  /**
+   * ID is "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Words say how far along it is: "Just starting", "Getting there", "On
+   * track", "Almost there" or "Reached".
+   */
+  words: 'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached';
 }
 
 //////////
@@ -1617,6 +2230,12 @@ export interface StartPinSession {
    * signing anyone in. For the things on the wall only a grown-up does.
    */
   parentOnly?: boolean;
+  /**
+   * PersonID names who the PIN must belong to, for a screen that asks one
+   * person for theirs. Another person's PIN, even a right one, is a wrong
+   * guess and opens nothing. Left out, the PIN says who is there.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * StartFaceSession is the request body for POST /api/v1/session/face.
@@ -1642,6 +2261,17 @@ export interface Settings {
    */
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * PlaceSet says a household place has been entered. Anyone signed in may
+   * read it; the Clock gets its sunrise and sunset from GET /sun.
+   */
+  placeSet: boolean;
+  /**
+   * Latitude and Longitude are the household's place in degrees. They are
+   * sent to a parent only (for the Admin form), and are null when not set.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -1653,6 +2283,16 @@ export interface SettingsInput {
   resetWeekday: number /* int */;
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * Latitude and Longitude are both given or both left out. Left out, the
+   * stored place is kept.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
+   * ClearPlace removes the stored place. It cannot be sent with a place.
+   */
+  clearPlace?: boolean;
 }
 /**
  * ScreenLock is the request body for PUT /api/v1/session/lock.
@@ -1740,6 +2380,65 @@ export interface StarBank {
    * Lights are the most recent stars, at most twenty.
    */
   lights: StarLight[];
+}
+
+//////////
+// source: sounds.go
+
+/**
+ * SoundsQuietHours is the window in which the wall makes no sound. It may
+ * wrap past midnight: 21:00 to 07:00 is the night. Equal times are an empty
+ * window.
+ */
+export interface SoundsQuietHours {
+  enabled: boolean;
+  /**
+   * Start and End are times of day in the household's time zone, "HH:MM".
+   */
+  start: string;
+  end: string;
+}
+/**
+ * SoundsFeedInput is one calendar's chime, as a parent sets it.
+ */
+export interface SoundsFeedInput {
+  feedId: number /* int64 */;
+  chime: boolean;
+  /**
+   * MinutesBefore is how long before an event the chime plays.
+   */
+  minutesBefore: 5 | 10;
+}
+/**
+ * SoundsInput is what a parent sets for the wall's sounds. A feed id that is
+ * not a calendar is dropped; a calendar left out does not chime.
+ */
+export interface SoundsInput {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  calendars: SoundsFeedInput[];
+}
+/**
+ * SoundsFeed is one calendar on the wall with whether it chimes.
+ */
+export interface SoundsFeed {
+  feedId: number /* int64 */;
+  name: string;
+  chime: boolean;
+  minutesBefore: 5 | 10;
+}
+/**
+ * Sounds is the wall's sound settings merged with the calendars it shows.
+ */
+export interface Sounds {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  /**
+   * QuietNow is true while quiet hours are on and it is inside them, by the
+   * household's clock.
+   */
+  quietNow: boolean;
+  calendars: SoundsFeed[];
 }
 
 //////////
@@ -1987,6 +2686,22 @@ export interface IntegrationInput {
   settings: { [key: string]: string};
 }
 /**
+ * ConnectionState is one outside system's key, name and state, and nothing else: no
+ * settings, no account, no failure text. It is what the wall reads, for any
+ * reader, to leave out the widgets of a connection that is off.
+ */
+export interface ConnectionState {
+  key: string;
+  name: string;
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+}
+/**
+ * ConnectionStateList is the answer from GET /api/v1/integrations/states.
+ */
+export interface ConnectionStateList {
+  states: ConnectionState[];
+}
+/**
  * IntegrationList is the answer from GET /api/v1/integrations.
  */
 export interface IntegrationList {
@@ -2051,6 +2766,79 @@ export interface Themes {
  */
 export interface ThemeShownInput {
   theme: string;
+}
+
+//////////
+// source: today.go
+
+/**
+ * LeaveTime is when one person has to be out of the door today: the start of
+ * the first event today that involves them and begins before 10:00.
+ */
+export interface LeaveTime {
+  /**
+   * PersonID is who is leaving.
+   */
+  personId: number /* int64 */;
+  /**
+   * Start is when the event starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * Title is the event as Calendar shows it to the wall: "Busy" for a
+   * calendar that only shows its times, "Appointment" for a health one.
+   */
+  title: string;
+}
+/**
+ * LeaveTimes is the answer from GET /api/v1/today/leave-times.
+ */
+export interface LeaveTimes {
+  /**
+   * LeaveTimes are sorted by start, then by who comes first in the family.
+   * A person with no event before 10:00 is left out.
+   */
+  leaveTimes: LeaveTime[];
+}
+/**
+ * PlanItem is one thing on tomorrow's plan.
+ */
+export interface PlanItem {
+  /**
+   * Start is when it starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time: the tile says "all day".
+   */
+  isAllDay: boolean;
+  /**
+   * Title is as Calendar shows it to the wall.
+   */
+  title: string;
+  /**
+   * PersonIDs are who it involves, in the family's order; everyone's
+   * events list every active person.
+   */
+  personIds: number /* int64 */[];
+}
+/**
+ * TomorrowPlan is the answer from GET /api/v1/today/tomorrow.
+ */
+export interface TomorrowPlan {
+  /**
+   * Date is tomorrow, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Items are tomorrow's events in start order, all-day ones first, at
+   * most 6.
+   */
+  items: PlanItem[];
+  /**
+   * More is how many further events there are beyond the 6 shown.
+   */
+  more: number /* int */;
 }
 
 //////////
@@ -2119,4 +2907,104 @@ export interface VisibilityInput {
    * PersonIDs are who to name. Kept only for people.
    */
   personIds?: number /* int64 */[];
+}
+
+//////////
+// source: weather.go
+
+/**
+ * WeatherHour is one step of the day's forecast on the weather tile.
+ */
+export interface WeatherHour {
+  /**
+   * At is the hour the step is for, in the household's timezone.
+   */
+  at: string /* RFC3339 */;
+  /**
+   * Sky is the icon to draw.
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * TempF is the temperature in degrees Fahrenheit.
+   */
+  tempF: number /* int */;
+}
+/**
+ * WeatherDay is one day after today in the forecast.
+ */
+export interface WeatherDay {
+  /**
+   * Date is the day, YYYY-MM-DD.
+   */
+  date: string;
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * HighF and LowF are in degrees Fahrenheit.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+}
+/**
+ * Weather is the answer from GET /api/v1/weather: everything the weather
+ * tile shows at its largest size. Temperatures are Fahrenheit; the tile
+ * converts for a household that reads Celsius.
+ */
+export interface Weather {
+  /**
+   * Connected is false when there is no source: every other field is then
+   * empty and the tile says it is not connected yet.
+   */
+  connected: boolean;
+  /**
+   * ObservedAt is when the reading was taken.
+   */
+  observedAt: string /* RFC3339 */;
+  tempF: number /* int */;
+  feelsF: number /* int */;
+  /**
+   * Sky is the icon to draw and Summary the word for it ("Cloudy").
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  summary: string;
+  /**
+   * HighF and LowF are today's.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+  windMph: number /* int */;
+  humidityPct: number /* int */;
+  /**
+   * RainPct is the chance of rain today.
+   */
+  rainPct: number /* int */;
+  /**
+   * Hours are the next steps of today, soonest first.
+   */
+  hours: WeatherHour[];
+  /**
+   * Days are the days after today, soonest first.
+   */
+  days: WeatherDay[];
+}
+/**
+ * Sun is the answer from GET /api/v1/sun: sunrise and sunset today for the
+ * household's place, for the Clock's daylight bar.
+ */
+export interface Sun {
+  /**
+   * Configured is false until a parent enters the household's place in
+   * Admin: every other field is then empty and the bar is not drawn.
+   */
+  configured: boolean;
+  /**
+   * Sunrise and Sunset are today's, in the household's zone. They are zero
+   * when Polar is set.
+   */
+  sunrise: string /* RFC3339 */;
+  sunset: string /* RFC3339 */;
+  /**
+   * Polar is left out on an ordinary day, "day" when the sun does not set and
+   * "night" when it does not rise.
+   */
+  polar?: 'day' | 'night';
 }

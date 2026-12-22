@@ -180,6 +180,9 @@ type googleSeriesWrite struct {
 	End         *googleWhenOut `json:"end,omitempty"`
 	Location    *string        `json:"location,omitempty"`
 	Description *string        `json:"description,omitempty"`
+	// Recurrence is sent only to change how it repeats: the rule, or a
+	// pointer to nothing, which is sent as null, to stop it repeating.
+	Recurrence *[]string `json:"recurrence,omitempty"`
 }
 
 // googleWrite is an event as Google is given it. A change is merged into
@@ -189,7 +192,7 @@ type googleWrite struct {
 	Summary string        `json:"summary"`
 	Start   googleWhenOut `json:"start"`
 	End     googleWhenOut `json:"end"`
-	// Recurrence makes it repeat: one RRULE. Only when it is added.
+	// Recurrence makes it repeat: one RRULE.
 	Recurrence []string `json:"recurrence,omitempty"`
 	// Location and Description are sent only when they are meant to
 	// change: what is kept of a long description is its beginning, and
@@ -220,14 +223,17 @@ type googleEvent struct {
 	Status string `json:"status,omitempty"`
 	Etag   string `json:"etag,omitempty"`
 	// RecurringEventID is the repeating event this is one occurrence of.
-	RecurringEventID string     `json:"recurringEventId,omitempty"`
-	Summary          string     `json:"summary"`
-	Start            googleWhen `json:"start"`
-	End              googleWhen `json:"end"`
-	Location         string     `json:"location,omitempty"`
-	Description      string     `json:"description,omitempty"`
-	HTMLLink         string     `json:"htmlLink,omitempty"`
-	Attendees        []struct {
+	RecurringEventID string `json:"recurringEventId,omitempty"`
+	// Recurrence is the rules of a repeating event itself: RRULE lines, and
+	// others such as EXDATE.
+	Recurrence  []string   `json:"recurrence,omitempty"`
+	Summary     string     `json:"summary"`
+	Start       googleWhen `json:"start"`
+	End         googleWhen `json:"end"`
+	Location    string     `json:"location,omitempty"`
+	Description string     `json:"description,omitempty"`
+	HTMLLink    string     `json:"htmlLink,omitempty"`
+	Attendees   []struct {
 		DisplayName    string `json:"displayName"`
 		Email          string `json:"email"`
 		ResponseStatus string `json:"responseStatus"`
@@ -449,6 +455,8 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 	// calendar that shows only its times keeps its words there too.
 	named := func(title string) string {
 		switch {
+		case f.IsHealth:
+			return "Appointment"
 		case f.Shows == showsBusy:
 			return "Busy"
 		case title == "":

@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homedashboard
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: homedashboard
+  template:
+    metadata:
+      labels:
+        app: homedashboard
+    spec:
+      containers:
+        - name: app
+          # Placeholder: a published release from release.yml, by digest
+          # (ghcr.io/coltoneshaw/homedashboard@sha256:...). Never a branch build.
+          image: ghcr.io/coltoneshaw/homedashboard@sha256:REPLACE_WITH_RELEASE_DIGEST
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: homedashboard-db-app
+                  key: uri
+            - name: LISTEN_ADDR
+              value: 0.0.0.0:8080
+            - name: PUBLIC_URL
+              # The real host is supplied at deploy time and never committed.
+              value: https://home-staging.example.com
+            - name: MIGRATE_ON_START
+              value: "true"
+            - name: COOKIE_SECURE
+              value: "true"
+            # Off until the proxy secret, trusted proxies and the wall's route
+            # exist. See README.md.
+            - name: AUTH_SSO_ENABLED
+              value: "false"
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homedashboard
+spec:
+  selector:
+    app: homedashboard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

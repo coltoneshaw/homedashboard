@@ -30,11 +30,21 @@ describe('modules', () => {
     }
   });
 
-  it("offers Money's budget on any board and keeps what the family asked to buy for the parents", () => {
+  it("offers Money's budget on any board and has no tile for the parents alone", () => {
     const widgets = modules.find((module) => module.id === 'money')?.widgets ?? [];
     // The budget's tiles show what the server sends their reader, so nothing here holds them back.
-    const open = widgets.filter((widget) => !widget.isParentsOnly).map((widget) => widget.id);
-    expect(open).toEqual(['money.budget', 'money.year']);
+    const open = widgets
+      .filter((widget) => !widget.isParentsOnly && !widget.isPersonal)
+      .map((widget) => widget.id);
+    expect(open).toEqual([
+      'money.used',
+      'money.days',
+      'money.budget',
+      'money.spending',
+      'money.went',
+      'money.savings',
+      'money.year',
+    ]);
     expect(widgets.length).toBeGreaterThan(open.length);
   });
 
@@ -59,7 +69,7 @@ describe('modules', () => {
     for (const module of modules) {
       const widgets = module.widgets ?? [];
       for (const widget of widgets) {
-        for (const needed of widget.needs) {
+        for (const needed of widget.needsModules) {
           // Its own module being on is already what lets it be drawn at all.
           expect(needed, widget.id).not.toBe(module.id);
           expect(ids.has(needed), `${widget.id} needs ${needed}`).toBe(true);

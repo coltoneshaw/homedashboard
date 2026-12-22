@@ -1,5 +1,7 @@
 import { defineModule, defineSheet, defineWidget, noSettings } from '@/shared/board';
 import { DesignPage } from './DesignPage';
+import { PhoneMockup } from './mockups/PhoneMockup';
+import { TileStatesMockup } from './mockups/TileStatesMockup';
 import { PlaygroundPage } from './PlaygroundPage';
 import { AboutTile, CountsTile, ListTile, NeedsTile, ThingSheet, WhoTile } from './playgroundThing';
 
@@ -20,6 +22,18 @@ export const designModule = defineModule({
       path: '/design/widgets',
       Component: PlaygroundPage,
       title: 'Widget playground',
+      parent: '/design',
+    },
+    {
+      path: '/design/mockups/tile-states',
+      Component: TileStatesMockup,
+      title: 'Tile states mockup',
+      parent: '/design',
+    },
+    {
+      path: '/design/mockups/phone',
+      Component: PhoneMockup,
+      title: 'Phone mockup',
       parent: '/design',
     },
   ],
@@ -57,7 +71,7 @@ export const designModule = defineModule({
       id: 'design.needs',
       name: 'Needs Money',
       sizes: ['1x1', '2x1'],
-      needs: ['money'],
+      needsModules: ['money'],
       Component: NeedsTile,
     }),
   ],

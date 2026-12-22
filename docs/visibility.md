@@ -5,7 +5,7 @@ Some of what the dashboard keeps is not for the whole family: a parent's own cal
 ## The rule
 
 - **The parents see everything.** A parent signed in, or a service token with the admin scope.
-- **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy; kid lock, or giving the kids PINs, is what closes that.
+- **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy. Kid lock stops a tapped face from changing things, but face sign-in still works on a locked wall, so only giving each kid a PIN closes it for reading.
 - **The wall with nobody signed in**, and any other token, sees only what is for everyone. It is the screen a visitor reads.
 
 Who a thing is for is the nearest rule above it. A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.
@@ -57,7 +57,7 @@ A page and what it shows are separate things. Hiding the Money page from a child
 
 The wall with nobody signed in is everyone, so what is for the parents is not on it; at most a list says, in one quiet line, that there is more for the parents (`Kept`, above). The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
-A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and whoever the PIN belongs to is then here, with the same session the key gives. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
+A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and only their PIN opens it: anyone else's PIN, the other parent's included, is a wrong guess that counts toward tries left and the lock. The session it gives is the same one the key gives, and the key (which names no one) still takes any parent's PIN. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
 
 ## What is under it today
 
@@ -71,7 +71,7 @@ A parent's own face in the dock is a second way in: it opens a PIN pad titled wi
 
 Money's page starts closed. Every other page starts open. Everything in Goals starts open: no type, module or unit makes a goal the parents' alone, only a rule a parent sets.
 
-The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks.
+The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), and an amount only to a parent: a parent signed in by PIN at the wall (until the PIN runs out), through the proxy, or a token with the admin scope. The family view, a locked wall with nobody on it, a child and any other token are sent shares and nothing else, and the amounts are not in their JSON at all: the server never puts them there, and no visibility rule can open them. The same answer carries three more shapes, each over the categories the reader may see and no others: `spending` (each day of the month as a share of the busiest day), `savings` (the pots, month by month, as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending). For a parent each of them also carries its money in whole cents: `amounts` on a category, a group and the whole budget (`spentCents` and `limitCents` for a limit, `savedCents` and `targetCents` for a pot), `spentCents` on a day of `spending` and `savedCents` and `targetCents` on a month of `savings`. When a parent's PIN runs out the next read is shares only; the shell fetches again when it ends (`useSessionEnds`).
 
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
@@ -82,6 +82,7 @@ A budget group read before groups were kept by YNAB's id has none until the budg
 Who sees something is this document. Who arranges a board is a second, smaller rule, kept beside the boards (`canArrange`, `internal/httpapi/routes_boards.go`) and not a visibility rule:
 
 - **A person's page is theirs.** The board `me.<id>` belongs to that person. Every other board (Today, Money, a module's page) is the whole family's.
+- **A board a parent made is the parents'.** A parent makes, names and removes boards (`/made-boards`); each is a thing `board.<key>` in Admin, Visibility, starting for the parents alone (or Everyone, if the maker said so). Only parents arrange, rename or remove one, even a child who may see it; a reader who may not see it gets 404 on every route for it, as for a key nothing answers. Removing one takes its arrangement and its rule and touches nothing its tiles showed.
 - **A parent arranges any board.** A person arranges their own page, signed in as themselves. Nobody else arranges anything: not a brother or sister, not the wall with nobody signed in, not a token without the admin scope.
 - **A kid signed in by their face is themselves.** At the wall they arrange their own page, unless a parent has locked it, and nothing else.
 - **A parent can lock a kid's page** (Admin, People, "Can arrange their own page"; `people.board_locked`). Nobody starts locked. A locked kid's page is arranged only by a parent.
@@ -89,6 +90,8 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 - **It is not kid lock.** Kid lock is about the screen: a locked screen answers 423 to any change and asks for a parent's PIN. This is about the person, on any screen.
 
 ## What it does not do yet
+
+- **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall the Money screen asks for that kid's own PIN: the PIN call takes a `personId`, only that kid's PIN opens it, and a sibling's or parent's PIN counts as wrong toward the lock. A kid with no PIN set is refused with a 409 (a parent sets one in Admin).
 
 - **Changing, not seeing.** Who may change a thing is still `kit.ActFor`, `kit.OnlyOwner` and the endpoint's own capability. A second answer beside each rule ("may change") would bring it here.
 - **Roles.** A rule names children one by one. A named group of people would be a fourth `audience`.

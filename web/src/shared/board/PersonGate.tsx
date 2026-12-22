@@ -5,8 +5,8 @@ import { useStartPin } from './useSession';
 
 interface PersonGateProperties {
   /**
-  Whose face opened the pad. It names the pad and nothing else: the PIN says
-  who is signed in.
+  Whose face opened the pad. Only this person's PIN opens it: anyone else's,
+  a parent's included, is a wrong guess.
   */
   person: { id: number; name: string; hasPin: boolean };
   isOpen: boolean;
@@ -16,15 +16,15 @@ interface PersonGateProperties {
   onClose: () => void;
   /**
   Called with the server's answer once a PIN is accepted, in place of
-  onClose. Who is here is the answer's person, whoever's face it was.
+  onClose.
   */
   onSignedIn: (session: Session) => void;
 }
 
 /**
-The PIN pad for one person, opened by tapping their face. It sends only the
-PIN, so a pad opened from Alex's face and given Jo's PIN signs Jo in. A
-refusal is the server's sentence under the dots. A person with no PIN gets
+The PIN pad for one person, opened by tapping their face. It sends the PIN
+with the person's id, so a pad opened from Alex's face and given Jo's PIN
+opens nothing and counts as a wrong guess. A refusal, including "no PIN set", is the server's sentence under the dots. A person with no PIN gets
 no pad, and is told what would let them in.
 */
 export function PersonGate({ person, isOpen, onClose, onSignedIn }: PersonGateProperties) {
@@ -47,7 +47,7 @@ export function PersonGate({ person, isOpen, onClose, onSignedIn }: PersonGatePr
             {...(start.error ? { error: start.error.message } : {})}
             onComplete={(pin) => {
               start.mutate(
-                { pin },
+                { pin, personId: person.id },
                 {
                   onSuccess: (session) => {
                     start.reset();

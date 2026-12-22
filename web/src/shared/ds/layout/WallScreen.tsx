@@ -72,11 +72,18 @@ export function WallScreen({
   const [isReading, setIsReading] = useState(false);
   return (
     <ThemedMantine surface={preset}>
-      <Stack p="xl" pt="lg" pb={0} gap="md" mih="100vh" className={pick(classes, 'screen')}>
+      <Stack
+        p={{ base: 'md', sm: 'xl' }}
+        pt="lg"
+        pb={0}
+        gap="md"
+        mih="100vh"
+        className={pick(classes, 'screen')}
+      >
         <HeaderTools value={tools}>{header}</HeaderTools>
         {children}
         <Box
-          pos={{ base: 'static', sm: 'sticky' }}
+          pos="sticky"
           style={{ zIndex: 'var(--mantine-z-index-app)' }}
           bottom={0}
           pt="xs"

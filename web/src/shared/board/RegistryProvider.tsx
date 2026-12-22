@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { matchPath } from 'react-router';
-import type { Module as Said } from '@/lib/wire';
+import type { ConnectionState, Module as Said } from '@/lib/wire';
 import type { Module } from './module';
 import { createRegistry, RegistryContext } from './registry';
+import { isConnectionOn, useConnectionsSaid } from './useConnections';
 import { useModulesSaid } from './useModuleSwitches';
 
 /**
@@ -26,6 +27,36 @@ function asSaid(module: Module, said: readonly Said[]): readonly Module[] {
 }
 
 /**
+Leaves out the widgets whose every connection is off or was never set up,
+the way a module that is switched off is left out, and notes what each was
+waiting for. A connection that is only planned is not named, as Admin cannot set it up yet. A connection the server does not name is off. A widget that
+needs none is never touched.
+*/
+function whileConnected(
+  modules: readonly Module[],
+  states: readonly ConnectionState[],
+): { modules: readonly Module[]; waiting: Map<string, readonly string[]> } {
+  const waiting = new Map<string, readonly string[]>();
+  const kept = modules.map((module) => {
+    if (!module.widgets?.some((widget) => widget.needs.length > 0)) return module;
+    const widgets = module.widgets.filter((widget) => {
+      if (widget.needs.length === 0) return true;
+      const named = widget.needs.map((key) => states.find((each) => each.key === key));
+      if (named.some((each) => isConnectionOn(each?.state))) return true;
+      waiting.set(
+        widget.id,
+        widget.needs
+          .filter((_, at) => named[at]?.state !== 'planned')
+          .map((key) => states.find((each) => each.key === key)?.name ?? key),
+      );
+      return false;
+    });
+    return { ...module, widgets };
+  });
+  return { modules: kept, waiting };
+}
+
+/**
 Makes a list of modules the ones the shell is built from, as the server
 says whoever is at this screen has them: less any a parent has switched
 off, and less any page a parent keeps from this reader
@@ -40,6 +71,10 @@ export function RegistryProvider({
   children: ReactNode;
 }) {
   const said = useModulesSaid();
+  const connections = useConnectionsSaid();
   const on = said ? modules.flatMap((module) => asSaid(module, said)) : modules;
-  return <RegistryContext value={createRegistry(on)}>{children}</RegistryContext>;
+  const { modules: shown, waiting } = connections
+    ? whileConnected(on, connections)
+    : { modules: on, waiting: undefined };
+  return <RegistryContext value={createRegistry(shown, waiting)}>{children}</RegistryContext>;
 }

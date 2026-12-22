@@ -50,18 +50,37 @@ func toWireBoard(b store.Board, canArrange bool) wire.Board {
 	if b.Grid != nil {
 		out.Grid = &wire.BoardGrid{Across: b.Grid.Across, Down: b.Grid.Down}
 	}
+	out.Schedule = toWireSchedule(b.Schedule)
 	for _, it := range b.Items {
 		out.Items = append(out.Items, wire.BoardItem{
 			ID:       it.ID,
 			Widget:   it.Widget,
 			Size:     fmt.Sprintf("%dx%d", it.Cols, it.Rows),
 			Settings: it.Settings,
+			Schedule: toWireSchedule(it.Schedule),
 		})
 	}
 	return out
 }
 
+func toWireSchedule(s *store.Schedule) *wire.Schedule {
+	if s == nil {
+		return nil
+	}
+	return &wire.Schedule{Hours: s.Hours, WhileOff: s.WhileOff, ReplaceWith: s.ReplaceWith}
+}
+
+func fromWireSchedule(s *wire.Schedule) *store.Schedule {
+	if s == nil {
+		return nil
+	}
+	return &store.Schedule{Hours: s.Hours, WhileOff: s.WhileOff, ReplaceWith: s.ReplaceWith}
+}
+
 func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	can, err := s.canArrange(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -84,6 +103,9 @@ type putBoardInput struct {
 }
 
 func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -110,13 +132,17 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 			Cols:     int(it.Size[0] - '0'),
 			Rows:     int(it.Size[2] - '0'),
 			Settings: settings,
+			Schedule: fromWireSchedule(it.Schedule),
 		})
 	}
 	var grid *store.BoardGrid
 	if g := in.Body.Grid; g != nil {
 		grid = &store.BoardGrid{Across: g.Across, Down: g.Down}
 	}
-	b, err := s.db.BoardPut(ctx, in.Key, items, grid)
+	b, err := s.db.BoardPut(ctx, in.Key, items, grid, fromWireSchedule(in.Body.Schedule))
+	if errors.Is(err, store.ErrBadSchedule) {
+		return nil, huma.Error400BadRequest(strings.TrimPrefix(err.Error(), store.ErrBadSchedule.Error()+": "))
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -124,6 +150,9 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -152,7 +181,7 @@ func boardOwner(key string) int64 {
 }
 
 // canArrange is the one rule for who arranges a board. A parent arranges any
-// of them. A person arranges their own page, signed in as themselves, unless
+// of them, and a board a parent made is arranged by parents alone. A person arranges their own page, signed in as themselves, unless
 // a parent has locked it (people.board_locked). Nobody else arranges
 // anything: not a brother or sister, not a screen nobody is signed in at,
 // not a token without the admin scope. This is not kid lock, which is about
@@ -161,6 +190,12 @@ func (s *Server) canArrange(ctx context.Context, key string) (bool, error) {
 	who := auth.From(ctx)
 	if who.Parent() {
 		return true, nil
+	}
+	// A board a parent made is arranged by parents alone, however many may see it.
+	if _, err := s.db.MadeBoardGet(ctx, key); err == nil {
+		return false, nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return false, err
 	}
 	owner := boardOwner(key)
 	if !who.Is(owner) {

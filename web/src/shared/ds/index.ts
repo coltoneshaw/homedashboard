@@ -9,7 +9,14 @@ with when to use it, on the /design page.
 export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
-export { personColours } from './theme/tokens';
+export {
+  barMaxPx,
+  fitToScreen,
+  personColours,
+  soundBasis,
+  soundBorder,
+  soundSize,
+} from './theme/tokens';
 
 // Bases: what every screen is built from. A screen says what a thing is
 // for, and the look follows.
@@ -34,9 +41,23 @@ export { Title } from './base/Title';
 export { Figure } from './base/Figure';
 export { NumbersHiddenContext, useIsNumbersHidden } from './base/numbersHidden';
 
+// Lists: the rows of a list tile, and how many fit.
+export { ListRow } from './lists/ListRow';
+export { RowList } from './lists/RowList';
+export { rowsForSize } from './lists/rowsForSize';
+export { countOf } from './lists/countOf';
+export { CategoryBars } from './lists/CategoryBars';
+
+// Navigation: choosing a view and stepping through time in a page header.
+export { PeriodLabel } from './nav/PeriodLabel';
+export { PeriodNav } from './nav/PeriodNav';
+export { ViewSwitcher } from './nav/ViewSwitcher';
+
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
+export { DayStrip } from './layout/DayStrip';
+export type { DayStripBar, DayStripTone } from './layout/DayStrip';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';
@@ -69,6 +90,8 @@ export { TickRow } from './tasks/TickRow';
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
 export { MonthGrid } from './calendar/MonthGrid';
+export { RollingGrid } from './calendar/RollingGrid';
+export { SpendCalendar } from './calendar/SpendCalendar';
 export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 

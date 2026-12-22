@@ -20,7 +20,7 @@ function needsMoney(id: string, name: string) {
     id,
     name,
     sizes: ['1x1'],
-    needs: ['money'],
+    needsModules: ['money'],
     parse: noSettings,
     Component: () => (
       <WidgetTile label={name}>

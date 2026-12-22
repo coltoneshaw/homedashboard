@@ -1,0 +1,24 @@
+/*
+The phone type scale. Below the phone breakpoint (48em, the one PageBar already
+uses) a role is drawn at its token (--wall-type-*, from phoneTypePx in tokens.ts).
+Above it nothing here applies, so the wall and the laptop keep their sizes.
+The doubled class lets a role beat Mantine's own one-class font-size rule,
+whatever order the stylesheets load in.
+*/
+@media (max-width: 48em) {
+  :root .pageTitle.pageTitle {
+    font-size: var(--wall-type-page-title);
+  }
+
+  :root .itemName.itemName {
+    font-size: var(--wall-type-item-name);
+  }
+
+  :root .bigNumber.bigNumber {
+    font-size: var(--wall-type-big-number);
+  }
+
+  :root .body.body {
+    font-size: var(--wall-type-body);
+  }
+}

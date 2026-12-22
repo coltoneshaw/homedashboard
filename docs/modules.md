@@ -8,6 +8,8 @@ Every wall screen is a **board**. A board is an ordered list of **tiles**. Each 
 
 ## 2. Decided (interview, 2026-12-14)
 
+The 22 December answers supersede this table where they differ: parent-made boards are in for the 28th (not later), and "time to leave" is the first interrupting alert, ahead of the doorbell. See `plan.md` and `requirements.md`.
+
 | Question | Answer |
 |---|---|
 | Baseline | Keep the Foundation backend and `shared/ds`; refactor both into modules |
@@ -15,11 +17,11 @@ Every wall screen is a **board**. A board is an ordered list of **tiles**. Each 
 | Boards | The whole wall runs on the board engine |
 | Arranging | A parent arranges any board; a person arranges their own page unless a parent has locked it. Saved on the server and synced |
 | Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
-| New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign |
+| New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign. Superseded 22 December: a parent can make, name and remove their own boards for the 28th |
 | Notifications | Roll-up to dock and faces, urgency levels, interrupting alerts, push to phones |
 | Themes | One whole-system theme with light and dark. Each person keeps their own colour. No per-board presets, no module accents, no parent-chosen tile colours |
 
-Deferred: what "urgent" looks like, and which interrupting alert is built first.
+Deferred: what "urgent" looks like. Which interrupting alert is first is now decided: "time to leave" before a calendar event, then the doorbell.
 
 ## 3. Vocabulary
 
@@ -57,7 +59,7 @@ A widget supplies content and declarations. The container does everything else, 
 | Identity | A label and an optional hint | Draws the label row |
 | Size | The shapes it supports | Assigns one, tells the widget which, scales the contents |
 | Colour | Who owns it (a person, the family, nobody) and its emphasis (lead, normal, quiet) | Picks the tone from the theme. A widget never names a colour |
-| State | Its query | Loading, empty, error, not connected and locked-behind-PIN all draw the same `Notice` |
+| State | Its query | Loading, empty, error and locked-behind-PIN all draw the same `Notice`. A connection that is off is not a tile state: see section 7 |
 | Notification | Which notification types are its own | The coral dot, with count and level |
 | Open | A sheet or a route | The expand button |
 | Actions | A list: label, icon, what it runs, whether it needs a parent | Buttons or a menu; asks for the PIN when needed |
@@ -102,7 +104,8 @@ export const dinnerTonight = defineWidget({
 - Scope is the household or a person. Each person has their own layout, seeded from a kid or an adult template.
 - Who may arrange is the server's rule (`canArrange` in `internal/httpapi/routes_boards.go`): a parent, any board; a person, their own page (`me.<id>`) unless a parent has locked it; nobody else, and not a wall nobody is signed in at. Saving publishes on the existing event bus, so every open screen redraws.
 - A placed widget whose module is switched off, or no longer exists, is skipped on the wall and shown as removable in Arrange mode.
-- A widget may need other modules on: `needs: ['money']` on `defineWidget`. While any of them is switched off the registry leaves it out, so it is not in the gallery and a placed tile is skipped, with its place kept and nothing saved; it is back where it was when the module is on again. It is about the switch only: a module whose page a parent keeps from this reader is still on. A widget does not need its own module, and every id it needs is a module in `app/modules.ts` (`app/modules.test.ts`). The catalogue lists `needs` for a widget that has any.
+- A widget may need other modules on: `needsModules: ['money']` on `defineWidget`. While any of them is switched off the registry leaves it out, so it is not in the gallery and a placed tile is skipped, with its place kept and nothing saved; it is back where it was when the module is on again. It is about the switch only: a module whose page a parent keeps from this reader is still on. A widget does not need its own module, and every id it needs is a module in `app/modules.ts` (`app/modules.test.ts`). The catalogue lists `needsModules` as `needs` for a widget that has any.
+- A widget can declare the outside systems it reads (`needs`, the keys of `home.Integration`). While every one is off or not set up (state `planned`, `needs_setup` or `needs_connecting`) it is left out of the gallery and skipped on the wall by the same path, and its `board_items` row is kept, so it returns in the same place when a connection turns on. `ready`, `connected` and `failing` count as on: a failing one keeps its widgets and the tile shows the error notice. The wall reads the state from `GET /integrations/states`, which is the list Admin reads (`GET /integrations`, parents only) cut to key, name and state so any reader may have it; the registry refetches it on the `integrations` topic, so there is no reload. A page on which every widget is hidden shows one `Notice` saying what to connect, with "Open Connections" for a parent only; a kid or a locked wall is only told a parent can connect it.
 - A guided flow such as the Sunday reset is a locked board: it has a layout, but no Arrange mode.
 - A board may be for one thing: its subject, `{ kind, id }` (`BoardSubject`), where kind is `'person'` or `'<module>.<noun>'`. A page gives it with `subject` on `BoardPage` (or `Board` and `ArrangeButton`), and every tile on the board, in the gallery and in the tile editor reads it from `useFrame().subject`. `personId={3}` is short for `subject={{ kind: 'person', id: '3' }}`, and on such a board `useFrame().personId` is set as well.
 - A board for one thing has a key of its own for that thing: `<module>.<kind>.<id>`, such as `design.thing.7`, and one person's is `me.<id>`. The key must match the server's `^[a-z0-9][a-z0-9._-]{0,63}$`, so an id that is not already lowercase letters, digits, `.`, `_` or `-` is not put in a key.
@@ -276,7 +279,7 @@ Not done:
 - No module has endpoints, jobs or sample rows of its own yet: every service in `internal/<feature>` is still the empty stub, so the registry's `Routes`, `Jobs` and `Seed` paths are exercised only by tests with stand-in services.
 - Step 5 is not finished. No module raises a notice of its own yet (they do when their real data lands in Step 6), there is no setting per type for level or channel, and nothing has been sent to a real phone: the event is there for a webhook to ntfy or n8n to pick up.
 - The urgent look is a first guess for the family to react to: the same card as any alert, filled coral, with a warning mark. It makes no sound and does not take over the screen.
-- Step 6 itself: each module's own tables, endpoints and screens wired to them. The shared layer it builds on is finished; `docs/building-a-module.md` is the way in.
+- Step 6 itself, in the order of the queue in `plan.md`: each module's own tables, endpoints and screens wired to them. The shared layer it builds on is finished; `docs/building-a-module.md` is the way in.
 - Reordering a list by hand is not built; a list is ordered by the server.
 
 ## 14. Data, and the backend every module builds on
@@ -341,4 +344,4 @@ This goes in as Step 4b, before any more modules get real endpoints: the kit and
 ## 15. Open
 
 1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
-2. Whether a parent-made board is wanted soon enough to pull forward from "later".
+2. Parent-made boards: decided on 22 December, in for the 28th. They are the 13th module in the queue (`plan.md`).

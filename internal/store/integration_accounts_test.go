@@ -40,30 +40,30 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	// A question is answered once, for the system it was asked about, and
 	// not after it lapses.
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", "b1", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken for another system: %v", err)
 	}
-	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); err != nil || who != parent.ID {
+	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); err != nil || who != parent.ID {
 		t.Fatalf("take: %d, %v", who, err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken twice: %v", err)
 	}
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", "b2", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(11 * time.Minute)
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2", "b2"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken after it lapsed: %v", err)
 	}
 
@@ -92,13 +92,13 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 
 	// A run that says whose account it is names it, and one that does not
 	// leaves the name alone.
-	if err := db.IntegrationAccountChecked(ctx, first.ID, "", "colton@example.test"); err != nil {
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "", "alex@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.IntegrationAccountChecked(ctx, first.ID, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Label != "colton@example.test" || got[0].Failures != 0 {
+	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Label != "alex@example.test" || got[0].Failures != 0 {
 		t.Fatalf("after it was named: %+v, %v", got, err)
 	}
 
@@ -125,7 +125,7 @@ func TestTheLog(t *testing.T) {
 	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,15 +252,14 @@ func TestTheLog(t *testing.T) {
 }
 
 func init() {
-	registerRoundTrip("13_money_categories", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("29_money_normalized", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO money_categories
-				(outside_ref, month, group_name, name, hidden, budgeted_milli, spent_milli, created_at, updated_at)
-			VALUES ('c-1', '2026-12-01', 'Everyday', 'Groceries', FALSE, 800000, 412340, $1, $1)`, foundationAt)
-	})
-	registerRoundTrip("20_money_ledger", func(ctx context.Context, t *testing.T, db *store.DB) {
-		t.Helper()
+				(outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli, balance_milli,
+				 target_kind, target_milli, target_percent, created_at, updated_at)
+			VALUES ('c-1', '2026-12-01', 'g-1', 'Everyday', 'Groceries', FALSE, 800000, 412340, 387660, 'spend', 800000, 100,
+				$1, $1)`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO money_accounts
 				(outside_ref, name, kind, on_budget, closed, balance_milli, cleared_balance_milli, uncleared_balance_milli,
@@ -272,18 +271,24 @@ func init() {
 		foundationExec(ctx, t, db, `
 			INSERT INTO money_transactions
 				(outside_ref, parent_ref, account_ref, happened_on, amount_milli, payee_ref, payee_name, category_ref,
-				 category_name, memo, cleared, approved, flag, transfer_account_ref, created_at, updated_at)
-			VALUES ('t-1', '', 'a-1', '2026-12-10', -41230, 'p-1', 'The market', 'c-1', 'Groceries', '', 'cleared', TRUE, '', '',
+				 category_name, memo, cleared, approved, transfer_account_ref, created_at, updated_at)
+			VALUES ('t-1', '', 'a-1', '2026-12-10', -41230, 'p-1', 'The market', 'c-1', 'Groceries', '', 'cleared', TRUE, '',
 				$1, $1)`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO money_scheduled
-				(outside_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_name, category_name, memo,
-				 created_at, updated_at)
-			VALUES ('s-1', 'a-1', '2026-01-01', '2027-01-01', 'monthly', -15000, 'Music', 'Subscriptions', '', $1, $1)`,
-			foundationAt)
+				(outside_ref, parent_ref, account_ref, first_on, next_on, frequency, amount_milli, payee_ref, payee_name,
+				 category_ref, category_name, memo, created_at, updated_at)
+			VALUES ('s-1', '', 'a-1', '2026-01-01', '2027-01-01', 'monthly', -15000, '', 'Music', '', 'Subscriptions', '',
+				$1, $1)`, foundationAt)
 		foundationExec(ctx, t, db, `
-			INSERT INTO money_reads (kind, budget, knowledge, created_at, updated_at)
-			VALUES ('transactions', 'last-used', 42, $1, $1)`, foundationAt)
+			INSERT INTO money_reads (kind, app, budget, cursor, created_at, updated_at)
+			VALUES ('transactions', 'ynab', 'family', '42', $1, $1)`, foundationAt)
+	})
+	registerRoundTrip("30_money_sinking_funds", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		foundationExec(ctx, t, db, `
+			INSERT INTO money_category_kinds (outside_ref, kind, created_at, updated_at)
+			VALUES ('c-1', 'building', now(), now())`)
 	})
 }
 
@@ -291,8 +296,8 @@ func init() {
 	registerRoundTrip("14_calendar_feeds", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, created_at, updated_at)
-			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, $1, $1
+			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, is_health, created_at, updated_at)
+			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, TRUE, $1, $1
 			FROM integration_accounts a`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO calendar_events (feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at)

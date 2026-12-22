@@ -136,6 +136,6 @@ describe('Screen and the notices', () => {
     // What Bo has left today, and the one notice that is Bo's.
     expect(await screen.findByRole('button', { name: 'Bo' })).toHaveTextContent('3');
     expect(screen.getByRole('button', { name: 'Ada' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Colton' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
   });
 });

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { BoardItem } from '@/lib/wire';
+import type { BoardItem, Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
 import type { Placement } from './widget';
@@ -21,6 +21,7 @@ export const gridLimits = { across: { min: 4, max: 8 }, down: { min: 2, max: 4 }
 interface Held {
   items: readonly Placement[];
   grid?: BoardGrid;
+  schedule?: Schedule;
 }
 
 const state: { stored: Readonly<Record<string, Held>> } = { stored: {} };
@@ -58,9 +59,15 @@ A saved board as placements. A tile whose shape this build does not know is left
 */
 function placementsOf(items: readonly BoardItem[]): readonly Placement[] {
   const placements: Placement[] = [];
-  for (const { id, widget, size, settings } of items) {
+  for (const { id, widget, size, settings, schedule } of items) {
     if (isShape(size))
-      placements.push({ id, widget, size, ...(settings !== undefined && { settings }) });
+      placements.push({
+        id,
+        widget,
+        size,
+        ...(settings !== undefined && { settings }),
+        ...(schedule && { schedule }),
+      });
   }
   return placements;
 }
@@ -128,6 +135,10 @@ export interface BoardLayout {
   */
   grid?: BoardGrid;
   /**
+  When the whole board shows. Left out, always.
+  */
+  schedule?: Schedule;
+  /**
   Puts the board on a grid of squares, or with nothing given takes it off one.
   */
   setGrid: (grid?: BoardGrid) => void;
@@ -175,6 +186,14 @@ export interface BoardLayout {
   the server has said.
   */
   canArrangeTemplate: boolean;
+  /**
+  Sets when a tile shows, or with nothing given makes it always shown.
+  */
+  setTileSchedule: (id: string, schedule?: Schedule) => void;
+  /**
+  Sets when the whole board shows, or with nothing given makes it always shown.
+  */
+  setSchedule: (schedule?: Schedule) => void;
   /**
   Why the last change did not reach the server, when it did not. The change
   still shows on this screen until it is reloaded.
@@ -225,6 +244,7 @@ export function useBoardLayout(
     ? {
         items: placementsOf(saved.data.items),
         ...(saved.data.grid && { grid: saved.data.grid }),
+        ...(saved.data.schedule && { schedule: saved.data.schedule }),
       }
     : undefined;
   const shared = startsFrom === undefined ? undefined : template.data;
@@ -240,7 +260,7 @@ export function useBoardLayout(
   // Nothing is saved for a kept tile put back: the next change saves it with the rest.
   const items = follows ? following(inForce.items, follows) : keeping(inForce.items, keeps);
   const isKept = (id: string) => !follows && keeps.some((placement) => placement.id === id);
-  const { grid } = inForce;
+  const { grid, schedule } = inForce;
   const failed = save.error ?? saveAs.error ?? reset.error;
   const keep = (next: Held) => {
     hold(key, next);
@@ -248,6 +268,7 @@ export function useBoardLayout(
       {
         items: next.items.map((placement) => ({ ...placement })),
         ...(next.grid && { grid: next.grid }),
+        ...(next.schedule && { schedule: next.schedule }),
       },
       {
         onSuccess: () => {
@@ -257,13 +278,14 @@ export function useBoardLayout(
     );
   };
   const write = (next: readonly Placement[]) => {
-    keep({ items: next, ...(grid && { grid }) });
+    keep({ items: next, ...(grid && { grid }), ...(schedule && { schedule }) });
   };
   return {
     items,
     ...(grid && { grid }),
+    ...(schedule && { schedule }),
     setGrid: (next) => {
-      keep({ items, ...(next && { grid: next }) });
+      keep({ items, ...(next && { grid: next }), ...(schedule && { schedule }) });
     },
     isFollowing: follows !== undefined,
     isKept,
@@ -289,6 +311,18 @@ export function useBoardLayout(
     },
     resize: (id, size) => {
       write(items.map((placement) => (placement.id === id ? { ...placement, size } : placement)));
+    },
+    setTileSchedule: (id, next) => {
+      write(
+        items.map((placement) => {
+          if (placement.id !== id) return placement;
+          const { schedule: _gone, ...rest } = placement;
+          return next ? { ...rest, schedule: next } : rest;
+        }),
+      );
+    },
+    setSchedule: (next) => {
+      keep({ items, ...(grid && { grid }), ...(next && { schedule: next }) });
     },
     configure: (id, settings) => {
       write(

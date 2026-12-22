@@ -5,13 +5,14 @@ import { ICON_STROKE, iconPx } from '../theme/tokens';
 import classes from './Icon.module.css';
 
 /**
-How big an icon is drawn. There are five sizes and no others.
+How big an icon is drawn. There are six sizes and no others.
 
 - xs: inside a small mark, such as a face-sized dot.
 - sm: beside a line of small words, and in a row of a list.
 - md: beside a line of words, and in a button.
 - lg: a heading's icon, or the one thing on a small tile.
 - xl: the picture on a tile.
+- hero: the one big picture a tile is about, such as the weather tile's icon.
 */
 type IconSize = keyof typeof iconPx;
 
@@ -51,7 +52,7 @@ interface IconProperties {
 }
 
 /**
-One icon, drawn the one way icons are drawn here: one of five sizes, one
+One icon, drawn the one way icons are drawn here: one of six sizes, one
 weight of line, and a colour that says what state it is in. A screen never
 gives an icon a number for its size or a colour of its own.
 */
