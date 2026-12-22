@@ -108,7 +108,7 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       {rows.map((row) => (
         <Group key={row.id} wrap="nowrap" gap="md">
           <PersonAvatar name={row.name} color={row.color} size="md" />
-          <Text kind="strong" w="5em" truncate>
+          <Text kind="strong" w="5em" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
           </Text>
           <Progress
@@ -192,7 +192,7 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               {open.map(({ row, job }) => (
                 <Group key={`${row.id}-${job.id}`} wrap="nowrap" gap="sm">
                   <PersonAvatar name={row.name} color={row.color} size="sm" />
-                  <Text flex={1} truncate>
+                  <Text flex={1} miw={0}>
                     {job.title}
                   </Text>
                   <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
