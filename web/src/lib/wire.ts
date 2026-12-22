@@ -750,6 +750,60 @@ export interface ChoreTrip {
 export interface ChoreTrips {
   trips: ChoreTrip[];
 }
+/**
+ * ChorePlanAway is a trip that has someone away on a day.
+ */
+export interface ChorePlanAway {
+  tripId: number /* int64 */;
+  /**
+   * PersonID is who is away. Left out, everyone is.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * ChoreDuty is one job on the day it falls on, and who has it.
+ */
+export interface ChoreDuty {
+  jobId: number /* int64 */;
+  title: string;
+  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  stars: number /* int */;
+  /**
+   * OwnerID is whose job it is. Left out, it is up for grabs.
+   */
+  ownerId?: number /* int64 */;
+  /**
+   * PersonID is who does it that day: the owner, or the stand-in a trip
+   * handed it to, or for a grab that is done, whoever did it. Left out when
+   * the job is excused or a grab nobody has done.
+   */
+  personId?: number /* int64 */;
+  /**
+   * HandedFrom is the owner, when a trip handed the job to PersonID.
+   */
+  handedFrom?: number /* int64 */;
+  /**
+   * TripID is the trip that excused or handed the job.
+   */
+  tripId?: number /* int64 */;
+  isExcused: boolean;
+  isDone: boolean;
+}
+/**
+ * ChorePlanDay is one day of the plan: who is away and what falls on it.
+ */
+export interface ChorePlanDay {
+  date: string;
+  away: ChorePlanAway[];
+  duties: ChoreDuty[];
+}
+/**
+ * ChorePlan is the answer from GET /chores/plan: each day asked for, in
+ * order.
+ */
+export interface ChorePlan {
+  days: ChorePlanDay[];
+}
 
 //////////
 // source: claims.go
