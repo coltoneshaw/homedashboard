@@ -90,6 +90,7 @@ Spellings that are the same everywhere:
 | An instant | RFC 3339 string |
 | A calendar day | `YYYY-MM-DD` |
 | Money | whole cents as an integer, never a float |
+| A goal's value | whole thousandths as an integer, in a field whose name ends `Milli` (`valueMilli`, `targetMilli`); a fraction is a float from 0 to 1 |
 | A yes or no | `isX` or `hasX` |
 | JSON kept for someone else without reading it | `json.RawMessage` in Go, `unknown` in TypeScript; give it a size limit |
 
@@ -229,7 +230,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `GoalOffers() []home.GoalOffer` | things that can become goals, and the numbers for them (`docs/building-a-module.md`, "Offering something as a goal"; the seam is `docs/goals/architecture/04-plugin-seam.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
-| `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
+| `home.EventSource`, `WeatherSource`, `DinnerSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |
 
 A service is built from `home.Deps` (the store, the clock, the bus, the logger, the secrets for outside systems) and reads other modules only through `deps.Src`, never by importing them.
 

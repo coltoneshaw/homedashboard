@@ -61,6 +61,16 @@ describe('MoneyAdmin', () => {
     expect(document.body.textContent).not.toMatch(/[$£€]\s?\d/);
   });
 
+  // The answer starts but never finishes, so the page stays loading.
+  it('shows it is loading, with the meanings already visible', async () => {
+    renderAdmin(moneyModule, 'money', {
+      api: { 'GET /money/categories': () => new Response(new ReadableStream()) },
+    });
+    expect(await screen.findByLabelText('Loading')).toBeVisible();
+    expect(screen.getByText(/is money for this month/)).toBeVisible();
+    expect(screen.getByText(/is a pot that grows from month to month/)).toBeVisible();
+  });
+
   it('says so when there are no categories', async () => {
     renderAdmin(moneyModule, 'money', {
       api: { 'GET /money/categories': () => ({ categories: [] }) },

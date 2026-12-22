@@ -1,6 +1,16 @@
 import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import type { Route } from '@/lib/api';
+import type { Routes } from '@/lib/routes';
+import type { Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
+
+/**
+What the server answers when the family has nothing yet, route by route,
+keyed like `api()`: `{ 'GET /money/budget': () => ({ ..., categories: [] }) }`.
+Typed from the server, so a wrong shape does not compile.
+*/
+export type EmptyState = { [R in Route]?: () => Routes[R]['response'] };
 
 /**
 One tile on a board: which widget, what shape, and the widget's own settings.
@@ -17,6 +27,10 @@ export interface Placement {
   Whatever the widget keeps for this tile. Read back through the widget's `parse`.
   */
   settings?: unknown;
+  /**
+  When the tile shows. Left out, always.
+  */
+  schedule?: Schedule;
 }
 
 /**
@@ -87,6 +101,13 @@ interface WidgetSpec<Settings> {
   out, the gallery draws the tile itself.
   */
   Preview?: ComponentType;
+  /**
+  Sample answers for the routes the tile fetches, as the server gives them
+  when there is nothing to show. The tile checklist test draws the tile
+  against them and fails if it is blank, crashes or asks for anything else.
+  Declare it for every tile that fetches; leave out for one that does not.
+  */
+  emptyState?: EmptyState;
   /**
   The fields its settings are made of, when they are (`fieldSettings` gives
   this with `parse` and `Settings`). The catalogue lists them.
@@ -175,6 +196,10 @@ export interface Widget {
   */
   renderPreview?: () => ReactNode;
   /**
+  What the server answers when there is nothing to show, for the checklist test.
+  */
+  emptyState?: EmptyState;
+  /**
   What a parent can set on one tile, by the name each field is kept under.
   */
   fields: readonly { key: string; label: string; kind: string }[];
@@ -219,6 +244,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     name: spec.name,
     sizes: spec.sizes,
     isRepeatable: spec.isRepeatable ?? false,
+    ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
     ...(subject !== undefined && { subject }),

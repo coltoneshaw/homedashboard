@@ -34,6 +34,8 @@ import {
   PageBar,
   Panel,
   PersonAvatar,
+  PeriodLabel,
+  PeriodNav,
   PersonCard,
   PinPad,
   presets,
@@ -50,6 +52,7 @@ import {
   TextLink,
   ThemedMantine,
   TickRow,
+  ViewSwitcher,
   CategoryBars,
   ListRow,
   RowList,
@@ -232,6 +235,7 @@ export function DesignPage() {
   const [search] = useSearchParams();
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
+  const [view, setView] = useState('week');
   const [isReading, setIsReading] = useState(false);
   const [openRow, setOpenRow] = useState<string>();
   const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
@@ -801,6 +805,38 @@ export function DesignPage() {
                 title="Goals"
                 onBack={() => undefined}
                 actions={<Button kind="family">Add a goal</Button>}
+              />
+            </Specimen>
+            <Specimen
+              name="ViewSwitcher and PeriodNav"
+              use="The top of a page that shows one period in more than one way: choose Today, Week or Month, say which period it is, and step back, to today or forward. The page holds the chosen view and the date."
+            >
+              <PageBar
+                title="Calendar"
+                controls={
+                  <>
+                    <ViewSwitcher
+                      label="Calendar view"
+                      options={[
+                        { value: 'today', label: 'Today' },
+                        { value: 'week', label: 'Week' },
+                        { value: 'month', label: 'Month' },
+                      ]}
+                      value={view}
+                      onChange={setView}
+                    />
+                    <PeriodLabel>December 2026</PeriodLabel>
+                  </>
+                }
+                actions={
+                  <PeriodNav
+                    backLabel={`Previous ${view}`}
+                    forwardLabel={`Next ${view}`}
+                    onBack={() => undefined}
+                    onToday={() => undefined}
+                    onForward={() => undefined}
+                  />
+                }
               />
             </Specimen>
             <Specimen

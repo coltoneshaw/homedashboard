@@ -20,6 +20,39 @@ const tiles = modules.flatMap((module) =>
   (module.widgets ?? []).map((widget) => ({ moduleId: module.id, widget })),
 );
 
+/**
+What the shell around every tile asks for, whoever the tile is: who is at the
+screen, which modules are on, who is in the family. Not the tile's own data,
+so a tile need not declare it.
+*/
+const shell: Record<string, () => unknown> = {
+  'GET /session': () => ({
+    authenticated: false,
+    kind: 'none',
+    isLocked: false,
+    canAdmin: false,
+    serverTime: '2026-12-14T10:05:00Z',
+    clockFrozen: true,
+    timezone: 'America/New_York',
+    layoutMode: 'auto',
+    colorScheme: 'auto',
+    publicUrl: '',
+  }),
+  'GET /modules': () => ({ modules: [] }),
+  'GET /people': () => ({ people: [] }),
+  // Nothing saved: the module's own parser gives its defaults.
+  'GET /modules/{id}/settings': () => ({ settings: null }),
+};
+
+/**
+Whether a requested route (`GET /modules/calendar/settings`) is the one a key
+names (`GET /modules/{id}/settings`).
+*/
+function isRouteFor(key: string, route: string) {
+  const pattern = key.replaceAll(/[.*+?^$()|[\]\\]/g, '\\$&').replaceAll(/\{[^}]+\}/g, '[^/]+');
+  return new RegExp(`^${pattern}$`).test(route);
+}
+
 type Server = 'down' | 'locked';
 
 /**
@@ -46,13 +79,20 @@ function serve(mode: Server) {
 }
 
 function draw(widget: Widget, size: Widget['sizes'][number], settings?: unknown) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={everyday}>
         <RegistryProvider modules={modules}>
           <MemoryRouter>
-            {widget.render({ id: widget.id, widget: widget.id, size, settings })}
+            {widget.render({
+              id: widget.id,
+              widget: widget.id,
+              size,
+              settings,
+            })}
           </MemoryRouter>
         </RegistryProvider>
       </ThemedMantine>
@@ -124,6 +164,41 @@ describe('tile checklist', () => {
       await waitFor(() => {
         expect(screen.queryAllByText('Loading')).toHaveLength(0);
       });
+      expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
+    });
+
+    it('4. empty: draws what the server sends when there is nothing, never blank', async () => {
+      const asked: string[] = [];
+      const answers = Object.entries({ ...shell, ...widget.emptyState });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(
+            input instanceof Request ? input.url : String(input),
+            'http://localhost',
+          );
+          const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
+          asked.push(route);
+          const found = answers.find(([key]) => isRouteFor(key, route));
+          return Promise.resolve(
+            found
+              ? Response.json(found[1]())
+              : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
+          );
+        }),
+      );
+      const { container } = draw(widget, widget.sizes[0]);
+      await waitFor(() => {
+        expect(screen.queryAllByText('Loading')).toHaveLength(0);
+      });
+      // A tile that fetches must declare `emptyState`; it may ask only for what it declares.
+      const declared = Object.keys(widget.emptyState ?? {});
+      const own = asked.filter((route) =>
+        Object.keys(shell).every((key) => !isRouteFor(key, route)),
+      );
+      expect(own.filter((route) => declared.every((key) => !isRouteFor(key, route)))).toEqual([]);
+      expect(screen.queryAllByText('This did not load')).toHaveLength(0);
+      expect(container.textContent.length).toBeGreaterThan(0);
       expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
     });
 

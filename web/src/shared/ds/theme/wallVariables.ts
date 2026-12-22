@@ -9,7 +9,9 @@ import {
   fonts,
   ink,
   rootFontSize,
+  focusRingPx,
   surfaces,
+  touchPx,
 } from './tokens';
 
 /**
@@ -22,7 +24,12 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
   // Admin has no theme: what is on is its own accent, under the same name.
   if (!preset) {
     return {
-      variables: { '--wall-active': 'var(--mantine-primary-color-filled)' },
+      variables: {
+        '--wall-active': 'var(--mantine-primary-color-filled)',
+        '--wall-border-width': rem(borderPx),
+        '--wall-touch': rem(touchPx),
+        '--wall-focus-ring': rem(focusRingPx),
+      },
       light: {},
       dark: {},
     };
@@ -32,6 +39,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     variables: {
       '--wall-root-font-size': rootFontSize,
       '--wall-border-width': rem(borderPx),
+      '--wall-touch': rem(touchPx),
+      '--wall-focus-ring': rem(focusRingPx),
       '--wall-on-fill': surfaces.onFill,
       '--wall-on-fill-dimmed': ink[4],
       '--wall-on-fill-empty': chalk[0],

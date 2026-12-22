@@ -9,7 +9,7 @@ A widget type is one kind of tile a parent can put on a board: a note, a countdo
 export const noteWidget = defineWidget({
   id: 'basics.note', // "<module id>.<name>"
   name: 'A note', // what the gallery calls it
-  sizes: everySize('2x1'), // any shape; it starts 2 across, 1 down
+  sizes: everySize('2x1'), // every shape: the four basic widgets only; it starts 2 across, 1 down
   isRepeatable: true, // a board can hold many
   ...fieldSettings<NoteSettings>({
     defaults: { title: 'Note', words: '' },
@@ -46,7 +46,9 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    | One for each thing | One per goal, per room, per person. The board names each tile after the thing | `useChoices` |
    | Any number | A parent adds as many as they like and fills each in: a note, a countdown | `isRepeatable: true` |
 
-2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. A widget that draws itself sensibly at any shape uses `everySize('2x1')`. The component is given `size` and decides what to leave out when small.
+2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. Each size a widget lists is its own designed view: it shows something different, chosen on purpose, not the same view with detail left out. The clock shows the time when small, adds the next calendar event at 2 wide, and adds the agenda at 2 by 2. The component is given `size` and draws the view for that size.
+
+   A widget lists only the sizes drawn on its module's approved size sheet (Tracy draws one per module). No drawing, no size. `everySize(...)` claims all 15 shapes and is for the four basic widgets (note, countdown, number, progress) only, until their size sheet is approved; a new widget does not use it.
 
    A list tile draws its rows with `RowList` and `ListRow`, asks `rowsForSize(size, [3, 7, 11])` how many fit (one, two, three cells tall) and passes the full count as `total` for "And N more". `countOf(3, 'transaction')` writes "3 transactions".
 
@@ -67,7 +69,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
    A widget with nothing to set uses `parse: noSettings`. A setting no field covers (which goal) keeps a hand-written `parse` and `Settings`, as `goals.goal` does.
 
-4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile. While the outside system is not connected, give `notConnected={{ title, detail, action }}` and the tile draws the not-connected notice instead (it is neither the error nor the empty state). The tile only does not draw the query; a widget whose query would fail while not connected turns it off itself (`enabled: isConnected`) or makes none. Give it only while it is true; when the key arrives it goes away with no code change. A not-connected widget is still offered in the gallery, and its preview shows the notice.
+4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile. While the outside system is not connected, give `notConnected={{ title, detail, action }}` and the tile draws the not-connected notice instead (it is neither the error nor the empty state). The tile only does not draw the query; a widget whose query would fail while not connected turns it off itself (`enabled: isConnected`) or makes none. Give it only while it is true; when the key arrives it goes away with no code change. A not-connected widget is still offered in the gallery, and its preview shows the notice. A read the server answers with 423 draws "Locked" (with an Unlock button only on a wall a parent can open with their PIN, which then reads again). A 403 draws "Not shown here" and nothing else: no server wording, no name, no hint at what is hidden. Neither falls into "This did not load".
 
 5. **Give the gallery something to show.** The gallery draws every tile in its starting shape, a little over half size.
    - A widget a parent fills in starts empty, so give it `preview`: the settings to draw it with there.
@@ -82,7 +84,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
 A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
 
-- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets the number back, or `undefined` when nothing is followed or what was followed has gone, and then shows what it would by hand.
+- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets a state back: `loading`, `failed` (with `error` and `retry`), `unlinked` (nothing followed), `gone` (what was followed is no longer sent) or `ready` (with the `metric`). Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the shared loading, error and empty states are drawn; the render child gets the metric. `goneTitle` and `goneDetail` word the gone state for the tile.
 
   ```ts
   { kind: 'follow', key: 'follow', label: 'Follow', kinds: ['limit'] }
@@ -92,7 +94,7 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 
 - **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number (`Metric`) has an id, a name, a `group` (where it lives, as a parent reads it: "Money"), a `kind` in the module's own words ('pot', 'limit'), and a `reading`: where it stands now, ready to draw (`MetricReading`: `percent` 0 to 100, `big` and `small` for a figure and the words under it, a `status` as a `Badge` tone and the module's own label, and a `history` when it has one). A number names no type of anything that follows it. They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
 
-- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows what was typed in, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
+- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `gone` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
 A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`group`, as the hint) and how it is going (`reading.status`, as a `Badge` with its tone and label). It draws the reading as given and works nothing out: `big` and `small` are the figure and the words under it, "52%" and "of the limit used".
 
@@ -105,7 +107,7 @@ A linked tile should say three things, as the basic tiles do: what it is linked 
 | Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
-| Cannot | Tell a reader that a tile is linked to something they may not see. The tile falls back to what was typed in, by design: a reader learns nothing about what they were not shown |
+| Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws the `gone` state, the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |
 
 ## Narrowing a tile to some people
 

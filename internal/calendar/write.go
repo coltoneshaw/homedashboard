@@ -37,6 +37,8 @@ func (s *Service) writer(ctx context.Context, feedID int64) (feed, *outside.Conn
 	switch {
 	case f.Shows != showsEverything:
 		return f, nil, kit.Refuse("That calendar is not shown on the wall, so nothing is written to it.")
+	case f.IsHealth:
+		return f, nil, kit.Refuse("That calendar is kept private on the wall, so nothing is written to it.")
 	case !f.CanWrite:
 		return f, nil, kit.Refuse("That calendar can only be read.")
 	case f.AccountID == nil:
@@ -305,7 +307,7 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if !shownAs.Masked && chosen.SeriesRef != "" {
 		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
 	}
-	if !shownAs.Masked {
+	if !shownAs.Masked && !shownAs.Health {
 		out.Location, out.Notes, out.Link = chosen.Location, chosen.Notes, chosen.Link
 		for _, g := range chosen.Guests {
 			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})

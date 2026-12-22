@@ -15,9 +15,37 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
-  GoalSlice,
-  GoalStatus,
-  GoalViz,
+  GoalUnit,
+  GoalPace,
+  GoalRunning,
+  GoalStreak,
+  GoalMark,
+  GoalCatchUp,
+  GoalRecord,
+  GoalAsk,
+  GoalCell,
+  GoalPoint,
+  GoalAmounts,
+  GoalTrackCan,
+  GoalTrack,
+  GoalCan,
+  GoalContainerRef,
+  Goal,
+  GoalStep,
+  GoalPerson,
+  GoalNeighbour,
+  GoalDetail,
+  GoalList,
+  GoalType,
+  GoalTypeList,
+  GoalHealthCounts,
+  GoalRollupPart,
+  GoalRollup,
+  GoalContainer,
+  GoalContainerList,
+  GoalContainerDetail,
+  GoalEntry,
+  GoalEntryList,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -65,7 +93,6 @@ import type {
   Todo,
   TodoList,
   TodoResult,
-  VizCell,
 } from '@/lib/wire';
 
 /**
@@ -243,12 +270,14 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     isAllDay: false,
     isFamily: true,
     isMasked: false,
+    isHealth: false,
+    location: '',
     personIds: [],
+    sources: [{ feedId: 1, feedName: 'Family' }],
     kind: 'event',
     timeLabel: '5:00 to 6:00',
     isEditable: false,
     isRepeating: false,
-    sources: [{ feedId: 1, feedName: 'Family' }],
     ...overrides,
   };
 }
@@ -273,6 +302,7 @@ export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFee
     eventCount: 0,
     name: 'Family',
     shows: 'everything',
+    isHealth: false,
     readAsPersonId: 1,
     syncedAt: NOW,
     ...overrides,
@@ -703,56 +733,313 @@ export function starBank(overrides: Partial<StarBank> = {}): StarBank {
   };
 }
 
-// ── Goals, as other screens carry them ──────────────
+// ── Goals, as the Goals screens read them ───────────
 
-export function goalStatus(overrides: Partial<GoalStatus> = {}): GoalStatus {
-  return { tone: 'ok', label: 'On track', ...overrides };
+export function goalUnit(overrides: Partial<GoalUnit> = {}): GoalUnit {
+  return { kind: 'count', label: 'books', decimals: 0, stepMilli: 1000, ...overrides };
 }
 
-export function vizCell(overrides: Partial<VizCell> = {}): VizCell {
-  return { label: 'M', state: 'done', height: 0, ...overrides };
+export function goalPace(overrides: Partial<GoalPace> = {}): GoalPace {
+  return {
+    text: '1 book each month',
+    textInWords: 'About a book each month',
+    short: '1 a month',
+    shareMilli: 1000,
+    dueMilli: 11_000,
+    shortBy: 0,
+    ...overrides,
+  };
+}
+
+export function goalRunning(overrides: Partial<GoalRunning> = {}): GoalRunning {
+  return {
+    from: '2026-12-01',
+    to: '2026-12-31',
+    doneMilli: 1000,
+    ofMilli: 1000,
+    isMet: true,
+    fraction: 1,
+    label: '1 of 1 book this month',
+    labelInWords: 'A book this month, done',
+    ...overrides,
+  };
+}
+
+export function goalStreak(overrides: Partial<GoalStreak> = {}): GoalStreak {
+  return { count: 5, best: 8, label: '5 wk', ...overrides };
+}
+
+export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {
+  return {
+    from: '2026-12-07',
+    to: '2026-12-13',
+    outcome: 'hit',
+    label: '7 Dec to 13 Dec',
+    ...overrides,
+  };
+}
+
+export function goalCatchUp(overrides: Partial<GoalCatchUp> = {}): GoalCatchUp {
+  return { shortMilli: 1000, needMilli: 4000, by: '2026-12-20', ...overrides };
+}
+
+export function goalRecord(overrides: Partial<GoalRecord> = {}): GoalRecord {
+  return {
+    marks: [
+      goalMark({ from: '2026-11-30', to: '2026-12-06', label: '30 Nov to 6 Dec' }),
+      goalMark(),
+    ],
+    ...overrides,
+  };
+}
+
+export function goalAsk(overrides: Partial<GoalAsk> = {}): GoalAsk {
+  return {
+    text: 'Add 8 books by Thu 31 Dec',
+    textInWords: 'Keep reading to finish the year',
+    short: '8 more by 31 Dec',
+    amountMilli: 8000,
+    by: '2026-12-31',
+    isTickable: false,
+    ...overrides,
+  };
+}
+
+export function goalCell(overrides: Partial<GoalCell> = {}): GoalCell {
+  return { on: '2026-12-14', state: 'done', label: 'Mon', entryId: 41, ...overrides };
+}
+
+export function goalPoint(overrides: Partial<GoalPoint> = {}): GoalPoint {
+  return {
+    on: '2026-12-14',
+    valueMilli: 4000,
+    fraction: 0.33,
+    dueMilli: 11_000,
+    ...overrides,
+  };
+}
+
+export function goalAmounts(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
+  return {
+    currentMilli: 4000,
+    targetMilli: 12_000,
+    remainingMilli: 8000,
+    ...overrides,
+  };
+}
+
+export function goalTrackCan(overrides: Partial<GoalTrackCan> = {}): GoalTrackCan {
+  return { canLog: true, logPersonIds: [1, 2], ...overrides };
 }
 
 /**
-A week of a rhythm goal: Monday done, Wednesday and Friday planned.
+Alex's number on "Read twelve books": four of twelve, a little behind the pace.
 */
-export function goalViz(overrides: Partial<GoalViz> = {}): GoalViz {
+export function goalTrack(overrides: Partial<GoalTrack> = {}): GoalTrack {
   return {
-    type: 'days',
-    total: 3,
-    filled: 1,
-    cells: [
-      vizCell(),
-      vizCell({ label: 'T', state: 'open' }),
-      vizCell({ label: 'W', state: 'planned' }),
-      vizCell({ label: 'T', state: 'open' }),
-      vizCell({ label: 'F', state: 'planned' }),
-      vizCell({ label: 'S', state: 'open' }),
-      vizCell({ label: 'S', state: 'open' }),
-    ],
-    value: '1',
-    unit: 'of 3',
-    text: '',
+    trackId: 11,
+    personId: 1,
+    fraction: 0.33,
+    dueFraction: 0.92,
+    pace: goalPace(),
+    health: 'behind',
+    healthLabel: 'Behind',
+    tone: 'attention',
+    standing: '4 of 12 books',
+    standingInWords: 'A third of the way there',
+    hasReachedTarget: false,
+    record: goalRecord(),
+    ask: goalAsk(),
+    cells: [goalCell()],
+    series: [goalPoint()],
+    amounts: goalAmounts(),
+    can: goalTrackCan(),
     ...overrides,
   };
 }
 
-export function goalSlice(overrides: Partial<GoalSlice> = {}): GoalSlice {
+export function goalCan(overrides: Partial<GoalCan> = {}): GoalCan {
+  return { canManage: true, canLogByHand: true, ...overrides };
+}
+
+export function goalContainerReference(
+  overrides: Partial<GoalContainerRef> = {},
+): GoalContainerRef {
+  return { id: 1, name: 'Our year', ...overrides };
+}
+
+/**
+"Read twelve books", a count goal Alex keeps alone, with one track.
+*/
+export function goal(overrides: Partial<Goal> = {}): Goal {
   return {
-    goalId: 4,
-    personId: 1,
-    kind: 'keep_rhythm',
-    kindLabel: 'Keep a rhythm',
-    title: 'Run three times a week',
-    shortTitle: 'Run 3x a week',
-    caption: '1 of 3 this week',
-    segments: 3,
-    filled: 1,
-    footer: 'Next run Wednesday',
-    actionLabel: 'I went for a run',
-    viz: goalViz(),
+    id: 21,
+    seriesId: 21,
+    containerId: 2,
+    containerPath: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
+    title: 'Read twelve books',
+    shortTitle: 'Read books',
+    typeKey: 'count',
+    shape: 'total',
+    frame: 'year',
+    rhythm: 'month',
+    isStepsOrdered: false,
+    unit: goalUnit(),
+    audience: 'people',
+    tracking: 'each',
+    ownerIds: [1],
+    supportIds: [2],
+    state: 'active',
+    startOn: '2026-01-01',
+    dueOn: '2026-12-31',
+    daysLeft: 17,
+    isCatchUp: false,
+    tracks: [goalTrack()],
+    drawings: ['bar', 'number'],
+    can: goalCan(),
     ...overrides,
   };
+}
+
+export function goalStep(overrides: Partial<GoalStep> = {}): GoalStep {
+  return {
+    id: 1,
+    title: 'Book the ferry',
+    sortOrder: 1,
+    isGate: false,
+    isDone: false,
+    ...overrides,
+  };
+}
+
+export function goalPerson(overrides: Partial<GoalPerson> = {}): GoalPerson {
+  return { personId: 1, role: 'owner', note: '', ...overrides };
+}
+
+export function goalNeighbour(overrides: Partial<GoalNeighbour> = {}): GoalNeighbour {
+  return { id: 20, title: 'Read ten books', kind: 'repeat', ...overrides };
+}
+
+export function goalDetail(overrides: Partial<GoalDetail> = {}): GoalDetail {
+  return {
+    ...goal(),
+    why: 'Evenings with a book beat evenings with a screen.',
+    steps: [goalStep()],
+    people: [goalPerson(), goalPerson({ personId: 2, role: 'support', note: 'Swaps books' })],
+    ...overrides,
+  };
+}
+
+export function goalHealthCounts(overrides: Partial<GoalHealthCounts> = {}): GoalHealthCounts {
+  return { onTrack: 3, push: 1, behind: 1, over: 0, none: 0, ...overrides };
+}
+
+export function goalRollupPart(overrides: Partial<GoalRollupPart> = {}): GoalRollupPart {
+  return { tone: 'good', count: 3, label: '3 on track', ...overrides };
+}
+
+export function goalRollup(overrides: Partial<GoalRollup> = {}): GoalRollup {
+  return {
+    counts: goalHealthCounts(),
+    worst: 'behind',
+    label: '3 on track · 1 to pick up',
+    tone: 'attention',
+    parts: [
+      goalRollupPart(),
+      goalRollupPart({ tone: 'attention', count: 1, label: '1 to pick up' }),
+    ],
+    goalsOpen: 5,
+    goalsDone: 1,
+    ...overrides,
+  };
+}
+
+export function goalList(overrides: Partial<GoalList> = {}): GoalList {
+  return {
+    goals: [goal()],
+    rollup: goalRollup(),
+    isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+export function goalType(overrides: Partial<GoalType> = {}): GoalType {
+  return {
+    key: 'count',
+    label: 'Count',
+    blurb: 'Add up things as you do them, like books read.',
+    shape: 'total',
+    direction: 'at_least',
+    unit: goalUnit(),
+    frames: ['by_date', 'year', 'repeating', 'open'],
+    periods: ['week', 'month', 'year'],
+    rhythms: ['week', 'month', 'quarter', 'year', 'whole'],
+    quickAddsMilli: [1000],
+    drawings: ['bar', 'number'],
+    canCatchUp: false,
+    ...overrides,
+  };
+}
+
+export function goalTypeList(overrides: Partial<GoalTypeList> = {}): GoalTypeList {
+  return { types: [goalType()], ...overrides };
+}
+
+export function goalContainer(overrides: Partial<GoalContainer> = {}): GoalContainer {
+  return {
+    id: 2,
+    parentId: 1,
+    depth: 2,
+    name: 'Read more',
+    note: '',
+    sortOrder: 1,
+    isPutAway: false,
+    path: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
+    rollup: goalRollup(),
+    ...overrides,
+  };
+}
+
+export function goalContainerList(overrides: Partial<GoalContainerList> = {}): GoalContainerList {
+  const top = goalContainer({
+    id: 1,
+    depth: 1,
+    name: 'Our year',
+    sortOrder: 0,
+    path: [goalContainerReference()],
+  });
+  delete top.parentId;
+  return { containers: [top, goalContainer()], isMoreForParents: false, ...overrides };
+}
+
+export function goalContainerDetail(
+  overrides: Partial<GoalContainerDetail> = {},
+): GoalContainerDetail {
+  return {
+    ...goalContainer(),
+    containers: [],
+    goals: [goal()],
+    ...overrides,
+  };
+}
+
+export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
+  return {
+    id: 41,
+    trackId: 11,
+    on: '2026-12-13',
+    valueMilli: 1000,
+    personId: 1,
+    note: 'Finished the lake book',
+    detail: {},
+    origin: 'hand',
+    isVoided: false,
+    ...overrides,
+  };
+}
+
+export function goalEntryList(overrides: Partial<GoalEntryList> = {}): GoalEntryList {
+  return { entries: [goalEntry()], isMoreForParents: false, ...overrides };
 }
 
 // ── Money ───────────────────────────────────────────

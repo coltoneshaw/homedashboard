@@ -95,7 +95,7 @@ For savings and for debt. Declared in a **new** file, `internal/money/offers.go`
 | `For` | Household. An account is nobody's. |
 | `Fields` | `account`: kind one, required. |
 | `Hand` | `GoalHandNone`. No typed balance and no "add an amount": the budget is the only place the number is kept. The service refuses a hand entry and the tile draws no log control. |
-| `Audience` | `GoalAudienceParents`. A prefill; the person making the goal may widen it. |
+| `Audience` | `GoalAudienceParents`, with `AudienceLocked`: a rule, not a prefill. Nobody may widen it; real amounts go to parents only ([the Money README](../../money/README.md), sections 1 and 8; COL-298). |
 | `CatchUp` | False. A level has no catch-up. |
 | `Integration` | `Budget`. The goal cannot be made while the budget is not connected, because `Choices` has nothing to list and `Check` refuses. |
 | `Open` | Label "Open in YNAB", the budget app's address. The label is the offer's word; Goals never writes it. |
@@ -147,7 +147,7 @@ balance at end of day D = balance_milli today
 | `Frames`, `Periods` | Repeating; a week or a month. Both are worked out by Goals from the same daily readings. |
 | `Fields` | `categories`: kind many. `group`: kind one. Neither is required by itself; `Check` requires exactly one of the two to be filled. |
 | `Hand` | `GoalHandNone`. |
-| `Audience` | `GoalAudienceParents`. |
+| `Audience` | `GoalAudienceParents`, with `AudienceLocked`, as the balance offer. |
 | `CatchUp` | False. A limit is not caught up. |
 | `Integration` | `Budget`. |
 | `Open` | As 1.4. |
@@ -195,7 +195,7 @@ value         = - sum(amount_milli)          money out counts up; a refund count
 
 There is no rule by type ([06-people-and-visibility.md](06-people-and-visibility.md); [04-plugin-seam.md](04-plugin-seam.md), section 8). What the plug-in contributes:
 
-- The "Parents only" prefill on both offers.
+- The locked "Parents only" audience on both offers (`AudienceLocked`, R12.6).
 - Choices guarded by the module's own things, so nobody makes a goal from an account or a category they may not see.
 - Readings with no name in them. A state sentence carries counts only.
 - Nothing printed: `Read` logs no value, and a run is recorded by Goals as counts.
@@ -252,7 +252,7 @@ All new, in `internal/money` unless stated. Every Go test starts with `t.Paralle
 | `TestTheBudgetsTargetIsOnlyASuggestion` | `storetest.Open(t)` | `Suggest` answers the sum when every picked category has a qualifying target and nothing otherwise; changing `goal_percent` changes no reading and no suggestion. |
 | `TestOfferChoicesAreOnlyWhatTheReaderSees` | `moduletest.New(t)` | A parent is offered every open account and unhidden category. A kid is offered only what a parent showed them through the visibility rules. No choice carries an amount. |
 | `TestAReadingCarriesNoNames` | `storetest.Open(t)` | With a payee, a memo and a category name on every row, no reading's `Ref` or `Detail` and no state sentence contains any of them. |
-| `TestAGoalFollowsTheBudget` | `moduletest.New(t)` with Goals and Money on, the `fakeYNAB` of `money_test.go` behind `apitest.WithOutside`; driven over HTTP only | The type catalogue lists both offers with "Parents only" as the prefill. A balance goal made with its start set back three months has an entry for each of those days after one request. A sync that brings a new transaction changes today's entry within one run of the jobs. A hand entry is refused. The opened goal carries the "Open in YNAB" label. A weekly and a monthly spending goal over the same categories report the same total for the same days. With Money switched off, both goals read paused and the catalogue lists neither offer. |
+| `TestAGoalFollowsTheBudget` | `moduletest.New(t)` with Goals and Money on, the `fakeYNAB` of `money_test.go` behind `apitest.WithOutside`; driven over HTTP only | The type catalogue lists both offers with "Parents only" as a locked audience; a goal asked for with any other `seenBy` is refused. A balance goal made with its start set back three months has an entry for each of those days after one request. A sync that brings a new transaction changes today's entry within one run of the jobs. A hand entry is refused. The opened goal carries the "Open in YNAB" label. A weekly and a monthly spending goal over the same categories report the same total for the same days. With Money switched off, both goals read paused and the catalogue lists neither offer. |
 | The manifest cases | `web/src/app/modules.test.ts` | Every Money template names its own module's offer; every tile names a widget some module brings, at a size it allows. |
 | Zero diff in Goals | The phase's review (P8.5) | The phase changes no file under `internal/goals`, `internal/year`, `internal/wire/goals*.go` or `web/src/modules/goals`. |
 

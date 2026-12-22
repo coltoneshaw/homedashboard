@@ -48,6 +48,11 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   */
   status?: ReactNode;
   /**
+  Controls beside the title: `ViewSwitcher` and `PeriodLabel`. Put
+  `PeriodNav` in `actions`.
+  */
+  controls?: ReactNode;
+  /**
   Buttons for what can be done here. One main action at most.
   */
   actions?: ReactNode;
@@ -80,6 +85,7 @@ export function Page({
   lead,
   status,
   actions,
+  controls,
   header,
   stay,
   children,
@@ -116,6 +122,7 @@ export function Page({
               void navigate(back);
             },
           })}
+      {...(controls ? { controls } : {})}
       actions={
         status || actions ? (
           <>
