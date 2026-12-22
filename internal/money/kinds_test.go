@@ -126,7 +126,7 @@ func TestOnlyAParentSortsTheCategories(t *testing.T) {
 		want   int
 	}{
 		{"a parent", env.AsParent(t), http.StatusOK},
-		{"a child", env.AsPerson(t, env.Person(t, "Philip").ID), http.StatusForbidden},
+		{"a child", env.AsPerson(t, env.Person(t, "Fi").ID), http.StatusForbidden},
 		{"the wall with nobody signed in", env.AsDevice(t), http.StatusForbidden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

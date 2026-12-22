@@ -27,12 +27,14 @@ Put it inside a RowList.
 */
 export function ListRow({ name, detail, value, children }: ListRowProperties) {
   return (
-    <Box role="listitem">
+    <Box role="listitem" miw={0}>
       <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Text kind="strong">{name}</Text>
-        <Group gap="sm" wrap="nowrap">
+        <Text kind="strong" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+          {name}
+        </Text>
+        <Group gap="sm" wrap="nowrap" flex="0 0 auto" maw="60%">
           {detail ? (
-            <Text size="sm" tone="quiet" visibleFrom="xs">
+            <Text size="sm" tone="quiet" visibleFrom="xs" truncate="end">
               {detail}
             </Text>
           ) : null}

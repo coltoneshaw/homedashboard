@@ -52,7 +52,7 @@ func TestSoundsSettings(t *testing.T) {
 	}
 	// Who may not write: the wall, a child, nobody.
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPut, path, in), http.StatusForbidden)
-	apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Winston").ID), http.MethodPut, path, in), http.StatusForbidden)
+	apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, env.Person(t, "Wren").ID), http.MethodPut, path, in), http.StatusForbidden)
 	apitest.WantStatus(t, apitest.Do(t, env.Anonymous(), http.MethodPut, path, in), http.StatusUnauthorized)
 	if got = apitest.Decode[wire.Sounds](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, path, nil)); got.QuietHours.Enabled {
 		t.Fatal("a refused write changed the settings")

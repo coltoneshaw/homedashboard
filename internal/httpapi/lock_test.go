@@ -16,8 +16,8 @@ import (
 func TestKidLock(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	colton, philip := ts.Person(t, "Colton"), ts.Person(t, "Philip")
-	if err := ts.Auth.SetPIN(t.Context(), philip.ID, "2468"); err != nil {
+	alex, fi := ts.Person(t, "Alex"), ts.Person(t, "Fi")
+	if err := ts.Auth.SetPIN(t.Context(), fi.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
 	wall := ts.AsDevice(t)
@@ -62,9 +62,9 @@ func TestKidLock(t *testing.T) {
 
 	// Only a parent locks it.
 	apitest.WantStatus(t, lock(wall, true), http.StatusForbidden)
-	apitest.WantStatus(t, lock(signedIn(philip.ID), true), http.StatusForbidden)
+	apitest.WantStatus(t, lock(signedIn(fi.ID), true), http.StatusForbidden)
 	events()
-	resp := lock(signedIn(colton.ID), true)
+	resp := lock(signedIn(alex.ID), true)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	if !apitest.Decode[wire.Session](t, resp).IsLocked {
 		t.Fatal("the answer to locking does not say it is locked")
@@ -82,11 +82,11 @@ func TestKidLock(t *testing.T) {
 	if got := change(wall); got != http.StatusLocked {
 		t.Fatalf("a change on a locked wall: %d, want 423", got)
 	}
-	if got := change(signedIn(philip.ID)); got != http.StatusLocked {
+	if got := change(signedIn(fi.ID)); got != http.StatusLocked {
 		t.Fatalf("a child's change on a locked wall: %d, want 423", got)
 	}
 	// ...but a parent's goes through, and so does signing in and out.
-	if got := change(signedIn(colton.ID)); got != http.StatusOK {
+	if got := change(signedIn(alex.ID)); got != http.StatusOK {
 		t.Fatalf("a parent's change on a locked wall: %d", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}),
@@ -101,9 +101,9 @@ func TestKidLock(t *testing.T) {
 	}
 
 	// A child cannot unlock it; a parent can, and then it is as it was.
-	apitest.WantStatus(t, lock(signedIn(philip.ID), false), http.StatusForbidden)
+	apitest.WantStatus(t, lock(signedIn(fi.ID), false), http.StatusForbidden)
 	apitest.WantStatus(t, lock(wall, false), http.StatusForbidden)
-	apitest.WantStatus(t, lock(signedIn(colton.ID), false), http.StatusOK)
+	apitest.WantStatus(t, lock(signedIn(alex.ID), false), http.StatusOK)
 	if session(wall).IsLocked {
 		t.Fatal("the wall is still locked")
 	}

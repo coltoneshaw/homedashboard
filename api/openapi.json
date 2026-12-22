@@ -666,14 +666,10 @@
           },
           "enrollUrl": {
             "type": "string"
-          },
-          "token": {
-            "type": "string"
           }
         },
         "required": [
           "device",
-          "token",
           "enrollUrl"
         ],
         "type": "object"
@@ -2821,6 +2817,46 @@
         ],
         "type": "object"
       },
+      "LeaveTime": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "start",
+          "title"
+        ],
+        "type": "object"
+      },
+      "LeaveTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "leaveTimes": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveTime"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "leaveTimes"
+        ],
+        "type": "object"
+      },
       "LiveChange": {
         "additionalProperties": false,
         "properties": {
@@ -3279,6 +3315,28 @@
         ],
         "type": "object"
       },
+      "MoneyAmounts": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "MoneyBudget": {
         "additionalProperties": false,
         "properties": {
@@ -3369,6 +3427,9 @@
       "MoneyCategory": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneyAmounts"
+          },
           "group": {
             "type": "string"
           },
@@ -3587,6 +3648,10 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -3599,6 +3664,9 @@
       "MoneyGroup": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneySpend"
+          },
           "id": {
             "type": "string"
           },
@@ -3626,6 +3694,196 @@
           "name",
           "percent",
           "months"
+        ],
+        "type": "object"
+      },
+      "MoneyKid": {
+        "additionalProperties": false,
+        "properties": {
+          "daysLeft": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "family": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyKidFamilyGoal"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "goal": {
+            "$ref": "#/components/schemas/MoneyKidGoal"
+          },
+          "gone": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "spending": {
+            "$ref": "#/components/schemas/MoneyKidSpending"
+          }
+        },
+        "required": [
+          "family",
+          "gone",
+          "daysLeft"
+        ],
+        "type": "object"
+      },
+      "MoneyKidFamilyGoal": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "words": {
+            "enum": [
+              "Just starting",
+              "Getting there",
+              "On track",
+              "Almost there",
+              "Reached"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percent",
+          "words"
+        ],
+        "type": "object"
+      },
+      "MoneyKidGoal": {
+        "additionalProperties": false,
+        "properties": {
+          "climb": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "doneBy": {
+            "format": "date",
+            "type": "string"
+          },
+          "lastSix": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "pace": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "streak": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "words": {
+            "enum": [
+              "Ahead of plan",
+              "On track",
+              "A little behind",
+              "Reached"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "percent",
+          "pace",
+          "words",
+          "climb",
+          "streak",
+          "lastSix"
+        ],
+        "type": "object"
+      },
+      "MoneyKidSpending": {
+        "additionalProperties": false,
+        "properties": {
+          "buysByDay": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "buysThisWeek": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keptByMonth": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "left": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "words": {
+            "enum": [
+              "Room to spare",
+              "Some left",
+              "Nearly gone",
+              "All used up"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "words",
+          "buysThisWeek",
+          "buysByDay",
+          "keptByMonth"
         ],
         "type": "object"
       },
@@ -3699,11 +3957,37 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "month",
           "ofHighest"
+        ],
+        "type": "object"
+      },
+      "MoneySpend": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spentCents",
+          "limitCents"
         ],
         "type": "object"
       },
@@ -4197,6 +4481,38 @@
         ],
         "type": "object"
       },
+      "PlanItem": {
+        "additionalProperties": false,
+        "properties": {
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "isAllDay",
+          "title",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "additionalProperties": false,
         "properties": {
@@ -4633,6 +4949,11 @@
           "parentOnly": {
             "type": "boolean"
           },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "pin": {
             "pattern": "^[0-9]{4,8}$",
             "type": "string"
@@ -4944,6 +5265,34 @@
           "todo",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "TomorrowPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "more": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -6001,7 +6350,7 @@
         ]
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe token and the enrol link are shown once.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe enrol link is shown once. It works once, for an hour.",
         "operationId": "create-device",
         "requestBody": {
           "content": {
@@ -8499,7 +8848,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Never an amount. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -8695,6 +9044,50 @@
           }
         ],
         "summary": "What is scheduled in the next two weeks",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/kid": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe saving goal and the spending money a parent gave the child who is asking, and the goals the family shares, as percentages, counts and words. Never an amount. Only a child signed in as themselves (on their own phone, or with their PIN at the wall) is answered; a wall with nobody signed in, a parent and a token are refused. A child with no goal or no spending category is sent an answer without it.",
+        "operationId": "get-money-kid",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyKid"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "A child's own goal and spending money, as shares",
         "tags": [
           "Money"
         ],
@@ -9497,7 +9890,7 @@
     },
     "/session/device": {
       "post": {
-        "description": "Open to anyone.\n\nTakes the token from an enrol link and sets the `hd_device` cookie.",
+        "description": "Open to anyone.\n\nRedeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
         "operationId": "enroll-device",
         "requestBody": {
           "content": {
@@ -9637,7 +10030,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {
@@ -10200,6 +10593,94 @@
         "x-topics": [
           "themes"
         ]
+      }
+    },
+    "/today/leave-times": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor each person, the first event today that involves them and starts before 10:00 in the household's timezone. People with no such event are left out. All-day events never count; an event on everyone's calendar involves every active person. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-leave-times",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveTimes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "When each person leaves today",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
+      }
+    },
+    "/today/tomorrow": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nTomorrow's events in start order (all-day first), at most 6, with the people involved. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-tomorrows-plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomorrowPlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tomorrow's plan",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
       }
     },
     "/todos": {

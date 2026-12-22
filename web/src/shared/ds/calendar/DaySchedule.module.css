@@ -8,6 +8,13 @@
   min-width: calc(var(--mantine-spacing-xl) * 2.5);
 }
 
+/* On a phone a column wide enough to read a title and a time; the people scroll sideways. */
+@media (max-width: 48em) {
+  .person {
+    min-width: calc(var(--mantine-spacing-xl) * 6);
+  }
+}
+
 .person:not([data-first]) :global(.mantine-DayView-dayViewSlotLabels) {
   display: none;
 }

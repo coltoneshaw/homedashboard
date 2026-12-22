@@ -6,6 +6,7 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Sounds,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -72,6 +73,7 @@ import type {
   LiveHello,
   LivePing,
   MoneyBudget,
+  MoneyKid,
   MoneyCategory,
   MoneyCategoryKind,
   MoneyGroup,
@@ -291,7 +293,7 @@ export function calendarEventDetail(
     location: 'Field 3',
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
-    guests: [{ name: 'Haley', response: 'yes' }],
+    guests: [{ name: 'Jo', response: 'yes' }],
     ...overrides,
   };
 }
@@ -426,13 +428,13 @@ export function settingsInput(overrides: Partial<SettingsInput> = {}): SettingsI
 // ── People and pillars ──────────────────────────────
 
 /**
-Colton, the first of the seed family.
+Alex, the first of the seed family.
 */
 export function person(overrides: Partial<Person> = {}): Person {
   return {
     id: 1,
-    name: 'Colton',
-    initial: 'C',
+    name: 'Alex',
+    initial: 'A',
     color: '#9ec9ff',
     role: 'parent',
     sortOrder: 1,
@@ -449,11 +451,11 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
   return {
     people: [
       person(),
-      person({ id: 2, name: 'Haley', initial: 'H', color: '#ffb3d4', sortOrder: 2, leftCount: 7 }),
+      person({ id: 2, name: 'Jo', initial: 'J', color: '#ffb3d4', sortOrder: 2, leftCount: 7 }),
       person({
         id: 3,
-        name: 'Philip',
-        initial: 'P',
+        name: 'Fi',
+        initial: 'F',
         color: '#9be7b8',
         role: 'kid',
         sortOrder: 3,
@@ -462,7 +464,7 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
       }),
       person({
         id: 4,
-        name: 'Winston',
+        name: 'Wren',
         initial: 'W',
         color: '#cbb8ff',
         role: 'kid',
@@ -478,12 +480,12 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
 export function personDetail(overrides: Partial<PersonDetail> = {}): PersonDetail {
   return {
     id: 1,
-    name: 'Colton',
-    initial: 'C',
+    name: 'Alex',
+    initial: 'A',
     color: '#9ec9ff',
     role: 'parent',
-    birthday: '1988-03-09',
-    ssoSubject: 'colton',
+    birthday: '1990-01-01',
+    ssoSubject: 'alex',
     hasPin: true,
     sortOrder: 1,
     active: true,
@@ -499,8 +501,8 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
       // A kid has no sign-in of any kind, so the optional fields are absent.
       {
         id: 3,
-        name: 'Philip',
-        initial: 'P',
+        name: 'Fi',
+        initial: 'F',
         color: '#9be7b8',
         role: 'kid',
         hasPin: false,
@@ -515,7 +517,7 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
 
 export function personInput(overrides: Partial<PersonInput> = {}): PersonInput {
   return {
-    name: 'Winston',
+    name: 'Wren',
     initial: 'W',
     color: '#cbb8ff',
     role: 'kid',
@@ -591,7 +593,7 @@ export function deviceList(overrides: Partial<DeviceList> = {}): DeviceList {
       // Never opened yet, with an idle time of its own.
       {
         id: 2,
-        name: "Haley's phone",
+        name: "Jo's phone",
         kind: 'browser',
         idleSeconds: 600,
         layoutMode: 'stack',
@@ -614,7 +616,7 @@ export function deviceInput(overrides: Partial<DeviceInput> = {}): DeviceInput {
 }
 
 export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCreated {
-  const token = enrollDevice().token;
+  const code = enrollDevice().token;
   return {
     // Just made, so never seen.
     device: {
@@ -625,8 +627,7 @@ export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCre
       colorScheme: 'auto',
       createdAt: NOW,
     },
-    token,
-    enrollUrl: `http://dashboard.test/enroll#${token}`,
+    enrollUrl: `http://dashboard.test/enroll#${code}`,
     ...overrides,
   };
 }
@@ -668,7 +669,7 @@ export function apiTokenCreated(overrides: Partial<ApiTokenCreated> = {}): ApiTo
 // ── Todos and stars ─────────────────────────────────
 
 /**
-A weekly chore of Philip's, not done yet, worth one star.
+A weekly chore of Fi's, not done yet, worth one star.
 */
 export function todo(overrides: Partial<Todo> = {}): Todo {
   return {
@@ -1160,6 +1161,61 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    ...overrides,
+  };
+}
+
+/**
+What the server sends Fi on their Money screen: a goal, spending money and
+one family goal, as shares and words.
+*/
+export function moneyKid(overrides: Partial<MoneyKid> = {}): MoneyKid {
+  return {
+    goal: {
+      name: 'My new bike',
+      percent: 18,
+      pace: 25,
+      words: 'A little behind',
+      doneBy: '2027-07-01',
+      climb: [
+        { month: '2026-07-01', percent: 0 },
+        { month: '2026-08-01', percent: 4 },
+        { month: '2026-09-01', percent: 9 },
+        { month: '2026-10-01', percent: 14 },
+        { month: '2026-11-01', percent: 16 },
+        { month: '2026-12-01', percent: 18 },
+      ],
+      streak: 3,
+      lastSix: [false, false, false, true, true, true],
+    },
+    spending: {
+      left: 12,
+      words: 'Nearly gone',
+      buysThisWeek: 4,
+      buysByDay: [1, 1, 0, 2, 0, 0, 0],
+      keptByMonth: [
+        { month: '2026-10-01', percent: 15 },
+        { month: '2026-11-01', percent: 8 },
+      ],
+    },
+    family: [
+      { id: 'money.category.c-trip', name: 'Family trip', percent: 40, words: 'Getting there' },
+    ],
+    gone: 45,
+    daysLeft: 17,
+    ...overrides,
+  };
+}
+
+export function sounds(overrides: Partial<Sounds> = {}): Sounds {
+  return {
+    muted: false,
+    quietHours: { enabled: true, start: '21:00', end: '07:00' },
+    quietNow: false,
+    calendars: [
+      { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
+      { feedId: 2, name: 'Haley', chime: false, minutesBefore: 5 },
+    ],
     ...overrides,
   };
 }

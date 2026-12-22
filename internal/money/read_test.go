@@ -2,13 +2,16 @@ package money_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"regexp"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
@@ -45,7 +48,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	}
 	everyday("Everyday")
 	keep(this.AddMonths(-1), "c-eating", "g-everyday", "Everyday", "Eating out", 200_000, 150_000, nil)
-	keep(this, "c-pocket", "g-kids", "Kids", "Philip's pocket money", 40_000, 10_000, nil)
+	keep(this, "c-pocket", "g-kids", "Kids", "Fi's pocket money", 40_000, 10_000, nil)
 	keep(this, "c-camp", "g-saving", "Saving", "Summer camp", 0, 0, func(c *money.Category) {
 		c.TargetKind, c.TargetMilli, c.TargetPercent = source.TargetBalance, 2_000_000, 42
 	})
@@ -54,7 +57,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	keep(this, "c-hidden", "g-everyday", "Everyday", "Old", 100_000, 50_000, func(c *money.Category) { c.Hidden = true })
 	keep(this, "c-empty", "g-everyday", "Everyday", "Unused", 0, 0, nil)
 
-	philip, winston := env.Person(t, "Philip").ID, env.Person(t, "Winston").ID
+	fi, wren := env.Person(t, "Fi").ID, env.Person(t, "Wren").ID
 	parent, wall := env.AsParent(t), env.AsDevice(t)
 	read := func(c *apitest.Client) wire.MoneyBudget {
 		t.Helper()
@@ -82,7 +85,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 		t.Helper()
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+thing, in), http.StatusOK)
 	}
-	all := []string{"Eating out", "Groceries", "Philip's pocket money", "Summer camp"}
+	all := []string{"Eating out", "Fi's pocket money", "Groceries", "Summer camp"}
 
 	// A parent is sent all of it, as shares: the month, how much of each
 	// limit is used, how far along the pot is, and the year of each.
@@ -98,31 +101,22 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	if by["Groceries"].Percent != 52 || by["Groceries"].Kind != "limit" || by["Groceries"].Group != "Everyday" ||
 		eating.Percent != 132 || eating.ID != "money.category.c-eating" || len(eating.Months) != 2 ||
 		eating.Months[0].Percent != 75 || eating.Months[0].Month != this.AddMonths(-1).String() || eating.Months[1].Percent != 132 ||
-		camp.Kind != "pot" || camp.Percent != 42 || by["Philip's pocket money"].Percent != 25 {
+		camp.Kind != "pot" || camp.Percent != 42 || by["Fi's pocket money"].Percent != 25 {
 		t.Fatalf("the shares a parent is sent: %+v", whole.Categories)
 	}
-	// Never an amount: nothing in the answer is as long as the smallest of
-	// the amounts kept, and none of them is in it.
-	resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/money/budget", nil)
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if err != nil || regexp.MustCompile(`\d{5,}|412|263|milli|budgeted|spent`).Match(body) {
-		t.Fatalf("an amount in the answer (%v): %s", err, body)
-	}
-
 	// Until a parent says otherwise it is the parents' alone.
 	want("the wall", wall)
-	want("a child", env.AsPerson(t, philip))
+	want("a child", env.AsPerson(t, fi))
 	want("a token that only reads", env.AsService(t, "read"))
-	want("the other parent", env.AsPerson(t, env.Person(t, "Haley").ID), all...)
+	want("the other parent", env.AsPerson(t, env.Person(t, "Jo").ID), all...)
 	want("a token with the admin scope", env.AsService(t, "admin"), all...)
 	apitest.WantStatus(t, apitest.Do(t, env.Anonymous(), http.MethodGet, "/api/v1/money/budget", nil), http.StatusUnauthorized)
 
 	// One category given to one child: he is sent that and nothing else,
 	// and nobody else is sent anything.
-	rule("money.category.c-pocket", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philip}})
-	want("the child it was given to", env.AsPerson(t, philip), "Philip's pocket money")
-	want("another child", env.AsPerson(t, winston))
+	rule("money.category.c-pocket", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
+	want("the child it was given to", env.AsPerson(t, fi), "Fi's pocket money")
+	want("another child", env.AsPerson(t, wren))
 	want("the wall", wall)
 	want("a parent", parent, all...)
 
@@ -130,18 +124,20 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	// of them is nearer, and wins.
 	rule("money.group.g-everyday", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Eating out", "Groceries")
-	want("the child", env.AsPerson(t, philip), "Eating out", "Groceries", "Philip's pocket money")
-	want("another child", env.AsPerson(t, winston), "Eating out", "Groceries")
+	// A child is sent only what names them: what is for everyone is the
+	// family's, and a child reads the family's goals from GET /money/kid.
+	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
+	want("another child", env.AsPerson(t, wren))
 	rule("money.category.c-eating", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "Groceries")
-	want("the child", env.AsPerson(t, philip), "Groceries", "Philip's pocket money")
+	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
 	want("a parent", parent, all...)
 
 	// The whole budget given to everyone still leaves what a nearer rule
 	// holds back.
 	rule("money.budget", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Groceries", "Summer camp")
-	want("another child", env.AsPerson(t, winston), "Groceries", "Summer camp")
+	want("another child", env.AsPerson(t, wren))
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/money.budget", nil), http.StatusNoContent)
 
 	// A group renamed in the budget is the same group: its rule stays, and
@@ -155,6 +151,143 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 		return thing.ID == "money.category.c-groceries" && thing.Parent == "money.group.g-everyday"
 	}) {
 		t.Fatalf("the renamed group as Admin lists it: %+v", listed.Things)
+	}
+}
+
+// amountWords are the words of the amounts' fields: none of them is in an
+// answer to anyone but a parent, and the figures behind them are not either.
+var amountWords = regexp.MustCompile(`amounts|[sS]pentCents|limitCents|savedCents|targetCents|\d{5,}|412|263`)
+
+// Amounts go to a parent and to nobody else: not the family view, not a
+// child, not a locked wall, not a token that only reads, and not a parent
+// whose PIN has run out. The amounts are not in their JSON at all.
+func TestAmountsAreSentToAParentOnly(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	ctx := context.WithoutCancel(t.Context())
+	this := dates.Of(apitest.Now).MonthStart()
+	keep := func(month dates.Date, ref, name string, budgeted, spent int64, more func(*money.Category)) {
+		t.Helper()
+		c := money.Category{
+			Ref: ref, Month: month, GroupRef: "g", Group: "Group", Name: name,
+			BudgetedMilli: budgeted, SpentMilli: spent, BalanceMilli: budgeted - spent,
+		}
+		if more != nil {
+			more(&c)
+		}
+		if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep(this, "c-groceries", "Groceries", 800_000, 412_340, nil)
+	keep(this, "c-eating", "Eating out", 200_000, 263_000, nil)
+	keep(this, "c-camp", "Summer camp", 0, 0, func(c *money.Category) {
+		c.BalanceMilli = 840_000
+		c.TargetKind, c.TargetMilli, c.TargetPercent = source.TargetBalance, 2_000_000, 42
+	})
+	// Spending on two days.
+	for i, amount := range []int64{-300_000, -112_340} {
+		if err := money.SaveTransaction(ctx, env.DB, &money.Transaction{
+			Ref: "t" + string(rune('a'+i)), AccountRef: "a", CategoryRef: "c-groceries",
+			On: this.AddDays(i), AmountMilli: amount, Cleared: source.IsCleared,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	fi := env.Person(t, "Fi").ID
+	parent := env.AsParent(t)
+	everything := func(thing string) {
+		t.Helper()
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/"+thing,
+			wire.VisibilityInput{Audience: "everyone"}), http.StatusOK)
+	}
+	// The whole budget is for everyone, so every reader has something to be
+	// sent, and the only difference between them is who they are.
+	everything("money.budget")
+
+	body := func(c *apitest.Client) (string, wire.MoneyBudget) {
+		t.Helper()
+		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/money/budget", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		raw, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got wire.MoneyBudget
+		if err := json.Unmarshal(raw, &got); err != nil {
+			t.Fatal(err)
+		}
+		return string(raw), got
+	}
+
+	// A wall a parent has locked and left, with nobody on it.
+	locked := env.AsDevice(t)
+	pin, _, err := env.Auth.OpenPinSession(ctx, locked.DeviceID, env.Person(t, "Alex").ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := locked.With("X-Signed-In", "yes")
+	by.SetCookie(auth.PinCookieName, pin)
+	apitest.WantStatus(t, apitest.Do(t, by, http.MethodPut, "/api/v1/session/lock", wire.ScreenLock{IsLocked: true}), http.StatusOK)
+
+	for name, c := range map[string]*apitest.Client{
+		"the family view": env.AsDevice(t),
+		"a locked wall":   locked,
+		"a reading token": env.AsService(t, "read"),
+		"a writing token": env.AsService(t, "write"),
+	} {
+		raw, got := body(c)
+		if len(got.Categories) != 3 || amountWords.MatchString(raw) {
+			t.Fatalf("%s is sent an amount (%d categories): %s", name, len(got.Categories), raw)
+		}
+	}
+
+	// A child is sent the categories that name them, and here none does:
+	// the whole budget given to everyone is the family's, not theirs.
+	if raw, got := body(env.AsPerson(t, fi)); len(got.Categories) != 0 || len(got.Groups) != 0 || amountWords.MatchString(raw) {
+		t.Fatalf("a child is sent the family's budget: %s", raw)
+	}
+
+	// A parent is sent them, in whole cents.
+	raw, got := body(parent)
+	named := map[string]wire.MoneyCategory{}
+	for _, c := range got.Categories {
+		named[c.Name] = c
+	}
+	g, e, camp := named["Groceries"].Amounts, named["Eating out"].Amounts, named["Summer camp"].Amounts
+	if g == nil || e == nil || camp == nil {
+		t.Fatalf("a parent is sent no amounts: %s", raw)
+	}
+	if *g.SpentCents != 41_234 || *g.LimitCents != 80_000 || *e.SpentCents != 26_300 || *e.LimitCents != 20_000 ||
+		g.SavedCents != nil || *camp.SavedCents != 84_000 || *camp.TargetCents != 200_000 || camp.SpentCents != nil {
+		t.Fatalf("the amounts a parent is sent: groceries %+v, eating out %+v, camp %+v", g, e, camp)
+	}
+	if got.Total == nil || got.Total.Amounts == nil || got.Total.Amounts.SpentCents != 67_534 || got.Total.Amounts.LimitCents != 100_000 ||
+		len(got.Groups) != 1 || got.Groups[0].Amounts == nil {
+		t.Fatalf("the month's amounts a parent is sent: %+v", got.Total)
+	}
+	if first := got.Spending[0]; first.SpentCents == nil || *first.SpentCents != 30_000 || *got.Spending[1].SpentCents != 11_234 ||
+		*got.Spending[2].SpentCents != 0 {
+		t.Fatalf("the days a parent is sent: %+v", got.Spending)
+	}
+	if len(got.Savings) == 0 || got.Savings[len(got.Savings)-1].SavedCents == nil ||
+		*got.Savings[len(got.Savings)-1].SavedCents != 84_000 || *got.Savings[len(got.Savings)-1].TargetCents != 200_000 {
+		t.Fatalf("the savings a parent is sent: %+v", got.Savings)
+	}
+
+	// A parent who is on a locked wall is still a parent.
+	if _, onLocked := body(by); onLocked.Categories[0].Amounts == nil {
+		t.Fatal("a parent on a locked wall is sent no amounts")
+	}
+
+	// A parent's PIN runs out when nobody touches the screen, and the next
+	// read is shares only.
+	env.Clock.Advance(6 * time.Minute)
+	raw, got = body(parent)
+	if len(got.Categories) != 3 || amountWords.MatchString(raw) {
+		t.Fatalf("a PIN that has run out is sent an amount: %s", raw)
 	}
 }
 

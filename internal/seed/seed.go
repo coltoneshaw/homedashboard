@@ -101,14 +101,14 @@ type familyMember struct {
 // family is the sample household, in order. Birthdays and PINs are samples
 // to replace in Admin.
 var family = []familyMember{
-	{"Colton", "C", "#9ec9ff", auth.RoleParent, dates.New(1988, time.March, 9), "1234"},
-	{"Haley", "H", "#ffb3d4", auth.RoleParent, dates.New(1989, time.June, 21), "4321"},
-	{"Philip", "P", "#9be7b8", auth.RoleKid, dates.New(2017, time.September, 12), ""},
-	{"Winston", "W", "#cbb8ff", auth.RoleKid, dates.New(2020, time.April, 18), ""},
+	{"Alex", "A", "#9ec9ff", auth.RoleParent, dates.New(1990, time.January, 1), "1234"},
+	{"Jo", "J", "#ffb3d4", auth.RoleParent, dates.New(1990, time.January, 1), "4321"},
+	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2016, time.January, 1), ""},
+	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2019, time.January, 1), ""},
 }
 
-// Family creates the four sample people (Colton and Haley, parents; Philip
-// and Winston, kids) and returns them in order. They have no PINs: a test
+// Family creates the four sample people (Alex and Jo, parents; Fi
+// and Wren, kids) and returns them in order. They have no PINs: a test
 // that needs one sets it with tiny hash parameters, and Run sets the sample
 // ones.
 func Family(ctx context.Context, db *store.DB) ([]store.Person, error) {
@@ -217,11 +217,11 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 		}
 	}
 
-	_, token, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
+	_, code, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: wall device: %w", err)
 	}
-	result.EnrollURL = authSvc.EnrollURL(token)
+	result.EnrollURL = authSvc.EnrollURL(code)
 
 	if _, err := db.StarsRulesUpdate(ctx, store.StarRules{
 		StarsPerWeeklyJob: 1, StarsPerMonthlyJob: 3, SpinCost: 20,

@@ -86,7 +86,7 @@ describe('IntegrationsAdmin', () => {
       accounts: [
         integrationAccount({
           personId: 2,
-          label: 'haley@example.test',
+          label: 'jo@example.test',
           state: 'failing',
           failure: 'It needs connecting again.',
         }),
@@ -112,8 +112,8 @@ describe('IntegrationsAdmin', () => {
       await screen.findByRole('list', { name: 'Connected to Google Calendar' }),
     );
     // Whose profile, and which account it turned out to be.
-    expect(accounts.getByText('Haley')).toBeVisible();
-    expect(accounts.getByText('haley@example.test')).toBeVisible();
+    expect(accounts.getByText('Jo')).toBeVisible();
+    expect(accounts.getByText('jo@example.test')).toBeVisible();
     expect(accounts.getByText('It needs connecting again.')).toBeVisible();
 
     // Another account is for whoever is picked, and only those without one
@@ -122,19 +122,19 @@ describe('IntegrationsAdmin', () => {
     const who = within(
       await screen.findByRole('dialog', { name: 'Whose Google Calendar account is it?' }),
     );
-    expect(who.queryByRole('button', { name: /Haley/ })).toBeNull();
-    await userEvent.click(who.getByRole('button', { name: /Winston/ }));
+    expect(who.queryByRole('button', { name: /Jo/ })).toBeNull();
+    await userEvent.click(who.getByRole('button', { name: /Wren/ }));
     await waitFor(() => {
       expect(location.hash).toBe('#sent-to-google-4');
     });
 
     // One that is failing is connected again as the same profile.
-    await userEvent.click(accounts.getByRole('button', { name: 'Connect Haley again' }));
+    await userEvent.click(accounts.getByRole('button', { name: 'Connect Jo again' }));
     await waitFor(() => {
       expect(location.hash).toBe('#sent-to-google-2');
     });
 
-    await userEvent.click(accounts.getByRole('button', { name: 'Disconnect Haley' }));
+    await userEvent.click(accounts.getByRole('button', { name: 'Disconnect Jo' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Disconnect' }),
     );

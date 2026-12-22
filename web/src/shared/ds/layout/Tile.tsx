@@ -137,6 +137,7 @@ export function Tile({
     >
       <Panel
         p={tone === 'group' && !color ? 0 : 'lg'}
+        miw={0}
         h="100%"
         kind={surface}
         {...(color && !isOff ? { bg: color } : {})}
@@ -144,13 +145,15 @@ export function Tile({
       >
         {/* What is inside a tile is not in the board's place; only the tile is. */}
         <TileFrameContext value={undefined}>
-          <Stack gap="md" h="100%">
+          <Stack gap="md" h="100%" miw={0}>
             {label ? (
-              <Group justify="space-between" wrap="nowrap">
-                <Text kind="label">{label}</Text>
-                <Group gap="sm" wrap="nowrap">
+              <Group justify="space-between" wrap="nowrap" miw={0}>
+                <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+                  {label}
+                </Text>
+                <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
                   {hint ? (
-                    <Text size="sm" tone="quiet">
+                    <Text size="sm" tone="quiet" truncate="end">
                       {hint}
                     </Text>
                   ) : null}

@@ -3,7 +3,16 @@ import type { Day } from '@/lib/dates';
 import type { Schedule } from '@/lib/wire';
 import type { Placement } from './widget';
 
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+/**
+A tile of the board, named, for the picker of what shows in its place.
+*/
+export interface BoardTile {
+  id: string;
+  name: string;
+  schedule?: Schedule;
+}
+
+export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const ALL_HOURS = (1 << 24) - 1;
 
 /**
@@ -109,4 +118,34 @@ export function shownAt(
     if (standIn && isOn(standIn.schedule, today, minutes)) shown.push(standIn);
   }
   return shown;
+}
+
+/**
+Seven masks, Monday first, with one hour turned on or off.
+*/
+export function paintHour(
+  hours: readonly number[],
+  day: number,
+  hour: number,
+  isLit: boolean,
+): number[] {
+  return hours.map((mask, index) => {
+    if (index !== day) return mask;
+    return isLit ? mask | (1 << hour) : mask & ~(1 << hour);
+  });
+}
+
+/**
+Whether an hour of a day is on in seven masks.
+*/
+export function isHourOn(hours: readonly number[], day: number, hour: number): boolean {
+  return ((hours[day] ?? 0) >> hour) % 2 === 1;
+}
+
+/**
+Tiles that may stand in for this one: any other on its board, except one
+that this tile already stands in for (two cannot stand in for each other).
+*/
+export function standIns(selfId: string | undefined, tiles: readonly BoardTile[]): BoardTile[] {
+  return tiles.filter((tile) => tile.id !== selfId && tile.schedule?.replaceWith !== selfId);
 }

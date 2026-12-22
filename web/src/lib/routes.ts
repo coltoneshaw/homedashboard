@@ -38,6 +38,7 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
@@ -50,6 +51,7 @@ import type {
   MoneyCategoryKindInput,
   MoneyCategoryKinds,
   MoneyComing,
+  MoneyKid,
   MoneyReview,
   NewsHeadlines,
   Notice,
@@ -76,6 +78,7 @@ import type {
   Themes,
   TodoList,
   TodoResult,
+  TomorrowPlan,
   Visibility,
   VisibilityInput,
   Weather,
@@ -132,6 +135,7 @@ export interface Routes {
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
+  'GET /money/kid': { response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
@@ -161,6 +165,8 @@ export interface Routes {
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/leave-times': { response: LeaveTimes };
+  'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
   'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };

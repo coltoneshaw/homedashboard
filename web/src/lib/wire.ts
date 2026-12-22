@@ -449,11 +449,9 @@ export interface DeviceInput {
 export interface DeviceCreated {
   device: Device;
   /**
-   * Token is shown once; only its hash is stored.
-   */
-  token: string;
-  /**
    * EnrollURL is the address to open on the device, also drawn as a QR code.
+   * It carries a single-use code that lapses after an hour, never the
+   * device's own token. Shown once.
    */
   enrollUrl: string;
 }
@@ -1519,7 +1517,36 @@ export interface MoneyMonth {
   percent: number /* int */;
 }
 /**
- * MoneyCategory is one category of the budget as a share, never an amount.
+ * MoneyAmounts is what a category holds in money, in whole cents. Only a
+ * parent is ever sent one (see MoneyBudget); everyone else's answer has no
+ * "amounts" at all.
+ */
+export interface MoneyAmounts {
+  /**
+   * SpentCents and LimitCents are set for a limit: what has been spent
+   * this month, and what there was to spend (spent and what is left), the
+   * two the share is worked out from.
+   */
+  spentCents?: number /* int64 */;
+  limitCents?: number /* int64 */;
+  /**
+   * SavedCents and TargetCents are set for a pot: what it holds now and,
+   * when it has one, what it aims for.
+   */
+  savedCents?: number /* int64 */;
+  targetCents?: number /* int64 */;
+}
+/**
+ * MoneySpend is what several limits spent this month, in whole cents, and
+ * what there was to spend in them. Only a parent is sent one.
+ */
+export interface MoneySpend {
+  spentCents: number /* int64 */;
+  limitCents: number /* int64 */;
+}
+/**
+ * MoneyCategory is one category of the budget as a share. Its amount is
+ * sent to a parent only.
  */
 export interface MoneyCategory {
   /**
@@ -1549,10 +1576,19 @@ export interface MoneyCategory {
    * month last. A month the category had no limit or target in is left out.
    */
   months: MoneyMonth[];
+  /**
+   * Amounts is the category in money. Absent unless the reader is a
+   * parent.
+   */
+  amounts?: MoneyAmounts;
 }
 /**
  * MoneyBudget is the answer from GET /api/v1/money/budget: this month's
- * budget as its reader may see it. No amount of money is in it.
+ * budget as its reader may see it. It is shares, and no amount of money, for
+ * everyone but a parent: a parent (signed in by PIN at the wall, or through
+ * the proxy, or a token with the admin scope) is also sent the amounts, in
+ * the "amounts" and "...Cents" fields, which are left out of every other
+ * reader's JSON altogether.
  */
 export interface MoneyBudget {
   /**
@@ -1590,13 +1626,14 @@ export interface MoneyBudget {
   /**
    * Spending is each day of the month so far as a share of the month's
    * busiest day, over the limits the reader may see. Every day from the
-   * 1st to today is in it, a day with nothing spent too. Never an amount.
+   * 1st to today is in it, a day with nothing spent too. Only a parent
+   * is sent the amounts (SpentCents).
    */
   spending: MoneyDay[];
   /**
    * Savings is the pots the reader may see, added up, at the end of each
    * month that is kept: the oldest month first and this month last. Empty
-   * when they may see no pot. Never a balance.
+   * when they may see no pot. A balance is sent only to a parent (SavedCents).
    */
   savings: MoneySavings[];
   /**
@@ -1625,6 +1662,11 @@ export interface MoneyDay {
    * 4 the rest.
    */
   level: number /* int */;
+  /**
+   * SpentCents is what was spent that day, in whole cents. Absent unless
+   * the reader is a parent.
+   */
+  spentCents?: number /* int64 */;
 }
 /**
  * MoneySavings is the savings at the end of one month, as shares.
@@ -1645,6 +1687,13 @@ export interface MoneySavings {
    * when the pots have no target.
    */
   ofTarget?: number /* int */;
+  /**
+   * SavedCents is what the pots held at the end of that month, and
+   * TargetCents what their targets add up to (absent when none has one),
+   * in whole cents. Absent unless the reader is a parent.
+   */
+  savedCents?: number /* int64 */;
+  targetCents?: number /* int64 */;
 }
 /**
  * MoneyWentShare is one category's share of this month's spending.
@@ -1661,7 +1710,7 @@ export interface MoneyWentShare {
   percent: number /* int */;
 }
 /**
- * MoneyGroup is several limits taken together, as a share, never an amount:
+ * MoneyGroup is several limits taken together, as a share (and a parent also gets the amounts):
  * a group of the budget, or all of it.
  */
 export interface MoneyGroup {
@@ -1681,6 +1730,11 @@ export interface MoneyGroup {
    * last, over the same categories.
    */
   months: MoneyMonth[];
+  /**
+   * Amounts is what those limits spent this month and had to spend.
+   * Absent unless the reader is a parent.
+   */
+  amounts?: MoneySpend;
 }
 /**
  * MoneyComing is the answer from GET /api/v1/money/coming: what is
@@ -1791,6 +1845,114 @@ export interface MoneyCategoryKindInput {
    * Kind is spending, building, or target to leave it to its target.
    */
   kind: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyKid is the answer from GET /api/v1/money/kid: what a child is sent on
+ * their Money screen, as shares and words. Never an amount, and nothing of
+ * a sibling's or of the family's budget: only their own saving goal, their
+ * own spending money and the goals the whole family shares.
+ */
+export interface MoneyKid {
+  /**
+   * Goal is the building-up category a parent gave this child. Left out
+   * when they have none.
+   */
+  goal?: MoneyKidGoal;
+  /**
+   * Spending is the spending category a parent gave this child. Left out
+   * when they have none.
+   */
+  spending?: MoneyKidSpending;
+  /**
+   * Family are the building-up categories a parent showed to everyone.
+   */
+  family: MoneyKidFamilyGoal[];
+  /**
+   * Gone is how much of this month has passed, 0 to 100, and DaysLeft how
+   * many days of it are left, today included.
+   */
+  gone: number /* int */;
+  daysLeft: number /* int */;
+}
+/**
+ * MoneyKidGoal is a child's own saving goal.
+ */
+export interface MoneyKidGoal {
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Pace is where the goal would be today if it kept to its plan, 0 to 100.
+   */
+  pace: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Ahead of plan", "On
+   * track", "A little behind" or "Reached".
+   */
+  words: 'Ahead of plan' | 'On track' | 'A little behind' | 'Reached';
+  /**
+   * DoneBy is the first day of the month it is done at the pace so far.
+   * Left out when it is already done or is not moving.
+   */
+  doneBy?: string;
+  /**
+   * Climb is how far along it was at the end of each of the last six
+   * months, the oldest first.
+   */
+  climb: MoneyMonth[];
+  /**
+   * Streak is how many months in a row, ending this month, something was
+   * set aside; LastSix is whether each of the last six months had, the
+   * oldest first.
+   */
+  streak: number /* int */;
+  lastSix: boolean[];
+}
+/**
+ * MoneyKidSpending is a child's own spending money.
+ */
+export interface MoneyKidSpending {
+  /**
+   * Left is how much of this month's spending money is left, 0 to 100.
+   */
+  left: number /* int */;
+  /**
+   * Words say how it is going and never scold: "Room to spare", "Some
+   * left", "Nearly gone" or "All used up".
+   */
+  words: 'Room to spare' | 'Some left' | 'Nearly gone' | 'All used up';
+  /**
+   * BuysThisWeek is how many buys there were this week; BuysByDay is how
+   * many on each day, Monday first. Counts, never amounts.
+   */
+  buysThisWeek: number /* int */;
+  buysByDay: number /* int */[];
+  /**
+   * KeptByMonth is how much was left over at the end of each earlier
+   * month (up to six), the oldest first, 0 to 100.
+   */
+  keptByMonth: MoneyMonth[];
+}
+/**
+ * MoneyKidFamilyGoal is a goal the whole family shares.
+ */
+export interface MoneyKidFamilyGoal {
+  /**
+   * ID is "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Words say how far along it is: "Just starting", "Getting there", "On
+   * track", "Almost there" or "Reached".
+   */
+  words: 'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached';
 }
 
 //////////
@@ -2068,6 +2230,12 @@ export interface StartPinSession {
    * signing anyone in. For the things on the wall only a grown-up does.
    */
   parentOnly?: boolean;
+  /**
+   * PersonID names who the PIN must belong to, for a screen that asks one
+   * person for theirs. Another person's PIN, even a right one, is a wrong
+   * guess and opens nothing. Left out, the PIN says who is there.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * Settings is the household's settings.
@@ -2589,6 +2757,79 @@ export interface Themes {
  */
 export interface ThemeShownInput {
   theme: string;
+}
+
+//////////
+// source: today.go
+
+/**
+ * LeaveTime is when one person has to be out of the door today: the start of
+ * the first event today that involves them and begins before 10:00.
+ */
+export interface LeaveTime {
+  /**
+   * PersonID is who is leaving.
+   */
+  personId: number /* int64 */;
+  /**
+   * Start is when the event starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * Title is the event as Calendar shows it to the wall: "Busy" for a
+   * calendar that only shows its times, "Appointment" for a health one.
+   */
+  title: string;
+}
+/**
+ * LeaveTimes is the answer from GET /api/v1/today/leave-times.
+ */
+export interface LeaveTimes {
+  /**
+   * LeaveTimes are sorted by start, then by who comes first in the family.
+   * A person with no event before 10:00 is left out.
+   */
+  leaveTimes: LeaveTime[];
+}
+/**
+ * PlanItem is one thing on tomorrow's plan.
+ */
+export interface PlanItem {
+  /**
+   * Start is when it starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time: the tile says "all day".
+   */
+  isAllDay: boolean;
+  /**
+   * Title is as Calendar shows it to the wall.
+   */
+  title: string;
+  /**
+   * PersonIDs are who it involves, in the family's order; everyone's
+   * events list every active person.
+   */
+  personIds: number /* int64 */[];
+}
+/**
+ * TomorrowPlan is the answer from GET /api/v1/today/tomorrow.
+ */
+export interface TomorrowPlan {
+  /**
+   * Date is tomorrow, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Items are tomorrow's events in start order, all-day ones first, at
+   * most 6.
+   */
+  items: PlanItem[];
+  /**
+   * More is how many further events there are beyond the 6 shown.
+   */
+  more: number /* int */;
 }
 
 //////////

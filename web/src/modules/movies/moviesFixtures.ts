@@ -197,7 +197,7 @@ The film picked for this Friday when the screen opens.
 export const sampleFridayPick = 'f-owl';
 
 /**
-Requests already made when the screen opens. Philip is waiting, Winston's is on its way.
+Requests already made when the screen opens. Fi is waiting, Wren's is on its way.
 */
 export const sampleRequests: Readonly<Record<string, FilmRequest>> = {
   'f-otters': { askedBy: 3, status: 'waiting' },
