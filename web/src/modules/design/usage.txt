@@ -12,7 +12,7 @@
   photo={{ src: recipe.photo, alt: 'Chicken fajitas' }}
   sides={['rice', 'guacamole']}
   facts={['30 minutes', 'Start at 5:30']}
-  cook={haley}
+  cook={jo}
   onRecipe={openRecipe}
 />
 
@@ -33,15 +33,21 @@
 
 ### TickRow
 <TickRow label="Take out the bins" isDone={isDone} onChange={setIsDone} />
-<TickRow label="Long run, 8 miles" detail="Saturday" color={haley.color} aside={<Badge color="sun">Weekly</Badge>} isDone={isDone} onChange={setIsDone} />
+<TickRow label="Long run, 8 miles" detail="Saturday" color={jo.color} aside={<Badge color="sun">Weekly</Badge>} isDone={isDone} onChange={setIsDone} />
+
+### RowList
+<RowList label="Pots" total={5}>
+  <ListRow name="Holiday" detail={countOf(1, 'transaction')} value={<Badge>50%</Badge>} />
+</RowList>
+// rows that fit: rowsForSize(size, [3, 7, 11]) — one, two, three cells tall
 
 ### TickRow, large
-<TickRow size="lg" label="Feed the dogs" color={philip.color} isDone={isDone} onChange={setIsDone} />
+<TickRow size="lg" label="Feed the dogs" color={fi.color} isDone={isDone} onChange={setIsDone} />
 
 ### PersonCard
 <PersonCard
-  name={philip.name}
-  color={philip.color}
+  name={fi.name}
+  color={fi.color}
   todos={todos}
   onToggle={toggle}
   goal="Read 20 books · 12 done"
@@ -65,22 +71,16 @@
 <PaceBar value={42} pace={48} label="Summer camp fund" />
 
 ### MarkRow
-<MarkRow marks={[{ label: 'M', state: 'done' }, { label: 'T', state: 'missed' }]} label="Workouts this week" color={colton.color} />
-
-### Trend
-<Trend values={[{ on: '2026-11-01', value: 4 }, { on: '2026-12-01', value: 9 }]} due={[{ on: '2026-11-01', value: 6 }, { on: '2026-12-01', value: 9 }]} label="Books read" format={(value) => `${value} books`} />
-
-### StepList
-<StepList steps={[{ id: 1, label: 'Pick a date', state: 'done' }, { id: 2, label: 'Book the hall', state: 'next' }]} label="Plan the party" limit={3} />
+<MarkRow marks={[{ label: 'M', state: 'done' }, { label: 'T', state: 'missed' }]} label="Workouts this week" color={alex.color} />
 
 ### Ladder
-<Ladder steps={[{ label: '3 mi', height: 3, state: 'done' }]} label="Half marathon training" color={haley.color} />
+<Ladder steps={[{ label: '3 mi', height: 3, state: 'done' }]} label="Half marathon training" color={jo.color} />
 
 ### Countdown
 <Countdown count={11} unit="sleeps" until="until Christmas" />
 
 ### StarRow
-<StarRow earned={[philip.color, winston.color]} total={20} />
+<StarRow earned={[fi.color, wren.color]} total={20} />
 
 ### Tile
 <Tile label="Everyone's day" isRaised>…</Tile>
@@ -90,14 +90,14 @@
 ### Tile tones
 <Tile tone="dark">…</Tile>
 <Tile tone="sun">…</Tile>
-<Tile color={winston.color}>…</Tile>
+<Tile color={wren.color}>…</Tile>
 <Tile tone="empty">…</Tile>
 
 ### Tile count and TileGrid
 <TileGrid columns={{ base: 1, md: 4 }}>
   <Tile size="large" label="Groceries" count={left} countLabel="to buy">…</Tile>
   <Tile size="square">…</Tile>
-  <Tile size="tall" color={winston.color} count={jobsLeft} countLabel="jobs left">…</Tile>
+  <Tile size="tall" color={wren.color} count={jobsLeft} countLabel="jobs left">…</Tile>
   <Tile size="wide" tone="quiet">…</Tile>
   <Tile size="full">…</Tile>
 </TileGrid>
@@ -128,14 +128,14 @@
 <Badge tone="family">Needs a push</Badge>
 <Badge tone="attention">Behind</Badge>
 <Badge tone="good">Done</Badge>
-<Badge personColor={haley.color}>Haley</Badge>
+<Badge personColor={jo.color}>Jo</Badge>
 
 ### Callout
 <Callout kind="error" title="That did not save">{error.message}</Callout>
 <Callout kind="success" title="Saved" />
 
 ### PersonAvatar
-<PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
+<PersonAvatar name={fi.name} color={fi.color} size="lg" left={2} />
 
 ### Dock
 <Dock
@@ -157,8 +157,8 @@
 <SpinWheel prizes={prizes} turn={turn} onSpin={spin} isSpinning={isSpinning} />
 
 ### GoalCard
-<GoalCard title="Read 20 books" pillar="Learning" owners={[philip]} status="on-track" standing="12 of 20 books">
-  <Segments total={20} filled={12} label="Read 20 books" color={philip.color} size="sm" />
+<GoalCard title="Read 20 books" pillar="Learning" owners={[fi]} status="on-track" standing="12 of 20 books">
+  <Segments total={20} filled={12} label="Read 20 books" color={fi.color} size="sm" />
 </GoalCard>
 
 ### PageBar
@@ -186,13 +186,13 @@
 <WeekAhead
   now={{ temperature: 34, sky: 'cloud', summary: 'Cloudy', note: 'Snow after 4' }}
   days={days}
-  spans={[{ id: 'away', title: 'Colton away', color: colton.color, from: '2026-12-16', to: '2026-12-17' }]}
+  spans={[{ id: 'away', title: 'Alex away', color: alex.color, from: '2026-12-16', to: '2026-12-17' }]}
 />
 
 ### MealCard
 <MealCard
   day="Tue 15"
-  meal={{ title: 'Pulled pork', photo: recipe.photo, sides: ['coleslaw'], cook: colton, ahead: { note: 'Start by 9 am', isDone: false } }}
+  meal={{ title: 'Pulled pork', photo: recipe.photo, sides: ['coleslaw'], cook: alex, ahead: { note: 'Start by 9 am', isDone: false } }}
   onOpen={openRecipe}
   onAheadToggle={tickAhead}
 />
@@ -304,3 +304,19 @@ const isHidden = useIsNumbersHidden();
     footer="That is everything."
   />
 </Tile>
+### ViewSwitcher and PeriodNav
+<Page title="Calendar"
+  controls={<>
+    <ViewSwitcher label="Calendar view" options={[{ value: 'today', label: 'Today' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} value={view} onChange={setView} />
+    <PeriodLabel>December 2026</PeriodLabel>
+  </>}
+  actions={<PeriodNav backLabel="Previous week" forwardLabel="Next week" onBack={back} onToday={today} onForward={forward} />}
+>
+
+### CategoryBars
+<CategoryBars label="Limits" closeAt={85} categories={[{ id: 'a', name: 'Alpha', percent: 90, amount: '90 of 100' }]} />
+// amount is drawn only when given
+
+### SpendCalendar
+<SpendCalendar month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" />
+// levels: 0 to 4 per day, index 0 is the 1st

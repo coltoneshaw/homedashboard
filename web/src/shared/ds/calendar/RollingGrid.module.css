@@ -1,0 +1,110 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+}
+
+.weekday {
+  text-transform: uppercase;
+}
+
+.day {
+  min-height: calc(var(--mantine-spacing-xl) * 2.5);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-xs);
+  background: var(--mantine-color-body);
+  container-type: inline-size;
+}
+
+.day[data-today] {
+  background: var(--mantine-color-sun-filled);
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+  width: 100%;
+  min-width: 0;
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-xl);
+  background: var(--event-bg);
+  color: var(--mantine-color-black);
+  font-size: var(--mantine-font-size-xs);
+  text-align: left;
+}
+
+.event[data-merged] {
+  background-image: linear-gradient(90deg, var(--half-from) 50%, var(--half-to) 50%);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  flex-shrink: 0;
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--wall-border-width) solid currentcolor;
+  border-radius: var(--mantine-radius-xl);
+  background: var(--mantine-color-body);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+}
+
+/* The title wraps (two lines at most) so it reads in full on a laptop. */
+.title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.dot {
+  display: none;
+  flex-shrink: 0;
+  width: 0.75em;
+  height: 0.75em;
+  border: var(--wall-border-width) solid currentcolor;
+  border-radius: 50%;
+  background-image: linear-gradient(90deg, var(--half-from) 50%, var(--half-to) 50%);
+}
+
+/* A cell too narrow for the tag beside the title: the tag drops under it. */
+@container (max-width: 12em) {
+  .event {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .title {
+    flex-basis: 100%;
+  }
+}
+
+/* The phone cell: a two-colour dot marks a merged event, kept inside the cell. */
+@container (max-width: 7em) {
+  .tag {
+    display: none;
+  }
+
+  .dot {
+    display: inline-block;
+  }
+}
+
+/* "Jan" under the 1: where a new month starts. */
+.month {
+  line-height: 1;
+}

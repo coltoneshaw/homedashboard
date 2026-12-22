@@ -13,8 +13,8 @@ function familyServer() {
   let people: PersonDetail[] = [
     {
       id: 1,
-      name: 'Colton',
-      initial: 'C',
+      name: 'Alex',
+      initial: 'A',
       color: '#9ec9ff',
       role: 'parent',
       hasPin: true,
@@ -24,8 +24,8 @@ function familyServer() {
     },
     {
       id: 2,
-      name: 'Haley',
-      initial: 'H',
+      name: 'Jo',
+      initial: 'J',
       color: '#ffb3d1',
       role: 'parent',
       hasPin: true,
@@ -35,8 +35,8 @@ function familyServer() {
     },
     {
       id: 3,
-      name: 'Philip',
-      initial: 'P',
+      name: 'Fi',
+      initial: 'F',
       color: '#9be7b8',
       role: 'kid',
       birthday: '2015-05-02',
@@ -100,7 +100,7 @@ describe('PeopleAdmin', () => {
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
     await userEvent.click(screen.getByRole('textbox', { name: /Colour/ }));
-    // Colton is sky and Philip is mint; pink and lilac are free.
+    // Alex is sky and Fi is mint; pink and lilac are free.
     expect(await screen.findByRole('button', { name: '#cbb8ff' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '#9ec9ff' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '#9be7b8' })).not.toBeInTheDocument();
@@ -109,11 +109,11 @@ describe('PeopleAdmin', () => {
   it('shows the family the server keeps', async () => {
     familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    expect(await screen.findByRole('row', { name: /Colton/ })).toBeVisible();
-    expect(row('Colton').getByText('Adult')).toBeVisible();
-    expect(row('Colton').getByText('PIN set')).toBeVisible();
-    expect(row('Philip').getByText('2015-05-02')).toBeVisible();
-    expect(row('Philip').getByText('No PIN')).toBeVisible();
+    expect(await screen.findByRole('row', { name: /Alex/ })).toBeVisible();
+    expect(row('Alex').getByText('Adult')).toBeVisible();
+    expect(row('Alex').getByText('PIN set')).toBeVisible();
+    expect(row('Fi').getByText('2015-05-02')).toBeVisible();
+    expect(row('Fi').getByText('No PIN')).toBeVisible();
   });
 
   it('adds a person, then their PIN, and says why when the PIN is taken', async () => {
@@ -121,7 +121,7 @@ describe('PeopleAdmin', () => {
     renderUi(<PeopleAdmin />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'Add a person' }));
     const form = within(await screen.findByRole('dialog'));
-    await userEvent.type(form.getByLabelText(/Name/), 'winston');
+    await userEvent.type(form.getByLabelText(/Name/), 'wren');
     await userEvent.type(form.getByLabelText(/New PIN/), '1234');
     await userEvent.click(form.getByRole('button', { name: /Add|Save/ }));
 
@@ -129,14 +129,14 @@ describe('PeopleAdmin', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Someone else already has that PIN.',
     );
-    expect(await screen.findByRole('row', { name: /winston/ })).toBeVisible();
-    expect(sent).toEqual(['add winston as kid, W, place 3']);
+    expect(await screen.findByRole('row', { name: /wren/ })).toBeVisible();
+    expect(sent).toEqual(['add wren as kid, W, place 3']);
   });
 
   it("locks a kid's own page, and offers no lock for an adult", async () => {
     const sent = familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Philip' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Fi' }));
     const form = within(await screen.findByRole('dialog'));
     // A kid arranges their own page until a parent says otherwise.
     const lock = form.getByRole('switch', { name: /^Can arrange their own page/ });
@@ -147,30 +147,28 @@ describe('PeopleAdmin', () => {
     expect(form.queryByRole('switch', { name: /^Can arrange their own page/ })).toBeNull();
     await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Kid');
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
-    await screen.findByRole('button', { name: 'Edit Philip' });
-    expect(sent).toEqual(['lock the page of Philip', 'change Philip']);
+    await screen.findByRole('button', { name: 'Edit Fi' });
+    expect(sent).toEqual(['lock the page of Fi', 'change Fi']);
   });
 
   it('changes a person, removes a PIN and removes a person', async () => {
     const sent = familyServer();
     renderUi(<PeopleAdmin />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Philip' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Fi' }));
     const form = within(await screen.findByRole('dialog'));
     await userEvent.selectOptions(form.getByLabelText('Adult or kid'), 'Adult');
     await userEvent.click(form.getByRole('button', { name: /Save/ }));
-    expect(await row('Philip').findByText('Adult')).toBeVisible();
+    expect(await row('Fi').findByText('Adult')).toBeVisible();
 
     // Another parent's PIN is theirs alone to change, so it is not offered.
-    expect(
-      screen.queryByRole('button', { name: 'Remove the PIN of Haley' }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Colton' }));
-    expect(await row('Colton').findByText('No PIN')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Remove the PIN of Jo' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove the PIN of Alex' }));
+    expect(await row('Alex').findByText('No PIN')).toBeVisible();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Philip' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Fi' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: /Remove/ }),
     );
-    expect(sent).toEqual(['change Philip', 'no pin for 1', 'remove 3']);
+    expect(sent).toEqual(['change Fi', 'no pin for 1', 'remove 3']);
   });
 });

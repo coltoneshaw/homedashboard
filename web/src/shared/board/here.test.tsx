@@ -51,7 +51,7 @@ interface Wall {
 
 /**
 A server that keeps one session per screen the way the real one does: a PIN
-signs in whoever it belongs to, a face signs in a kid with no PIN on a wall
+opens only for who it names (or for whoever it belongs to when it names nobody), a face signs in a kid with no PIN on a wall
 only, a new session ends the one before, and a locked screen takes a change
 only from a parent.
 */
@@ -88,9 +88,16 @@ function wallServer(start: Partial<Wall> = {}) {
         (roleOf(wall.personId) === 'parent' || path['key'] === `me.${String(wall.personId)}`),
     }),
     'POST /session/pin': ({ body }) => {
-      log.push(`pin ${body.pin}`);
+      log.push(
+        body.personId === undefined
+          ? `pin ${body.pin}`
+          : `pin ${body.pin} for ${String(body.personId)}`,
+      );
       const id = pins[body.pin];
-      if (id === undefined) return refuse(401, 'Wrong PIN. 4 tries left.');
+      // A PIN that is not the named person's is a wrong guess, a parent's included.
+      if (id === undefined || (body.personId !== undefined && id !== body.personId)) {
+        return refuse(401, 'Wrong PIN. 4 tries left.');
+      }
       if (body.parentOnly === true && roleOf(id) !== 'parent') {
         return refuse(403, "That is not a parent's PIN.");
       }
@@ -184,6 +191,8 @@ function renderScreen(probe: { personIds?: readonly number[] } = {}) {
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
 
 async function tap(name: string) {
+  // The sample family has Alex too, so wait for the people the server sent.
+  await dock().findByRole('button', { name: 'Finn' });
   await userEvent.click(await dock().findByRole('button', { name }));
 }
 
@@ -217,18 +226,31 @@ describe('who is here', () => {
     expect(screen.getByText(`For ${String(FINN)}`)).toBeVisible();
   });
 
-  it('a pad opened from one face signs in whoever the PIN belongs to', async () => {
+  it('a pad opened from one face opens only for that person', async () => {
+    const server = wallServer();
+    renderScreen();
+    await tap('Alex');
+    const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
+    expect(pad).toBeVisible();
+    // Jo's PIN is right for Jo and wrong for this pad: nobody is signed in.
+    await typePin('2222');
+    expect(await within(pad).findByText('Wrong PIN. 4 tries left.')).toBeVisible();
+    expect(server.log).toEqual([`pin 2222 for ${String(ALEX)}`]);
+    expect(server.wall.personId).toBeUndefined();
+    expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'false');
+    expect(dock().getByRole('button', { name: 'Jo' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('a pad opened from one face signs that person in with their own PIN', async () => {
     const server = wallServer();
     renderScreen();
     await tap('Alex');
     expect(await screen.findByRole('dialog', { name: "Alex's PIN" })).toBeVisible();
-    await typePin('2222');
+    await typePin('1111');
     await waitFor(() => {
-      expect(dock().getByRole('button', { name: 'Jo' })).toHaveAttribute('aria-pressed', 'true');
+      expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
     });
-    expect(dock().getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'false');
-    // Only the PIN is sent: no face, no word that a parent is needed.
-    expect(server.log).toEqual(['pin 2222']);
+    expect(server.log).toEqual([`pin 1111 for ${String(ALEX)}`]);
   });
 
   it('lets a parent act for a kid without posting anything', async () => {

@@ -23,7 +23,7 @@ function householdServer() {
     'GET /settings': () => held,
     'PUT /settings': ({ body }) => {
       sent.push(body);
-      held = body;
+      held = { ...held, ...body };
       return held;
     },
   });

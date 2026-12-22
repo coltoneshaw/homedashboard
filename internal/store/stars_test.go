@@ -28,15 +28,15 @@ func TestStarLedgerEarnUndoAndTheBank(t *testing.T) {
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	philip := foundationPerson(t, db, "Philip", "kid", 1)
+	fi := foundationPerson(t, db, "Fi", "kid", 1)
 
 	earn, err := foundationApply(ctx, db, store.StarEntry{
-		Kind: "earn", Amount: 3, PersonID: &philip.ID, Source: "chore", SourceRef: "7-1-2026-12-14", Note: "Clean my room",
+		Kind: "earn", Amount: 3, PersonID: &fi.ID, Source: "chore", SourceRef: "7-1-2026-12-14", Note: "Clean my room",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if earn.ID == 0 || earn.PersonID == nil || *earn.PersonID != philip.ID || !earn.CreatedAt.Equal(foundationAt) ||
+	if earn.ID == 0 || earn.PersonID == nil || *earn.PersonID != fi.ID || !earn.CreatedAt.Equal(foundationAt) ||
 		earn.Source != "chore" || earn.SourceRef != "7-1-2026-12-14" || earn.Note != "Clean my room" {
 		t.Fatalf("earn entry: %+v", earn)
 	}
@@ -45,7 +45,7 @@ func TestStarLedgerEarnUndoAndTheBank(t *testing.T) {
 	}
 
 	clk.Advance(time.Minute)
-	undo, err := foundationApply(ctx, db, store.StarEntry{Kind: "undo", Amount: -3, PersonID: &philip.ID, ReversesID: &earn.ID})
+	undo, err := foundationApply(ctx, db, store.StarEntry{Kind: "undo", Amount: -3, PersonID: &fi.ID, ReversesID: &earn.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +83,8 @@ func TestStarsRecentEarnsAndAddedBetween(t *testing.T) {
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	philip := foundationPerson(t, db, "Philip", "kid", 1)
-	winston := foundationPerson(t, db, "Winston", "kid", 2)
+	fi := foundationPerson(t, db, "Fi", "kid", 1)
+	wren := foundationPerson(t, db, "Wren", "kid", 2)
 
 	monday := time.Date(2026, time.December, 14, 6, 0, 0, 0, time.UTC) // local midnight in Chicago
 	apply := func(e store.StarEntry) store.StarEntry {
@@ -96,10 +96,10 @@ func TestStarsRecentEarnsAndAddedBetween(t *testing.T) {
 		return out
 	}
 	apply(store.StarEntry{Kind: "adjust", Amount: 8, Note: "Carried over", CreatedAt: monday.AddDate(0, 0, -14)})
-	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &philip.ID, CreatedAt: monday.Add(-time.Second)}) // last week
-	first := apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &philip.ID, CreatedAt: monday})
-	second := apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &winston.ID, CreatedAt: monday.Add(time.Hour)})
-	undone := apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &philip.ID, CreatedAt: monday.Add(2 * time.Hour)})
+	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &fi.ID, CreatedAt: monday.Add(-time.Second)}) // last week
+	first := apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &fi.ID, CreatedAt: monday})
+	second := apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &wren.ID, CreatedAt: monday.Add(time.Hour)})
+	undone := apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &fi.ID, CreatedAt: monday.Add(2 * time.Hour)})
 	apply(store.StarEntry{Kind: "undo", Amount: -1, ReversesID: &undone.ID, CreatedAt: monday.Add(3 * time.Hour)})
 	apply(store.StarEntry{Kind: "spin", Amount: -5, CreatedAt: monday.Add(4 * time.Hour)})
 	apply(store.StarEntry{Kind: "refund", Amount: 5, CreatedAt: monday.Add(5 * time.Hour)})

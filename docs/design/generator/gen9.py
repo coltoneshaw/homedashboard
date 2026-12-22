@@ -3,7 +3,7 @@ D='./'
 s8=open(D+'gen8.py').read()
 i=s8.index("today(); today('V2Themes.dc.html','Theme overlay'); goals(); year(); goalplan(); newgoal(); reset(); admin()")
 exec(s8[:i])
-PEOPLE=[('c','C','Colton','2','#'),('h','H','Haley','2','#'),('p','P','Philip','2','V2Kid.dc.html'),('k','W','Winston','2','#')]
+PEOPLE=[('c','A','Alex','2','#'),('h','J','Jo','2','#'),('p','F','Fi','2','V2Kid.dc.html'),('k','W','Wren','2','#')]
 PATCH['V2Kid.dc.html']+=[('height:40px;box-sizing:border-box;border:3px solid @INK@;border-radius:8px','height:96px;box-sizing:border-box;border:3px solid @INK@;border-radius:16px'),
  ('@FD@font-size:36px;font-weight:700">Read 20 books','@FD@font-size:52px;font-weight:700">Read 20 books'),('font-size:24px;font-weight:800">12 read · 8 to go','font-size:32px;font-weight:800">12 read · 8 to go'),
  ('@FD@font-size:36px;font-weight:700">5:00 · BJJ','@FD@font-size:52px;font-weight:700">5:00 · BJJ'),('font-size:24px;font-weight:700">6:00 · Dinner is chicken fajitas','font-size:32px;font-weight:700">6:00 · Dinner is chicken fajitas'),

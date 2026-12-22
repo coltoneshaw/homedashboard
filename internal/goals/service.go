@@ -189,9 +189,13 @@ func (f goalFilter) asOf(today dates.Date) dates.Date {
 
 // goals answers the goals a filter asks for that this reader may see, each
 // with its tracks scored. It narrows by the request first and asks the
-// reader's Sight only about what is left, so that Kept means "something this
-// request asked for was left out".
+// reader's Sight about every goal first, whatever the request, so that Kept
+// means "something was left out for this reader" and never depends on the
+// reader's own person, state, container or range filters (docs/visibility.md).
 func (s *Service) goals(ctx context.Context, v *view, f goalFilter) ([]*scoredGoal, error) {
+	if err := s.askSight(ctx, v); err != nil {
+		return nil, err
+	}
 	rows, err := s.candidates(ctx, v, f)
 	if err != nil {
 		return nil, err
@@ -214,6 +218,33 @@ func (s *Service) goals(ctx context.Context, v *view, f goalFilter) ([]*scoredGo
 	return slices.DeleteFunc(loaded, func(g *scoredGoal) bool {
 		return !v.seen(g.place.SeriesID, g.row.ContainerID)
 	}), nil
+}
+
+// askSight asks the reader's Sight about every goal there is, unfiltered, so
+// its Kept answer does not change with what the reader asked for.
+func (s *Service) askSight(ctx context.Context, v *view) error {
+	return s.askSightAbout(ctx, v, nil)
+}
+
+// askSightAbout asks the reader's Sight about every goal there is that keep
+// accepts (all of them when keep is nil), whatever range or person the
+// reader asked for.
+func (s *Service) askSightAbout(ctx context.Context, v *view, keep func(goalRow) bool) error {
+	places, err := s.series(ctx, v)
+	if err != nil {
+		return err
+	}
+	all, err := s.allGoals(ctx)
+	if err != nil {
+		return err
+	}
+	for id := range all {
+		if keep != nil && !keep(all[id]) {
+			continue
+		}
+		v.seen(places[id].SeriesID, all[id].ContainerID)
+	}
+	return nil
 }
 
 // candidates reads the rows a filter starts from (07 section 5.1).
@@ -573,6 +604,11 @@ func (s *Service) earlier(ctx context.Context, v *view, goals []*scoredGoal) (ma
 	}
 	out := make(map[int64]*scoredGoal, len(read))
 	for _, g := range read {
+		// A goal the reader may not see is not part of what they are shown,
+		// so neither its entries nor its marks reach their series or streak.
+		if !v.seen(g.place.SeriesID, g.row.ContainerID) {
+			continue
+		}
 		out[g.row.ID] = g
 	}
 	return out, nil

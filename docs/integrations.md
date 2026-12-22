@@ -115,6 +115,9 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `GET /logs?subject={key}&level=debug` | its entries in the log (`docs/api.md`, the log) |
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
+| `GET /integrations/states` | any reader: each integration's key, name and state, built by the same code as the list above. The wall uses it to hide the widgets of a connection that is off (`docs/modules.md` section 7) |
+
+A widget names the integration keys it needs (`needs` in `defineWidget`). Money names `ynab` and `actual`, and shows when either is on.
 
 There is no endpoint that takes or returns a secret.
 
@@ -150,9 +153,9 @@ The outside system is an `httptest.Server` the test runs; nothing reaches the in
 ```go
 env := moduletest.New(t,
 	apitest.WithOutside("https://api.ynab.com", fake.URL), // calls to the real address go to the fake
-	apitest.WithSecrets(map[string]map[string]string{"budget": {"CLIENT_ID": "id", "CLIENT_SECRET": "secret"}}))
+	apitest.WithSecrets(map[string]map[string]string{"ynab": {"CLIENT_ID": "id", "CLIENT_SECRET": "secret"}}))
 
-apitest.Authorize(t, env.AsParent(t), "budget", "a-code") // a parent connecting, as a browser would
+apitest.Authorize(t, env.AsParent(t), "ynab", "a-code") // a parent connecting, as a browser would
 ```
 
 A system whose address a parent sets (the example's almanac) is pointed at the fake through its field instead. Run the job from `env.Modules.Jobs()` and move `env.Clock` to make it due; assert on `GET /integrations`, the log and the notices. Make the fake answer 502 to see `failing`, refuse a refresh token to see "It needs connecting again.", and assert that no sentence a screen gets contains a secret, a token or the address, and that no call in the log carries a secret or a query. `internal/money/money_test.go` and `internal/calendar/calendar_test.go` are the worked ones.
@@ -161,8 +164,10 @@ A system whose address a parent sets (the example's almanac) is pointed at the f
 
 | Key | Module | Reads | Pace |
 |---|---|---|---|
-| `budget` | money | YNAB, OAuth, read-only, one connection for the household: this month's categories with what was set aside and spent, into `money_categories`. Amounts are kept and never sent to a screen | hourly |
+| `ynab` | money | YNAB, OAuth, read-only, one connection for the household: a year of months, the accounts, payees, transactions and what is scheduled, said in Money's own words (`internal/money/source`) by `internal/money/ynab`. A second budget app (Actual) is another `source.App` beside it (`docs/money/README.md`). Amounts are kept, and sent to a screen only when its reader is a parent (a PIN at the wall, the proxy or an admin token); everyone else is sent shares | hourly |
 | `google_calendar` | calendar | Google Calendar, OAuth, both ways (it reads which calendars there are, and reads and writes their events; an event added, changed or removed on the dashboard is written to Google first, as the parent whose connection reads that calendar, and never to one that is hidden, read-only or shows only its times), each parent's own account: the calendars they can see into `calendar_feeds` (hidden until a parent shows one), and the events of the shown ones for a year back and two ahead into `calendar_events` | 15 minutes; 1 while a calendar screen is open |
+
+News headlines and stock prices (`internal/feeds`, under the Basic tiles module) are read through two seams in `internal/feeds/source`, `News` and `Quotes`, with no provider built yet. Until one is set up `GET /news/headlines` and `GET /stocks/quotes` answer `connected: false`; with the module setting `sample: true` (the seed sets it) they answer from a built-in sample. Answers are cached (ten minutes, one minute) and the last good one is sent as `stale: true` while a provider is down. A tile's feed and symbols arrive as query parameters; `newsFeed` and `stockSymbols` in the module's settings are the defaults.
 
 A calendar two parents can both see is one feed, read through one of them; if that parent disconnects, the other's next sync takes it over with its settings. Between whole reads of the window (every six hours) only what changed is read.
 

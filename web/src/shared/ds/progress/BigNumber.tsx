@@ -14,16 +14,35 @@ interface BigNumberProperties {
   What it is a number of: "of 20 books", "of the way".
   */
   small: string;
+  /**
+  Put the small label under the big words, and size the words to fit a narrow tile.
+  For words ("Less than 1%") rather than a number.
+  */
+  stacked?: boolean;
 }
 
 /**
 A goal as one big number, for a goal that only needs a glance. The number
 is a `Figure`, so it hides with the rest of the screen's numbers.
 */
-export function BigNumber({ big, small }: BigNumberProperties) {
+export function BigNumber({ big, small, stacked }: BigNumberProperties) {
+  if (stacked) {
+    return (
+      <Stack gap="xs" miw={0} className={pick(classes, 'wordsBox')} data-layout="stacked">
+        <Title
+          order={1}
+          phone="bigNumber"
+          className={`${pick(classes, 'words')} ${pick(classes, 'wordsFit')}`}
+        >
+          {big}
+        </Title>
+        <Text kind="strong">{small}</Text>
+      </Stack>
+    );
+  }
   return (
-    <Group gap="md" align="center" wrap="nowrap">
-      <Title order={1} className={pick(classes, 'count')}>
+    <Group gap="md" align="center" wrap="nowrap" data-layout="inline">
+      <Title order={1} phone="bigNumber" className={pick(classes, 'count')}>
         <Figure value={big} />
       </Title>
       <Stack gap={0}>

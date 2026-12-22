@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react';
+import { useNow } from '@/shared/board';
 import { goalPercent } from '@/shared/ds';
 import type { GoalLinkOption, GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
+import { goalsOn } from './sampleDays';
 
 const state = { goals: sampleGoals, next: 1 };
 const listeners = new Set<() => void>();
@@ -230,12 +232,13 @@ The family's goals, shared by every screen until the Goals endpoints
 exist: they last while the app is open and start again on reload.
 */
 export function useGoals() {
+  const now = useNow();
   const stored = useSyncExternalStore(subscribe, () => state.goals);
   // A draft goal follows nothing: the module is rebuilt on its own server.
   const links: readonly GoalLinkOption[] = [];
   const linkOf = (_linkId: string | undefined): GoalLinkOption | undefined => undefined;
   return {
-    goals: withGroups(stored),
+    goals: withGroups(goalsOn(stored, now.today)),
     /**
     Everything on the dashboard a goal can follow: nothing, for now.
     */

@@ -27,13 +27,14 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Personal dashboard (adult) | | | Not drawn |
 | Idle photo collage, PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
-| Phone | | | Only an early sketch in the old style, on the artifact |
+| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Drafted, see [`tile-states.md`](tile-states.md) |
+| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Drafted, waiting on approval |
 
 ## Style ("Blocks")
 
 - Ground `#f2f0fa`, ink `#1d1d27`, 3 px ink borders, 28 to 32 px corners, hard offset shadow.
 - Fonts: Fredoka for headings and numbers, Nunito for text.
-- Colour means a person: Colton `#9ec9ff`, Haley `#ffb3d4`, Philip `#9be7b8`, Winston `#cbb8ff`. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
+- Colour means a person: Alex `#9ec9ff`, Jo `#ffb3d4`, Fi `#9be7b8`, Wren `#cbb8ff`. The mockups use these made-up names, never the real family's. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
 - A theme preset swaps the header banner, the colour scheme (background, accent, dark surfaces, shadow) and the top decoration. It never changes layout or person colours.
 - No dollar amounts or payees on any wall screen.
 
@@ -47,7 +48,7 @@ python3 gen10.py       # rewrites ../boards/*.dc.html
 
 `gen10.py` is the top of a chain (`gen.py` up to `gen10.py`); each file layers changes on the one before it.
 
-To screenshot, the boards need the canvas runtime next to them as `support.js` (the artifact's `artifact-type/dc-runtime.js`), served over HTTP. `generator/shoot.mjs` is the Playwright script used; run it from `web/` so it can import `playwright`.
+To screenshot, the boards need a canvas runtime next to them as `support.js`, served over HTTP on port 8765. The artifact's own `dc-runtime.js` is not in the repo and the artifact page cannot be opened signed out, so `generator/support.js` is a small stand-in that covers what the V2 boards use. Rendered through it, main's boards match the screenshots shot with the original runtime apart from sub-pixel text shifts from a newer web font build. `generator/shoot_v2.mjs` shoots all 18 V2 images and sets the state for the spun wheel and each theme; copy it into `web/` so it can import `playwright`. The V3 boards are plain HTML and need no runtime; shoot them with `generator/shoot_v3.mjs`.
 
 ## Checked on 2026-12-14
 

@@ -20,6 +20,11 @@ export interface TileFrame {
   */
   noticed?: number;
   /**
+  The tile has a schedule: its times in words, and whether it is off right
+  now. Only drawn while arranging, where an off tile stays on the page dashed.
+  */
+  when?: { words: string; isOff: boolean };
+  /**
   Present while the board is being arranged.
   */
   arranging?: {

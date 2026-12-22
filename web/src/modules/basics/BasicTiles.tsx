@@ -116,21 +116,15 @@ it is going, and where it comes from.
 export function NumberTile({ settings }: WidgetProperties<NumberSettings>) {
   const followed = useFollowed(settings.follow);
   const title = settings.title.trim();
-  if (followed) {
-    const { big, small } = followed.reading;
-    return (
-      <WidgetTile
-        label={title || followed.name}
-        hint={followed.group}
-        {...statusOf(followed.reading)}
-      >
-        <BigNumber big={big} small={small} />
-      </WidgetTile>
-    );
-  }
+  const metric = followed.state === 'ready' ? followed.metric : undefined;
   return (
-    <WidgetTile label={title || 'Number'}>
-      <BigNumber big={String(settings.value)} small={settings.caption} />
+    <WidgetTile
+      label={title || (metric?.name ?? 'Number')}
+      {...(metric && { hint: metric.group, ...statusOf(metric.reading) })}
+      followed={followed}
+      ifUnlinked={<BigNumber big={String(settings.value)} small={settings.caption} />}
+    >
+      {({ reading }) => <BigNumber big={reading.big} small={reading.small} />}
     </WidgetTile>
   );
 }
@@ -159,28 +153,28 @@ says how that is going and where it comes from.
 export function ProgressTile({ settings }: WidgetProperties<ProgressSettings>) {
   const { done, of, drawing } = settings;
   const followed = useFollowed(settings.follow);
-  const read = followed?.reading;
-  const title = settings.title.trim() || (followed?.name ?? 'Progress');
-  const percent = read ? read.percent : Math.round((Math.min(done, of) / of) * 100);
-  const standing = read ? `${read.big} ${read.small}` : `${done} of ${of}`;
+  const metric = followed.state === 'ready' ? followed.metric : undefined;
+  const title = settings.title.trim() || (metric?.name ?? 'Progress');
+  const draw = (percent: number, standing: string, isLinked: boolean) =>
+    drawing === 'ring' ? (
+      <Stack gap="xs">
+        <Ring value={percent} label={title} />
+        {isLinked ? <Text tone="quiet">{standing}</Text> : null}
+      </Stack>
+    ) : (
+      <BigNumber big={`${percent}%`} small={standing} />
+    );
+  const handStanding = `${done} of ${of}`;
+  const hint = metric?.group ?? (followed.state === 'unlinked' ? handStanding : '');
   return (
     <WidgetTile
       label={title}
-      hint={followed ? followed.group : standing}
-      {...(read && statusOf(read))}
+      hint={hint}
+      {...(metric && statusOf(metric.reading))}
+      followed={followed}
+      ifUnlinked={draw(Math.round((Math.min(done, of) / of) * 100), handStanding, false)}
     >
-      {drawing === 'ring' ? (
-        <Stack gap="xs">
-          <Ring value={percent} label={title} />
-          {read ? <Text tone="quiet">{standing}</Text> : null}
-        </Stack>
-      ) : (
-        <BigNumber
-          {...(read
-            ? { big: read.big, small: read.small }
-            : { big: `${percent}%`, small: standing })}
-        />
-      )}
+      {({ reading }) => draw(reading.percent, `${reading.big} ${reading.small}`, true)}
     </WidgetTile>
   );
 }

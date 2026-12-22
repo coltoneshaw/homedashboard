@@ -4,17 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                                                                                                |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                                      |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                                         |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                                                                           |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                                                                                                                                                                         |
-| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                                                                                                                                                                      |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`                                                                                                                                                                                                                             |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                                        |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                                                                                               |
+| Folder      | What is in it                                                                                                                                      |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                            |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                               |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                 |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                               |
+| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                            |
+| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                     |
+| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                  |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                              |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                     |
 
 ## Rules
 
@@ -37,7 +38,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   module fetches and passes props.
 - **Icons are drawn one way.** An icon is `<Icon of={IconPencil} />` or the
   `icon` of an `IconButton`, never a Tabler icon with a `size` or a colour of
-  its own. There are five sizes (`iconPx` in the tokens) and one weight of
+  its own. There are six sizes (`iconPx` in the tokens) and one weight of
   line. Its `tone` is its state: `quiet` is there and not in use, `active` is
   on, `disabled` cannot be used. An icon that is pressed is an `IconButton`,
   which has the same three states: grey at rest, the accent under the pointer

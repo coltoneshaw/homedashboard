@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"math"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -18,7 +19,10 @@ type Settings struct {
 	// IdleSeconds is how long a wall waits before going back to the family
 	// view, unless the device has its own value.
 	IdleSeconds int
-	UpdatedAt   time.Time
+	// Latitude and Longitude are the household's place in degrees, north and
+	// east positive. Both are nil until a parent enters them in Admin.
+	Latitude, Longitude *float64
+	UpdatedAt           time.Time
 }
 
 // Location is the household's timezone. A name that no longer loads (the zone
@@ -38,13 +42,17 @@ type SettingsParams struct {
 	ResetWeekday int
 	DinnerTime   dates.TimeOfDay
 	IdleSeconds  int
+	// Latitude and Longitude are both set or both nil.
+	Latitude, Longitude *float64
 }
 
-const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, updated_at`
+const settingsColumns = `timezone, reset_weekday, dinner_time, idle_seconds, latitude_microdeg, longitude_microdeg, updated_at`
 
 func scanSettings(row Row) (Settings, error) {
 	var s Settings
-	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &s.UpdatedAt)
+	var lat, lon *int32
+	err := row.Scan(&s.Timezone, &s.ResetWeekday, &s.DinnerTime, &s.IdleSeconds, &lat, &lon, &s.UpdatedAt)
+	s.Latitude, s.Longitude = fromMicro(lat), fromMicro(lon)
 	return s, err
 }
 
@@ -59,8 +67,26 @@ func (db *DB) SettingsGet(ctx context.Context) (Settings, error) {
 func (db *DB) SettingsUpdate(ctx context.Context, p SettingsParams) (Settings, error) {
 	return QueryOne(ctx, db, "update settings", scanSettings, `
 		UPDATE household_settings
-		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, updated_at = $5
+		SET timezone = $1, reset_weekday = $2, dinner_time = $3, idle_seconds = $4, latitude_microdeg = $5, longitude_microdeg = $6, updated_at = $7
 		WHERE id = 1
 		RETURNING `+settingsColumns,
-		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, db.Now())
+		p.Timezone, p.ResetWeekday, p.DinnerTime, p.IdleSeconds, toMicro(p.Latitude), toMicro(p.Longitude), db.Now())
+}
+
+// The place is kept in millionths of a degree, because the schema holds no
+// fractions; everywhere else it is degrees.
+func toMicro(deg *float64) *int32 {
+	if deg == nil {
+		return nil
+	}
+	m := int32(math.Round(*deg * 1e6))
+	return &m
+}
+
+func fromMicro(m *int32) *float64 {
+	if m == nil {
+		return nil
+	}
+	deg := float64(*m) / 1e6
+	return &deg
 }

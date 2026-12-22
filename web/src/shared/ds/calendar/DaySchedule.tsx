@@ -1,4 +1,4 @@
-import { Group, Stack } from '@mantine/core';
+import { Group, Stack, UnstyledButton } from '@mantine/core';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { Text } from '../base/Text';
@@ -19,6 +19,12 @@ interface PersonEvent {
   A backdrop to the day, such as school: drawn plain, not in the person's colour.
   */
   isBackdrop?: boolean;
+  /**
+  Where this column's part of an event on two calendars sits in the block
+  across the people it is for: the first column writes the title and the
+  names, the others carry the block on in their own colour.
+  */
+  joined?: { place: 'start' | 'middle' | 'end'; names: string };
 }
 
 interface SchedulePerson {
@@ -89,6 +95,7 @@ export function DaySchedule({
           color: person.color,
           variant: 'filled',
           display: event.isBackdrop ? 'background' : 'default',
+          ...(event.joined && { payload: { place: event.joined.place } }),
         }));
         return (
           <Stack
@@ -116,9 +123,34 @@ export function DaySchedule({
                 },
               })}
               {...(now === undefined ? {} : { getCurrentTime: () => `${date} ${clock(now)}` })}
+              renderEvent={(event, properties) => {
+                const place = (event.payload as { place?: string } | undefined)?.place;
+                return (
+                  <UnstyledButton
+                    {...properties}
+                    {...(place && { 'aria-label': event.title, 'data-joined': place })}
+                  />
+                );
+              }}
               renderEventBody={(event) => {
                 const source = person.events.find((candidate) => candidate.id === event.id);
                 if (!source) return event.title;
+                if (source.joined && source.joined.place !== 'start') return null;
+                if (source.joined) {
+                  return (
+                    <Stack gap={0}>
+                      <Text size="sm" kind="strong" truncate lh="xs">
+                        {event.title}
+                      </Text>
+                      <Text size="xs" truncate lh="xs">
+                        {reads(source.start)} to {reads(source.end)}
+                      </Text>
+                      <Text size="xs" truncate lh="xs">
+                        {source.joined.names}
+                      </Text>
+                    </Stack>
+                  );
+                }
                 return source.end - source.start < roomyMinutes ? (
                   <Text size="xs" kind="strong" truncate lh="xs">
                     {event.title} {reads(source.start)}

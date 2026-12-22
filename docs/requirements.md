@@ -4,6 +4,8 @@ Living document. Requirements are logged as they come up, then mapped to phases 
 
 Status key: **Decided** (agreed), **Proposed** (suggested, not confirmed), **Open** (needs an answer).
 
+Where this file and the owner's 22 December answers disagree, the answers win (rows marked 22 December). The interview rounds in section 5 stay as a record.
+
 Sources: `spec` = the original "2027 Family Home Dashboard" write-up, `interview` = answers given in conversation.
 
 ## 1. Vision
@@ -18,9 +20,9 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | D-2 | Todoist is no longer in use. Tasks must be easy for the whole family and must not need extra subscriptions | Decided |
 | D-3 | Tasks are built into the dashboard's own database, with optional Google Tasks sync later | Proposed |
 | D-4 | Apple Reminders is skipped (no server API) | Proposed |
-| D-5 | Built from Colton's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
+| D-5 | Built from the owner's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
 | D-7 | The existing `household` Go app (kids' Plex review queue) is pulled into this dashboard as a module | Decided |
-| D-8 | Hostname is `home.silverhollow.xyz` | Decided |
+| D-8 | Hostname is supplied at deploy time (placeholder `home.example.com` in the repo) | Decided |
 | D-6 | First deliverable is a plan, no code until it is agreed | Decided |
 
 ## 3. Requirements
@@ -42,7 +44,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | DEV-11 | A bottom dock holds navigation, voice and faces, so the kids can reach them | design | Proposed |
 | DEV-12 | No more than four blocks on a wall screen; anything more goes on its own page | interview ("very crammed") | Proposed |
 | DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Colour means a person; yellow means the whole family | interview | Decided |
-| DEV-8 | Degrades gracefully when an integration is unavailable | spec | Decided |
+| DEV-8 | Degrades gracefully when an integration is unavailable. A widget of a connection that is off or never set up is hidden from the wall and the gallery (22 December); one that is on but failing keeps its tile and shows the error notice | spec | Decided |
 
 ### Profiles and access
 
@@ -89,7 +91,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| IDL-1 | When inactive, the dashboard shows family photos, possibly as a collage | interview | Decided, layout Open |
+| IDL-1 | When inactive, the wall shows a collage of several family photos, not one large photo | interview, 22 December | Decided |
 | IDL-2 | Photos come from one dedicated Immich album (e.g. "Dashboard") that the family adds to. It does not exist yet; create it with a few test photos at build time | interview | Decided |
 | IDL-3 | Touch (or presence) returns to the family home screen | spec | Proposed |
 
@@ -113,13 +115,14 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | CHR-4 | One shared family reward: everyone's chores fill the same weekly and monthly progress | interview | Decided |
 | CHR-5 | Configurable reward thresholds | spec | Decided |
 | CHR-6 | Rotating parent/child teams | spec | Decided |
-| CHR-7 | Travel mode when Colton is away | spec | Decided |
+| CHR-7 | Travel mode when Alex is away | spec | Decided |
 | CHR-20 | Reward progress is shown as stars: every job ticked lights a star in that person's colour; stars are banked as a family (CHR-22) | interview | Proposed |
-| CHR-21 | Parents keep a reward menu in Admin. When unlocked, the family either picks from the menu or spins a wheel of the same rewards; one spin a week, and a parent can swap the result | interview | Proposed |
+| CHR-21 | Parents keep a reward menu in Admin. The family either picks from the menu or spins a wheel of the same rewards. A spin costs 20 stars. There is no weekly limit and no parent swap; the 14 December proposal of one spin a week with a parent swap is closed | 22 December | Decided |
 | CHR-22 | Each reward has its own star price, so bigger rewards take longer to earn. Stars go into one family bank and carry over from week to week; the family spends or saves them together. Spin cost and star-per-job values are set in Admin | interview | Decided |
 | CHR-24 | Parents' jobs earn stars for the family bank the same way the kids' do | interview | Decided |
 | CHR-25 | Spending stars needs no PIN. The PIN exists so real numbers (money) are never shown to someone who walks up; it is not a gate on rewards | interview | Decided |
 | CHR-23 | Parents edit rewards in Admin: name, star price, whether it is on the wheel, plus star rules (stars per weekly and monthly job, spin cost) | interview | Decided |
+| CHR-26 | The real wall starts empty. Parents fill in jobs, star values and rewards in Admin. Sample data is for the seed command only | 22 December | Decided |
 | PLT-30 | Read to me: a button on every wall screen; when on, tapping any text reads it aloud instead of acting on it, for kids who cannot read it yet. Voice should come from a local text-to-speech service | interview | Decided |
 | PLT-31 | The UI is built from modular, reusable components (blocks, person chips, task rows, progress charts, dock, theme provider) shared across screens, not one-off pages | interview | Decided |
 | PLT-32 | One responsive UI: designed first for the 27-inch wall (2560 x 1440 layout), and it scales down to laptop and phone | interview | Decided |
@@ -128,7 +131,9 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| CAL-1 | Consolidated family schedule from multiple Google Calendars | spec | Decided |
+| CAL-1 | Family schedule from Google Calendar. Google Calendar is the only source: events typed into Admin are not built | spec, 22 December | Decided |
+| CAL-7 | Calendar is not read-only: a parent can add, change and remove events from the wall behind the PIN | 22 December | Decided |
+| CAL-8 | "Time to leave" before a calendar event is the first alert allowed to interrupt the screen. The doorbell pop-up (HA-5) comes after it | 22 December | Decided |
 | CAL-2 | Work travel, vacations and family logistics shown | spec | Decided |
 | CAL-3 | Both parents' Google calendars appear everywhere a schedule is shown | interview | Decided |
 | CAL-4 | Both parents' Gmail is read to surface important things: action items proposed as tasks or events for a parent to accept | interview | Decided |
@@ -145,7 +150,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| MEA-1 | Weekly breakfast, lunch and dinner plan | spec | Decided |
+| MEA-1 | Weekly plan. The wall and Today show dinner only; breakfast and lunch show inside the Meals page and while planning the week | spec, 22 December | Decided |
 | MEA-2 | Tonight's dinner shown prominently | spec | Decided |
 | MEA-3 | Freezer meal inventory | spec | Decided |
 | MEA-4 | Grocery list is built into the dashboard, added to by tap or voice | interview | Decided |
@@ -154,7 +159,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | MEA-7 | The grocery list exports as simple lists grouped by store | interview | Decided |
 | MEA-10 | Items remember their usual store (e.g. toilet paper at Costco, other things at Trader Joe's), and the list is grouped by store. Start simple and refine the grouping over time | interview | Decided |
 | MEA-5 | Accommodates work travel and busy evenings | spec | Decided |
-| MEA-6 | Recipe access. Crouton has no known API, so moving to a recipe platform the dashboard can read is acceptable. Candidate: self-hosted Mealie | interview | Proposed, needs evaluation |
+| MEA-6 | Recipes come from Mealie on the owner's cluster. Crouton is left behind | 22 December | Decided |
 | MEA-20 | A meal can carry prep steps with a lead time (crock pot: start by 9 am; thaw the night before). Steps show on Today and the week plan on the right day, and can be assigned to a person as a task | interview | Decided |
 | MEA-21 | Today shows the whole week's dinners under the week plan | interview | Decided |
 
@@ -162,13 +167,29 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| FIN-1 | Pull budget data from YNAB | interview | Decided |
+| FIN-1 | Pull budget data from YNAB only, on made-up data until the owner's key is in. Actual Budget is not in the first version | 22 December | Decided |
 | FIN-2 | Home screen shows visuals only (e.g. bar charts), no real amounts | interview | Decided |
 | FIN-3 | A PIN is required to see actual numbers | interview | Decided |
-| FIN-4 | Show YNAB transactions and approve them from the dashboard | interview | Decided |
+| FIN-4 | Show YNAB transactions. Approving them from the dashboard is out of the first version and comes after 28 December | 22 December | Deferred |
 | FIN-5 | Monthly spending against budget, remaining discretionary | spec | Decided |
 | FIN-6 | Emergency fund progress, savings and project goals | spec | Decided |
 | FIN-7 | Annual spending priorities | spec | Decided |
+
+### Fitness
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| FIT-1 | Fitness is a module with a Workout screen of its own: history, the training plan and strength numbers | 22 December | Decided |
+| FIT-2 | A glance shows whether each parent is on pace this week | 22 December | Decided |
+| FIT-3 | Each parent connects their own Strava | 22 December | Decided |
+
+### Today, My page and boards
+
+| ID | Requirement | Source | Status |
+|---|---|---|---|
+| TDY-1 | Today is one board of widgets the whole family shares. It does not change layout by time of day and there is no Today per person | 22 December | Decided |
+| TDY-2 | A parent's own page also shows what is waiting on them as a parent | 22 December | Decided |
+| TDY-3 | A parent can make, name and remove their own boards for the 28th | 22 December | Decided |
 
 ### Goals and intentional living
 
@@ -180,9 +201,9 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | GOL-4 | Annual family priorities and progress toward the 2027 plan | spec | Decided |
 | GOL-5 | Weekly family commitments, date nights and intentional family time | spec | Decided |
 | GOL-6 | Health and habit tracking | spec | Decided |
-| GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava or Apple Health for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
+| GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
 | GOL-8 | A parent can set a big goal with a deadline (e.g. run a marathon by March) and break it into smaller goals assigned to each week | interview | Decided |
-| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Colton can feed himself | interview | Decided |
+| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Alex can feed himself | interview | Decided |
 | GOL-11 | Six kinds of goal, each drawn and scored differently: reach a number, keep a rhythm, follow a plan, stay under, make time, look forward. Defined in `how-we-use-it.md` | interview | Proposed |
 | GOL-15 | Every goal belongs to one of three pillars (financial, physical, relational health) under the year's word and guiding question; an "Our year" screen shows them | 2027 plan | Decided |
 | GOL-16 | Each person has their own goals; the Goals screen shows shared goals, then one column per person | interview | Decided |
@@ -190,6 +211,8 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | GOL-18 | Goal visibility: wall, parents only (PIN), or just me. Health items default to off the wall; health calendar entries show as "Appointment" | design | Proposed |
 | GOL-19 | Goal decision status: proposed, agreed, deferred, declined. Goals record baseline, target, measure, due and review dates | 2027 plan | Proposed |
 | GOL-20 | Review rhythm built in: weekly reset (15 to 20 min), monthly check-in, quarterly review, year-end scorecard | 2027 plan | Proposed |
+| GOL-21 | All eight Goals phases work for the first Sunday reset on 3 January 2027 | 22 December | Decided |
+| GOL-22 | A miss is easy to see on a year grid. This needs an approved design and does not hold the 3 January date | 22 December | Decided |
 | GOL-12 | Every goal produces a this-week slice that shows on Today, on personal dashboards and in the weekly reset | design | Proposed |
 | GOL-13 | A weekly family reset (about 10 minutes): review last week, check in on each goal, set up next week | design | Proposed |
 | GOL-14 | Goals show one of three written statuses: on track, needs a push, limit reached or behind | design | Proposed |
@@ -201,10 +224,10 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 |---|---|---|---|
 | HA-1 | Home Assistant integration pulling device and household status | interview, spec | Decided |
 | HA-2 | Status at a glance: doors, locks, garage, temperatures, who's home, things left on | interview | Decided |
-| HA-3 | Quick controls for lights, thermostat, locks and garage | interview | Decided |
+| HA-3 | Quick controls. Kids use lights, scenes and speakers freely. Locks, the garage and the thermostat ask for a parent's PIN, and so does a scene that unlocks a door or opens the garage | interview, 22 December | Decided |
 | HA-4 | One-tap scenes and routines | interview | Decided |
 | HA-6 | The dashboard is an extension of the WiiM/Linkplay speaker network through Home Assistant: now playing, play and pause, volume, room grouping, source | interview | Decided |
-| HA-5 | Live camera views and a doorbell pop-up on the wall screen | interview | Decided |
+| HA-5 | Live camera views and a doorbell pop-up on the wall screen. The pop-up comes after "time to leave" (CAL-8) | interview | Decided |
 
 ### Movies and TV
 
@@ -212,15 +235,16 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 |---|---|---|---|
 | MOV-1 | Movie approval: parents allow or block titles for the kids' Plex profile, carried over from the `household` app | interview | Decided |
 | MOV-2 | Search for movies and shows and request them, as Seerr does, using the Seerr instance already in the cluster | interview | Decided |
-| MOV-3 | Show new releases on the dashboard | interview | Decided, placement Open |
-| MOV-4 | A kid's request waits for a parent to approve it | — | Proposed |
+| MOV-3 | New releases are a widget that can be added to any board | 22 December | Decided |
+| MOV-4 | A kid's request waits for a parent to approve it | 22 December | Decided |
+| MOV-5 | The review queue starts empty. Nothing is moved over from the old `household` app | 22 December | Decided |
 
 ### Voice and AI
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
 | AI-1 | A microphone on the display for easy input, started by a large on-screen mic button. Nothing listens until tapped | interview | Decided |
-| AI-2 | Walk up and speak naturally; the assistant turns it into actions, including several in one go (e.g. adding multiple tasks) | interview | Decided |
+| AI-2 | Walk up and speak naturally. The one thing it must do well: say several things at once and they are all added, after one confirm step | interview, 22 December | Decided |
 | AI-3 | All AI runs locally, reusing the cluster's existing Ollama and LiteLLM stack. No cloud AI | interview | Decided |
 | AI-6 | Local speech-to-text service. None exists in the cluster today, so one has to be added | finding | Proposed |
 | AI-5 | Camera or vision AI | interview | Out of scope ("seeing" meant understanding speech) |
@@ -245,7 +269,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 - Evaluate Mealie as the recipe platform, including whether Crouton recipes can be moved across (MEA-6).
 - Where the repo and image builds live: GitHub (as the template is set up) or Gitea and Woodpecker (as the cluster apps are).
 - Which integrations live in the server and which in n8n (PLT-8).
-- Access away from home through the external ingress: leaning yes, Colton still deciding.
+- Access away from home through the external ingress: leaning yes, the owner still deciding.
 - Authentik group and permission design (PRO-9).
 - Whether the Mac mini can AirDrop on request (MEA-9).
 
@@ -259,22 +283,22 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 | App conventions | bjw-s `app-template` HelmRelease, iSCSI PVC, VolSync backups, SOPS secrets, non-root containers, pinned image tags | Follow `beekeeper/docs/ADDING-AN-APP.md` |
 | Ingress and auth | Traefik internal (LAN) with Authentik forward-auth; Traefik external needs a device certificate | Phones and laptops get SSO for free. The kiosk needs its own way in |
 | Database | CloudNativePG operator in use by several apps | Postgres is available the standard way |
-| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.silverhollow.xyz`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
+| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.example.com`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
 | Local AI limits | One model loaded at a time, one request at a time; idle models unload after 10 minutes | First voice request after idle will be slow while the model loads |
 | Speech-to-text | Nothing deployed (no Whisper or similar found) | Must be added for the mic feature |
 | AI roadmap | Cluster notes say the AI stack is due to be rearchitected | Talk to LiteLLM only, never to Ollama directly, so the change doesn't break the dashboard |
-| Home Assistant | HAOS virtual machine at `ha.silverhollow.xyz`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
+| Home Assistant | HAOS virtual machine at `ha.example.com`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
 | Photos | Immich running, about 22k assets; iCloud stays primary and Immich is the independent copy | Use the Immich API with a read-only key |
-| Budget | Actual Budget deployed at `actual.silverhollow.xyz`; YNAB still in use with an API key | Both are reachable |
+| Budget | Actual Budget deployed at `actual.example.com`; YNAB still in use with an API key | Both are reachable |
 | Notifications | ntfy running | Candidate for pushing recipes and reminders to phones |
-| Existing dashboard | `household` Go app at `household.silverhollow.xyz` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
+| Existing dashboard | `household` Go app at `household.example.com` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
 
 ## 6. Interview log
 
 - **2026-12-14, round 1:** YNAB first. Todoist dropped; tasks must be subscription-free and family-friendly. Plan before code. Stack details to follow.
 - **2026-12-14, round 2:** Added admin console, kids' face tiles with personal dashboards, idle photo mode, darkness sensing, mic and built-in AI, local GPU vision, parent task assignment, Home Assistant, weather, PIN-gated finances with visual-only home view, YNAB transaction approval, family goal tracking.
 - **2026-12-14, round 3:** Tap a face for a normal dashboard, PIN only as a step-up for admin and finances. AI fully local. "Seeing stuff" meant speech understanding, so no camera or vision. Photos from Immich.
-- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Colton's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
+- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Alex's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
 - **2026-12-14, round 5:** Dark room: dim then sleep, driven by Home Assistant light and presence sensors. Home Assistant covers status, quick controls, scenes, cameras and doorbell. Strava is the first fitness source.
 - **2026-12-14, round 6:** Chores count immediately. One shared family reward. Grocery list built in, with export. Weather from Home Assistant. StrongLifts and Crouton to be pulled in. Flights arrive through Google Calendar via Flighty.
 - **2026-12-14, round 7:** Immich already running. Four profiles to start. Both parents' Gmail and calendars. Local AI reuses the existing cluster stack. New: send recipes to phones; control the speaker network. Cluster surveyed and logged in section 5.
@@ -286,8 +310,8 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 13:** Stack settled: the `go-mantine-homedashboard` template.
 - **2026-12-14, round 14:** UI designs drafted for approval before coding. First draft rejected as ugly; three visual directions drawn. Goals need distinct types. Designs should use real calendar and YNAB data.
 - **2026-12-14, round 15:** Liked the Blocks style and the timeline; earlier drafts too crammed. Redrawn for a 27-inch screen with a dock and fewer, larger blocks. Goal kinds and the usage model written up in `how-we-use-it.md`.
-- **2026-12-14, round 16:** Today can hold more; likes the dock; likes the goal system; each person has their own goals; bring the Year of Intentional Living in. Shared the 2027 plan folder in Drive. Second child is Winston.
-- **2026-12-14, round 17:** Screen is a 27-inch 4K Pisichen (3840 x 2160, 163 PPI, 10-point touch). Today should show quick tasks per kid, basic goals, a clearer week plan, the week's meals, and advance prep steps for meals. Text still feels small. Both boys do BJJ; half marathon is Haley's, Colton may join.
+- **2026-12-14, round 16:** Today can hold more; likes the dock; likes the goal system; each person has their own goals; bring the Year of Intentional Living in. Shared the 2027 plan folder in Drive. Second child is Wren.
+- **2026-12-14, round 17:** Screen is a 27-inch 4K Pisichen (3840 x 2160, 163 PPI, 10-point touch). Today should show quick tasks per kid, basic goals, a clearer week plan, the week's meals, and advance prep steps for meals. Text still feels small. Both boys do BJJ; half marathon is Jo's, Alex may join.
 - **2026-12-14, round 18:** Liked the timeline layout; all wall screens move to the 2560 x 1440 layout so they are less busy. Wants seasonal theme overlays (Christmas, Valentine's, Easter, etc.).
 - **2026-12-14, round 19:** Wants the chore reward metric to be more fun: a predefined list of rewards to pick from, or a wheel to spin.
 - **2026-12-14, round 20:** Likes the stars and wheel. Rewards should cost different numbers of stars; think the system through more. Needs a read-aloud button for the kids. Rewards must be easy to edit in Admin.

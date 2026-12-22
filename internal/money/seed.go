@@ -1,0 +1,197 @@
+package money
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// sampleLimit is a category to stay under: what is set aside each month,
+// what each earlier month spent (the latest first), and what is spent this
+// month day by day (the day of the month and the amount, in milli).
+type sampleLimit struct {
+	ref, groupRef, group, name string
+	budgeted                   int64
+	before                     []int64
+	spends                     [][2]int64
+}
+
+// samplePot is a category being filled: what it aims for, what it held at
+// the end of each earlier month (the latest first), and what is put in this
+// month.
+type samplePot struct {
+	ref, name string
+	target    int64
+	held      []int64
+	thisMonth int64
+}
+
+var sampleLimits = []sampleLimit{
+	{
+		ref: "s-groceries", groupRef: "sg-everyday", group: "Everyday", name: "Groceries", budgeted: 800_000,
+		before: []int64{786_000, 812_000, 744_000, 790_000, 801_000, 765_000},
+		spends: [][2]int64{{1, 96_400}, {4, 73_200}, {8, 118_900}, {11, 64_500}, {15, 141_300}, {18, 52_800}, {22, 99_600}, {25, 87_100}, {29, 76_300}},
+	},
+	{
+		ref: "s-eating", groupRef: "sg-everyday", group: "Everyday", name: "Eating out", budgeted: 250_000,
+		before: []int64{231_000, 274_000, 198_000, 240_000, 262_000, 219_000},
+		spends: [][2]int64{{2, 38_500}, {6, 64_200}, {9, 27_800}, {13, 83_100}, {16, 31_900}, {20, 71_400}, {27, 45_600}},
+	},
+	{
+		ref: "s-fuel", groupRef: "sg-everyday", group: "Everyday", name: "Fuel", budgeted: 200_000,
+		before: []int64{176_000, 189_000, 205_000, 168_000, 181_000, 194_000},
+		spends: [][2]int64{{3, 58_000}, {10, 61_500}, {17, 55_200}, {24, 49_700}},
+	},
+	{
+		ref: "s-fun", groupRef: "sg-family", group: "Family", name: "Fun", budgeted: 150_000,
+		before: []int64{122_000, 168_000, 91_000, 140_000, 155_000, 110_000},
+		spends: [][2]int64{{5, 42_000}, {12, 18_500}, {19, 66_300}, {26, 23_400}},
+	},
+	{
+		ref: "s-pocket", groupRef: "sg-family", group: "Family", name: "Pocket money", budgeted: 80_000,
+		before: []int64{80_000, 72_000, 80_000, 64_000, 80_000, 80_000},
+		spends: [][2]int64{{7, 20_000}, {14, 20_000}, {21, 20_000}, {28, 20_000}},
+	},
+}
+
+var samplePots = []samplePot{
+	{
+		ref: "s-emergency", name: "Emergency fund", target: 10_000_000,
+		held:      []int64{6_900_000, 6_400_000, 5_800_000, 5_300_000, 4_700_000, 4_100_000, 3_600_000, 3_000_000, 2_400_000, 1_800_000, 1_200_000},
+		thisMonth: 500_000,
+	},
+	{
+		ref: "s-camp", name: "Summer camp", target: 2_400_000,
+		held: []int64{1_500_000, 1_250_000, 1_000_000, 750_000, 500_000, 250_000}, thisMonth: 250_000,
+	},
+}
+
+// Seed writes a sample budget for the wall: five limits with a half year of
+// months and this month's spending day by day, and two savings pots with a
+// year of growth, so every Money tile has something true to draw. It also
+// writes the visibility rows a parent would keep under Admin, Visibility, so
+// a seeded kid's Money page has a goal and spending money: Fi sees Pocket
+// money and Summer camp, Wren sees Fun, and the family shares the Emergency
+// fund. The rows are upserts, so seeding twice leaves the same rows. The
+// budget itself is not written when it already has months.
+func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
+	if err := seedVisibility(ctx, env.DB); err != nil {
+		return err
+	}
+	have, err := listMonths(ctx, env.DB)
+	if err != nil {
+		return fmt.Errorf("money: seed: %w", err)
+	}
+	if len(have) > 0 {
+		return nil
+	}
+	now := env.Clock.Now()
+	this := env.Today.MonthStart()
+	save := func(c *category) error {
+		if _, err := saveCategory(ctx, env.DB, c, now); err != nil {
+			return fmt.Errorf("money: seed: %w", err)
+		}
+		return nil
+	}
+	order := 0
+	for _, l := range sampleLimits {
+		order++
+		for back := 0; back < 7; back++ {
+			c := category{
+				Ref: l.ref, Month: this.AddMonths(-back), GroupRef: l.groupRef, Group: l.group, Name: l.name,
+				BudgetedMilli: l.budgeted, SortOrder: order,
+			}
+			if back == 0 {
+				c.SpentMilli = l.spentBy(env.Today.Day)
+			} else {
+				c.SpentMilli = l.before[back-1]
+			}
+			c.BalanceMilli = c.BudgetedMilli - c.SpentMilli
+			if err := save(&c); err != nil {
+				return err
+			}
+		}
+		for i, sp := range l.spends {
+			day := int(sp[0])
+			if day > env.Today.Day {
+				break
+			}
+			t := transaction{
+				Ref: fmt.Sprintf("%s-%d", l.ref, i), AccountRef: "s-checking", On: this.AddDays(day - 1), AmountMilli: -sp[1],
+				PayeeName: l.name, CategoryRef: l.ref, CategoryName: l.name, Cleared: source.IsCleared, Approved: true,
+			}
+			if err := saveTransaction(ctx, env.DB, &t, now); err != nil {
+				return fmt.Errorf("money: seed: %w", err)
+			}
+		}
+	}
+	for _, p := range samplePots {
+		order++
+		for back := 0; back <= len(p.held); back++ {
+			var balance int64
+			if back == 0 {
+				balance = p.held[0] + p.thisMonth
+			} else {
+				balance = p.held[back-1]
+			}
+			c := category{
+				Ref: p.ref, Month: this.AddMonths(-back), GroupRef: "sg-saving", Group: "Saving", Name: p.name,
+				BalanceMilli: balance, SortOrder: order, TargetKind: source.TargetBalance, TargetMilli: p.target,
+				TargetPercent: int(min(balance*100/p.target, 100)),
+			}
+			if back == 0 {
+				c.BudgetedMilli = p.thisMonth
+			}
+			if err := save(&c); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// spentBy is what has been spent from the limit by a day of the month.
+func (l *sampleLimit) spentBy(day int) int64 {
+	var total int64
+	for _, sp := range l.spends {
+		if int(sp[0]) <= day {
+			total += sp[1]
+		}
+	}
+	return total
+}
+
+// seedVisibility says who sees which sample category, by the same rows the
+// Visibility screen saves.
+func seedVisibility(ctx context.Context, db *store.DB) error {
+	person := func(name string) (int64, error) {
+		p, err := db.PersonByName(ctx, name)
+		if err != nil {
+			return 0, fmt.Errorf("money: seed: %s: %w", name, err)
+		}
+		return p.ID, nil
+	}
+	fi, err := person("Fi")
+	if err != nil {
+		return err
+	}
+	wren, err := person("Wren")
+	if err != nil {
+		return err
+	}
+	rules := []store.VisibilityRule{
+		{Thing: categoryThing("s-pocket"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
+		{Thing: categoryThing("s-camp"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
+		{Thing: categoryThing("s-fun"), Audience: store.AudiencePeople, PersonIDs: []int64{wren}},
+		{Thing: categoryThing("s-emergency"), Audience: store.AudienceEveryone},
+	}
+	for _, r := range rules {
+		if err := db.VisibilityPut(ctx, r); err != nil {
+			return fmt.Errorf("money: seed: %s: %w", r.Thing, err)
+		}
+	}
+	return nil
+}

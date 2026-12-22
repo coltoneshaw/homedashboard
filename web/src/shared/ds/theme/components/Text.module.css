@@ -5,3 +5,9 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+@media (max-width: 48em) {
+  .root[data-variant='label'] {
+    font-size: var(--wall-type-label);
+  }
+}

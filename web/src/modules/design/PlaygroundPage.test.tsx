@@ -130,11 +130,11 @@ describe('PlaygroundPage', () => {
     expect(screen.getByText(/^(On track|Needs a push|Behind)$/)).toBeVisible();
   });
 
-  it('shows a linked tile as typed in when the server does not send its number here', async () => {
+  it('says the number has gone when the server does not send it here', async () => {
     // The wall with nobody signed in: the category is not for everyone.
     stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
     renderUi(<LinkedBoard />);
-    expect(await screen.findByRole('img', { name: 'Swimming lessons: 60 percent' })).toBeVisible();
+    expect(await screen.findByText('This is no longer there')).toBeVisible();
     expect(screen.queryByText(/of the limit used/)).toBeNull();
   });
 

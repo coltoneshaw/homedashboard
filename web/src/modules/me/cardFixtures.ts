@@ -5,11 +5,11 @@ Each person's card on a board: what they have to do today and one goal.
 Sample content, replaced by the Today endpoint.
 */
 
-const [colton, haley, philip, winston] = samplePeople;
+const [alex, jo, fi, wren] = samplePeople;
 
 export const sampleCards = [
   {
-    ...colton,
+    ...alex,
     todos: [
       { id: 'c-move', title: 'Move for 30 minutes' },
       { id: 'c-pickup', title: 'School pickup at 3:00' },
@@ -17,7 +17,7 @@ export const sampleCards = [
     goal: { text: 'Move 3 times a week · 1 done', total: 3, filled: 1 },
   },
   {
-    ...haley,
+    ...jo,
     todos: [
       { id: 'h-run', title: 'Run, 3 miles' },
       { id: 'h-forms', title: 'Sign the school forms' },
@@ -25,7 +25,7 @@ export const sampleCards = [
     goal: { text: 'Half marathon · week 2 of 13', total: 13, filled: 1 },
   },
   {
-    ...philip,
+    ...fi,
     todos: [
       { id: 'p-bed', title: 'Make my bed' },
       { id: 'p-dogs', title: 'Feed the dogs' },
@@ -34,7 +34,7 @@ export const sampleCards = [
     goal: { text: 'Read 20 books · 12 done', total: 20, filled: 12 },
   },
   {
-    ...winston,
+    ...wren,
     todos: [
       { id: 'w-bed', title: 'Make my bed' },
       { id: 'w-table', title: 'Set the table' },

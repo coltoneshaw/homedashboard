@@ -233,6 +233,8 @@ describe('the shell forgets who is here', () => {
     const server = wallServer();
     renderScreen();
     // Alex by her own face: the pad the shell opened.
+    // The sample family has Alex too, so wait for the people the server sent.
+    await dock().findByRole('button', { name: 'Finn' });
     await user.click(await dock().findByRole('button', { name: 'Alex' }));
     const pad = await screen.findByRole('dialog', { name: "Alex's PIN" });
     for (const digit of '1111') {

@@ -1,10 +1,13 @@
-import { Group, Stack } from '@mantine/core';
+import { Box, Group, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { addDays, dayOf, daySpan, longDay } from '@/lib/dates';
 import type { CalendarEvent, CalendarGuest } from '@/lib/wire';
-import { useNow } from '@/shared/board';
-import { Dialog, Text, TextLink } from '@/shared/ds';
+import { useFamily, useNow } from '@/shared/board';
+import { Dialog, PersonAvatar, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { useCalendarEvent } from './useCalendar';
+import { isMerged, nearMissesOf } from './calendarViews';
+import classes from './EventDetails.module.css';
+import { useCalendarEvent, useCalendarEvents } from './useCalendar';
 
 const answers: Record<CalendarGuest['response'], string> = {
   yes: 'Going',
@@ -23,6 +26,59 @@ function when(event: CalendarEvent, timeZone: string): string {
   return last > first ? daySpan(first, last) : `${longDay(first)}, ${event.timeLabel}`;
 }
 
+function Row({
+  label,
+  children,
+  isWide = false,
+}: {
+  label: string;
+  children: ReactNode;
+  /**
+  The label is a sentence and takes the room it needs.
+  */
+  isWide?: boolean;
+}) {
+  return (
+    <Box className={classes[isWide ? 'miss' : 'row']}>
+      <Text kind="strong" tone="quiet">
+        {label}
+      </Text>
+      <Stack gap={0}>{children}</Stack>
+    </Box>
+  );
+}
+
+/**
+Events with the same title on the same day at another time: not merged,
+because a merge needs the same title and the same start and end.
+*/
+function NotMerged({ event }: { event: CalendarEvent }) {
+  const { timezone } = useNow();
+  const family = useFamily();
+  const day = dayOf(event.start, timezone);
+  const dayEvents = useCalendarEvents(day, day);
+  const misses = nearMissesOf(event, dayEvents.data?.events ?? []);
+  if (misses.length === 0) return null;
+  return (
+    <Stack gap="xs">
+      <Text size="sm" kind="strong" tone="quiet" style={{ textTransform: 'uppercase' }}>
+        Not merged
+      </Text>
+      {misses.map((miss) => (
+        <Row key={miss.id} isWide label={`${miss.title} ${miss.timeLabel}`}>
+          <Text size="sm">
+            {family.people
+              .filter((person) => miss.personIds.includes(person.id))
+              .map((person) => person.name)
+              .join(', ') || 'Everyone'}
+            : different time, so two events
+          </Text>
+        </Row>
+      ))}
+    </Stack>
+  );
+}
+
 interface EventDetailsProperties {
   /**
   The event to show; nothing is shown without one.
@@ -38,6 +94,7 @@ who is invited.
 export function EventDetails({ id, onClose }: EventDetailsProperties) {
   const now = useNow();
   const event = useCalendarEvent(id);
+  const family = useFamily();
   return (
     <Dialog
       opened={id !== undefined}
@@ -48,8 +105,48 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
       <QueryState query={event}>
         {(detail) => (
           <Stack gap="sm">
-            <Text kind="strong">{when(detail.event, now.timezone)}</Text>
-            {detail.location === '' ? null : <Text>{detail.location}</Text>}
+            {isMerged(detail.event) && !detail.event.isMasked ? (
+              <Group gap="xs" wrap="nowrap">
+                {family.people
+                  .filter((person) => detail.event.personIds.includes(person.id))
+                  .map((person) => (
+                    <PersonAvatar key={person.id} name={person.name} color={person.color} />
+                  ))}
+                <Text>
+                  {family.people
+                    .filter((person) => detail.event.personIds.includes(person.id))
+                    .map((person) => person.name)
+                    .join(' and ')}
+                </Text>
+              </Group>
+            ) : null}
+            <Row label="When">
+              <Text>{when(detail.event, now.timezone)}</Text>
+            </Row>
+            {detail.location === '' ? null : (
+              <Row label="Where">
+                <Text>{detail.location}</Text>
+              </Row>
+            )}
+            {isMerged(detail.event) && !detail.event.isMasked ? (
+              <>
+                {/* Google is the only calendar integration; the source is named person, then provider. */}
+                <Row label="On calendars">
+                  {detail.event.sources.map((source) => (
+                    <Text key={source.feedId}>
+                      {`${family.people.find((person) => person.id === source.personId)?.name ?? 'Family'}, Google`}
+                    </Text>
+                  ))}
+                </Row>
+                <Box className={classes['note']}>
+                  <Text>
+                    Shown once because both calendars have the same title and the same start and
+                    end. If one calendar changes the time, it shows as two events again.
+                  </Text>
+                </Box>
+                <NotMerged event={detail.event} />
+              </>
+            ) : null}
             {detail.notes === '' ? null : (
               <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
                 {detail.notes}

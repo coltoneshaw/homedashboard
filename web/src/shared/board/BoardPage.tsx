@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Callout } from '@/shared/ds';
 import { ArrangeButton } from './ArrangeButton';
 import type { BoardTemplate } from './ArrangeButton';
 import { Board } from './Board';
@@ -8,6 +9,8 @@ import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
 import { Page } from './Page';
+import { isOn } from './schedule';
+import { useNow } from './useNow';
 import type { Placement } from './widget';
 
 type PageFrame = Omit<ComponentProps<typeof Page>, 'children' | 'header'>;
@@ -122,6 +125,9 @@ export function BoardPage({
   });
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange && !isFixed;
+  const now = useNow();
+  // A whole board whose times are off is not on the wall, though a parent can still arrange it.
+  const isOff = !isArrangingNow && !isOn(layout.schedule, now.today, now.minutes);
   const arrange = isFixed ? null : (
     <ArrangeButton
       isArranging={isArrangingNow}
@@ -147,16 +153,22 @@ export function BoardPage({
             ),
           })}
     >
-      <Board
-        layout={layout}
-        isArranging={isArrangingNow}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-        isParentsBoard={isParentsBoard}
-        isFixed={isFixed}
-        {...(about && { subject: about })}
-        {...(suggests && { suggests })}
-      />
+      {isOff ? (
+        <Callout kind="info" title="This view is off at this hour">
+          It shows again at its set times.
+        </Callout>
+      ) : (
+        <Board
+          layout={layout}
+          isArranging={isArrangingNow}
+          rows="fit"
+          columns={{ base: 1, sm: 2, lg: 6 }}
+          isParentsBoard={isParentsBoard}
+          isFixed={isFixed}
+          {...(about && { subject: about })}
+          {...(suggests && { suggests })}
+        />
+      )}
       {children}
     </Page>
   );

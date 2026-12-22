@@ -81,7 +81,7 @@ export function catalogueOf(modules: readonly Module[]): readonly CatalogueEntry
       ...(widget.subject !== undefined && { subject: widget.subject }),
       isPersonal: widget.isPersonal,
       isParentsOnly: widget.isParentsOnly,
-      ...(widget.needs.length > 0 && { needs: widget.needs }),
+      ...(widget.needsModules.length > 0 && { needs: widget.needsModules }),
       notices: widget.notices,
     })),
     sheets: (module.sheets ?? []).map((sheet) => sheet.id),

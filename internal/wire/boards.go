@@ -1,6 +1,9 @@
 package wire
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // BoardItem is one tile on a board: which widget draws it, its shape, and
 // whatever that widget keeps for it.
@@ -15,6 +18,25 @@ type BoardItem struct {
 	// Settings is the widget's own JSON for this tile. The server keeps it
 	// as given; the widget reads it back through its own parser.
 	Settings json.RawMessage `json:"settings,omitempty"`
+	// Schedule is when the tile shows. Left out, it is always shown.
+	Schedule *Schedule `json:"schedule,omitempty"`
+}
+
+// Schedule says when a tile, or a whole board, shows, in the household's local
+// time. A tile or board with none is always shown. A refused schedule is a 400
+// with a plain message: not 7 days, a mask past 24 bits, no hours at all, a
+// replaceWith that is missing, the tile itself, not on the board or replacing
+// the tile that replaces it.
+type Schedule struct {
+	// Hours is 7 masks, Monday first. Bit 0 of a mask is 00:00 to 01:00, bit
+	// 23 is 23:00 to 24:00.
+	Hours []int `json:"hours"`
+	// WhileOff is "closeUp" (the other tiles fill the space) or "replace".
+	// Left out on a board's schedule, which has only hours.
+	WhileOff string `json:"whileOff,omitempty"`
+	// ReplaceWith is the id of another tile on the same board. Required when
+	// WhileOff is "replace", and left out otherwise.
+	ReplaceWith string `json:"replaceWith,omitempty"`
 }
 
 // BoardGrid is a board's grid of square cells: how many go across the screen
@@ -34,6 +56,9 @@ type Board struct {
 	// Grid is left out for a board with no grid of its own: its rows share
 	// the height of the screen.
 	Grid *BoardGrid `json:"grid,omitempty"`
+	// Schedule is when the whole board shows (its hours only). Left out, it
+	// is always shown.
+	Schedule *Schedule `json:"schedule,omitempty"`
 	// CanArrange says whether whoever asked may arrange this board: a parent
 	// any board, and a person their own page unless a parent has locked it.
 	// A screen offers arranging only when it is true.
@@ -46,4 +71,40 @@ type BoardInput struct {
 	Items []BoardItem `json:"items" maxItems:"100"`
 	// Grid is the board's grid of squares. Left out, the board has none.
 	Grid *BoardGrid `json:"grid,omitempty"`
+	// Schedule is when the whole board shows. Left out, it is always shown.
+	Schedule *Schedule `json:"schedule,omitempty"`
+}
+
+// MadeBoard is a board a parent made, as the dock and Admin list it.
+type MadeBoard struct {
+	// Key is the board's address, /boards/{key}. The server picks it from the
+	// name when the board is made and it never changes after a rename.
+	Key string `json:"key"`
+	// Name is what the dock and the page title show.
+	Name string `json:"name"`
+	// MadeBy is the id of the parent who made it; left out when that person
+	// has since left the family or a token made it.
+	MadeBy int64 `json:"madeBy,omitempty"`
+	// MadeAt is when it was made.
+	MadeAt time.Time `json:"madeAt"`
+}
+
+// MadeBoardList is the response of GET /api/v1/made-boards: the boards a
+// parent made that whoever asked may see, in the order they were made.
+type MadeBoardList struct {
+	Boards []MadeBoard `json:"boards"`
+}
+
+// MadeBoardInput is the body of POST /api/v1/made-boards.
+type MadeBoardInput struct {
+	// Name is trimmed, and is 1 to 40 characters.
+	Name string `json:"name" maxLength:"200"`
+	// Everyone shows the new board to the whole family. Left false, it is
+	// for the parents alone until a parent says otherwise in Admin.
+	Everyone bool `json:"everyone"`
+}
+
+// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+type MadeBoardRename struct {
+	Name string `json:"name" maxLength:"200"`
 }

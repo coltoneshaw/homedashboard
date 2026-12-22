@@ -2,13 +2,21 @@ import { rem } from '@mantine/core';
 import type { CSSVariablesResolver } from '@mantine/core';
 import {
   ACTIVE_SHADE,
+  barLinePx,
+  barMaxPx,
   borderPx,
   chalk,
+  controlPx,
+  daylightNight,
   FILL_SHADE,
   fonts,
   ink,
   rootFontSize,
+  focusRingPx,
+  phoneTypePx,
   surfaces,
+  todayMarkMaxPx,
+  touchPx,
 } from './tokens';
 
 /**
@@ -21,7 +29,12 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
   // Admin has no theme: what is on is its own accent, under the same name.
   if (!preset) {
     return {
-      variables: { '--wall-active': 'var(--mantine-primary-color-filled)' },
+      variables: {
+        '--wall-active': 'var(--mantine-primary-color-filled)',
+        '--wall-border-width': rem(borderPx),
+        '--wall-touch': rem(touchPx),
+        '--wall-focus-ring': rem(focusRingPx),
+      },
       light: {},
       dark: {},
     };
@@ -31,6 +44,18 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     variables: {
       '--wall-root-font-size': rootFontSize,
       '--wall-border-width': rem(borderPx),
+      // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
+      '--wall-bar-line': `${barLinePx}px`,
+      '--wall-bar-sm': `${controlPx.progress.sm}px`,
+      '--wall-bar-max': `${barMaxPx}px`,
+      '--wall-today-max': `${todayMarkMaxPx}px`,
+      '--wall-touch': rem(touchPx),
+      '--wall-focus-ring': rem(focusRingPx),
+      '--wall-type-page-title': rem(phoneTypePx.pageTitle),
+      '--wall-type-item-name': rem(phoneTypePx.itemName),
+      '--wall-type-big-number': rem(phoneTypePx.bigNumber),
+      '--wall-type-body': rem(phoneTypePx.body),
+      '--wall-type-label': rem(phoneTypePx.label),
       '--wall-on-fill': surfaces.onFill,
       '--wall-on-fill-dimmed': ink[4],
       '--wall-on-fill-empty': chalk[0],
@@ -52,10 +77,15 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-contrast': preset.primary[FILL_SHADE],
       '--wall-on-contrast': chalk[0],
       '--wall-on-contrast-dimmed': ink[2],
+      '--wall-night': surfaces.night,
+      '--wall-on-night': dark.text,
+      '--wall-on-night-dimmed': dark.dimmed,
       '--wall-shadow': preset.primary[FILL_SHADE],
       '--wall-on-primary': chalk[0],
       '--wall-mark': preset.primary[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.light],
+      '--wall-daylight-night': daylightNight.light,
+      '--wall-daylight-day': preset.primary[FILL_SHADE],
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -72,10 +102,15 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-contrast': dark.contrast,
       '--wall-on-contrast': dark.text,
       '--wall-on-contrast-dimmed': dark.dimmed,
+      '--wall-night': surfaces.night,
+      '--wall-on-night': dark.text,
+      '--wall-on-night-dimmed': dark.dimmed,
       '--wall-shadow': dark.shadow,
       '--wall-on-primary': surfaces.onFill,
       '--wall-mark': chalk[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.dark],
+      '--wall-daylight-night': daylightNight.dark,
+      '--wall-daylight-day': chalk[FILL_SHADE],
     },
   };
 };

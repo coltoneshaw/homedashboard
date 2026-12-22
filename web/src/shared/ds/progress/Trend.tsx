@@ -1,8 +1,5 @@
 import { AreaChart } from '@mantine/charts';
 import { Box } from '@mantine/core';
-import { shortDay } from '@/lib/dates';
-import { Figure } from '../base/Figure';
-import { useIsNumbersHidden } from '../base/numbersHidden';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import classes from './Trend.module.css';
@@ -21,25 +18,19 @@ export interface TrendPoint {
   value: number;
 }
 
-/**
-A real value on one day, in whatever unit the caller scales it to.
-*/
-export interface TrendValue {
+interface TrendProperties {
   /**
-  The day, as `YYYY-MM-DD`.
+  How far along it was at each step in time, oldest first.
   */
-  on: string;
-  /**
-  The value on that day, already scaled for display.
-  */
-  value: number;
-}
-
-interface TrendShared {
+  points: readonly TrendPoint[];
   /**
   What the chart measures, for screen readers.
   */
   label: string;
+  /**
+  Where on-pace is today, 0 to 100. Drawn as a dashed line.
+  */
+  pace?: number;
   color?: string;
   /**
   Draw the axes, the grid and a tooltip, for a chart someone has opened to
@@ -49,136 +40,62 @@ interface TrendShared {
   isDetailed?: boolean;
 }
 
-interface TrendInPercent extends TrendShared {
-  /**
-  How far along it was at each step in time, oldest first.
-  */
-  points: readonly TrendPoint[];
-  /**
-  Where on-pace is today, 0 to 100. Drawn as a dashed line.
-  */
-  pace?: number;
-  values?: never;
-  due?: never;
-  format?: never;
-}
-
-interface TrendInValues extends TrendShared {
-  /**
-  The real values, oldest first, one per day.
-  */
-  values: readonly TrendValue[];
-  /**
-  What had come due by each day, drawn as a stepped line beside `values`.
-  */
-  due?: readonly TrendValue[];
-  /**
-  Writes a value for the axis, the tooltip and the read-out: "$12" or "4 books".
-  */
-  format: (value: number) => string;
-  points?: never;
-  pace?: never;
-}
-
-type TrendProperties = TrendInPercent | TrendInValues;
-
 const INK = 'var(--mantine-color-text)';
 const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
-/**
-What an axis label is when numbers are hidden: a mark, never a figure.
-*/
-const HIDDEN_TICK = '\u{25AA}\u{25AA}\u{25AA}';
-
-interface Row {
-  on: string;
-  value: number | undefined;
-  due: number | undefined;
-}
-
-function rowsOf(values: readonly TrendValue[], due: readonly TrendValue[] = []): Row[] {
-  const days = [...new Set([...values, ...due].map((point) => point.on))].toSorted((a, b) =>
-    a.localeCompare(b),
-  );
-  return days.map((on) => ({
-    on,
-    value: values.find((point) => point.on === on)?.value,
-    due: due.find((point) => point.on === on)?.value,
-  }));
-}
 
 /**
-A chart of how something has moved over time. With `points` it charts
-percentages only, so it is safe for money on the wall. With `values` it
-charts real values in the caller's own unit, and an optional `due` line shows
-what had come due; with numbers hidden it keeps its shape and loses every
-figure.
+A chart of how a goal has moved over time. It charts percentages only, so it
+is safe for money on the wall.
 */
-export function Trend(properties: TrendProperties) {
-  const isHidden = useIsNumbersHidden();
-  const { label, color = INK, isDetailed = false } = properties;
-  const isReal = properties.values !== undefined;
-  const real = isReal ? realChart(properties, isHidden) : undefined;
-  const percent = isReal ? undefined : percentChart(properties);
-  const now = real?.now ?? percent?.now ?? '';
+export function Trend({ points, label, pace, color = INK, isDetailed = false }: TrendProperties) {
+  const last = points.at(-1)?.value ?? 0;
+  const highest = Math.max(pace ?? 0, ...points.map((point) => point.value));
+  // An opened chart is read against the whole way there; a tile shows the shape of the climb.
+  const top = isDetailed ? Math.max(100, highest) : Math.max(10, Math.ceil(highest * 1.15));
   return (
     <Box
       className={pick(classes, 'trend')}
       mod={{ detailed: isDetailed }}
       role="img"
-      aria-label={real?.name ?? percent?.name ?? label}
+      aria-label={`${label}: now ${last} percent`}
     >
       {isDetailed ? null : (
         <Text className={pick(classes, 'now')} aria-hidden>
-          {real ? <Figure value={now} /> : now}
+          {`${last}%`}
         </Text>
       )}
       <AreaChart
         className={pick(classes, 'chart')}
         h="auto"
-        data={real?.rows ?? percent?.rows ?? []}
-        dataKey={real ? 'on' : 'label'}
-        series={real?.series(color) ?? [{ name: 'value', label: 'How far', color }]}
+        data={[...points]}
+        dataKey="label"
+        series={[{ name: 'value', label: 'How far', color: color }]}
         curveType="monotone"
+        unit="%"
         strokeWidth={3}
         fillOpacity={0.16}
         withGradient={false}
         withDots={isDetailed}
         withXAxis={isDetailed}
         withYAxis={isDetailed}
-        withTooltip={isDetailed && !isHidden}
+        withTooltip={isDetailed}
         gridAxis={isDetailed ? 'y' : 'none'}
         tickLine="none"
         textColor={INK}
-        xAxisProps={{
-          tick,
-          interval: 'preserveStartEnd',
-          tickMargin: 10,
-          ...(real && { tickFormatter: (on: string) => shortDay(on) }),
-        }}
+        xAxisProps={{ tick, interval: 'preserveStartEnd', tickMargin: 10 }}
         yAxisProps={{
           tick,
-          domain: [0, real?.top ?? percent?.top(isDetailed) ?? 10],
+          domain: [0, top],
           width: 72,
-          ...(isDetailed && percent && { ticks: [0, 25, 50, 75, 100] }),
-          ...(real && { tickFormatter: real.tick }),
+          ...(isDetailed && { ticks: [0, 25, 50, 75, 100] }),
         }}
         areaChartProps={{ margin: { top: 12, right: 12, bottom: 0, left: 0 } }}
-        {...(real
-          ? {
-              valueFormatter: real.format,
-              connectNulls: true,
-              areaProps: (item: { name: string }) =>
-                item.name === 'due'
-                  ? { type: 'stepAfter', fillOpacity: 0, strokeDasharray: '6 6', strokeWidth: 2 }
-                  : {},
-            }
-          : { unit: '%' })}
-        {...(percent?.pace === undefined
+        {...(pace === undefined
           ? {}
           : {
               referenceLines: [
                 {
-                  y: percent.pace,
+                  y: pace,
                   color: INK,
                   strokeDasharray: '6 6',
                   ...(isDetailed && { label: 'On pace today', labelPosition: 'insideBottomLeft' }),
@@ -188,45 +105,4 @@ export function Trend(properties: TrendProperties) {
       />
     </Box>
   );
-}
-
-function percentChart({ points, label, pace }: TrendInPercent) {
-  const last = points.at(-1)?.value ?? 0;
-  const highest = Math.max(pace ?? 0, ...points.map((point) => point.value));
-  return {
-    rows: [...points],
-    pace,
-    now: `${String(last)}%`,
-    name: `${label}: now ${String(last)} percent`,
-    // An opened chart is read against the whole way there; a tile shows the shape of the climb.
-    top: (isDetailed: boolean) =>
-      isDetailed ? Math.max(100, highest) : Math.max(10, Math.ceil(highest * 1.15)),
-  };
-}
-
-function realChart({ values, due = [], label, format }: TrendInValues, isHidden: boolean) {
-  const last = values.at(-1)?.value;
-  const lastDue = due.at(-1)?.value;
-  const highest = Math.max(
-    1,
-    ...values.map((point) => point.value),
-    ...due.map((point) => point.value),
-  );
-  const said = [
-    last === undefined ? undefined : `now ${format(last)}`,
-    lastDue === undefined ? undefined : `${format(lastDue)} had come due`,
-  ].filter((part) => part !== undefined);
-  return {
-    rows: rowsOf(values, due),
-    now: last === undefined ? '' : format(last),
-    // Hidden, the read-out is the label alone: no figure, not even in the description.
-    name: isHidden || said.length === 0 ? label : `${label}: ${said.join(', ')}`,
-    series: (color: string) => [
-      { name: 'value', label: 'So far', color },
-      ...(due.length > 0 ? [{ name: 'due', label: 'Had come due', color: INK }] : []),
-    ],
-    top: Math.ceil(highest * 1.15),
-    tick: (value: number) => (isHidden ? HIDDEN_TICK : format(value)),
-    format: (value: number) => (isHidden ? HIDDEN_TICK : format(value)),
-  };
 }

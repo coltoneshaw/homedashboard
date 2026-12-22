@@ -49,24 +49,3 @@ export function byAttention(categories: readonly MoneyCategory[]): readonly Mone
     .filter((category) => category.kind === 'limit')
     .toSorted((a, b) => Number(isOverLimit(b)) - Number(isOverLimit(a)) || b.percent - a.percent);
 }
-
-/**
-How much of a category is used, in words. Never an amount.
-*/
-export function usedWords(category: Pick<MoneyCategory, 'percent'>): string {
-  return isOverLimit(category) ? 'Limit reached' : `${category.percent}% used`;
-}
-
-/**
-How far past the month a category can be and still count as on pace, in percent.
-*/
-const ROOM = 10;
-
-/**
-How a category is going against how much of the month has gone.
-*/
-export function paceWords(category: Pick<MoneyCategory, 'percent'>, monthGone: number): string {
-  if (isOverLimit(category)) return 'Nothing left this month';
-  if (category.percent > monthGone + ROOM) return 'Going fast';
-  return category.percent > monthGone ? 'On pace' : 'Room left';
-}

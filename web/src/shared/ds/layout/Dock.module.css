@@ -1,9 +1,55 @@
+/* One row at every width. The screens scroll along it when they do not all fit. */
+.bar {
+  min-width: 0;
+}
+
+/*
+The screens take the room the faces leave and scroll sideways inside it. The
+bar has no scrollbar, so the right edge fades out while there is more to
+reach (data-more): that is the cue that it scrolls. At the end it stops.
+*/
 .items {
+  flex: 1 1 0;
+  min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.items::-webkit-scrollbar {
+  display: none;
+}
+
+.label {
+  white-space: nowrap;
+}
+
+.faces {
+  flex: none;
+}
+
+@media (max-width: 48em) {
+  .items[data-more='true'] {
+    mask-image: linear-gradient(
+      to right,
+      black calc(100% - var(--mantine-spacing-lg)),
+      transparent
+    );
+  }
+
+  /* A smaller face and no gap to spare, so the faces take little of the one row. */
+  .faces {
+    gap: var(--mantine-spacing-xs);
+  }
+
+  .faces :global(.mantine-Avatar-root) {
+    --avatar-size: var(--avatar-size-sm) !important;
+  }
 }
 
 .item {
-  min-width: calc(var(--mantine-spacing-xl) * 4);
+  flex: none;
+  min-width: calc(var(--mantine-spacing-xl) * 3);
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   border-radius: var(--mantine-radius-lg);
   color: var(--mantine-color-text);

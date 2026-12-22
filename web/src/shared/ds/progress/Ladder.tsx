@@ -22,44 +22,25 @@ interface LadderProperties {
   */
   label: string;
   color?: string;
-  /**
-  How many steps to draw, around the one that is `now`. The rest are counted
-  for screen readers and not drawn. Twelve by default.
-  */
-  window?: number;
-}
-
-/**
-The first step to draw: the window is centred on the current step, and kept
-inside the ladder at both ends.
-*/
-function windowStart(steps: readonly LadderStep[], size: number): number {
-  if (steps.length <= size) return 0;
-  const now = steps.findIndex((step) => step.state === 'now');
-  const current = now === -1 ? steps.filter((step) => step.state === 'done').length : now;
-  return Math.max(0, Math.min(current - Math.floor(size / 2), steps.length - size));
 }
 
 /**
 Steps that climb to a finish, for "follow a plan" goals: the weeks of a
-training plan, or the stages of learning to ride a bike. A long ladder draws
-a window of steps around the current one.
+training plan, or the stages of learning to ride a bike.
 */
-export function Ladder({ steps, label, color, window: size = 12 }: LadderProperties) {
+export function Ladder({ steps, label, color }: LadderProperties) {
   const tallest = Math.max(...steps.map((step) => step.height), 1);
   const done = steps.filter((step) => step.state === 'done').length;
-  const first = windowStart(steps, size);
-  const shown = steps.slice(first, first + size);
   return (
     <Box
       className={pick(classes, 'root')}
       role="img"
-      aria-label={`${label}: step ${String(Math.min(done + 1, steps.length))} of ${String(steps.length)}`}
+      aria-label={`${label}: step ${Math.min(done + 1, steps.length)} of ${steps.length}`}
       __vars={color ? { '--ladder-fill': color } : {}}
     >
-      {shown.map((step, index) => (
+      {steps.map((step, index) => (
         // Steps have no identity but their position.
-        <Box key={first + index} className={pick(classes, 'step')}>
+        <Box key={index} className={pick(classes, 'step')}>
           <Box
             className={pick(classes, 'bar')}
             data-state={step.state}

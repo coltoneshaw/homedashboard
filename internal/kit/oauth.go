@@ -43,45 +43,62 @@ func stateHash(state string) string {
 
 // Authorize begins connecting a person to an outside system that takes
 // OAuth, and returns the address to send them to. The state that will come
-// back with them is kept as a hash, for ten minutes, and is good once.
+// back with them is kept as a hash, for ten minutes, and is good once. So is
+// a second value, which the caller puts in the browser that asked (as a
+// cookie) and which must come back with it: a link finished from another
+// browser connects nothing.
 // outside.ErrNotConfigured when the integration is not set up or does not
 // take OAuth.
-func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (string, error) {
+func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (address, browser string, err error) {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.OAuth == nil {
-		return "", fmt.Errorf("kit: authorize %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
+		return "", "", fmt.Errorf("kit: authorize %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
 	}
 	kept, err := d.DB.Integration(ctx, key)
 	if err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
 	if env, fields := IntegrationMissing(d, &integration, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
-		return "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
+		return "", "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	state, err := randomValue()
+	if err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	state := base64.RawURLEncoding.EncodeToString(raw)
-	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), d.Clock.Now().Add(authorizeFor)); err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	browser, err = randomValue()
+	if err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	}
+	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), stateHash(browser), d.Clock.Now().Add(authorizeFor)); err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
 	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
-	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), nil
+	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), browser, nil
+}
+
+// randomValue is 32 random bytes, written so they can travel in an address
+// or a cookie.
+func randomValue() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
 // Authorized finishes what Authorize began: the person came back with a
 // state and a code. The code is traded for tokens, the lasting one is
 // sealed and kept as that person's connection, and Admin is told. The error
 // is store.ErrNotFound for a state nobody was sent with (or one that has
-// lapsed or been used), outside.ErrRevoked when the system gave no lasting
+// lapsed or been used, or for a browser that is not the one that began: the
+// value Authorize gave back must come with it), outside.ErrRevoked when the system gave no lasting
 // permission, or the failure to reach it.
-func Authorized(ctx context.Context, d home.Deps, key, state, code string) error {
+func Authorized(ctx context.Context, d home.Deps, key, state, browser, code string) error {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.OAuth == nil {
 		return fmt.Errorf("kit: authorized %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
 	}
-	personID, err := d.DB.IntegrationAuthorizationTake(ctx, key, stateHash(state))
+	personID, err := d.DB.IntegrationAuthorizationTake(ctx, key, stateHash(state), stateHash(browser))
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
@@ -106,6 +123,10 @@ func Authorized(ctx context.Context, d home.Deps, key, state, code string) error
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
+	// A replacement held from the old grant must not override this one.
+	unlock := d.Outside.LockAccount(account.ID)
+	d.Outside.DropRotated(account.ID)
+	unlock()
 	if integration.OAuth.Shared {
 		if err := d.DB.IntegrationAccountsDeleteOthers(ctx, key, personID); err != nil {
 			return fmt.Errorf("kit: authorized %s: %w", key, err)
@@ -123,6 +144,9 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 	if err != nil {
 		return fmt.Errorf("kit: disconnect %s: %w", key, err)
 	}
+	unlock := d.Outside.LockAccount(account.ID)
+	d.Outside.DropRotated(account.ID)
+	unlock()
 	d.Outside.DropAccess(account.ID)
 	topics := []string{integrationsTopic}
 	if integration, ok := IntegrationOf(d, key); ok && integration.Module != "" {
@@ -147,6 +171,16 @@ func accessFor(
 				return token, nil
 			}
 		}
+		// One refresh per account at a time: the refresh token may be single
+		// use, and the replacement must be saved before the next caller reads it.
+		unlock := d.Outside.LockAccount(accountID)
+		defer unlock()
+		if !fresh {
+			// Another caller may have refreshed while this one waited.
+			if token, ok := d.Outside.Access(accountID, d.Clock.Now()); ok {
+				return token, nil
+			}
+		}
 		// Read the row again: another run may have rotated the token.
 		accounts, err := d.DB.IntegrationAccounts(ctx, key)
 		if err != nil {
@@ -157,7 +191,12 @@ func accessFor(
 				continue
 			}
 			owner := whose(key, accounts[i].PersonID)
-			refresh, err := d.Outside.Open(owner, accounts[i].Sealed)
+			sealedNow := accounts[i].Sealed
+			if held, ok := d.Outside.Rotated(accountID, accounts[i].Sealed); ok {
+				// A replacement that could not be saved last time.
+				sealedNow = held
+			}
+			refresh, err := d.Outside.Open(owner, sealedNow)
 			if err != nil {
 				return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
 			}
@@ -170,8 +209,21 @@ func accessFor(
 				if err != nil {
 					return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
 				}
-				if err := d.DB.IntegrationAccountRotate(ctx, accountID, sealed); err != nil {
-					return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
+				// The old token is spent. If the save fails, keep the new one
+				// in memory for the next refresh to use and save, and still
+				// give back the access token that was just bought.
+				if err := saveRotated(ctx, d, accountID, sealed); err != nil {
+					d.Outside.HoldRotated(accountID, accounts[i].Sealed, sealed)
+					if d.Log != nil {
+						Log(ctx, d.Log).Error("a rotated refresh token could not be saved; holding it in memory",
+							"integration", key, "account", accountID, "error", err)
+					}
+				} else {
+					d.Outside.DropRotated(accountID)
+				}
+			} else if _, held := d.Outside.Rotated(accountID, accounts[i].Sealed); held {
+				if err := saveRotated(ctx, d, accountID, sealedNow); err == nil {
+					d.Outside.DropRotated(accountID)
 				}
 			}
 			d.Outside.HoldAccess(accountID, token.Access, now.Add(token.Lasts-accessMargin))
@@ -179,4 +231,18 @@ func accessFor(
 		}
 		return outside.Secret{}, fmt.Errorf("kit: token for %s: the connection is gone: %w", key, outside.ErrRevoked)
 	}
+}
+
+// saveRotated saves a replacement refresh token, trying a few times.
+func saveRotated(ctx context.Context, d home.Deps, accountID int64, sealed string) error {
+	var err error
+	for range 3 {
+		if err = d.DB.IntegrationAccountRotate(ctx, accountID, sealed); err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return err
 }
