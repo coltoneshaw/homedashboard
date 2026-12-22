@@ -47,6 +47,7 @@ import type {
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
+  GoalEntryLog,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -1048,8 +1049,13 @@ export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
     detail: {},
     origin: 'hand',
     isVoided: false,
+    enteredAt: '2026-12-13T07:10:00Z',
     ...overrides,
   };
+}
+
+export function goalEntryLog(overrides: Partial<GoalEntryLog> = {}): GoalEntryLog {
+  return { trackId: 11, valueMilli: 1000, ...overrides };
 }
 
 export function goalEntryList(overrides: Partial<GoalEntryList> = {}): GoalEntryList {

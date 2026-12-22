@@ -27,7 +27,9 @@ import type {
   GoalContainerDetail,
   GoalContainerList,
   GoalDetail,
+  GoalEntry,
   GoalEntryList,
+  GoalEntryLog,
   GoalList,
   GoalTypeList,
   Health,
@@ -107,11 +109,13 @@ export interface Routes {
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'DELETE /goal-entries/{id}': { path: { id: number }; response: GoalEntry };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
+  'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryLog; response: GoalEntry };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/states': { response: ConnectionStateList };
@@ -196,6 +200,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
+  'DELETE /goal-entries/{id}': ['goals'],
+  'POST /goals/{id}/entries': ['goals'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

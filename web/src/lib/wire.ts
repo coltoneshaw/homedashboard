@@ -1266,6 +1266,11 @@ export interface GoalEntry {
    */
   isVoided: boolean;
   /**
+   * EnteredAt is when it was logged. On is the day it counts for; this is
+   * the moment it was typed in.
+   */
+  enteredAt: string;
+  /**
    * EnteredByID is set only when the entry is for one parent and the other
    * parent entered it. Who entered an entry is otherwise not sent.
    */
@@ -1276,6 +1281,33 @@ export interface GoalEntry {
    */
   goalId?: number /* int64 */;
   goalTitle?: string;
+}
+/**
+ * GoalEntryLog is what logging an entry on a goal says. Left out, On is
+ * today, and PersonID is the track's person, or the person signed in.
+ */
+export interface GoalEntryLog {
+  /**
+   * TrackID is the number it is for.
+   */
+  trackId: number /* int64 */;
+  /**
+   * On is the day it counts for, not after today.
+   */
+  on?: string;
+  /**
+   * ValueMilli is the amount, the reading, or 1000 for a tick.
+   */
+  valueMilli: number /* int64 */;
+  /**
+   * StepID is the step ticked, on a list; the value is then 1000.
+   */
+  stepId?: number /* int64 */;
+  /**
+   * PersonID is who did it, on a shared number several people may log.
+   */
+  personId?: number /* int64 */;
+  note?: string;
 }
 /**
  * GoalEntryList is a list of entries, newest first.
