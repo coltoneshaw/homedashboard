@@ -38,7 +38,8 @@ test('a wide tile on a grid of squares spans its full width, and stacks on a pho
   // The tile is zoomed, so compare against the grid's own columns, not pixels.
   expect(m.columns).toBeGreaterThanOrEqual(4);
   const tile = page.locator('[data-sized]').first();
-  const tileWidth = (await tile.boundingBox())?.width ?? 0;
+  const box = await tile.boundingBox();
+  const tileWidth = box?.width ?? 0;
   // Four cells wide; two cells wide would be about half of this.
   expect(tileWidth).toBeGreaterThan(3 * m.cell + 2 * m.gap);
 });
