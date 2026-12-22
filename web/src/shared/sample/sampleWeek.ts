@@ -14,7 +14,7 @@ export const sampleTimeline = [
     summary: 'Home today',
     events: [
       { id: 'pickup', title: 'Pickup', start: at(15), end: at(15, 30) },
-      { id: 'bulls', title: 'Bulls', start: at(19), end: at(21, 30) },
+      { id: 'game', title: 'Game', start: at(19), end: at(21, 30) },
     ],
   },
   {
@@ -109,7 +109,7 @@ export const sampleWeek = [
     weekday: 'Sat',
     day: 19,
     lines: [{ id: 'buns', text: 'Buy buns', colors: [alex.color] }],
-    dinner: { title: 'Burgers with the Garcias', tag: 'Buy buns', isAhead: true },
+    dinner: { title: 'Burgers with friends', tag: 'Buy buns', isAhead: true },
   },
   {
     date: '2026-12-20',
@@ -190,8 +190,8 @@ Things that last whole days: drawn as a bar across the week.
 export const sampleSpans = [
   { id: 'away', title: 'Alex away', color: alex.color, from: '2026-12-16', to: '2026-12-17' },
   {
-    id: 'garcias',
-    title: 'Garcias staying',
+    id: 'friends-staying',
+    title: 'Friends staying',
     color: jo.color,
     from: '2026-12-19',
     to: '2026-12-20',
