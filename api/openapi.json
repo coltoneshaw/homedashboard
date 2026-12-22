@@ -2457,6 +2457,138 @@
         ],
         "type": "object"
       },
+      "GoalReset": {
+        "additionalProperties": false,
+        "properties": {
+          "isFinished": {
+            "type": "boolean"
+          },
+          "monday": {
+            "format": "date",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/GoalResetRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "monday",
+          "isFinished",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "GoalResetCheckin": {
+        "additionalProperties": false,
+        "properties": {
+          "goalId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "goalId",
+          "note"
+        ],
+        "type": "object"
+      },
+      "GoalResetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "checkins": {
+            "items": {
+              "$ref": "#/components/schemas/GoalResetCheckin"
+            },
+            "maxItems": 500,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isFinished": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checkins",
+          "isFinished"
+        ],
+        "type": "object"
+      },
+      "GoalResetRow": {
+        "additionalProperties": false,
+        "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "note": {
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalResetTrack"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "goal",
+          "tracks",
+          "note"
+        ],
+        "type": "object"
+      },
+      "GoalResetTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "health": {
+            "enum": [
+              "on_track",
+              "push",
+              "behind",
+              "over",
+              "none"
+            ],
+            "type": "string"
+          },
+          "healthLabel": {
+            "description": "The chip's words for the health; empty when it has no chip.",
+            "type": "string"
+          },
+          "nextAsk": {
+            "type": "string"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "week": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "trackId",
+          "health",
+          "healthLabel",
+          "week",
+          "nextAsk"
+        ],
+        "type": "object"
+      },
       "GoalRevision": {
         "additionalProperties": false,
         "properties": {
@@ -7216,6 +7348,132 @@
           "Goals"
         ],
         "x-module": "goals"
+      }
+    },
+    "/goal-resets/{monday}": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA plain read: nothing starts a reset and no row is written. The path value is any day; the answer is for the latest Monday-to-Sunday week that ends on or before it, and its monday says which.",
+        "operationId": "get-goal-reset",
+        "parameters": [
+          {
+            "description": "Any day; the reset is for the week that ended on or before it.",
+            "in": "path",
+            "name": "monday",
+            "required": true,
+            "schema": {
+              "description": "Any day; the reset is for the week that ended on or before it.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalReset"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The weekly reset: last week's goals, the notes and the next asks",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe whole reset: one note per goal and whether it is finished. The path value must be a Monday, not after this week's. Someone must have tapped their face. A note for a goal the caller may not see is left as it was. Finishing takes the notice down. Ticks made at the reset are ordinary create-goal-entry calls with via reset.",
+        "operationId": "put-goal-reset",
+        "parameters": [
+          {
+            "description": "The Monday of the week the reset is for.",
+            "in": "path",
+            "name": "monday",
+            "required": true,
+            "schema": {
+              "description": "The Monday of the week the reset is for.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalResetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalReset"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Save the weekly reset",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.reset.saved",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goal-series/{id}": {

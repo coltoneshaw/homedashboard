@@ -40,6 +40,8 @@ import type {
   GoalList,
   GoalOutcomeInput,
   GoalPaceOffer,
+  GoalReset,
+  GoalResetInput,
   GoalSkip,
   GoalSkipInput,
   GoalSkipList,
@@ -114,6 +116,8 @@ export interface Routes {
   'PUT /goal-entries/{id}': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
   'GET /goal-entries/{id}/edits': { path: { id: number }; response: GoalEntryEditList };
   'GET /goal-pace': { query: { dueOn?: string; frame: 'by_date' | 'year' | 'repeating' | 'open'; period?: 'day' | 'week' | 'month' | 'year'; startOn?: string; targetMilli?: number; typeKey: string }; response: GoalPaceOffer };
+  'GET /goal-resets/{monday}': { path: { monday: string }; response: GoalReset };
+  'PUT /goal-resets/{monday}': { path: { monday: string }; body: GoalResetInput; response: GoalReset };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-skips': { query: { goalId: number }; response: GoalSkipList };
   'POST /goal-skips': { body: GoalSkipInput; response: GoalSkip };
@@ -207,6 +211,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'calendar'],
   'DELETE /goal-entries/{id}': ['goals', 'todos'],
   'PUT /goal-entries/{id}': ['goals', 'todos'],
+  'PUT /goal-resets/{monday}': ['goals'],
   'POST /goal-skips': ['goals', 'todos'],
   'DELETE /goal-skips/{id}': ['goals', 'todos'],
   'POST /goals': ['goals', 'todos', 'calendar'],

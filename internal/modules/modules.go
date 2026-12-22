@@ -209,6 +209,8 @@ func New(deps home.Deps) *Registry {
 	if deps.Src == nil {
 		deps.Src = &home.Sources{}
 	}
+	// Goals is built once: the year service reads goals through it.
+	goalsService := goals.New(deps.For("goals"))
 	return Of(deps, []Module{
 		{
 			ID: "today", Name: "Today", About: "The main page of the wall.", Core: true,
@@ -237,7 +239,7 @@ func New(deps home.Deps) *Registry {
 				{Path: "/goals/reset", Key: "reset", Name: "Sunday reset", Under: "/goals/:personId?"},
 				{Path: "/goals/:personId?"},
 			},
-			Services: []any{goals.New(deps.For("goals")), year.New(deps.For("goals"))},
+			Services: []any{goalsService, year.New(deps.For("goals"), goalsService)},
 		},
 		{
 			ID: "house", Name: "House", About: "Lights, doors and the rest of the house.",

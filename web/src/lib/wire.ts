@@ -1061,6 +1061,70 @@ export interface GoalEntryList {
 }
 
 //////////
+// source: goals_reset.go
+
+/**
+ * GoalResetTrack is one track of a goal as it stood at the end of the week.
+ */
+export interface GoalResetTrack {
+  trackId: number /* int64 */;
+  /**
+   * Health is on_track, push, behind, over or none.
+   */
+  health: 'on_track' | 'push' | 'behind' | 'over' | 'none';
+  healthLabel: string;
+  /**
+   * Week is how the week stood, in words.
+   */
+  week: string;
+  /**
+   * NextAsk is what the goal asks for next, in words; empty when it asks
+   * for nothing.
+   */
+  nextAsk: string;
+}
+/**
+ * GoalResetRow is one open goal at the reset with the family's note on it.
+ */
+export interface GoalResetRow {
+  goal: Goal;
+  tracks: GoalResetTrack[];
+  /**
+   * Note is what was said about the goal at the reset; empty with none.
+   */
+  note: string;
+}
+/**
+ * GoalReset is the weekly reset for one week.
+ */
+export interface GoalReset {
+  /**
+   * Monday is the Monday of the week the answer is for.
+   */
+  monday: string;
+  isFinished: boolean;
+  rows: GoalResetRow[];
+}
+/**
+ * GoalResetCheckin is a note on one goal.
+ */
+export interface GoalResetCheckin {
+  goalId: number /* int64 */;
+  /**
+   * Note is at most 300 characters; empty takes the note away.
+   */
+  note: string;
+}
+/**
+ * GoalResetInput is the whole reset as it is saved: one note per goal and
+ * whether the family is done.
+ */
+export interface GoalResetInput {
+  checkins: GoalResetCheckin[];
+  isFinished: boolean;
+}
+
+//////////
 // source: goals_write.go
 
 /**
