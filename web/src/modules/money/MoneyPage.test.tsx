@@ -1,11 +1,12 @@
 import { screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory, session } from '@/test/wireFixtures';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
+import { moneyDefaults as defaults } from './moneyDefaults';
+import { YearSoFarTile } from './MoneyTiles';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
 
@@ -30,6 +31,20 @@ function open(budget: MoneyBudget = moneyBudget()) {
 }
 
 describe('MoneyPage', () => {
+  it('starts with all ten tiles at their declared sizes', () => {
+    expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
+      'money.used:1x1',
+      'money.days:1x1',
+      'goals.goal:1x1',
+      'goals.goal:1x1',
+      'goals.goal:1x1',
+      'money.went:2x1',
+      'money.budget:2x2',
+      'money.savings:2x1',
+      'money.spending:2x2',
+    ]);
+  });
+
   beforeEach(() => {
     resetBoards();
   });
@@ -43,24 +58,17 @@ describe('MoneyPage', () => {
     // The pot is not a limit: it is something to follow, not a bar here.
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Eating out');
-    expect(rows[0]).toHaveTextContent('Limit reached');
-    expect(rows[0]).toHaveTextContent('Nothing left this month');
+    expect(rows[0]).toHaveTextContent('132%');
     expect(rows[1]).toHaveTextContent('Kids activities');
-    expect(rows[1]).toHaveTextContent('72% used');
-    expect(rows[1]).toHaveTextContent('Going fast');
+    expect(rows[1]).toHaveTextContent('72%');
     expect(rows[2]).toHaveTextContent('Groceries');
-    expect(rows[2]).toHaveTextContent('On pace');
     expect(screen.getByText('1 of 3 at their limit')).toBeVisible();
     expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
   });
 
-  it('labels the money goals as sample content, and the budget not', async () => {
+  it('does not label the budget as sample content', async () => {
     open();
     const budget = await screen.findByRole('list', { name: 'Budget by category' });
-    const goals = screen.getByText('Money goals').closest('[data-testid="sample-tile"]');
-    expect(goals).not.toBeNull();
-    const note = (goals as HTMLElement).parentElement?.querySelector('[data-testid="sample-note"]');
-    expect(note).toHaveTextContent('This is sample content');
     expect(budget.closest('[data-testid="sample-tile"]')).toBeNull();
   });
 
@@ -75,9 +83,11 @@ describe('MoneyPage', () => {
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Fi's pocket money");
-    expect(rows[0]).toHaveTextContent('Room left');
+    expect(rows[0]).toHaveTextContent('25%');
     expect(screen.getByText('Every category has room left')).toBeVisible();
-    expect(screen.queryByText('Groceries')).toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'Budget by category' })).queryByText('Groceries'),
+    ).toBeNull();
   });
 
   it('says there is no budget to show a reader the server sends none of it', async () => {
@@ -86,19 +96,11 @@ describe('MoneyPage', () => {
     expect(screen.queryByRole('list', { name: 'Budget by category' })).toBeNull();
   });
 
-  it('shows the year of the limit its tile is set to, a mark a month', async () => {
-    open();
-    expect(await screen.findByText('No category picked')).toBeVisible();
-    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Settings for How the year is going' }),
-    );
-    const panel = await screen.findByRole('dialog');
-    // Only the limits are offered: a pot has no month to go over.
-    const which = await within(panel).findByRole('combobox', { name: 'Which limit' });
-    expect(within(which).queryByRole('option', { name: 'Money: Summer camp' })).toBeNull();
-    await userEvent.selectOptions(which, 'Money: Eating out budget');
-    await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+  it('shows the year of the limit its tile follows, a mark a month', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
     // October was under, November went over, and December is not finished.
     expect(await screen.findByRole('heading', { name: '1 of 2 months under' })).toBeVisible();
     expect(
@@ -106,26 +108,81 @@ describe('MoneyPage', () => {
     ).toBeVisible();
   });
 
-  it('moves an approval to Decided with the answer it got', async () => {
-    open();
-    const waiting = await screen.findByRole('list', { name: 'Waiting for a yes' });
-    const decided = screen.getByRole('list', { name: 'Decided' });
-    const [cleats = waiting, lego = waiting] = within(waiting).getAllByRole('listitem');
-    expect(cleats).toHaveTextContent('New soccer cleats for Fi');
-
-    await userEvent.click(within(cleats).getByRole('button', { name: 'Yes' }));
-    await userEvent.click(within(lego).getByRole('button', { name: 'Not now' }));
-
-    expect(within(waiting).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(waiting).queryByText('New soccer cleats for Fi')).toBeNull();
-    const [latest, earlier] = within(decided).getAllByRole('listitem');
-    expect(latest).toHaveTextContent('A Lego set with star money');
-    expect(latest).toHaveTextContent('Not now');
-    expect(earlier).toHaveTextContent('New soccer cleats for Fi');
-    expect(earlier).toHaveTextContent('Yes');
+  it('asks for a category until its tile follows one', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: '' }} />, { route: '/money' });
+    expect(await screen.findByText('No category picked')).toBeVisible();
   });
 
-  it('never shows an amount of money', async () => {
+  it('says it is loading while the year of its limit is on the way', () => {
+    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) as never });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(screen.getByText('Loading')).toBeVisible();
+  });
+
+  it('says why the year did not load and offers another try', async () => {
+    stubApi({ 'GET /money/budget': () => refuse(500, 'The budget would not answer') });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('This did not load')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('says its category has gone, and how to pick another', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-removed' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('That category has gone')).toBeVisible();
+    expect(screen.getByText(/pick another of the budget's limits/)).toBeVisible();
+    expect(screen.queryByText('No category picked')).toBeNull();
+  });
+
+  it('shows the budget used and the days left from the server', async () => {
+    open();
+    expect(await screen.findByText('Budget used')).toBeVisible();
+    expect(await screen.findByRole('img', { name: '14 of 31 days gone' })).toBeVisible();
+    expect(screen.getByText('17')).toBeVisible();
+    expect(screen.getByRole('progressbar', { name: /Budget \d+ percent used/ })).toBeVisible();
+  });
+
+  it('has no sample tiles left', async () => {
+    open();
+    await screen.findByRole('list', { name: 'Budget by category' });
+    expect(screen.queryByText('Waiting for a yes')).toBeNull();
+    expect(screen.queryByText('Monthly check-in')).toBeNull();
+  });
+
+  it('shows the amounts a parent is sent, and only those', async () => {
+    const plain = moneyBudget();
+    open({
+      ...plain,
+      total: moneyGroup({
+        id: 'money.budget',
+        name: 'The whole budget',
+        percent: 61,
+        amounts: { spentCents: 124_600, limitCents: 160_000 },
+      }),
+      categories: plain.categories.map((category, index) =>
+        index === 0
+          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          : category,
+      ),
+      spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
+      savings: plain.savings.map((month) => ({
+        ...month,
+        savedCents: 500_000,
+        targetCents: 800_000,
+      })),
+    });
+    expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
+    expect(screen.getByText('$300 of $250')).toBeVisible();
+  });
+
+  it('never shows an amount of money when none is sent', async () => {
     open();
     await screen.findByRole('list', { name: 'Budget by category' });
     expect(wordsOnScreen()).not.toMatch(currency);

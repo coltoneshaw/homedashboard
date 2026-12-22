@@ -1,28 +1,16 @@
 import { useSearchParams } from 'react-router';
 import { BoardPage, useNow, useSession } from '@/shared/board';
-import type { Placement } from '@/shared/board';
 import { monthName } from './budgetWords';
 import { KidMoneyGate } from './KidMoneyGate';
 import { KidMoneyPage } from './KidMoneyPage';
-
-/**
-How the Money screen starts: the month's budget, what is waiting for a yes
-over what was decided, and the money goals; under them the year so far and
-the monthly check-in.
-*/
-const defaults: readonly Placement[] = [
-  { id: 'money.budget', widget: 'money.budget', size: '2x2' },
-  { id: 'money.approvals', widget: 'money.approvals', size: '2x1' },
-  { id: 'goals.money', widget: 'goals.money', size: '2x2' },
-  { id: 'money.decided', widget: 'money.decided', size: '2x1' },
-  { id: 'money.year', widget: 'money.year', size: '2x1' },
-  { id: 'money.checkin', widget: 'money.checkin', size: '2x1' },
-];
+import { moneyDefaults } from './moneyDefaults';
 
 /**
 The Money screen: the month's budget as bars against how much of the month
-has gone, the money goals, what is waiting for a yes, and the year so far.
-No amount of money is ever shown: percentages, bars, counts and words only.
+has gone, the money goals and the days left.
+Amounts show only when the server sends them, which it does to a parent
+signed in by PIN (COL-270). Otherwise it is percentages, bars, counts and
+words only, and a tile never keeps an amount from an earlier read.
 
 It has no lock of its own. Who may open the page, and which categories
 whoever opens it is sent, are both the server's answer to who is asking
@@ -51,7 +39,7 @@ function OwnMoneyPage() {
   return (
     <BoardPage
       board="money"
-      defaults={defaults}
+      defaults={moneyDefaults}
       title={`Money · ${monthName(today)}`}
       isParentsBoard
     />

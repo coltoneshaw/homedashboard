@@ -722,6 +722,30 @@
       ],
       "widgets": [
         {
+          "id": "money.used",
+          "name": "Budget used",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.budget",
           "name": "This month's budget",
           "sizes": [
@@ -737,31 +761,39 @@
           "notices": []
         },
         {
-          "id": "money.approvals",
-          "name": "Waiting for a yes",
+          "id": "money.spending",
+          "name": "Spending day by day",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
           "notices": []
         },
         {
-          "id": "money.decided",
-          "name": "Decided",
+          "id": "money.went",
+          "name": "Where the money went",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.savings",
+          "name": "All savings",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
           "notices": []
         },
         {
@@ -782,20 +814,6 @@
           ],
           "isPersonal": false,
           "isParentsOnly": false,
-          "notices": []
-        },
-        {
-          "id": "money.checkin",
-          "name": "Monthly check-in",
-          "sizes": [
-            "2x1",
-            "1x1",
-            "3x1"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
           "notices": []
         },
         {
