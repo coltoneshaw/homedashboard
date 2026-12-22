@@ -35,7 +35,7 @@ function AdminShell() {
 The shell. Every page comes from a module in `modules.ts`; nothing here
 names one, except that the start opens the wall. An address no module
 answers, or one whose module is switched off, gets the plain shell: the
-enrol link's page, the status page, or Page not found.
+enroll link's page, the status page, or Page not found.
 */
 function ModuleRoutes() {
   const registry = useRegistry();

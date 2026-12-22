@@ -5,7 +5,7 @@ import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { health, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
-const TOKEN = 'inert-enrol-token';
+const TOKEN = 'inert-enroll-token';
 
 /**
 The address the app is at now, drawn so a test can read it.
@@ -18,7 +18,7 @@ function Address() {
 }
 
 /**
-A server that enrols this browser for `TOKEN` and for nothing else, and
+A server that enrolls this browser for `TOKEN` and for nothing else, and
 says who the screen is: nobody before, the wall after.
 */
 function server() {
@@ -59,12 +59,12 @@ function open(route: string) {
 
 const address = () => screen.getByRole('status', { name: 'Address' });
 
-describe('the enrol link', () => {
+describe('the enroll link', () => {
   beforeEach(() => {
     localStorage.clear();
   });
 
-  it('enrols this browser and opens the wall, with the token gone from the address', async () => {
+  it('enrolls this browser and opens the wall, with the token gone from the address', async () => {
     const { sent } = server();
     open(`/enroll#${TOKEN}`);
     const dock = within(await screen.findByRole('navigation', { name: 'Screens' }));
