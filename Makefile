@@ -502,7 +502,7 @@ shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev 
 db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
@@ -510,7 +510,7 @@ dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vi
 	  wait
 
 dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
@@ -518,7 +518,7 @@ dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /a
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"

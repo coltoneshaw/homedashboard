@@ -18,6 +18,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -518,3 +519,67 @@ func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
 }
 
 func hashOf(token string) string { return auth.HashToken(token) }
+
+// A start with MOCK_YNAB_URL set is refused over a database that holds a YNAB
+// connection, before any call goes out. Another system's connection, or none,
+// is fine, and so is a start without the variable.
+func TestMockYNABRefusesARealConnection(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	parent, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mocked := config.Config{MockYNABURL: "http://127.0.0.1:8590"}
+	if err := refuseRealYNAB(t.Context(), mocked, db); err != nil {
+		t.Fatalf("no connection yet: %v", err)
+	}
+	if _, err := db.IntegrationAccountSave(t.Context(), "google_calendar", parent.ID, "sealed", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := refuseRealYNAB(t.Context(), mocked, db); err != nil {
+		t.Fatalf("another system's connection: %v", err)
+	}
+	if _, err := db.IntegrationAccountSave(t.Context(), "ynab", parent.ID, "sealed-real-token", "read-only"); err != nil {
+		t.Fatal(err)
+	}
+	err = refuseRealYNAB(t.Context(), mocked, db)
+	if err == nil || !strings.Contains(err.Error(), "MOCK_YNAB_URL") || strings.Contains(err.Error(), "sealed-real-token") {
+		t.Fatalf("a YNAB connection under the stand-in: %v", err)
+	}
+	if err := refuseRealYNAB(t.Context(), config.Config{}, db); err != nil {
+		t.Fatalf("without the variable: %v", err)
+	}
+}
+
+// With MOCK_YNAB_URL set, YNAB gets the made-up id and secret whatever the
+// environment holds, so the real secret is never sent to the stand-in. Without
+// it the environment's is used.
+func TestMockYNABUsesMadeUpSecrets(t *testing.T) {
+	t.Parallel()
+	held := outside.SecretsOf(map[string]map[string]string{
+		"ynab": {"CLIENT_ID": "real-id", "CLIENT_SECRET": "real-secret"}, "google_calendar": {"CLIENT_SECRET": "g-secret"},
+	})
+	for _, tc := range []struct {
+		name, mock, id, secret string
+	}{
+		{"stand-in", "http://127.0.0.1:8590", "mock-id", "mock-secret"},
+		{"real", "", "real-id", "real-secret"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Config{PublicURL: "http://wall.test", MockYNABURL: tc.mock, Secrets: held}
+			a := assemble(cfg, storetest.Open(t), clock.System(), "test", slog.New(slog.DiscardHandler))
+			secrets := a.Modules.Deps().Secrets
+			for name, want := range map[string]string{"CLIENT_ID": tc.id, "CLIENT_SECRET": tc.secret} {
+				got, ok := secrets.Get("ynab", name)
+				if !ok || got.Reveal() != want {
+					t.Fatalf("ynab %s is not %q", name, want)
+				}
+			}
+			if got, _ := secrets.Get("google_calendar", "CLIENT_SECRET"); got.Reveal() != "g-secret" {
+				t.Fatal("another system's secret was changed")
+			}
+		})
+	}
+}

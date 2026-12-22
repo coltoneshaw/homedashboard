@@ -20,6 +20,14 @@ import (
 	"time"
 )
 
+// ClientID and ClientSecret are the only ones the stand-in accepts. The app
+// uses them in place of the environment's whenever it is rerouted here, so a
+// real secret is never sent to a stand-in.
+const (
+	ClientID     = "mock-id"
+	ClientSecret = "mock-secret"
+)
+
 // Code is the code the sign-in page sends the browser back with.
 const Code = "mock-code"
 
@@ -89,6 +97,10 @@ func (m *Mock) token(w http.ResponseWriter, r *http.Request) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if r.PostForm.Get("client_id") != ClientID || r.PostForm.Get("client_secret") != ClientSecret {
+		refuse(w, "invalid_client")
+		return
+	}
 	switch r.PostForm.Get("grant_type") {
 	case "authorization_code":
 		if r.PostForm.Get("code") != Code {

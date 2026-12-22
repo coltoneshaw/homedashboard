@@ -34,7 +34,7 @@ func TestConnectSyncAndRefreshAgainstTheStandIn(t *testing.T) {
 
 	env := moduletest.New(t,
 		apitest.WithOutside("https://api.ynab.com", server.URL), apitest.WithOutside("https://app.ynab.com", server.URL),
-		apitest.WithSecrets(map[string]map[string]string{moneyynab.Key: {"CLIENT_ID": "mock-id", "CLIENT_SECRET": "mock-secret"}}))
+		apitest.WithSecrets(map[string]map[string]string{moneyynab.Key: {"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret}}))
 	parent := env.AsParent(t)
 
 	// The parent is sent to the stand-in, not to YNAB, and it sends the
@@ -116,5 +116,24 @@ func TestConnectSyncAndRefreshAgainstTheStandIn(t *testing.T) {
 	_ = stale.Body.Close()
 	if stale.StatusCode != http.StatusBadRequest {
 		t.Fatalf("a refresh token used twice answered %d", stale.StatusCode)
+	}
+}
+
+// Only the made-up id and secret are taken: a real one sent here is refused.
+func TestTheStandInRefusesAnyOtherSecret(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(ynab.New(func() time.Time { return apitest.Now }))
+	t.Cleanup(server.Close)
+	for name, secret := range map[string]string{"mock": ynab.ClientSecret, "real": "a-real-secret", "none": ""} {
+		resp, err := http.PostForm(server.URL+"/oauth/token", url.Values{
+			"grant_type": {"authorization_code"}, "code": {ynab.Code}, "client_id": {ynab.ClientID}, "client_secret": {secret},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		if want := name == "mock"; (resp.StatusCode == http.StatusOK) != want {
+			t.Fatalf("%s secret answered %d", name, resp.StatusCode)
+		}
 	}
 }

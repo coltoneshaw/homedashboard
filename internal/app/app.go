@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -55,7 +56,31 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseRealYNAB(ctx, cfg, db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return assemble(cfg, db, clk, version, log), nil
+}
+
+// ynabKey is the integration the stand-in takes the place of.
+const ynabKey = "ynab"
+
+// refuseRealYNAB stops a start with MOCK_YNAB_URL set over a database that
+// holds a YNAB connection. That connection was made against the real YNAB,
+// and its token would be sent to whatever the variable names.
+func refuseRealYNAB(ctx context.Context, cfg config.Config, db *store.DB) error {
+	if cfg.MockYNABURL == "" {
+		return nil
+	}
+	accounts, err := db.IntegrationAccounts(ctx, ynabKey)
+	if err != nil {
+		return fmt.Errorf("app: check for a YNAB connection: %w", err)
+	}
+	if len(accounts) > 0 {
+		return errors.New("app: MOCK_YNAB_URL is set but this database holds a YNAB connection. Unset MOCK_YNAB_URL, or use a database of your own")
+	}
+	return nil
 }
 
 // assemble builds everything over an open database. The order is fixed: the
@@ -72,6 +97,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
 			runtime.Reroute(address, cfg.MockYNABURL)
 		}
+		cfg.Secrets = cfg.Secrets.With(ynabKey, map[string]string{"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret})
 		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
 	}
 	registry := modules.New(home.Deps{
