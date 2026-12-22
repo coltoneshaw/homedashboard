@@ -211,7 +211,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
   const { ref, width, height } = useElementSize();
   const measured =
     Math.floor(Math.min(width * (cols === 1 ? 1 : 0.48), height * 0.82)) || UNMEASURED;
-  const hidden = useIsNumbersHidden();
+  const isHidden = useIsNumbersHidden();
   const across = rows === 2 ? DONUT_2X2 : measured;
   return (
     <WidgetTile
@@ -240,7 +240,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
             paddingAngle={3}
             withTooltip={false}
             pieProps={{ isAnimationActive: false }}
-            chartLabel={money && !hidden ? formatCents(money.spent) : 'Spent'}
+            chartLabel={money && !isHidden ? formatCents(money.spent) : 'Spent'}
             data={data.went.map((share, index) => ({
               name: share.name,
               value: share.percent,
