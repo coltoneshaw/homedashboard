@@ -2,6 +2,8 @@
 
 Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
 
+`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes listed once, settings that never throw, the gallery preview, the empty state, and each size drawn while loading, with the server down and with the screen locked). It draws every tile at every size it lists, but it cannot tell whether two sizes are different designs: that needs the size sheet and a picture, and is the reviewer's tick in section 2. Passing it is necessary, not enough: the reviewer still ticks the rest.
+
 A reviewer ticks each line against the tile, not against the module. A line that does not apply is marked "n/a" with the reason in the PR, never left out.
 
 ## 1. Declared once
@@ -14,8 +16,9 @@ A reviewer ticks each line against the tile, not against the module. A line that
 
 ## 2. Sizes
 
-- [ ] `sizes` lists only shapes the tile really draws well. The first is the one it starts in.
-- [ ] It reads `size` and leaves detail out when small (rows shown, hint, secondary text). A list says "And N more" instead of overflowing.
+- [ ] `sizes` lists only the shapes drawn on the module's approved size sheet (Tracy draws one per module). The first is the one it starts in. A shape with no drawing is not listed.
+- [ ] Each size it lists is its own designed view: it shows something different, chosen on purpose, not the same view with detail left out. The clock is the model: small shows the time; 2 wide adds the next calendar event; 2 by 2 adds the agenda. The tile reads `size` to pick the view, and the PR says what each size shows.
+- [ ] A list tile keeps its rows from `rowsForSize` and says "And N more" instead of overflowing, at each size the sheet draws.
 - [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
 - [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
 
@@ -34,7 +37,7 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 
 - [ ] **Loading**: the shared "Loading" notice.
 - [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
-- [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer.
+- [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer. A tile that fetches declares `emptyState` on its `defineWidget`: what the server answers for each route it asks when there is nothing (`emptyState: { 'GET /money/budget': () => ({ ..., categories: [] }) }`, typed from the server). The checklist test draws the tile against it and fails if the tile is blank, crashes, shows "This did not load" or asks for a route it did not declare. The routes every screen asks (session, modules, people) are answered by the test itself.
 - [ ] **Connection off** (replaces "Not connected", 22 December): a tile that needs an outside system declares it with `needs: ['<integration key>']` on its widget (several keys: it shows when any one is on). While the connection is off or not set up the widget is left out of the gallery and skipped on the wall, with its place kept, and it returns in the same place when the connection turns on, with no code change. The tile never draws a "not connected" notice of its own. A connection that is on but failing keeps the tile, which shows the error state. Test: off (hidden in the gallery and on the wall), turned on (back in place), failing (shown with the error).
 - [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
 

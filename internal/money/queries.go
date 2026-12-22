@@ -395,6 +395,17 @@ func listTransactionsWithLines(ctx context.Context, q store.Querier, refs []stri
 		WHERE outside_ref = ANY($1::text[]) OR parent_ref = ANY($1::text[]) ORDER BY id`, refs)
 }
 
+// listSpent returns what was spent, as a transaction or a line of a split
+// that is in a category, from one day up to and not including another.
+// A transfer is not spending.
+func listSpent(ctx context.Context, q store.Querier, from, until dates.Date) ([]transaction, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money spending from %s", from), scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions
+		WHERE happened_on >= $1 AND happened_on < $2 AND amount_milli < 0 AND category_ref <> ''
+		  AND transfer_account_ref = ''
+		ORDER BY happened_on, id`, from, until)
+}
+
 // listLines returns the lines of one transaction.
 func listLines(ctx context.Context, q store.Querier, parent string) ([]transaction, error) {
 	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `
@@ -537,4 +548,78 @@ func setCategoryKind(ctx context.Context, q store.Querier, ref, kind string, at 
 		VALUES ($1, $2, $3, $3)
 		ON CONFLICT (outside_ref) DO UPDATE SET kind = EXCLUDED.kind, updated_at = EXCLUDED.updated_at`,
 		ref, kind, at)
+}
+
+// dayTotal is what one day's rows add up to, in thousandths.
+type dayTotal struct {
+	On          dates.Date
+	AmountMilli int64
+}
+
+// listAccountDayTotals adds up an account's own rows by the day they happened
+// on, from a day on. A split's lines are left out: they repeat the amount of
+// the row that holds them.
+func listAccountDayTotals(ctx context.Context, q store.Querier, accountRef string, from dates.Date) ([]dayTotal, error) {
+	return store.QueryAll(ctx, q, "list money account day totals", func(row store.Row) (dayTotal, error) {
+		var d dayTotal
+		err := row.Scan(&d.On, &d.AmountMilli)
+		return d, err
+	}, `SELECT happened_on, sum(amount_milli)::bigint FROM money_transactions
+		WHERE account_ref = $1 AND parent_ref = '' AND happened_on >= $2
+		GROUP BY happened_on ORDER BY happened_on`, accountRef, from)
+}
+
+// listSpendingByDay adds up what went out of some categories by the day, for
+// the days from one to another. A category counts through the lines of a
+// split and through a transaction that has none; a split's own row names no
+// category. Money out counts up and a refund counts down. When groupRefs is
+// not empty, a category counts when its row for the month of the transaction
+// is in one of those groups.
+func listSpendingByDay(
+	ctx context.Context, q store.Querier, categoryRefs, groupRefs []string, from, to dates.Date,
+) ([]dayTotal, error) {
+	return store.QueryAll(ctx, q, "list money spending by day", func(row store.Row) (dayTotal, error) {
+		var d dayTotal
+		err := row.Scan(&d.On, &d.AmountMilli)
+		return d, err
+	}, `SELECT t.happened_on, (-sum(t.amount_milli))::bigint FROM money_transactions t
+		WHERE t.happened_on BETWEEN $1 AND $2 AND t.category_ref <> ''
+		  AND (t.category_ref = ANY($3::text[]) OR EXISTS (
+		        SELECT 1 FROM money_categories c
+		        WHERE c.outside_ref = t.category_ref AND c.month = date_trunc('month', t.happened_on)::date
+		          AND c.group_ref = ANY($4::text[])))
+		  AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref = t.outside_ref AND t.parent_ref = '')
+		GROUP BY t.happened_on ORDER BY t.happened_on`, from, to, categoryRefs, groupRefs)
+}
+
+// hasTransactions says whether the ledger has ever been read whole.
+func hasTransactions(ctx context.Context, q store.Querier) (bool, error) {
+	reads, err := listReads(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	r, ok := reads[readTransactions]
+	return ok && r.FilledAt != nil, nil
+}
+
+// listKeptRefs returns the categories and the groups that are in the latest
+// month kept.
+func listKeptRefs(ctx context.Context, q store.Querier) (categories, groups map[string]bool, err error) {
+	rows, err := store.QueryAll(ctx, q, "list kept money refs", func(row store.Row) ([2]string, error) {
+		var r [2]string
+		err := row.Scan(&r[0], &r[1])
+		return r, err
+	}, `SELECT outside_ref, group_ref FROM money_categories
+		WHERE month = (SELECT max(month) FROM money_categories)`)
+	if err != nil {
+		return nil, nil, err
+	}
+	categories, groups = map[string]bool{}, map[string]bool{}
+	for _, r := range rows {
+		categories[r[0]] = true
+		if r[1] != "" {
+			groups[r[1]] = true
+		}
+	}
+	return categories, groups, nil
 }

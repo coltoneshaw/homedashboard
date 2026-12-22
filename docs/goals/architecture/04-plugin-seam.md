@@ -119,8 +119,13 @@ type GoalOffer struct {
 
 	// Audience is what the form's "Who sees it" starts on: "" for the form's
 	// own default, GoalAudienceParents for "Parents only". A prefill, never
-	// a rule: the person making the goal may change it.
+	// a rule: the person making the goal may change it, unless AudienceLocked.
 	Audience string
+	// AudienceLocked makes Audience a rule: a goal made from the offer is
+	// seen by parents only and cannot be widened. Needs Audience
+	// GoalAudienceParents; an offer whose unit is money must set it
+	// (COL-298; docs/money/README.md, sections 1 and 8).
+	AudienceLocked bool
 	// CatchUp says the goal's catch-up switch may be shown. True only for an
 	// amount (Counting sum). The switch itself is off until a parent turns it on.
 	CatchUp bool
@@ -536,8 +541,8 @@ A source's condition is worked out when a goal is read, from four inputs. Only t
 
 Every goal is a `home.Thing` in Goals' own tree, under its container ([06-people-and-visibility.md](06-people-and-visibility.md)). The seam adds five rules and no new mechanism.
 
-1. **A goal made from an offer is seen by the goal's own rule and nothing else.** Goals asks `kit.Sees` with the goal's chain, as for any goal. The module's thing for what was picked (`money.account.<ref>`) is not consulted. All goals are treated the same; there is no rule by type, money included.
-2. **The offer supplies a prefill.** `Audience: GoalAudienceParents` makes "Who sees it" start on "Parents only". When the person making the goal widens it, the form says once what that means for this offer, in words the form owns: "Everyone who sees this goal sees its amounts."
+1. **A goal made from an offer is seen by the goal's own rule and nothing else.** Goals asks `kit.Sees` with the goal's chain, as for any goal. The module's thing for what was picked (`money.account.<ref>`) is not consulted. There is no rule by type. The one rule an offer can set is `AudienceLocked` (rule 2).
+2. **The offer supplies a prefill, or a lock.** `Audience: GoalAudienceParents` makes "Who sees it" start on "Parents only". When the person making the goal widens it, the form says once what that means for this offer, in words the form owns: "Everyone who sees this goal sees its amounts." With `AudienceLocked` it is not a prefill but a rule: the goal is seen by parents only and nobody can widen it. Every offer whose unit is money sets it, because real amounts go to nobody but a parent ([the Money README](../../money/README.md), FIN-2, FIN-3; [10-decisions.md](10-decisions.md), R12.6).
 3. **The module guards its own things when choices are listed.** `GoalField.Choices` runs in the request of whoever is filling in the form, and the module asks `kit.Sees` on its own things before answering. Nobody can make a goal from an account they may not see. `GoalChoice.Thing` carries that thing's id so one id names one thing everywhere.
 4. **A read is unmasked.** It is asked by a job. Its values become the goal's entries and go to whoever may see the goal. This is the one place a module's numbers leave the module, and it happens only because a person who could see the thing chose to make a goal of it.
 5. **A module's own tiles keep the module's rules.** A template's board may hold `money.budget` beside `goals.goal`. The money tile still answers through Money's own endpoint and `kit.Sees`, which sends each reader only the categories a parent has shown them (none, until a parent opens the budget); putting it on a goal's board shows it to nobody new.

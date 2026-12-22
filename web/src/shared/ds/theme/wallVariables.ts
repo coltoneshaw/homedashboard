@@ -4,11 +4,14 @@ import {
   ACTIVE_SHADE,
   borderPx,
   chalk,
+  daylightNight,
   FILL_SHADE,
   fonts,
   ink,
   rootFontSize,
+  focusRingPx,
   surfaces,
+  touchPx,
 } from './tokens';
 
 /**
@@ -21,7 +24,12 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
   // Admin has no theme: what is on is its own accent, under the same name.
   if (!preset) {
     return {
-      variables: { '--wall-active': 'var(--mantine-primary-color-filled)' },
+      variables: {
+        '--wall-active': 'var(--mantine-primary-color-filled)',
+        '--wall-border-width': rem(borderPx),
+        '--wall-touch': rem(touchPx),
+        '--wall-focus-ring': rem(focusRingPx),
+      },
       light: {},
       dark: {},
     };
@@ -31,6 +39,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     variables: {
       '--wall-root-font-size': rootFontSize,
       '--wall-border-width': rem(borderPx),
+      '--wall-touch': rem(touchPx),
+      '--wall-focus-ring': rem(focusRingPx),
       '--wall-on-fill': surfaces.onFill,
       '--wall-on-fill-dimmed': ink[4],
       '--wall-on-fill-empty': chalk[0],
@@ -56,6 +66,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-on-primary': chalk[0],
       '--wall-mark': preset.primary[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.light],
+      '--wall-daylight-night': daylightNight.light,
+      '--wall-daylight-day': preset.primary[FILL_SHADE],
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -76,6 +88,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-on-primary': surfaces.onFill,
       '--wall-mark': chalk[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.dark],
+      '--wall-daylight-night': daylightNight.dark,
+      '--wall-daylight-day': chalk[FILL_SHADE],
     },
   };
 };

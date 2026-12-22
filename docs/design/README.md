@@ -28,13 +28,13 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Idle photo collage, PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
 | Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Drafted, see [`tile-states.md`](tile-states.md) |
-| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Drafted, waiting on Colton |
+| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Drafted, waiting on approval |
 
 ## Style ("Blocks")
 
 - Ground `#f2f0fa`, ink `#1d1d27`, 3 px ink borders, 28 to 32 px corners, hard offset shadow.
 - Fonts: Fredoka for headings and numbers, Nunito for text.
-- Colour means a person: Colton `#9ec9ff`, Haley `#ffb3d4`, Philip `#9be7b8`, Winston `#cbb8ff`. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
+- Colour means a person: Alex `#9ec9ff`, Jo `#ffb3d4`, Fi `#9be7b8`, Wren `#cbb8ff`. The mockups use these made-up names, never the real family's. Yellow `#ffe37a` is the whole family. Coral `#ff8a70` only means "needs attention".
 - A theme preset swaps the header banner, the colour scheme (background, accent, dark surfaces, shadow) and the top decoration. It never changes layout or person colours.
 - No dollar amounts or payees on any wall screen.
 

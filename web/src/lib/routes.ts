@@ -24,7 +24,12 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
-  GoalSlice,
+  GoalContainerDetail,
+  GoalContainerList,
+  GoalDetail,
+  GoalEntryList,
+  GoalList,
+  GoalTypeList,
   Health,
   Integration,
   IntegrationAuthorize,
@@ -34,6 +39,10 @@ import type {
   IntegrationInput,
   IntegrationList,
   LogList,
+  MadeBoard,
+  MadeBoardInput,
+  MadeBoardList,
+  MadeBoardRename,
   ModuleInput,
   ModuleList,
   ModuleSettings,
@@ -42,6 +51,7 @@ import type {
   MoneyCategoryKinds,
   MoneyComing,
   MoneyReview,
+  NewsHeadlines,
   Notice,
   NoticeInput,
   NoticeList,
@@ -55,8 +65,11 @@ import type {
   SetPin,
   Settings,
   SettingsInput,
+  Sounds,
+  SoundsInput,
   StarBank,
   StartPinSession,
+  StockQuotes,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -64,6 +77,7 @@ import type {
   TodoResult,
   Visibility,
   VisibilityInput,
+  Weather,
 } from './wire';
 
 export interface Routes {
@@ -77,12 +91,22 @@ export interface Routes {
   'PUT /calendar/events/{id}': { path: { id: number }; query?: { series?: boolean }; body: CalendarEventInput; response: CalendarEvent };
   'GET /calendar/feeds': { response: CalendarFeedList };
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
+  'GET /calendar/sounds': { response: Sounds };
+  'PUT /calendar/sounds': { body: SoundsInput; response: Sounds };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
-  'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
+  'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
+  'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
+  'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
+  'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-types': { response: GoalTypeList };
+  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
+  'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/states': { response: ConnectionStateList };
@@ -95,6 +119,10 @@ export interface Routes {
   'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /made-boards': { response: MadeBoardList };
+  'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
+  'DELETE /made-boards/{key}': { path: { key: string }; response: void };
+  'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
@@ -104,6 +132,7 @@ export interface Routes {
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
   'GET /money/review': { response: MoneyReview };
+  'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
@@ -124,6 +153,7 @@ export interface Routes {
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
+  'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
@@ -138,6 +168,7 @@ export interface Routes {
   'GET /visibility': { response: Visibility };
   'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
+  'GET /weather': { response: Weather };
 }
 
 // What each write makes stale: the topics its operation declares with kit.Tells
@@ -150,15 +181,18 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /calendar/events/{id}': ['calendar'],
   'PUT /calendar/events/{id}': ['calendar'],
   'PUT /calendar/feeds/{id}': ['calendar'],
+  'PUT /calendar/sounds': ['calendar'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
-  'POST /goals/{id}/quick-log': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
+  'POST /made-boards': ['dashboard', 'visibility', 'modules'],
+  'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
+  'PUT /made-boards/{key}': ['dashboard', 'visibility'],
   'PUT /modules/{id}': ['modules'],
   'PUT /modules/{id}/settings': ['modules'],
   'PUT /money/categories/{ref}/kind': ['money'],

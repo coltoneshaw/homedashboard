@@ -163,7 +163,7 @@ type IntegrationInput struct {
 	Settings map[string]string `json:"settings" maxProperties:"20"`
 }
 
-// ConnectionState is one outside system's state and nothing else: no
+// ConnectionState is one outside system's key, name and state, and nothing else: no
 // settings, no account, no failure text. It is what the wall reads, for any
 // reader, to leave out the widgets of a connection that is off.
 type ConnectionState struct {

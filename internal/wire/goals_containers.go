@@ -1,0 +1,77 @@
+package wire
+
+// GoalHealthCounts is how many tracks under something have each status.
+// Tracks, not goals.
+type GoalHealthCounts struct {
+	OnTrack int `json:"onTrack" minimum:"0"`
+	Push    int `json:"push" minimum:"0"`
+	Behind  int `json:"behind" minimum:"0"`
+	Over    int `json:"over" minimum:"0"`
+	None    int `json:"none" minimum:"0"`
+}
+
+// GoalRollupPart is one group of a roll-up's chip: "2 to pick up".
+type GoalRollupPart struct {
+	Tone  string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
+	Count int    `json:"count" minimum:"1"`
+	Label string `json:"label"`
+}
+
+// GoalRollup is how the tracks under something stand, in counts only: no
+// percent and no amount is ever added across goals.
+type GoalRollup struct {
+	Counts GoalHealthCounts `json:"counts"`
+	// Worst is the gravest status inside: over, then behind, push, on track;
+	// none when nothing inside has one.
+	Worst string `json:"worst" enum:"on_track,push,behind,over,none" tstype:"'on_track' | 'push' | 'behind' | 'over' | 'none'"`
+	// Label is the chip's sentence, "4 on track · 2 to pick up", empty when
+	// nothing inside has a status.
+	Label string `json:"label"`
+	// Tone is the gravest part's; quiet when there is no part.
+	Tone string `json:"tone" enum:"quiet,calm,good,attention,alert" tstype:"'quiet' | 'calm' | 'good' | 'attention' | 'alert'"`
+	// Parts are the chip's groups in its order, none with a count of zero.
+	Parts []GoalRollupPart `json:"parts"`
+	// GoalsOpen counts the goals that are not closed, a countdown included.
+	GoalsOpen int `json:"goalsOpen" minimum:"0"`
+	// GoalsDone counts the open goals whose every number is reached.
+	GoalsDone int `json:"goalsDone" minimum:"0"`
+}
+
+// GoalContainer is a name that holds goals and other containers, up to four
+// levels deep.
+type GoalContainer struct {
+	ID int64 `json:"id"`
+	// ParentID is left out for a top container, and for one whose parent
+	// the reader may not see.
+	ParentID  *int64  `json:"parentId,omitempty"`
+	Depth     int     `json:"depth" minimum:"1" maximum:"4"`
+	Name      string  `json:"name"`
+	Note      string  `json:"note"`
+	StartOn   *string `json:"startOn,omitempty" format:"date"`
+	EndOn     *string `json:"endOn,omitempty" format:"date"`
+	SortOrder int     `json:"sortOrder"`
+	// PutAwayOn is its own stamp; left out when it was not put away itself.
+	PutAwayOn *string `json:"putAwayOn,omitempty" format:"date"`
+	// IsPutAway is true when it or a container above it is put away.
+	IsPutAway bool `json:"isPutAway"`
+	// Path is the containers from the top down to this one, itself last,
+	// starting below the nearest one the reader may not see.
+	Path   []GoalContainerRef `json:"path"`
+	Rollup GoalRollup         `json:"rollup"`
+}
+
+// GoalContainerList is the answer of GET /goal-containers: the tree as one
+// flat list, each container after the one it is in.
+type GoalContainerList struct {
+	Containers []GoalContainer `json:"containers"`
+	// IsMoreForParents is true when something was left out for this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
+}
+
+// GoalContainerDetail is one container with what it directly holds that the
+// reader may see.
+type GoalContainerDetail struct {
+	GoalContainer `tstype:",extends"`
+	Containers    []GoalContainer `json:"containers"`
+	Goals         []Goal          `json:"goals"`
+}

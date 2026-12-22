@@ -26,7 +26,7 @@ func (s *Server) registerIntegrations(api huma.API) {
 		"Outside systems and whether each is connected", "Integrations", auth.CapParent), s.listIntegrations)
 	huma.Register(api, kit.Op("list-connection-states", http.MethodGet, "/integrations/states",
 		"Whether each outside system is on, for the wall", "Integrations", auth.CapWall,
-		kit.Describe("The same state as the list Admin reads (the same code builds it), cut to the key and the "+
+		kit.Describe("The same state as the list Admin reads (the same code builds it), cut to the key, the name and the "+
 			"state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the "+
 			"widgets of a system that is planned, needs_setup or needs_connecting.")), s.listConnectionStates)
 	huma.Register(api, kit.Op("set-integration", http.MethodPut, "/integrations/{key}", "Set an outside system up",
@@ -215,7 +215,7 @@ type connectionStatesOutput struct {
 	Body wire.ConnectionStateList
 }
 
-// listConnectionStates is the list Admin reads, cut to key and state.
+// listConnectionStates is the list Admin reads, cut to key, name and state.
 func (s *Server) listConnectionStates(ctx context.Context, _ *struct{}) (*connectionStatesOutput, error) {
 	list, err := s.integrationList(ctx)
 	if err != nil {

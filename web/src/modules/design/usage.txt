@@ -271,3 +271,20 @@ const fields: readonly FormField<Plant>[] = [
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>
+
+### ViewSwitcher and PeriodNav
+<Page title="Calendar"
+  controls={<>
+    <ViewSwitcher label="Calendar view" options={[{ value: 'today', label: 'Today' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} value={view} onChange={setView} />
+    <PeriodLabel>December 2026</PeriodLabel>
+  </>}
+  actions={<PeriodNav backLabel="Previous week" forwardLabel="Next week" onBack={back} onToday={today} onForward={forward} />}
+>
+
+### CategoryBars
+<CategoryBars label="Limits" closeAt={85} categories={[{ id: 'a', name: 'Alpha', percent: 90, amount: '90 of 100' }]} />
+// amount is drawn only when given
+
+### SpendCalendar
+<SpendCalendar month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" />
+// levels: 0 to 4 per day, index 0 is the 1st

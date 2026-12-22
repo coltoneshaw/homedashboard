@@ -128,11 +128,9 @@ func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
 
 func TestEventStreamPings(t *testing.T) {
 	t.Parallel()
-	old := pingEvery
-	pingEvery = 20 * time.Millisecond
-	t.Cleanup(func() { pingEvery = old })
-
 	ts := newTestServer(t)
+	// This server's own interval: nothing shared with the tests running beside it.
+	ts.Server.pingEvery = 20 * time.Millisecond
 	messages := stream(t, ts.AsDevice(t), ts.URL)
 	if msg := next(t, messages); msg.event != "hello" {
 		t.Fatalf("first message %q", msg.event)

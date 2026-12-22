@@ -7,7 +7,36 @@
       "pages": [
         "/today"
       ],
-      "widgets": [],
+      "widgets": [
+        {
+          "id": "today.leave",
+          "name": "Leave times",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "today.plan",
+          "name": "Tomorrow's plan",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "2x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        }
+      ],
       "sheets": [],
       "hasMetrics": false,
       "admin": [],
@@ -723,7 +752,12 @@
       ],
       "sheets": [],
       "hasMetrics": true,
-      "admin": [],
+      "admin": [
+        {
+          "path": "money",
+          "label": "Money"
+        }
+      ],
       "hasAttention": false
     },
     {

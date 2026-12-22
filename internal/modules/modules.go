@@ -16,8 +16,8 @@
 //     off, at boot, at shutdown and when a parent flips the switch.
 //   - events.Sink: it hears every event before the screens do.
 //   - the interfaces in internal/home (TodoSource, DateContributor,
-//     GoalSource, ...): what it offers the screens that show several modules
-//     at once.
+//     ChoreSource, ...): what it offers the screens that show several
+//     modules at once.
 //
 // So a new module is one entry in New, and a new ability of an existing one
 // is a method on its service. The frontend keeps the other half (pages,
@@ -37,6 +37,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/chores"
 	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/feeds"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -258,7 +259,10 @@ func New(deps home.Deps) *Registry {
 			Pages:    []Page{{Path: "/me/:personId"}},
 			Services: []any{tasks.New(deps.For("me"))},
 		},
-		{ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress."},
+		{
+			ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress, news headlines and stock prices.",
+			Services: []any{feeds.New(deps.For("basics"))},
+		},
 		{
 			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.",
 			Pages: []Page{
@@ -314,9 +318,6 @@ func (r *Registry) connect() {
 			}
 			if v, ok := svc.(home.DinnerSource); ok {
 				src.Dinners = v
-			}
-			if v, ok := svc.(home.GoalSource); ok {
-				src.Goals = v
 			}
 			if v, ok := svc.(home.ChoreSource); ok {
 				src.Chores = v
