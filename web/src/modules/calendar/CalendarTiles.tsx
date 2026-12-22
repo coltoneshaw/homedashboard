@@ -224,7 +224,7 @@ function RollingMonth() {
               ) : (
                 <span />
               )}
-              <Group gap={4} wrap="nowrap">
+              <Group gap="xs" wrap="nowrap">
                 <Button
                   kind="soft"
                   size="sm"
