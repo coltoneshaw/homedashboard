@@ -1013,3 +1013,13 @@ func setGoalStreakFrom(ctx context.Context, q store.Querier, id int64, on dates.
 func deleteGoal(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal %d", id), `DELETE FROM goals WHERE id = $1`, id)
 }
+
+// moveEntryToTrack puts one entry on another track of its goal. When the track
+// is a person's the entry becomes that person's (person); on a shared track it
+// keeps its own. It leaves the entry's edits alone: a tracking change is
+// recorded by its revision, not by an edit.
+func moveEntryToTrack(ctx context.Context, q store.Querier, id, trackID int64, person *int64, at time.Time) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("move goal entry %d", id), `
+		UPDATE goal_entries SET track_id = $2, person_id = COALESCE($3::bigint, person_id), updated_at = $4
+		WHERE id = $1`, id, trackID, person, at)
+}

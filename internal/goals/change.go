@@ -298,9 +298,11 @@ func (s *Service) changeGoal(ctx context.Context, tx store.Tx, v *view, row goal
 	}
 	trackingChanged := row.Tracking != now.Goal.Tracking
 	if trackingChanged {
-		if err := s.changeTracking(ctx, tx, v, row, now, effective); err != nil {
+		if err := s.changeTracking(ctx, tx, v, row, now, in, effective); err != nil {
 			return err
 		}
+	} else if err := refuseUnowned(in); err != nil {
+		return err
 	}
 
 	next := row

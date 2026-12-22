@@ -90,3 +90,12 @@ type (
 	SkipRow      = skipRow
 	EntryEditRow = entryEditRow
 )
+
+// What a tracking change did to the rows, read back by its tests.
+var (
+	ListTracks      = listTracks
+	ListLiveEntries = listLiveEntries
+	ListRevisions   = listRevisions
+	ListEntryEdits  = listEntryEdits
+	CountEntries    = countEntries
+)
