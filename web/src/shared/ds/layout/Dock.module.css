@@ -83,6 +83,12 @@ fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
     outline-offset: var(--mantine-spacing-xs);
   }
 
+  /* Folded to one face beside Who: a single thin ring, close to the face, clear of the next button. */
+  &[data-folded][aria-pressed='true'] {
+    outline-width: var(--wall-border-width);
+    outline-offset: calc(var(--mantine-spacing-xs) / 4);
+  }
+
   /* The parent who is here while they act for a kid: a small mark. */
   &[data-behind] {
     outline: var(--wall-border-width) dashed var(--mantine-color-text);

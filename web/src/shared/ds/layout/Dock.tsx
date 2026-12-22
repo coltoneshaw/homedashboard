@@ -239,6 +239,9 @@ export function Dock({
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
   // Past the last room for four faces and their counts: whoever is here stays, the rest are under Who.
   const areFacesFolded = hasFolded(DOCK_STEPS.facesInWho);
+  let facesGap: 'xs' | 'sm' | 'md' = 'sm';
+  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'xs';
+  if (areFacesFolded) facesGap = 'md';
   const othersLeft = people.reduce(
     (total, person) => total + (person.id === forId ? 0 : person.left),
     0,
@@ -254,6 +257,7 @@ export function Dock({
         aria-pressed={isFor}
         data-behind={isBehind || undefined}
         data-size={size}
+        data-folded={areFacesFolded || undefined}
         className={pick(classes, 'face')}
         onClick={() => {
           here?.onFace(person.id);
@@ -406,11 +410,7 @@ export function Dock({
               {words}
             </Text>
           )}
-          <Group
-            gap={hasFolded(DOCK_STEPS.smallerFaces) ? 'xs' : 'sm'}
-            wrap="nowrap"
-            className={pick(classes, 'faces')}
-          >
+          <Group gap={facesGap} wrap="nowrap" className={pick(classes, 'faces')}>
             {(areFacesFolded ? people.filter((person) => person.id === forId) : people).map(
               (person) => faceButton(person, faceSize),
             )}
