@@ -116,7 +116,7 @@
           "settings": [
             {
               "key": "place",
-              "label": "Place",
+              "label": "Label",
               "kind": "text"
             },
             {

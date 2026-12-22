@@ -225,11 +225,11 @@ The weather tile with a made-up reading, for the gallery.
 */
 export function WeatherPreview({ size = '2x2' }: { size?: TileSize }) {
   return (
-    <WidgetTile label="Weather" hint="Home">
+    <WidgetTile label="Weather" hint="">
       <WeatherFace
         reading={previewReading}
         size={size}
-        settings={{ place: 'Home', units: 'F', showForecast: true }}
+        settings={{ place: '', units: 'F', showForecast: true }}
       />
     </WidgetTile>
   );

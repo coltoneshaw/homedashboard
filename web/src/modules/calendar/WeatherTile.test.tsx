@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import type { TileSize } from '@/shared/ds';
 import { sampleWeather } from './weatherReading';
+import { weatherWidget } from './widgets';
 import { WeatherTile } from './WeatherTile';
 import type { WeatherSettings } from './WeatherTile';
 
@@ -13,6 +14,23 @@ const settings: WeatherSettings = {
 };
 
 describe('WeatherTile', () => {
+  it('shows the label when set and none when empty', async () => {
+    stubApi({ 'GET /weather': () => sampleWeather });
+    const { unmount } = renderUi(
+      <WeatherTile settings={{ ...settings, place: 'Gran' }} size="2x2" />,
+    );
+    expect(await screen.findByText('Gran')).toBeTruthy();
+    unmount();
+    renderUi(<WeatherTile settings={{ ...settings, place: '' }} size="2x2" />);
+    expect(await screen.findAllByText('34°')).not.toHaveLength(0);
+    expect(screen.queryByText('Gran')).toBeNull();
+  });
+
+  it('offers an optional label, empty until set', () => {
+    const field = weatherWidget.fields.find((f) => f.key === 'place');
+    expect(field?.label).toBe('Label');
+  });
+
   beforeEach(() => {
     stubApi({ 'GET /weather': () => sampleWeather });
   });

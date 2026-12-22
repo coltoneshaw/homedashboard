@@ -60,14 +60,13 @@ export const weatherWidget = defineWidget({
   name: 'Weather',
   sizes: ['2x1', '1x1', '1x2', '2x2', '3x2', '4x1'],
   ...fieldSettings<WeatherSettings>({
-    defaults: { place: 'Home', units: 'F', showForecast: true },
+    defaults: { place: '', units: 'F', showForecast: true },
     fields: [
       {
         kind: 'text',
         key: 'place',
-        label: 'Place',
-        description: 'A town or a postcode.',
-        isRequired: true,
+        label: 'Label',
+        description: 'A name shown on the tile. The forecast is for the place set in Admin.',
       },
       {
         kind: 'select',
