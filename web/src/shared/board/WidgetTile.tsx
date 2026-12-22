@@ -73,6 +73,27 @@ interface Frame {
   definition instead, and the board shows them while arranging.
   */
   settings?: ReactNode;
+  /**
+  Set while the outside system the tile reads is not connected. The tile
+  draws this notice instead of its content and does not draw the query. The
+  widget has already called its own hooks, so one whose query would fail
+  while not connected turns it off (`enabled: isConnected`) or makes none.
+  The widget gives it only while it is true, so the tile goes live when the
+  key arrives with no code change. It is not an error and not an empty list.
+  */
+  notConnected?: NotConnected;
+}
+
+/**
+What a not-connected tile says: what is missing, and what to do about it.
+*/
+export interface NotConnected {
+  title: string;
+  detail?: string;
+  /**
+  A button, such as "Connect it in Admin".
+  */
+  action?: ReactNode;
 }
 
 /**
@@ -82,6 +103,12 @@ drawn here, the same on every tile, and the widget only draws its data.
 */
 type Content<Data> =
   | { query?: undefined; followed?: undefined; children: ReactNode }
+  | {
+      query?: undefined;
+      followed?: undefined;
+      notConnected: NotConnected;
+      children?: ReactNode;
+    }
   | {
       /**
       What `useFollowed` returned. Loading, failed and gone are drawn here;
@@ -124,7 +151,9 @@ function tone(owner: Owner | undefined, emphasis: Emphasis) {
 /**
 What a tile shows for its content: the data, or why there is none yet.
 */
-function body<Data>(content: Content<Data>): ReactNode {
+function body<Data>(
+  content: Content<Data> | { query?: undefined; followed?: undefined; children?: ReactNode },
+): ReactNode {
   if (content.followed) {
     const {
       followed,
@@ -197,7 +226,6 @@ The tile's actions: up to two as buttons, more behind one menu.
 */
 function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
   const parent = useAskParent('do this');
-  if (actions.length === 0) return null;
   const run = (action: TileAction) => {
     if (action.isForParents) parent.ask(action.onRun);
     else action.onRun();
@@ -269,6 +297,7 @@ export function WidgetTile<Data = never>({
   status,
   actions = [],
   settings,
+  notConnected,
   ...content
 }: WidgetTileProperties<Data>) {
   const isArranging = useFrame()?.isArranging === true;
@@ -284,7 +313,7 @@ export function WidgetTile<Data = never>({
       actions={
         <>
           {status}
-          {isArranging ? null : <Actions actions={actions} title={title} />}
+          {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
           {settings ? (
             <Popover position="bottom-end" withArrow>
               <Popover.Target>
@@ -302,7 +331,16 @@ export function WidgetTile<Data = never>({
         </>
       }
     >
-      {body(content)}
+      {notConnected ? (
+        <Notice
+          kind="not-connected"
+          title={notConnected.title}
+          {...(notConnected.detail ? { detail: notConnected.detail } : {})}
+          {...(notConnected.action ? { action: notConnected.action } : {})}
+        />
+      ) : (
+        body(content)
+      )}
     </Tile>
   );
 }

@@ -187,6 +187,8 @@ offertest.Contract(t, offer, home.GoalAsk{Picked: picked, People: []int64{0}, Fr
 
 A module that cannot tell what it has (the example, while it is off) answers an error and never "missing": Goals takes "missing" at its word.
 
+Money is the first real plug-in, in `internal/money/offers.go`: `money.balance` (a level: an account's balance, a debt read as its size) and `money.spending` (a total with a cap: what went out of some categories or a group). Copy it when a number comes from an outside system: both answer one reading per day from the module's own tables, never from the outside system; `Check` refuses to make a goal until the ledger has been read whole and says `missing` or `partial` after; `Choices` asks `kit.Sees` so nobody is offered what they may not see; and `Integration` names the module's own integration so Goals can say "Not connected". Its tests (`internal/money/offers_test.go`) run `offertest.Contract` over transactions written to the real tables.
+
 Two rules a plug-in keeps: it never imports `internal/goals` (it imports `internal/home`, in tests as well), and it never names a `goal_*` table. If an offer seems to need a change in Goals, the seam is missing something for every module.
 
 ## 7. The screens
@@ -221,7 +223,7 @@ function PlantsTile() {
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
 - `owner` and `emphasis` (`lead`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
-- **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are in `docs/shared-parts-audit.md`.
+- **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are in `docs/shared-parts-audit.md`. The checkable part of it is a test, `web/src/app/tileChecklist.test.tsx`, that runs every widget listed in `app/modules.ts` at each of its sizes against a server that is slow, down or locked, and checks its id, settings and gallery preview. It is part of `make check`, so a new tile must pass it before merge; a tile cannot opt out, and a failure is fixed in the tile, not in the test.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 

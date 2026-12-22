@@ -13,9 +13,14 @@ name: Merge queue
 # App). The label trigger is pull_request_target only so the token can write;
 # the only event field used is the label name.
 #
-# The workflow token starts no workflows with its pushes and merges, so the
-# queue approves the pull request CI run that its branch update creates (to get the gate on the
-# new head) and ci.yml and release-please.yml on main after a merge.
+# The workflow token starts no workflows with its pushes and merges. After the
+# queue updates a branch, the pull request's own CI run on the new head is held
+# as action_required (bot-authored push), so the queue approves that run through
+# the API. A dispatched ci.yml run would not count: the ruleset only counts the
+# pull request's own checks. The queue therefore judges a pull request by the
+# same thing the ruleset does, the checks in its statusCheckRollup, never by
+# commit check runs. After a merge it dispatches ci.yml and release-please.yml
+# on main.
 on:
   pull_request_target:
     types: [labeled]
@@ -32,6 +37,10 @@ on:
         default: false
       gate_sha:
         description: 'Dry runs only: check this commit instead of the head of main. Ignored otherwise'
+        type: string
+        default: ''
+      gate_pr:
+        description: 'Dry runs only: also report the pull request gate (statusCheckRollup) for this PR number'
         type: string
         default: ''
 
@@ -58,6 +67,7 @@ jobs:
       REPO: ${{ github.repository }}
       DRY_RUN: ${{ inputs.dry_run }}
       GATE_SHA: ${{ inputs.gate_sha }}
+      GATE_PR: ${{ inputs.gate_pr }}
       CHECK_TIMEOUT_MIN: '40'
       MAIN_WAIT_MIN: '25'
     steps:
@@ -69,7 +79,7 @@ jobs:
 
           log() { echo "queue: $*"; }
 
-          # green | red:<name> | pending, for the three required checks on a sha.
+          # green | red:<name> | pending, for the four required checks on a sha.
           gate() {
             local sha=$1 runs name c state=green
             runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate --jq '.check_runs[] | {name, status, conclusion, id}' | jq -s '.') || { echo pending; return; }
@@ -82,6 +92,65 @@ jobs:
               esac
             done
             echo "$state"
+          }
+
+          # Pure: green | red:<name> | pending from a statusCheckRollup contexts
+          # array on stdin. Only the required names count; the latest entry wins.
+          rollup_state() {
+            local name c state=green ctx
+            ctx=$(cat)
+            for name in "${CHECKS[@]}"; do
+              c=$(jq -r --arg n "$name" '[.[] | select(.name==$n)] | last | if . == null then "none" elif .status != "COMPLETED" then "pending" else (.conclusion | ascii_downcase) end' <<<"$ctx")
+              case "$c" in
+                success) ;;
+                none|pending) state=pending ;;
+                *) echo "red:$name ($c)"; return ;;
+              esac
+            done
+            echo "$state"
+          }
+
+          # The gate GitHub's ruleset evaluates: the required checks in the pull
+          # request's statusCheckRollup, on exactly the sha given. A moved head
+          # or a missing rollup is pending, never green.
+          pr_gate() {
+            local n=$1 sha=$2 out
+            out=$(gh api graphql -F owner="${REPO%/*}" -F name="${REPO#*/}" -F n="$n" -f query='
+              query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){pullRequest(number:$n){
+                commits(last:1){nodes{commit{oid statusCheckRollup{contexts(first:100){nodes{
+                  __typename ... on CheckRun{name status conclusion} ... on StatusContext{name:context state}}}}}}}}}}' \
+              --jq '.data.repository.pullRequest.commits.nodes[0].commit | select(.oid=="'"$sha"'") | [.statusCheckRollup.contexts.nodes[]? | select(.__typename=="CheckRun")]') || { echo pending; return; }
+            [ -z "$out" ] && { echo pending; return; }
+            rollup_state <<<"$out"
+          }
+
+          wait_pr_gate() {
+            local n=$1 sha=$2 mins=$3 deadline s
+            deadline=$((SECONDS + mins * 60))
+            while :; do
+              s=$(pr_gate "$n" "$sha")
+              [ "$s" != pending ] && { echo "$s"; return; }
+              [ $SECONDS -ge $deadline ] && { echo timeout; return; }
+              sleep 30
+            done
+          }
+
+          # Approve the pull_request CI run that a bot-authored push left held
+          # (action_required). Returns 1 if there was nothing to approve.
+          approve_held() {
+            local sha=$1 id found=1
+            for _ in $(seq 1 12); do
+              for id in $(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=50" --jq '.workflow_runs[] | select(.conclusion=="action_required") | .id'); do
+                if gh api -X POST "repos/$REPO/actions/runs/$id/approve" >/dev/null 2>&1; then
+                  log "approved held run $id on ${sha:0:8}"; found=0
+                else
+                  log "could not approve held run $id"
+                fi
+              done
+              [ $found = 0 ] && return 0
+              sleep 5
+            done
+            return 1
           }
 
           # Wait for a sha to be green; prints green, red:<name>, or timeout.
@@ -128,7 +197,9 @@ jobs:
           }
 
           if [ "$DRY_RUN" = true ]; then
-            main_green; log "dry run; queue (label time, PR):"; queued; exit 0
+            main_green
+            [ -n "$GATE_PR" ] && log "PR #$GATE_PR gate: $(pr_gate "$GATE_PR" "$(gh api "repos/$REPO/pulls/$GATE_PR" --jq .head.sha)")"
+            log "dry run; queue (label time, PR):"; queued; exit 0
           fi
 
           while :; do
@@ -164,25 +235,17 @@ jobs:
               log "PR #$n updated to ${sha:0:8}"
             fi
 
-            # The merge rule only counts checks from the pull request's own CI run
-            # (event pull_request). A run started with workflow_dispatch reports
-            # the same check names on the commit but is not counted. After a
-            # branch update by the workflow token, GitHub creates that pull
-            # request run but holds it as "action required"; approve it, and
-            # wait for its checks.
-            approve_pr_run() { # approve_pr_run <sha>
-              local id
-              for _ in $(seq 1 12); do
-                id=$(gh api "repos/$REPO/actions/runs?head_sha=$1&event=pull_request&status=action_required" --jq '[.workflow_runs[]|select(.name=="CI")]|sort_by(.id)|last|.id // empty')
-                if [ -n "$id" ]; then
-                  gh api -X POST "repos/$REPO/actions/runs/$id/approve" >/dev/null 2>&1 && log "PR #$n: approved CI run $id"
-                  return
-                fi
-                sleep 5
-              done
-            }
-            [ "$behind" != 0 ] && approve_pr_run "$sha"
-            res=$(wait_gate "$sha" "$CHECK_TIMEOUT_MIN")
+            # Judge the pull request the way the ruleset does. If its own CI run
+            # is held (a bot pushed the head), approve it; if it never ran,
+            # say so rather than trying a merge that will be refused.
+            res=$(pr_gate "$n" "$sha")
+            if [ "$res" != green ]; then
+              held=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&event=pull_request&per_page=50" --jq '[.workflow_runs[] | select(.conclusion=="action_required")] | length')
+              if [ "${held:-0}" != 0 ]; then
+                approve_held "$sha" || { drop "$n" "its CI run on ${sha:0:8} is held for approval and the queue could not approve it; update the branch with your own credentials (PUT /pulls/$n/update-branch) and requeue"; continue; }
+              fi
+              res=$(wait_pr_gate "$n" "$sha" "$CHECK_TIMEOUT_MIN")
+            fi
             if [ "$res" != green ]; then
               case "$res" in
                 timeout) drop "$n" "checks did not finish within ${CHECK_TIMEOUT_MIN} minutes on ${sha:0:8}" ;;
