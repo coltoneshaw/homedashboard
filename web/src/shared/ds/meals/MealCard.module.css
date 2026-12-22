@@ -1,0 +1,94 @@
+/*
+One day's dinner is drawn at three sizes, by the width its tile has (the
+`week` container, see DayCards). Roomy: the picture on top, then the words.
+Medium: a square picture on the left, the words on the right. Compact: a
+small square thumbnail on the left, the name and then the face and tags.
+It is one set of parts moved about, so the same things show at every size.
+*/
+.card {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'day'
+    'picture'
+    'words'
+    'meta';
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.day {
+  grid-area: day;
+}
+
+.picture {
+  grid-area: picture;
+  min-width: 0;
+}
+
+.words {
+  grid-area: words;
+  min-width: 0;
+}
+
+/* The whole card above the pills opens the meal. */
+.open {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.meta {
+  grid-area: meta;
+  position: relative;
+  z-index: 1;
+  align-self: end;
+  min-width: 0;
+}
+
+/* A day with no dinner has no picture: its words, then the way to pick one. */
+.empty {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'day'
+    'words'
+    'meta';
+  grid-template-rows: auto 1fr auto;
+}
+
+@container week (max-width: 47.49em) {
+  .card:not(.empty) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-areas:
+      'picture day'
+      'picture words'
+      'picture meta';
+    grid-template-rows: auto 1fr auto;
+  }
+}
+
+@container week (max-width: 35.99em) {
+  .card:not(.empty) {
+    grid-template-columns: calc(var(--mantine-spacing-xl) * 2.7) minmax(0, 1fr);
+    column-gap: var(--mantine-spacing-sm);
+  }
+}
+
+.card .picture > * {
+  width: 100%;
+}
+
+@container week (max-width: 47.49em) {
+  .card:not(.empty) .picture > * {
+    aspect-ratio: 1 / 1;
+  }
+}

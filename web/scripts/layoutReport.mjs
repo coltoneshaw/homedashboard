@@ -160,7 +160,11 @@ function measure() {
     }
     for (const el of [tile, tile.firstElementChild]) {
       if (!el || scrolls(el, tile)) continue;
-      if (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) {
+      // The count dot sits on the tile's corner by design, past its box.
+      const dot = el === tile && tile.querySelector(':scope > [class*="ndicator-indicator"]');
+      const wideBy = el.scrollWidth - el.clientWidth;
+      const justTheDot = dot && wideBy <= dot.getBoundingClientRect().width;
+      if (el.scrollHeight > el.clientHeight + 2 || (wideBy > 2 && !justTheDot)) {
         add(
           name,
           `cut: ${el === tile ? 'tile' : 'tile body'} scroll ${el.scrollWidth}x${el.scrollHeight} > client ${el.clientWidth}x${el.clientHeight}`,

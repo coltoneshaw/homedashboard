@@ -8,7 +8,7 @@ How the Meals screen starts: the week's dinners across the top, then the
 grocery list with what is ready to heat beside it.
 */
 const defaults: readonly Placement[] = [
-  { id: 'meals.days', widget: 'meals.days', size: '6x2' },
+  { id: 'meals.days', widget: 'meals.days', size: '6x1' },
   { id: 'meals.groceries', widget: 'meals.groceries', size: '4x2' },
   { id: 'meals.stock', widget: 'meals.stock', size: '2x2' },
 ];
