@@ -1,4 +1,4 @@
-import { addDays, dayOf, minutesOf, weekdayName } from '@/lib/dates';
+import { addDays, dayOf, minutesOf, weekdayName, weekOf } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import type { FamilyPerson } from '@/shared/board';
@@ -26,6 +26,51 @@ function colorsOf(event: CalendarEvent, people: readonly FamilyPerson[]): readon
 }
 
 /**
+Whether the same event is on two or more of the calendars, and so is shown
+once for all of them.
+*/
+export function isMerged(event: CalendarEvent): boolean {
+  return event.sources.length > 1;
+}
+
+/**
+The people an event on two calendars is for, in the family's order. Nobody
+for an event that is on one calendar.
+*/
+function whoOf(event: CalendarEvent, people: readonly FamilyPerson[]): readonly FamilyPerson[] {
+  return isMerged(event) ? people.filter((person) => event.personIds.includes(person.id)) : [];
+}
+
+/**
+"Colton + Haley", for the week and the sheet. Nothing unless it is on two
+calendars and is for more than one person.
+*/
+function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
+  const who = whoOf(event, people);
+  return who.length > 1 ? who.map((person) => person.name).join(' + ') : undefined;
+}
+
+/**
+"C H", for the month's light tag.
+*/
+function tagOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
+  const who = whoOf(event, people);
+  return who.length > 1
+    ? who.map((person) => person.name.trim().slice(0, 1).toUpperCase()).join(' ')
+    : undefined;
+}
+
+function withNames(names: string | undefined) {
+  return names === undefined ? {} : { names };
+}
+
+function placeOf(at: number, count: number): 'start' | 'middle' | 'end' | undefined {
+  if (at === -1 || count < 2) return undefined;
+  if (at === 0) return 'start';
+  return at === count - 1 ? 'end' : 'middle';
+}
+
+/**
 One day as a column per person: the timed events that are theirs or
 everyone's, in minutes after midnight.
 */
@@ -44,11 +89,17 @@ export function scheduleOf(
       .filter((event) => event.isFamily || event.personIds.includes(person.id))
       .map((event) => {
         const { first, last } = daysOf(event, timeZone);
+        // One block across the people it is for, when they are shown side by side.
+        const who = whoOf(event, people);
+        const names = namesOf(event, people);
+        const at = who.findIndex((each) => each.id === person.id);
+        const place = placeOf(at, who.length);
         return {
           id: event.id,
           title: event.title,
           start: first < day ? 0 : minutesOf(event.start, timeZone),
           end: last > day ? DAY_MINUTES : minutesOf(event.end, timeZone),
+          ...(place !== undefined && names !== undefined && { joined: { place, names } }),
         };
       }),
   }));
@@ -78,6 +129,7 @@ export function aheadOf(
             ? event.title
             : `${event.title} ${event.timeLabel.split(' ', 1)[0] ?? ''}`,
           colors: colorsOf(event, people),
+          ...withNames(namesOf(event, people)),
         })),
     };
   });
@@ -120,7 +172,9 @@ export function monthOf(
 ) {
   return events.flatMap((event) => {
     const { first, last } = daysOf(event, timeZone);
-    const [color] = colorsOf(event, people);
+    const colors = colorsOf(event, people);
+    const [color] = colors;
+    const tag = tagOf(event, people);
     const days: Day[] = [];
     for (let day = first; day <= last && days.length < 62; day = addDays(day, 1)) days.push(day);
     return days.map((day) => ({
@@ -128,8 +182,29 @@ export function monthOf(
       title: event.title,
       date: day,
       ...(color !== undefined && { color }),
+      ...(tag !== undefined && { colors, tag }),
     }));
   });
+}
+
+/**
+How many weeks the rolling month shows.
+*/
+const ROLLING_WEEKS = 5;
+
+/**
+The rolling month: five weeks from the Monday of this week, or of an earlier
+week when stepping back, with the first and last day for asking.
+*/
+export function rollingOf(today: Day, back: number) {
+  const [monday = today] = weekOf(addDays(today, -7 * back));
+  const weeks = Array.from({ length: ROLLING_WEEKS }, (_, week) =>
+    Array.from({ length: 7 }, (__, index) => {
+      const date = addDays(monday, week * 7 + index);
+      return { date, day: Number(date.slice(8)), isToday: date === today };
+    }),
+  );
+  return { from: monday, to: addDays(monday, ROLLING_WEEKS * 7 - 1), weeks };
 }
 
 /**

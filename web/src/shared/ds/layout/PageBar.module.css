@@ -1,0 +1,22 @@
+/*
+The title bar. On a phone anything beside the title drops under it, each
+part on its own line: switcher, then the period, then the buttons.
+*/
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+}
+
+@media (max-width: 48em) {
+  .stacked {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

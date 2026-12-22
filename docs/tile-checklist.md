@@ -2,7 +2,7 @@
 
 Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
 
-`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes, settings that never throw, the gallery preview, the empty state, and each size drawn while loading, with the server down and with the screen locked). Passing it is necessary, not enough: the reviewer still ticks the rest.
+`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes listed once, settings that never throw, the gallery preview, the empty state, and each size drawn while loading, with the server down and with the screen locked). It draws every tile at every size it lists, but it cannot tell whether two sizes are different designs: that needs the size sheet and a picture, and is the reviewer's tick in section 2. Passing it is necessary, not enough: the reviewer still ticks the rest.
 
 A reviewer ticks each line against the tile, not against the module. A line that does not apply is marked "n/a" with the reason in the PR, never left out.
 
@@ -16,8 +16,9 @@ A reviewer ticks each line against the tile, not against the module. A line that
 
 ## 2. Sizes
 
-- [ ] `sizes` lists only shapes the tile really draws well. The first is the one it starts in.
-- [ ] It reads `size` and leaves detail out when small (rows shown, hint, secondary text). A list says "And N more" instead of overflowing.
+- [ ] `sizes` lists only the shapes drawn on the module's approved size sheet (Tracy draws one per module). The first is the one it starts in. A shape with no drawing is not listed.
+- [ ] Each size it lists is its own designed view: it shows something different, chosen on purpose, not the same view with detail left out. The clock is the model: small shows the time; 2 wide adds the next calendar event; 2 by 2 adds the agenda. The tile reads `size` to pick the view, and the PR says what each size shows.
+- [ ] A list tile keeps its rows from `rowsForSize` and says "And N more" instead of overflowing, at each size the sheet draws.
 - [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
 - [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
 
