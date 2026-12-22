@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"embed"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -194,4 +195,46 @@ func (db *DB) HasPending(ctx context.Context) (bool, error) {
 		return nil
 	})
 	return pending, err
+}
+
+// ErrSchemaAhead is what CheckSchemaNotAhead returns, wrapped in a
+// *SchemaAheadError, when the database has migrations this binary lacks.
+var ErrSchemaAhead = errors.New("store: the database schema is newer than this build")
+
+// SchemaAheadError says which versions are in play. It matches ErrSchemaAhead.
+type SchemaAheadError struct {
+	// Database is the newest migration the database has applied.
+	Database int64
+	// Binary is the newest migration this binary carries.
+	Binary int64
+}
+
+func (e *SchemaAheadError) Error() string {
+	return fmt.Sprintf("store: the database schema is at version %d but this build only knows up to %d: "+
+		"run the newer image, or migrate down to %d with its homedashboard-migrate down first",
+		e.Database, e.Binary, e.Binary)
+}
+
+// Is makes errors.Is(err, ErrSchemaAhead) hold.
+func (e *SchemaAheadError) Is(target error) bool { return target == ErrSchemaAhead }
+
+// CheckSchemaNotAhead returns a *SchemaAheadError when the database has applied
+// a migration newer than any this binary carries, as after a rollback to an
+// older image. Such a binary would run on a schema it does not understand.
+// An older or equal schema is not its business: HasPending covers that.
+func (db *DB) CheckSchemaNotAhead(ctx context.Context) error {
+	return db.withProvider(ctx, nil, func(ctx context.Context, p *goose.Provider) error {
+		applied, err := p.GetDBVersion(ctx)
+		if err != nil {
+			return fmt.Errorf("store: read schema version: %w", err)
+		}
+		var known int64
+		for _, s := range p.ListSources() {
+			known = max(known, s.Version)
+		}
+		if applied > known {
+			return &SchemaAheadError{Database: applied, Binary: known}
+		}
+		return nil
+	})
 }
