@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, deal, everyPace, slotForTurn, slots, wallIds } from './collage';
+import { advance, deal, everyPace, skip, slotForTurn, slots, wallIds } from './collage';
 import type { Photo, Shape } from './collage';
 
 function make(shape: Shape, count: number): Photo[] {
@@ -112,5 +112,30 @@ describe('turning over', () => {
     expect(first.shown['big']?.id).toBe('wide-0');
     const next = advance(first, photos, pace);
     expect(next.shown['tall-1']?.id).toBe('tall-2');
+  });
+});
+
+describe('a picture that does not load', () => {
+  it('is replaced in its slot by another of the same shape, and never chosen again', () => {
+    const photos = album(9, 6, 9);
+    let collage = deal(photos, seeded());
+    const broken = collage.shown['big'];
+    expect(broken).toBeDefined();
+    collage = skip(collage, photos, broken?.id ?? '', seeded());
+    expect(collage.shown['big']?.shape).toBe('wide');
+    expect(collage.shown['big']?.id).not.toBe(broken?.id);
+    const random = seeded();
+    for (let turn = 0; turn < 200; turn += 1) {
+      collage = advance(collage, photos, everyPace, random);
+      expect(wallIds(collage)).not.toContain(broken?.id);
+    }
+  });
+
+  it('leaves the slot as it is when no other photo of its shape is left', () => {
+    const photos = album(3, 0, 0);
+    let collage = deal(photos, seeded());
+    const broken = collage.shown['big'];
+    collage = skip(collage, photos, broken?.id ?? '', seeded());
+    expect(collage.shown['big']?.id).toBe(broken?.id);
   });
 });

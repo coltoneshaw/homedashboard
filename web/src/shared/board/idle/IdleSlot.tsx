@@ -23,7 +23,15 @@ arrive moves nothing; the photo's own color fills it until the picture is in.
 A new photo fades in over the one it replaces, which stays underneath until
 the next change.
 */
-export function IdleSlot({ slot, photo }: { slot: Slot; photo: Photo | undefined }) {
+export function IdleSlot({
+  slot,
+  photo,
+  onFail,
+}: {
+  slot: Slot;
+  photo: Photo | undefined;
+  onFail: (id: string) => void;
+}) {
   const [layers, setLayers] = useState<Layers>({ now: photo, before: undefined });
   if (layers.now?.id !== photo?.id) {
     setLayers({ now: photo, before: layers.now });
@@ -52,6 +60,9 @@ export function IdleSlot({ slot, photo }: { slot: Slot; photo: Photo | undefined
           alt=""
           ref={(image) => {
             if (image?.complete) image.dataset['ready'] = 'yes';
+          }}
+          onError={() => {
+            onFail(layers.now?.id ?? '');
           }}
           onLoad={(event) => {
             event.currentTarget.dataset['ready'] = 'yes';

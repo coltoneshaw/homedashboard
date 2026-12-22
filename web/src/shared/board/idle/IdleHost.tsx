@@ -23,10 +23,10 @@ export function IdleHost() {
   useIdle(waits, () => {
     setIsIdle(true);
   });
-  const album = useIdleAlbum();
   const navigate = useNavigate();
 
   const isShown = isIdle && waits > 0;
+  const album = useIdleAlbum(isShown);
   useEffect(() => {
     if (!isShown) return;
     const wake = (event: KeyboardEvent) => {

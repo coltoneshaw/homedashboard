@@ -176,6 +176,22 @@ describe('the photos', () => {
   });
 });
 
+describe('a picture that fails to load', () => {
+  it('keeps the slot filled by moving on to the next photo', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const big = document.querySelector('[data-slot="big"]');
+    const first = big?.querySelector('img');
+    const before = first?.getAttribute('src');
+    expect(first).not.toBeNull();
+    if (first) fireEvent.error(first);
+    const after = [...(big?.querySelectorAll('img') ?? [])].at(-1)?.getAttribute('src');
+    expect(after).not.toBe(before);
+    expect(after).toContain('/idle/photos/wide');
+  });
+});
+
 describe('with no photos to show', () => {
   it.each([
     [

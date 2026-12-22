@@ -32,12 +32,14 @@ interface IdleScreenProperties {
 const hint = 'Touch anywhere to open the wall';
 
 function Collage({ photos, pace }: { photos: readonly Photo[]; pace: Pace }) {
-  const collage = useCollage(photos, pace);
+  const { collage, fail } = useCollage(photos, pace);
   const now = useNow();
   const row = (from: number, to: number) =>
     slots
       .slice(from, to)
-      .map((slot) => <IdleSlot key={slot.id} slot={slot} photo={collage.shown[slot.id]} />);
+      .map((slot) => (
+        <IdleSlot key={slot.id} slot={slot} photo={collage.shown[slot.id]} onFail={fail} />
+      ));
   return (
     <>
       <div className={`${pick(classes, 'row')} ${pick(classes, 'top')}`}>{row(0, 3)}</div>

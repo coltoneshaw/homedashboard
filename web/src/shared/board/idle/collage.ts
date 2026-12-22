@@ -81,6 +81,10 @@ export interface Collage {
   shown: Readonly<Record<string, Photo | undefined>>;
   seen: Readonly<Record<Shape, readonly string[]>>;
   turn: number;
+  /**
+  Photos whose picture did not load: never chosen again.
+  */
+  failed: readonly string[];
 }
 
 type Random = () => number;
@@ -117,7 +121,9 @@ function choose(
   slot: Slot,
   random: Random,
 ): { photo: Photo; seen: readonly string[] } | undefined {
-  const own = photos.filter((photo) => photo.shape === slot.shape);
+  const own = photos.filter(
+    (photo) => photo.shape === slot.shape && !collage.failed.includes(photo.id),
+  );
   const onWall = new Set(wallIds(collage));
   const seen = new Set(collage.seen[slot.shape]);
   const fresh = own.filter((photo) => !seen.has(photo.id) && !onWall.has(photo.id));
@@ -146,7 +152,12 @@ Fills the eight slots from an album. A shape with fewer photos than places
 leaves the extra places empty rather than showing one twice.
 */
 export function deal(photos: readonly Photo[], random: Random = Math.random): Collage {
-  let collage: Collage = { shown: {}, seen: { wide: [], tall: [], square: [] }, turn: 0 };
+  let collage: Collage = {
+    shown: {},
+    seen: { wide: [], tall: [], square: [] },
+    turn: 0,
+    failed: [],
+  };
   for (const slot of slots) {
     collage = put(collage, photos, slot, random);
   }
@@ -184,4 +195,21 @@ export function advance(
 ) {
   const turn = collage.turn + 1;
   return put({ ...collage, turn }, photos, slotForTurn(turn, bigEvery(pace)), random);
+}
+
+/**
+A photo whose picture did not load: it is never chosen again, and the slot
+that held it gets the next photo of its shape. If there is none the slot
+keeps its color.
+*/
+export function skip(
+  collage: Collage,
+  photos: readonly Photo[],
+  id: string,
+  random: Random = Math.random,
+): Collage {
+  if (collage.failed.includes(id)) return collage;
+  const next = { ...collage, failed: [...collage.failed, id] };
+  const slot = slots.find((each) => collage.shown[each.id]?.id === id);
+  return slot ? put(next, photos, slot, random) : next;
 }

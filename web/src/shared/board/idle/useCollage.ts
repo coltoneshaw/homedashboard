@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { advance, deal } from './collage';
-import type { Collage, Pace, Photo } from './collage';
+import { advance, deal, skip } from './collage';
+import type { Pace, Photo } from './collage';
 
 /**
 The eight slots of the idle wall and what is in them. One slot changes every
-ten seconds, the big one every five minutes, and a photo is not shown again
-until the others of its shape have been. A new album (a different set of
-photos) is dealt again from the start.
+`slotSeconds`, the big one every `bigSlotMinutes`, and a photo is not shown
+again until the others of its shape have been. A new album (a different set
+of photos) is dealt again from the start. `fail` is for a picture that did
+not load: the slot moves on to the next photo.
 */
-export function useCollage(photos: readonly Photo[], pace: Pace): Collage {
+export function useCollage(photos: readonly Photo[], pace: Pace) {
   const key = photos.map((photo) => photo.id).join(',');
   const [collage, setCollage] = useState(() => deal(photos, pace.shuffle ? Math.random : () => 0));
   const [dealtFor, setDealtFor] = useState(key);
@@ -25,5 +26,8 @@ export function useCollage(photos: readonly Photo[], pace: Pace): Collage {
       clearInterval(timer);
     };
   }, [photos, pace]);
-  return collage;
+  const fail = (id: string) => {
+    setCollage((held) => skip(held, photos, id));
+  };
+  return { collage, fail };
 }
