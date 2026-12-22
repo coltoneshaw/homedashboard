@@ -220,6 +220,22 @@ func TestAdjustingTheBank(t *testing.T) {
 		t.Fatalf("ledger = %+v", ledger.Entries)
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodGet, "/api/v1/stars/ledger?limit=201", nil), http.StatusUnprocessableEntity)
+
+	// Each adjust that worked is in the log, by the parent who made it.
+	looked := apitest.Do(t, parent, http.MethodGet, "/api/v1/logs?source=service&module=chores", nil)
+	apitest.WantStatus(t, looked, http.StatusOK)
+	logged := apitest.Decode[wire.LogList](t, looked).Entries
+	if len(logged) != 2 {
+		t.Fatalf("%d log lines, want 2: %+v", len(logged), logged)
+	}
+	// Newest first: the take-out, then the birthday.
+	for i, want := range []wire.StarAdjust{{Amount: -3, Note: "Mistake"}, {Amount: 5, Note: "Birthday"}} {
+		got := logged[i]
+		if got.Module != "chores" || got.Kind != "adjust" || got.Detail != want.Note ||
+			got.Fields["stars"] != itoa(int64(want.Amount)) || got.Actor.Kind != "person" || got.Actor.Name != "Alex" {
+			t.Fatalf("log line %d = %+v, want an adjust of %+v by Alex", i, got, want)
+		}
+	}
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

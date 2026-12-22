@@ -15,5 +15,21 @@ CREATE TABLE rewards (
 );
 CREATE INDEX rewards_active_idx ON rewards (sort_order, id) WHERE archived_at IS NULL;
 
+-- A redemption is one reward chosen with stars, by buying it or by the spin.
+-- person_id is whoever was signed in and may be empty. The star entry is the
+-- spend; the refund entry is set when it is given back.
+CREATE TABLE reward_redemptions (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind            TEXT        NOT NULL CHECK (kind IN ('buy', 'spin')),
+    reward_id       BIGINT      NOT NULL REFERENCES rewards (id) ON DELETE RESTRICT,
+    person_id       BIGINT      NULL REFERENCES people (id) ON DELETE SET NULL,
+    cost            INT         NOT NULL CHECK (cost > 0),
+    star_entry_id   BIGINT      NOT NULL UNIQUE REFERENCES star_ledger (id),
+    refund_entry_id BIGINT      NULL UNIQUE REFERENCES star_ledger (id),
+    created_at      TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX reward_redemptions_created_idx ON reward_redemptions (created_at DESC);
+
 -- +goose Down
+DROP TABLE reward_redemptions;
 DROP TABLE rewards;

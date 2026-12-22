@@ -205,11 +205,13 @@ func (s *Service) adjust(ctx context.Context, in *adjustInput) (*entryOutput, er
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrInsufficientStars, "The bank does not hold that many stars."))
 	}
-	if err := kit.Record(ctx, s.deps, kit.Entry{
+	// The stars have moved, so a line that cannot be written is logged and
+	// the change still answers. The caller may have gone; the line is owed.
+	if err := kit.Record(context.WithoutCancel(ctx), s.deps, kit.Entry{
 		Module: ID, Kind: "adjust", Title: "Adjusted the star bank", Detail: in.Body.Note,
 		Facts: []kit.Fact{kit.Count("stars", in.Body.Amount)},
 	}); err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("rewards: %w", err))
+		kit.Log(ctx, s.deps.Log).Error("rewards: could not record a star adjust", "error", err)
 	}
 	return &entryOutput{Body: toWireEntry(made)}, nil
 }
