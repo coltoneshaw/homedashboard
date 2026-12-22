@@ -37,6 +37,9 @@ type newContainer struct {
 	ParentID  *int64 // nil: a top container
 	Name      string
 	Note      string
+	Question  string
+	NoteByID  *int64 // who wrote the note; set with a note
+	NoteOn    dates.Date
 	StartOn   dates.Date
 	EndOn     dates.Date
 	SortOrder int
@@ -65,6 +68,7 @@ func createContainer(ctx context.Context, q store.Querier, in newContainer, at t
 	}
 	made, err := insertContainer(ctx, q, containerRow{
 		ParentContainerID: in.ParentID, Depth: depth, Name: in.Name, Note: in.Note,
+		Question: in.Question, NoteByID: in.NoteByID, NoteOn: in.NoteOn,
 		StartOn: in.StartOn, EndOn: in.EndOn, SortOrder: in.SortOrder, PutAwayOn: in.PutAwayOn,
 	}, at)
 	if err != nil {

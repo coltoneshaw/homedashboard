@@ -52,6 +52,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerReads(api)
 	s.registerContainerReads(api)
 	s.registerEntryWrites(api)
+	s.registerContainerWrites(api)
 	s.registerGoalWrites(api)
 }
 

@@ -1248,6 +1248,16 @@ export interface GoalContainer {
   depth: number /* int */;
   name: string;
   note: string;
+  /**
+   * Question is what the container asks the family; empty for none.
+   */
+  question: string;
+  /**
+   * NoteByID and NoteOn say who last wrote the note and on which day;
+   * left out when it has no author.
+   */
+  noteById?: number /* int64 */;
+  noteOn?: string;
   startOn?: string;
   endOn?: string;
   sortOrder: number /* int */;
@@ -1284,6 +1294,39 @@ export interface GoalContainerList {
 export interface GoalContainerDetail extends GoalContainer {
   containers: GoalContainer[];
   goals: Goal[];
+}
+/**
+ * GoalContainerInput is what making a container takes.
+ */
+export interface GoalContainerInput {
+  /**
+   * ParentID is the container to make it in; left out for a top container.
+   */
+  parentId?: number /* int64 */;
+  name: string;
+  note?: string;
+  /**
+   * Question is what the container asks the family.
+   */
+  question?: string;
+  startOn?: string;
+  endOn?: string;
+  /**
+   * SortOrder is its place among those beside it; left out, it goes last.
+   */
+  sortOrder?: number /* int */;
+}
+/**
+ * GoalContainerPatch is what changing a container takes: what is sent
+ * changes, what is left out stays.
+ */
+export interface GoalContainerPatch {
+  name?: string;
+  note?: string;
+  question?: string;
+  startOn?: string;
+  endOn?: string;
+  sortOrder?: number /* int */;
 }
 
 //////////

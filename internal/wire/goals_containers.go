@@ -43,10 +43,16 @@ type GoalContainer struct {
 	ID int64 `json:"id"`
 	// ParentID is left out for a top container, and for one whose parent
 	// the reader may not see.
-	ParentID  *int64  `json:"parentId,omitempty"`
-	Depth     int     `json:"depth" minimum:"1" maximum:"4"`
-	Name      string  `json:"name"`
-	Note      string  `json:"note"`
+	ParentID *int64 `json:"parentId,omitempty"`
+	Depth    int    `json:"depth" minimum:"1" maximum:"4"`
+	Name     string `json:"name"`
+	Note     string `json:"note"`
+	// Question is what the container asks the family; empty for none.
+	Question string `json:"question"`
+	// NoteByID and NoteOn say who last wrote the note and on which day;
+	// left out when it has no author.
+	NoteByID  *int64  `json:"noteById,omitempty"`
+	NoteOn    *string `json:"noteOn,omitempty" format:"date"`
 	StartOn   *string `json:"startOn,omitempty" format:"date"`
 	EndOn     *string `json:"endOn,omitempty" format:"date"`
 	SortOrder int     `json:"sortOrder"`
@@ -74,4 +80,29 @@ type GoalContainerDetail struct {
 	GoalContainer `tstype:",extends"`
 	Containers    []GoalContainer `json:"containers"`
 	Goals         []Goal          `json:"goals"`
+}
+
+// GoalContainerInput is what making a container takes.
+type GoalContainerInput struct {
+	// ParentID is the container to make it in; left out for a top container.
+	ParentID *int64 `json:"parentId,omitempty" minimum:"1"`
+	Name     string `json:"name" minLength:"1" maxLength:"60"`
+	Note     string `json:"note,omitempty" maxLength:"2000"`
+	// Question is what the container asks the family.
+	Question string  `json:"question,omitempty" maxLength:"200"`
+	StartOn  *string `json:"startOn,omitempty" format:"date"`
+	EndOn    *string `json:"endOn,omitempty" format:"date"`
+	// SortOrder is its place among those beside it; left out, it goes last.
+	SortOrder *int `json:"sortOrder,omitempty"`
+}
+
+// GoalContainerPatch is what changing a container takes: what is sent
+// changes, what is left out stays.
+type GoalContainerPatch struct {
+	Name      *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
+	Note      *string `json:"note,omitempty" maxLength:"2000"`
+	Question  *string `json:"question,omitempty" maxLength:"200"`
+	StartOn   *string `json:"startOn,omitempty" format:"date"`
+	EndOn     *string `json:"endOn,omitempty" format:"date"`
+	SortOrder *int    `json:"sortOrder,omitempty"`
 }
