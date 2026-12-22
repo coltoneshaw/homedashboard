@@ -151,7 +151,7 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 	out := wire.GoalDetail{
 		Goal: presentGoal(v, g, o), Why: g.row.Why,
 		Steps: make([]wire.GoalStep, 0, len(g.steps)), People: make([]wire.GoalPerson, 0, len(g.people)),
-		Revisions: presentRevisions(g.revRows), Skips: presentSkips(g.skipRows),
+		Revisions: presentRevisions(g.revRows), Skips: presentSkips(g.skipRows, canManage(v.who)),
 	}
 	ticked := map[int64]bool{}
 	for _, t := range g.tracks {
@@ -222,17 +222,23 @@ func presentRevisions(rows []revisionRow) []wire.GoalRevision {
 	return out
 }
 
-// presentSkips is a goal's skips and pauses for the screen.
-func presentSkips(rows []skipRow) []wire.GoalSkip {
+// presentSkips is a goal's skips and pauses for the screen. A reason on a
+// skip is free text a parent typed, so it goes only to a parent (withReason);
+// a pause's reason is Goals' own words and goes to everyone.
+func presentSkips(rows []skipRow, withReason bool) []wire.GoalSkip {
 	out := make([]wire.GoalSkip, 0, len(rows))
 	for i := range rows {
 		s := &rows[i]
 		if s.GoalID == nil {
 			continue
 		}
+		reason := s.Reason
+		if s.Kind != "paused" && !withReason {
+			reason = ""
+		}
 		out = append(out, wire.GoalSkip{
 			ID: s.ID, GoalID: *s.GoalID, PersonID: s.PersonID, FromOn: kit.Date(s.FromOn), ToOn: kit.Date(s.ToOn),
-			Kind: s.Kind, Reason: s.Reason, CreatedByID: s.CreatedByID, CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339),
+			Kind: s.Kind, Reason: reason, CreatedByID: s.CreatedByID, CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339),
 		})
 	}
 	return out
