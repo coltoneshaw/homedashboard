@@ -49,7 +49,7 @@ const s = this.state;
 const set = (p) => this.setState({ ...s, ...p });
 @SAY@const COL = { c: '@c@', h: '@h@', p: '@p@', k: '@k@' };
 const R = @RW@;
-const J = [['j1', 'Feed the dogs', 'Philip', 'p'], ['j2', 'Set the table', 'Philip', 'p'], ['j3', 'Shoes away', 'Winston', 'k']];
+const J = [['j1', 'Feed the dogs', 'Fi', 'p'], ['j2', 'Set the table', 'Fi', 'p'], ['j3', 'Shoes away', 'Wren', 'k']];
 const earned = 'chpkpkhcpkpkchpkpk'.split('').concat(J.filter((j) => s.done[j[0]]).map((j) => j[3]));
 const bank = Math.max(0, earned.length - s.spent);
 const out = { readStyle: readStyle, readToggle: () => set({ read: !s.read }) };

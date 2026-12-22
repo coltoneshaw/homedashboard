@@ -40,7 +40,7 @@ xmas: ['#edf6ee', '#c92a2a', '11 sleeps to Christmas'],
 val: ['#fdeef3', '#d6336c', 'Happy Valentine\\'s Day'],
 easter: ['#f4f8e8', '#7b5cd6', 'Egg hunt on Sunday at 10:00'],
 hall: ['#fff1e0', '#e8590c', 'Trick or treat at 6:00'],
-bday: ['#f2f0fa', '#7b5cd6', 'Happy birthday, Winston!'] };
+bday: ['#f2f0fa', '#7b5cd6', 'Happy birthday, Wren!'] };
 const t = TH[s.theme];
 const out = { greet: t[2], root: 'position:relative;' + ROOTSTYLE + ';--sh:' + t[1] + ';background:' + t[0] };
 Object.keys(TH).forEach((k) => {
