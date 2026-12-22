@@ -100,8 +100,9 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
-	actor, _ := kit.Actor(ctx)
-	made.Goal.CreatedByID = &actor
+	if actor, ok := kit.Actor(ctx); ok {
+		made.Goal.CreatedByID = &actor // a token with no person records nobody
+	}
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		// Held against a put away of the container or any above it.
