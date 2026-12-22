@@ -2,8 +2,6 @@ import { useBoardLayout } from '@/shared/board';
 import type { Goal as WireGoal } from '@/lib/wire';
 import type { Placement } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
-import type { GoalProgress } from './parts/goalProgress';
-import type { Goal } from './goalsFixtures';
 
 /**
 The ids of the goals module's widgets and sheets.
@@ -17,29 +15,6 @@ export const GOAL_SHEET = 'goals.goal';
 The shapes a goal's tile can take.
 */
 export const goalSizes = ['1x1', '2x1', '2x2'] as const satisfies readonly TileSize[];
-
-/**
-The tile shape a goal starts with, from what its drawing needs.
-*/
-function shapeOf(progress: GoalProgress): TileSize {
-  if (progress.kind === 'plan') return '2x2';
-  if (progress.kind === 'group') return '1x2';
-  if (progress.kind === 'time') return '2x1';
-  if (progress.kind === 'rhythm' && progress.marks.length > 7) return '2x1';
-  return '1x1';
-}
-
-/**
-A goal's tile on a board.
-*/
-function goalPlacement(goal: Pick<Goal, 'id' | 'progress' | 'shape'>): Placement {
-  return {
-    id: `${GOAL_TILE}:${goal.id}`,
-    widget: GOAL_TILE,
-    size: goal.shape ?? shapeOf(goal.progress),
-    settings: { goalId: goal.id },
-  };
-}
 
 const sizeOfShape: Record<WireGoal['shape'], TileSize> = {
   steps: '2x2',
