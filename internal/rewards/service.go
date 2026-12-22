@@ -1,8 +1,6 @@
 // Package rewards is what the family spends stars on: the reward shop and
-// the wheel.
-//
-// This is Foundation's stub, so the server builds before the feature lands;
-// the rewards package replaces the contents of this file.
+// the wheel. Its parents' side is here: the rewards, the star rules and the
+// bank's ledger.
 package rewards
 
 import (

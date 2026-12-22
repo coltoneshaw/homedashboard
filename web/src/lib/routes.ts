@@ -80,6 +80,10 @@ import type {
   PersonInput,
   PersonList,
   PillarList,
+  Reward,
+  RewardInput,
+  RewardOrder,
+  Rewards,
   ScreenLock,
   Session,
   SetPin,
@@ -87,7 +91,11 @@ import type {
   SettingsInput,
   Sounds,
   SoundsInput,
+  StarAdjust,
   StarBank,
+  StarEntry,
+  StarLedger,
+  StarRules,
   StartFaceSession,
   StartPinSession,
   StockQuotes,
@@ -190,6 +198,11 @@ export interface Routes {
   'DELETE /people/{id}/pin': { path: { id: number }; response: void };
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
+  'GET /rewards': { response: Rewards };
+  'POST /rewards': { body: RewardInput; response: Reward };
+  'PUT /rewards/order': { body: RewardOrder; response: Rewards };
+  'DELETE /rewards/{id}': { path: { id: number }; response: void };
+  'PUT /rewards/{id}': { path: { id: number }; body: RewardInput; response: Reward };
   'GET /session': { response: Session };
   'POST /session/device': { body: EnrollDevice; response: void };
   'POST /session/face': { body: StartFaceSession; response: Session };
@@ -199,6 +212,10 @@ export interface Routes {
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
+  'POST /stars/adjust': { body: StarAdjust; response: StarEntry };
+  'GET /stars/ledger': { query?: { limit?: number }; response: StarLedger };
+  'GET /stars/rules': { response: StarRules };
+  'PUT /stars/rules': { body: StarRules; response: StarRules };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
@@ -271,8 +288,14 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}': ['people'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
+  'POST /rewards': ['chores'],
+  'PUT /rewards/order': ['chores'],
+  'DELETE /rewards/{id}': ['chores'],
+  'PUT /rewards/{id}': ['chores'],
   'PUT /session/lock': ['session'],
   'PUT /settings': ['settings', 'session'],
+  'POST /stars/adjust': ['stars'],
+  'PUT /stars/rules': ['stars', 'chores'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],

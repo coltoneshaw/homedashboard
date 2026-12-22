@@ -23,8 +23,8 @@ func init() {
 			SELECT j.id, '2026-12-14', j.person_id, j.person_id, '2026-12-14', e.id, $1
 			FROM chore_jobs j, star_ledger e WHERE e.kind = 'earn'`, at)
 	})
-	// 00043_chore_trips.sql: a trip of the kid's with the job handed over.
-	registerRoundTrip("43_chore_trips", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00044_chore_trips.sql: a trip of the kid's with the job handed over.
+	registerRoundTrip("44_chore_trips", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		at := foundationAt
 		foundationExec(ctx, t, db, `

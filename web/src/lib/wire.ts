@@ -2677,6 +2677,89 @@ export interface PillarList {
 }
 
 //////////
+// source: rewards.go
+
+/**
+ * RewardInput is the request body for adding or changing a reward. The
+ * bounds mirror the CHECKs on rewards.
+ */
+export interface RewardInput {
+  title: string;
+  detail?: string;
+  /**
+   * Cost is the price in stars.
+   */
+  cost: number /* int */;
+  /**
+   * IsOnWheel puts the reward among those the spin can give.
+   */
+  isOnWheel: boolean;
+}
+/**
+ * Reward is a reward as a parent sees it in Admin.
+ */
+export interface Reward {
+  id: number /* int64 */;
+  RewardInput: RewardInput;
+  sortOrder: number /* int */;
+}
+/**
+ * Rewards is the answer to listing rewards: the active ones, in order.
+ */
+export interface Rewards {
+  rewards: Reward[];
+}
+/**
+ * RewardOrder is the request body for ordering rewards: every active
+ * reward's id once, in the order wanted.
+ */
+export interface RewardOrder {
+  ids: number /* int64 */[];
+}
+/**
+ * StarRules is what a new job starts with and what a spin costs. A job's own
+ * stars are set on the job.
+ */
+export interface StarRules {
+  starsPerWeeklyJob: number /* int */;
+  starsPerMonthlyJob: number /* int */;
+  spinCost: number /* int */;
+}
+/**
+ * StarAdjust is the request body for putting stars in the bank or taking
+ * them out by hand.
+ */
+export interface StarAdjust {
+  /**
+   * Amount is what to add, or take out when negative.
+   */
+  amount: number /* int */;
+  note: string;
+}
+/**
+ * StarEntry is one line of the star ledger.
+ */
+export interface StarEntry {
+  id: number /* int64 */;
+  kind: 'earn' | 'undo' | 'spend' | 'spin' | 'refund' | 'adjust';
+  amount: number /* int */;
+  /**
+   * PersonID is who it was for, absent for the family as a whole.
+   */
+  personId?: number /* int64 */;
+  source: string;
+  note: string;
+  reversesId?: number /* int64 */;
+  at: string /* RFC3339 */;
+}
+/**
+ * StarLedger is the answer to listing the ledger: newest first.
+ */
+export interface StarLedger {
+  entries: StarEntry[];
+}
+
+//////////
 // source: session.go
 
 /**
