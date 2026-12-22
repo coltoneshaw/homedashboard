@@ -55,9 +55,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		{FeedID: feeds["Alex"], Ref: "conference", Title: "Conference", StartsAt: day(8, 0), EndsAt: day(10, 0), AllDay: true, Location: "Denver"},
 		// Today: the same event on both calendars (the Day tile's merged block), and
 		// one more of the same name at another time, which stays a separate event.
-		{FeedID: feeds["Alex"], Ref: "pickup", Title: "Pick up Winston", StartsAt: today(15), EndsAt: today(16), Location: "School"},
-		{FeedID: feeds["Jo"], Ref: "pickup", Title: "Pick up Winston", StartsAt: today(15), EndsAt: today(16), Location: "School"},
-		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Winston", StartsAt: today(17), EndsAt: today(18), Location: "Rec centre"},
+		{FeedID: feeds["Alex"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Fi", StartsAt: today(17), EndsAt: today(18), Location: "Rec centre"},
 		// A health calendar: it goes out as "Appointment", with no place.
 		{FeedID: feeds["Jo health"], Ref: "checkup", Title: "Jo's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
 	}

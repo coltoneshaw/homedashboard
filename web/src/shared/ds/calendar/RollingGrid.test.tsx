@@ -24,10 +24,10 @@ describe('RollingGrid', () => {
     renderUi(
       <RollingGrid
         weeks={[week(['2026-12-22'])]}
-        events={[{ id: 'a', title: 'Soccer practice', date: '2026-12-22', tag: 'C H' }]}
+        events={[{ id: 'a', title: 'Soccer practice', date: '2026-12-22', tag: 'A J' }]}
       />,
     );
     expect(screen.getByText('Soccer practice')).toBeVisible();
-    expect(screen.getByText('C H')).toBeVisible();
+    expect(screen.getByText('A J')).toBeVisible();
   });
 });

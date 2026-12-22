@@ -18,10 +18,10 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   });
   expect(saved.ok()).toBe(true);
   await page.goto('/calendar');
-  const merged = page.getByRole('button', { name: /^Pick up Winston/ }).first();
+  const merged = page.getByRole('button', { name: /^Pick up Fi/ }).first();
   await expect(merged).toBeVisible();
   await merged.click();
-  const sheet = page.getByRole('dialog', { name: 'Pick up Winston' });
+  const sheet = page.getByRole('dialog', { name: 'Pick up Fi' });
   await expect(sheet.getByText('On calendars')).toBeVisible();
   await expect(sheet.getByText('Alex, Google')).toBeVisible();
   await expect(sheet.getByText('Jo, Google')).toBeVisible();
