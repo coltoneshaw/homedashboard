@@ -1,6 +1,6 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { choresHousehold, choresStubs } from '@/test/choresHousehold';
 import { renderModule, refuse } from '@/test/renderUi';
 import { choreFamily, chorePerson, choreTickResult, choresBoard } from '@/test/wireFixtures';
@@ -56,15 +56,33 @@ const race = () =>
     ],
   });
 
+const withDone = () => {
+  const { items } = choresHousehold();
+  const done = { ...items.bins, isDone: true, tickId: 5 };
+  return choresBoard({
+    people: [chorePerson({ personId: 2, jobs: [items.feed, done], leftThisWeek: 1, leftStars: 1 })],
+  });
+};
+
 describe('My jobs', () => {
   const rows: [string, TileSize, number, string[], string[]][] = [
-    ['1x1', '1x1', 2, ['left today', 'Then: Take out the bins'], ["I'll do it"]],
-    ['2x1', '2x1', 2, ['3 left today', 'Take out the bins', 'Water the plants'], ["I'll do it"]],
+    ['1x1', '1x1', 2, ['left this week', 'Then: Take out the bins'], ["I'll do it"]],
+    [
+      '2x1',
+      '2x1',
+      2,
+      ['2 left this week', 'Take out the bins', 'Water the plants'],
+      ["I'll do it"],
+    ],
     [
       '2x2',
       '2x2',
       2,
-      ['3 left today', 'Return the library books', 'Up to 4 more stars from my jobs this week.'],
+      [
+        '2 left this week',
+        'Return the library books',
+        'Up to 4 more stars from my jobs this week.',
+      ],
       [],
     ],
     ['2x2 for Fi, with the week and month', '2x2', 3, ['Tidy the shed', 'Clean the car'], []],
@@ -100,6 +118,41 @@ describe('My jobs', () => {
     });
   });
 
+  it.each([
+    ['an open job', 'PUT /chores/jobs/{id}/done', /Feed the cat/],
+    ['a done job', 'DELETE /chores/jobs/{id}/done', /Take out the bins/],
+  ] as const)('sends one request for a double tap on %s', async (_name, route, job) => {
+    let sent = 0;
+    show(JOBS, '2x2', 2, {
+      who: 'kid',
+      personId: 2,
+      api: {
+        ...choresStubs(),
+        'GET /chores': withDone,
+        [route]: () => {
+          sent += 1;
+          return choreTickResult();
+        },
+      },
+    });
+    // The server is slow to answer, so the first tap is still pending at the second.
+    const answer = fetch;
+    vi.stubGlobal(
+      'fetch',
+      (...asked: Parameters<typeof fetch>) =>
+        new Promise<Response>((resolve) =>
+          setTimeout(() => {
+            resolve(answer(...asked));
+          }, 100),
+        ),
+    );
+    const box = await screen.findByRole('checkbox', { name: job });
+    fireEvent.click(box);
+    fireEvent.click(box);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(sent).toBe(1);
+  });
+
   it("shows the server's refusal and nothing else", async () => {
     show(JOBS, '2x2', 2, {
       who: 'kid',
@@ -124,7 +177,7 @@ describe('My jobs', () => {
 describe('My stars', () => {
   const rows: [string, TileSize, number, string[]][] = [
     ['1x1, first, tied', '1x1', 2, ['1st this week', '5 ★ last week']],
-    ['2x1, first, tied', '2x1', 2, ['1st this week', '5 stars last week', 'Up 1 on last week']],
+    ['2x1, first, tied', '2x1', 2, ['1st this week', '5 stars last week', 'Up to 4 more']],
   ];
 
   it.each(rows)('draws %s', async (_name, size, personId, shown) => {
@@ -134,16 +187,12 @@ describe('My stars', () => {
     }
   });
 
-  it.each<[TileSize, string[]]>([
-    ['1x1', ['2nd this week', '2 behind Fi', '3 jobs left']],
-    ['2x1', ['2nd this week', '2 behind Fi', 'Up to 5 more: you could pass Fi']],
-  ])('says how far behind at %s', async (size, shown) => {
-    show(STARS, size, 2, {
+  it.each<TileSize>(['1x1', '2x1'])('draws only what is sent at %s', async (size) => {
+    const { container } = show(STARS, size, 2, {
       api: { ...choresStubs(), 'GET /chores': race },
     });
-    for (const words of shown) {
-      expect(await screen.findByText(words)).toBeVisible();
-    }
+    expect(await screen.findByText('2nd this week')).toBeVisible();
+    expect(container).not.toHaveTextContent(/behind|could pass|Up \d+ on last week/);
   });
 
   it('never guesses a place for someone hidden from the race', async () => {

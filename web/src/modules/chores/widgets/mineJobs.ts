@@ -21,23 +21,3 @@ export function periodWords(job: ChoreItem): string {
   if (job.isDone && job.doneOn) return `${period}, done ${weekdayName(job.doneOn)}`;
   return job.cadence === 'monthly' ? `${period}, any day` : period;
 }
-
-/**
-Who is directly above a person in the race: the one with the fewest stars among those with more. Nothing when the person leads or the race is hidden.
-*/
-export function above(
-  people: readonly ChorePerson[],
-  personId: number,
-): { personId: number; behind: number } | undefined {
-  const mine = people.find((person) => person.personId === personId)?.starsThisWeek;
-  if (mine === undefined) return undefined;
-  let found: { personId: number; behind: number } | undefined;
-  for (const person of people) {
-    const stars = person.starsThisWeek;
-    if (stars === undefined || stars <= mine) continue;
-    if (found === undefined || stars - mine < found.behind) {
-      found = { personId: person.personId, behind: stars - mine };
-    }
-  }
-  return found;
-}

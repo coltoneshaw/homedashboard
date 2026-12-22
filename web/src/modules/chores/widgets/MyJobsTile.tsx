@@ -98,7 +98,7 @@ function jobEntry(
 }
 
 /**
-The smallest view: how many are left today, the next one to tap, then the one after and what is done.
+The smallest view: how many are left this week, the next one to tap, then the one after and what is done.
 */
 function Smallest({ person, color, taps }: ViewProperties) {
   const { today } = splitJobs(person);
@@ -115,8 +115,8 @@ function Smallest({ person, color, taps }: ViewProperties) {
   return (
     <>
       <Group gap="sm" align="baseline" wrap="nowrap">
-        <Title order={1}>{open.length === 0 ? 'All done' : open.length}</Title>
-        {open.length === 0 ? null : <Text kind="strong">left today</Text>}
+        <Title order={1}>{person.leftThisWeek === 0 ? 'All done' : person.leftThisWeek}</Title>
+        {person.leftThisWeek === 0 ? null : <Text kind="strong">left this week</Text>}
       </Group>
       <Fitted entries={entries} />
     </>
@@ -200,7 +200,7 @@ function ViewOf({ size, ...properties }: ViewProperties & { size: TileSize }) {
 }
 
 function leftWords(left: number) {
-  return left === 0 ? 'All done' : `${left} left today`;
+  return left === 0 ? 'All done' : `${left} left this week`;
 }
 
 function Body({
@@ -218,24 +218,25 @@ function Body({
   const unticker = useUntickChore();
   const person = board.people.find((candidate) => candidate.personId === personId);
   if (!person) return null;
+  const isBusy = ticker.isPending || unticker.isPending;
   const taps: Taps = {
-    isPending: ticker.isPending || unticker.isPending,
+    isPending: isBusy,
     tick: (job) => {
+      if (isBusy) return;
       if (job.isDone) unticker.untick({ jobId: job.id });
       else ticker.tick({ jobId: job.id });
     },
     take: (job) => {
+      if (isBusy) return;
       ticker.tick({ jobId: job.id });
     },
   };
   const failure = ticker.error ?? unticker.error;
-  const { today } = splitJobs(person);
-  const left = today.filter((job) => !job.isDone).length;
   return (
     <>
       {size === '1x1' ? null : (
         <Text size="sm" kind="strong" ta="right">
-          {leftWords(left)}
+          {leftWords(person.leftThisWeek)}
         </Text>
       )}
       {failure ? (

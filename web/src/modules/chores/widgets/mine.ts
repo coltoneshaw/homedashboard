@@ -1,6 +1,6 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { MyJobsTile, MyJobsPreview } from './MyJobsTile';
-import { noChores } from './emptyBoard';
+import { noChores } from './noChores';
 
 export const myJobsWidget = defineWidget({
   id: 'chores.mine',

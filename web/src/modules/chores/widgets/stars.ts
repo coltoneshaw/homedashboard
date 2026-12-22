@@ -1,6 +1,6 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { MyStarsTile, MyStarsPreview } from './MyStarsTile';
-import { noChores } from './emptyBoard';
+import { noChores } from './noChores';
 
 export const myStarsWidget = defineWidget({
   id: 'chores.stars',
