@@ -154,13 +154,14 @@ func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Devic
 
 // EnrolDevice redeems an enroll code: the device gets a new token, returned
 // here, and the code never works again. store.ErrNotFound for any code that
-// is unknown, used, expired or whose device is gone.
-func (s *Service) EnrolDevice(ctx context.Context, code string) (store.Device, string, error) {
+// is unknown, used, expired or whose device is gone. carryLock is true when
+// the browser redeeming it is a locked screen: the lock goes with the screen.
+func (s *Service) EnrolDevice(ctx context.Context, code string, carryLock bool) (store.Device, string, error) {
 	token, err := NewDeviceToken()
 	if err != nil {
 		return store.Device{}, "", err
 	}
-	device, err := s.db.DeviceEnrolRedeem(ctx, HashToken(code), HashToken(token))
+	device, err := s.db.DeviceEnrolRedeem(ctx, HashToken(code), HashToken(token), carryLock)
 	if err != nil {
 		return store.Device{}, "", err
 	}

@@ -478,7 +478,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code)
+	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,12 +39,14 @@ func TestEnrolCodeRefusals(t *testing.T) {
 	}
 	ts.Clock.Advance(auth.EnrolCodeLife + time.Second)
 
-	details := make([]string, 0, 4)
+	details := make([]string, 0, 6)
 	for name, code := range map[string]string{
-		"used":    usedCode,
-		"expired": expiredCode,
-		"revoked": revokedCode,
-		"unknown": "hde_" + strings.Repeat("x", 43),
+		"used":            usedCode,
+		"expired":         expiredCode,
+		"revoked":         revokedCode,
+		"unknown":         "hde_" + strings.Repeat("x", 43),
+		"trailing period": usedCode + ".",
+		"inner space":     usedCode[:10] + " " + usedCode[10:],
 	} {
 		resp := enrol(code)
 		details = append(details, apitest.WantProblem(t, resp, http.StatusUnauthorized))
@@ -124,16 +126,46 @@ func TestTwoRedeemsAtOnceGiveOneSuccess(t *testing.T) {
 	}
 }
 
-// A browser that is already an enrolled screen, locked, opens a fresh enroll
-// link: the link must still enroll it. Nobody is signed in on a locked
-// screen to give a PIN, so a 423 here is a link that "does not work".
-func TestEnrolLinkWorksOnALockedScreen(t *testing.T) {
+// A browser that is already an enrolled screen opens a link for another
+// device. The link must work on a locked screen (nobody is there to give a
+// PIN), and the lock goes with the screen: a link never sheds it.
+func TestEnrolLinkCarriesTheLock(t *testing.T) {
 	t.Parallel()
-	ts := newTestServer(t)
-	screen := ts.AsDevice(t)
-	if _, err := ts.DB.DeviceSetLocked(t.Context(), screen.DeviceID, true); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name   string
+		locked bool
+		fresh  bool
+	}{
+		{"locked screen stays locked", true, false},
+		{"unlocked screen stays unlocked", false, false},
+		{"fresh browser is unlocked", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			browser := ts.Anonymous()
+			if !tc.fresh {
+				browser = ts.AsDevice(t)
+				if tc.locked {
+					if _, err := ts.DB.DeviceSetLocked(t.Context(), browser.DeviceID, true); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			_, code := newEnrolCode(t, ts, "Replacement")
+			resp := apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
+			apitest.WantStatus(t, resp, http.StatusNoContent)
+			c := setCookie(resp, auth.DeviceCookieName)
+			if c == nil {
+				t.Fatal("no device cookie")
+			}
+			d, err := ts.DB.DeviceByTokenHash(t.Context(), auth.HashToken(c.Value))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := d.LockedAt != nil; got != tc.locked {
+				t.Fatalf("locked after the redeem: %v, want %v", got, tc.locked)
+			}
+		})
 	}
-	_, code := newEnrolCode(t, ts, "Replacement")
-	apitest.WantStatus(t, apitest.Do(t, screen, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code}), http.StatusNoContent)
 }

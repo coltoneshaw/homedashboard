@@ -138,14 +138,25 @@ func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Sess
 	return out, nil
 }
 
+// enrolRefused is the one answer to a link that cannot be used.
+const enrolRefused = "That link does not work any more. Ask a parent for a new one."
+
 type enrollDeviceInput struct {
 	Body wire.EnrollDevice
 }
 
 func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cookieOutput, error) {
-	_, token, err := s.auth.EnrolDevice(ctx, in.Body.Token)
+	// Anything outside the token alphabet is refused as a wrong token is:
+	// the same answer, so it tells nothing.
+	if !auth.IsTokenText(in.Body.Token) {
+		return nil, huma.Error401Unauthorized(enrolRefused)
+	}
+	// A locked screen keeps its lock when it takes a link for another device.
+	id := auth.IdentityFrom(ctx)
+	carryLock := id.Device != nil && id.Device.LockedAt != nil
+	_, token, err := s.auth.EnrolDevice(ctx, in.Body.Token, carryLock)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, huma.Error401Unauthorized("That link does not work any more. Ask a parent for a new one.")
+		return nil, huma.Error401Unauthorized(enrolRefused)
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
