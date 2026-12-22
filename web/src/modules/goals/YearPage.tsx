@@ -1,6 +1,6 @@
 import { Box, SimpleGrid, Group, List, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Badge, Button, PersonAvatar, Segments, Text, Tile, Title } from '@/shared/ds';
+import { Badge, Button, countOf, PersonAvatar, Segments, Text, Tile, Title } from '@/shared/ds';
 import { Page, useFamily } from '@/shared/board';
 import { sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
@@ -71,7 +71,7 @@ export function YearPage() {
               <Tile
                 key={pillar.name}
                 label={`${pillar.name} health`}
-                hint={inPillar.length === 1 ? '1 goal' : `${inPillar.length} goals`}
+                hint={countOf(inPillar.length, 'goal')}
                 h="100%"
               >
                 <Text>{pillar.meaning}</Text>
