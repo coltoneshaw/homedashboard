@@ -1,8 +1,11 @@
+import { Box, Menu } from '@mantine/core';
+import { IconDots } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Page, useFamily } from '@/shared/board';
-import { Badge, Button, GoalForm, Notice } from '@/shared/ds';
+import { Badge, Button, GoalForm, Icon, Notice, pick } from '@/shared/ds';
 import { GOAL_TILE, goalPlacement, useGoalsHome, usePersonGoals } from './goalsBoard';
+import classes from './GoalsPage.module.css';
 import { pillars, sampleYear } from './goalsFixtures';
 import { useGoals } from './goalsStore';
 import { startingProgress } from './newGoal';
@@ -59,8 +62,10 @@ export function GoalsPage() {
             layout={layout}
             {...(person ? { personId: person.id } : {})}
           />
+          {/* On a phone the two pages the family visits less often sit behind one menu. */}
           <Button
             kind="quiet"
+            visibleFrom="sm"
             onClick={() => {
               void navigate('/goals/year');
             }}
@@ -69,12 +74,40 @@ export function GoalsPage() {
           </Button>
           <Button
             kind="quiet"
+            visibleFrom="sm"
             onClick={() => {
               void navigate('/goals/reset');
             }}
           >
             Sunday reset
           </Button>
+          <Box hiddenFrom="sm">
+            <Menu position="bottom-end" withArrow>
+              <Menu.Target>
+                <Button kind="quiet" aria-label="More">
+                  <Icon of={IconDots} />
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  className={pick(classes, 'moreItem')}
+                  onClick={() => {
+                    void navigate('/goals/year');
+                  }}
+                >
+                  Our year
+                </Menu.Item>
+                <Menu.Item
+                  className={pick(classes, 'moreItem')}
+                  onClick={() => {
+                    void navigate('/goals/reset');
+                  }}
+                >
+                  Sunday reset
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Box>
           <Button
             kind="family"
             onClick={() => {
@@ -86,11 +119,13 @@ export function GoalsPage() {
         </>
       }
     >
-      <Board
-        layout={layout}
-        isArranging={isArrangingNow}
-        {...(person ? { personId: person.id } : {})}
-      />
+      <Box className={pick(classes, 'roomy')}>
+        <Board
+          layout={layout}
+          isArranging={isArrangingNow}
+          {...(person ? { personId: person.id } : {})}
+        />
+      </Box>
       {hasGoals || hasKept ? null : (
         <Notice
           kind="empty"

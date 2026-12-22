@@ -14,7 +14,7 @@ const saysItself: ReadonlySet<GoalDisplay> = new Set(['ring', 'number', 'trend']
 
 /**
 One goal on a board: what it is, whose it is, how it is going, and its
-drawing. A family goal sits on yellow. A tap opens it full screen; its
+drawing. A family goal is a plain tile that says "Family" in its label row. A tap opens it full screen; its
 settings change how it is drawn and where it shows.
 */
 export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
@@ -31,7 +31,7 @@ export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
     <WidgetTile
       label={goal.pillar}
       title={goal.title}
-      {...(owners.length === 0 ? { owner: 'family' as const } : {})}
+      {...(owners.length === 0 ? { hint: 'Family' } : {})}
       status={<GoalStatus status={goal.status} />}
       settings={<GoalTileSettings goal={goal} />}
     >
