@@ -839,7 +839,7 @@ function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
 /**
 The next two weeks from December 14: pay coming in tomorrow, rent on Friday.
 */
-export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
+function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
   return {
     until: '2026-12-27',
     items: [
@@ -867,7 +867,7 @@ export function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
 /**
 Two to approve and one without a category, in YNAB.
 */
-export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
+function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
   return {
     unapproved: 2,
     uncategorized: 1,
@@ -881,7 +881,7 @@ export function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
 /**
 A category as a parent sorts it: Groceries, spending money as its target says.
 */
-export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): MoneyCategoryKind {
+function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): MoneyCategoryKind {
   return {
     id: 'money.category.c-groceries',
     name: 'Groceries',
