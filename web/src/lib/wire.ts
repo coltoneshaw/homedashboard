@@ -869,6 +869,78 @@ export interface MoneyBudget {
    * month's spending money is used. Left out when they may see none.
    */
   total?: MoneyGroup;
+  /**
+   * Spending is each day of the month so far as a share of the month's
+   * busiest day, over the limits the reader may see. Every day from the
+   * 1st to today is in it, a day with nothing spent too. Never an amount.
+   */
+  spending: MoneyDay[];
+  /**
+   * Savings is the pots the reader may see, added up, at the end of each
+   * month that is kept: the oldest month first and this month last. Empty
+   * when they may see no pot. Never a balance.
+   */
+  savings: MoneySavings[];
+  /**
+   * Went is where this month's spending went: each limit the reader may
+   * see as a share of what the reader's limits spent together, the biggest
+   * first. Empty when nothing was spent.
+   */
+  went: MoneyWentShare[];
+}
+/**
+ * MoneyDay is how much was spent on one day of this month, as a share.
+ */
+export interface MoneyDay {
+  /**
+   * Day is the day of the month, 1 to 31.
+   */
+  day: number /* int */;
+  /**
+   * Percent is the day as a share of the month's busiest day so far: 100
+   * for that day, 0 for a day with nothing spent.
+   */
+  percent: number /* int */;
+  /**
+   * Level is Percent in five steps for a shade: 0 nothing spent, 1 up to
+   * a quarter of the busiest day, 2 up to half, 3 up to three quarters,
+   * 4 the rest.
+   */
+  level: number /* int */;
+}
+/**
+ * MoneySavings is the savings at the end of one month, as shares.
+ */
+export interface MoneySavings {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * OfHighest is the savings as a share of their highest month that is
+   * kept: 100 for the highest.
+   */
+  ofHighest: number /* int */;
+  /**
+   * OfTarget is the savings as a share of the targets of the same pots in
+   * that month; 100 is every target met and it is not above 100. Left out
+   * when the pots have no target.
+   */
+  ofTarget?: number /* int */;
+}
+/**
+ * MoneyWentShare is one category's share of this month's spending.
+ */
+export interface MoneyWentShare {
+  /**
+   * ID is "money.category.<the budget's own id>", as MoneyCategory.ID.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is a whole number; the shares of one answer add up to 100.
+   */
+  percent: number /* int */;
 }
 /**
  * MoneyGroup is several limits taken together, as a share, never an amount:
