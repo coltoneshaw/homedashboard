@@ -12,3 +12,15 @@
   width: var(--wall-border-width);
   background: var(--mantine-color-text);
 }
+
+.root[data-weight='thick'] .pace {
+  height: var(--wall-today-thick);
+  width: calc(var(--wall-border-width) * 2);
+  border-radius: var(--mantine-radius-xs);
+}
+
+/* The thick bar sits on a plain grey track, not an outlined one. */
+.root[data-weight='thick'] > :first-child {
+  background: color-mix(in srgb, var(--mantine-color-text) 14%, transparent);
+  border-color: transparent;
+}

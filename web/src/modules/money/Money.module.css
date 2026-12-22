@@ -46,7 +46,7 @@ The Money tiles at each size. Lengths come from the theme spacing.
 /* The spending calendar. */
 .week {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: calc(var(--mantine-spacing-xs) * 1.25);
 }
 
@@ -57,14 +57,14 @@ The Money tiles at each size. Lengths come from the theme spacing.
 
 .square[data-later] {
   aspect-ratio: auto;
-  height: calc(var(--mantine-spacing-xs) * 1.5);
+  height: var(--later-height, calc(var(--mantine-spacing-xs) * 3.5));
   align-self: center;
 }
 
 /* Cells after the month ends take no more height than a day still to come. */
 .square[data-after] {
   aspect-ratio: auto;
-  height: calc(var(--mantine-spacing-xs) * 1.5);
+  height: var(--later-height, calc(var(--mantine-spacing-xs) * 3.5));
 }
 
 .square[data-today] {
@@ -82,4 +82,29 @@ The Money tiles at each size. Lengths come from the theme spacing.
 
 .big[data-phone] {
   font-size: calc(var(--mantine-spacing-xl) * 1.1);
+}
+
+/* The big month grid: squares a little wider than tall so five weeks fit the tile. */
+.week[data-wide] .square {
+  aspect-ratio: var(--square-ratio, 1.25);
+}
+
+.week[data-wide] .square[data-later],
+.week[data-wide] .square[data-after] {
+  aspect-ratio: auto;
+}
+
+.week[data-wide] {
+  gap: calc(var(--mantine-spacing-xs) * 1.25);
+}
+
+/* The share and the amount of one row of Where the money went, kept in columns. */
+.percent {
+  width: calc(var(--mantine-spacing-xs) * 11);
+  text-align: right;
+}
+
+.amount {
+  width: calc(var(--mantine-spacing-xs) * 16);
+  text-align: right;
 }

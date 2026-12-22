@@ -54,7 +54,7 @@ function Letters() {
   );
 }
 
-function Month({ data }: { data: MoneyBudget }) {
+function Month({ data, ratio }: { data: MoneyBudget; ratio?: number }) {
   const offset = weekdayOf(data.month) - 1;
   const cells = Array.from(
     { length: Math.ceil((offset + data.days) / 7) * 7 },
@@ -65,6 +65,8 @@ function Month({ data }: { data: MoneyBudget }) {
       <Letters />
       <Box
         className={pick(classes, 'week')}
+        mod={{ wide: ratio !== undefined }}
+        {...(ratio !== undefined && { style: { '--square-ratio': String(ratio) } })}
         role="img"
         aria-label={`Spending on each day of ${data.month.slice(0, 7)}`}
       >
@@ -104,7 +106,7 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
           const weekStart = data.day - 6;
           const bigThisWeek = bigDayCount(data, weekStart);
           return (
-            <Stack flex={1} gap="sm" justify="space-between">
+            <Stack flex={1} gap="xs" justify="space-between" mih={0}>
               <Big
                 value={String(bigThisWeek)}
                 small={bigThisWeek === 1 ? 'big day this week' : 'big days this week'}
@@ -121,7 +123,6 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
                   ))}
                 </Box>
               </Stack>
-              {week ? <Text size="sm">{week}</Text> : null}
             </Stack>
           );
         }
@@ -134,23 +135,25 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
         if (rows === 1) {
           return (
             <Flex flex={1} gap="xl" mih={0} align="stretch">
-              <Box w="48%">
-                <Month data={data} />
+              <Box style={{ flex: '0 0 43%', minWidth: 0 }}>
+                <Month data={data} ratio={1.8} />
               </Box>
-              <Stack gap="sm" justify="space-between" flex={1} miw={0}>
+              <Stack gap="xs" justify="space-between" flex={1} miw={0}>
                 <Big value={String(bigDays)} small={bigDaysWords} />
-                {facts.map((fact) => (
-                  <Text key={fact} size="md">
-                    {fact}
-                  </Text>
-                ))}
+                <Stack gap={0}>
+                  {facts.map((fact) => (
+                    <Text key={fact} size="sm">
+                      {fact}
+                    </Text>
+                  ))}
+                </Stack>
               </Stack>
             </Flex>
           );
         }
         return (
           <Stack flex={1} gap="lg" mih={0} justify="space-between">
-            <Month data={data} />
+            <Month data={data} ratio={1.25} />
             <Group justify="space-between" wrap="nowrap" align="flex-end">
               <Big value={String(bigDays)} small={bigDaysWords} />
               <Stack gap={0} align="flex-end">
@@ -172,12 +175,13 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
 The size before the box has been measured, and where nothing measures (tests).
 */
 const UNMEASURED = 96;
-const DONUT_2X2 = 200;
+const DONUT_2X2 = 150;
 
 /**
 Where the money went: each category's share of the month's spending as a
-donut. The smallest size names the biggest share; the wide one the biggest
-four; the big one every share as a row. A parent sees amounts in place of shares.
+donut. The smallest size names the biggest share; the wide one every share
+with its percent and amount; the big one every share as a row. A parent sees
+amounts in place of shares.
 */
 export function WentTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
@@ -240,17 +244,44 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
           );
         }
         if (rows === 1) {
+          const wide = Math.floor(height * 0.96) || 190;
+          const all = (
+            <DonutChart
+              size={wide}
+              style={{ width: wide, height: wide }}
+              thickness={Math.round(wide * 0.17)}
+              strokeWidth={0}
+              paddingAngle={3}
+              withTooltip={false}
+              pieProps={{ isAnimationActive: false }}
+              chartLabel="Spent"
+              data={data.went.map((share, index) => ({
+                name: share.name,
+                value: share.percent,
+                color: sliceColour(index),
+              }))}
+            />
+          );
           return (
-            <Flex ref={ref} flex={1} gap="lg" align="center" mih={0}>
-              <Box style={{ flexShrink: 0, lineHeight: 0 }}>{donut}</Box>
-              <Stack gap="xs" flex={1} miw={0}>
-                {data.went.slice(0, 4).map((share, index) => (
-                  <Group key={share.id} gap="xs" wrap="nowrap">
+            <Flex ref={ref} flex={1} gap="xl" align="center" mih={0}>
+              <Box style={{ flexShrink: 0, lineHeight: 0 }}>{all}</Box>
+              <Stack gap={0} flex={1} miw={0}>
+                {data.went.slice(0, 6).map((share, index) => (
+                  <Group key={share.id} gap="sm" wrap="nowrap">
                     <Dot color={sliceColour(index)} />
-                    <Text size="md" kind="strong" flex={1} truncate="end">
+                    <Text size="sm" kind="strong" flex={1} truncate="end">
                       {share.name}
                     </Text>
-                    <Text size="md">{words(share)}</Text>
+                    {spentOf(share.id) === undefined || width < 560 ? null : (
+                      <Text
+                        size="sm"
+                        tone="quiet"
+                        className={pick(classes, 'percent')}
+                      >{`${share.percent}%`}</Text>
+                    )}
+                    <Text size="sm" className={pick(classes, 'amount')}>
+                      {words(share)}
+                    </Text>
                   </Group>
                 ))}
               </Stack>
@@ -259,7 +290,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         }
         const shown = data.went.slice(0, rowsForSize(size, [4, 8]));
         return (
-          <Stack flex={1} gap="lg" mih={0}>
+          <Stack flex={1} gap="sm" mih={0}>
             <Flex gap="xl" align="center">
               <Box style={{ flexShrink: 0, lineHeight: 0 }}>{donut}</Box>
               {biggest ? (
