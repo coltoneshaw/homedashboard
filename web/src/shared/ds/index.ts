@@ -75,7 +75,6 @@ export { MoreForParents } from './people/MoreForParents';
 export { PinPad } from './people/PinPad';
 
 // Tasks.
-export { ChoreCard } from './tasks/ChoreCard';
 export { TaskListBlock } from './tasks/TaskListBlock';
 export { TickRow } from './tasks/TickRow';
 

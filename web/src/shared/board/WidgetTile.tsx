@@ -34,6 +34,10 @@ export interface TileAction {
   Only a grown-up does this. On the wall it asks for a parent's PIN first.
   */
   isForParents?: boolean;
+  /**
+  The action is running: the button shows as loading and a tap does nothing.
+  */
+  isBusy?: boolean;
 }
 
 interface Frame {
@@ -284,6 +288,7 @@ The tile's actions: up to two as buttons, more behind one menu.
 function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
   const parent = useAskParent('do this');
   const run = (action: TileAction) => {
+    if (action.isBusy) return;
     if (action.isForParents) parent.ask(action.onRun);
     else action.onRun();
   };
@@ -296,6 +301,7 @@ function Actions({ actions, title }: { actions: readonly TileAction[]; title: st
               key={action.label}
               size="compact-sm"
               kind="quiet"
+              loading={action.isBusy === true}
               leftSection={action.icon ? <Icon of={action.icon} size="sm" /> : undefined}
               onClick={() => {
                 run(action);

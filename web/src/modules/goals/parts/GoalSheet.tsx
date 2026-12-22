@@ -86,10 +86,9 @@ export function GoalSheet({ isOpen, title = '', aside, onClose, children }: Goal
 interface GoalSheetBodyProperties {
   goal: SheetGoal;
   /**
-  What logging does for this goal: "Log one book". Leave out when it is synced or has nothing to log.
+  The way to log on this goal (a `LogButton`). Leave out when it is synced or has nothing to log.
   */
-  logLabel?: string;
-  onLog?: () => void;
+  log?: ReactNode;
   /**
   Leave out to hide Edit.
   */
@@ -120,8 +119,7 @@ kind of goal; an overarching goal shows the goals under it instead of a log.
 */
 export function GoalSheetBody({
   goal,
-  logLabel,
-  onLog,
+  log,
   onEdit,
   onEnd,
   onRemove,
@@ -157,13 +155,7 @@ export function GoalSheetBody({
               {...(color ? { color } : {})}
             />
           </Stack>
-          {logLabel && onLog ? (
-            <Group mt="auto">
-              <Button kind="family" size="lg" onClick={onLog}>
-                {logLabel}
-              </Button>
-            </Group>
-          ) : null}
+          {log ? <Group mt="auto">{log}</Group> : null}
         </Tile>
 
         <Stack gap="md">

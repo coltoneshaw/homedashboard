@@ -13,6 +13,7 @@ import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
 import { trackOf } from './parts/trackOf';
+import { useGoalLog } from './parts/useGoalLog';
 
 /**
 The tile's drawing for its size: the usual picture of the goal when small, the days of the window when there is room.
@@ -38,6 +39,10 @@ interface GoalTileViewProperties {
   */
   entries?: readonly GoalEntry[];
   /**
+  Logging on it, left out in the gallery.
+  */
+  log?: ReturnType<typeof useGoalLog>;
+  /**
   Opens the goal full screen.
   */
   onOpen?: () => void;
@@ -49,7 +54,7 @@ and the streak; 2x1 adds the days of the window and what is still asked;
 2x2 adds the last windows, the last entries and the best streak. Also what
 the gallery shows, with made-up content.
 */
-function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewProperties) {
+function GoalTileView({ goal, track, size, entries = [], log, onOpen }: GoalTileViewProperties) {
   const { people } = useFamily();
   const owners = people.filter((person) => goal.ownerIds.includes(person.id));
   const [only] = owners;
@@ -62,6 +67,7 @@ function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewP
       title={goal.title}
       {...(owners.length === 0 ? { hint: 'Family' } : {})}
       status={<GoalStatus track={track} />}
+      {...(log?.action ? { actions: [log.action] } : {})}
     >
       <GoalCardContent
         title={goal.title}
@@ -97,6 +103,7 @@ function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewP
           ) : null}
         </Stack>
       )}
+      {log?.aside}
       {size === '2x2' ? (
         <Stack gap="sm">
           {marks.length > 0 ? (
@@ -121,11 +128,15 @@ function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewP
 }
 
 function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
+  const track = trackOf(goal, undefined);
+  return track ? <Drawn goal={goal} track={track} size={size} /> : null;
+}
+
+function Drawn({ goal, track, size }: { goal: GoalDetail; track: GoalTrack; size: TileSize }) {
   const frame = useFrame();
   const { open } = useOpenSheet();
   const entries = useGoalEntries(size === '2x2' ? goal.id : undefined);
-  const track = trackOf(goal, undefined);
-  if (!track) return null;
+  const log = useGoalLog(goal, track);
   return (
     <GoalTileView
       goal={goal}
@@ -135,6 +146,7 @@ function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
       {...(frame?.isArranging
         ? {}
         : {
+            log,
             onOpen: () => {
               open(GOAL_SHEET, String(goal.seriesId));
             },

@@ -8,6 +8,7 @@ import { useGoalList } from './api/useGoalList';
 import { GOAL_SHEET } from './goalsBoard';
 import classes from './MyGoalsTile.module.css';
 import { GoalDrawing } from './parts/GoalDrawing';
+import { LogButton } from './parts/LogButton';
 import { previewGoal } from './parts/previewGoal';
 import { trackOf } from './parts/trackOf';
 
@@ -35,16 +36,22 @@ interface MyGoalsViewProperties {
   Opens a goal full screen. Left out where nothing opens, as in the gallery.
   */
   onOpen?: (goal: Goal) => void;
+  /**
+  Draws a Log button on each goal. Left out in the gallery, which asks the server for nothing.
+  */
+  isLoggable?: boolean;
 }
 
 function GoalRow({
   goal,
   personId,
   onOpen,
+  isLoggable = false,
 }: {
   goal: Goal;
   personId: number | undefined;
   onOpen?: (goal: Goal) => void;
+  isLoggable?: boolean;
 }) {
   const track = trackOf(goal, personId);
   const detail = [track?.standing, track?.ask?.short].filter(Boolean).join(' · ');
@@ -60,7 +67,7 @@ function GoalRow({
       )}
     </Stack>
   );
-  return onOpen ? (
+  const row = onOpen ? (
     <UnstyledButton
       className={pick(classes, 'row')}
       aria-label={`Open ${goal.title}`}
@@ -73,16 +80,28 @@ function GoalRow({
   ) : (
     <Box className={pick(classes, 'row')}>{text}</Box>
   );
+  return isLoggable && track ? (
+    <Group gap="sm" wrap="nowrap" align="flex-start">
+      <Box flex="1 1 0" miw={0}>
+        {row}
+      </Box>
+      <LogButton goal={goal} track={track} />
+    </Group>
+  ) : (
+    row
+  );
 }
 
 function BigRow({
   goal,
   personId,
   onOpen,
+  isLoggable = false,
 }: {
   goal: Goal;
   personId: number | undefined;
   onOpen?: (goal: Goal) => void;
+  isLoggable?: boolean;
 }) {
   const { people } = useFamily();
   const track = trackOf(goal, personId);
@@ -91,7 +110,12 @@ function BigRow({
   );
   return (
     <Stack gap="xs" className={pick(classes, 'big')}>
-      <GoalRow goal={goal} personId={personId} {...(onOpen ? { onOpen } : {})} />
+      <GoalRow
+        goal={goal}
+        personId={personId}
+        isLoggable={isLoggable}
+        {...(onOpen ? { onOpen } : {})}
+      />
       {track ? (
         <Box className={pick(classes, 'drawing')}>
           <GoalDrawing
@@ -111,7 +135,14 @@ A person's goals at the tile's size: 1x1 counts them and says how they stand
 and what is next; 2x1 lists them, a row each with how far and what is asked;
 2x2 gives each its own drawing. Also what the gallery shows, with made-up goals.
 */
-export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsViewProperties) {
+export function MyGoalsView({
+  goals,
+  rollup,
+  personId,
+  size,
+  onOpen,
+  isLoggable = false,
+}: MyGoalsViewProperties) {
   const limit = shownAt(size);
   if (limit === 0) {
     const tracks = goals.flatMap((goal) => {
@@ -156,7 +187,13 @@ export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsVi
   return (
     <Stack gap="sm" className={pick(classes, 'goals')}>
       {inside.map((goal) => (
-        <Row key={goal.id} goal={goal} personId={personId} {...(onOpen ? { onOpen } : {})} />
+        <Row
+          key={goal.id}
+          goal={goal}
+          personId={personId}
+          isLoggable={isLoggable}
+          {...(onOpen ? { onOpen } : {})}
+        />
       ))}
       {more > 0 ? (
         <Text size="sm" tone="quiet">
@@ -191,6 +228,7 @@ export function MyGoalsFor({ personId, size }: { personId: number; size: TileSiz
             rollup={list.rollup}
             personId={personId}
             size={size}
+            isLoggable
             onOpen={(goal) => {
               open(GOAL_SHEET, String(goal.seriesId));
             }}
