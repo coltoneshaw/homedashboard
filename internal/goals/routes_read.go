@@ -470,8 +470,9 @@ func (v *view) container(id int64) (containerRow, error) {
 func presentContainer(v *view, c containerRow, rollup wire.GoalRollup) wire.GoalContainer {
 	path := v.pathTo(c.ID)
 	out := wire.GoalContainer{
-		ID: c.ID, Depth: c.Depth, Name: c.Name, Note: c.Note, SortOrder: c.SortOrder,
-		StartOn: optDate(c.StartOn), EndOn: optDate(c.EndOn), PutAwayOn: optDate(c.PutAwayOn),
+		ID: c.ID, Depth: c.Depth, Name: c.Name, Note: c.Note, Question: c.Question, NoteByID: c.NoteByID, NoteOn: optDate(c.NoteOn),
+		SortOrder: c.SortOrder,
+		StartOn:   optDate(c.StartOn), EndOn: optDate(c.EndOn), PutAwayOn: optDate(c.PutAwayOn),
 		Path: path, Rollup: rollup,
 	}
 	if len(path) >= 2 {

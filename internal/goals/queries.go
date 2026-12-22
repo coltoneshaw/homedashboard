@@ -32,6 +32,9 @@ type containerRow struct {
 	Depth             int
 	Name              string
 	Note              string
+	Question          string // what the container asks the family; "" for none
+	NoteByID          *int64 // who last wrote the note
+	NoteOn            dates.Date
 	StartOn           dates.Date // information only
 	EndOn             dates.Date
 	SortOrder         int
@@ -40,12 +43,12 @@ type containerRow struct {
 	UpdatedAt         time.Time
 }
 
-const containerColumns = `id, parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
+const containerColumns = `id, parent_container_id, depth, name, note, question, note_by_id, note_on, start_on, end_on, sort_order, put_away_on,
 	created_at, updated_at`
 
 func scanContainer(row store.Row) (containerRow, error) {
 	var c containerRow
-	err := row.Scan(&c.ID, &c.ParentContainerID, &c.Depth, &c.Name, &c.Note, &c.StartOn, &c.EndOn, &c.SortOrder,
+	err := row.Scan(&c.ID, &c.ParentContainerID, &c.Depth, &c.Name, &c.Note, &c.Question, &c.NoteByID, &c.NoteOn, &c.StartOn, &c.EndOn, &c.SortOrder,
 		&c.PutAwayOn, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
@@ -54,17 +57,47 @@ func scanContainer(row store.Row) (containerRow, error) {
 // compares two rows, is createContainer's (rules.go).
 func insertContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
 	return store.QueryOne(ctx, q, "insert goal container", scanContainer, `
-		INSERT INTO goal_containers (parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
-			created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		INSERT INTO goal_containers (parent_container_id, depth, name, note, question, note_by_id, note_on, start_on,
+			end_on, sort_order, put_away_on, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 		RETURNING `+containerColumns,
-		c.ParentContainerID, c.Depth, c.Name, c.Note, c.StartOn, c.EndOn, c.SortOrder, c.PutAwayOn, at)
+		c.ParentContainerID, c.Depth, c.Name, c.Note, c.Question, c.NoteByID, c.NoteOn, c.StartOn, c.EndOn,
+		c.SortOrder, c.PutAwayOn, at)
 }
 
 // getContainer reads one container. store.ErrNotFound when there is none.
 func getContainer(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get goal container %d", id), scanContainer,
 		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1`, id)
+}
+
+// updateContainer writes a container's own words, dates and place among its
+// siblings. Its parent and depth do not change here. store.ErrNotFound when
+// there is none.
+func updateContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal container %d", c.ID), scanContainer, `
+		UPDATE goal_containers
+		SET name = $2, note = $3, question = $4, note_by_id = $5, note_on = $6, start_on = $7, end_on = $8,
+			sort_order = $9, updated_at = $10
+		WHERE id = $1
+		RETURNING `+containerColumns,
+		c.ID, c.Name, c.Note, c.Question, c.NoteByID, c.NoteOn, c.StartOn, c.EndOn, c.SortOrder, at)
+}
+
+// stampContainerPutAway sets a container's own put-away day, or clears it
+// with the zero date. store.ErrNotFound when there is none.
+func stampContainerPutAway(ctx context.Context, q store.Querier, id int64, day dates.Date, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("put away goal container %d", id), scanContainer, `
+		UPDATE goal_containers SET put_away_on = $2, updated_at = $3 WHERE id = $1
+		RETURNING `+containerColumns, id, day, at)
+}
+
+// countOpenGoalsIn counts the goals still running in any of the containers.
+func countOpenGoalsIn(ctx context.Context, q store.Querier, containerIDs []int64) (int, error) {
+	return store.QueryOne(ctx, q, "count open goals in containers", func(r store.Row) (n int, err error) {
+		err = r.Scan(&n)
+		return n, err
+	}, `SELECT count(*) FROM goals WHERE container_id = ANY($1) AND outcome IS NULL AND archived_at IS NULL`, containerIDs)
 }
 
 // listContainers reads every container, put away or not, a level at a time:

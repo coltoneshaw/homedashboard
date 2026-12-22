@@ -1007,6 +1007,7 @@ export function goalContainer(overrides: Partial<GoalContainer> = {}): GoalConta
     depth: 2,
     name: 'Read more',
     note: '',
+    question: '',
     sortOrder: 1,
     isPutAway: false,
     path: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
