@@ -270,11 +270,11 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     isFamily: true,
     isMasked: false,
     personIds: [],
+    sources: [{ feedId: 1, feedName: 'Family' }],
     kind: 'event',
     timeLabel: '5:00 to 6:00',
     isEditable: false,
     isRepeating: false,
-    sources: [{ feedId: 1, feedName: 'Family' }],
     ...overrides,
   };
 }
