@@ -18,7 +18,7 @@ export function useSession() {
     staleTime: 30_000,
     // While a parent's PIN is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
-    refetchInterval: (query) => (isParentAtScreen(query.state.data) ? ASK_WHILE_PARENT : false),
+    refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PARENT : false),
   });
 }
 
@@ -33,6 +33,10 @@ asked.
 */
 export async function forgetWhatAParentWasSent(client: QueryClient) {
   await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
+}
+
+function isPinAtScreen(session: Session | undefined) {
+  return session?.kind === 'pin';
 }
 
 function isParentAtScreen(session: Session | undefined) {

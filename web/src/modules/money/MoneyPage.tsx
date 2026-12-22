@@ -1,6 +1,8 @@
+import { useSearchParams } from 'react-router';
 import { BoardPage, useNow } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { monthName } from './budgetWords';
+import { KidMoneyGate } from './KidMoneyGate';
 
 /**
 How the Money screen starts: the month's budget, what is waiting for a yes
@@ -27,6 +29,9 @@ whoever opens it is sent, are both the server's answer to who is asking
 */
 export function MoneyPage() {
   const { today } = useNow();
+  const kid = Number(useSearchParams()[0].get('kid'));
+  // `/money?kid=3` is that kid's own page: it asks for their PIN at the wall.
+  if (Number.isSafeInteger(kid) && kid > 0) return <KidMoneyGate personId={kid} />;
   return (
     <BoardPage
       board="money"

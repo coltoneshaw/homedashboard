@@ -1,0 +1,104 @@
+import { Stack } from '@mantine/core';
+import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/lib/api';
+import { Dialog, PinPad, Text } from '@/shared/ds';
+import { useFamily } from './useFamily';
+import { forgetWhatAParentWasSent, useSession, useStartPin } from './useSession';
+import { useLeave } from './useScreenLock';
+
+interface KidGateProperties {
+  /**
+  The kid whose PIN opens what is inside.
+  */
+  personId: number;
+  /**
+  Called when the ask is dismissed without the right PIN: the page goes back.
+  */
+  onClose: () => void;
+  /**
+  What is held back until the kid's own PIN is right. It is not drawn, so it
+  asks the server for nothing, until then.
+  */
+  children: ReactNode;
+}
+
+const NO_PIN_SET = 409;
+
+/**
+Holds a kid's own page shut at the wall until that kid taps their own PIN.
+Nothing inside is drawn or fetched before it is right. A kid signed in as
+themselves (their phone, or this wall after their PIN) is not asked, and a
+parent signed in through the proxy is let through: the server decides what
+each of them is sent. When the kid's PIN ends, or the page is left, what was
+fetched for them is dropped and the PIN session is ended, so the next person
+at the wall is not shown it.
+*/
+export function KidGate({ personId, onClose, children }: KidGateProperties) {
+  const client = useQueryClient();
+  const session = useSession();
+  const { people } = useFamily();
+  const start = useStartPin();
+  const leave = useLeave();
+  const kid = people.find((person) => person.id === personId);
+  const name = kid?.name ?? 'Your';
+
+  const who = session.data;
+  const isTheKid = who?.role === 'kid' && who.personId === personId;
+  const isParentOnPhone = who?.kind === 'sso' && who.canAdmin;
+  const isOpen = isTheKid || isParentOnPhone;
+
+  // Only a PIN tapped here is ended here: a kid on their own phone stays in.
+  const tappedHere = useRef(false);
+  const openBefore = useRef(false);
+  const isSignedInHere = who?.kind === 'pin' && isTheKid;
+  useEffect(() => {
+    if (!isOpen && openBefore.current) void forgetWhatAParentWasSent(client);
+    openBefore.current = isOpen;
+  }, [client, isOpen]);
+  useEffect(
+    () => () => {
+      if (tappedHere.current) void leave().then(undefined, () => undefined);
+    },
+    // Leaving runs once, when the page goes away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  useEffect(() => {
+    if (isSignedInHere) tappedHere.current = true;
+  }, [isSignedInHere]);
+
+  if (isOpen) return <>{children}</>;
+  if (session.isPending) return null;
+
+  const hasNoPin = start.error instanceof ApiError && start.error.status === NO_PIN_SET;
+  return (
+    <Dialog
+      opened
+      onClose={() => {
+        start.reset();
+        onClose();
+      }}
+      title={`${name}'s PIN`}
+      centered
+      size="lg"
+    >
+      <Stack gap="lg" align="center">
+        {hasNoPin ? (
+          <Text kind="strong">{`${name} has no PIN yet. Ask a parent to set one in Admin.`}</Text>
+        ) : (
+          <>
+            <Text kind="strong">{`${name}, tap your PIN to open your money`}</Text>
+            <PinPad
+              {...(start.error ? { error: start.error.message } : {})}
+              onComplete={(pin) => {
+                start.mutate({ pin, personId });
+              }}
+            />
+          </>
+        )}
+      </Stack>
+    </Dialog>
+  );
+}
