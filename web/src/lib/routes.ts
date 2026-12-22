@@ -23,7 +23,12 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
-  GoalSlice,
+  GoalContainerDetail,
+  GoalContainerList,
+  GoalDetail,
+  GoalEntryList,
+  GoalList,
+  GoalTypeList,
   Health,
   Integration,
   IntegrationAuthorize,
@@ -64,6 +69,7 @@ import type {
   StarBank,
   StartPinSession,
   StockQuotes,
+  Sun,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -92,7 +98,15 @@ export interface Routes {
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
-  'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
+  'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
+  'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
+  'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
+  'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-types': { response: GoalTypeList };
+  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
+  'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
@@ -139,6 +153,7 @@ export interface Routes {
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
+  'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
@@ -171,7 +186,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
-  'POST /goals/{id}/quick-log': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

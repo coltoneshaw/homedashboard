@@ -271,7 +271,7 @@ The service implements `home.Visibles`. `Things` lists, in tree order, each afte
 | A container, put away or not | `goals.container.<id>` | the container it is in, or `goals.everything` | true |
 | A goal, archived or not | `goals.goal.<seriesId>` | its container | true |
 
-- `Open` is true for every goal. There is no rule by type or by unit: a goal the parents want to themselves is given a rule by the person who makes it. An offer may make the form's "Who sees it" start on "Parents only"; that is a prefill and writes a rule like any other choice.
+- `Open` is true for every goal. There is no rule by type or by unit: a goal the parents want to themselves is given a rule by the person who makes it. An offer may make the form's "Who sees it" start on "Parents only"; that is a prefill and writes a rule like any other choice. An offer with `AudienceLocked` (Money's two, which read real amounts) makes "Parents only" a rule: `create-goal` refuses any other `seenBy`, and no later write may widen the goal (R12.6).
 - A goal's thing is named by its series id, so a goal done again or replaced keeps its rule, and a moved goal keeps its id. Archived goals and put-away containers stay listed so their rules are kept.
 - The chain handed to `Sight.Can` is the goal, then each container up, then `goals.everything`. The module's thing for whatever a goal's source picked is not in the chain ([04](04-plugin-seam.md), section 8).
 

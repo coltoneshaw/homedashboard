@@ -175,8 +175,8 @@ export interface CalendarEvent {
    */
   id: string;
   /**
-   * Title is what it is, or "Busy" for an event of a calendar that only
-   * shows its times.
+   * Title is what it is, "Busy" for an event of a calendar that only
+   * shows its times, or "Appointment" for a health one.
    */
   title: string;
   start: string /* RFC3339 */;
@@ -194,6 +194,17 @@ export interface CalendarEvent {
    * IsMasked is true when the words were left out.
    */
   isMasked: boolean;
+  /**
+   * IsHealth is true for an event of a calendar a parent marked as health.
+   * It is sent as "Appointment" with no place; the sheet shows "Private
+   * details hidden".
+   */
+  isHealth: boolean;
+  /**
+   * Location is where it is. Empty when there is none, when the words were
+   * left out, and for a health event.
+   */
+  location: string;
   /**
    * PersonIDs are whose it is; empty for everyone's.
    */
@@ -253,7 +264,7 @@ export interface CalendarEventDetail {
   /**
    * Location is where it is, Notes what its calendar says about it, as
    * words alone, and Link its page in that calendar. All empty when the
-   * words were left out.
+   * words were left out, and for a health event.
    */
   location: string;
   notes: string;
@@ -357,6 +368,11 @@ export interface CalendarFeed {
    */
   shows: 'everything' | 'busy' | 'hidden';
   /**
+   * IsHealth is true when every event of it goes out as "Appointment" with
+   * no place, notes, link or guests.
+   */
+  isHealth: boolean;
+  /**
    * ReadAsPersonID is the parent whose connection it is read through.
    * Left out when that parent has disconnected.
    */
@@ -385,6 +401,10 @@ export interface CalendarFeedInput {
    */
   personId?: number /* int64 */;
   shows: 'everything' | 'busy' | 'hidden';
+  /**
+   * IsHealth marks the calendar as health. Left out, it stays as it is.
+   */
+  isHealth?: boolean;
 }
 
 //////////
@@ -553,6 +573,704 @@ export interface StockQuotes {
   quotes: StockQuote[];
   updatedAt?: string;
   stale: boolean;
+}
+
+//////////
+// source: goals.go
+
+/**
+ * GoalUnit is what one value of a goal is.
+ */
+export interface GoalUnit {
+  kind: 'none' | 'count' | 'distance' | 'weight' | 'duration' | 'money' | 'percent';
+  /**
+   * Label is what follows a number: "mi", "books". Empty for none.
+   */
+  label: string;
+  /**
+   * Decimals is how many places a value is shown with.
+   */
+  decimals: number /* int */;
+  /**
+   * StepMilli is the smallest change a value takes.
+   */
+  stepMilli: number /* int64 */;
+}
+/**
+ * GoalPace is how a goal that adds up keeps pace: what each rhythm should
+ * hold and what has come due so far.
+ */
+export interface GoalPace {
+  /**
+   * Text is the share in a sentence: "2 books each month".
+   */
+  text: string;
+  /**
+   * TextInWords is the same sentence with no amount in it; it may be empty.
+   */
+  textInWords: string;
+  /**
+   * Short is the same, for a small tile.
+   */
+  short: string;
+  /**
+   * ShareMilli is what one whole rhythm should hold.
+   */
+  shareMilli: number /* int64 */;
+  /**
+   * DueMilli is what had come due by the end of the last finished rhythm.
+   */
+  dueMilli: number /* int64 */;
+  /**
+   * ShortBy is how many rhythms' worth the track is short of what has
+   * come due; 0 when it is not short.
+   */
+  shortBy: number /* float64 */;
+}
+/**
+ * GoalRunning is the rhythm or window that holds today. It is shown and is
+ * never part of the status.
+ */
+export interface GoalRunning {
+  from: string;
+  to: string;
+  doneMilli: number /* int64 */;
+  /**
+   * OfMilli is what it is to hold; left out when the goal has no target.
+   */
+  ofMilli?: number /* int64 */;
+  /**
+   * LeftMilli is what a cap may still take; left out unless a cap.
+   */
+  leftMilli?: number /* int64 */;
+  isMet: boolean;
+  /**
+   * Fraction is done over what it is to hold, held at 1; left out when
+   * the goal has no target.
+   */
+  fraction?: number /* float64 */;
+  /**
+   * Label is "12 of 20 books this month".
+   */
+  label: string;
+  /**
+   * LabelInWords is the same sentence with no amount in it; it may be
+   * empty.
+   */
+  labelInWords: string;
+}
+/**
+ * GoalStreak is windows hit in a row, in the goal's own window.
+ */
+export interface GoalStreak {
+  count: number /* int */;
+  best: number /* int */;
+  /**
+   * Label is the count in the goal's window: "5 wk", "12 days".
+   */
+  label: string;
+}
+/**
+ * GoalMark is one finished window and how it ended.
+ */
+export interface GoalMark {
+  from: string;
+  to: string;
+  /**
+   * Outcome is hit, missed, caught up (missed and made up in the window
+   * after), left out (cut short) or skipped (every day of it skipped).
+   */
+  outcome: 'hit' | 'missed' | 'caught_up' | 'left_out' | 'skipped';
+  /**
+   * Label is the window in words: "28 Jun to 4 Jul". It holds no amount.
+   */
+  label: string;
+}
+/**
+ * GoalCatchUp is what would make up the window just missed, for a goal
+ * whose catch-up switch is on.
+ */
+export interface GoalCatchUp {
+  shortMilli: number /* int64 */;
+  needMilli: number /* int64 */;
+  by: string;
+}
+/**
+ * GoalRecord is a track's finished windows, oldest first.
+ */
+export interface GoalRecord {
+  /**
+   * Marks are the newest twelve on a list, the newest 53 on one goal.
+   */
+  marks: GoalMark[];
+  /**
+   * NewWindowLabel is "A new week" after a miss, or "Caught up"; left out
+   * otherwise.
+   */
+  newWindowLabel?: string;
+  /**
+   * CatchUp is left out unless the window just missed can still be made
+   * up.
+   */
+  catchUp?: GoalCatchUp;
+}
+/**
+ * GoalAsk is the next thing to do on a track and the day it is due.
+ */
+export interface GoalAsk {
+  /**
+   * Text is "Add 10 books by Sun 20 Dec".
+   */
+  text: string;
+  /**
+   * TextInWords is the same sentence with no amount in it; it may be
+   * empty.
+   */
+  textInWords: string;
+  short: string;
+  /**
+   * AmountMilli is what to add; left out when the ask is a step.
+   */
+  amountMilli?: number /* int64 */;
+  by: string;
+  /**
+   * StepID is the step to tick; left out unless the ask is a step.
+   */
+  stepId?: number /* int64 */;
+  /**
+   * IsTickable is true when one tick meets or advances it, so the tile's
+   * control reads "Tick" and not an amount.
+   */
+  isTickable: boolean;
+  /**
+   * TodoID is the to-do this ask is on the list as; left out until goals
+   * send to-dos.
+   */
+  todoId?: string;
+}
+/**
+ * GoalCell is one thing a tile can tick: a day of the running window, or a
+ * step of a list.
+ */
+export interface GoalCell {
+  /**
+   * On is the day; left out for a step's cell.
+   */
+  on?: string;
+  /**
+   * StepID is the step; left out for a day's cell.
+   */
+  stepId?: number /* int64 */;
+  /**
+   * State is done (it has an entry), open (it can still be ticked), past
+   * (an earlier day with nothing) or off (a day the goal does not ask for).
+   */
+  state: 'done' | 'open' | 'past' | 'off';
+  /**
+   * Label is the weekday's short name or the step's title.
+   */
+  label: string;
+  /**
+   * EntryID is the entry that ticked it; left out when none did.
+   */
+  entryId?: number /* int64 */;
+}
+/**
+ * GoalPoint is one day of a track's history, for a trend.
+ */
+export interface GoalPoint {
+  on: string;
+  /**
+   * ValueMilli is, for a total, everything counted in its window up to
+   * and including the day; for a level, the reading that day.
+   */
+  valueMilli: number /* int64 */;
+  /**
+   * Fraction is the value against the target; left out with no target.
+   */
+  fraction?: number /* float64 */;
+  /**
+   * DueMilli is what had come due by the day; left out with no pace.
+   */
+  dueMilli?: number /* int64 */;
+}
+/**
+ * GoalAmounts are a track's numbers as they stand.
+ */
+export interface GoalAmounts {
+  /**
+   * StartMilli is where a level started; left out with none.
+   */
+  startMilli?: number /* int64 */;
+  /**
+   * CurrentMilli is what a total holds, or a level's reading.
+   */
+  currentMilli: number /* int64 */;
+  /**
+   * TargetMilli is left out with no target.
+   */
+  targetMilli?: number /* int64 */;
+  /**
+   * FloorMilli is left out with no floor.
+   */
+  floorMilli?: number /* int64 */;
+  /**
+   * RemainingMilli is the target less what is done, never below zero; for
+   * a cap, what may still be taken. Left out with no target.
+   */
+  remainingMilli?: number /* int64 */;
+}
+/**
+ * GoalTrackCan is what may be done with one track.
+ */
+export interface GoalTrackCan {
+  /**
+   * CanLog is true when the person signed in on this request may log it.
+   */
+  canLog: boolean;
+  /**
+   * LogPersonIDs are who may log it as themselves, in family order. It
+   * does not depend on who is asking; the server decides again on a write.
+   */
+  logPersonIds: number /* int64 */[];
+}
+/**
+ * GoalTrack is one scored number of a goal: a person's, or the goal's shared
+ * or household one.
+ */
+export interface GoalTrack {
+  trackId: number /* int64 */;
+  /**
+   * PersonID is left out for the shared or household number.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Fraction is how far along it is; left out with no target.
+   */
+  fraction?: number /* float64 */;
+  /**
+   * DueFraction is how far along it should be; left out with no pace.
+   */
+  dueFraction?: number /* float64 */;
+  pace?: GoalPace;
+  running?: GoalRunning;
+  /**
+   * Health is the status: on track, needs a push, behind, over a cap, or
+   * nothing to say.
+   */
+  health: 'on_track' | 'push' | 'behind' | 'over' | 'none';
+  /**
+   * HealthLabel is the chip's words, empty when there is no chip.
+   */
+  healthLabel: string;
+  /**
+   * Tone is what the chip means: quiet when there is none.
+   */
+  tone: 'quiet' | 'calm' | 'good' | 'attention' | 'alert';
+  /**
+   * Standing is where it stands in a sentence: "4 of 12 books".
+   */
+  standing: string;
+  /**
+   * StandingInWords is the same sentence with no amount in it; it may be
+   * empty.
+   */
+  standingInWords: string;
+  hasReachedTarget: boolean;
+  streak?: GoalStreak;
+  record?: GoalRecord;
+  lastOn?: string;
+  lastLabel?: string;
+  ask?: GoalAsk;
+  cells: GoalCell[];
+  series: GoalPoint[];
+  amounts?: GoalAmounts;
+  can: GoalTrackCan;
+}
+/**
+ * GoalCan is what the reader may do with a goal.
+ */
+export interface GoalCan {
+  canManage: boolean;
+  /**
+   * CanLogByHand is false when the goal's type takes no hand entry, or
+   * the goal is closed.
+   */
+  canLogByHand: boolean;
+}
+/**
+ * GoalContainerRef names one container on a goal's or a container's path.
+ */
+export interface GoalContainerRef {
+  id: number /* int64 */;
+  name: string;
+}
+/**
+ * Goal is one goal as its reader may see it, scored for today.
+ */
+export interface Goal {
+  id: number /* int64 */;
+  /**
+   * SeriesID is the first goal of the run of goals this one repeats or
+   * replaced: what a tile is keyed by, and the goal's thing in Admin,
+   * Visibility.
+   */
+  seriesId: number /* int64 */;
+  containerId: number /* int64 */;
+  /**
+   * ContainerPath is the containers from the top down to the goal's own,
+   * starting below the nearest one the reader may not see.
+   */
+  containerPath: GoalContainerRef[];
+  continuesGoalId?: number /* int64 */;
+  continuesKind?: 'repeat' | 'replacement';
+  continuedByGoalId?: number /* int64 */;
+  title: string;
+  shortTitle: string;
+  /**
+   * TypeKey is the goal's type: a built-in such as "count", or a module's
+   * offer.
+   */
+  typeKey: string;
+  shape: 'total' | 'level' | 'steps' | 'date';
+  frame: 'by_date' | 'year' | 'repeating' | 'open';
+  /**
+   * Rhythm is what it is paced by; left out for a date.
+   */
+  rhythm?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  /**
+   * Period is what a repeating target is over; left out otherwise.
+   */
+  period?: 'day' | 'week' | 'month' | 'year';
+  /**
+   * Weekdays is the days a habit on fixed days asks for, as a bit mask:
+   * Monday 1, Tuesday 2 and so on to Sunday 64. Left out for any day.
+   */
+  weekdays?: number /* int */;
+  aggregate?: 'latest' | 'best';
+  isStepsOrdered: boolean;
+  unit: GoalUnit;
+  /**
+   * Audience is people (named people own it) or household (it is
+   * everyone's, and an entry credits nobody).
+   */
+  audience: 'people' | 'household';
+  /**
+   * Tracking is shared (one number) or each (one per owner).
+   */
+  tracking: 'shared' | 'each';
+  ownerIds: number /* int64 */[];
+  supportIds: number /* int64 */[];
+  /**
+   * State is active, done (every number reached, not yet closed) or
+   * closed. An archived goal keeps the state it had.
+   */
+  state: 'active' | 'done' | 'closed';
+  outcome?: 'reached' | 'missed' | 'dropped' | 'replaced';
+  /**
+   * ArchivedAt is set for a goal made by mistake that shows nowhere.
+   */
+  archivedAt?: string;
+  startOn: string;
+  dueOn?: string;
+  /**
+   * DaysLeft is from today to the end date, negative once it has passed;
+   * left out with no end date.
+   */
+  daysLeft?: number /* int */;
+  isCatchUp: boolean;
+  tracks: GoalTrack[];
+  /**
+   * Drawings are the ways a tile may draw it, the default first.
+   */
+  drawings: string[];
+  can: GoalCan;
+}
+/**
+ * GoalStep is one step of a list.
+ */
+export interface GoalStep {
+  id: number /* int64 */;
+  title: string;
+  sortOrder: number /* int */;
+  weekOf?: string;
+  dueOn?: string;
+  /**
+   * IsGate is a step only a parent ticks; it is left out of the count.
+   */
+  isGate: boolean;
+  isDone: boolean;
+}
+/**
+ * GoalPerson is someone on a goal: an owner, whose goal it is, or a
+ * supporter, who backs it.
+ */
+export interface GoalPerson {
+  personId: number /* int64 */;
+  role: 'owner' | 'support';
+  note: string;
+  /**
+   * LeftOn is the day they came off the goal; left out while they are on
+   * it.
+   */
+  leftOn?: string;
+}
+/**
+ * GoalNeighbour is the goal just before or just after one in its series.
+ */
+export interface GoalNeighbour {
+  id: number /* int64 */;
+  title: string;
+  /**
+   * Kind is how the later of the two continues the earlier.
+   */
+  kind: 'repeat' | 'replacement';
+}
+/**
+ * GoalDetail is one goal with everything about it: the answer of GET
+ * /goals/{id} and GET /goal-series/{id}.
+ */
+export interface GoalDetail extends Goal {
+  why: string;
+  steps: GoalStep[];
+  people: GoalPerson[];
+  /**
+   * Before is the goal this one repeats or replaced; left out for the
+   * first of a series.
+   */
+  before?: GoalNeighbour;
+  /**
+   * After is the goal that repeats or replaced this one; left out for the
+   * newest.
+   */
+  after?: GoalNeighbour;
+}
+/**
+ * GoalList is the answer of GET /goals.
+ */
+export interface GoalList {
+  goals: Goal[];
+  /**
+   * Rollup counts the tracks of the goals in the answer.
+   */
+  rollup: GoalRollup;
+  /**
+   * IsMoreForParents is true when a goal the request asked about was left
+   * out for this reader. It is one bit: no count and no name.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * GoalType is one type of goal the new-goal form offers.
+ */
+export interface GoalType {
+  key: string;
+  label: string;
+  blurb: string;
+  shape: 'total' | 'level' | 'steps' | 'date';
+  /**
+   * Direction is the one the type pins; left out when the form asks.
+   */
+  direction?: 'at_least' | 'at_most';
+  /**
+   * Aggregate is the one the type pins; left out when the form asks.
+   */
+  aggregate?: 'latest' | 'best';
+  unit: GoalUnit;
+  frames: string[];
+  /**
+   * Periods are offered when the frame repeats.
+   */
+  periods: string[];
+  /**
+   * Rhythms are every rhythm a goal of the type can be paced by.
+   */
+  rhythms: string[];
+  /**
+   * QuickAddsMilli are the amounts a tile's one-tap control adds.
+   */
+  quickAddsMilli: number /* int64 */[];
+  /**
+   * Drawings are the ways a tile may draw it, the default first.
+   */
+  drawings: string[];
+  /**
+   * CanCatchUp is true when a goal of the type may have its catch-up
+   * switch on.
+   */
+  canCatchUp: boolean;
+}
+/**
+ * GoalTypeList is the answer of GET /goal-types.
+ */
+export interface GoalTypeList {
+  types: GoalType[];
+}
+
+//////////
+// source: goals_containers.go
+
+/**
+ * GoalHealthCounts is how many tracks under something have each status.
+ * Tracks, not goals.
+ */
+export interface GoalHealthCounts {
+  onTrack: number /* int */;
+  push: number /* int */;
+  behind: number /* int */;
+  over: number /* int */;
+  none: number /* int */;
+}
+/**
+ * GoalRollupPart is one group of a roll-up's chip: "2 to pick up".
+ */
+export interface GoalRollupPart {
+  tone: 'quiet' | 'calm' | 'good' | 'attention' | 'alert';
+  count: number /* int */;
+  label: string;
+}
+/**
+ * GoalRollup is how the tracks under something stand, in counts only: no
+ * percent and no amount is ever added across goals.
+ */
+export interface GoalRollup {
+  counts: GoalHealthCounts;
+  /**
+   * Worst is the gravest status inside: over, then behind, push, on track;
+   * none when nothing inside has one.
+   */
+  worst: 'on_track' | 'push' | 'behind' | 'over' | 'none';
+  /**
+   * Label is the chip's sentence, "4 on track · 2 to pick up", empty when
+   * nothing inside has a status.
+   */
+  label: string;
+  /**
+   * Tone is the gravest part's; quiet when there is no part.
+   */
+  tone: 'quiet' | 'calm' | 'good' | 'attention' | 'alert';
+  /**
+   * Parts are the chip's groups in its order, none with a count of zero.
+   */
+  parts: GoalRollupPart[];
+  /**
+   * GoalsOpen counts the goals that are not closed, a countdown included.
+   */
+  goalsOpen: number /* int */;
+  /**
+   * GoalsDone counts the open goals whose every number is reached.
+   */
+  goalsDone: number /* int */;
+}
+/**
+ * GoalContainer is a name that holds goals and other containers, up to four
+ * levels deep.
+ */
+export interface GoalContainer {
+  id: number /* int64 */;
+  /**
+   * ParentID is left out for a top container, and for one whose parent
+   * the reader may not see.
+   */
+  parentId?: number /* int64 */;
+  depth: number /* int */;
+  name: string;
+  note: string;
+  startOn?: string;
+  endOn?: string;
+  sortOrder: number /* int */;
+  /**
+   * PutAwayOn is its own stamp; left out when it was not put away itself.
+   */
+  putAwayOn?: string;
+  /**
+   * IsPutAway is true when it or a container above it is put away.
+   */
+  isPutAway: boolean;
+  /**
+   * Path is the containers from the top down to this one, itself last,
+   * starting below the nearest one the reader may not see.
+   */
+  path: GoalContainerRef[];
+  rollup: GoalRollup;
+}
+/**
+ * GoalContainerList is the answer of GET /goal-containers: the tree as one
+ * flat list, each container after the one it is in.
+ */
+export interface GoalContainerList {
+  containers: GoalContainer[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * GoalContainerDetail is one container with what it directly holds that the
+ * reader may see.
+ */
+export interface GoalContainerDetail extends GoalContainer {
+  containers: GoalContainer[];
+  goals: Goal[];
+}
+
+//////////
+// source: goals_entries.go
+
+/**
+ * GoalEntry is one dated fact on a track: an amount, a reading or a tick.
+ */
+export interface GoalEntry {
+  id: number /* int64 */;
+  trackId: number /* int64 */;
+  /**
+   * StepID is the step it ticked; left out unless it ticked one.
+   */
+  stepId?: number /* int64 */;
+  on: string;
+  valueMilli: number /* int64 */;
+  /**
+   * PersonID is who it is for; left out on a household goal, whose
+   * entries credit nobody.
+   */
+  personId?: number /* int64 */;
+  note: string;
+  /**
+   * Detail is what the goal's type keeps beside the value: reps, minutes.
+   */
+  detail: unknown;
+  /**
+   * Origin is where it was logged: by hand, from the to-do list, or at the
+   * weekly reset.
+   */
+  origin: 'hand' | 'todo' | 'reset';
+  /**
+   * IsVoided is true for an entry that was removed. It is listed, and not
+   * counted.
+   */
+  isVoided: boolean;
+  /**
+   * EnteredByID is set only when the entry is for one parent and the other
+   * parent entered it. Who entered an entry is otherwise not sent.
+   */
+  enteredById?: number /* int64 */;
+  /**
+   * GoalID and GoalTitle say whose entry it is on a list across goals;
+   * left out on one goal's list.
+   */
+  goalId?: number /* int64 */;
+  goalTitle?: string;
+}
+/**
+ * GoalEntryList is a list of entries, newest first.
+ */
+export interface GoalEntryList {
+  entries: GoalEntry[];
+  /**
+   * IsMoreForParents is true when a goal the request reached was left out
+   * for this reader; always false on one goal's list.
+   */
+  isMoreForParents: boolean;
 }
 
 //////////
@@ -1366,6 +2084,17 @@ export interface Settings {
    */
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * PlaceSet says a household place has been entered. Anyone signed in may
+   * read it; the Clock gets its sunrise and sunset from GET /sun.
+   */
+  placeSet: boolean;
+  /**
+   * Latitude and Longitude are the household's place in degrees. They are
+   * sent to a parent only (for the Admin form), and are null when not set.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -1377,6 +2106,16 @@ export interface SettingsInput {
   resetWeekday: number /* int */;
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * Latitude and Longitude are both given or both left out. Left out, the
+   * stored place is kept.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
+   * ClearPlace removes the stored place. It cannot be sent with a place.
+   */
+  clearPlace?: boolean;
 }
 /**
  * ScreenLock is the request body for PUT /api/v1/session/lock.
@@ -1464,62 +2203,6 @@ export interface StarBank {
    * Lights are the most recent stars, at most twenty.
    */
   lights: StarLight[];
-}
-/**
- * GoalStatus is how a goal is going, in one word of tone and a few of text.
- */
-export interface GoalStatus {
-  tone: 'ok' | 'push' | 'over';
-  label: string;
-}
-/**
- * VizCell is one box, day, month or rung of a goal drawing.
- */
-export interface VizCell {
-  label: string;
-  state: 'done' | 'planned' | 'open' | 'yes' | 'no' | 'now' | 'soon' | 'current' | 'upcoming';
-  /**
-   * Height is 0 to 100, for ladders only.
-   */
-  height: number /* int */;
-}
-/**
- * GoalViz is the drawing of a goal's progress, already worked out: the
- * frontend draws it and decides nothing.
- */
-export interface GoalViz {
-  type: 'boxes' | 'days' | 'months' | 'ladder' | 'countdown' | 'text';
-  total: number /* int */;
-  filled: number /* int */;
-  cells: VizCell[];
-  value: string;
-  unit: string;
-  text: string;
-}
-/**
- * GoalSlice is one person's share of one goal, as their dashboard and the
- * Today screen show it.
- */
-export interface GoalSlice {
-  goalId: number /* int64 */;
-  personId: number /* int64 */;
-  kind: 'reach_number' | 'keep_rhythm' | 'follow_plan' | 'stay_under' | 'make_time' | 'look_forward';
-  /**
-   * KindLabel is the kind in words, such as "Keep a rhythm".
-   */
-  kindLabel: string;
-  title: string;
-  shortTitle: string;
-  caption: string;
-  segments: number /* int */;
-  filled: number /* int */;
-  footer: string;
-  /**
-   * ActionLabel is the quick-log button's text; empty when the goal has no
-   * quick action.
-   */
-  actionLabel: string;
-  viz: GoalViz;
 }
 
 //////////
@@ -2036,4 +2719,26 @@ export interface Weather {
    * Days are the days after today, soonest first.
    */
   days: WeatherDay[];
+}
+/**
+ * Sun is the answer from GET /api/v1/sun: sunrise and sunset today for the
+ * household's place, for the Clock's daylight bar.
+ */
+export interface Sun {
+  /**
+   * Configured is false until a parent enters the household's place in
+   * Admin: every other field is then empty and the bar is not drawn.
+   */
+  configured: boolean;
+  /**
+   * Sunrise and Sunset are today's, in the household's zone. They are zero
+   * when Polar is set.
+   */
+  sunrise: string /* RFC3339 */;
+  sunset: string /* RFC3339 */;
+  /**
+   * Polar is left out on an ordinary day, "day" when the sun does not set and
+   * "night" when it does not rise.
+   */
+  polar?: 'day' | 'night';
 }

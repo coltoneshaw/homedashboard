@@ -170,15 +170,26 @@ func Run(
 	return result, nil
 }
 
+// Place is a point on the map.
+type Place struct{ Latitude, Longitude float64 }
+
+// SamplePlace is a made-up place for the seed, tests and screenshots: round
+// numbers in the middle of America/Chicago. The household's real place is
+// entered in Admin and lives only in the database.
+var SamplePlace = Place{Latitude: 40, Longitude: -90}
+
 // seedFoundation writes the rows every feature builds on: the settings, the
 // family and their PINs, the wall device, the star rules and the stars
 // carried over from before the sample fortnight.
 func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, opts Options) (*Env, Result, error) {
+	lat, lon := SamplePlace.Latitude, SamplePlace.Longitude
 	settings, err := db.SettingsUpdate(ctx, store.SettingsParams{
 		Timezone:     "America/Chicago",
 		ResetWeekday: 7,
 		DinnerTime:   dates.TimeOfDay{Hour: 18},
 		IdleSeconds:  90,
+		Latitude:     &lat,
+		Longitude:    &lon,
 	})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: settings: %w", err)

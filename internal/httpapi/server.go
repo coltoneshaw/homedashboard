@@ -72,6 +72,9 @@ type Server struct {
 	bus     *events.Bus
 	log     *slog.Logger
 	version string
+	// pingEvery is how often the event stream pings; a test sets it before
+	// the first request.
+	pingEvery time.Duration
 	// mods is every module: what is served, and what is switched on.
 	mods *modules.Registry
 	auth *auth.Service
@@ -88,15 +91,16 @@ func New(d Deps) *Server {
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Server{
-		home:    d.Home,
-		db:      d.Home.DB,
-		clock:   d.Home.Clock,
-		bus:     d.Home.Bus,
-		log:     log,
-		version: d.Home.Version,
-		mods:    d.Modules,
-		auth:    d.Auth,
-		ui:      d.UI,
+		home:      d.Home,
+		db:        d.Home.DB,
+		clock:     d.Home.Clock,
+		bus:       d.Home.Bus,
+		log:       log,
+		version:   d.Home.Version,
+		pingEvery: defaultPingEvery,
+		mods:      d.Modules,
+		auth:      d.Auth,
+		ui:        d.UI,
 	}
 }
 

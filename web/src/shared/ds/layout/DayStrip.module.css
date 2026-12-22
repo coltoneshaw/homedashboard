@@ -1,0 +1,53 @@
+.track {
+  position: relative;
+  height: calc(var(--mantine-spacing-xl) * 1.5);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-gray-1);
+}
+
+.bar {
+  position: absolute;
+  top: var(--mantine-spacing-xs);
+  bottom: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-sm);
+}
+
+.now {
+  position: absolute;
+  top: calc(var(--mantine-spacing-xs) * -0.5);
+  bottom: calc(var(--mantine-spacing-xs) * -0.5);
+  width: calc(var(--mantine-spacing-xs) / 2);
+  background: var(--mantine-color-red-6);
+}
+
+.swatch {
+  flex-shrink: 0;
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-xs);
+}
+
+.bar[data-swatch='0'],
+.swatch[data-swatch='0'] {
+  background: var(--mantine-color-sun-3);
+}
+
+.bar[data-swatch='1'],
+.swatch[data-swatch='1'] {
+  background: var(--mantine-color-green-3);
+}
+
+.bar[data-swatch='2'],
+.swatch[data-swatch='2'] {
+  background: var(--mantine-color-dark-6);
+}
+
+.bar[data-swatch='3'],
+.swatch[data-swatch='3'] {
+  background: var(--mantine-color-blue-3);
+}
+
+.bar[data-swatch='4'],
+.swatch[data-swatch='4'] {
+  background: var(--mantine-color-grape-3);
+}

@@ -446,9 +446,17 @@ worker-guard:
 # environment: `make migrate-down HOUSEHOLD_OK=yes`.
 # Like worker-check it is a make function written into each recipe, so -n, -k,
 # -j and -o cannot run the command without it.
-household-check = $(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
+# MAKEFLAGS=HOUSEHOLD_OK=yes or GNUMAKEFLAGS=HOUSEHOLD_OK=yes in the environment
+# would give HOUSEHOLD_OK the origin "command line", so household-check refuses
+# any HOUSEHOLD_OK in either. It reads make's own starting environment from
+# /proc (Linux only; without /proc this refusal does not fire), because newer
+# make versions export command-line variables back to $(shell) as MAKEFLAGS.
+# It does not look at MAKELEVEL, which the environment can set too. No sub-make
+# runs a guarded target, so none needs an inherited opt-in.
+household-in-makeflags = $(findstring HOUSEHOLD_OK,$(shell tr '\0' '\n' < /proc/$$PPID/environ 2>/dev/null | grep -aE '^(GNU)?MAKEFLAGS='))
+household-check = $(if $(household-in-makeflags),$(error HOUSEHOLD_OK is in the MAKEFLAGS or GNUMAKEFLAGS environment variable. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
-  $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make ($(origin DATABASE_URL))): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
+  $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
 seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 
 # The dev Postgres is one container every checkout and worker shares, so a

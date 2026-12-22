@@ -14,9 +14,10 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// pingEvery keeps the event stream open through proxies that close a quiet
-// connection. A variable so a test can shorten it.
-var pingEvery = 20 * time.Second
+// defaultPingEvery is how often the event stream says something so proxies
+// that close a quiet connection keep it open. A Server holds its own, so a
+// test can shorten it for one server without touching any other.
+const defaultPingEvery = 20 * time.Second
 
 // registerSystem wires health and the live event stream
 // list.
@@ -70,7 +71,7 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 	if send.Data(wire.LiveHello{Version: s.version}) != nil {
 		return
 	}
-	ping := time.NewTicker(pingEvery)
+	ping := time.NewTicker(s.pingEvery)
 	defer ping.Stop()
 	for {
 		select {
