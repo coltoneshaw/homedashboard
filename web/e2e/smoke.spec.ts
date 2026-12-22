@@ -30,6 +30,14 @@ test('a browser that is not enrolled sees its code on a deep link', async ({ pag
   await expect(page.getByText('Add this screen')).toBeVisible();
 });
 
+// No stub: whatever the real server answers a browser with no cookie, the page is never blank.
+test('a browser with no device cookie never gets a blank page', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: /Add this screen|Too many codes|No code/ }),
+  ).toBeVisible();
+});
+
 wall('a deep link serves the app, not a 404', async ({ page, asParent }) => {
   expect(asParent).toBeUndefined();
   const response = await page.goto('/some/client/route');
