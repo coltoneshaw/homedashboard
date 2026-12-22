@@ -8,7 +8,7 @@ import { test as wall } from './wall';
 // when one belongs here instead.
 
 test('the app loads and reports healthy', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/status');
   await expect(page.getByText('API ok')).toBeVisible();
 });
 
@@ -52,8 +52,8 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/logs?level=error');
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
-  // The seeded family has one calendar each for Colton and Haley.
-  await expect(page.getByRole('rowheader', { name: 'Colton' })).toBeVisible();
-  await expect(page.getByRole('rowheader', { name: 'Haley' })).toBeVisible();
+  // The seeded family has three calendars: one each for its two parents and a health one. They
+  // are named when seeded, before the house personas rename the people.
+  await expect(page.getByRole('rowheader')).toHaveCount(3);
   await expect(page.getByText('No calendars yet.')).toHaveCount(0);
 });

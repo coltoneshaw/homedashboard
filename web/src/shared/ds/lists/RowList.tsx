@@ -34,12 +34,15 @@ export function RowList({ label, total, children, isSpread = false }: RowListPro
       <Stack
         gap="xs"
         role="list"
+        miw={0}
         aria-label={label}
         {...(isSpread ? { flex: 1, justify: 'space-between' } : {})}
       >
         {children}
       </Stack>
-      {hidden > 0 ? <Text size="sm" tone="quiet">{`And ${hidden} more`}</Text> : null}
+      {hidden > 0 ? (
+        <Text size="sm" tone="quiet" truncate="end">{`And ${hidden} more`}</Text>
+      ) : null}
     </>
   );
 }

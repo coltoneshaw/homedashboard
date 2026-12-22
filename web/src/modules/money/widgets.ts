@@ -10,6 +10,10 @@ import {
 } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
 
+// Every tile here reads the budget, from YNAB or, once it has moved, Actual
+// Budget: it shows when either is on.
+const BUDGET = ['ynab', 'actual'] as const;
+
 // The budget's own tiles show what the server sends whoever is at the
 // screen, so they go on any board. The goals on the Money board are the
 // goals module's own `goals.goal` tile, placed there by id: Money declares
@@ -31,6 +35,7 @@ const nothingSpent = {
 
 export const budgetUsedWidget = defineWidget({
   id: 'money.used',
+  needs: BUDGET,
   name: 'Budget used',
   sizes: ['1x1'],
   parse: noSettings,
@@ -40,6 +45,7 @@ export const budgetUsedWidget = defineWidget({
 
 export const daysLeftWidget = defineWidget({
   id: 'money.days',
+  needs: BUDGET,
   name: 'Days left',
   sizes: ['1x1'],
   parse: noSettings,
@@ -49,6 +55,7 @@ export const daysLeftWidget = defineWidget({
 
 export const budgetWidget = defineWidget({
   id: 'money.budget',
+  needs: BUDGET,
   name: "This month's budget",
   sizes: ['2x2', '2x3', '3x2', '1x3'],
   parse: noSettings,
@@ -58,6 +65,7 @@ export const budgetWidget = defineWidget({
 
 export const yearSoFarWidget = defineWidget({
   id: 'money.year',
+  needs: BUDGET,
   name: 'How the year is going',
   sizes: ['2x1', '3x1', '1x1'],
   ...fieldSettings<YearSettings>({
@@ -69,6 +77,7 @@ export const yearSoFarWidget = defineWidget({
 
 export const spendCalendarWidget = defineWidget({
   id: 'money.spending',
+  needs: BUDGET,
   name: 'Spending day by day',
   sizes: ['2x2'],
   parse: noSettings,
@@ -78,6 +87,7 @@ export const spendCalendarWidget = defineWidget({
 
 export const wentWidget = defineWidget({
   id: 'money.went',
+  needs: BUDGET,
   name: 'Where the money went',
   sizes: ['2x1'],
   parse: noSettings,
@@ -87,6 +97,7 @@ export const wentWidget = defineWidget({
 
 export const savingsWidget = defineWidget({
   id: 'money.savings',
+  needs: BUDGET,
   name: 'All savings',
   sizes: ['2x1'],
   parse: noSettings,

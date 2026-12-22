@@ -9,7 +9,7 @@ with when to use it, on the /design page.
 export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
-export { personColours } from './theme/tokens';
+export { fitToScreen, personColours, soundBasis, soundBorder, soundSize } from './theme/tokens';
 
 // Bases: what every screen is built from. A screen says what a thing is
 // for, and the look follows.
@@ -48,6 +48,7 @@ export { ViewSwitcher } from './nav/ViewSwitcher';
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
 export { DayStrip } from './layout/DayStrip';
+export type { DayStripBar, DayStripTone } from './layout/DayStrip';
 export { Tile } from './layout/Tile';
 export { TileFrameContext } from './layout/tileFrame';
 export type { TileFrame } from './layout/tileFrame';

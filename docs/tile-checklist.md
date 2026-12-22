@@ -12,7 +12,7 @@ A reviewer ticks each line against the tile, not against the module. A line that
 - [ ] The id starts with the module's id. No import from another module.
 - [ ] The tile is one `WidgetTile`. It names no colour, theme or pixel size; it uses `owner` and `emphasis`.
 - [ ] Data comes from a hook over a server endpoint. No `sampleStore`, no made-up content in the browser.
-- [ ] No money amounts or payees on a wall tile (design rule). Shares, bars, counts and words only.
+- [ ] No money amounts or payees on a wall tile for anyone but a parent (design rule). Shares, bars, counts and words are what the family view draws; an amount is drawn only when the server sent it, which is only to a parent behind the PIN, and goes when the PIN does. A payee is never shown.
 
 ## 2. Sizes
 
@@ -21,6 +21,15 @@ A reviewer ticks each line against the tile, not against the module. A line that
 - [ ] A list tile keeps its rows from `rowsForSize` and says "And N more" instead of overflowing, at each size the sheet draws.
 - [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
 - [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
+
+### Colton's four standing widget rules (22 December)
+
+Source: the design-gate skill. Parts and values: `phoneTypePx`, `barMaxPx`, `todayMarkMaxPx` in `web/src/shared/ds/theme/tokens.ts`; `Segments`, `PaceBar`, `CategoryBars`, `ListRow` and `RowList` in `@/shared/ds`.
+
+- [ ] **1. Phone type is small and stays in its box.** At 390 px: page title 24, widget title or row name 16, big number 22, body 14, label 11 (`phoneTypePx`, drawn by the shared text parts, never a size of your own). Long text ends in an ellipsis, nothing overlaps, the bottom bar is one row, and a tile is no taller than it needs to be. *Machine:* no text overflow at 390 px, in `web/e2e/phoneFit.spec.ts` (jsdom cannot measure); a screen a tile appears on is added to its `pages` list. *Human:* the type sizes, overlap and tile height, on the phone screenshot.
+- [ ] **2. Progress bars are thin.** Bar, track and segment 6 px at most (`barMaxPx`), today mark 12 px at most (`todayMarkMaxPx`), on wall and phone. Any other solid dark band is one line of text plus small padding. Use `Segments`, `PaceBar` and `CategoryBars`, which already hold the caps. *Machine:* `tileChecklist.test.tsx`, "progress weight", reads the bar stylesheets. A new bar part is added to that list. *Human:* any other dark band.
+- [ ] **3. Widgets are curated and full.** Each size is a chosen view that fills its space with useful facts. A large empty area is a fault: add the next fact or drop that size. A legend or explanation goes behind an info button or on the opened screen. *Human only*: the reviewer ticks it against the size sheet and the screenshots.
+- [ ] **4. Widgets are small.** Most are 1x1, 2x1 or 2x2. A default size (the first in `sizes`) above half the wall (more than 9 of the 6 by 3 cells) needs a reason on its size sheet. *Machine:* `tileChecklist.test.tsx` fails any widget whose first size is above half the wall. A known exception is listed in `largeDefaultSizeTasks` there with its task id; it is never allowed by loosening the check. *Human:* that a page is many small widgets, and the reason on the sheet.
 
 ## 3. Settings
 
@@ -38,15 +47,15 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 - [ ] **Loading**: the shared "Loading" notice.
 - [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
 - [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer. A tile that fetches declares `emptyState` on its `defineWidget`: what the server answers for each route it asks when there is nothing (`emptyState: { 'GET /money/budget': () => ({ ..., categories: [] }) }`, typed from the server). The checklist test draws the tile against it and fails if the tile is blank, crashes, shows "This did not load" or asks for a route it did not declare. The routes every screen asks (session, modules, people) are answered by the test itself.
-- [ ] **Not connected**: a tile that needs an outside system whose key or account is not in shows the `not-connected` notice, says what to connect and where, and goes live when the key arrives without a code change. It is not the error state and not an empty list.
-- [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
+- [ ] **Connection off** (replaces "Not connected", 22 December): a tile that needs an outside system declares it with `needs: ['<integration key>']` on its widget (several keys: it shows when any one is on). While the connection is off or not set up the widget is left out of the gallery and skipped on the wall, with its place kept, and it returns in the same place when the connection turns on, with no code change. The tile never draws a "not connected" notice of its own. A connection that is on but failing keeps the tile, which shows the error state. Test: off (hidden in the gallery and on the wall), turned on (back in place), failing (shown with the error).
+- [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden. `WidgetTile` draws this itself when its query returns a 403, so a module gets it for free and does not build it by hand.
 
 ## 5. Locked behind PIN
 
 - [ ] A tile only parents should see sets `isParentsOnly` and sits on a board with `isParentsBoard`.
 - [ ] The endpoint behind it enforces the same (`auth.CapParent` or `kit.Sees`). The browser flag is only for the gallery; the server is what refuses.
 - [ ] An action only parents may do is `isForParents: true` and asks for the PIN on the wall.
-- [ ] With the screen locked (a 423 from the server) or a kid signed in, the tile shows nothing private and nothing broken. It does not show the generic error.
+- [ ] With the screen locked (a 423 from the server) or a kid signed in, the tile shows nothing private and nothing broken. It does not show the generic error. `WidgetTile` draws "Locked" itself when its query returns a 423 (with an Unlock button where a parent can be asked), so a module does not build it by hand.
 - [ ] Tested as a parent, as a kid, and on a locked wall.
 
 ## 6. The gallery

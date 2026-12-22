@@ -42,7 +42,7 @@ function whoOf(event: CalendarEvent, people: readonly FamilyPerson[]): readonly 
 }
 
 /**
-"Colton + Haley", for the week and the sheet. Nothing unless it is on two
+"Alex + Jo", for the week and the sheet. Nothing unless it is on two
 calendars and is for more than one person.
 */
 function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
@@ -51,7 +51,7 @@ function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string 
 }
 
 /**
-"C H", for the month's light tag.
+"A J", for the month's light tag.
 */
 function tagOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
   const who = whoOf(event, people);
@@ -225,4 +225,27 @@ export function monthAround(day: Day): { from: Day; to: Day } {
   let to = from;
   while (addDays(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays(to, 1);
   return { from, to };
+}
+
+function cleanWords(words: string): string {
+  return words.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+}
+
+/**
+The events on a day that look like this one (the same title) but are at
+another time, so were not merged with it. Words left out and health
+events are never compared.
+*/
+export function nearMissesOf(
+  event: CalendarEvent,
+  events: readonly CalendarEvent[],
+): readonly CalendarEvent[] {
+  return events.filter(
+    (other) =>
+      other.id !== event.id &&
+      !other.isMasked &&
+      !other.isHealth &&
+      cleanWords(other.title) === cleanWords(event.title) &&
+      (other.start !== event.start || other.end !== event.end),
+  );
 }

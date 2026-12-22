@@ -4,7 +4,16 @@ import { addDays, shortDay } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import { OffBoard, useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
-import { Badge, Button, DaySchedule, MonthGrid, RollingGrid, Sheet, WeekAhead } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  DaySchedule,
+  MonthGrid,
+  RollingGrid,
+  Sheet,
+  Text,
+  WeekAhead,
+} from '@/shared/ds';
 import {
   sampleAheadDays,
   sampleMonthEvents,
@@ -201,33 +210,51 @@ function RollingMonth() {
   const { onPick, details } = usePicked(events.data?.events ?? []);
   return (
     <>
-      <WidgetTile label="This month" owner="family" query={events}>
+      <WidgetTile
+        label="Rolling month"
+        owner="family"
+        query={events}
+        status={<Text size="sm" kind="strong">{`${shortDay(from)} to ${shortDay(to)}`}</Text>}
+      >
         {(list) => (
           <Stack gap="sm">
-            <Group gap="sm" justify="space-between">
+            <Group gap="sm" justify="space-between" wrap="wrap">
               {back > 0 ? (
                 <Badge tone="family">{`Showing from ${shortDay(from)}`}</Badge>
               ) : (
                 <span />
               )}
-              <Group gap="xs">
+              <Group gap="xs" wrap="nowrap">
                 <Button
                   kind="soft"
+                  size="sm"
                   onClick={() => {
                     setBack(back + 1);
                   }}
                 >
                   ← Earlier weeks
                 </Button>
-                {back > 0 ? (
-                  <Button
-                    onClick={() => {
-                      setBack(0);
-                    }}
-                  >
-                    This week
-                  </Button>
-                ) : null}
+                <Button
+                  kind={back === 0 ? 'primary' : 'soft'}
+                  size="sm"
+                  aria-current={back === 0 ? 'date' : undefined}
+                  onClick={() => {
+                    setBack(0);
+                  }}
+                >
+                  This week
+                </Button>
+                <Button
+                  kind="soft"
+                  size="sm"
+                  aria-label="Later weeks"
+                  disabled={back === 0}
+                  onClick={() => {
+                    setBack(Math.max(0, back - 1));
+                  }}
+                >
+                  →
+                </Button>
               </Group>
             </Group>
             <RollingGrid

@@ -50,14 +50,14 @@ describe('MoneyPage', () => {
   it('shows a reader who was given one category that category and nothing else', async () => {
     open(
       moneyBudget({
-        categories: [moneyCategory({ name: "Philip's pocket money", percent: 25, months: [] })],
+        categories: [moneyCategory({ name: "Fi's pocket money", percent: 25, months: [] })],
       }),
     );
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Philip's pocket money");
+    expect(rows[0]).toHaveTextContent("Fi's pocket money");
     expect(rows[0]).toHaveTextContent('25%');
     expect(screen.getByText('Every category has room left')).toBeVisible();
     expect(screen.queryByText('Groceries')).toBeNull();

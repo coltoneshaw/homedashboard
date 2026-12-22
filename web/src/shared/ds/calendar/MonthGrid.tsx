@@ -22,7 +22,7 @@ interface MonthEvent {
   */
   colors?: readonly string[];
   /**
-  A light tag at the end, the initials of who it is for ("C H").
+  A light tag at the end, the initials of who it is for ("A J").
   */
   tag?: string;
 }

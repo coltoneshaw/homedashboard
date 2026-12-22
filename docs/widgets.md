@@ -69,7 +69,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
    A widget with nothing to set uses `parse: noSettings`. A setting no field covers (which goal) keeps a hand-written `parse` and `Settings`, as `goals.goal` does.
 
-4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile. While the outside system is not connected, give `notConnected={{ title, detail, action }}` and the tile draws the not-connected notice instead (it is neither the error nor the empty state). The tile only does not draw the query; a widget whose query would fail while not connected turns it off itself (`enabled: isConnected`) or makes none. Give it only while it is true; when the key arrives it goes away with no code change. A not-connected widget is still offered in the gallery, and its preview shows the notice.
+4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile. While the outside system is not connected, give `notConnected={{ title, detail, action }}` and the tile draws the not-connected notice instead (it is neither the error nor the empty state). The tile only does not draw the query; a widget whose query would fail while not connected turns it off itself (`enabled: isConnected`) or makes none. Give it only while it is true; when the key arrives it goes away with no code change. A not-connected widget is still offered in the gallery, and its preview shows the notice. A read the server answers with 423 draws "Locked" (with an Unlock button only on a wall a parent can open with their PIN, which then reads again). A 403 draws "Not shown here" and nothing else: no server wording, no name, no hint at what is hidden. Neither falls into "This did not load".
 
 5. **Give the gallery something to show.** The gallery draws every tile in its starting shape, a little over half size.
    - A widget a parent fills in starts empty, so give it `preview`: the settings to draw it with there.
@@ -79,6 +79,17 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 6. **Register and record it.** Add it to the module's `widgets`, run `make catalogue`, commit the result. A test fails while `docs/catalogue.json` is stale.
 
 7. **Test it** on a board with `renderModule` or `renderUi`: add it, set it, see what a person sees. `modules/design/PlaygroundPage.test.tsx` has one of each.
+
+## Colton's four standing rules
+
+Every widget keeps these (22 December). The checkable form, with what a machine checks and what a person does, is in [`tile-checklist.md`](tile-checklist.md).
+
+- [ ] **Phone type is small and stays in its box.** Use the shared text parts; they draw `phoneTypePx` at 390 px (title 24, item name 16, big number 22, body 14, label 11). Long text gets an ellipsis; nothing overlaps; no tile is taller than it needs to be.
+- [ ] **Progress bars are thin.** Draw them with `Segments`, `PaceBar` or `CategoryBars`: 6 px at most (`barMaxPx`), today mark 12 px at most (`todayMarkMaxPx`). Any other dark band is one line of text with small padding.
+- [ ] **Widgets are curated and full.** Each size in `sizes` is a chosen view that fills its space. Fill an empty area with the next most useful fact or drop the size. A legend goes behind an info button or on the opened screen.
+- [ ] **Widgets are small.** The first size in `sizes` is at most half the wall (9 of the 6 by 3 cells); most widgets are 1x1, 2x1 or 2x2. A bigger one needs a reason on its size sheet.
+
+The test in `web/src/app/tileChecklist.test.tsx` checks the bar heights and the default size, and `web/e2e/phoneFit.spec.ts` checks text overflow at 390 px. The type sizes and "curated and full" are a reviewer's tick.
 
 ## Linking a tile to data
 
@@ -104,7 +115,7 @@ A linked tile should say three things, as the basic tiles do: what it is linked 
 |---|---|
 | Can | On any board, link Progress or A number to any budget category the reader is sent; see the result before saving; unlink again; leave without keeping anything |
 | Can | Publish a count from any module: `progress: { kind: 'number', value, target, unit }` is drawn as "7 of 18 jobs" with no new code |
-| Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
+| Cannot | Show an amount to anyone but a parent. Money publishes shares (how far, not how much) to the family view, a child and a locked wall, on purpose; a parent who has tapped their PIN is also sent the amounts (`amounts`, `...Cents`), and a tile shows them only when they are in the answer, never by a rule of its own |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
 | Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws the `gone` state, the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |

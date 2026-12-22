@@ -5,20 +5,20 @@ Sample content more than one module draws while the screens are drafts:
 the family's week, its weather and a few marks. Real content comes from the API.
 */
 
-const [colton, haley, philip, winston] = samplePeople;
+const [alex, jo, fi, wren] = samplePeople;
 const at = (hour: number, minute = 0) => hour * 60 + minute;
 
 export const sampleTimeline = [
   {
-    ...colton,
+    ...alex,
     summary: 'Home today',
     events: [
       { id: 'pickup', title: 'Pickup', start: at(15), end: at(15, 30) },
-      { id: 'bulls', title: 'Bulls', start: at(19), end: at(21, 30) },
+      { id: 'game', title: 'Game', start: at(19), end: at(21, 30) },
     ],
   },
   {
-    ...haley,
+    ...jo,
     summary: 'Run day',
     events: [
       { id: 'dropoff', title: 'Drop-off', start: at(7, 45), end: at(8, 15) },
@@ -27,7 +27,7 @@ export const sampleTimeline = [
     ],
   },
   {
-    ...philip,
+    ...fi,
     summary: 'School, then BJJ',
     events: [
       {
@@ -42,7 +42,7 @@ export const sampleTimeline = [
     ],
   },
   {
-    ...winston,
+    ...wren,
     summary: 'School, then BJJ',
     events: [
       {
@@ -58,7 +58,7 @@ export const sampleTimeline = [
   },
 ] as const;
 
-const kids = [philip.color, winston.color] as const;
+const kids = [fi.color, wren.color] as const;
 
 export const sampleWeek = [
   {
@@ -74,8 +74,8 @@ export const sampleWeek = [
     weekday: 'Tue',
     day: 15,
     lines: [
-      { id: 'crock', text: 'Start crock pot 9:00', colors: [colton.color] },
-      { id: 'appt', text: 'Appointment 4:30', colors: [philip.color] },
+      { id: 'crock', text: 'Start crock pot 9:00', colors: [alex.color] },
+      { id: 'appt', text: 'Appointment 4:30', colors: [fi.color] },
     ],
     dinner: { title: 'Crock pot pulled pork', tag: 'Start by 9 am', isAhead: true },
   },
@@ -108,8 +108,8 @@ export const sampleWeek = [
     date: '2026-12-19',
     weekday: 'Sat',
     day: 19,
-    lines: [{ id: 'buns', text: 'Buy buns', colors: [colton.color] }],
-    dinner: { title: 'Burgers with the Garcias', tag: 'Buy buns', isAhead: true },
+    lines: [{ id: 'buns', text: 'Buy buns', colors: [alex.color] }],
+    dinner: { title: 'Burgers with friends', tag: 'Buy buns', isAhead: true },
   },
   {
     date: '2026-12-20',
@@ -123,10 +123,10 @@ export const sampleWeek = [
 ] as const;
 
 export const sampleMonthEvents = [
-  { id: 'm-bjj', title: 'BJJ', date: '2026-12-14', color: philip.color },
-  { id: 'm-away', title: 'Colton away', date: '2026-12-16', color: colton.color },
-  { id: 'm-bjj2', title: 'BJJ', date: '2026-12-16', color: winston.color },
-  { id: 'm-choir', title: 'Choir', date: '2026-12-16', color: haley.color },
+  { id: 'm-bjj', title: 'BJJ', date: '2026-12-14', color: fi.color },
+  { id: 'm-away', title: 'Alex away', date: '2026-12-16', color: alex.color },
+  { id: 'm-bjj2', title: 'BJJ', date: '2026-12-16', color: wren.color },
+  { id: 'm-choir', title: 'Choir', date: '2026-12-16', color: jo.color },
   { id: 'm-fun', title: 'Family fun night', date: '2026-12-18' },
   { id: 'm-fishes', title: 'Seven Fishes', date: '2026-12-23' },
   { id: 'm-christmas', title: 'Christmas', date: '2026-12-25' },
@@ -168,14 +168,14 @@ export const sampleLadder = [
 ] as const;
 
 export const sampleStars = [
-  philip.color,
-  philip.color,
-  winston.color,
-  haley.color,
-  colton.color,
-  winston.color,
-  philip.color,
-  haley.color,
+  fi.color,
+  fi.color,
+  wren.color,
+  jo.color,
+  alex.color,
+  wren.color,
+  fi.color,
+  jo.color,
 ] as const;
 
 export const sampleTodos = [
@@ -188,11 +188,11 @@ export const sampleTodos = [
 Things that last whole days: drawn as a bar across the week.
 */
 export const sampleSpans = [
-  { id: 'away', title: 'Colton away', color: colton.color, from: '2026-12-16', to: '2026-12-17' },
+  { id: 'away', title: 'Alex away', color: alex.color, from: '2026-12-16', to: '2026-12-17' },
   {
-    id: 'garcias',
-    title: 'Garcias staying',
-    color: haley.color,
+    id: 'friends-staying',
+    title: 'Friends staying',
+    color: jo.color,
     from: '2026-12-19',
     to: '2026-12-20',
   },

@@ -36,43 +36,43 @@ func TestPeopleLifecycle(t *testing.T) {
 	db := storetest.Open(t)
 	ctx := t.Context()
 
-	birthday := dates.New(2017, time.September, 12)
-	subject := "philip@example.test"
-	philip, err := db.PersonCreate(ctx, store.PersonParams{
-		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid",
+	birthday := dates.New(2016, time.January, 1)
+	subject := "fi@example.test"
+	fi, err := db.PersonCreate(ctx, store.PersonParams{
+		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: "kid",
 		Birthday: &birthday, SSOSubject: &subject, SortOrder: 2, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if philip.Birthday == nil || *philip.Birthday != birthday {
-		t.Fatalf("birthday came back as %v, want %v", philip.Birthday, birthday)
+	if fi.Birthday == nil || *fi.Birthday != birthday {
+		t.Fatalf("birthday came back as %v, want %v", fi.Birthday, birthday)
 	}
-	if philip.SSOSubject == nil || *philip.SSOSubject != subject || philip.HasPin() {
-		t.Fatalf("unexpected person: %+v", philip)
+	if fi.SSOSubject == nil || *fi.SSOSubject != subject || fi.HasPin() {
+		t.Fatalf("unexpected person: %+v", fi)
 	}
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
-	if colton.Birthday != nil || colton.SSOSubject != nil {
-		t.Fatalf("a person with no birthday or sign-in name should have neither: %+v", colton)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
+	if alex.Birthday != nil || alex.SSOSubject != nil {
+		t.Fatalf("a person with no birthday or sign-in name should have neither: %+v", alex)
 	}
 
 	people, err := db.PeopleList(ctx, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(people) != 2 || people[0].Name != "Colton" || people[1].Name != "Philip" {
+	if len(people) != 2 || people[0].Name != "Alex" || people[1].Name != "Fi" {
 		t.Fatalf("list is not in sort order: %+v", people)
 	}
 
 	// Inactive people drop out of the active list and stay in the full one.
-	philip, err = db.PersonUpdate(ctx, philip.ID, store.PersonParams{
-		Name: "Philip", Initial: "PJ", Color: "#112233", Role: "kid", SortOrder: 5, Active: false,
+	fi, err = db.PersonUpdate(ctx, fi.ID, store.PersonParams{
+		Name: "Fi", Initial: "PJ", Color: "#112233", Role: "kid", SortOrder: 5, Active: false,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if philip.Initial != "PJ" || philip.Active || philip.Birthday != nil || philip.SSOSubject != nil {
-		t.Fatalf("update did not replace the details: %+v", philip)
+	if fi.Initial != "PJ" || fi.Active || fi.Birthday != nil || fi.SSOSubject != nil {
+		t.Fatalf("update did not replace the details: %+v", fi)
 	}
 	if active, _ := db.PeopleList(ctx, true); len(active) != 1 {
 		t.Fatalf("%d active people, want 1", len(active))
@@ -85,10 +85,10 @@ func TestPeopleLifecycle(t *testing.T) {
 	}
 
 	// Lookups.
-	if got, err := db.PersonGet(ctx, colton.ID); err != nil || got.Name != "Colton" {
+	if got, err := db.PersonGet(ctx, alex.ID); err != nil || got.Name != "Alex" {
 		t.Fatalf("PersonGet: %+v %v", got, err)
 	}
-	if got, err := db.PersonByName(ctx, "Colton"); err != nil || got.ID != colton.ID {
+	if got, err := db.PersonByName(ctx, "Alex"); err != nil || got.ID != alex.ID {
 		t.Fatalf("PersonByName: %+v %v", got, err)
 	}
 	if _, err := db.PersonBySSOSubject(ctx, subject); !errors.Is(err, store.ErrNotFound) {
@@ -97,23 +97,23 @@ func TestPeopleLifecycle(t *testing.T) {
 
 	// The PIN is set and cleared on its own.
 	hash := "$argon2id$not-a-real-hash"
-	if err := db.PersonSetPinHash(ctx, colton.ID, &hash); err != nil {
+	if err := db.PersonSetPinHash(ctx, alex.ID, &hash); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := db.PersonGet(ctx, colton.ID); !got.HasPin() || *got.PinHash != hash {
+	if got, _ := db.PersonGet(ctx, alex.ID); !got.HasPin() || *got.PinHash != hash {
 		t.Fatalf("PIN hash not stored: %+v", got)
 	}
-	if err := db.PersonSetPinHash(ctx, colton.ID, nil); err != nil {
+	if err := db.PersonSetPinHash(ctx, alex.ID, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := db.PersonGet(ctx, colton.ID); got.HasPin() {
+	if got, _ := db.PersonGet(ctx, alex.ID); got.HasPin() {
 		t.Fatal("PIN hash not cleared")
 	}
 
-	if err := db.PersonDelete(ctx, philip.ID); err != nil {
+	if err := db.PersonDelete(ctx, fi.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PersonGet(ctx, philip.ID); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.PersonGet(ctx, fi.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("a deleted person should be gone, got %v", err)
 	}
 }
@@ -122,37 +122,37 @@ func TestPeopleErrors(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
 	ctx := t.Context()
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
-	haley := foundationPerson(t, db, "Haley", "parent", 2)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
+	jo := foundationPerson(t, db, "Jo", "parent", 2)
 
 	// A colour is one person's: a new person cannot take it, and nobody can change to it.
 	if _, err := db.PersonCreate(ctx, store.PersonParams{
-		Name: "Philip", Initial: "P", Color: colton.Color, Role: "kid", Active: true,
+		Name: "Fi", Initial: "F", Color: alex.Color, Role: "kid", Active: true,
 	}); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a taken colour: %v", err)
 	}
-	if _, err := db.PersonUpdate(ctx, haley.ID, store.PersonParams{
-		Name: "Haley", Initial: "H", Color: colton.Color, Role: "parent", Active: true,
+	if _, err := db.PersonUpdate(ctx, jo.ID, store.PersonParams{
+		Name: "Jo", Initial: "J", Color: alex.Color, Role: "parent", Active: true,
 	}); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("changing to a taken colour: %v", err)
 	}
 
 	if _, err := db.PersonCreate(ctx, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#112233", Role: "kid", Active: true,
+		Name: "Alex", Initial: "A", Color: "#112233", Role: "kid", Active: true,
 	}); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a duplicate name should be ErrConflict, got %v", err)
 	}
 
 	subject := "one@example.test"
-	params := store.PersonParams{Name: "Colton", Initial: "C", Color: "#112233", Role: "parent", SSOSubject: &subject, Active: true}
-	if _, err := db.PersonUpdate(ctx, colton.ID, params); err != nil {
+	params := store.PersonParams{Name: "Alex", Initial: "A", Color: "#112233", Role: "parent", SSOSubject: &subject, Active: true}
+	if _, err := db.PersonUpdate(ctx, alex.ID, params); err != nil {
 		t.Fatal(err)
 	}
-	params.Name = "Haley"
-	if _, err := db.PersonUpdate(ctx, haley.ID, params); !errors.Is(err, store.ErrConflict) {
+	params.Name = "Jo"
+	if _, err := db.PersonUpdate(ctx, jo.ID, params); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a duplicate sign-in name should be ErrConflict, got %v", err)
 	}
-	if got, err := db.PersonBySSOSubject(ctx, subject); err != nil || got.ID != colton.ID {
+	if got, err := db.PersonBySSOSubject(ctx, subject); err != nil || got.ID != alex.ID {
 		t.Fatalf("PersonBySSOSubject: %+v %v", got, err)
 	}
 
