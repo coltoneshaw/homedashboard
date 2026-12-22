@@ -390,3 +390,31 @@ func TestMockAddr(t *testing.T) {
 		})
 	}
 }
+
+// The manifest check is part of the gate and runs the pinned tools from
+// ./.tools, never one from the PATH.
+func TestK8sCheckIsInTheGateWithPinnedTools(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"gate", []string{"check"}, []string{"deploy/k8s/base deploy/k8s/overlays/example; do", "kubeconform"}},
+		{"strict", []string{"k8s-check"}, []string{"/.tools/kustomize-", "/.tools/kubeconform-", "-strict", "-kubernetes-version "}},
+		{"versions", []string{"print-tool-versions"}, []string{"kustomize v", "kubeconform v", "kubernetes schema "}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, tc.args...)
+			if err != nil {
+				t.Fatalf("make failed: %v\n%s", err, out)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output lacks %q:\n%s", w, out)
+				}
+			}
+		})
+	}
+}
