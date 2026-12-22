@@ -39,6 +39,21 @@ describe('WallScreen dock', () => {
     expect(css).toMatch(rule);
   });
 
+  // The dock is cut off when its band is held to something taller than the window: a top offset, a transform, or a sticky band with no bottom to stick to.
+  it.each([
+    ['sets no top', /\.band\s*{[^}]*(?<![-\w])top:/],
+    ['sets no transform', /\.band\s*{[^}]*(?<![-\w])transform:/],
+    ['is never a fixed height', /\.band\s*{[^}]*(?<![-\w])height:/],
+  ])('the band %s', (_name, rule) => {
+    expect(css).not.toMatch(rule);
+  });
+
+  it('keeps the bottom offset where the band sticks on the wall', () => {
+    const wall = css.slice(css.indexOf('@media (min-width: 120em)'));
+    expect(wall).toMatch(/position:\s*sticky/);
+    expect(css).toMatch(/\.band\s*{[^}]*bottom:\s*0/);
+  });
+
   it('lets the page reach under the home bar', () => {
     expect(html).toContain('viewport-fit=cover');
   });

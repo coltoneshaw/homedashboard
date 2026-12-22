@@ -30,6 +30,10 @@
 //     its client size.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
+//  6. dock out of the window: at the top, the middle and the end of the page
+//     (or of the screen's own scroll area on the wall), the dock's box is not
+//     fully inside the window. Checked at every width and again at two short
+//     heights, 600 and 700.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -219,7 +223,16 @@ function measure() {
   // 5. the dock over the last tile
   const dock = document.querySelector('nav[aria-label="Screens"]');
   if (dock && tiles.length > 0) {
-    window.scrollTo(0, document.documentElement.scrollHeight);
+    // On the wall the screen scrolls inside the window; anywhere else the page does.
+    let scroller = null;
+    for (let n = dock.parentElement; n; n = n.parentElement) {
+      if (/(auto|scroll)/.test(style(n).overflowY) && n.scrollHeight > n.clientHeight + 2) {
+        scroller = n;
+        break;
+      }
+    }
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    else window.scrollTo(0, document.documentElement.scrollHeight);
     const d = box(dock);
     const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
     const l = box(last);
@@ -228,9 +241,46 @@ function measure() {
     if (across > 2 && down > 2) {
       add(nameOf(last), `covered by the dock by ${px(down)}px at the end of the page`);
     }
+    if (scroller) scroller.scrollTop = 0;
     window.scrollTo(0, 0);
   }
   return { faults, tiles: tiles.length };
+}
+
+// Runs in the page. The dock's box must be fully inside the window wherever the page is scrolled.
+function measureDock() {
+  const faults = [];
+  const dock = document.querySelector('nav[aria-label="Screens"]');
+  if (!dock) return faults;
+  let scroller = null;
+  for (let n = dock.parentElement; n; n = n.parentElement) {
+    const s = getComputedStyle(n);
+    if (/(auto|scroll)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 2) {
+      scroller = n;
+      break;
+    }
+  }
+  const root = document.documentElement;
+  const target = scroller ?? root;
+  const range = target.scrollHeight - target.clientHeight;
+  for (const [where, y] of [
+    ['top', 0],
+    ['middle', range / 2],
+    ['end', range],
+  ]) {
+    if (scroller) scroller.scrollTop = y;
+    else window.scrollTo(0, y);
+    const d = dock.getBoundingClientRect();
+    if (d.top < -1 || d.bottom > innerHeight + 1 || d.left < -1 || d.right > innerWidth + 1) {
+      faults.push({
+        tile: '(dock)',
+        fault: `dock outside the window at the ${where}: top ${Math.round(d.top)}, bottom ${Math.round(d.bottom)} in a window ${innerHeight} tall`,
+      });
+    }
+  }
+  if (scroller) scroller.scrollTop = 0;
+  window.scrollTo(0, 0);
+  return faults;
 }
 
 const rows = [];
@@ -306,6 +356,7 @@ try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(400);
         const found = await page.evaluate(measure);
+        for (const f of await page.evaluate(measureDock)) found.faults.push(f);
         if (found.tiles === 0) {
           // A page with no tiles can still scroll sideways.
           const sideways = found.faults.filter((f) => f.tile === '(page)');
@@ -317,6 +368,27 @@ try {
       }
     }
     await context.close();
+    // The dock again at two short heights.
+    for (const height of [600, 700]) {
+      const short = await browser.newContext({
+        storageState: state,
+        viewport: { width, height },
+        ...(width <= 600 ? { hasTouch: true } : {}),
+      });
+      const shortPage = await short.newPage();
+      for (const path of pages) {
+        try {
+          await shortPage.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
+          await shortPage.waitForTimeout(300);
+          for (const f of await shortPage.evaluate(measureDock)) {
+            rows.push({ page: path, width, ...f, fault: `${f.fault} (height ${height})` });
+          }
+        } catch (error) {
+          errors.push({ page: path, width, error: String(error).split('\n')[0] });
+        }
+      }
+      await short.close();
+    }
   }
 } finally {
   await browser.close();
