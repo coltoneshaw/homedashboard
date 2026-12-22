@@ -14,8 +14,9 @@ spec:
     spec:
       containers:
         - name: app
-          # Placeholder: replace with the published image and immutable digest.
-          image: homedashboard:REPLACE_WITH_IMAGE_TAG
+          # Placeholder: a published release from release.yml, by digest
+          # (ghcr.io/coltoneshaw/homedashboard@sha256:...). Never a branch build.
+          image: ghcr.io/coltoneshaw/homedashboard@sha256:REPLACE_WITH_RELEASE_DIGEST
           ports:
             - name: http
               containerPort: 8080
@@ -33,6 +34,10 @@ spec:
               value: "true"
             - name: COOKIE_SECURE
               value: "true"
+            # Off until the proxy secret, trusted proxies and the wall's route
+            # exist. See README.md.
+            - name: AUTH_SSO_ENABLED
+              value: "false"
           readinessProbe:
             httpGet:
               path: /api/v1/health

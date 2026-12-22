@@ -9,8 +9,8 @@ spec:
     - match: Host(`home-staging.silverhollow.xyz`)
       kind: Rule
       middlewares:
-        # Placeholders: verify the middleware name, namespace, and
-        # cross-namespace policy with Mason before this leaves draft.
+        # Placeholders: the Authentik middleware name, namespace and
+        # cross-namespace policy are not confirmed. See README.md.
         - name: authentik-forward-auth-placeholder
           namespace: authentik-placeholder
       services:
