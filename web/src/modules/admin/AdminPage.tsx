@@ -70,7 +70,7 @@ const last: readonly AdminSection[] = [
   },
   {
     path: 'devices',
-    label: 'Devices and tokens',
+    label: 'Devices',
     about: 'Screens that are let in, and revoking one.',
     Component: DevicesAdmin,
   },

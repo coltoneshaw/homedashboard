@@ -52,7 +52,7 @@ describe('AdminPage', () => {
       'Visibility',
       'Themes',
       'Screens',
-      'Devices and tokens',
+      'Devices',
       'Webhooks',
       'Integrations',
       'Logs',
@@ -64,8 +64,8 @@ describe('AdminPage', () => {
   it('goes to a section from the menu and marks it as the current one', async () => {
     renderAdmin('/admin');
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    await userEvent.click(within(menu).getByRole('link', { name: 'Devices and tokens' }));
-    expect(screen.getByRole('heading', { name: 'Devices and tokens' })).toBeVisible();
+    await userEvent.click(within(menu).getByRole('link', { name: 'Devices' }));
+    expect(screen.getByRole('heading', { name: 'Devices' })).toBeVisible();
     expect(screen.getByRole('row', { name: /Kitchen wall/ })).toBeVisible();
     await userEvent.click(within(menu).getByRole('link', { name: 'Integrations' }));
     expect(screen.getByRole('heading', { name: 'Integrations' })).toBeVisible();
