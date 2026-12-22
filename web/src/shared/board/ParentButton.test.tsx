@@ -1,9 +1,29 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { qk } from '@/lib/queryKeys';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { useBudgetProbe } from '@/test/useBudgetProbe';
 import { session } from '@/test/wireFixtures';
 import { ParentButton } from './ParentButton';
+
+/*
+Stands for a tile that drew the budget, and a clock the test moves.
+*/
+function Probe() {
+  const client = useQueryClient();
+  useBudgetProbe();
+  return (
+    <button
+      onClick={() => {
+        client.setQueryData(qk.session.all(), session({ kind: 'device', canAdmin: false }));
+      }}
+    >
+      The PIN runs out
+    </button>
+  );
+}
 
 describe('ParentButton', () => {
   it("takes only a parent's PIN, and says why another one will not do", async () => {
@@ -50,5 +70,32 @@ describe('ParentButton', () => {
     renderUi(<ParentButton />);
     expect(await screen.findByText('Their own phone')).toBeVisible();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it("fetches everything again when a parent's PIN runs out, so what was only theirs goes", async () => {
+    let fetched = 0;
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      'GET /money/budget': () => {
+        fetched += 1;
+        return {} as never;
+      },
+    });
+    renderUi(
+      <>
+        <ParentButton />
+        <Probe />
+      </>,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'A parent is signed in. Sign out' }),
+    ).toBeVisible();
+    await vi.waitFor(() => {
+      expect(fetched).toBe(1);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'The PIN runs out' }));
+    await vi.waitFor(() => {
+      expect(fetched).toBe(2);
+    });
   });
 });

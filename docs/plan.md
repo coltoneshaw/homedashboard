@@ -56,7 +56,7 @@ A module is done when:
 
 ## 5. What each module is, as decided on 22 December
 
-- **Money.** YNAB only, on made-up data until Colton's key is in. Approving transactions and Actual Budget are out of the first version. Percentages and words on the wall, never an amount [FIN-2].
+- **Money.** YNAB only, on made-up data until Colton's key is in. Approving transactions and Actual Budget are out of the first version. Percentages and words on the wall, never an amount, for the family view and anyone who is not a parent [FIN-2]; amounts only to a parent behind the PIN [PRO-7].
 - **Goals.** All eight phases for 3 January. A miss must be easy to see on a year grid; that needs an approved design and does not hold the date.
 - **Chores.** A spin costs 20 stars. No weekly limit and no parent swap; the 14 December proposal is closed. The real wall starts empty and the parents fill in jobs, star values and rewards in Admin.
 - **Calendar.** Google Calendar is the only source; events typed into Admin are not built. A parent can add, change and remove events from the wall behind the PIN. "Time to leave" before an event is the first alert allowed to interrupt the screen; the doorbell pop-up comes after it.
@@ -107,7 +107,7 @@ n8n and scripts ──service token───────────────
 - A PIN is a lightweight sign-in as that person [PRO-11]. It works only on an enrolled device, never as an Authentik password [PRO-10]. Five wrong tries lock that person on that device for five minutes, doubling up to an hour.
 - The unlocked state ends after 90 idle seconds on the wall's own screens, after five idle minutes in Admin or on a phone or laptop, after thirty minutes regardless, and whenever the screen returns to the family view [PRO-7]. Only taps and typing count as activity, so a screen left open in Admin locks itself.
 - Authentik headers are trusted only when the feature is switched on, the request comes from the configured proxy, and it carries a shared secret the proxy adds after sign-in. The wall and the phones come through the same proxy, so the address alone is not proof.
-- The server decides what the wall may see. Parents-only goals are sent only as a count. A private goal is sent only as "A private goal" [GOL-18]. Health calendar entries are sent as "Appointment". Money goals are sent as words, boxes and months, never amounts [FIN-2].
+- The server decides what the wall may see. Parents-only goals are sent only as a count. A private goal is sent only as "A private goal" [GOL-18]. Health calendar entries are sent as "Appointment". Money goals are sent as words, boxes and months, never amounts [FIN-2]; Money's budget carries amounts only when the reader is a parent [PRO-7].
 - A private goal is private from the other parent too. To make that true, a parent's PIN can be changed only by that parent; a forgotten one is reset from the command line. Parents can always reset a kid's PIN.
 - The first parent and the first screen are created from the command line, so a real install never needs the sample family.
 - In this build people are kept in the dashboard's own table with a field linking each to an Authentik user. Making Authentik the source of truth waits for the cluster work [PRO-9, PRO-12].

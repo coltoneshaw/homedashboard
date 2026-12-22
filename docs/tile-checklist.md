@@ -12,7 +12,7 @@ A reviewer ticks each line against the tile, not against the module. A line that
 - [ ] The id starts with the module's id. No import from another module.
 - [ ] The tile is one `WidgetTile`. It names no colour, theme or pixel size; it uses `owner` and `emphasis`.
 - [ ] Data comes from a hook over a server endpoint. No `sampleStore`, no made-up content in the browser.
-- [ ] No money amounts or payees on a wall tile (design rule). Shares, bars, counts and words only.
+- [ ] No money amounts or payees on a wall tile for anyone but a parent (design rule). Shares, bars, counts and words are what the family view draws; an amount is drawn only when the server sent it, which is only to a parent behind the PIN, and goes when the PIN does. A payee is never shown.
 
 ## 2. Sizes
 
