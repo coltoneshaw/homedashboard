@@ -92,9 +92,10 @@ func (s Sight) Can(open bool, chain ...string) bool {
 
 // Kept says whether this viewer has been refused anything so far: true once
 // any Can has answered no. It is always false for a parent. It says nothing
-// about what was kept back or how much. A list read asks Can only about what
-// the request is about, then reads Kept, so it means "something this
-// request asked for was left out".
+// about what was kept back or how much. Kept is as wide as what was asked:
+// a list read asks Can about everything the route could return, whatever
+// the reader's own range or person filters, then reads Kept, so it means
+// "something this route could have returned was left out for this viewer".
 func (s Sight) Kept() bool {
 	return s.kept != nil && s.kept.Load()
 }

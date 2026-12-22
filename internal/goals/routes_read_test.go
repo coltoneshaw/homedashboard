@@ -798,3 +798,20 @@ func TestEntryListsMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestAHiddenArchivedGoalAloneDoesNotSetMoreForParentsOnTheEntryRoutes(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	open := goals.AContainer(t, w.db)
+	hidden := goals.AContainer(t, w.db)
+	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn), goals.Target(quantity.Whole(1)))
+	goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("Gone"), goals.ForEach(w.alex), goals.Target(quantity.Whole(1)), goals.With(archived))
+	w.forParents(t, goals.ContainerThing(hidden.ID))
+	wall := w.wall(t)
+
+	for _, route := range []string{"/api/v1/goal-entries", fmt.Sprintf("/api/v1/goal-containers/%d/entries", open.ID)} {
+		if read[wire.GoalEntryList](t, wall, route).IsMoreForParents {
+			t.Errorf("%s: a hidden archived goal alone tells the wall there is more", route)
+		}
+	}
+}
