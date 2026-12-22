@@ -27,7 +27,7 @@ Every outside system and whether it is on, for any reader: the same state
 Admin reads, cut to the key and the state. It refetches when an integration
 changes, so a widget leaves or returns without a reload.
 */
-export function useConnectionStates() {
+function useConnectionStates() {
   return useQuery({
     queryKey: qk.integrations.sub('states'),
     queryFn: async () => {
