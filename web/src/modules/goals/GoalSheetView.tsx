@@ -11,6 +11,7 @@ import { useGoalSeries } from './api/useGoalSeries';
 import { EndGoalDialog } from './forms/EndGoalDialog';
 import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
+import { LogButton } from './parts/LogButton';
 
 /**
 What was logged, as a line: the note when there is one, else the amount. Money
@@ -83,6 +84,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                               },
                             },
                     })}
+                    log={<LogButton goal={goal} track={track} />}
                     goal={{
                       goal,
                       track,
