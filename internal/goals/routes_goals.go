@@ -25,13 +25,13 @@ func (s *Service) registerGoalWrites(api huma.API) {
 		"Make a goal", tag, auth.CapWall,
 		kit.Describe("Makes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a "+
 			"list, its steps. Only a parent makes a goal."),
-		kit.Tells("goals.goal.created", moduleID)), s.createGoalRoute)
+		kit.Tells("goals.goal.created", moduleID, "todos")), s.createGoalRoute)
 	huma.Register(api, kit.Op("change-goal", http.MethodPatch, "/goals/{id}",
 		"Change or close a goal", tag, auth.CapWall,
 		kit.Describe("Changes what is sent and leaves the rest. ownerIds and supportIds, when sent, are the "+
 			"whole list for that role. State closed with an outcome closes the goal "+
 			"today; state active opens a closed one again. Only a parent changes a goal."),
-		kit.Tells("goals.goal.changed", moduleID)), s.changeGoalRoute)
+		kit.Tells("goals.goal.changed", moduleID, "todos")), s.changeGoalRoute)
 	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+

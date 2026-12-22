@@ -154,13 +154,13 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("set-calendar-feed", http.MethodPut, "/calendar/feeds/{id}",
 		"Say whose a calendar is and what it shows", "Calendar", auth.CapParent,
 		kit.Describe("A calendar that is found starts hidden. Showing one reads its events at once."),
-		kit.Tells("calendar.feed_changed", ID)), s.setFeed)
+		kit.Tells("calendar.feed_changed", ID, "today")), s.setFeed)
 	huma.Register(api, kit.Op("add-calendar-event", http.MethodPost, "/calendar/events",
 		"Add an event to a calendar", "Calendar", auth.CapParent,
 		kit.Describe("Written to the calendar in Google as the parent whose connection reads it, then kept. One "+
 			"that repeats answers with its first occurrence. 409 "+
 			"for a calendar that is hidden or cannot be written to, or when that parent has to connect again."),
-		kit.Tells("calendar.event_changed", ID)), s.addEvent)
+		kit.Tells("calendar.event_changed", ID, "today")), s.addEvent)
 	huma.Register(api, kit.Op("get-calendar-event", http.MethodGet, "/calendar/events/{id}",
 		"One event", "Calendar", auth.CapWall,
 		kit.Describe("An event of a calendar that is on the wall with all its calendar says about it: where, the "+
@@ -172,12 +172,12 @@ func (s *Service) Routes(api huma.API) {
 			"occurrence with series. Naming another calendar moves it there. Repeats sets how it repeats for every "+
 			"occurrence (so with series), \"never\" stops it repeating, and on an event that happens once it starts it "+
 			"repeating from that event."),
-		kit.Tells("calendar.event_changed", ID)), s.setEvent)
+		kit.Tells("calendar.event_changed", ID, "today")), s.setEvent)
 	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
 		"Remove an event", "Calendar", auth.CapParent,
 		kit.Describe("Removes it in Google. One occurrence of a repeating event is removed on its own, unless "+
 			"series is true: then every occurrence goes."),
-		kit.Tells("calendar.event_changed", ID)), s.removeEvent)
+		kit.Tells("calendar.event_changed", ID, "today")), s.removeEvent)
 }
 
 type listEventsInput struct {
@@ -363,3 +363,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 	}
 	return &feedOutput{Body: toWireFeed(&saved, readers, counts)}, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"calendar"} }

@@ -15,9 +15,13 @@ import (
 // dayJobName is the job's name in logs and its key in worker_state.
 const dayJobName = "day.changed"
 
-// DayChangedTopics are what an open screen refetches when the local date
-// rolls over: everything whose answer depends on what day it is.
-var DayChangedTopics = []string{"todos", "calendar", "meals", "goals", "themes"}
+// DayBound is a service whose reads depend on what day it is. It names the
+// topics an open screen must fetch again when the local date rolls over, and
+// internal/modules gathers them (Sources.DayTopics): the platform names no
+// module.
+type DayBound interface {
+	DayTopics() []string
+}
 
 type dayJobState struct {
 	Date string `json:"date"`
@@ -61,7 +65,15 @@ func dayTick(ctx context.Context, d Deps) error {
 	}
 	// The first run has no earlier day to have changed from.
 	if !first {
-		d.Bus.Publish(ctx, events.Event{Type: dayJobName, Topics: DayChangedTopics})
+		d.Bus.Publish(ctx, events.Event{Type: dayJobName, Topics: d.dayTopics()})
 	}
 	return nil
+}
+
+// dayTopics are the topics every day-bound service named.
+func (d Deps) dayTopics() []string {
+	if d.Src == nil {
+		return nil
+	}
+	return d.Src.DayTopics
 }

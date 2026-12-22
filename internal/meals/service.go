@@ -50,3 +50,7 @@ func (s *Service) GetAhead(context.Context, dates.Date) (*home.GetAhead, error) 
 func (s *Service) PlannedNights(context.Context, dates.Date) (planned, total int, err error) {
 	return 0, 7, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"meals"} }

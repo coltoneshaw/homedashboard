@@ -644,3 +644,7 @@ func (s *Service) handOn(ctx context.Context, v *view, goals []*scoredGoal) erro
 func (s *Service) Dates(context.Context, dates.Date, dates.Date, auth.Principal) ([]home.Event, error) {
 	return nil, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"goals"} }

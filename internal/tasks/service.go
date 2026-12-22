@@ -33,3 +33,7 @@ func (s *Service) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { 
 func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal) (home.TodoChange, error) {
 	return home.TodoChange{}, fmt.Errorf("tasks: todo %q: %w", id, store.ErrNotFound)
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"todos"} }
