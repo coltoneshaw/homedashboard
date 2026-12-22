@@ -5,6 +5,7 @@ import { renderUi } from '@/test/renderUi';
 import { DinnerBlock } from '../meals/DinnerBlock';
 import { GroceryList } from '../meals/GroceryList';
 import { MealWeek } from '../meals/MealWeek';
+import { StockList } from '../meals/StockList';
 
 /*
 jsdom has no layout. These stand in for one: every box is `box` tall, and
@@ -54,12 +55,11 @@ describe('a list in a tile that cannot grow', () => {
     else expect(screen.queryByText(/more$/)).toBeNull();
   });
 
-  it('leaves the line out where there is nowhere to go', () => {
+  it('says how many are left even where there is nowhere to go', () => {
     layout(160);
     renderUi(<MealWeek days={days} />);
-    expect(screen.queryByText(/more$/)).toBeNull();
-    expect(screen.getByText('Dinner Mon')).toBeVisible();
-    expect(screen.queryByText('Dinner Fri')).toBeNull();
+    expect(screen.getByText('+2 more')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '+2 more' })).toBeNull();
   });
 
   it('opens what holds the rest from the line', async () => {
@@ -82,6 +82,36 @@ describe('a list in a tile that cannot grow', () => {
     await userEvent.click(screen.getByRole('button', { name: /more$/ }));
     expect(onOpen).toHaveBeenCalled();
   });
+
+  // The Meals screen's own lists scroll in their tile and hide nothing.
+  it.each([
+    { name: 'GroceryList', isScrolling: true, rows: 4, more: false },
+    { name: 'GroceryList', isScrolling: false, rows: 1, more: true },
+    { name: 'StockList', isScrolling: true, rows: 4, more: false },
+    { name: 'StockList', isScrolling: false, rows: 1, more: true },
+  ])(
+    '$name scrolling $isScrolling: $rows rows, line $more',
+    ({ name, isScrolling, rows, more }) => {
+      layout(80);
+      const names = ['Milk', 'Eggs', 'Rice', 'Beans'];
+      renderUi(
+        name === 'GroceryList' ? (
+          <GroceryList
+            items={names.map((item) => ({ id: item, name: item, isGot: false }))}
+            onToggle={() => undefined}
+            isScrolling={isScrolling}
+          />
+        ) : (
+          <StockList
+            items={names.map((item) => ({ id: item, name: item, count: 1 }))}
+            isScrolling={isScrolling}
+          />
+        ),
+      );
+      expect(names.filter((item) => screen.queryByText(item) !== null)).toHaveLength(rows);
+      expect(screen.queryByText(/more$/) !== null).toBe(more);
+    },
+  );
 });
 
 describe('Dinner tonight in a short tile', () => {

@@ -35,23 +35,30 @@ interface GroceryListProperties {
   */
   onSend?: () => void;
   /**
-  Opens the whole list. With it, a list that does not fit says how many are left and leads there.
+  Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
   */
   onOpen?: () => void;
+  /**
+  The list scrolls inside its tile and shows every row, for the screen that is the list's own.
+  */
+  isScrolling?: boolean;
 }
 
 /**
 The grocery list as one list. Each thing carries a pill for the store it
 usually comes from, and says which meal it is for. Tapping a row ticks it off.
 */
-export function GroceryList({ items, onToggle, onAdd, onSend, onOpen }: GroceryListProperties) {
+export function GroceryList({
+  items,
+  onToggle,
+  onAdd,
+  onSend,
+  onOpen,
+  isScrolling = false,
+}: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const { ref, shown } = useFitting<HTMLDivElement>(
-    1,
-    items.map((item) => item.id).join('|'),
-    onOpen !== undefined,
-  );
-  const count = shown ?? items.length;
+  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
+  const count = isScrolling ? items.length : (shown ?? items.length);
   return (
     <Tile
       label="Groceries"
@@ -66,7 +73,7 @@ export function GroceryList({ items, onToggle, onAdd, onSend, onOpen }: GroceryL
           cols={{ base: 1, sm: 2, lg: 3 }}
           spacing="xs"
           ref={ref}
-          className={pick(classes, 'room')}
+          className={pick(classes, isScrolling ? 'scroll' : 'room')}
         >
           {items.slice(0, count).map((item) => (
             <TickRow
@@ -88,8 +95,8 @@ export function GroceryList({ items, onToggle, onAdd, onSend, onOpen }: GroceryL
                 : {})}
             />
           ))}
-          {onOpen && count < items.length ? (
-            <MoreLine count={items.length - count} onOpen={onOpen} />
+          {count < items.length ? (
+            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
           ) : null}
         </SimpleGrid>
       )}

@@ -44,6 +44,10 @@ interface StockListProperties {
   Opens the full inventory.
   */
   onOpen?: () => void;
+  /**
+  The list scrolls inside its tile and shows every row, for the screen that is the list's own.
+  */
+  isScrolling?: boolean;
 }
 
 /**
@@ -59,19 +63,19 @@ export function StockList({
   onMore,
   onAdd,
   onOpen,
+  isScrolling = false,
 }: StockListProperties) {
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     items.map((item) => `${item.id}${item.count}`).join('|'),
-    onOpen !== undefined,
   );
-  const count = shown ?? items.length;
+  const count = isScrolling ? items.length : (shown ?? items.length);
   return (
     <Tile label={label} {...(hint ? { hint } : {})} {...(onOpen ? { onOpen } : {})}>
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing here" />
       ) : (
-        <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
+        <Stack gap="xs" ref={ref} className={pick(classes, isScrolling ? 'scroll' : 'room')}>
           {items.slice(0, count).map((item) => (
             <Panel key={item.id} kind="lane" radius="sm" px="sm" py="xs">
               <Group gap="sm" wrap="nowrap">
@@ -102,8 +106,8 @@ export function StockList({
               </Group>
             </Panel>
           ))}
-          {onOpen && count < items.length ? (
-            <MoreLine count={items.length - count} onOpen={onOpen} />
+          {count < items.length ? (
+            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
           ) : null}
         </Stack>
       )}

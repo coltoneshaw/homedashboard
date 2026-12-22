@@ -4,7 +4,7 @@ import { Text } from '../base/Text';
 
 /**
 The last place in a list that did not all fit: how many were left out.
-With `onOpen` it is a button to what holds the rest.
+It is always drawn when something is left out; with `onOpen` it is a button to what holds the rest.
 */
 export function MoreLine({ count, onOpen }: { count: number; onOpen?: () => void }) {
   const line = (

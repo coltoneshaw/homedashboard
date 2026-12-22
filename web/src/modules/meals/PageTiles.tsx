@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { OffBoard, useNow, useOpenSheet } from '@/shared/board';
 import {
   DinnerPicker,
@@ -126,9 +126,16 @@ What to buy for the week's dinners, by store.
 */
 export function GroceriesTile() {
   const { have: done, tick: toggle } = useHave();
+  const navigate = useNavigate();
+  // On the Meals screen the list scrolls in its tile; elsewhere it leads there.
+  const isHere = useLocation().pathname === '/meals';
   return (
     <GroceryList
       items={groceryItems(done)}
+      isScrolling={isHere}
+      onOpen={() => {
+        void navigate('/meals#groceries');
+      }}
       onToggle={toggle}
       onAdd={() => undefined}
       onSend={() => undefined}
@@ -143,9 +150,11 @@ export function StockTile() {
   const plan = useDinnerPlan();
   const { take, add } = useStock();
   const navigate = useNavigate();
+  const isHere = useLocation().pathname === '/meals';
   return (
     <StockList
       items={plan.stock}
+      isScrolling={isHere}
       hint="Ready to heat"
       onUse={take}
       onAdd={add}

@@ -48,7 +48,6 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
-    onOpen !== undefined,
   );
   const count = shown ?? days.length;
   return (
@@ -89,8 +88,8 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
             <Box key={day.date}>{row}</Box>
           );
         })}
-        {onOpen && count < days.length ? (
-          <MoreLine count={days.length - count} onOpen={onOpen} />
+        {count < days.length ? (
+          <MoreLine count={days.length - count} {...(onOpen ? { onOpen } : {})} />
         ) : null}
       </Stack>
       {onPlan ? (
