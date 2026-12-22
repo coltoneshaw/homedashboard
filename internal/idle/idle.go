@@ -15,6 +15,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -25,6 +26,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -77,16 +79,26 @@ func valid(s Settings) Settings {
 type Service struct {
 	deps        home.Deps
 	placeholder Source
+	immich      Source
 }
 
 // New builds the service over the sample photos.
 func New(deps home.Deps) *Service {
-	return &Service{deps: deps, placeholder: NewPlaceholders()}
+	s := &Service{deps: deps, placeholder: NewPlaceholders()}
+	s.immich = immichSource{s: s}
+	return s
 }
 
-// source is the Source to read now: the sample set until a photo service is
-// connected. Immich, when it lands, is chosen here.
-func (s *Service) source(context.Context) Source { return s.placeholder }
+// source is the Source to read now: the sample set until Immich is
+// connected, which is to say until a sync of it has read an album once.
+func (s *Service) source(ctx context.Context) (Source, error) {
+	if _, err := getKeptAlbum(ctx, s.deps.DB); err == nil {
+		return s.immich, nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return nil, fmt.Errorf("idle: source: %w", err)
+	}
+	return s.placeholder, nil
+}
 
 func (s *Service) settings(ctx context.Context) (Settings, error) {
 	raw, err := s.deps.DB.ModuleSettings(ctx, ID)
@@ -106,7 +118,11 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	if err != nil {
 		return nil, err
 	}
-	album, err := s.source(ctx).Album(ctx, set.Album)
+	src, err := s.source(ctx)
+	if err != nil {
+		return nil, err
+	}
+	album, err := src.Album(ctx, set.Album)
 	if err != nil {
 		return nil, fmt.Errorf("idle: things: %w", err)
 	}
@@ -147,7 +163,11 @@ type photosOutput struct {
 // visible reads the album and leaves out what the reader may not see: with
 // the album hidden, it is as if there were none.
 func (s *Service) visible(ctx context.Context, set Settings) (Album, error) {
-	album, err := s.source(ctx).Album(ctx, set.Album)
+	src, err := s.source(ctx)
+	if err != nil {
+		return Album{}, err
+	}
+	album, err := src.Album(ctx, set.Album)
 	if err != nil {
 		return Album{}, fmt.Errorf("idle: album: %w", err)
 	}
@@ -229,7 +249,10 @@ func (s *Service) image(ctx context.Context, in *imageInput) (*imageOutput, erro
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("idle: photo %q: %w", in.ID, store.ErrNotFound))
 	}
 	size := Size(in.Size)
-	src := s.source(ctx)
+	src, err := s.source(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	etag := etagOf(src.Key(), album.Photos[i], size)
 	if matches(in.IfNoneMatch, etag) {
 		return &imageOutput{Status: http.StatusNotModified, ETag: etag, CacheControl: cacheControl}, nil
@@ -277,12 +300,23 @@ type putSettingsInput struct {
 
 func (s *Service) putSettings(ctx context.Context, in *putSettingsInput) (*settingsOutput, error) {
 	set := valid(in.Body)
+	before, err := s.settings(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	raw, err := json.Marshal(set)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("idle: settings: %w", err))
 	}
 	if err := s.deps.DB.ModuleSettingsSet(ctx, ID, raw); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("idle: settings: %w", err))
+	}
+	if before.Album != set.Album {
+		// The kept album is the old one. Read the new one now rather than at
+		// the next hour. Not being set up is no reason to refuse the write.
+		if err := kit.Sync(ctx, s.deps, ImmichKey, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
+			kit.Log(ctx, s.deps.Log).Warn("idle: reading the new album failed", "err", err)
+		}
 	}
 	return &settingsOutput{Body: set}, nil
 }

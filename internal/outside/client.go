@@ -61,6 +61,9 @@ func NewClient(version string) *Client {
 				if noRedirect(req.Context()) {
 					return http.ErrUseLastResponse
 				}
+				if sameHostOnly(req.Context()) && req.URL.Host != via[0].URL.Host {
+					return http.ErrUseLastResponse
+				}
 				if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
 					return fmt.Errorf("outside: refusing a redirect from https to %s", req.URL.Scheme)
 				}
@@ -94,6 +97,11 @@ type Call struct {
 	// NoRedirect says a redirect is not followed: the call carries a
 	// credential in its body (a token call).
 	NoRedirect bool
+	// SameHost says a redirect is followed only within the host the call
+	// was made to. It is for a system whose address a parent typed and that
+	// takes a key in a header: Go forwards such a header to wherever a
+	// redirect leads, so the call must not be led away.
+	SameHost bool
 	// Redact are secrets sent in the body, which a note that repeats
 	// them must not be kept with.
 	Redact []Secret
@@ -214,6 +222,10 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		ctx = withNoRedirect(ctx)
 		req = req.WithContext(ctx)
 	}
+	if call.SameHost {
+		ctx = withSameHost(ctx)
+		req = req.WithContext(ctx)
+	}
 	began := time.Now()
 	made := Made{Method: got.method, Host: target.Host, Path: target.Path}
 	defer func() {
@@ -273,5 +285,16 @@ func withNoRedirect(ctx context.Context) context.Context {
 
 func noRedirect(ctx context.Context) bool {
 	v, _ := ctx.Value(noRedirectKey{}).(bool)
+	return v
+}
+
+type sameHostKey struct{}
+
+func withSameHost(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sameHostKey{}, true)
+}
+
+func sameHostOnly(ctx context.Context) bool {
+	v, _ := ctx.Value(sameHostKey{}).(bool)
 	return v
 }

@@ -1,7 +1,7 @@
 // Command mock serves a stand-in for an outside system, made-up data only,
 // so the dashboard can be run and looked at without an account anywhere.
 //
-//	mock <ynab|google|all> [-addr 127.0.0.1:8501]
+//	mock <ynab|google|immich|all> [-addr 127.0.0.1:8501]
 //
 // Each stand-in is a package under internal/mock and one line in standIns.
 // Their addresses do not overlap, so "all" serves them on one port, which is
@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/mock/google"
+	"github.com/coltoneshaw/homedashboard/internal/mock/immich"
 	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 )
 
@@ -31,13 +32,14 @@ import (
 var standIns = map[string]func(now func() time.Time) http.Handler{
 	"ynab":   ynab.New,
 	"google": google.New,
+	"immich": immich.New,
 	"all":    both,
 }
 
-// both serves YNAB's stand-in and Google's on one address, each on the paths
-// its own system uses.
+// both serves every stand-in on one address, each on the paths its own system
+// uses.
 func both(now func() time.Time) http.Handler {
-	y, g := ynab.New(now), google.New(now)
+	y, g, i := ynab.New(now), google.New(now), immich.New(now)
 	mux := http.NewServeMux()
 	for _, path := range []string{"/oauth/", "/v1/"} {
 		mux.Handle(path, y)
@@ -45,6 +47,7 @@ func both(now func() time.Time) http.Handler {
 	for _, path := range []string{"/o/", "/token", "/calendar/"} {
 		mux.Handle(path, g)
 	}
+	mux.Handle("/api/", i)
 	return mux
 }
 

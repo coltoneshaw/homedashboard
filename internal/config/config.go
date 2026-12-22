@@ -72,6 +72,10 @@ type Config struct {
 	// MockGoogleURL is MOCK_GOOGLE_URL: where the stand-in Google Calendar
 	// (cmd/mock) is, with the same rules as MockYNABURL.
 	MockGoogleURL string
+	// MockImmichURL is MOCK_IMMICH_URL: where the stand-in Immich (cmd/mock)
+	// is. Set, the Immich address defaults to one the app reroutes there and
+	// the API key is a made-up one, never the environment's.
+	MockImmichURL string
 	// MockPublicURL is MOCK_PUBLIC_URL: the address a browser reaches the
 	// stand-ins at, when it is not the one the app calls (the app reaches
 	// them on a container network, the browser through a published port or
@@ -181,6 +185,9 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockGoogleURL, err = parseMockURL("MOCK_GOOGLE_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockImmichURL, err = parseMockURL("MOCK_IMMICH_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MockPublicURL, err = parseMockURL("MOCK_PUBLIC_URL"); err != nil {

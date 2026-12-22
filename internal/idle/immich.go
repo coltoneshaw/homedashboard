@@ -1,0 +1,364 @@
+package idle
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Immich is a family's own photo server (https://immich.app). The idle wall
+// reads one album of it.
+//
+// What is asked of it, from its published OpenAPI document:
+//
+//	GET {url}/api/albums                       albums the key can read: id, albumName
+//	GET {url}/api/albums/{id}                  one album with its assets
+//	GET {url}/api/assets/{id}/thumbnail?size=preview   the picture, JPEG or WebP
+//
+// all with the key in the x-api-key header. The key needs the permissions
+// album.read and asset.view, and no more. Nothing is ever written to Immich.
+const (
+	// ImmichKey names the integration in the environment, the database and
+	// the log: INTEGRATION_IMMICH_API_KEY is its key.
+	ImmichKey = "immich"
+	// StandInAddress is the address the Immich field defaults to when the
+	// server was started with MOCK_IMMICH_URL: the app reroutes it there.
+	StandInAddress = "http://immich.stand-in"
+
+	immichSyncEvery = time.Hour
+	// neutral is the color of a photo whose own could not be worked out.
+	neutral = "#777777"
+	// maxAlbumPhotos is the most of an album that is kept: more than a wall
+	// shows in a year of ten-second slots.
+	maxAlbumPhotos = 3000
+)
+
+// Integrations is the outside system the module reads.
+func (s *Service) Integrations() []home.Integration {
+	field := home.Field{
+		Key: "url", Label: "Immich address", Required: true,
+		Help: "Where your Immich answers, such as http://immich.local:2283. Only you can set it: the server will call it.",
+	}
+	if s.deps.Outside.Rerouted(StandInAddress) {
+		field.Default = StandInAddress
+	}
+	return []home.Integration{{
+		Key:     ImmichKey,
+		Name:    "Immich",
+		Detail:  "The photos of one album, on the wall when nobody is touching it.",
+		Secrets: []string{"API_KEY"},
+		Fields:  []home.Field{field},
+		Check: func(ctx context.Context, conn *outside.Conn) error {
+			_, err := s.albums(ctx, conn)
+			return err
+		},
+		Sync: &home.Sync{Every: immichSyncEvery, Run: s.pull},
+	}}
+}
+
+// base is the address a parent gave, made safe to call: an http or https
+// address with a host and nothing that could change where a call goes (no
+// sign-in in it, no query, no fragment). The error is for the log.
+func base(conn *outside.Conn) (string, error) {
+	raw := strings.TrimRight(strings.TrimSpace(conn.Setting("url")), "/")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("idle: the immich address is not an http or https address: %w", outside.ErrNotConfigured)
+	}
+	return raw, nil
+}
+
+// call is a GET to Immich with the key: redirects stay on the host the
+// parent typed, since the key is sent in a header that a redirect carries.
+func call(conn *outside.Conn, root, path string) outside.Call {
+	return outside.Call{
+		URL:      root + "/api" + path,
+		Header:   http.Header{"X-Api-Key": {conn.Secret("API_KEY").Reveal()}},
+		SameHost: true,
+	}
+}
+
+// refused says a key Immich turned away, in the words Admin has for a
+// connection that has to be made again.
+func refused(err error) error {
+	if errors.Is(err, outside.ErrRefused) {
+		return fmt.Errorf("%w: %w", err, outside.ErrRevoked)
+	}
+	return err
+}
+
+type immichAlbum struct {
+	ID         string        `json:"id"`
+	Name       string        `json:"albumName"`
+	AssetCount int           `json:"assetCount"`
+	Assets     []immichAsset `json:"assets"`
+}
+
+type immichAsset struct {
+	ID         string `json:"id"`
+	Type       string `json:"type"`
+	Checksum   string `json:"checksum"`
+	Thumbhash  string `json:"thumbhash"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
+	Trashed    bool   `json:"isTrashed"`
+	Visibility string `json:"visibility"`
+	Exif       *struct {
+		Width       int         `json:"exifImageWidth"`
+		Height      int         `json:"exifImageHeight"`
+		Orientation orientation `json:"orientation"`
+	} `json:"exifInfo"`
+}
+
+// orientation is the EXIF orientation, 1 to 8, which Immich has sent as a
+// number and as text.
+type orientation int
+
+func (o *orientation) UnmarshalJSON(raw []byte) error {
+	n, err := strconv.Atoi(strings.Trim(string(raw), `"`))
+	if err != nil {
+		n = 0
+	}
+	*o = orientation(n)
+	return nil
+}
+
+// albums asks Immich which albums the key can read. It is also the check:
+// the cheapest call that proves the address and the key.
+func (s *Service) albums(ctx context.Context, conn *outside.Conn) ([]immichAlbum, error) {
+	root, err := base(conn)
+	if err != nil {
+		return nil, err
+	}
+	c := call(conn, root, "/albums")
+	var out []immichAlbum
+	if err := conn.JSON(ctx, c, &out); err != nil {
+		return nil, fmt.Errorf("idle: list immich albums: %w", refused(err))
+	}
+	return out, nil
+}
+
+// pull reads the album named in the settings and keeps what the wall needs.
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	set, err := s.settings(ctx)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	list, err := s.albums(ctx, conn)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	var found *immichAlbum
+	for i := range list {
+		if list[i].Name == set.Album || (found == nil && strings.EqualFold(list[i].Name, set.Album)) {
+			found = &list[i]
+			if list[i].Name == set.Album {
+				break
+			}
+		}
+	}
+	kept := keptAlbum{Name: set.Album, SyncedAt: s.deps.Clock.Now()}
+	var photos []keptPhoto
+	if found != nil {
+		kept.Found, kept.AlbumID, kept.Name = true, found.ID, found.Name
+		root, err := base(conn)
+		if err != nil {
+			return home.SyncReport{}, err
+		}
+		c := call(conn, root, "/albums/"+url.PathEscape(found.ID))
+		var full immichAlbum
+		if err := conn.JSON(ctx, c, &full); err != nil {
+			return home.SyncReport{}, fmt.Errorf("idle: read immich album: %w", refused(err))
+		}
+		if full.AssetCount > 0 && len(full.Assets) == 0 {
+			// This Immich does not list an album's assets with it. Better to
+			// fail than to say the album is empty.
+			return home.SyncReport{}, fmt.Errorf("idle: immich album came without its photos: %w", outside.ErrUnreachable)
+		}
+		photos = keep(full.Assets)
+	}
+	report := home.SyncReport{Fetched: len(photos)}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		before, err := listKeptPhotos(ctx, tx)
+		if err != nil {
+			return err
+		}
+		report.Changed = changes(before, photos)
+		if old, err := getKeptAlbum(ctx, tx); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		} else if err != nil || old.Found != kept.Found || old.AlbumID != kept.AlbumID || old.Name != kept.Name {
+			report.Changed++
+		}
+		if err := setKeptAlbum(ctx, tx, kept); err != nil {
+			return err
+		}
+		if err := deleteKeptPhotos(ctx, tx); err != nil {
+			return err
+		}
+		for _, p := range photos {
+			if err := addKeptPhoto(ctx, tx, p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("idle: keep immich album: %w", err)
+	}
+	report.Summary = fmt.Sprintf("%d photos in the album.", len(photos))
+	if found == nil {
+		report.Summary = "No album with that name."
+	}
+	return report, nil
+}
+
+// keep turns an album's assets into what is kept: pictures only, in the
+// album's order, each once, with its size and a color.
+func keep(assets []immichAsset) []keptPhoto {
+	out := make([]keptPhoto, 0, len(assets))
+	seen := map[string]bool{}
+	for _, a := range assets {
+		if a.Type != "IMAGE" || a.Trashed || a.Visibility == "hidden" || a.Visibility == "locked" || seen[a.ID] || len(out) >= maxAlbumPhotos {
+			continue
+		}
+		w, h := a.Width, a.Height
+		if a.Exif != nil && (w <= 0 || h <= 0) {
+			w, h = a.Exif.Width, a.Exif.Height
+			if o := a.Exif.Orientation; o >= 5 && o <= 8 {
+				w, h = h, w
+			}
+		}
+		if w <= 0 || h <= 0 || !validID(a.ID) {
+			continue
+		}
+		seen[a.ID] = true
+		out = append(out, keptPhoto{AssetID: a.ID, SortOrder: len(out), Width: w, Height: h, Color: averageColor(a.Thumbhash), Version: clip(a.Checksum, 200)})
+	}
+	return out
+}
+
+func clip(s string, most int) string { return outside.Clip(s, most) }
+
+// validID is the shape of an id the image route accepts.
+func validID(id string) bool {
+	if id == "" || len(id) > 64 || id[0] == '-' || id[0] == '_' {
+		return false
+	}
+	for _, r := range id {
+		letter := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+		if !letter && r != '-' && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+// changes counts the photos added, taken away or changed between two reads,
+// and one more when only the order moved.
+func changes(before, after []keptPhoto) int {
+	old := make(map[string]keptPhoto, len(before))
+	for _, p := range before {
+		old[p.AssetID] = p
+	}
+	n := 0
+	for _, p := range after {
+		if was, ok := old[p.AssetID]; !ok || was != p {
+			n++
+		}
+		delete(old, p.AssetID)
+	}
+	return n + len(old)
+}
+
+// averageColor is the dominant color of a photo from its ThumbHash (base64,
+// a few bytes Immich keeps for the picture): its average, which is the
+// first three bytes. Neutral gray when there is none or it is not one.
+func averageColor(thumbhash string) string {
+	raw, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(thumbhash, "="))
+	if err != nil || len(raw) < 5 {
+		return neutral
+	}
+	header := int(raw[0]) | int(raw[1])<<8 | int(raw[2])<<16
+	l := float64(header&63) / 63
+	p := float64((header>>6)&63)/31.5 - 1
+	q := float64((header>>12)&63)/31.5 - 1
+	b := l - 2.0/3*p
+	r := (3*l - b + q) / 2
+	g := r - q
+	to := func(v float64) int { return int(min(max(v, 0), 1)*255 + 0.5) }
+	return fmt.Sprintf("#%02x%02x%02x", to(r), to(g), to(b))
+}
+
+// immichSource is the album the last sync kept, with the bytes fetched from
+// Immich as they are asked for, through our own route so the key stays here.
+type immichSource struct{ s *Service }
+
+// Key names the source.
+func (immichSource) Key() string { return ImmichKey }
+
+// Album is what the sync kept. An album that is not there, or that is not
+// the one the settings name now (a sync is on its way), is not found.
+func (i immichSource) Album(ctx context.Context, name string) (Album, error) {
+	kept, err := getKeptAlbum(ctx, i.s.deps.DB)
+	if err != nil {
+		return Album{}, fmt.Errorf("idle: kept album: %w", err)
+	}
+	if !kept.Found || !strings.EqualFold(kept.Name, name) {
+		return Album{State: StateNotFound, Name: name}, nil
+	}
+	rows, err := listKeptPhotos(ctx, i.s.deps.DB)
+	if err != nil {
+		return Album{}, fmt.Errorf("idle: kept photos: %w", err)
+	}
+	album := Album{State: StatePhotos, ID: kept.AlbumID, Name: kept.Name, Photos: make([]Photo, 0, len(rows))}
+	for _, r := range rows {
+		album.Photos = append(album.Photos, Photo{ID: r.AssetID, Width: r.Width, Height: r.Height, Color: r.Color, Version: r.Version})
+	}
+	if len(album.Photos) == 0 {
+		album.State = StateEmpty
+	}
+	return album, nil
+}
+
+// Image fetches the photo's preview from Immich: 1440 pixels on the long
+// edge, which is as much as any slot of ours needs but the biggest. At most
+// 4 MiB and ten seconds; it must be a JPEG, PNG or WebP.
+func (i immichSource) Image(ctx context.Context, id string, _ Size) (Image, error) {
+	if !validID(id) {
+		return Image{}, fmt.Errorf("idle: immich photo %q: %w", id, store.ErrNotFound)
+	}
+	conn, err := kit.Connect(ctx, i.s.deps, ImmichKey)
+	if err != nil {
+		return Image{}, fmt.Errorf("idle: immich image: %w", err)
+	}
+	root, err := base(conn)
+	if err != nil {
+		return Image{}, err
+	}
+	c := call(conn, root, "/assets/"+url.PathEscape(id)+"/thumbnail?size=preview")
+	c.Header.Set("Accept", "image/*")
+	raw, err := conn.Bytes(ctx, c)
+	switch {
+	case outside.StatusOf(err) == http.StatusNotFound:
+		return Image{}, fmt.Errorf("idle: immich photo %q: %w", id, store.ErrNotFound)
+	case err != nil:
+		return Image{}, fmt.Errorf("idle: immich image: %w", refused(err))
+	}
+	kind := http.DetectContentType(raw)
+	if kind != "image/jpeg" && kind != "image/png" && kind != "image/webp" {
+		return Image{}, fmt.Errorf("idle: immich image was not a picture: %w", outside.ErrUnreachable)
+	}
+	return Image{Bytes: raw, ContentType: kind}, nil
+}

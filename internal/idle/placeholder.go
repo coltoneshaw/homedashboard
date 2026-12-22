@@ -222,3 +222,13 @@ func shapeWord(p Photo) string {
 // cover turns a distance in pixels inside an edge into how much of the
 // pixel is covered: 0 outside, 1 a pixel in, smooth between.
 func cover(pixels float64) float64 { return min(max(pixels+0.5, 0), 1) }
+
+// SampleCount is how many sample pictures there are.
+const SampleCount = placeholderCount
+
+// Sample describes the n-th sample picture (0 to SampleCount-1), for the
+// stand-in Immich (internal/mock/immich), which serves the same pictures.
+func Sample(n int) Photo { return placeholderPhoto(n) }
+
+// SampleImage draws the n-th sample picture at a size, as a JPEG.
+func SampleImage(n int, size Size) ([]byte, error) { return draw(n, size) }
