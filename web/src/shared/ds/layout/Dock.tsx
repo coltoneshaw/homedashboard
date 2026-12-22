@@ -142,6 +142,14 @@ The whole box of a face: its button and whatever hangs off it, such as a count.
 */
 function boxOf(face: Element): { left: number; right: number } {
   let { left, right } = face.getBoundingClientRect();
+  // The ring around whoever is here is part of the face's box.
+  const ring = getComputedStyle(face);
+  if (ring.outlineStyle !== 'none') {
+    const reach =
+      (Number.parseFloat(ring.outlineWidth) || 0) + (Number.parseFloat(ring.outlineOffset) || 0);
+    left -= reach;
+    right += reach;
+  }
   for (const part of face.querySelectorAll('*')) {
     const box = part.getBoundingClientRect();
     if (box.width === 0) continue;
@@ -261,8 +269,8 @@ export function Dock({
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
   // Past the last room for four faces and their counts: whoever is here stays, the rest are under Who.
   const areFacesFolded = hasFolded(DOCK_STEPS.facesInWho);
-  let facesGap: 'xs' | 'sm' | 'md' = 'sm';
-  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'xs';
+  let facesGap: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'xl';
+  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'lg';
   if (areFacesFolded) facesGap = 'md';
   const othersLeft = people.reduce(
     (total, person) => total + (person.id === forId ? 0 : person.left),

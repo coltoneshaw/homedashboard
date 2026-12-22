@@ -197,7 +197,7 @@ describe('Dock', () => {
       step: 5,
       row: 850,
       inDock: ['Today', 'Goals', 'Meals', 'Money'],
-      voice: 'pages',
+      voice: 'icons',
       myPage: 'pages',
       pages: 'icon',
       linksQuiet: false,
@@ -283,8 +283,8 @@ describe('Dock', () => {
         }
 
         // Who is here, Done and My page: the same at every width, in the dock or under Pages.
-        // From step 6 only whoever is here keeps a face in the row; the rest are under Who.
-        const isFolded = step >= 6;
+        // From step 5 only whoever is here keeps a face in the row; the rest are under Who.
+        const isFolded = step >= 5;
         const hereIn = words.split(' for ').at(-1);
         const inRow = new Set(
           family.filter((person) => !isFolded || (isHere && person.name === hereIn)),
