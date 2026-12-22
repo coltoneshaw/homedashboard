@@ -162,7 +162,7 @@ type Module interface {
 }
 ```
 
-Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `MetricSource`, `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
+Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `GoalOfferer` ([the plug-in seam](goals/architecture/04-plugin-seam.md)), `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
 
 ## 11. Contracts between modules
 
@@ -170,7 +170,7 @@ Capabilities are optional interfaces found by type assertion: `TodoSource`, `Dat
 |---|---|
 | Today and the personal pages show other modules' tiles | The widget registry |
 | Today opens the calendar and the recipe full screen | Sheets opened by id through the shell |
-| A goal follows a savings pot or a budget category | `MetricSource`: a module publishes numbers others can follow |
+| A goal follows a savings pot or a budget category | `GoalOfferer`: a module offers things that can become goals, and answers the numbers for them ([the plug-in seam](goals/architecture/04-plugin-seam.md)) |
 | One to-do list across chores, tasks, meals and goals | `TodoSource` (exists) |
 | Trips and goal dates on the calendar | `DateContributor` (exists) |
 | Money shows the parents-only goals | Money's board places `goals.goal` |
