@@ -195,8 +195,7 @@
           "name": "Family stars",
           "sizes": [
             "1x1",
-            "2x1",
-            "3x1"
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
