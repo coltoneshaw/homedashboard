@@ -51,6 +51,7 @@ func New(deps home.Deps) *Service {
 func (s *Service) Routes(api huma.API) {
 	s.registerReads(api)
 	s.registerContainerReads(api)
+	s.registerEntryWrites(api)
 }
 
 // view is what one request reads the goals through: who is asking, the
