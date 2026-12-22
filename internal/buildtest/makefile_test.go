@@ -204,18 +204,37 @@ func TestHouseholdOptIn(t *testing.T) {
 	// MAKEFLAGS or GNUMAKEFLAGS in the environment makes make treat it as a
 	// command-line variable, so it is refused, and setting MAKELEVEL does not
 	// get round that.
+	// Nor does any other way the environment can set make up: a variable
+	// assignment of any name, anything after --, an --eval, or MAKEFILES.
 	for _, env := range [][]string{
 		{"MAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKEFLAGS=-k HOUSEHOLD_OK=yes"},
 		{"GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKELEVEL=1", "MAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKELEVEL=1", "GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
+		{"MAKEFLAGS=SOMETHING=else"},
+		{"GNUMAKEFLAGS=-j4 SOMETHING=else"},
+		{"MAKEFLAGS=-k -- SOMETHING"},
+		{"GNUMAKEFLAGS=--"},
+		{"MAKEFLAGS=--eval=x:=1"},
+		{"MAKEFLAGS=-k --eval x:=1"},
+		{"GNUMAKEFLAGS=--eval"},
+		{"MAKEFLAGS=-E x:=1"},
+		{"MAKEFILES=/dev/null"},
 	} {
 		for _, d := range destructive {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
-			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "HOUSEHOLD_OK is in the MAKEFLAGS or GNUMAKEFLAGS environment variable") {
+			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "The environment sets make up to skip this check") {
 				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
 			}
+		}
+	}
+	// Ordinary flags in the environment keep working, and an empty MAKEFILES
+	// is not a makefile.
+	for _, env := range [][]string{{"MAKEFLAGS=-k"}, {"GNUMAKEFLAGS=-j4"}, {"MAKEFLAGS=-k -j4"}, {"MAKEFILES="}} {
+		out, err := runMake(t, env, "migrate-down", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes")
+		if err != nil {
+			t.Fatalf("%q must not stop the opt-in: %v\n%s", env, err, out)
 		}
 	}
 	// From the environment it is not accepted.
