@@ -83,9 +83,10 @@ n8n and scripts ──service token───────────────
                                      dashboard (one container): Go API + embedded React UI,
                                      workers, live events, webhook delivery
                                                    │
-                                        Postgres (CNPG)     webhooks out to n8n
+                                        Postgres            webhooks out to n8n
 ```
 
+- **Where it runs.** The dashboard and Postgres run on the living-room Raspberry Pi, which also drives the wall screen; the proxy stays in the cluster [PLT-2].
 - **One deployable.** The Go binary serves the API and the built React app.
 - **The dashboard owns its data.** Outside systems are synced into Postgres by workers, so the UI stays fast and still renders when an integration is down [DEV-8].
 - **Integrations are adapters** behind small interfaces, each with a recorded stand-in for tests.

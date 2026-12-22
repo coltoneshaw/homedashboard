@@ -255,9 +255,9 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | ID | Requirement | Source | Status |
 |---|---|---|---|
 | PLT-1 | Custom-built, fully modifiable, no dashboard subscription or proprietary ecosystem | spec | Decided |
-| PLT-2 | App and data run in the homelab; the Pi is a disposable display client | spec | Decided |
+| PLT-2 | The app and its database run on the living-room Raspberry Pi, which also drives the wall screen. The Pi is not disposable: its database is backed up off the device, and a restore is tested, before real accounts are connected | 22 December | Decided |
 | PLT-3 | Extensible with more integrations | spec | Decided |
-| PLT-5 | This is a life management system in two parts: a server in the cluster that holds the database and is the hub everything goes through, and clients on top of it (wall screen, phones, laptops) | interview | Decided |
+| PLT-5 | This is a life management system in two parts: a server that holds the database and is the hub everything goes through (on the Pi, PLT-2), and clients on top of it (wall screen, phones, laptops) | interview | Decided |
 | PLT-6 | The server is API-first: everything the UI can do is available through a documented API with service tokens, so other tools can read and write | interview | Proposed |
 | PLT-7 | The server sends events as webhooks (task assigned, chore done, goal reached, and so on) that n8n can react to | interview | Proposed |
 | PLT-8 | n8n, already in the cluster, handles the long tail of glue automations instead of each being hard-coded in the server | interview | Proposed, split Open |
@@ -271,6 +271,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 - Which integrations live in the server and which in n8n (PLT-8).
 - Access away from home through the external ingress: leaning yes, the owner still deciding.
 - Authentik group and permission design (PRO-9).
+- Whether the Pi's disk is encrypted: it holds the family's data in the living room, and an encrypted disk normally needs a passphrase after a power cut (PLT-2).
 - Whether the Mac mini can AirDrop on request (MEA-9).
 
 ## 5. Existing environment (beekeeper cluster, surveyed 2026-12-14)
@@ -279,10 +280,10 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 
 | Area | What exists | Implication |
 |---|---|---|
-| Cluster | Talos Kubernetes (1 control plane, 3 workers), Flux GitOps, Gitea, Woodpecker CI | Deploy as a normal cluster app via a PR to the beekeeper repo |
+| Cluster | Talos Kubernetes (1 control plane, 3 workers), Flux GitOps, Gitea, Woodpecker CI | The app itself runs on the Pi (PLT-2). The cluster's proxy still routes to it, set by a PR to the beekeeper repo |
 | App conventions | bjw-s `app-template` HelmRelease, iSCSI PVC, VolSync backups, SOPS secrets, non-root containers, pinned image tags | Follow `beekeeper/docs/ADDING-AN-APP.md` |
 | Ingress and auth | Traefik internal (LAN) with Authentik forward-auth; Traefik external needs a device certificate | Phones and laptops get SSO for free. The kiosk needs its own way in |
-| Database | CloudNativePG operator in use by several apps | Postgres is available the standard way |
+| Database | CloudNativePG operator in use by several apps | Not used: Postgres runs beside the app on the Pi (PLT-2) |
 | Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.example.com`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
 | Local AI limits | One model loaded at a time, one request at a time; idle models unload after 10 minutes | First voice request after idle will be slow while the model loads |
 | Speech-to-text | Nothing deployed (no Whisper or similar found) | Must be added for the mic feature |
@@ -318,3 +319,4 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 21:** Stars carry over and are banked as a family. Admin does not need to be pretty or fun, but there will be a lot of it. Asked for everything, designs included, to be drafted; designs rendered with Playwright, checked, and saved under `docs/design/`.
 - **2026-12-14, round 22:** Themes should swap components (a banner and the colour scheme) as preconfigured presets. Parents earn stars for the family too. No PIN for spending stars; the PIN is only there so real numbers are not shown to a passer-by.
 - **2026-12-14, round 23:** Designs approved to build from. Build it modular with reusable components on the agreed backend; wall first, scaling to laptop and phone.
+- **2026-12-22:** The app and its database run on the living-room Raspberry Pi, not in the cluster. The same Pi drives the wall screen (PLT-2).

@@ -1,5 +1,7 @@
 # Staging manifests (drafts)
 
+**Not the current plan:** since 22 December the app runs on the living-room Raspberry Pi from `deploy/compose.yml` (PLT-2 in `docs/requirements.md`).
+
 **These are drafts. Do not apply them to any cluster.** Several values are placeholders that would fail or point at the wrong thing, and nothing here has been checked against the live cluster. Any deploy, to staging or production, is the owner's to approve.
 
 They describe homedashboard at `home-staging.example.com`: a namespace, a CloudNativePG database, the app Deployment and Service, and a Traefik IngressRoute behind Authentik forward-auth. They assume the CloudNativePG and Traefik CRDs already exist. `postgres.yaml` uses the upstream CloudNativePG API, `postgresql.cnpg.io/v1`; the version beekeeper runs is not confirmed.
