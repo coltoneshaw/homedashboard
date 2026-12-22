@@ -313,7 +313,7 @@ try {
     for (const path of pages) {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1000);
         const found = await page.evaluate(measure);
         if (found.tiles === 0) {
           // A page with no tiles can still scroll sideways.

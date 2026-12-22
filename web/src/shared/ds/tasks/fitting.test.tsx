@@ -6,9 +6,10 @@ import { TaskListBlock } from './TaskListBlock';
 
 /*
 jsdom has no layout. Every box is `box` tall and the nth child of a box is 40
-tall, sitting under the ones before it (as in layout/useFitting.test).
+tall, sitting under the ones before it, and the "+N more" line is 24 tall.
 */
 const row = 40;
+const line = 24;
 
 function layout(box: number) {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
@@ -16,7 +17,8 @@ function layout(box: number) {
     this: HTMLElement,
   ) {
     const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
-    return { top: 0, bottom: place < 0 ? box : (place + 1) * row, height: row } as DOMRect;
+    const height = this.dataset['more'] === undefined ? row : line;
+    return { top: 0, bottom: place < 0 ? box : place * row + height, height } as DOMRect;
   });
 }
 
@@ -34,7 +36,10 @@ const sizes = [
   { box: 247, shown: names, more: null },
   { box: 200, shown: names, more: null },
   { box: 160, shown: names, more: null },
+  { box: 144, shown: ['Bins', 'Dishes', 'Laundry'], more: '+1 more' },
+  { box: 130, shown: ['Bins', 'Dishes'], more: '+2 more' },
   { box: 120, shown: ['Bins', 'Dishes'], more: '+2 more' },
+  { box: 64, shown: ['Bins'], more: '+3 more' },
   { box: 40, shown: ['Bins'], more: '+3 more' },
 ];
 

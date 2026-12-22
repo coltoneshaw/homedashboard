@@ -103,8 +103,7 @@ its block is written the next way down, and past the last it is left out
 and counted in the "+N more" under its person's name.
 */
 function formsOf(event: PersonEvent): readonly Form[] {
-  if (event.joined)
-    return event.joined.place === 'start' ? ['full', 'two', 'line', 'title'] : ['title'];
+  if (event.joined?.place === 'start') return ['full', 'two', 'line', 'title'];
   return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
 }
 

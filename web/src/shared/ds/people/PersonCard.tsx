@@ -58,10 +58,12 @@ export function PersonCard({
   const left = todos.filter((todo) => !todo.isDone).length;
   const capped = limit === undefined ? todos : todos.slice(0, limit);
   // What the card has room for, then "+N more" for the rest.
-  const { ref, shown: room } = useFitting<HTMLDivElement>(
-    1,
-    capped.map((todo) => todo.id).join('|'),
-  );
+  // Short of room, the goal's drawing goes before a job does (level 1), then its line (level 2).
+  const {
+    ref,
+    shown: room,
+    level,
+  } = useFitting<HTMLDivElement>(3, capped.map((todo) => todo.id).join('|'));
   const shown = capped.slice(0, room ?? capped.length);
   const hidden = todos.slice(shown.length);
   const hiddenLeft = hidden.filter((todo) => !todo.isDone).length;
@@ -86,7 +88,7 @@ export function PersonCard({
       ) : (
         who
       )}
-      <Stack gap="sm" ref={ref} className={pick(fit, 'room')}>
+      <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
         {shown.map((todo) => (
           <TickRow
             key={todo.id}
@@ -101,10 +103,10 @@ export function PersonCard({
           <MoreLine count={hidden.length} {...(onOpen ? { onOpen } : {})} />
         ) : null}
       </Stack>
-      {goal ? (
+      {goal && level < 2 ? (
         <Stack gap="xs" mt="auto">
           <Text size="sm">{goal}</Text>
-          {goalDrawing}
+          {level === 0 ? goalDrawing : null}
         </Stack>
       ) : null}
     </Tile>
