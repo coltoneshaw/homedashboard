@@ -1,0 +1,13 @@
+.track {
+  flex: 1;
+  height: var(--mantine-spacing-xs);
+  border-radius: var(--mantine-radius-xl);
+  overflow: hidden;
+  background: var(--wall-daylight-night);
+}
+
+.fill {
+  width: var(--through);
+  height: 100%;
+  background: var(--wall-daylight-day);
+}

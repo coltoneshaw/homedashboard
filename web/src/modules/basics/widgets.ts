@@ -1,5 +1,7 @@
 import { defineWidget, fieldSettings } from '@/shared/board';
 import { everySize } from '@/shared/ds';
+import { ClockPreview, ClockTile } from './ClockTile';
+import type { ClockSettings } from './ClockTile';
 import { CountdownTile, NoteTile, NumberTile, ProgressTile } from './BasicTiles';
 import type {
   CountdownSettings,
@@ -154,4 +156,34 @@ export const progressWidget = defineWidget({
   }),
   preview: { title: 'Swimming lessons', follow: '', done: 6, of: 10, drawing: 'ring' },
   Component: ProgressTile,
+});
+
+export const clockWidget = defineWidget({
+  id: 'basics.clock',
+  name: 'Clock',
+  sizes: ['2x1', '1x1', '1x2', '2x2', '3x2', '4x1'],
+  ...fieldSettings<ClockSettings>({
+    defaults: { hours: '12', showSeconds: false, showDate: true },
+    fields: [
+      {
+        kind: 'select',
+        key: 'hours',
+        label: 'Hours',
+        options: [
+          { value: '12', label: '12 hour (7:42 am)' },
+          { value: '24', label: '24 hour (07:42)' },
+        ],
+      },
+      { kind: 'switch', key: 'showDate', label: 'Show the day and date' },
+      {
+        kind: 'switch',
+        key: 'showSeconds',
+        label: 'Show seconds',
+        description: 'Only when the tile is two across or wider.',
+      },
+    ],
+  }),
+  emptyState: { 'GET /sun': () => ({ configured: false, sunrise: '', sunset: '' }) },
+  Preview: ClockPreview,
+  Component: ClockTile,
 });

@@ -4953,6 +4953,11 @@
           "parentOnly": {
             "type": "boolean"
           },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "pin": {
             "pattern": "^[0-9]{4,8}$",
             "type": "string"
@@ -10029,7 +10034,7 @@
         ]
       },
       "post": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nNobody says who they are first: no two people share a PIN, so the PIN says it. Only on an enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and 429, with Retry-After, while the device is locked out after five wrong in a row.",
         "operationId": "start-pin-session",
         "requestBody": {
           "content": {
