@@ -9,13 +9,14 @@ interface Mark {
 
 /**
 Marks written for one day moved to another: those before it are as they were
-(a missed one that was still open is missed), it is `now`, those after are open.
+(one still open is missed, a stale `now` is done), it is `now`, those after are open.
 */
 function around(marks: readonly Mark[], at: number): readonly Mark[] {
   return marks.map((mark, index) => {
     if (index === at) return { ...mark, state: 'now' };
     if (index > at) return { ...mark, state: 'open' };
-    return mark.state === 'open' ? { ...mark, state: 'missed' } : mark;
+    if (mark.state === 'open') return { ...mark, state: 'missed' };
+    return mark.state === 'now' ? { ...mark, state: 'done' } : mark;
   });
 }
 

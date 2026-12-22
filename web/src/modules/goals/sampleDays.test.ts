@@ -29,3 +29,22 @@ describe('the sample goals follow the clock', () => {
     expect(marks.findIndex((mark) => mark.state === 'now')).toBe(month);
   });
 });
+
+describe('the week marks have one day marked now', () => {
+  it.each([
+    { name: 'a Monday', today: '2026-12-14', index: 0 },
+    { name: 'a Thursday', today: '2026-12-17', index: 3 },
+    { name: 'a Friday', today: '2026-12-18', index: 4 },
+    { name: 'a Sunday', today: '2026-12-20', index: 6 },
+  ])('$name: only today is now', ({ today, index }) => {
+    const weekly = goalsOn(sampleGoals, today).filter(
+      (goal) => goal.progress.kind === 'rhythm' && goal.progress.marks.length === 7,
+    );
+    expect(weekly.length).toBeGreaterThan(0);
+    for (const goal of weekly) {
+      const marks = goal.progress.kind === 'rhythm' ? goal.progress.marks : [];
+      const now = marks.map((mark, at) => (mark.state === 'now' ? at : -1)).filter((at) => at >= 0);
+      expect(now).toEqual([index]);
+    }
+  });
+});
