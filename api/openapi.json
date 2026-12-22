@@ -381,10 +381,20 @@
               "array",
               "null"
             ]
+          },
+          "notConnected": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarNotConnected"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
-          "events"
+          "events",
+          "notConnected"
         ],
         "type": "object"
       },
@@ -515,6 +525,27 @@
         "required": [
           "name",
           "response"
+        ],
+        "type": "object"
+      },
+      "CalendarNotConnected": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "enum": [
+              "never",
+              "lost"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "reason"
         ],
         "type": "object"
       },

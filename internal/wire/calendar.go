@@ -98,6 +98,19 @@ type CalendarEventInput struct {
 // CalendarEventList is the answer from GET /api/v1/calendar/events.
 type CalendarEventList struct {
 	Events []CalendarEvent `json:"events"`
+	// NotConnected is each parent whose Google calendar is not giving
+	// events: never connected, or lost. Empty when every parent is
+	// connected. It names no account and carries no error text.
+	NotConnected []CalendarNotConnected `json:"notConnected"`
+}
+
+// CalendarNotConnected is a parent whose Google calendar is missing from
+// the wall.
+type CalendarNotConnected struct {
+	PersonID int64 `json:"personId"`
+	// Reason is never (they have not connected) or lost (they did, and the
+	// permission was taken back or reading has been failing).
+	Reason string `json:"reason" enum:"never,lost" tstype:"'never' | 'lost'"`
 }
 
 // CalendarFeed is one calendar the wall can be fed from, as a parent

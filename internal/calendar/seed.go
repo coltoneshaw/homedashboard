@@ -32,6 +32,15 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		}
 		feeds[who] = f.ID
 	}
+	// Haley is connected, Colton is not, so the wall shows its notice. The
+	// sealed value is not a real permission and is never opened.
+	haley, err := env.DB.IntegrationAccountSave(ctx, Google, env.P("Haley"), "sample", "")
+	if err != nil {
+		return fmt.Errorf("calendar: seed: %w", err)
+	}
+	if err := env.DB.IntegrationAccountChecked(ctx, haley.ID, "", ""); err != nil {
+		return fmt.Errorf("calendar: seed: %w", err)
+	}
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
 	samples := []event{
 		{FeedID: feeds["Colton"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10)},

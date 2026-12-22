@@ -196,6 +196,40 @@ func (s *Service) listEvents(ctx context.Context, in *listEventsInput) (*eventsO
 		e := &events[i]
 		out.Body.Events = append(out.Body.Events, toWireEvent(e))
 	}
+	if out.Body.NotConnected, err = s.notConnected(ctx); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return out, nil
+}
+
+// notConnected is the active parents whose Google calendar is not being
+// read: no connection (never), or one that has failed on its last try (lost).
+func (s *Service) notConnected(ctx context.Context) ([]wire.CalendarNotConnected, error) {
+	people, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: not connected: %w", err)
+	}
+	accounts, err := s.deps.DB.IntegrationAccounts(ctx, Google)
+	if err != nil {
+		return nil, fmt.Errorf("calendar: not connected: %w", err)
+	}
+	lost := make(map[int64]bool, len(accounts))
+	for i := range accounts {
+		lost[accounts[i].PersonID] = accounts[i].Failure != ""
+	}
+	out := []wire.CalendarNotConnected{}
+	for i := range people {
+		p := &people[i]
+		if p.Role != auth.RoleParent {
+			continue
+		}
+		switch failed, connected := lost[p.ID]; {
+		case !connected:
+			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "never"})
+		case failed:
+			out = append(out, wire.CalendarNotConnected{PersonID: p.ID, Reason: "lost"})
+		}
+	}
 	return out, nil
 }
 

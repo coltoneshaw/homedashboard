@@ -276,6 +276,24 @@ export interface CalendarEventInput {
  */
 export interface CalendarEventList {
   events: CalendarEvent[];
+  /**
+   * NotConnected is each parent whose Google calendar is not giving
+   * events: never connected, or lost. Empty when every parent is
+   * connected. It names no account and carries no error text.
+   */
+  notConnected: CalendarNotConnected[];
+}
+/**
+ * CalendarNotConnected is a parent whose Google calendar is missing from
+ * the wall.
+ */
+export interface CalendarNotConnected {
+  personId: number /* int64 */;
+  /**
+   * Reason is never (they have not connected) or lost (they did, and the
+   * permission was taken back or reading has been failing).
+   */
+  reason: 'never' | 'lost';
 }
 /**
  * CalendarFeed is one calendar the wall can be fed from, as a parent
