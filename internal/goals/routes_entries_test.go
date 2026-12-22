@@ -158,6 +158,7 @@ func TestVoidEntry(t *testing.T) {
 		status int
 	}{
 		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK},
+		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK},
 		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, 0, http.StatusOK},
 		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden},
 		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden},
