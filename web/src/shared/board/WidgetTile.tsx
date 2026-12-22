@@ -47,6 +47,10 @@ interface Frame {
   title?: string;
   hint?: string;
   /**
+  What the marks and shades on the tile mean, behind an info button in its label row.
+  */
+  info?: ReactNode;
+  /**
   Who it belongs to. The theme turns this into a colour; a widget never names one.
   */
   owner?: Owner;
@@ -342,6 +346,7 @@ export function WidgetTile<Data = never>({
   label,
   title = label,
   hint,
+  info,
   owner,
   emphasis = 'normal',
   count,
@@ -360,6 +365,7 @@ export function WidgetTile<Data = never>({
       name={title}
       {...tone(owner, emphasis)}
       {...(hint ? { hint } : {})}
+      {...(info ? { info } : {})}
       {...(count === undefined ? {} : { count })}
       {...(countLabel === undefined ? {} : { countLabel })}
       {...(onOpen ? { onOpen } : {})}

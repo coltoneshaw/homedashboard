@@ -1,14 +1,10 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import {
-  BudgetTile,
-  BudgetUsedTile,
-  DaysLeftTile,
-  SavingsTile,
-  SpendCalendarTile,
-  WentTile,
-  YearSoFarTile,
-} from './MoneyTiles';
+import { BudgetTile } from './LimitsTile';
+import { YearSoFarTile } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
+import { SavingsTile } from './SavingsTile';
+import { SpendCalendarTile, WentTile } from './SpendTiles';
+import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
 import {
   KidBuysTile,
   KidClimbTile,
@@ -48,7 +44,7 @@ export const budgetUsedWidget = defineWidget({
   id: 'money.used',
   needs: BUDGET,
   name: 'Budget used',
-  sizes: ['1x1'],
+  sizes: ['1x1', '2x1', '2x2'],
   parse: noSettings,
   emptyState: nothingSpent,
   Component: BudgetUsedTile,
@@ -67,8 +63,8 @@ export const daysLeftWidget = defineWidget({
 export const budgetWidget = defineWidget({
   id: 'money.budget',
   needs: BUDGET,
-  name: "This month's budget",
-  sizes: ['2x2', '2x3', '3x2', '1x3'],
+  name: 'Against the limits',
+  sizes: ['2x2', '2x1', '1x1'],
   parse: noSettings,
   emptyState: nothingSpent,
   Component: BudgetTile,
@@ -90,7 +86,7 @@ export const spendCalendarWidget = defineWidget({
   id: 'money.spending',
   needs: BUDGET,
   name: 'Spending day by day',
-  sizes: ['2x2'],
+  sizes: ['2x2', '2x1', '1x1'],
   parse: noSettings,
   emptyState: nothingSpent,
   Component: SpendCalendarTile,
@@ -100,7 +96,7 @@ export const wentWidget = defineWidget({
   id: 'money.went',
   needs: BUDGET,
   name: 'Where the money went',
-  sizes: ['2x1'],
+  sizes: ['2x1', '1x1', '2x2'],
   parse: noSettings,
   emptyState: nothingSpent,
   Component: WentTile,
@@ -110,7 +106,7 @@ export const savingsWidget = defineWidget({
   id: 'money.savings',
   needs: BUDGET,
   name: 'All savings',
-  sizes: ['2x1'],
+  sizes: ['2x1', '1x1'],
   parse: noSettings,
   emptyState: nothingSpent,
   Component: SavingsTile,

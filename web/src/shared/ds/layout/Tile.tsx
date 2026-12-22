@@ -1,5 +1,5 @@
-import { Box, Group, Indicator, Stack, VisuallyHidden } from '@mantine/core';
-import { IconArrowsMaximize, IconClock, IconClockOff } from '@tabler/icons-react';
+import { Box, Group, Indicator, Popover, Stack, VisuallyHidden } from '@mantine/core';
+import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
@@ -75,6 +75,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   */
   size?: TileSize;
   /**
+  What the marks and shades on the tile mean. Shows an info button in the
+  label row that opens it; the tile itself carries no key.
+  */
+  info?: ReactNode;
+  /**
   Small controls at the end of the label row, such as a settings button.
   */
   actions?: ReactNode;
@@ -97,6 +102,7 @@ export function Tile({
   count: ownCount = 0,
   countLabel = 'to do',
   size: ownSize,
+  info,
   actions,
   h = '100%',
   children,
@@ -157,6 +163,19 @@ export function Tile({
                     <Text size="sm" tone="quiet" truncate="end">
                       {hint}
                     </Text>
+                  ) : null}
+                  {info ? (
+                    <Popover position="bottom-end" withArrow>
+                      <Popover.Target>
+                        <IconButton
+                          kind="ghost"
+                          my="calc(var(--mantine-spacing-sm) * -1)"
+                          label={`What the marks on ${name} mean`}
+                          icon={IconInfoCircle}
+                        />
+                      </Popover.Target>
+                      <Popover.Dropdown>{info}</Popover.Dropdown>
+                    </Popover>
                   ) : null}
                   {actions}
                   {frame?.when ? (

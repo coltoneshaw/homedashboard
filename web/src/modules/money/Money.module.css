@@ -1,0 +1,103 @@
+/*
+The Money tiles at each size. Lengths come from the theme spacing.
+*/
+
+/* A progress bar is 6 tall at most, its today mark 12 (design review, 22 December). */
+.bar {
+  position: relative;
+  height: calc(var(--mantine-spacing-xs) * 1.5);
+  border-radius: var(--mantine-spacing-xs);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.fill {
+  height: 100%;
+  border-radius: var(--mantine-spacing-xs);
+}
+
+.mark {
+  position: absolute;
+  top: calc(var(--mantine-spacing-xs) * -0.75);
+  height: calc(var(--mantine-spacing-xs) * 3);
+  width: calc(var(--mantine-spacing-xs) * 0.5);
+  border-radius: calc(var(--mantine-spacing-xs) * 0.25);
+  transform: translateX(-50%);
+}
+
+/* The days of the month as a strip of thin marks, 6 tall. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(31, 1fr);
+  gap: calc(var(--mantine-spacing-xs) * 0.5);
+  height: calc(var(--mantine-spacing-xs) * 1.5);
+}
+
+.day {
+  border-radius: calc(var(--mantine-spacing-xs) * 0.5);
+}
+
+.dot {
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-sm);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* The spending calendar. */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: calc(var(--mantine-spacing-xs) * 1.25);
+}
+
+.square {
+  aspect-ratio: 1;
+  border-radius: calc(var(--mantine-spacing-xs) * 1.5);
+}
+
+.square[data-later] {
+  aspect-ratio: auto;
+  height: calc(var(--mantine-spacing-xs) * 1.5);
+  align-self: center;
+}
+
+/* Cells after the month ends take no more height than a day still to come. */
+.square[data-after] {
+  aspect-ratio: auto;
+  height: calc(var(--mantine-spacing-xs) * 1.5);
+}
+
+.square[data-today] {
+  outline: calc(var(--mantine-spacing-xs) * 0.75) solid var(--mantine-color-text);
+  outline-offset: calc(var(--mantine-spacing-xs) * 0.5);
+}
+
+/* The big number of a tile: 56 on the wall, 22 on the phone. */
+.big {
+  font-family: var(--mantine-font-family-headings);
+  font-weight: var(--mantine-heading-font-weight);
+  font-size: var(--mantine-h1-font-size);
+  line-height: 1;
+}
+
+.big[data-phone] {
+  font-size: calc(var(--mantine-spacing-xl) * 1.1);
+}
+
+/* A label that cuts off with an ellipsis instead of running out of its box. */
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.caption {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* A list row with a hairline under it, so long lists read as rows without a key. */
+.row + .row {
+  border-top: calc(var(--mantine-spacing-xs) * 0.25) solid
+    color-mix(in srgb, var(--mantine-color-text) 10%, transparent);
+}

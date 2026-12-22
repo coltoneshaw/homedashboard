@@ -51,15 +51,15 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
-    // The pot is not a limit: it is something to follow, not a bar here.
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toHaveTextContent('Eating out');
-    expect(rows[0]).toHaveTextContent('132%');
-    expect(rows[1]).toHaveTextContent('Kids activities');
-    expect(rows[1]).toHaveTextContent('72%');
-    expect(rows[2]).toHaveTextContent('Groceries');
-    expect(screen.getByText('1 of 3 at their limit')).toBeVisible();
-    expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
+    // The first line counts them; the pot is not a limit, so it is not a bar here.
+    expect(rows).toHaveLength(4);
+    expect(rows[0]).toHaveTextContent('1 over · 0 close · 2 on track');
+    expect(rows[1]).toHaveTextContent('Eating out');
+    expect(rows[1]).toHaveTextContent('132%');
+    expect(rows[1]).toHaveTextContent('Over the limit');
+    expect(rows[2]).toHaveTextContent('Kids activities');
+    expect(rows[2]).toHaveTextContent('72%');
+    expect(rows[3]).toHaveTextContent('Groceries');
   });
 
   it('does not label the budget as sample content', async () => {
@@ -77,10 +77,10 @@ describe('MoneyPage', () => {
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Fi's pocket money");
-    expect(rows[0]).toHaveTextContent('25%');
-    expect(screen.getByText('Every category has room left')).toBeVisible();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('0 over · 0 close · 1 on track');
+    expect(rows[1]).toHaveTextContent("Fi's pocket money");
+    expect(rows[1]).toHaveTextContent('25%');
     expect(
       within(screen.getByRole('list', { name: 'Budget by category' })).queryByText('Groceries'),
     ).toBeNull();
@@ -115,7 +115,7 @@ describe('MoneyPage', () => {
     expect(await screen.findByText('Budget used')).toBeVisible();
     expect(await screen.findByRole('img', { name: '14 of 31 days gone' })).toBeVisible();
     expect(screen.getByText('17')).toBeVisible();
-    expect(screen.getByRole('progressbar', { name: /Budget \d+ percent used/ })).toBeVisible();
+    expect(screen.getByRole('img', { name: /Budget \d+ percent used/ })).toBeVisible();
   });
 
   it('has no sample tiles left', async () => {
