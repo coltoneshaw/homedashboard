@@ -412,6 +412,8 @@ If the proxy is on the host rather than in the stack, it connects from the bridg
 
 The proxy must set or append `X-Forwarded-For` (Traefik, nginx's `proxy_add_x_forwarded_for` and Caddy do). The app reads the list from the right and takes the first address that is not a trusted proxy, so a client cannot choose its own address by sending the header. Trust only proxies you run. Do not publish the app's port past the proxy: a request that reaches the port directly from a trusted range could say anything.
 
+The proxy has to keep the real client address for any of this to work. If it sends its own or an internal address in `X-Forwarded-For`, the app cannot tell where a screen is, so the "another network" warning on a screen claim cannot be relied on: a claim from outside can read as the same network, and the per-address limits are shared by every client the proxy hides. The parent's confirm and the screen's description are what protect a claim. To get real addresses the proxy must keep them (for Kubernetes: `externalTrafficPolicy: Local` or PROXY protocol). This is advice, not a requirement.
+
 A screen and a parent are on the same network, for the claim warning, when both addresses share a /24, or both are inside the same private block (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), or share a /64 for IPv6.
 
 ### Sign-in through Authentik (forward-auth)

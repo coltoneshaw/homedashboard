@@ -223,7 +223,7 @@ func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, er
 // trusted proxy, the one it is forwarding for. A proxy appends the address it
 // saw to X-Forwarded-For, and everything before that is whatever the client
 // wrote, so the list is read from the right and the first address that is not
-// a trusted proxy is the client. Every X-Forwarded-For line counts, joined in
+// a trusted proxy is the client. An entry may carry a port. Every X-Forwarded-For line counts, joined in
 // order, because a proxy may add a line of its own instead of appending. A list of nothing but proxies is the
 // leftmost of them; one with an entry that is not an address is the peer's.
 func (s *Service) ClientIP(remoteAddr string, header func(name string) []string) string {
@@ -237,8 +237,8 @@ func (s *Service) ClientIP(remoteAddr string, header func(name string) []string)
 	entries := strings.Split(strings.Join(header("X-Forwarded-For"), ","), ",")
 	var leftmost string
 	for i := len(entries) - 1; i >= 0; i-- {
-		addr, err := netip.ParseAddr(strings.TrimSpace(entries[i]))
-		if err != nil {
+		addr, ok := forwardedAddr(entries[i])
+		if !ok {
 			return host
 		}
 		addr = addr.Unmap()
@@ -251,6 +251,20 @@ func (s *Service) ClientIP(remoteAddr string, header func(name string) []string)
 		return host
 	}
 	return leftmost
+}
+
+// forwardedAddr reads one X-Forwarded-For entry: an address, optionally with
+// a port ("198.51.100.1:5000", "[2001:db8::1]:5000") or in brackets alone.
+func forwardedAddr(entry string) (netip.Addr, bool) {
+	entry = strings.TrimSpace(entry)
+	if ap, err := netip.ParseAddrPort(entry); err == nil {
+		return ap.Addr(), true
+	}
+	if strings.HasPrefix(entry, "[") && strings.HasSuffix(entry, "]") {
+		entry = entry[1 : len(entry)-1]
+	}
+	addr, err := netip.ParseAddr(entry)
+	return addr, err == nil
 }
 
 func (s *Service) trusted(remoteAddr string) bool {

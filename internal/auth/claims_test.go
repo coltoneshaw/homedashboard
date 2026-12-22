@@ -37,6 +37,10 @@ func TestClientIPReadsForwardedForFromTheRight(t *testing.T) {
 		{"spoofed left entry, real one on the right", proxyAddr, "192.0.2.50", []string{"10.42.0.1, 192.0.2.50"}},
 		{"an untrusted peer sending a trusted address", "203.0.113.5:4000", "203.0.113.5", []string{"10.42.0.1"}},
 		{"malformed entry on the right", proxyAddr, "10.42.0.7", []string{"192.0.2.50, 999.1.1.1"}},
+		{"v4 with a port", proxyAddr, "198.51.100.1", []string{"198.51.100.1:51234"}},
+		{"v4 with a port after a chain", proxyAddr, "198.51.100.1", []string{"1.2.3.4, 198.51.100.1:51234, 10.42.0.9:80"}},
+		{"bracketed v6 with a port", proxyAddr, "2001:db8::1", []string{"[2001:db8::1]:51234"}},
+		{"bracketed v6 alone", proxyAddr, "2001:db8::1", []string{"[2001:db8::1]"}},
 		{"empty header value", proxyAddr, "10.42.0.7", []string{""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
