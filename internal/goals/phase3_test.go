@@ -538,8 +538,9 @@ func TestGoalsSwitchedOff(t *testing.T) {
 
 func goalTodoIDs(t *testing.T, c *apitest.Client) []string {
 	t.Helper()
-	var ids []string
-	for _, td := range read[wire.TodoList](t, c, "/api/v1/todos?source=goal&date="+march10.String()).Items {
+	items := read[wire.TodoList](t, c, "/api/v1/todos?source=goal&date="+march10.String()).Items
+	ids := make([]string, 0, len(items))
+	for _, td := range items {
 		ids = append(ids, td.ID)
 	}
 	return ids
