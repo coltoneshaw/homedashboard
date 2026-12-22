@@ -9,7 +9,7 @@ A widget type is one kind of tile a parent can put on a board: a note, a countdo
 export const noteWidget = defineWidget({
   id: 'basics.note', // "<module id>.<name>"
   name: 'A note', // what the gallery calls it
-  sizes: everySize('2x1'), // any shape; it starts 2 across, 1 down
+  sizes: everySize('2x1'), // every shape: the four basic widgets only; it starts 2 across, 1 down
   isRepeatable: true, // a board can hold many
   ...fieldSettings<NoteSettings>({
     defaults: { title: 'Note', words: '' },
@@ -46,7 +46,9 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
    | One for each thing | One per goal, per room, per person. The board names each tile after the thing | `useChoices` |
    | Any number | A parent adds as many as they like and fills each in: a note, a countdown | `isRepeatable: true` |
 
-2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. A widget that draws itself sensibly at any shape uses `everySize('2x1')`. The component is given `size` and decides what to leave out when small.
+2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. Each size a widget lists is its own designed view: it shows something different, chosen on purpose, not the same view with detail left out. The clock shows the time when small, adds the next calendar event at 2 wide, and adds the agenda at 2 by 2. The component is given `size` and draws the view for that size.
+
+   A widget lists only the sizes drawn on its module's approved size sheet (Tracy draws one per module). No drawing, no size. `everySize(...)` claims all 15 shapes and is for the four basic widgets (note, countdown, number, progress) only, until their size sheet is approved; a new widget does not use it.
 
    A list tile draws its rows with `RowList` and `ListRow`, asks `rowsForSize(size, [3, 7, 11])` how many fit (one, two, three cells tall) and passes the full count as `total` for "And N more". `countOf(3, 'transaction')` writes "3 transactions".
 
