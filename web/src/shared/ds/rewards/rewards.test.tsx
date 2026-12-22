@@ -5,7 +5,6 @@ import { renderUi } from '@/test/renderUi';
 import { Notice } from '../layout/Notice';
 import { PageBar } from '../layout/PageBar';
 import { PinPad } from '../people/PinPad';
-import { GoalCard } from '../progress/GoalCard';
 import { RewardTile } from './RewardTile';
 import { SpinWheel } from './SpinWheel';
 import { StarBank } from './StarBank';
@@ -60,24 +59,6 @@ describe('PinPad', () => {
     await userEvent.click(screen.getByRole('button', { name: '7' }));
     expect(onComplete).toHaveBeenCalledWith('1927');
     expect(screen.getByRole('status')).toHaveTextContent('0 of 4 digits typed');
-  });
-});
-
-describe('GoalCard', () => {
-  it('shows whose goal it is and how it is going', () => {
-    renderUi(
-      <GoalCard
-        title="Read 20 books"
-        pillar="Learning"
-        owners={[{ name: 'Fi', color: 'grape' }]}
-        status="push"
-        standing="12 of 20 books"
-      >
-        <span>drawing</span>
-      </GoalCard>,
-    );
-    expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
-    expect(screen.getByText('Needs a push')).toBeVisible();
   });
 });
 

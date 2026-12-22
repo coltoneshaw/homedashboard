@@ -1,6 +1,6 @@
-import { displaysFor } from '@/shared/ds';
-import type { GoalDisplay } from '@/shared/ds';
 import type { Goal } from './goalsFixtures';
+import { displaysFor } from './parts/goalProgress';
+import type { GoalDisplay } from './parts/goalProgress';
 
 /**
 True when a goal has enough months behind it to draw as a chart over time.

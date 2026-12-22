@@ -1,5 +1,6 @@
 import { sampleLadder, sampleWeekMarks, sampleYearMarks } from '@/shared/sample/sampleWeek';
-import type { GoalDisplay, GoalProgress, GoalStatusName, TileSize } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
+import type { GoalDisplay, GoalProgress, GoalStatusName } from './parts/goalProgress';
 
 /**
 The family's 2027 plan as the Goals screens start with it. The word, the
@@ -41,18 +42,6 @@ export const sampleYear = {
       meaning:
         'Be present, strengthen our marriage, raise confident and independent children, and share experiences.',
     },
-  ],
-  rhythm: [
-    { name: 'Weekly reset', detail: 'Sunday · 15 to 20 minutes', next: 'Dec 20' },
-    { name: 'Monthly check-in', detail: 'Money and family', next: 'January' },
-    { name: 'Quarterly review', detail: 'Adjust, celebrate, defer', next: 'March' },
-  ],
-  retreat: { done: 0, sessions: 6, next: 'Annual vision · 45 minutes · not scheduled' },
-  dates: [
-    { when: 'March', what: 'Half marathon' },
-    { when: 'May 15', what: "A friend's wedding" },
-    { when: 'Jun 19 to 26', what: 'Beach week' },
-    { when: 'Oct 1 to 3', what: 'Camping trip' },
   ],
 } as const;
 

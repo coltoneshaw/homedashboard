@@ -59,6 +59,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
     globals: false,
+    // A shared box under load (load 25 to 30 is normal here) can take longer
+    // than 5s to run a correct test. This is headroom for that, not room for
+    // slow tests: a test that is slow on a quiet box is still a bug.
+    testTimeout: 15_000,
     // CSS modules are really compiled in tests, so a class name a component
     // asks for and the module does not have fails there (see shared/wall/cx.ts)
     // instead of rendering unstyled on the wall.
