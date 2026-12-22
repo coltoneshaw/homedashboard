@@ -18,11 +18,10 @@ describe('GoalSheetView', () => {
     expect(screen.getByText('About this goal')).toBeVisible();
   });
 
-  it('hides edit and remove until the forms come', async () => {
+  it('has no remove, since a goal is closed, never deleted', async () => {
     stubApi(goalsStubs());
     renderUi(sheet('1'));
     await screen.findByText('About this goal');
-    expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
   });
 

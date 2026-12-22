@@ -158,6 +158,19 @@ describe('first time setup', () => {
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
   });
 
+  it('treats a 404 on the finish step as a dead code', async () => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => refuse(404, 'That code does not work.'),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
+  });
+
   it('clears the PIN after a wrong one and the code after going back', async () => {
     stubApi({
       'POST /session/setup/check': () => ({ firstParent: 'existing' }),

@@ -257,26 +257,141 @@ The real accounts, with the real ids and secrets, live only on the deployed buil
 
 ## Deploying
 
-`deploy/compose.yml` is the app and its database on one host:
+The deployment is Docker Compose: the app and Postgres on one host, from the published image. One replica, because live updates and timer jobs live in the process. This path is the one `make compose-smoke` walks (see the end of this section), in the same order, so the two tell the same story. Only a published release is deployed, never a branch, `latest` or a checkout.
+
+### What you need
+
+- A host with Docker and the Compose plugin (`docker compose version` prints a version).
+- `openssl`, to make the seal key.
+- A way to type `https://` addresses: a reverse proxy that ends TLS, if the app is reached by name. On the home network alone, plain `http://` and `COOKIE_SECURE=false` work.
+
+Nothing else is installed. The image is distroless and has no shell, so everything it needs to do is a subcommand of its binary.
+
+### 1. Get the stack file and fill in two env files
+
+Take the compose file from the release you are deploying, `vX.Y.Z` below:
 
 ```bash
-POSTGRES_PASSWORD=... PUBLIC_URL=https://dashboard.example.com COOKIE_SECURE=true \
-  docker compose -f deploy/compose.yml up -d --build
-docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard parent add Sam --pin 2468
-docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard device add "Living room wall"
+mkdir homedashboard && cd homedashboard
+curl -fsSLO https://raw.githubusercontent.com/coltoneshaw/homedashboard/vX.Y.Z/deploy/compose.yml
 ```
 
-Or read the setup code from the boot log (`docker compose -f deploy/compose.yml logs app | grep 'Setup code'`) and use "First time?" on the screen.
+Compose reads its own variables from `.env` beside the file. Make it readable only by you:
 
-The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
+```bash
+cat > .env <<EOF
+IMAGE=ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+PUBLIC_URL=https://dashboard.example.com
+COOKIE_SECURE=true
+EOF
+chmod 600 .env
+```
 
-**Rolling back.** The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. This holds with `MIGRATE_ON_START` on or off. Run the newer image again, or run its `homedashboard-migrate down` until the schema matches the older image (each run undoes one migration), then start the older image. A database older than the image is handled as before: it migrates when `MIGRATE_ON_START=true` and otherwise refuses by name.
+| Variable | What it is |
+|---|---|
+| `IMAGE` | The image by tag and digest. The tag is the release's name (`vX.Y.Z`); the digest (`sha256:...`) is in the release notes and is the authority |
+| `POSTGRES_PASSWORD` | Required. The block above makes one; it stays in `.env`. The stack refuses to start without it |
+| `PUBLIC_URL` | The address people type. Enroll links and the OAuth redirect addresses are built from it, and a write from any other origin is refused. Behind a proxy it is the proxy's address |
+| `COOKIE_SECURE` | `true` once the app is served over https, so cookies are Secure. `false` (the default) for plain http |
+| `APP_PORT` | The host port, 8080 by default |
 
-Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
+The app's secrets go in a second file, `app.env`, so the list of connections can change without editing the compose file. Make the seal key and the file:
 
-Deploy a published release, not a branch. Take the image by tag and digest from the release notes (`ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`). For a cluster, see "Deploying on Kubernetes" below; `docs/upgrading.md` lists any step a release needs.
+```bash
+printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > app.env
+chmod 600 app.env
+```
 
-Set `PUBLIC_URL` to the address people type. Enroll links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defense).
+`INTEGRATIONS_SEAL_KEY` seals the refresh token a parent gives when they connect YNAB or Google. **It cannot be remade.** Lose it and every connection is made again; there is no rotation. Keep a copy in a password manager, apart from the database backup: a backup together with the key gives every refresh token to whoever holds both.
+
+For a real connection, add its client id and secret to `app.env` as `INTEGRATION_<KEY>_<NAME>`, and register the redirect address with the system. The redirect is `PUBLIC_URL` plus the path below; Google accepts only `https` or `localhost`.
+
+| Connection | Variables | Redirect address |
+|---|---|---|
+| YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/ynab/authorize/callback` |
+| Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/google_calendar/authorize/callback` |
+
+`app.env` is optional: without a client id and secret the app starts and the connection shows "Needs setting up". Put it elsewhere with `APP_ENV_FILE` (relative to the compose file). `deploy/app.env.example` lists the names. Both files are git-ignored in a checkout and hold secrets: never commit them.
+
+### 2. Start
+
+```bash
+docker compose pull app
+docker compose up -d --no-build --wait
+```
+
+`--wait` returns once the database and the app both report healthy. The compose file also has a `build` section for building from a checkout (`up -d --build`); with `IMAGE` set and `--no-build` it never builds.
+
+The schema is migrated on that start (`MIGRATE_ON_START=true` in the compose file), so a first boot and an upgrade need no separate step. `docker compose logs app` shows each migration applied.
+
+### 3. First boot: the first parent
+
+On a fresh database the server prints a setup code as one plain line in its log:
+
+```bash
+docker compose logs --no-log-prefix app | grep 'Setup code'
+```
+
+Open `PUBLIC_URL` on the first screen (the wall, or the laptop you are using), choose "First time?", enter the code, and set the first parent's name and PIN. The code works once and lapses after an hour; a fresh one is printed while no screen is set up, and a restart before that prints a new one and ends the old. Do this before anything else can reach the address: a log shipper keeps that line, so anyone who can read the logs within the hour could claim the household. Once a parent exists, a setup code also needs their PIN.
+
+Instead of the code, from the command line (the PIN is asked for, so it never sits in a process list):
+
+```bash
+docker compose exec app /usr/local/bin/homedashboard parent add Sam
+docker compose exec app /usr/local/bin/homedashboard device add "Living room wall"
+```
+
+### 4. Claim more screens
+
+Open `PUBLIC_URL` on the next screen. It shows a short code. A parent signs in on a screen that is already set up, opens Admin, Devices, "Add a device", and types the code with a name for the screen. The new screen finishes by itself. Each screen is a browser with a PIN on top; the app is for the home network, and for phones away from home over a VPN. It is not for the public internet.
+
+Connect YNAB and Google under Admin, Integrations (a parent signs in at the system's own page and is sent back).
+
+### Upgrading
+
+`docs/upgrading.md` lists any step a release needs beyond a new image. Read the sections between your version and the new one, then:
+
+```bash
+docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > before-upgrade.dump   # a backup first
+# set IMAGE in .env to the new tag and digest
+docker compose pull app
+docker compose up -d --no-build --wait
+```
+
+The app is replaced and migrates on start, a few seconds down. Walls reconnect on their own.
+
+### Rolling back
+
+The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. That holds with `MIGRATE_ON_START` on or off, so an old image never runs on tables it does not understand. To go back:
+
+1. If the release did not migrate (the notes say), set `IMAGE` to the older tag and run `docker compose up -d --no-build --wait`. Done.
+2. If it did, do this in order:
+   1. Stop the app, so the newer server stops writing: `docker compose stop app`.
+   2. Find N, the last migration of the older release: the highest number among the files in `internal/store/migrations` at the older tag (`0000N_name.sql`).
+   3. Undo down to N with the newer image still named in `IMAGE`: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app down-to N`.
+   4. Check it: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app status` shows N as the last one applied.
+   5. Set `IMAGE` to the older tag and digest, then run `docker compose up -d --no-build --wait`.
+
+   Or restore the backup taken before the upgrade (see Backups) with the older image in `IMAGE`.
+
+### Backups
+
+Everything is in the `pgdata` volume. The seal key is not: it is in `app.env`, so back that up too (see above). Back up and restore with two commands:
+
+```bash
+docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > homedashboard-$(date +%F).dump
+```
+
+To restore, stop the app first and start it after:
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-2026-01-01.dump
+docker compose start app
+```
+
+Copy the dump off the host, and try a restore into a scratch project (`docker compose -p scratch ...`) once, so you know it works before you need it.
 
 ### Sign-in through Authentik (forward-auth)
 
@@ -301,103 +416,37 @@ A signed-in user is matched to a person by the "Sign-in name" set in Admin, unde
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
-### A staging build on the stand-ins
+### Trying it with the stand-ins
 
-`deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret:
+`deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret. The stand-ins are the `mock` target of the repository's Dockerfile and are not in the published image, so this needs a checkout (of the tag you want to try):
 
 ```bash
-POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com MOCK_PUBLIC_URL=https://staging-mock.example.com \
-  docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
+git clone --branch vX.Y.Z https://github.com/coltoneshaw/homedashboard.git && cd homedashboard
+printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > deploy/app.env
+cat > deploy/.env <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+PUBLIC_URL=https://staging.example.com
+MOCK_PUBLIC_URL=https://staging-mock.example.com
+EOF
+chmod 600 deploy/app.env deploy/.env
+docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build --wait
 ```
 
-The stand-ins are the `mock` target of the same Dockerfile, a second small image built only when asked for, so the release image carries no development tool. The overlay runs it as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 on the host's loopback address (`MOCK_PORT` changes the port, `MOCK_BIND=0.0.0.0` the address).
+Then follow steps 3 and 4 above, with `-f deploy/compose.yml -f deploy/compose.staging.yml` after `docker compose` in each command (compose reads `deploy/.env` for the password), for example `docker compose -f deploy/compose.yml -f deploy/compose.staging.yml logs --no-log-prefix app`. The overlay runs the stand-ins as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 on the host's loopback address (`MOCK_PORT` changes the port, `MOCK_BIND=0.0.0.0` the address).
 
-Never give this build the real accounts: no real `INTEGRATION_<KEY>_*` secret in its environment or env file, and no database that holds a real YNAB or Google connection. It ignores the first and refuses the second, but the way to be sure is not to put them there.
+Never give this build the real accounts: no real `INTEGRATION_<KEY>_*` secret in its environment or env file, and no database that holds a real YNAB or Google connection. It ignores the first and refuses the second, but the way to be sure is not to put them there. The stand-ins forget their tokens when they restart, so connect again after one.
 
 A parent's browser is sent to the stand-in's own sign-in page, and it cannot reach `mock` on the compose network. `MOCK_PUBLIC_URL` is the address the browser uses instead; the app still calls the stand-ins at their own address. It defaults to `http://localhost:8501`, which is right for a browser on the same machine. For another machine, set `MOCK_BIND=0.0.0.0` and `MOCK_PUBLIC_URL` to the address that reaches port 8501; behind a proxy, set it to the proxy's address.
 
-A build with the stand-ins set ignores `INTEGRATION_<KEY>_*` and refuses to start over a database that holds a real YNAB or Google connection (see "Running with the mocks"). Disconnect them in Admin, Integrations first, or give staging a database of its own. The stand-ins forget their tokens when they restart, so connect again after one.
+For a long-lived try-out of a commit on a host, `deploy/tryout.sh PROJECT ENV_FILE SRC_DIR [REF]` archives the commit into a fresh source directory (the old one is moved aside with a timestamp, never deleted), builds it with the deploy compose file, runs `up -d --wait` and prints the commit and version. `TRYOUT_STAGING=yes` adds the overlay. The project name, env file and directory are yours to give.
 
-### Trying the compose path
+### The smoke test
 
-`make compose-smoke` builds the deploy stack with the staging overlay from this checkout and walks it the way a stranger would: the setup code from the log, the first parent, a second screen claimed by code, the live stream, YNAB and Google through the stand-ins, a restart of the app (the data and both screens stay, no new setup code), then `down -v`. It runs under its own project (`homedashboard-smoke-` and a random suffix) on free ports, so it never touches another stack, and it refuses a `SMOKE_PROJECT` or port that is another stack's. It needs Docker, is not part of `make check` and runs in CI as the `compose` job. A failure prints the containers' logs with the database password, the seal key and the setup code removed.
+`make compose-smoke` runs the path above from this checkout, with the staging overlay and made-up secrets: it builds the images, starts the stack and waits for healthy, reads the one setup code from the log, redeems it as the first parent, claims a second screen by code, opens the live stream, connects YNAB and Google through the stand-ins and syncs each, restarts the app (the data and both screens stay, no new setup code), then `down -v`. It runs under its own project (`homedashboard-smoke-` and a random suffix) on free ports and a clean environment, so it never touches another stack, and it refuses a `SMOKE_PROJECT` or port that is another stack's. It needs Docker, is not part of `make check` and runs in CI as the `compose` job. A failure prints the containers' logs with the database password, the seal key and the setup code removed. If a local run is killed by its timeout, the test prints the `down -v` command that removes what it left.
 
-## Deploying on Kubernetes
+### Kubernetes
 
-`deploy/k8s` is a kustomize base and an example overlay. Copy `overlays/example` into your cluster repo, replace its placeholders (host, image digest, storage class, the ingress controller's namespace) and apply it. `make k8s-check` builds both and checks them against the Kubernetes and CRD schemas; the Kubernetes version it checks against is `K8S_VERSION` in the Makefile. It needs the CloudNativePG operator and Traefik CRDs in the cluster.
-
-The shape is one pod with the `Recreate` strategy. Live updates, timer jobs and the OAuth refresh lock live in the process, so a second pod would break them. A deploy is a few seconds down, and walls reconnect on their own. A node failure reschedules the pod in about a minute. The image is amd64 only: `release.yml` builds amd64 and arm64 today, and the plan is to drop arm64.
-
-### The image and upgrades
-
-Name the image in the cluster repo by tag and digest, both from the release notes: `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`. The digest is the authority. Never deploy a branch build, `latest` or a bare tag. The package is public, so no pull secret is needed. Nothing here touches the cluster: a bot in the cluster repo proposes the bump when a release is published, and a person merges it after reading the notes and `docs/upgrading.md`. `docs/ship.md` section 4 has the path and the rollback.
-
-### Cutover from the try-out
-
-The real build takes the https name the try-out has today, for example `dashboard.example.com`, so the OAuth redirect addresses registered for it stay valid (they follow `PUBLIC_URL`). The cluster starts fresh: no data moves, and the first boot uses the setup code. In order:
-
-1. The cluster side is ready and healthy, but the name still points at the try-out.
-2. On the try-out, in Admin, Integrations, Disconnect YNAB and Google if they are connected. Only one build may hold YNAB's token, which changes on every refresh.
-3. The try-out gets another name, loses the real client secrets and restarts on the stand-ins. It stays as staging. Its screens enroll again on the new name.
-4. Point the name at the cluster's LAN entry point.
-5. First boot in the cluster: read the setup code with `kubectl logs`, enter it on the first screen and set the first parent's name and PIN. Do this before anything else can reach the name.
-6. Connect YNAB and Google in Admin. Enroll each screen with a claim code. Take a backup and check it lands.
-7. Remove nothing registered with YNAB and Google.
-
-The real accounts live only on the deployed build. Staging runs the stand-ins (`MOCK_YNAB_URL`, `MOCK_GOOGLE_URL`) with no real client secret in its environment.
-
-The app is for the LAN entry point, and for phones away from home over a tailnet. It is not for the public internet. Each screen is still an enrolled browser with a PIN on top.
-
-### Config and secrets
-
-| Object | Holds | How the pod gets it |
-|---|---|---|
-| ConfigMap `homedashboard-config` | `PUBLIC_URL`, `COOKIE_SECURE`, `LOG_FORMAT`, `LISTEN_ADDR`, `AUTH_SSO_ENABLED`, the PIN timeouts | `envFrom` |
-| Secret `homedashboard-integrations` | `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` | `envFrom`. Adding a connection is adding a key |
-| Secret `homedashboard-sso` | `AUTH_SSO_PROXY_SECRET`, when SSO is on | `envFrom` |
-| Secret `homedashboard-db-app` | `uri`, made by CloudNativePG | `DATABASE_URL` |
-
-The manifests hold no secret value. Make the two secrets in the cluster by whatever your cluster uses (SOPS, sealed secrets, `kubectl`):
-
-```bash
-kubectl -n homedashboard create secret generic homedashboard-integrations \
-  --from-literal=INTEGRATIONS_SEAL_KEY="$(openssl rand -base64 32)"
-```
-
-Both are optional to the pod: without them the app starts and every connection shows "Needs setting up". Leave `MOCK_*` and `CLOCK_FIXED` unset.
-
-**The seal key cannot be remade.** Every OAuth refresh token (Google, YNAB) is kept sealed with it. Lose it and a parent connects each one again. There is no rotation: one key, read once. Back it up in a password manager or a vault, apart from the database backup. A database backup together with the seal key gives every refresh token to whoever holds both.
-
-### Database
-
-CloudNativePG makes `homedashboard-db` (Postgres 19) and its `homedashboard-db-app` Secret. Backups are yours: an object store through the Barman Cloud plugin, WAL archiving, retention and a restore test, added in your overlay. Nothing here backs up the database. Restore from a runbook in your cluster repo, tested into a scratch cluster after the first deploy and then each quarter.
-
-### Rollout
-
-An init container runs `homedashboard-migrate up` from the same image before the server starts, so a slow migration is not under a probe and a failure shows as `Init:Error` with its own log. The server runs with `MIGRATE_ON_START=false` and refuses a stale schema by name. Rolling back is by hand with `homedashboard-migrate down`, as release notes say.
-
-Probes: startup and liveness use `/healthz`, which never touches the database, so a Postgres blip does not restart the pod. Readiness uses `/api/v1/health`, which pings Postgres and answers 503 while it is down. The pod runs as uid 65532 with a read-only root filesystem, no capabilities and no service account token, which meets the `restricted` Pod Security Standard; the namespace is labelled to hold it to that.
-
-### Ingress and the real address
-
-TLS ends at the ingress, `COOKIE_SECURE` is `true` and `PUBLIC_URL` is the `https://` address people type. Traefik does not buffer the event stream. With another ingress controller, turn off proxy buffering and keep the read timeout above 20 seconds (the app pings every 20).
-
-The NetworkPolicy lets only the ingress controller's namespace reach port 8080. Set that namespace in the overlay. The ingress controller's Service needs `externalTrafficPolicy: Local`, or every client arrives as a node address and the per-address limits become one limit for the whole house. When SSO is on, `AUTH_TRUSTED_PROXIES` is the ingress controller's pod network.
-
-For sign-in through Authentik later, set up the two routes in "Sign-in through Authentik" above: the signed-in host with forward-auth that adds the secret header, and the device host for walls that strips `X-authentik-*` and the secret header. Then set `AUTH_SSO_ENABLED`, `AUTH_TRUSTED_PROXIES` and the `homedashboard-sso` secret. Until then everyone uses an enrolled browser and a PIN.
-
-### First boot
-
-Add a parent with `kubectl exec` as soon as the pod is ready. The route is on the LAN entry point only, so the window before it is the household's own network. The command asks for the PIN, so it never sits in the exec request, which the API server's audit log can keep:
-
-```bash
-kubectl -n homedashboard exec -it deploy/homedashboard -- \
-  /usr/local/bin/homedashboard parent add Sam
-kubectl -n homedashboard exec deploy/homedashboard -- \
-  /usr/local/bin/homedashboard device add "Living room wall"
-```
-
-Or skip the commands and use the setup code. The server prints it as a plain line in the pod's log: `kubectl -n homedashboard logs deploy/homedashboard | grep 'Setup code'`. It lapses after an hour and a fresh one is printed while no screen is enrolled; a restart prints a new code and ends the old one. A log shipper keeps that line, so on a fresh install with no parent anyone who can read the cluster's logs within the hour could claim the household. Adding a parent first closes that: once a parent exists the code also needs their PIN.
+`deploy/k8s` holds reference manifests (a kustomize base and an example overlay), kept valid by `make k8s-check`, which checks them against the Kubernetes and CRD schemas. They are a starting point, not a supported path. A deploy is the owner's, and the app is still one pod: live updates, timer jobs and the OAuth refresh lock live in the process.
 
 ## Layout
 
