@@ -307,7 +307,7 @@ describe('wire fixtures', () => {
     expect(isTimestamp(device().createdAt)).toBe(true);
     expect(deviceInput().name).not.toBe('');
     const made = deviceCreated();
-    expect(made.enrollUrl).toContain(made.token);
+    expect(made.enrollUrl).toContain(enrollDevice().token);
     expect(made.enrollUrl.startsWith(wall.publicUrl)).toBe(true);
     expect(apiTokenList().tokens[0]).toEqual(apiToken());
     expect(apiTokenInput().scope).toBe(apiToken().scope);

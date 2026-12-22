@@ -9,3 +9,8 @@ export const FULL = 'calendar.full';
 The month at a glance.
 */
 export const MONTH = 'calendar.month';
+
+/**
+The timer with its alarm.
+*/
+export const TIMER = 'calendar.timer';

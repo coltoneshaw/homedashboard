@@ -31,7 +31,7 @@ def today():
         g+=f('<a href="[[href]]" style="grid-row:[[r]];grid-column:1;display:flex;align-items:center;gap:12px;height:78px">[[av]]<span style="display:flex;flex-direction:column;gap:1px"><span style="@FD@font-size:26px;font-weight:700;line-height:1.1">[[n]]</span><span style="font-size:17px;font-weight:700;color:@MUTE@">[[sub]]</span></span></a>',href=href,r=r+2,av=av(l,'@'+k+'@',56),n=n,sub=sub)
         g+=f('<span style="grid-row:[[r]];grid-column:2 / span 14;height:78px;border-radius:18px;background:@BG@"></span>',r=r+2)
     EV='<span style="grid-row:[[r]];grid-column:[[c]] / span [[sp]];height:62px;box-sizing:border-box;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:0 8px;border:[[bw]] solid @INK@;border-radius:14px;background:[[bg]];line-height:1.12;overflow:hidden;white-space:nowrap"><span style="font-size:19px;font-weight:800">[[t]]</span><span style="font-size:16px;font-weight:700">[[tm]]</span></span>'
-    for r,c,sp,t,tm,bg,bw in [(0,10,2,'Pickup','3:00','@c@','3px'),(0,15,1,'Bulls','8:00','@c@','3px'),(1,3,2,'Drop-off','8:15','@h@','3px'),(1,7,2,'Run · 3 mi','12:00','@h@','3px'),
+    for r,c,sp,t,tm,bg,bw in [(0,10,2,'Pickup','3:00','@c@','3px'),(0,15,1,'Game','8:00','@c@','3px'),(1,3,2,'Drop-off','8:15','@h@','3px'),(1,7,2,'Run · 3 mi','12:00','@h@','3px'),
                               (2,3,7,'School','8:00 to 3:00','#fff','2px'),(2,12,1,'BJJ','5:00','@p@','3px'),(3,3,7,'School','8:00 to 3:00','#fff','2px'),(3,12,1,'BJJ','5:00','@k@','3px')]:
         g+=f(EV,r=r+2,c=c,sp=sp,t=t,tm=tm,bg=bg,bw=bw)
     g+='<span style="grid-row:2 / span 4;grid-column:13 / span 2;align-self:stretch;box-sizing:border-box;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:3px solid @INK@;border-radius:18px;background:@f@"><span style="@FD@font-size:25px;font-weight:700">Dinner</span><span style="font-size:17px;font-weight:800">at 6:00</span></span>'
@@ -48,7 +48,7 @@ def today():
         '<div style="margin-top:auto;display:flex;justify-content:space-between">'+chips+'</div></div>')
     DAYS=[('Mon','14',[('BJJ 5:00','pk')],'Chicken fajitas',1),('Tue','15',[('Appt 4:30','p')],'Freezer chili',0),('Wed','16',[('Alex away','c'),('BJJ 5:00','pk')],'Pasta bake',0),
           ('Thu','17',[('Alex away','c')],'Leftovers',0),('Fri','18',[('Early out','pk'),('Alex home','c'),('Family fun','f')],'Pizza and movie',0),
-          ('Sat','19',[('Garcias stay','f')],'With the Garcias',0),('Sun','20',[('Cookie day','f'),('Weekly reset','f')],'Not planned yet',0)]
+          ('Sat','19',[('Friends stay','f')],'With friends',0),('Sun','20',[('Cookie day','f'),('Weekly reset','f')],'Not planned yet',0)]
     cols=''
     for d,n,items,din,on in DAYS:
         its=''.join('<span style="display:flex;align-items:center;gap:5px;height:28px;box-sizing:border-box;background:#fff;border:2px solid @INK@;border-radius:10px;padding:0 6px;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden">'+dots(ks)+t+'</span>' for t,ks in items)
@@ -139,7 +139,7 @@ def year():
       +rr('Monthly check-in','Money and family','January')+rr('Quarterly review','Adjust, celebrate, defer','March')
       +'<div style="@LABEL@margin-top:8px">Planning retreat · 0 of 6 sessions</div><div style="display:flex;gap:8px">'+sd+'</div><div style="font-size:16px;font-weight:700;color:@MUTE@">Next: Annual vision · 45 minutes · not scheduled</div></div>'
       '<div style="'+SB+'background:@f@;flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"><div style="@LABEL@margin-bottom:4px">2027 dates to protect</div>'
-      +dr('March','Half marathon')+dr('Apr 24','Jim\'s wedding')+dr('Jul 8 to 12','Wyoming')+dr('Aug 28 to Sep 6','Italy')+'</div></div>')
+      +dr('March','Half marathon')+dr('May 15','A friend\'s wedding')+dr('Jun 19 to 26','Beach week')+dr('Oct 1 to 3','Camping trip')+'</div></div>')
     body=topbar(linkpill('← Goals','V2Goals.dc.html')+h1('Our year',60),pill('2027 · The year of intentional living',fs=21)+pill('Draft until the retreat',bg='@f@',fs=21))+'<div style="'+MAIN+'">'+left+mid+right+'</div>'+dock('goals')
     page('V2Year.dc.html','Our year',body)
 

@@ -63,7 +63,7 @@ const writtenMeals = [
     date: '2026-12-19',
     day: 'Sat 19',
     meal: {
-      title: 'Burgers with the Garcias',
+      title: 'Burgers with friends',
       photo: burgers,
       sides: ['corn', 'chips'],
       cook: alex,

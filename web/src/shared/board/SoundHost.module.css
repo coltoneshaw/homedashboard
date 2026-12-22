@@ -1,0 +1,30 @@
+/* The strip the cards sit in lets taps through to the screen; only the cards take them. */
+.host {
+  pointer-events: none;
+}
+
+.card {
+  pointer-events: auto;
+  width: min(100%, calc(var(--mantine-spacing-xl) * 40));
+}
+
+/* A thin frame at the very edge: it never reaches the clock or the badge in the header. */
+.frame {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+  animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame {
+    animation: none;
+  }
+}
