@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { NumbersHiddenContext } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { StocksTile } from './StocksTile';
 import { symbolsOf } from './symbolsOf';
@@ -19,6 +20,13 @@ const quote = (symbol: string, name: string, price: number, previous: number) =>
   line: [1, 2, 3, 2, 4],
 });
 const quotes = [quote('AAPL', 'Apple', 241.3, 238.44), quote('MSFT', 'Microsoft', 438.15, 439.92)];
+/**
+Matches the element that reads `words` as a whole, when its figures are drawn
+apart from the words round them.
+*/
+const reading = (words: string) => (_: string, element: Element | null) =>
+  element?.textContent === words &&
+  [...element.children].every((child) => child.textContent !== words);
 const answer = (list = quotes) => ({
   'GET /stocks/quotes': () => ({ connected: true, quotes: list, stale: false }),
 });
@@ -67,14 +75,26 @@ describe('StocksTile', () => {
     expect(await screen.findByText('Apple')).toBeVisible();
     expect(screen.getByRole('columnheader', { name: 'Today' })).toBeVisible();
     expect(screen.getAllByRole('img', { name: /today/ })).toHaveLength(2);
-    expect(screen.getByText('+$2.86 today')).toBeVisible();
+    expect(screen.getByText(reading('+$2.86 today'))).toBeVisible();
   });
 
   it('adds the day range and yesterday at 3 across and 2 down', async () => {
     stubApi(answer());
     renderUi(<StocksTile settings={settings} size="3x2" />);
-    expect(await screen.findByText('Yesterday $238.44')).toBeVisible();
+    expect(await screen.findByText(reading('Yesterday $238.44'))).toBeVisible();
     expect(screen.getByRole('columnheader', { name: 'Day range' })).toBeVisible();
+  });
+
+  it('hides its prices and changes when the numbers are hidden', async () => {
+    stubApi(answer());
+    renderUi(
+      <NumbersHiddenContext value={true}>
+        <StocksTile settings={settings} size="3x2" />
+      </NumbersHiddenContext>,
+    );
+    expect(await screen.findByText('Apple')).toBeVisible();
+    expect(screen.queryByText(/\$|%/)).toBeNull();
+    expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });
 
   it('asks for the symbols typed', async () => {
