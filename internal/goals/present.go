@@ -233,7 +233,7 @@ func presentSkips(rows []skipRow, withReason bool) []wire.GoalSkip {
 			continue
 		}
 		reason := s.Reason
-		if s.Kind == "skip" && !withReason {
+		if s.Kind != "paused" && !withReason {
 			reason = ""
 		}
 		out = append(out, wire.GoalSkip{
