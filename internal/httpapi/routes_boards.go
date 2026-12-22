@@ -62,6 +62,9 @@ func toWireBoard(b store.Board, canArrange bool) wire.Board {
 }
 
 func (s *Server) getBoard(ctx context.Context, in *boardKey) (*boardOutput, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	can, err := s.canArrange(ctx, in.Key)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
@@ -84,6 +87,9 @@ type putBoardInput struct {
 }
 
 func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -124,6 +130,9 @@ func (s *Server) putBoard(ctx context.Context, in *putBoardInput) (*boardOutput,
 }
 
 func (s *Server) deleteBoard(ctx context.Context, in *boardKey) (*struct{}, error) {
+	if err := s.madeBoardGate(ctx, in.Key); err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
 	if err := s.mayArrange(ctx, in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
@@ -152,7 +161,7 @@ func boardOwner(key string) int64 {
 }
 
 // canArrange is the one rule for who arranges a board. A parent arranges any
-// of them. A person arranges their own page, signed in as themselves, unless
+// of them, and a board a parent made is arranged by parents alone. A person arranges their own page, signed in as themselves, unless
 // a parent has locked it (people.board_locked). Nobody else arranges
 // anything: not a brother or sister, not a screen nobody is signed in at,
 // not a token without the admin scope. This is not kid lock, which is about
@@ -161,6 +170,12 @@ func (s *Server) canArrange(ctx context.Context, key string) (bool, error) {
 	who := auth.From(ctx)
 	if who.Parent() {
 		return true, nil
+	}
+	// A board a parent made is arranged by parents alone, however many may see it.
+	if _, err := s.db.MadeBoardGet(ctx, key); err == nil {
+		return false, nil
+	} else if !errors.Is(err, store.ErrNotFound) {
+		return false, err
 	}
 	owner := boardOwner(key)
 	if !who.Is(owner) {

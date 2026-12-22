@@ -14,7 +14,7 @@ name: Merge queue
 # the only event field used is the label name.
 #
 # The workflow token starts no workflows with its pushes and merges, so the
-# queue dispatches ci.yml on the pull request branch (to get the gate on the
+# queue approves the pull request CI run that its branch update creates (to get the gate on the
 # new head) and ci.yml and release-please.yml on main after a merge.
 on:
   pull_request_target:
@@ -164,16 +164,25 @@ jobs:
               log "PR #$n updated to ${sha:0:8}"
             fi
 
-            # Up to date and already green on this head: no new run needed.
-            res=$(gate "$sha")
-            if [ "$res" != green ]; then
-              total=$(gh api "repos/$REPO/commits/$sha/check-runs" --jq .total_count)
-              if [ "$behind" != 0 ] || [ "$total" = 0 ]; then
-                gh workflow run ci.yml --repo "$REPO" --ref "$branch" || { drop "$n" "could not start CI on the branch"; continue; }
-                log "PR #$n: dispatched ci.yml on $branch"
-              fi
-              res=$(wait_gate "$sha" "$CHECK_TIMEOUT_MIN")
-            fi
+            # The merge rule only counts checks from the pull request's own CI run
+            # (event pull_request). A run started with workflow_dispatch reports
+            # the same check names on the commit but is not counted. After a
+            # branch update by the workflow token, GitHub creates that pull
+            # request run but holds it as "action required"; approve it, and
+            # wait for its checks.
+            approve_pr_run() { # approve_pr_run <sha>
+              local id
+              for _ in $(seq 1 12); do
+                id=$(gh api "repos/$REPO/actions/runs?head_sha=$1&event=pull_request&status=action_required" --jq '[.workflow_runs[]|select(.name=="CI")]|sort_by(.id)|last|.id // empty')
+                if [ -n "$id" ]; then
+                  gh api -X POST "repos/$REPO/actions/runs/$id/approve" >/dev/null 2>&1 && log "PR #$n: approved CI run $id"
+                  return
+                fi
+                sleep 5
+              done
+            }
+            [ "$behind" != 0 ] && approve_pr_run "$sha"
+            res=$(wait_gate "$sha" "$CHECK_TIMEOUT_MIN")
             if [ "$res" != green ]; then
               case "$res" in
                 timeout) drop "$n" "checks did not finish within ${CHECK_TIMEOUT_MIN} minutes on ${sha:0:8}" ;;
