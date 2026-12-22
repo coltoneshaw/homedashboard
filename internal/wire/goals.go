@@ -113,8 +113,8 @@ type GoalAsk struct {
 	// IsTickable is true when one tick meets or advances it, so the tile's
 	// control reads "Tick" and not an amount.
 	IsTickable bool `json:"isTickable"`
-	// TodoID is the to-do this ask is on the list as; left out until goals
-	// send to-dos.
+	// TodoID is the to-do this ask is on the list as; left out when it is on
+	// none, such as an ask on a shared number.
 	TodoID string `json:"todoId,omitempty"`
 }
 

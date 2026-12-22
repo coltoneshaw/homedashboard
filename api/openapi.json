@@ -8369,7 +8369,8 @@
         "x-event": "goals.entry.voided",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -8948,7 +8949,8 @@
         "x-event": "goals.entry.logged",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -9032,7 +9034,8 @@
         "x-event": "goals.step.set",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },

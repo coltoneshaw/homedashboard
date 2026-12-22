@@ -815,8 +815,8 @@ export interface GoalAsk {
    */
   isTickable: boolean;
   /**
-   * TodoID is the to-do this ask is on the list as; left out until goals
-   * send to-dos.
+   * TodoID is the to-do this ask is on the list as; left out when it is on
+   * none, such as an ask on a shared number.
    */
   todoId?: string;
 }
