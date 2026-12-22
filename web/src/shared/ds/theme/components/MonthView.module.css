@@ -15,3 +15,13 @@ The same sum in theme units, so a day grows with the type.
 .monthViewDay {
   height: calc(var(--mantine-spacing-xl) * (2.6 + var(--month-view-max-events, 2) * 1.2));
 }
+
+/*
+Mantine gives a day a fixed smallest width, so seven of them are wider than a
+phone and the month is cut off after Thursday. The days share the tile's width
+instead: an event's title gives way (the sheet has the full words). A
+percentage, as Mantine adds a length to it.
+*/
+.monthView.monthView {
+  --min-day-width: 0%;
+}

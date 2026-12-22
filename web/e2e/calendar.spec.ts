@@ -1,5 +1,20 @@
 import { expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test } from './wall';
+
+// Runs in the page. e2e has no DOM types, so it is a string.
+const nothingMoving = `document.getAnimations().every((animation) => animation.playState !== 'running')`;
+
+/**
+Waits until the sheet has faded in, so its screenshot is the sheet and not a
+frame of the fade: the sheet and the shade behind it are solid, and nothing on
+the page is still moving.
+*/
+async function settled(page: Page, sheet: Locator) {
+  await expect(sheet).toHaveCSS('opacity', '1');
+  await expect(page.locator('.mantine-Modal-overlay')).toHaveCSS('opacity', '1');
+  await page.waitForFunction(nothingMoving);
+}
 
 // The Calendar on the seeded household, for the board check at wall, laptop
 // and phone size (each test is shot at all three by ./shots). The seed has
@@ -27,6 +42,30 @@ test("the calendar shows today's merged event and its sheet lists the near miss"
   await expect(sheet.getByText('Jo, Google')).toBeVisible();
   await expect(sheet.getByText('Not merged')).toBeVisible();
   await expect(sheet.getByText(/different time, so two events/)).toBeVisible();
+  await settled(page, sheet);
+});
+
+test('the calendar month shows all seven days inside its tile', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
+  const saved = await page.request.put('/api/v1/modules/calendar/settings', {
+    data: { settings: { monthView: 'calendar' } },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.goto('/calendar');
+  // The month's own box is as wide as its tile; a week too wide for it runs out
+  // of it, and the tile cuts that off.
+  const tile = page.locator('.mantine-MonthView-monthView');
+  await expect(tile).toBeVisible();
+  const box = await tile.boundingBox();
+  if (!box) throw new Error('the month is not on the page');
+  for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+    const name = await tile.getByText(day, { exact: true }).boundingBox();
+    if (!name) throw new Error(`${day} is not in the month tile`);
+    expect(name.x, `${day} starts inside the tile`).toBeGreaterThanOrEqual(box.x);
+    expect(name.x + name.width, `${day} ends inside the tile`).toBeLessThanOrEqual(
+      box.x + box.width + 1,
+    );
+  }
 });
 
 test('the rolling month is named, ranged and always has its navigation', async ({
