@@ -67,8 +67,11 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 const ynabKey = "ynab"
 
 // refuseRealYNAB stops a start with MOCK_YNAB_URL set over a database that
-// holds a YNAB connection. That connection was made against the real YNAB,
-// and its token would be sent to whatever the variable names.
+// holds a YNAB connection that was not made against a stand-in: its token
+// would be sent to whatever the variable names. A connection made against the
+// stand-in is fine, so a second start works. Without the variable nothing is
+// refused here: kit reads a stand-in's connection as needing to be made again
+// and never sends its token to the real YNAB.
 func refuseRealYNAB(ctx context.Context, cfg config.Config, db *store.DB) error {
 	if cfg.MockYNABURL == "" {
 		return nil
@@ -77,8 +80,10 @@ func refuseRealYNAB(ctx context.Context, cfg config.Config, db *store.DB) error 
 	if err != nil {
 		return fmt.Errorf("app: check for a YNAB connection: %w", err)
 	}
-	if len(accounts) > 0 {
-		return errors.New("app: MOCK_YNAB_URL is set but this database holds a YNAB connection. Unset MOCK_YNAB_URL, or use a database of your own")
+	for i := range accounts {
+		if !accounts[i].StandIn {
+			return errors.New("app: MOCK_YNAB_URL is set but this database holds a real YNAB connection. Unset MOCK_YNAB_URL, or use a database of your own")
+		}
 	}
 	return nil
 }

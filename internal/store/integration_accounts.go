@@ -26,15 +26,18 @@ type IntegrationAccount struct {
 	// Label is which account it is, as the system names it: an email
 	// address. "" until a run has learnt it.
 	Label string
+	// StandIn is set when the connection was made against a stand-in for the
+	// system (MOCK_YNAB_URL). Its token means nothing to the real one.
+	StandIn bool
 }
 
 const integrationAccountColumns = `id, integration_key, person_id, refresh_token_sealed, scopes, authorized_at,
-	checked_at, ok_at, failure, failures, label`
+	checked_at, ok_at, failure, failures, label, stand_in`
 
 func scanIntegrationAccount(row Row) (IntegrationAccount, error) {
 	var a IntegrationAccount
 	err := row.Scan(&a.ID, &a.Key, &a.PersonID, &a.Sealed, &a.Scopes, &a.AuthorizedAt,
-		&a.CheckedAt, &a.OKAt, &a.Failure, &a.Failures, &a.Label)
+		&a.CheckedAt, &a.OKAt, &a.Failure, &a.Failures, &a.Label, &a.StandIn)
 	return a, err
 }
 
@@ -49,18 +52,18 @@ func (db *DB) IntegrationAccounts(ctx context.Context, key string) ([]Integratio
 
 // IntegrationAccountSave keeps a person's connection: a new one, or the one
 // they had with a new permission. What was known about reaching it is
-// forgotten.
-func (db *DB) IntegrationAccountSave(ctx context.Context, key string, personID int64, sealed, scopes string) (IntegrationAccount, error) {
+// forgotten. standIn says it was made against a stand-in for the system.
+func (db *DB) IntegrationAccountSave(ctx context.Context, key string, personID int64, sealed, scopes string, standIn bool) (IntegrationAccount, error) {
 	return QueryOne(ctx, db, fmt.Sprintf("save account of integration %s for person %d", key, personID),
 		scanIntegrationAccount, `
 		INSERT INTO integration_accounts
-			(integration_key, person_id, refresh_token_sealed, scopes, authorized_at, failure, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, '', $5, $5)
+			(integration_key, person_id, refresh_token_sealed, scopes, authorized_at, failure, stand_in, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, '', $6, $5, $5)
 		ON CONFLICT (integration_key, person_id) DO UPDATE
 		SET refresh_token_sealed = EXCLUDED.refresh_token_sealed, scopes = EXCLUDED.scopes,
 		    authorized_at = EXCLUDED.authorized_at, checked_at = NULL, ok_at = NULL, failure = '', failures = 0,
-		    updated_at = EXCLUDED.updated_at
-		RETURNING `+integrationAccountColumns, key, personID, sealed, scopes, db.Now())
+		    stand_in = EXCLUDED.stand_in, updated_at = EXCLUDED.updated_at
+		RETURNING `+integrationAccountColumns, key, personID, sealed, scopes, db.Now(), standIn)
 }
 
 // IntegrationAccountRotate replaces a connection's sealed refresh token,

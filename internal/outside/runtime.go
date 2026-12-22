@@ -90,6 +90,11 @@ func (r *Runtime) Routed(address string) string {
 	return r.client.routed(address)
 }
 
+// Rerouted reports whether Reroute has sent an address somewhere else.
+func (r *Runtime) Rerouted(address string) bool {
+	return r != nil && r.client.routed(address) != address
+}
+
 // Client is the one HTTP client.
 func (r *Runtime) Client() *Client {
 	if r == nil {

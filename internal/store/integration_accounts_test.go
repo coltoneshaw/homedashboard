@@ -68,7 +68,7 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	}
 
 	// Connecting again replaces the permission and forgets how it was going.
-	first, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-1", "read")
+	first, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-1", "read", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,9 +82,19 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Failures != 2 || got[0].OKAt != nil {
 		t.Fatalf("after two failures: %+v, %v", got, err)
 	}
-	again, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-2", "read write")
+	again, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-2", "read write", false)
 	if err != nil || again.ID != first.ID || again.Sealed != "sealed-2" || again.Failures != 0 || again.CheckedAt != nil {
 		t.Fatalf("connected again: %+v, %v", again, err)
+	}
+	if again.StandIn {
+		t.Fatalf("a real connection is marked as a stand-in's: %+v", again)
+	}
+	marked, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-2", "read write", true)
+	if err != nil || !marked.StandIn {
+		t.Fatalf("connected against a stand-in: %+v, %v", marked, err)
+	}
+	if unmarked, err := db.IntegrationAccountSave(ctx, "google_calendar", parent.ID, "sealed-2", "read write", false); err != nil || unmarked.StandIn {
+		t.Fatalf("connected for real after: %+v, %v", unmarked, err)
 	}
 	if landed, err := db.IntegrationAccountRotate(ctx, first.ID, "sealed-2", "sealed-3"); err != nil || !landed {
 		t.Fatalf("rotate from what is stored: %v, %v", landed, err)

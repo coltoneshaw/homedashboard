@@ -84,6 +84,11 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 		sql  string
 		args []any
 	}{
+		{
+			"an account with no stand-in mark",
+			`INSERT INTO integration_accounts (integration_key, person_id, refresh_token_sealed, scopes, authorized_at, failure, stand_in, created_at, updated_at)
+			SELECT 'ynab', id, 'sealed', '', now(), '', NULL, now(), now() FROM people LIMIT 1`, nil,
+		},
 		{"a second settings row", `INSERT INTO household_settings (id) VALUES (2)`, nil},
 		{"an idle time under 15 seconds", `UPDATE household_settings SET idle_seconds = 5`, nil},
 		{"a reset weekday of 8", `UPDATE household_settings SET reset_weekday = 8`, nil},

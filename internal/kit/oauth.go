@@ -76,6 +76,12 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	return d.Outside.Routed(integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state)), browser, nil
 }
 
+// standInFor says whether a connection made now is made against a stand-in:
+// the sign-in address of the system is rerouted.
+func standInFor(d home.Deps, integration home.Integration) bool {
+	return d.Outside.Rerouted(integration.OAuth.AuthorizeURL(outside.Secret{}, "", ""))
+}
+
 // randomValue is 32 random bytes, written so they can travel in an address
 // or a cookie.
 func randomValue() (string, error) {
@@ -119,7 +125,7 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if scopes == "" {
 		scopes = integration.OAuth.Scope()
 	}
-	account, err := d.DB.IntegrationAccountSave(ctx, key, personID, sealed, scopes)
+	account, err := d.DB.IntegrationAccountSave(ctx, key, personID, sealed, scopes, standInFor(d, integration))
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
@@ -213,6 +219,11 @@ func refreshOnce(
 	for i := range accounts {
 		if accounts[i].ID != accountID {
 			continue
+		}
+		if accounts[i].StandIn != standInFor(d, *integration) {
+			// A stand-in's token is no use to the real system, and a real
+			// one is never sent to a stand-in: connect again.
+			return token, false, fmt.Errorf("kit: token for %s: the connection was made against another server: %w", key, outside.ErrRevoked)
 		}
 		owner := whose(key, accounts[i].PersonID)
 		stored := accounts[i].Sealed

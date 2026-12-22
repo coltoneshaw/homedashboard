@@ -51,13 +51,22 @@ func Open(t *testing.T) *store.DB {
 // agree on what "now" is.
 func OpenAt(t *testing.T, clk clock.Clock) *store.DB {
 	t.Helper()
-	return openScratch(t, clk, template(t))
+	db, _ := openScratch(t, clk, template(t))
+	return db
+}
+
+// OpenWithURL is Open that also gives the address of the database, for a test
+// that starts the whole app against it (app.New takes an address).
+func OpenWithURL(t *testing.T) (db *store.DB, address string) {
+	t.Helper()
+	return openScratch(t, clock.System(), template(t))
 }
 
 // OpenUnmigrated is Open without the migration, for tests about migrating.
 func OpenUnmigrated(t *testing.T) *store.DB {
 	t.Helper()
-	return openScratch(t, clock.System(), "")
+	db, _ := openScratch(t, clock.System(), "")
+	return db
 }
 
 // DefaultCluster is the cluster_name of the shared test server (compose.yaml,
@@ -283,7 +292,7 @@ func buildTemplate(admin, name string, urlOf func(string) string) error {
 
 // openScratch makes a database for one test and drops it when the test
 // ends: a clone of from, or an empty one when from is "".
-func openScratch(t *testing.T, clk clock.Clock, from string) *store.DB {
+func openScratch(t *testing.T, clk clock.Clock, from string) (db *store.DB, address string) {
 	t.Helper()
 	admin := adminURL(t)
 
@@ -319,13 +328,14 @@ func openScratch(t *testing.T, clk clock.Clock, from string) *store.DB {
 		}
 	})
 
-	db, err := store.Open(t.Context(), urlFor(t, admin, name), nil, clk)
+	address = urlFor(t, admin, name)
+	db, err = store.Open(t.Context(), address, nil, clk)
 	if err != nil {
 		t.Fatalf("open scratch database: %v", err)
 	}
 	// Registered after the drop, so it runs before it: cleanups are LIFO.
 	t.Cleanup(db.Close)
-	return db
+	return db, address
 }
 
 func randomSuffix(t *testing.T) string {

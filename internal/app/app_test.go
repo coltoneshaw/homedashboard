@@ -521,34 +521,52 @@ func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
 func hashOf(token string) string { return auth.HashToken(token) }
 
 // A start with MOCK_YNAB_URL set is refused over a database that holds a YNAB
-// connection, before any call goes out. Another system's connection, or none,
-// is fine, and so is a start without the variable.
-func TestMockYNABRefusesARealConnection(t *testing.T) {
+// connection that was not made against the stand-in, before any call goes
+// out. A stand-in's own connection, another system's, or none, is fine, and
+// so is a start without the variable. Each row goes through New.
+func TestMockYNABStartOverWhatTheDatabaseHolds(t *testing.T) {
 	t.Parallel()
-	db := storetest.Open(t)
-	parent, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mocked := config.Config{MockYNABURL: "http://127.0.0.1:8590"}
-	if err := refuseRealYNAB(t.Context(), mocked, db); err != nil {
-		t.Fatalf("no connection yet: %v", err)
-	}
-	if _, err := db.IntegrationAccountSave(t.Context(), "google_calendar", parent.ID, "sealed", ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := refuseRealYNAB(t.Context(), mocked, db); err != nil {
-		t.Fatalf("another system's connection: %v", err)
-	}
-	if _, err := db.IntegrationAccountSave(t.Context(), "ynab", parent.ID, "sealed-real-token", "read-only"); err != nil {
-		t.Fatal(err)
-	}
-	err = refuseRealYNAB(t.Context(), mocked, db)
-	if err == nil || !strings.Contains(err.Error(), "MOCK_YNAB_URL") || strings.Contains(err.Error(), "sealed-real-token") {
-		t.Fatalf("a YNAB connection under the stand-in: %v", err)
-	}
-	if err := refuseRealYNAB(t.Context(), config.Config{}, db); err != nil {
-		t.Fatalf("without the variable: %v", err)
+	const token = "sealed-token-value"
+	for _, tc := range []struct {
+		name    string
+		mock    string
+		holds   string // the integration of the connection kept, "" for none
+		standIn bool
+		refused bool
+	}{
+		{"stand-in set, nothing connected", "http://127.0.0.1:8590", "", false, false},
+		{"stand-in set, another system", "http://127.0.0.1:8590", "google_calendar", false, false},
+		{"stand-in set, a real YNAB connection", "http://127.0.0.1:8590", "ynab", false, true},
+		{"stand-in set, the stand-in's own connection", "http://127.0.0.1:8590", "ynab", true, false},
+		{"unset, a real YNAB connection", "", "ynab", false, false},
+		{"unset, the stand-in's connection", "", "ynab", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db, address := storetest.OpenWithURL(t)
+			if tc.holds != "" {
+				parent, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.IntegrationAccountSave(t.Context(), tc.holds, parent.ID, token, "read-only", tc.standIn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a, err := New(t.Context(), config.Config{DatabaseURL: address, MockYNABURL: tc.mock, PublicURL: "http://wall.test"}, "test", nil)
+			if err == nil {
+				a.Close()
+			}
+			if tc.refused {
+				if err == nil || !strings.Contains(err.Error(), "MOCK_YNAB_URL") || strings.Contains(err.Error(), token) {
+					t.Fatalf("start was not refused, or the error is wrong: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("start was refused: %v", err)
+			}
+		})
 	}
 }
 
