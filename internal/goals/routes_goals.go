@@ -135,7 +135,7 @@ func (s *Service) containerFor(ctx context.Context, tx store.Tx, v *view, named 
 // visibility rule, in the transaction tx is. Both create-goal and
 // create-goal-container make a goal through it.
 func (s *Service) makeGoal(ctx context.Context, tx store.Tx, v *view, in wire.GoalInput, containerID int64, at time.Time) (madeGoal, error) {
-	stated, err := s.stateGoal(v, in, containerID)
+	stated, err := s.stateGoal(v, in, containerID, false)
 	if err != nil {
 		return madeGoal{}, err
 	}
@@ -179,8 +179,9 @@ func parseDay(s *string, what string) (dates.Date, error) {
 // stateGoal turns what a parent stated into the rows that make the goal, and
 // refuses what cannot be one: the type, its frame and period and weekdays,
 // its unit, who it is for and the numbers of each, its steps, and catch-up.
-// It reads nothing and writes nothing.
-func (s *Service) stateGoal(v *view, in wire.GoalInput, containerID int64) (newGoal, error) {
+// It reads nothing and writes nothing. changing is true when the goal already
+// exists, so its steps may name the ones to keep.
+func (s *Service) stateGoal(v *view, in wire.GoalInput, containerID int64, changing bool) (newGoal, error) {
 	typ, ok := s.types.Get(in.TypeKey)
 	if !ok {
 		return newGoal{}, kit.Refuse(sentenceNotOffered)
@@ -217,7 +218,7 @@ func (s *Service) stateGoal(v *view, in wire.GoalInput, containerID int64) (newG
 	if err != nil {
 		return newGoal{}, err
 	}
-	steps, err := stateSteps(typ, in.Steps)
+	steps, err := stateSteps(typ, in.Steps, changing)
 	if err != nil {
 		return newGoal{}, err
 	}
@@ -486,14 +487,14 @@ func trackFrom(typ types.Type, in wire.GoalTargetInput, person *int64, order int
 // stateSteps reads a list's steps. Only a list has them; the rule that says so
 // for the rows is goalRules', and is asked of the type here so the words say
 // which.
-func stateSteps(typ types.Type, in []wire.GoalStepInput) ([]newStep, error) {
+func stateSteps(typ types.Type, in []wire.GoalStepInput, mayKeep bool) ([]newStep, error) {
 	if len(in) > 0 && typ.Shape != score.ShapeSteps {
 		return nil, kit.Invalid("Only a list has steps.")
 	}
 	out := make([]newStep, 0, len(in))
 	for i := range in {
 		st := &in[i]
-		if st.ID != nil {
+		if st.ID != nil && !mayKeep {
 			return nil, kit.Invalid("A new goal has new steps.")
 		}
 		title := strings.TrimSpace(st.Title)

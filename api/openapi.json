@@ -1005,6 +1005,91 @@
         ],
         "type": "object"
       },
+      "GoalAway": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fromOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "toOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fromOn",
+          "toOn",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "GoalAwayInput": {
+        "additionalProperties": false,
+        "properties": {
+          "fromOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "toOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromOn",
+          "toOn"
+        ],
+        "type": "object"
+      },
+      "GoalAwayList": {
+        "additionalProperties": false,
+        "properties": {
+          "away": {
+            "items": {
+              "$ref": "#/components/schemas/GoalAway"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "away"
+        ],
+        "type": "object"
+      },
       "GoalCan": {
         "additionalProperties": false,
         "properties": {
@@ -2117,6 +2202,23 @@
         ],
         "type": "object"
       },
+      "GoalOutcomeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
       "GoalPace": {
         "additionalProperties": false,
         "properties": {
@@ -2656,6 +2758,52 @@
           "kind",
           "reason",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "GoalSkipInput": {
+        "additionalProperties": false,
+        "properties": {
+          "goalId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "goalId",
+          "on"
+        ],
+        "type": "object"
+      },
+      "GoalSkipList": {
+        "additionalProperties": false,
+        "properties": {
+          "skips": {
+            "items": {
+              "$ref": "#/components/schemas/GoalSkip"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "skips"
         ],
         "type": "object"
       },
@@ -5990,6 +6138,163 @@
         ]
       }
     },
+    "/goal-away": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery run of time away, a person's or the household's, oldest first.",
+        "operationId": "list-goal-away",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalAwayList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Time away",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPauses every goal of a person, or of the household, for a run of days.",
+        "operationId": "create-goal-away",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalAwayInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalAway"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set time away",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
+      }
+    },
+    "/goal-away/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves a run of time away.",
+        "operationId": "delete-goal-away",
+        "parameters": [
+          {
+            "description": "The skip's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The skip's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Undo time away",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
+      }
+    },
     "/goal-containers": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe tree as one flat list, each container after the one it is in, each with how the goals under it stand, in counts. Without state, the containers that are not put away.",
@@ -6986,6 +7291,178 @@
         "x-module": "goals"
       }
     },
+    "/goal-skips": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe skips and pauses of one goal the reader may see, oldest first.",
+        "operationId": "list-goal-skips",
+        "parameters": [
+          {
+            "description": "The goal.",
+            "explode": false,
+            "in": "query",
+            "name": "goalId",
+            "required": true,
+            "schema": {
+              "description": "The goal.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSkipList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The skips of a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSkips the window that holds a day: past, running or to come. The server works out the window.",
+        "operationId": "create-goal-skip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalSkipInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalSkip"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Skip a week",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
+      }
+    },
+    "/goal-skips/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRemoves a skip or a pause. Time away is not found here.",
+        "operationId": "delete-goal-skip",
+        "parameters": [
+          {
+            "description": "The skip's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The skip's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Undo a skip",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos"
+        ]
+      }
+    },
     "/goal-types": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery type the new-goal form offers, in the order it offers them.",
@@ -7201,6 +7678,61 @@
       }
     },
     "/goals/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly a goal with no entry, voided ones included, that no other goal continues.",
+        "operationId": "delete-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a goal made by mistake",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      },
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne goal with its tracks, steps and people, scored for today. A goal the reader may not see is not found.",
         "operationId": "get-goal",
@@ -7256,6 +7788,204 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe whole input again. What was said before a change keeps being scored as it was: a change of a number or a day needs a reason and the day it takes effect. A different kind of goal is a replacement.",
+        "operationId": "update-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      }
+    },
+    "/goals/{id}/archive": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nBrings an archived goal back.",
+        "operationId": "restore-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Restore an archived goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes it out of every list. It keeps its entries and can be restored.",
+        "operationId": "archive-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Archive a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
       }
     },
     "/goals/{id}/entries": {
@@ -7422,6 +8152,238 @@
         "x-topics": [
           "goals",
           "todos"
+        ]
+      }
+    },
+    "/goals/{id}/outcome": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nClears the outcome. A goal whose container is put away is brought back into the one named by containerId.",
+        "operationId": "reopen-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Where it goes when its own container is put away.",
+            "explode": false,
+            "in": "query",
+            "name": "containerId",
+            "schema": {
+              "description": "Where it goes when its own container is put away.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Yes to a move that shows the goal to more people.",
+            "explode": false,
+            "in": "query",
+            "name": "isSeenByMoreAccepted",
+            "schema": {
+              "description": "Yes to a move that shows the goal to more people.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Reopen a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nCloses it today with an outcome.",
+        "operationId": "close-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalOutcomeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Close a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      }
+    },
+    "/goals/{id}/replacement": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nCloses the goal as replaced and makes a new one that continues it, in the same container and seen by the same people. No entry is copied.",
+        "operationId": "create-goal-replacement",
+        "parameters": [
+          {
+            "description": "The goal being replaced.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal being replaced.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change what kind of goal this is",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
         ]
       }
     },

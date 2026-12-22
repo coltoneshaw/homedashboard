@@ -76,7 +76,7 @@ func presentGoal(v *view, g *scoredGoal, o presentOpts) wire.Goal {
 		Drawings: drawingsOf(g),
 		Can:      wire.GoalCan{CanManage: canManage(v.who), CanLogByHand: canLogByHand(r, g.typ)},
 	}
-	if g.place.After != 0 {
+	if g.place.After != 0 && neighbourSeen(v, g, g.place.After) {
 		out.ContinuedByGoalID = kit.Ptr(g.place.After)
 	}
 	out.OwnerIDs = append(out.OwnerIDs, orderedPeople(v, g, roleOwner)...)
@@ -173,6 +173,12 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		out.People = append(out.People, wire.GoalPerson{PersonID: p.PersonID, Role: p.Role, Note: p.Note, LeftOn: optDate(p.LeftOn)})
 	}
 	for _, l := range v.links {
+		// A neighbour in a container the reader may not see is not named: a
+		// move of a goal there must not give its title away through the goal
+		// it follows or is followed by.
+		if !v.seen(g.place.SeriesID, l.ContainerID) {
+			continue
+		}
 		switch {
 		case g.place.Before != 0 && l.ID == g.place.Before:
 			out.Before = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: g.row.ContinuesKind}
@@ -1057,4 +1063,15 @@ func presentEntryEdit(r entryEditRow) wire.GoalEntryEdit {
 		out.Kind = "superseded"
 	}
 	return out
+}
+
+// neighbourSeen reports whether the reader may see the goal next to g in its
+// series.
+func neighbourSeen(v *view, g *scoredGoal, id int64) bool {
+	for _, l := range v.links {
+		if l.ID == id {
+			return v.seen(g.place.SeriesID, l.ContainerID)
+		}
+	}
+	return false
 }
