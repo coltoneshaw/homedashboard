@@ -281,6 +281,7 @@ describe('wire fixtures', () => {
       'goals_containers.go',
       'goals_entries.go',
       'goals_write.go',
+      'goals_reset.go',
     ]);
     const declared: string[] = [];
     let isFoundation = false;
