@@ -40,15 +40,11 @@ type App struct {
 	Auth    *auth.Service
 	Modules *modules.Registry
 	// DrainDelay is how long Run answers readiness with 503 before it closes
-	// the listener.
+	// the listener. It starts as Config.DrainDelay.
 	DrainDelay time.Duration
 
 	api *httpapi.Server
 }
-
-// DefaultDrainDelay is long enough for a cluster to see the failing
-// readiness probe and stop routing to the pod.
-const DefaultDrainDelay = 5 * time.Second
 
 // New connects to the database and builds every service. It does not migrate
 // and does not listen. Call Close when done.
@@ -157,7 +153,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: DefaultDrainDelay}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay}
 }
 
 // Close releases the database connections.
