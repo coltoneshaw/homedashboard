@@ -43,6 +43,7 @@ function PersonBoard({
       board={`me.${person.id}`}
       defaults={person.isKid ? kid : grownUp}
       title={`${person.name}'s day`}
+      isSample
       lead={<PersonAvatar name={person.name} color={person.color} size="xl" />}
       actions={
         <>

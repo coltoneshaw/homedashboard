@@ -1,3 +1,5 @@
+import { addDays, daysBetween, weekOf } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
 import { samplePeople } from '@/shared/ds';
 
 /**
@@ -23,7 +25,7 @@ export const sampleTimeline = [
     events: [
       { id: 'dropoff', title: 'Drop-off', start: at(7, 45), end: at(8, 15) },
       { id: 'run', title: 'Run, 3 miles', start: at(12), end: at(12, 45) },
-      { id: 'cook', title: 'Cook fajitas', start: at(17, 30), end: at(18) },
+      { id: 'cook', title: 'Start dinner', start: at(17, 30), end: at(18) },
     ],
   },
   {
@@ -57,6 +59,16 @@ export const sampleTimeline = [
     ],
   },
 ] as const;
+
+/**
+The sample content is written for one week, Monday the 14th. This moves a
+day of it into the week that holds `today`, so a draft page shows this week.
+*/
+const WRITTEN_MONDAY = '2026-12-14';
+export function inWeekOf(date: Day, today: Day): Day {
+  const monday = weekOf(today)[0] ?? today;
+  return addDays(date, daysBetween(WRITTEN_MONDAY, monday));
+}
 
 const kids = [fi.color, wren.color] as const;
 
@@ -121,6 +133,16 @@ export const sampleWeek = [
     ],
   },
 ] as const;
+
+/**
+The sample week as the week that holds `today`, with today's day marked.
+*/
+export function sampleWeekFor(today: Day) {
+  return sampleWeek.map((day) => {
+    const date = inWeekOf(day.date, today);
+    return { ...day, date, day: Number(date.slice(8)), isToday: date === today };
+  });
+}
 
 export const sampleMonthEvents = [
   { id: 'm-bjj', title: 'BJJ', date: '2026-12-14', color: fi.color },
