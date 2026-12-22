@@ -10156,7 +10156,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "Sign in whoever the PIN belongs to",
+        "summary": "Sign in with a PIN",
         "tags": [
           "Session"
         ]
