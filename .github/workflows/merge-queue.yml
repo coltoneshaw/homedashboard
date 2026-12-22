@@ -1,0 +1,196 @@
+name: Merge queue
+
+# GitHub's own merge queue is not available to a private personal repository,
+# so this is the nearest thing. A pull request labelled `queue` is brought up
+# to date with main, put through the gate (go, web, image) on that exact head,
+# and squash-merged, one at a time, oldest label first. The queue never
+# decides readiness: the owner or steward adds the label once reviews are
+# recorded. Removing the label pulls a pull request out. docs/ship.md
+# ("Queue a PR") is the guide.
+#
+# Safety: this file never checks out or runs pull request code. It reads event
+# metadata and calls the GitHub API with the workflow token (no secrets, no
+# App). The label trigger is pull_request_target only so the token can write;
+# the only event field used is the label name.
+#
+# The workflow token starts no workflows with its pushes and merges, so the
+# queue dispatches ci.yml on the pull request branch (to get the gate on the
+# new head) and ci.yml and release-please.yml on main after a merge.
+on:
+  pull_request_target:
+    types: [labeled]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report the main gate and the queue; change nothing'
+        type: boolean
+        default: false
+      gate_sha:
+        description: 'Check this commit instead of the head of main (for a dry run)'
+        type: string
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: merge-queue
+  cancel-in-progress: false
+
+jobs:
+  queue:
+    if: >-
+      github.repository == 'coltoneshaw/homedashboard' &&
+      (github.event_name != 'pull_request_target' || github.event.label.name == 'queue')
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      GATE_SHA: ${{ inputs.gate_sha }}
+      CHECK_TIMEOUT_MIN: '40'
+      MAIN_WAIT_MIN: '25'
+    steps:
+      - name: Run the queue
+        shell: bash
+        run: |
+          set -uo pipefail
+          CHECKS=(go web image)
+
+          log() { echo "queue: $*"; }
+
+          # green | red:<name> | pending, for the three required checks on a sha.
+          gate() {
+            local sha=$1 runs name c state=green
+            runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate --jq '.check_runs[] | {name, status, conclusion, id}' | jq -s '.') || { echo pending; return; }
+            for name in "${CHECKS[@]}"; do
+              c=$(jq -r --arg n "$name" '[.[] | select(.name==$n)] | sort_by(.id) | last | if . == null then "none" elif .status != "completed" then "pending" else .conclusion end' <<<"$runs")
+              case "$c" in
+                success) ;;
+                none|pending) state=pending ;;
+                *) echo "red:$name ($c)"; return ;;
+              esac
+            done
+            echo "$state"
+          }
+
+          # Wait for a sha to be green; prints green, red:<name>, or timeout.
+          wait_gate() {
+            local sha=$1 mins=$2 deadline s
+            deadline=$((SECONDS + mins * 60))
+            while :; do
+              s=$(gate "$sha")
+              [ "$s" != pending ] && { echo "$s"; return; }
+              [ $SECONDS -ge $deadline ] && { echo timeout; return; }
+              sleep 30
+            done
+          }
+
+          drop() { # drop <n> <reason>: take the label off and say why
+            gh api -X DELETE "repos/$REPO/issues/$1/labels/queue" >/dev/null 2>&1 || true
+            gh pr comment "$1" --repo "$REPO" --body "left the queue: $2. Add the \`queue\` label again to requeue." || true
+            log "PR #$1 dropped: $2"
+          }
+
+          # Open pull requests carrying `queue`, oldest label first: "<time> <n>".
+          queued() {
+            local n t
+            gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | select(any(.labels[]; .name=="queue")) | .number' |
+            while read -r n; do
+              t=$(gh api "repos/$REPO/issues/$n/events?per_page=100" --paginate --jq '.[] | select(.event=="labeled" and .label.name=="queue") | .created_at' | sort | tail -1)
+              [ -z "$t" ] && t=$(gh api "repos/$REPO/pulls/$n" --jq .created_at)
+              echo "$t $n"
+            done | sort
+          }
+
+          main_sha() { gh api "repos/$REPO/commits/main" --jq .sha; }
+
+          # The gate on main. Returns 0 only when green; waits for a run in progress.
+          main_green() {
+            local sha=${GATE_SHA:-}
+            [ -z "$sha" ] && sha=$(main_sha)
+            local s
+            if [ "$DRY_RUN" = true ]; then s=$(gate "$sha"); else s=$(wait_gate "$sha" "$MAIN_WAIT_MIN"); fi
+            if [ "$s" = green ]; then log "main ${sha:0:8} is green"; return 0; fi
+            log "stopping: main ${sha:0:8} gate is $s (go, web, image must all be success)"
+            return 1
+          }
+
+          if [ "$DRY_RUN" = true ]; then
+            main_green; log "dry run; queue (label time, PR):"; queued; exit 0
+          fi
+
+          while :; do
+            main_green || exit 0
+            n=$(queued | head -1 | cut -d' ' -f2)
+            [ -z "$n" ] && { log "queue is empty"; exit 0; }
+
+            pr=$(gh api "repos/$REPO/pulls/$n")
+            title=$(jq -r .title <<<"$pr")
+            head_repo=$(jq -r '.head.repo.full_name // ""' <<<"$pr")
+            branch=$(jq -r .head.ref <<<"$pr")
+            sha=$(jq -r .head.sha <<<"$pr")
+            log "PR #$n \"$title\" (${sha:0:8}) is next"
+
+            if [ "$head_repo" != "$REPO" ]; then
+              drop "$n" "pull requests from forks cannot be queued"; continue
+            fi
+
+            behind=$(gh api "repos/$REPO/compare/main...$sha" --jq .behind_by)
+            if [ "$behind" != 0 ]; then
+              if ! out=$(gh api -X PUT "repos/$REPO/pulls/$n/update-branch" -f expected_head_sha="$sha" 2>&1); then
+                if grep -qiE 'conflict|422' <<<"$out"; then drop "$n" "conflicts with main"; else drop "$n" "the branch could not be updated ($(head -c 200 <<<"$out"))"; fi
+                continue
+              fi
+              new=$sha
+              for _ in $(seq 1 30); do
+                new=$(gh api "repos/$REPO/pulls/$n" --jq .head.sha)
+                [ "$new" != "$sha" ] && break
+                sleep 5
+              done
+              if [ "$new" = "$sha" ]; then drop "$n" "the branch update did not land in time"; continue; fi
+              sha=$new
+              log "PR #$n updated to ${sha:0:8}"
+            fi
+
+            # Up to date and already green on this head: no new run needed.
+            res=$(gate "$sha")
+            if [ "$res" != green ]; then
+              total=$(gh api "repos/$REPO/commits/$sha/check-runs" --jq .total_count)
+              if [ "$behind" != 0 ] || [ "$total" = 0 ]; then
+                gh workflow run ci.yml --repo "$REPO" --ref "$branch" || { drop "$n" "could not start CI on the branch"; continue; }
+                log "PR #$n: dispatched ci.yml on $branch"
+              fi
+              res=$(wait_gate "$sha" "$CHECK_TIMEOUT_MIN")
+            fi
+            if [ "$res" != green ]; then
+              case "$res" in
+                timeout) drop "$n" "checks did not finish within ${CHECK_TIMEOUT_MIN} minutes on ${sha:0:8}" ;;
+                *) drop "$n" "check ${res#red:} failed on ${sha:0:8}" ;;
+              esac
+              continue
+            fi
+
+            # The head must not have moved while we waited.
+            if [ "$(gh api "repos/$REPO/pulls/$n" --jq .head.sha)" != "$sha" ]; then
+              drop "$n" "the branch changed while it was in the queue"; continue
+            fi
+            if ! out=$(gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$sha" -f commit_title="$title (#$n)" -f commit_message="" 2>&1); then
+              drop "$n" "the merge was refused ($(head -c 200 <<<"$out"))"; continue
+            fi
+            log "PR #$n merged: $(jq -r .sha <<<"$out")"
+
+            # Merges made with the workflow token start nothing; start them.
+            gh workflow run ci.yml --repo "$REPO" --ref main || log "could not dispatch ci.yml on main"
+            gh workflow run release-please.yml --repo "$REPO" --ref main || log "could not dispatch release-please.yml"
+          done
