@@ -677,6 +677,43 @@ func TestMockYNABStartOverWhatTheDatabaseHolds(t *testing.T) {
 	}
 }
 
+// A first start with the stand-ins set and MIGRATE_ON_START has no table to
+// read yet: New does not fail on it (the staging build crash-looped), and the
+// check is made again by Serve once the schema is current.
+func TestStandInStartOnAnUnmigratedDatabase(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenUnmigrated(t)
+	cfg := config.Config{MockYNABURL: "http://mock:8501", MockGoogleURL: "http://mock:8501"}
+	if err := refuseRealConnections(t.Context(), cfg, db); err != nil {
+		t.Fatalf("an unmigrated database was refused: %v", err)
+	}
+}
+
+// MOCK_PUBLIC_URL does nothing without a stand-in to send a browser to, and
+// the start says so.
+func TestMockPublicURLAloneWarns(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		cfg  config.Config
+		warn bool
+	}{
+		{"alone", config.Config{MockPublicURL: "http://127.0.0.1:8501"}, true},
+		{"with YNAB", config.Config{MockPublicURL: "http://127.0.0.1:8501", MockYNABURL: "http://mock:8501"}, false},
+		{"with Google", config.Config{MockPublicURL: "http://127.0.0.1:8501", MockGoogleURL: "http://mock:8501"}, false},
+		{"unset", config.Config{}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var out strings.Builder
+			assemble(tc.cfg, storetest.Open(t), clock.System(), "test", slog.New(slog.NewTextHandler(&out, nil)))
+			if got := strings.Contains(out.String(), "MOCK_PUBLIC_URL is set but"); got != tc.warn {
+				t.Fatalf("warned = %v, want %v:\n%s", got, tc.warn, out.String())
+			}
+		})
+	}
+}
+
 // With MOCK_YNAB_URL set, YNAB gets the made-up id and secret whatever the
 // environment holds, so the real secret is never sent to the stand-in. Without
 // it the environment's is used.

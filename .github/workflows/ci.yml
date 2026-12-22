@@ -102,6 +102,23 @@ jobs:
             web/test-results
           if-no-files-found: ignore
 
+  # The deploy stack, built from the checkout and walked end to end over HTTP
+  # (make compose-smoke): first boot, claim, connect, restart, down -v. Its own
+  # compose project and free ports. On a failure the containers' logs are in
+  # the job's output, with the secrets removed.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - run: make compose-smoke
+
   image:
     runs-on: ubuntu-latest
     steps:
