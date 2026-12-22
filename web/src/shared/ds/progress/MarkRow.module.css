@@ -27,6 +27,27 @@
     background: var(--mantine-color-coral-filled);
   }
 
+  /* Made up afterwards: a done box with a ring cut into it. */
+  &[data-state='caughtUp'] {
+    color: var(--wall-on-fill);
+    background: var(--mark-fill, var(--mantine-color-sun-filled));
+    box-shadow: inset 0 0 0 var(--wall-border-width) var(--wall-on-fill);
+  }
+
+  /* Set aside on purpose: dashed edge, nothing filled, the letter struck through. */
+  &[data-state='skipped'] {
+    color: var(--mantine-color-dimmed);
+    border-style: dashed;
+    text-decoration: line-through;
+  }
+
+  /* Cut short: no fill and a dotted edge, so it reads as a gap in the row. */
+  &[data-state='leftOut'] {
+    color: var(--mantine-color-dimmed);
+    background: transparent;
+    border-style: dotted;
+  }
+
   &[data-state='now'] {
     outline: var(--wall-border-width) solid var(--wall-border);
     outline-offset: var(--wall-border-width);

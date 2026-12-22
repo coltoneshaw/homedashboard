@@ -90,6 +90,7 @@ export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
 export { Ring } from './progress/Ring';
 export { Segments } from './progress/Segments';
+export { StepList } from './progress/StepList';
 export { StarRow } from './progress/StarRow';
 
 // Meals.
@@ -108,6 +109,7 @@ export { StarBank } from './rewards/StarBank';
 
 // Sample data for the design page and tests. Real data comes from the API.
 export { samplePeople } from './fixtures/peopleFixtures';
+export { Trend } from './progress/Trend';
 export type { TrendPoint } from './progress/Trend';
 export { goalTypeOf } from './progress/goalTypes';
 export type { GoalLinkOption } from './progress/goalTypes';

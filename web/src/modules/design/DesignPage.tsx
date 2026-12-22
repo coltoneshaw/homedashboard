@@ -24,6 +24,8 @@ import {
   IconButton,
   Ladder,
   MarkRow,
+  StepList,
+  Trend,
   MealCard,
   MealWeek,
   MonthGrid,
@@ -215,6 +217,60 @@ const listGroups = listHeadings.map((heading, group) => ({
     };
   }),
 }));
+
+/*
+Made-up data for the progress specimens below. The names are the sample family's.
+*/
+const sampleBackfilledMarks = [
+  { label: 'M', state: 'done' },
+  { label: 'T', state: 'caughtUp' },
+  { label: 'W', state: 'skipped' },
+  { label: 'T', state: 'leftOut' },
+  { label: 'F', state: 'missed' },
+  { label: 'S', state: 'now' },
+  { label: 'S', state: 'open' },
+] as const;
+
+function longLadderState(index: number) {
+  if (index < 9) return 'done' as const;
+  return index === 9 ? ('now' as const) : ('open' as const);
+}
+
+const sampleLongLadder = Array.from({ length: 24 }, (_, index) => ({
+  label: `Wk ${String(index + 1)}`,
+  height: index + 4,
+  state: longLadderState(index),
+}));
+
+const sampleTrendValues = [
+  { on: '2026-09-01', value: 0 },
+  { on: '2026-10-01', value: 2 },
+  { on: '2026-11-01', value: 4 },
+  { on: '2026-12-01', value: 9 },
+];
+
+const sampleTrendDue = [
+  { on: '2026-09-01', value: 3 },
+  { on: '2026-10-01', value: 6 },
+  { on: '2026-11-01', value: 9 },
+  { on: '2026-12-01', value: 12 },
+];
+
+const sampleTrendPercent = [
+  { label: 'Sep', value: 10 },
+  { label: 'Oct', value: 28 },
+  { label: 'Nov', value: 44 },
+  { label: 'Dec', value: 61 },
+];
+
+const sampleSteps = [
+  { id: 1, label: 'Pick a date with Jo', state: 'done' },
+  { id: 2, label: 'Ask Alex to book the hall', state: 'next', note: 'by Sat 20 Dec' },
+  { id: 3, label: 'Send the invites', state: 'open' },
+  { id: 4, label: 'Order the cake', state: 'open' },
+  { id: 5, label: 'Hang the banner', state: 'open' },
+  { id: 6, label: 'Ask Wren to make a playlist', state: 'open' },
+] as const;
 
 /**
 The design system: every part the wall is built from, what it is for and how
@@ -511,12 +567,33 @@ export function DesignPage() {
             >
               <MarkRow marks={sampleWeekMarks} label="Workouts this week" color={colton.color} />
               <MarkRow marks={sampleYearMarks} label="Date nights this year" />
+              <MarkRow marks={sampleBackfilledMarks} label="Piano practice, by week" />
             </Specimen>
             <Specimen
               name="Ladder"
               use="Follow a plan: steps that climb to a finish. The dark step is this week."
             >
               <Ladder steps={sampleLadder} label="Half marathon training" color={haley.color} />
+              <Ladder steps={sampleLongLadder} label="Spring training" window={8} />
+            </Specimen>
+            <Specimen
+              name="Trend"
+              use="How a number has moved. In its own unit, with a stepped line for what had come due."
+            >
+              <Trend
+                values={sampleTrendValues}
+                due={sampleTrendDue}
+                label="Books read"
+                format={(value) => `${String(value)} books`}
+                isDetailed
+              />
+              <Trend points={sampleTrendPercent} label="Saving for the trip" />
+            </Specimen>
+            <Specimen
+              name="StepList"
+              use="The steps of a plan in order, the next one stood out. It only shows; a caller adds a tick."
+            >
+              <StepList steps={sampleSteps} label="Plan Finn's party" limit={3} />
             </Specimen>
             <Specimen name="Countdown" use="Look forward to something.">
               <Countdown count={11} unit="sleeps" until="until Christmas" />
