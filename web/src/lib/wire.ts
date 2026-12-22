@@ -1503,6 +1503,22 @@ export interface IntegrationInput {
   settings: { [key: string]: string};
 }
 /**
+ * ConnectionState is one outside system's state and nothing else: no
+ * settings, no account, no failure text. It is what the wall reads, for any
+ * reader, to leave out the widgets of a connection that is off.
+ */
+export interface ConnectionState {
+  key: string;
+  name: string;
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+}
+/**
+ * ConnectionStateList is the answer from GET /api/v1/integrations/states.
+ */
+export interface ConnectionStateList {
+  states: ConnectionState[];
+}
+/**
  * IntegrationList is the answer from GET /api/v1/integrations.
  */
 export interface IntegrationList {

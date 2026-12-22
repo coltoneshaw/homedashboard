@@ -163,6 +163,20 @@ type IntegrationInput struct {
 	Settings map[string]string `json:"settings" maxProperties:"20"`
 }
 
+// ConnectionState is one outside system's state and nothing else: no
+// settings, no account, no failure text. It is what the wall reads, for any
+// reader, to leave out the widgets of a connection that is off.
+type ConnectionState struct {
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	State string `json:"state" enum:"planned,needs_setup,needs_connecting,ready,connected,failing" tstype:"'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing'"`
+}
+
+// ConnectionStateList is the answer from GET /api/v1/integrations/states.
+type ConnectionStateList struct {
+	States []ConnectionState `json:"states"`
+}
+
 // IntegrationList is the answer from GET /api/v1/integrations.
 type IntegrationList struct {
 	Integrations []Integration `json:"integrations"`

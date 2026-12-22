@@ -35,7 +35,7 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 - [ ] **Loading**: the shared "Loading" notice.
 - [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
 - [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer.
-- [ ] **Not connected**: a tile that needs an outside system whose key or account is not in shows the `not-connected` notice, says what to connect and where, and goes live when the key arrives without a code change. It is not the error state and not an empty list.
+- [ ] **Connection off** (replaces "Not connected", 22 December): a tile that needs an outside system declares it with `needs: ['<integration key>']` on its widget (several keys: it shows when any one is on). While the connection is off or not set up the widget is left out of the gallery and skipped on the wall, with its place kept, and it returns in the same place when the connection turns on, with no code change. The tile never draws a "not connected" notice of its own. A connection that is on but failing keeps the tile, which shows the error state. Test: off (hidden in the gallery and on the wall), turned on (back in place), failing (shown with the error).
 - [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
 
 ## 5. Locked behind PIN

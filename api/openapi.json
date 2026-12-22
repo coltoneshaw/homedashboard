@@ -518,6 +518,52 @@
         ],
         "type": "object"
       },
+      "ConnectionState": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "needs_setup",
+              "needs_connecting",
+              "ready",
+              "connected",
+              "failing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ConnectionStateList": {
+        "additionalProperties": false,
+        "properties": {
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionState"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "states"
+        ],
+        "type": "object"
+      },
       "Device": {
         "additionalProperties": false,
         "properties": {
@@ -4168,6 +4214,49 @@
           }
         ],
         "summary": "Outside systems and whether each is connected",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
+    "/integrations/states": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe same state as the list Admin reads (the same code builds it), cut to the key and the state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the widgets of a system that is planned, needs_setup or needs_connecting.",
+        "operationId": "list-connection-states",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStateList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Whether each outside system is on, for the wall",
         "tags": [
           "Integrations"
         ]

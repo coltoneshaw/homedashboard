@@ -349,3 +349,23 @@ func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 		t.Fatal("two requests share an id")
 	}
 }
+
+// The wall reads whether each outside system is on, whoever is at the
+// screen, and gets nothing but the key, the name and the state.
+func TestConnectionStatesAreForAnyReader(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	for _, who := range []*apitest.Client{ts.AsDevice(t), ts.AsParent(t)} {
+		list := apitest.Decode[wire.ConnectionStateList](t, apitest.Do(t, who, http.MethodGet, "/api/v1/integrations/states", nil))
+		got := map[string]string{}
+		for _, c := range list.States {
+			got[c.Key] = c.State
+			if c.Name == "" {
+				t.Errorf("%s has no name", c.Key)
+			}
+		}
+		if got["ynab"] != "needs_setup" || got["actual"] != "planned" {
+			t.Errorf("states = %v", got)
+		}
+	}
+}

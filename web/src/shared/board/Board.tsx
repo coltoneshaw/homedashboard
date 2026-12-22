@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
-import { TileFrameContext, TileGrid } from '@/shared/ds';
+import { useNavigate } from 'react-router';
+import { Button, Notice, TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
@@ -9,6 +10,7 @@ import { useNotices } from './useNotices';
 import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { TileEditor } from './TileEditor';
+import { useSession } from './useSession';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
 
@@ -81,6 +83,41 @@ function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Dra
 }
 
 /**
+What a page says when every tile on it is waiting for a connection. A parent
+is told what to connect and is offered Admin; anyone else, and a locked wall,
+is only told a parent can.
+*/
+function NothingConnected({ names }: { names: readonly string[] }) {
+  const session = useSession();
+  const navigate = useNavigate();
+  const isParent = session.data?.authenticated === true && session.data.canAdmin;
+  if (!isParent)
+    return (
+      <Notice
+        kind="not-connected"
+        title="Nothing to show here yet"
+        detail="A parent can connect what this page needs in Admin."
+      />
+    );
+  return (
+    <Notice
+      kind="not-connected"
+      title="Nothing to show here yet"
+      detail={`Connect ${[...new Set(names)].join(' or ')} in Admin, under Integrations, and this page fills in.`}
+      action={
+        <Button
+          onClick={() => {
+            void navigate('/admin/integrations');
+          }}
+        >
+          Open Connections
+        </Button>
+      }
+    />
+  );
+}
+
+/**
 A dashboard: the tiles of a layout on one even grid. Each tile is drawn by
 the widget it names, in the shape the layout gives it. The board knows
 nothing about what is inside a tile, and a widget knows nothing about the
@@ -136,8 +173,12 @@ export function Board({
   const edited = items[editedAt];
   const editedWidget = edited && registry.widget(edited.widget);
 
+  const hidden = items.flatMap((placement) => registry.waiting.get(placement.widget) ?? []);
+  const isAllWaiting = items.length > 0 && items.every((each) => registry.waiting.has(each.widget));
+
   return (
     <>
+      {isAllWaiting ? <NothingConnected names={hidden} /> : null}
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
