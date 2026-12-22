@@ -144,6 +144,36 @@ func TestARepeatIntoAParentsOnlyContainerKeepsTheEarlierGoalFromNamingIt(t *test
 	}
 }
 
+// TestARepeatHandsOnNothingFromAnEarlierGoalTheReaderMayNotSee: a parent-only
+// goal with entries, repeated into Everyone with the parent's yes, shows the
+// wall no last entry day and no carried marks.
+func TestARepeatHandsOnNothingFromAnEarlierGoalTheReaderMayNotSee(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 3, 10))
+	alex := w.parent(t)
+	secret := makeContainer(t, alex, body{"name": "Parents only", "seenBy": body{"audience": "parents"}})
+	open := makeContainer(t, alex, body{"name": "Everyone"})
+	old := makeGoal(t, alex, yearGoal("Hike", body{"containerId": secret.ID}))
+	loggedOKByPath(t, alex, old.ID, "2027-02-01")
+	loggedOKByPath(t, alex, old.ID, "2027-03-05")
+
+	got := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID),
+		body{"containerId": open.ID, "isSeenByMoreAccepted": true}, http.StatusCreated)
+	if tr := got.Tracks[0]; tr.LastOn == nil || *tr.LastOn != "2027-03-05" {
+		t.Fatalf("the parent reads last time %v, want 2027-03-05", tr.LastOn)
+	}
+
+	wall := w.wall(t)
+	seen := send[wire.GoalDetail](t, wall, http.MethodGet, goalPath(got.ID), nil, http.StatusOK)
+	tr := seen.Tracks[0]
+	if tr.LastOn != nil {
+		t.Errorf("the wall reads last time %v from a goal it may not see", *tr.LastOn)
+	}
+	if tr.Amounts != nil && tr.Amounts.CurrentMilli != 0 {
+		t.Errorf("the wall reads %+v carried from a goal it may not see", tr.Amounts)
+	}
+}
+
 func TestTheStreakOfARepeat(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t, dates.New(2027, 3, 10))

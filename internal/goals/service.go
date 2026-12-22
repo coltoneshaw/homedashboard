@@ -737,6 +737,11 @@ func (s *Service) earlier(ctx context.Context, v *view, goals []*scoredGoal) (ma
 	}
 	out := make(map[int64]*scoredGoal, len(read))
 	for _, g := range read {
+		// A goal the reader may not see is not part of what they are shown,
+		// so neither its entries nor its marks reach their series or streak.
+		if !v.seen(g.place.SeriesID, g.row.ContainerID) {
+			continue
+		}
 		out[g.row.ID] = g
 	}
 	return out, nil
