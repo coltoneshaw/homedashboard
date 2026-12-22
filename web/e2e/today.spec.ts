@@ -33,7 +33,9 @@ test.describe('Today on the seeded family', () => {
     await expect(page.getByText('Dinner tonight')).toBeVisible();
     await expect(page.getByText('This week').first()).toBeVisible();
     for (const person of family) {
-      await expect(page.getByRole('button', { name: new RegExp(person.name) }).first()).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: new RegExp(person.name) }).first(),
+      ).toBeVisible();
     }
     // The sample family's fourth person is not on this household's board.
     await expect(page.getByText('Wren', { exact: true })).toHaveCount(0);
