@@ -530,27 +530,86 @@ export interface ChoreItem {
   weekDone?: boolean[];
 }
 /**
+ * ChoreWeek is one past week of a person's stars.
+ */
+export interface ChoreWeek {
+  weekStart: string;
+  stars: number /* int */;
+  /**
+   * Place is 1 for the most stars that week, 0 when nobody earned any.
+   */
+  place: number /* int */;
+}
+/**
  * ChorePerson is one person's jobs and week.
+ * A parent can leave a person out of the race (Admin, Visibility, "<Name> in
+ * the race"). For a reader who may not see them the weekly totals, places and
+ * four weeks are left out, and so is the person from every place, the
+ * family's total and last week's winner. This hides the race only: the jobs,
+ * each job's stars, what is done and leftStars are the family's and always
+ * sent.
  */
 export interface ChorePerson {
   personId: number /* int64 */;
-  starsThisWeek: number /* int */;
+  /**
+   * StarsThisWeek is what the person's ticks earned this week, less any
+   * that were undone.
+   */
+  starsThisWeek?: number /* int */;
+  /**
+   * StarsLastWeek is the same for the week before.
+   */
+  starsLastWeek?: number /* int */;
+  /**
+   * Place is 1 for the most stars this week, among the people the reader
+   * may see; equal stars share a place. Left out when nobody has earned
+   * any yet.
+   */
+  place?: number /* int */;
+  /**
+   * PlaceLastWeek is the place the week before, left out when nobody
+   * earned any.
+   */
+  placeLastWeek?: number /* int */;
+  /**
+   * Weeks is the four weeks before this one, oldest first.
+   */
+  weeks?: ChoreWeek[];
   /**
    * DoneSoFar and DueSoFar are "6 of 7": a daily job counts once a day, up
    * to the date asked for.
    */
   doneSoFar: number /* int */;
   dueSoFar: number /* int */;
+  /**
+   * LeftThisWeek is the jobs not done yet; LeftStars is what they would
+   * earn.
+   */
   leftThisWeek: number /* int */;
+  leftStars: number /* int */;
   jobs: ChoreItem[];
 }
 /**
- * ChoreFamily is the family's week in two numbers and its stars.
+ * ChoreWinner is who earned the most stars in a week.
+ */
+export interface ChoreWinner {
+  personId: number /* int64 */;
+  stars: number /* int */;
+}
+/**
+ * ChoreFamily is the family's week in two numbers and its stars. The stars
+ * add up only the people the reader may see.
  */
 export interface ChoreFamily {
   doneSoFar: number /* int */;
   dueSoFar: number /* int */;
   starsThisWeek: number /* int */;
+  starsLastWeek: number /* int */;
+  /**
+   * LastWeekWinner is left out when nobody earned a star or two people
+   * tied.
+   */
+  lastWeekWinner?: ChoreWinner;
 }
 /**
  * ChoreDayDone is how many jobs one person ticked on a day.
@@ -584,6 +643,11 @@ export interface ChoresBoard {
    * Days is Monday to Sunday.
    */
   days: ChoreDay[];
+  /**
+   * IsMoreForParents is true when some person's stars were left out for
+   * this reader.
+   */
+  isMoreForParents: boolean;
 }
 /**
  * ChoreTickInput is the request body for ticking a job.
@@ -605,6 +669,41 @@ export interface ChoreTickResult {
    */
   starsAdded: number /* int */;
   starBalance: number /* int */;
+}
+/**
+ * ChoreTick is a job that was done, as a parent reads it in Admin.
+ */
+export interface ChoreTick {
+  id: number /* int64 */;
+  jobId: number /* int64 */;
+  title: string;
+  /**
+   * Cadence is how often the job comes round.
+   */
+  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  /**
+   * PersonID is who got the stars.
+   */
+  personId: number /* int64 */;
+  /**
+   * TickedBy is who tapped, when it is known.
+   */
+  tickedBy?: number /* int64 */;
+  /**
+   * TickedOn is the day it was done.
+   */
+  tickedOn: string;
+  /**
+   * PeriodStart is the day, the Monday or the 1st the tick counts for.
+   */
+  periodStart: string;
+  stars: number /* int */;
+}
+/**
+ * ChoreTicks is the answer to listing done jobs, newest first.
+ */
+export interface ChoreTicks {
+  ticks: ChoreTick[];
 }
 /**
  * ChoreTripJob is one of the traveler's jobs a trip deals with.

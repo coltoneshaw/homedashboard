@@ -285,7 +285,7 @@ func TestAHandedJobEarnsInTheStandInsName(t *testing.T) {
 	board = w.board(t, w.wren, "")
 	for _, p := range board.People {
 		want := map[int64][2]int{w.wrenID: {1, 1}}[p.PersonID]
-		if [2]int{p.DoneSoFar, p.DueSoFar} != want || (p.PersonID == w.wrenID) != (p.StarsThisWeek == 2) {
+		if [2]int{p.DoneSoFar, p.DueSoFar} != want || (p.PersonID == w.wrenID) != (p.StarsThisWeek != nil && *p.StarsThisWeek == 2) {
 			t.Fatalf("person %d = %+v", p.PersonID, p)
 		}
 	}

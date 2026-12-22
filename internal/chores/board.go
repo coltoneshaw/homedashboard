@@ -90,24 +90,27 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		p.Jobs = append(p.Jobs, item)
 		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
 			p.LeftThisWeek++
+			p.LeftStars += item.Stars
 		}
 	}
 
 	counts := weekCounts(jobs, ticks, trips, monday, date)
-	stars := map[int64]int{}
 	perDay := map[dates.Date]map[int64]int{}
 	for i := range ticks {
 		t := &ticks[i]
 		if !t.TickedOn.Between(monday, sunday) {
 			continue
 		}
-		stars[t.PersonID] += t.Stars
 		if perDay[t.TickedOn] == nil {
 			perDay[t.TickedOn] = map[int64]int{}
 		}
 		perDay[t.TickedOn][t.PersonID]++
-		out.Family.StarsThisWeek += t.Stars
 	}
+	race, err := s.race(ctx, monday, family)
+	if err != nil {
+		return wire.ChoresBoard{}, err
+	}
+	out.IsMoreForParents = race.kept
 	for i := range family {
 		id := family[i].ID
 		if p := byPerson[id]; p != nil {
@@ -116,10 +119,10 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 				out.Family.DoneSoFar += c.done
 				out.Family.DueSoFar += c.due
 			}
-			p.StarsThisWeek = stars[id]
 			out.People = append(out.People, *p)
 		}
 	}
+	race.apply(&out)
 	for i := range 7 {
 		day := monday.AddDays(i)
 		d := wire.ChoreDay{Date: day.String(), Done: []wire.ChoreDayDone{}}

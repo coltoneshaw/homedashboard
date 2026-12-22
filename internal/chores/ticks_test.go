@@ -414,11 +414,11 @@ func TestTheBoard(t *testing.T) {
 		}
 	}
 	// Fi: daily job through Wednesday is 3 due, 2 done; the weekly is 1 of 1.
-	if fi.DueSoFar != 4 || fi.DoneSoFar != 3 || fi.StarsThisWeek != 1+1+2 || fi.LeftThisWeek != 0 {
+	if fi.DueSoFar != 4 || fi.DoneSoFar != 3 || *fi.StarsThisWeek != 1+1+2 || fi.LeftThisWeek != 0 {
 		t.Fatalf("fi = %+v", fi)
 	}
 	// Wren: a weekly job open; the monthly job is not part of the week's count.
-	if wren.DueSoFar != 1 || wren.DoneSoFar != 0 || wren.StarsThisWeek != 5 || len(wren.Jobs) != 2 {
+	if wren.DueSoFar != 1 || wren.DoneSoFar != 0 || *wren.StarsThisWeek != 5 || len(wren.Jobs) != 2 {
 		t.Fatalf("wren = %+v", wren)
 	}
 	if b.Family.DueSoFar != 5 || b.Family.DoneSoFar != 3 || b.Family.StarsThisWeek != 9 {

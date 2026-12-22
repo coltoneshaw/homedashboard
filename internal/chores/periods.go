@@ -146,7 +146,7 @@ type count struct{ done, due int }
 // weekCounts counts each person's daily and weekly jobs for the week of
 // monday, up to and including through: a daily job counts once a day, a
 // weekly job once. A day a job is excused does not count, and one handed over
-// counts for the stand-in; a weekly job is judged on through. A monthly job
+// counts for the stand-in; a weekly job is judged on through, or counts for whoever ticked it. A monthly job
 // is not part of the week's number.
 func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date) map[int64]*count {
 	out := map[int64]*count{}
@@ -171,6 +171,18 @@ func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date
 			}
 		}
 		if j.Cadence == "weekly" {
+			// A weekly job done this week counts for whoever got its stars,
+			// the stand-in when a trip that has ended since handed it over.
+			if t := currentTick(j, through, ticks); t != nil {
+				c := out[t.PersonID]
+				if c == nil {
+					c = &count{}
+					out[t.PersonID] = c
+				}
+				c.due++
+				c.done++
+				continue
+			}
 			tally(through)
 			continue
 		}

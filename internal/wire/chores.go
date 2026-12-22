@@ -68,23 +68,65 @@ type ChoreItem struct {
 	WeekDone []bool `json:"weekDone,omitempty" minItems:"7" maxItems:"7"`
 }
 
+// ChoreWeek is one past week of a person's stars.
+type ChoreWeek struct {
+	WeekStart string `json:"weekStart" format:"date"`
+	Stars     int    `json:"stars"`
+	// Place is 1 for the most stars that week, 0 when nobody earned any.
+	Place int `json:"place"`
+}
+
 // ChorePerson is one person's jobs and week.
+//
+// A parent can leave a person out of the race (Admin, Visibility, "<Name> in
+// the race"). For a reader who may not see them the weekly totals, places and
+// four weeks are left out, and so is the person from every place, the
+// family's total and last week's winner. This hides the race only: the jobs,
+// each job's stars, what is done and leftStars are the family's and always
+// sent.
 type ChorePerson struct {
-	PersonID      int64 `json:"personId"`
-	StarsThisWeek int   `json:"starsThisWeek"`
+	PersonID int64 `json:"personId"`
+	// StarsThisWeek is what the person's ticks earned this week, less any
+	// that were undone.
+	StarsThisWeek *int `json:"starsThisWeek,omitempty"`
+	// StarsLastWeek is the same for the week before.
+	StarsLastWeek *int `json:"starsLastWeek,omitempty"`
+	// Place is 1 for the most stars this week, among the people the reader
+	// may see; equal stars share a place. Left out when nobody has earned
+	// any yet.
+	Place *int `json:"place,omitempty"`
+	// PlaceLastWeek is the place the week before, left out when nobody
+	// earned any.
+	PlaceLastWeek *int `json:"placeLastWeek,omitempty"`
+	// Weeks is the four weeks before this one, oldest first.
+	Weeks []ChoreWeek `json:"weeks,omitempty"`
 	// DoneSoFar and DueSoFar are "6 of 7": a daily job counts once a day, up
 	// to the date asked for.
-	DoneSoFar    int         `json:"doneSoFar"`
-	DueSoFar     int         `json:"dueSoFar"`
+	DoneSoFar int `json:"doneSoFar"`
+	DueSoFar  int `json:"dueSoFar"`
+	// LeftThisWeek is the jobs not done yet; LeftStars is what they would
+	// earn.
 	LeftThisWeek int         `json:"leftThisWeek"`
+	LeftStars    int         `json:"leftStars"`
 	Jobs         []ChoreItem `json:"jobs"`
 }
 
-// ChoreFamily is the family's week in two numbers and its stars.
+// ChoreWinner is who earned the most stars in a week.
+type ChoreWinner struct {
+	PersonID int64 `json:"personId"`
+	Stars    int   `json:"stars"`
+}
+
+// ChoreFamily is the family's week in two numbers and its stars. The stars
+// add up only the people the reader may see.
 type ChoreFamily struct {
 	DoneSoFar     int `json:"doneSoFar"`
 	DueSoFar      int `json:"dueSoFar"`
 	StarsThisWeek int `json:"starsThisWeek"`
+	StarsLastWeek int `json:"starsLastWeek"`
+	// LastWeekWinner is left out when nobody earned a star or two people
+	// tied.
+	LastWeekWinner *ChoreWinner `json:"lastWeekWinner,omitempty"`
 }
 
 // ChoreDayDone is how many jobs one person ticked on a day.
@@ -111,6 +153,9 @@ type ChoresBoard struct {
 	Grabs []ChoreItem `json:"grabs"`
 	// Days is Monday to Sunday.
 	Days []ChoreDay `json:"days"`
+	// IsMoreForParents is true when some person's stars were left out for
+	// this reader.
+	IsMoreForParents bool `json:"isMoreForParents"`
 }
 
 // ChoreTickInput is the request body for ticking a job.
@@ -126,6 +171,29 @@ type ChoreTickResult struct {
 	// StarsAdded is negative when an un-tick took stars back.
 	StarsAdded  int `json:"starsAdded"`
 	StarBalance int `json:"starBalance"`
+}
+
+// ChoreTick is a job that was done, as a parent reads it in Admin.
+type ChoreTick struct {
+	ID    int64  `json:"id"`
+	JobID int64  `json:"jobId"`
+	Title string `json:"title"`
+	// Cadence is how often the job comes round.
+	Cadence string `json:"cadence" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
+	// PersonID is who got the stars.
+	PersonID int64 `json:"personId"`
+	// TickedBy is who tapped, when it is known.
+	TickedBy *int64 `json:"tickedBy,omitempty"`
+	// TickedOn is the day it was done.
+	TickedOn string `json:"tickedOn" format:"date"`
+	// PeriodStart is the day, the Monday or the 1st the tick counts for.
+	PeriodStart string `json:"periodStart" format:"date"`
+	Stars       int    `json:"stars"`
+}
+
+// ChoreTicks is the answer to listing done jobs, newest first.
+type ChoreTicks struct {
+	Ticks []ChoreTick `json:"ticks"`
 }
 
 // ChoreTripJob is one of the traveler's jobs a trip deals with.
