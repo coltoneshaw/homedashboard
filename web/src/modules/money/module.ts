@@ -3,16 +3,10 @@ import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
-import {
-  approvalsWidget,
-  budgetWidget,
-  checkInWidget,
-  decidedWidget,
-  yearSoFarWidget,
-} from './widgets';
+import { budgetUsedWidget, budgetWidget, daysLeftWidget, yearSoFarWidget } from './widgets';
 
 /**
-The month's budget, the money goals and what the family asked to buy. Its
+The month's budget as shares, beside the money goals. Its
 page is the parents' own until one of them shows it to someone (Admin,
 Visibility): the server leaves it out of everyone else's dock.
 */
@@ -21,7 +15,7 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
+  widgets: [budgetUsedWidget, daysLeftWidget, budgetWidget, yearSoFarWidget],
   metrics: moneyMetrics,
   admin: [
     {

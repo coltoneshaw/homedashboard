@@ -644,6 +644,30 @@
       ],
       "widgets": [
         {
+          "id": "money.used",
+          "name": "Budget used",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.budget",
           "name": "This month's budget",
           "sizes": [
@@ -656,34 +680,6 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": false,
-          "notices": []
-        },
-        {
-          "id": "money.approvals",
-          "name": "Waiting for a yes",
-          "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
-          "notices": []
-        },
-        {
-          "id": "money.decided",
-          "name": "Decided",
-          "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
           "notices": []
         },
         {
@@ -704,20 +700,6 @@
           ],
           "isPersonal": false,
           "isParentsOnly": false,
-          "notices": []
-        },
-        {
-          "id": "money.checkin",
-          "name": "Monthly check-in",
-          "sizes": [
-            "2x1",
-            "1x1",
-            "3x1"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
           "notices": []
         }
       ],

@@ -1,10 +1,27 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { ApprovalsTile, BudgetTile, CheckInTile, DecidedTile, YearSoFarTile } from './MoneyTiles';
+import { BudgetTile, BudgetUsedTile, DaysLeftTile, YearSoFarTile } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
 
 // The budget's own tiles show what the server sends whoever is at the
-// screen, so they go on any board. What the family asked to buy and the
-// monthly sit-down are the parents' own.
+// screen, so they go on any board. The goals on the Money board are the
+// goals module's own `goals.goal` tile, placed there by id: Money declares
+// none of them.
+
+export const budgetUsedWidget = defineWidget({
+  id: 'money.used',
+  name: 'Budget used',
+  sizes: ['1x1'],
+  parse: noSettings,
+  Component: BudgetUsedTile,
+});
+
+export const daysLeftWidget = defineWidget({
+  id: 'money.days',
+  name: 'Days left',
+  sizes: ['1x1'],
+  parse: noSettings,
+  Component: DaysLeftTile,
+});
 
 export const budgetWidget = defineWidget({
   id: 'money.budget',
@@ -23,31 +40,4 @@ export const yearSoFarWidget = defineWidget({
     fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', types: ['limit'] }],
   }),
   Component: YearSoFarTile,
-});
-
-export const approvalsWidget = defineWidget({
-  id: 'money.approvals',
-  name: 'Waiting for a yes',
-  sizes: ['2x1', '2x2', '1x2'],
-  isParentsOnly: true,
-  parse: noSettings,
-  Component: ApprovalsTile,
-});
-
-export const decidedWidget = defineWidget({
-  id: 'money.decided',
-  name: 'Decided',
-  sizes: ['2x1', '2x2', '1x2'],
-  isParentsOnly: true,
-  parse: noSettings,
-  Component: DecidedTile,
-});
-
-export const checkInWidget = defineWidget({
-  id: 'money.checkin',
-  name: 'Monthly check-in',
-  sizes: ['2x1', '1x1', '3x1'],
-  isParentsOnly: true,
-  parse: noSettings,
-  Component: CheckInTile,
 });

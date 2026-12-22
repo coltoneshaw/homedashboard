@@ -1,44 +1,9 @@
-import { Box, Flex, Group, Stack } from '@mantine/core';
-import { useFamily, useFollowed, WidgetTile } from '@/shared/board';
+import { Box, Group, Stack } from '@mantine/core';
+import { useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import {
-  Badge,
-  Button,
-  MarkRow,
-  Notice,
-  PaceBar,
-  PersonAvatar,
-  Text,
-  Tile,
-  tileSpan,
-  Title,
-} from '@/shared/ds';
+import { Badge, BigNumber, MarkRow, Notice, PaceBar, Text, tileSpan, Title } from '@/shared/ds';
 import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
-import { sampleCheckIn } from './moneyFixtures';
-import type { Approval } from './moneyFixtures';
-import { useMoney } from './moneyStore';
 import { useBudget } from './useBudget';
-
-const answerWords = { yes: 'Yes', 'not-now': 'Not now' } as const;
-
-/**
-Who asked for something, as a face and the words beside it.
-*/
-function Asked({ approval }: { approval: Approval }) {
-  const { people: family } = useFamily();
-  const asker = family.find((person) => person.id === approval.askerId);
-  return (
-    <Group gap="md" wrap="nowrap" flex={1} miw={0}>
-      {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}
-      <Stack gap={0} miw={0}>
-        <Text kind="strong">{approval.what}</Text>
-        <Text size="sm" tone="quiet">
-          {asker ? `${asker.name} · ${approval.detail}` : approval.detail}
-        </Text>
-      </Stack>
-    </Group>
-  );
-}
 
 /**
 How many categories a tile has room to list, by how many cells tall it is.
@@ -170,93 +135,114 @@ export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
 }
 
 /**
-What is waiting for a parent's yes.
+How the whole budget is going against the month, in words.
 */
-export function ApprovalsTile() {
-  const { waiting, decide } = useMoney();
+function totalWords(used: number, gone: number): string {
+  if (used >= 100) return 'Nothing left this month';
+  return used > gone ? 'Ahead of the month' : 'Behind the month';
+}
+
+/**
+How much of the month's spending money is used, on a dark tile: a big
+percentage, and a bar with a mark where today is. Never an amount.
+*/
+export function BudgetUsedTile() {
+  const budget = useBudget();
   return (
-    <Tile label="Waiting for a yes" hint="Parents decide">
-      {waiting.length === 0 ? (
-        <Notice kind="empty" title="Nothing is waiting" />
-      ) : (
-        <Stack gap="md" role="list" aria-label="Waiting for a yes">
-          {waiting.map((approval) => (
-            <Flex
-              key={approval.id}
-              gap="sm"
-              role="listitem"
-              direction={{ base: 'column', sm: 'row' }}
-              align={{ base: 'stretch', sm: 'center' }}
+    <WidgetTile
+      label="Budget used"
+      emphasis="lead"
+      query={budget}
+      isEmpty={(data) => data.total === undefined}
+      emptyTitle="No budget to show"
+      emptyDetail="A parent says who sees each part of the budget under Visibility."
+    >
+      {(data) => {
+        const used = data.total?.percent ?? 0;
+        const isOver = used > data.gone;
+        return (
+          <Stack gap="sm" flex={1} justify="space-between">
+            <BigNumber big={`${used}%`} small="used" />
+            <Stack gap="xs">
+              <Box pos="relative" h="var(--mantine-spacing-lg)">
+                <Text
+                  size="sm"
+                  style={{
+                    position: 'absolute',
+                    left: `${data.gone}%`,
+                    transform: 'translateX(-50%)',
+                  }}
+                >
+                  Today
+                </Text>
+              </Box>
+              <PaceBar
+                value={Math.min(used, 100)}
+                pace={data.gone}
+                label={`Budget ${used} percent used`}
+                size="sm"
+                {...(isOver ? { color: 'orange' } : {})}
+              />
+              <Badge size="md" tone={isOver ? 'attention' : 'plain'}>
+                {totalWords(used, data.gone)}
+              </Badge>
+            </Stack>
+          </Stack>
+        );
+      }}
+    </WidgetTile>
+  );
+}
+
+/**
+The days left in the month, a bar for each day, and how many limits are reached.
+*/
+export function DaysLeftTile() {
+  const budget = useBudget();
+  return (
+    <WidgetTile label="Days left" owner="family" query={budget}>
+      {(data) => {
+        const left = data.days - data.day;
+        const over = data.categories.filter(
+          (category) => category.kind === 'limit' && isOverLimit(category),
+        ).length;
+        return (
+          <Stack gap="sm" flex={1} justify="space-between">
+            <BigNumber big={String(left)} small="to go" />
+            <Box
+              flex={1}
+              mih="var(--mantine-spacing-xl)"
+              role="img"
+              aria-label={`${data.day} of ${data.days} days gone`}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${data.days}, 1fr)`,
+                gap: 3,
+                alignItems: 'end',
+              }}
             >
-              <Asked approval={approval} />
-              <Group gap="sm" wrap="nowrap">
-                <Button
-                  kind="family"
-                  onClick={() => {
-                    decide(approval, 'yes');
+              {Array.from({ length: data.days }, (_, index) => (
+                <Box
+                  key={index}
+                  h={index < data.day ? '100%' : '45%'}
+                  style={{
+                    borderRadius: 3,
+                    background:
+                      index < data.day
+                        ? 'var(--mantine-color-text)'
+                        : 'color-mix(in srgb, var(--mantine-color-text) 22%, transparent)',
                   }}
-                >
-                  Yes
-                </Button>
-                <Button
-                  kind="quiet"
-                  onClick={() => {
-                    decide(approval, 'not-now');
-                  }}
-                >
-                  Not now
-                </Button>
-              </Group>
-            </Flex>
-          ))}
-        </Stack>
-      )}
-    </Tile>
-  );
-}
-
-/**
-What the parents have answered.
-*/
-export function DecidedTile() {
-  const { decided } = useMoney();
-  return (
-    <Tile tone="quiet" label="Decided">
-      <Stack gap="md" role="list" aria-label="Decided">
-        {decided.map((decision) => (
-          <Group key={decision.id} gap="sm" wrap="nowrap" role="listitem">
-            <Asked approval={decision} />
-            <Badge tone={decision.answer === 'yes' ? 'strong' : 'plain'}>
-              {answerWords[decision.answer]}
-            </Badge>
-          </Group>
-        ))}
-      </Stack>
-    </Tile>
-  );
-}
-
-/**
-The monthly sit-down, and ticking it off.
-*/
-export function CheckInTile() {
-  const { isCheckedIn, toggleCheckIn } = useMoney();
-  return (
-    <Tile tone="sun" label="Monthly check-in">
-      <Group justify="space-between" gap="md">
-        <Stack gap={0}>
-          <Title order={4}>{isCheckedIn ? 'Done for this month' : sampleCheckIn.when}</Title>
-          <Text>{isCheckedIn ? 'Next one in a month.' : sampleCheckIn.detail}</Text>
-        </Stack>
-        <Button
-          kind="quiet"
-          onClick={() => {
-            toggleCheckIn();
-          }}
-        >
-          {isCheckedIn ? 'Undo' : 'We did it'}
-        </Button>
-      </Group>
-    </Tile>
+                />
+              ))}
+            </Box>
+            <Text size="sm">
+              {over === 0
+                ? 'No category at its limit'
+                : `${over} ${over === 1 ? 'category' : 'categories'} at its limit`}
+            </Text>
+          </Stack>
+        );
+      }}
+    </WidgetTile>
   );
 }

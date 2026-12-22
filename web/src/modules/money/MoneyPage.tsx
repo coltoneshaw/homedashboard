@@ -3,22 +3,25 @@ import type { Placement } from '@/shared/board';
 import { monthName } from './budgetWords';
 
 /**
-How the Money screen starts: the month's budget, what is waiting for a yes
-over what was decided, and the money goals; under them the year so far and
-the monthly check-in.
+How the Money screen starts: the budget used and the days left, the money
+goals as the goals module's own `goals.goal` tile (placed by id, one per
+goal), and the budget by category.
 */
 const defaults: readonly Placement[] = [
+  { id: 'money.used', widget: 'money.used', size: '1x1' },
+  { id: 'money.days', widget: 'money.days', size: '1x1' },
+  ...['g-debt', 'g-reserve', 'g-eating'].map((goalId): Placement => ({
+    id: `goals.goal:${goalId}`,
+    widget: 'goals.goal',
+    size: '1x1',
+    settings: { goalId },
+  })),
   { id: 'money.budget', widget: 'money.budget', size: '2x2' },
-  { id: 'money.approvals', widget: 'money.approvals', size: '2x1' },
-  { id: 'goals.money', widget: 'goals.money', size: '2x2' },
-  { id: 'money.decided', widget: 'money.decided', size: '2x1' },
-  { id: 'money.year', widget: 'money.year', size: '2x1' },
-  { id: 'money.checkin', widget: 'money.checkin', size: '2x1' },
 ];
 
 /**
 The Money screen: the month's budget as bars against how much of the month
-has gone, the money goals, what is waiting for a yes, and the year so far.
+has gone, the money goals and the days left.
 No amount of money is ever shown: percentages, bars, counts and words only.
 
 It has no lock of its own. Who may open the page, and which categories
