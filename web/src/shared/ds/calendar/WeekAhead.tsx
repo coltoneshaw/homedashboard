@@ -35,7 +35,16 @@ interface AheadDay {
   day: number;
   isToday?: boolean;
   weather?: DayWeather;
-  lines: readonly { id: string; text: string; colors: readonly string[] }[];
+  lines: readonly {
+    id: string;
+    text: string;
+    colors: readonly string[];
+    /**
+    Who it is for when it is on two calendars: "Colton + Haley", in plain
+    text after the title.
+    */
+    names?: string;
+  }[];
 }
 
 interface AheadSpan {
@@ -221,9 +230,16 @@ export function WeekAhead({
                         })}
                       >
                         <PersonDots colors={line.colors} />
-                        <Text size="sm" truncate>
-                          {line.text}
-                        </Text>
+                        <Stack gap={0} miw={0}>
+                          <Text size="sm" truncate>
+                            {line.text}
+                          </Text>
+                          {line.names === undefined ? null : (
+                            <Text size="xs" tone="quiet" truncate>
+                              {line.names}
+                            </Text>
+                          )}
+                        </Stack>
                       </Group>
                     ))}
                   {day.lines.length > maxLines ? (

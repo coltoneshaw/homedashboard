@@ -1,0 +1,112 @@
+import { weekdayOf } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
+import type { Schedule } from '@/lib/wire';
+import type { Placement } from './widget';
+
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+const ALL_HOURS = (1 << 24) - 1;
+
+/**
+Whether a schedule shows at a moment: today (as the API writes a day) and
+the minutes since midnight, both in the household's zone. No schedule is
+always on. Hours are bits: bit 0 is 00:00 to 01:00, so 23:59 is bit 23 and
+00:00 the next day is bit 0 of that day's mask.
+*/
+export function isOn(schedule: Schedule | undefined, today: Day, minutes: number): boolean {
+  if (!schedule) return true;
+  const mask = schedule.hours[weekdayOf(today) - 1] ?? 0;
+  const hour = Math.min(23, Math.max(0, Math.floor(minutes / 60)));
+  return (mask >> hour) % 2 === 1;
+}
+
+function runsOf(mask: number): [number, number][] {
+  const runs: [number, number][] = [];
+  let from: number | undefined;
+  for (let hour = 0; hour <= 24; hour += 1) {
+    const isLit = hour < 24 && (mask >> hour) % 2 === 1;
+    if (isLit && from === undefined) from = hour;
+    if (isLit || from === undefined) {
+      continue;
+    }
+
+    runs.push([from, hour]);
+    from = undefined;
+  }
+  return runs;
+}
+
+/**
+The hours a schedule shows today, as [from, to) in hours, for the day strip.
+*/
+export function hoursOn(schedule: Schedule, today: Day): [number, number][] {
+  return runsOf(schedule.hours[weekdayOf(today) - 1] ?? 0);
+}
+
+function daysWords(days: readonly number[]): string {
+  if (days.length === 7) return 'Every day';
+  const first = days[0];
+  const last = days.at(-1);
+  return first !== undefined &&
+    last !== undefined &&
+    days.length > 2 &&
+    last - first + 1 === days.length
+    ? `${DAY_NAMES[first]} to ${DAY_NAMES[last]}`
+    : days.map((day) => DAY_NAMES[day]).join(', ');
+}
+
+/**
+A schedule in a few words for a tile's badge: "Mon to Fri, 6 to 9", "Every
+day, 19 to 22". Days that keep different hours say "Different hours each day".
+*/
+export function scheduleWords(schedule: Schedule): string {
+  const days: number[] = [];
+  for (const [index, mask] of schedule.hours.entries()) {
+    if (mask !== 0) days.push(index);
+  }
+  const first = days[0];
+  if (first === undefined) return 'Never';
+  const mask = schedule.hours[first] ?? 0;
+  if (days.some((day) => schedule.hours[day] !== mask)) return 'Different hours each day';
+  const hours =
+    mask === ALL_HOURS
+      ? 'all day'
+      : runsOf(mask)
+          .map(([from, to]) => `${from} to ${to}`)
+          .join(' and ');
+  return `${daysWords(days)}, ${hours}`;
+}
+
+function standInOf(schedule: Schedule | undefined): string | undefined {
+  return schedule?.whileOff === 'replace' ? schedule.replaceWith : undefined;
+}
+
+/**
+What a board shows at a moment, from every tile it holds. A tile whose
+schedule is off is dropped (`closeUp`: the others lay out again) or swapped
+for the tile it names (`replace`). A tile named as a stand-in shows only
+while it stands in, and only if its own schedule is on too. `isArranging`
+keeps every tile, so none can get lost.
+*/
+export function shownAt(
+  items: readonly Placement[],
+  today: Day,
+  minutes: number,
+  isArranging = false,
+): readonly Placement[] {
+  if (isArranging) return items;
+  const byId = new Map(items.map((placement) => [placement.id, placement]));
+  const standIns = new Set(items.map(({ schedule }) => standInOf(schedule)));
+  const shown: Placement[] = [];
+  for (const placement of items) {
+    const { schedule } = placement;
+    if (standIns.has(placement.id)) continue;
+    if (isOn(schedule, today, minutes)) {
+      shown.push(placement);
+      continue;
+    }
+    const standInId = standInOf(schedule);
+    const standIn = standInId === undefined ? undefined : byId.get(standInId);
+    if (standIn && isOn(standIn.schedule, today, minutes)) shown.push(standIn);
+  }
+  return shown;
+}

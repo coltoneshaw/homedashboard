@@ -15,6 +15,23 @@ import { MoneyGoalsTile } from './MoneyGoalsTile';
 import { MyGoalsTile } from './MyGoalsTile';
 import { YearTile } from './YearTile';
 
+/**
+What the budget answers when it has nothing: a goal that follows a limit asks for it.
+*/
+const noBudget = {
+  'GET /money/budget': () => ({
+    month: '2026-12-01',
+    day: 1,
+    days: 31,
+    gone: 3,
+    categories: [],
+    groups: [],
+    spending: [],
+    savings: [],
+    went: [],
+  }),
+};
+
 function parseGoal(raw: unknown): { goalId: string } {
   return {
     goalId:
@@ -42,6 +59,7 @@ export const goalWidget = defineWidget({
   sizes: goalSizes,
   parse: parseGoal,
   useChoices: useGoalChoices,
+  emptyState: noBudget,
   Component: GoalTile,
 });
 
@@ -58,6 +76,7 @@ export const keptWidget = defineWidget({
   name: 'Goals behind the PIN',
   sizes: ['1x1', '2x1'],
   parse: noSettings,
+  emptyState: noBudget,
   Component: KeptTile,
 });
 
@@ -67,6 +86,7 @@ export const myGoalsWidget = defineWidget({
   sizes: ['2x3', '3x3', '2x2', '1x3'],
   isPersonal: true,
   parse: noSettings,
+  emptyState: noBudget,
   Component: MyGoalsTile,
 });
 
@@ -77,6 +97,7 @@ export const moneyGoalsWidget = defineWidget({
   // The money goals are the parents': offered only on a board behind the PIN.
   isParentsOnly: true,
   parse: noSettings,
+  emptyState: noBudget,
   Component: MoneyGoalsTile,
 });
 

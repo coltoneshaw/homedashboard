@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
+import { Callout } from '@/shared/ds';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { Page } from './Page';
+import { isOn } from './schedule';
+import { useNow } from './useNow';
 import type { Placement } from './widget';
 
 type PageFrame = Omit<ComponentProps<typeof Page>, 'children' | 'header'>;
@@ -67,8 +70,11 @@ export function BoardPage({
 }: BoardPageProperties) {
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
+  const now = useNow();
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
+  // A whole board whose times are off is not on the wall, though a parent can still arrange it.
+  const isOff = !isArrangingNow && !isOn(layout.schedule, now.today, now.minutes);
   const arrange = (
     <ArrangeButton
       isArranging={isArrangingNow}
@@ -92,13 +98,19 @@ export function BoardPage({
             ),
           })}
     >
-      <Board
-        layout={layout}
-        isArranging={isArrangingNow}
-        rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
-        {...(personId === undefined ? {} : { personId })}
-      />
+      {isOff ? (
+        <Callout kind="info" title="This view is off at this hour">
+          It shows again at its set times.
+        </Callout>
+      ) : (
+        <Board
+          layout={layout}
+          isArranging={isArrangingNow}
+          rows="fit"
+          columns={{ base: 1, sm: 2, lg: 6 }}
+          {...(personId === undefined ? {} : { personId })}
+        />
+      )}
       {children}
     </Page>
   );

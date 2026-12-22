@@ -17,8 +17,10 @@ const ACROSS = [1, 2, 3, 4, 6] as const;
 const DOWN = [1, 2, 3] as const;
 
 /**
-Every shape a tile can take, for a widget that draws itself at any of them.
-The one named is the shape it starts with.
+Every shape a tile can take. Only the four basic widgets (note, countdown,
+number, progress) use this, and only until their size sheet is approved. A new
+widget lists the sizes drawn on its module's approved size sheet, each its own
+designed view (see docs/widgets.md). The one named is the shape it starts with.
 */
 export function everySize(first: TileSize): readonly [TileSize, ...TileSize[]] {
   const rest = ACROSS.flatMap((cols) => DOWN.map((rows): TileSize => `${cols}x${rows}`)).filter(

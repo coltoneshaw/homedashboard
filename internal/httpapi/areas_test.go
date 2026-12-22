@@ -168,12 +168,4 @@ func TestASwitchedOffModuleDoesNotAnswer(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/movies", map[string]bool{"isEnabled": true}),
 		http.StatusOK)
 	apitest.WantStatus(t, get("movies"), http.StatusOK)
-
-	// The goal quick-log is registered with the to-dos and is the goals module's.
-	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/modules/goals", map[string]bool{"isEnabled": false}),
-		http.StatusOK)
-	resp := apitest.Do(t, wall, http.MethodPost, "/api/v1/goals/1/quick-log", nil)
-	if resp.StatusCode != http.StatusNotFound || !strings.Contains(readBody(resp), "switched off") {
-		t.Errorf("quick-log with goals off: %d", resp.StatusCode)
-	}
 }

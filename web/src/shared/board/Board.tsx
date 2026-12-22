@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
-import { TileFrameContext, TileGrid } from '@/shared/ds';
+import type { Day } from '@/lib/dates';
+import { DayStrip, TileFrameContext, TileGrid } from '@/shared/ds';
 import type { TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
@@ -8,7 +9,9 @@ import { FrameContext } from './frame';
 import { useNotices } from './useNotices';
 import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
+import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
 import { TileEditor } from './TileEditor';
+import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
 
@@ -46,7 +49,19 @@ One tile's place on the board. A tile whose choice has gone (the goal was
 removed) is left off. The first Tile the widget draws takes the place's
 shape and, while arranging, its controls.
 */
-function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Drag }) {
+function Slot({
+  widget,
+  frame,
+  drag,
+  today,
+  minutes,
+}: {
+  widget: Widget;
+  frame: Frame;
+  drag: Drag;
+  today: Day;
+  minutes: number;
+}) {
   const choices = widget.useChoices();
   const notices = useNotices();
   // A tile that can be repeated is named by the board, not by what it shows.
@@ -62,8 +77,14 @@ function Slot({ widget, frame, drag }: { widget: Widget; frame: Frame; drag: Dra
       notice.personId === frame.personId;
     if (isTheirs && widget.notices.includes(notice.type)) noticed += notice.count;
   }
+  const { schedule } = frame.placement;
   const place: TileFrame = {
     size: frame.placement.size,
+    // While arranging, a tile with times says them, and one that is off stays on the page.
+    ...(frame.isArranging &&
+      schedule && {
+        when: { words: scheduleWords(schedule), isOff: !isOn(schedule, today, minutes) },
+      }),
     ...(noticed > 0 && { noticed }),
     ...(frame.isArranging && {
       arranging: {
@@ -96,6 +117,16 @@ export function Board({
   const registry = useRegistry();
   const { dragOf, grabOf } = useTileDrag(layout);
   const { items } = layout;
+  const now = useNow();
+  // What is on right now. Arranging keeps every tile, so an off one cannot get lost.
+  const shown = shownAt(items, now.today, now.minutes, isArranging);
+  const bars = items
+    .filter((placement) => placement.schedule && registry.widget(placement.widget))
+    .map((placement) => ({
+      id: placement.id,
+      label: registry.widget(placement.widget)?.name ?? placement.id,
+      runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
+    }));
   const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
@@ -138,12 +169,14 @@ export function Board({
 
   return (
     <>
+      {isArranging && bars.length > 0 ? <DayStrip bars={bars} now={now.minutes} /> : null}
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
           : { columns, wallColumns: 6, rows: rows === 'fit' ? 'fit' : 'fixed' })}
       >
-        {items.map((placement, index) => {
+        {shown.map((placement) => {
+          const index = items.indexOf(placement);
           const widget = registry.widget(placement.widget);
           // A tile from a module that is switched off is skipped, and kept in the layout.
           return widget ? (
@@ -152,6 +185,8 @@ export function Board({
               widget={widget}
               frame={frameOf(placement, index, widget)}
               drag={dragOf(placement.id)}
+              today={now.today}
+              minutes={now.minutes}
             />
           ) : null;
         })}

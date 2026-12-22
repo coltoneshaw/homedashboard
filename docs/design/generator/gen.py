@@ -28,7 +28,7 @@ def pill(text,bg='#fff',fg='@INK@',fs=18,extra=''):
 def linkpill(text,href,bg='#fff',fg='@INK@',fs=22):
     return '<a href="'+href+'" style="display:inline-flex;align-items:center;height:60px;box-sizing:border-box;background:'+bg+';color:'+fg+';border:3px solid @INK@;border-radius:999px;padding:0 26px;font-size:'+str(fs)+'px;font-weight:800;white-space:nowrap">'+text+'</a>'
 NAV=[('today','Today','V2Today.dc.html'),('calendar','Calendar','#'),('chores','Chores','#'),('meals','Meals','#'),('goals','Goals','V2Goals.dc.html'),('house','House','#'),('movies','Movies','#'),('money','Money','#')]
-PEOPLE=[('c','C','Colton','1','#'),('h','H','Haley','1','#'),('p','P','Philip','3','V2Kid.dc.html'),('k','2','[Kid 2]','2','#')]
+PEOPLE=[('c','A','Alex','1','#'),('h','J','Jo','1','#'),('p','F','Fi','3','V2Kid.dc.html'),('k','2','[Kid 2]','2','#')]
 def dock(active=None,me=None):
     items=''
     for key,label,href in NAV:
@@ -89,7 +89,7 @@ def today():
     g='<div style="display:grid;grid-template-columns:230px repeat(14,minmax(0,1fr));grid-template-rows:28px repeat(4,104px);row-gap:12px;align-items:center">'
     for i,hh in enumerate(['7','8','9','10','11','12','1','2','3','4','5','6','7','8']):
         g+=f('<span style="grid-row:1;grid-column:[[c]];font-size:18px;font-weight:800;color:@MUTE@;padding-left:8px;border-left:2px solid @LINE@">[[h]]</span>',c=i+2,h=hh)
-    rows=[('c','C','Colton','1 thing left','#'),('h','H','Haley','1 thing left','#'),('p','P','Philip','3 jobs left','V2Kid.dc.html'),('k','2','[Kid 2]','2 jobs left','#')]
+    rows=[('c','A','Alex','1 thing left','#'),('h','J','Jo','1 thing left','#'),('p','F','Fi','3 jobs left','V2Kid.dc.html'),('k','2','[Kid 2]','2 jobs left','#')]
     for r,(k,l,n,sub,href) in enumerate(rows):
         g+=f('<a href="[[href]]" style="grid-row:[[r]];grid-column:1;display:flex;align-items:center;gap:14px;height:104px">[[av]]<span style="display:flex;flex-direction:column;gap:2px"><span style="@FD@font-size:30px;font-weight:700;line-height:1.1">[[n]]</span><span style="font-size:19px;font-weight:700;color:@MUTE@">[[sub]]</span></span></a>',href=href,r=r+2,av=av(l,'@'+k+'@',72),n=n,sub=sub)
         g+=f('<span style="grid-row:[[r]];grid-column:2 / span 14;height:104px;border-radius:22px;background:@BG@"></span>',r=r+2)
@@ -100,7 +100,7 @@ def today():
     tl=('<div style="grid-column:span 8;@BLK@background:#fff;display:flex;flex-direction:column;gap:18px">'
         '<div style="display:flex;align-items:center;justify-content:space-between"><span style="@LABEL@">Everyone\'s day</span><span style="font-size:19px;font-weight:700;color:@MUTE@">Red line is now · tap a face for your own day</span></div>'
         +g+'<div style="margin-top:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap"><span style="@LABEL@">Coming up</span>'
-        +pill('Wed to Fri · Colton away',fs=22)+pill('Saturday · Birthday party',fs=22)+pill('Dec 25 · Christmas',bg='@f@',fs=22)+'</div></div>')
+        +pill('Wed to Fri · Alex away',fs=22)+pill('Saturday · Birthday party',fs=22)+pill('Dec 25 · Christmas',bg='@f@',fs=22)+'</div></div>')
     dinner=('<div style="@BLK@background:@INK@;color:#fff;height:300px;flex-shrink:0;display:flex;flex-direction:column;gap:10px"><div style="@LABEL@color:@f@">Dinner at 6:00</div>'
         '<div style="@FD@font-size:46px;font-weight:700;line-height:1.08">Sheet-pan chicken fajitas</div>'
         '<div style="margin-top:auto;display:flex;gap:12px"><button style="height:56px;padding:0 24px;border-radius:999px;border:0;background:#fff;color:@INK@;font-size:21px;font-weight:800">Recipe</button><button style="height:56px;padding:0 24px;border-radius:999px;border:2px solid #fff;background:none;color:#fff;font-size:21px;font-weight:800">Send to phone</button></div></div>')
@@ -143,11 +143,11 @@ def goals():
     def chk(t,on): return '<span style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700"><span style="width:26px;height:26px;border-radius:50%;box-sizing:border-box;border:3px solid @INK@;background:'+('@INK@' if on else '#fff')+'"></span>'+t+'</span>'
     v6='<div style="display:flex;align-items:center;gap:28px"><div style="display:flex;align-items:baseline;gap:10px"><span style="@FD@font-size:104px;font-weight:700;line-height:0.9">11</span><span style="font-size:24px;font-weight:800">sleeps</span></div><div style="display:flex;flex-direction:column;gap:10px">'+chk('Teacher gifts',1)+chk('Decorations up',1)+chk('Wrap presents',0)+'</div></div>'
     grid=('<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:28px">'
-      +card('Follow a plan',A('c','C'),'Marathon by March',v1,'3 of 4 runs this week','On track','ok','V2GoalPlan.dc.html')
-      +card('Keep a rhythm',A('c','C')+A('h','H'),'Workouts, 3 a week',v2,'1 of 3 this week','On track','ok')
-      +card('Reach a number',FAM,'Philip\'s summer camp fund',v3,'5 of 12 months saved','A little behind','push')
+      +card('Follow a plan',A('c','A'),'Marathon by March',v1,'3 of 4 runs this week','On track','ok','V2GoalPlan.dc.html')
+      +card('Keep a rhythm',A('c','A')+A('h','J'),'Workouts, 3 a week',v2,'1 of 3 this week','On track','ok')
+      +card('Reach a number',FAM,'Fi\'s summer camp fund',v3,'5 of 12 months saved','A little behind','push')
       +card('Stay under',FAM,'Eating out',v4,'Under the limit 1 of 12 months','Limit reached','over')
-      +card('Make time',A('c','C')+A('h','H'),'Date night, once a month',v5,'3 of 12 months this year','Plan one','push')
+      +card('Make time',A('c','A')+A('h','J'),'Date night, once a month',v5,'3 of 12 months this year','Plan one','push')
       +card('Look forward',FAM,'Christmas',v6,'Friday, December 25','2 of 3 ready','ok')+'</div>')
     right=(pill('Everyone',bg='@INK@',fg='#fff',fs=20,extra='height:52px;box-sizing:border-box;')+''.join(av(l,'@'+k+'@',52,24) for k,l,n,c,h in PEOPLE)
         +linkpill('Sunday reset','V2Reset.dc.html')+linkpill('+ New goal','V2NewGoal.dc.html',bg='@f@'))
@@ -170,8 +170,8 @@ def goalplan():
         '<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4"><button onClick="{{ r.toggle }}" style="display:flex;align-items:center;gap:16px;height:70px;background:#fff;border:3px solid @INK@;border-radius:20px;padding:0 18px;text-align:left"><span style="{{r.box}}">{{r.mark}}</span><span style="display:flex;flex-direction:column"><span style="font-size:22px;font-weight:800">{{r.title}}</span><span style="font-size:17px;font-weight:700;color:@MUTE@">{{r.note}}</span></span></button></sc-for>'
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px"><span style="@FD@font-size:26px;font-weight:700">{{count}}</span><button style="height:52px;padding:0 22px;border-radius:999px;border:0;background:@INK@;color:#fff;font-size:19px;font-weight:800">Log a run by hand</button></div></div>')
     def ln(a,b): return '<div style="font-size:21px;font-weight:700;line-height:1.25"><strong style="font-weight:800">'+a+'</strong> · '+b+'</div>'
-    where=('<div style="@BLK@background:#fff;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="@LABEL@">Where this shows up</div>'+ln('Colton\'s dashboard','this week\'s runs')+ln('Today','Saturday\'s long run on the timeline')+ln('Sunday reset','set next week\'s runs')+'<div style="margin-top:auto;font-size:17px;font-weight:700;color:@MUTE@">Runs come in from Strava by themselves.</div></div>')
-    tb=topbar(linkpill('← Goals','V2Goals.dc.html')+h1('Marathon by March',60),pill('Follow a plan',bg='@INK@',fg='#fff',fs=20)+av('C','@c@',52,24)+'<span style="font-size:22px;font-weight:800">Colton</span>'+pill('On track',fs=20))
+    where=('<div style="@BLK@background:#fff;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px"><div style="@LABEL@">Where this shows up</div>'+ln('Alex\'s dashboard','this week\'s runs')+ln('Today','Saturday\'s long run on the timeline')+ln('Sunday reset','set next week\'s runs')+'<div style="margin-top:auto;font-size:17px;font-weight:700;color:@MUTE@">Runs come in from Strava by themselves.</div></div>')
+    tb=topbar(linkpill('← Goals','V2Goals.dc.html')+h1('Marathon by March',60),pill('Follow a plan',bg='@INK@',fg='#fff',fs=20)+av('A','@c@',52,24)+'<span style="font-size:22px;font-weight:800">Alex</span>'+pill('On track',fs=20))
     body=tb+'<div style="'+MAIN+'">'+left+'<div style="grid-column:span 4;display:flex;flex-direction:column;gap:28px;min-height:0">'+wkb+where+'</div></div>'+dock('goals','c')
     js='''class Component extends DCLogic {
 state = { done: { r1: true, r2: true, r3: true } };
@@ -254,7 +254,7 @@ def kid():
         '<div style="@BLK@background:#fff;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center"><span style="@LABEL@">My goal</span>'+pill('Reach a number',bg='@INK@',fg='#fff',fs=16)+'</div><div style="@FD@font-size:36px;font-weight:700">Read 20 books</div>'
         '<div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px">'+books+'</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:auto"><span style="font-size:24px;font-weight:800">12 read · 8 to go</span><button style="height:60px;padding:0 26px;border-radius:999px;border:0;background:@INK@;color:#fff;font-size:22px;font-weight:800">I finished a book</button></div></div>'
         '<div style="@BLK@background:@f@;display:flex;flex-direction:column;gap:12px"><div style="@LABEL@">Family reward · movie night</div><div style="display:flex;gap:10px">'+dots+'</div><div style="font-size:24px;font-weight:800">2 more jobs and we all get movie night</div></div></div>')
-    tb=topbar(av('P','@p@',92,44)+h1('Hi, Philip',80),linkpill('← Back to everyone','V2Today.dc.html',fs=26))
+    tb=topbar(av('F','@p@',92,44)+h1('Hi, Fi',80),linkpill('← Back to everyone','V2Today.dc.html',fs=26))
     body=tb+'<div style="'+MAIN+'">'+jobs+right+'</div>'+dock(None,'p')
     js='''class Component extends DCLogic {
 state = { done: { j1: true } };
@@ -272,7 +272,7 @@ summary: n === 4 ? 'All done. Nice work!' : n + ' done · ' + (4 - n) + ' to go'
 };
 }
 }'''
-    page('V2Kid.dc.html','Philip\'s dashboard',body,js)
+    page('V2Kid.dc.html','Fi\'s dashboard',body,js)
 
 # ---------- Sunday reset ----------
 def reset():
@@ -281,7 +281,7 @@ def reset():
     c1=('<div style="@BLK@background:#fff;display:flex;flex-direction:column;gap:18px;min-height:0">'+head('1','How did last week go?')
         +'<div style="display:flex;align-items:baseline;gap:14px"><span style="@FD@font-size:76px;font-weight:700;line-height:0.95">19 of 22</span><span style="font-size:26px;font-weight:800">jobs done</span></div>'
         +'<div>'+pill('Movie night earned',bg='@f@',fs=24)+'</div>'
-        +'<div style="display:flex;flex-direction:column;gap:14px;margin-top:8px">'+pbar('c','C','Colton','80%','4/5')+pbar('h','H','Haley','100%','5/5')+pbar('p','P','Philip','86%','6/7')+pbar('k','2','[Kid 2]','80%','4/5')+'</div>'
+        +'<div style="display:flex;flex-direction:column;gap:14px;margin-top:8px">'+pbar('c','A','Alex','80%','4/5')+pbar('h','J','Jo','100%','5/5')+pbar('p','F','Fi','86%','6/7')+pbar('k','2','[Kid 2]','80%','4/5')+'</div>'
         +'<div style="margin-top:auto;font-size:22px;font-weight:700;line-height:1.3"><strong style="font-weight:800">Best streak:</strong> [Kid 2] made the bed 5 days in a row</div></div>')
     def grow(t,sub,act):
         return '<div style="display:flex;align-items:center;gap:12px;height:84px;flex-shrink:0;box-sizing:border-box;border:3px solid @INK@;border-radius:22px;padding:0 18px"><span style="display:flex;flex-direction:column;min-width:0"><span style="@FD@font-size:25px;font-weight:700;line-height:1.1">'+t+'</span><span style="font-size:18px;font-weight:700;color:@MUTE@">'+sub+'</span></span><span style="margin-left:auto;flex-shrink:0">'+act+'</span></div>'
@@ -292,8 +292,8 @@ def reset():
         +grow('Date night','7 weeks since the last one',btn('Pick a night'))+grow('Christmas','5 sleeps to go',pill('2 of 3 ready',fs=18))+'</div>')
     def nrow(t,sub,act): return grow(t,sub,act).replace('border:3px solid @INK@;border-radius:22px;','border:3px solid @INK@;border-radius:22px;background:#fff;')
     c3=('<div style="@BLK@background:@f@;display:flex;flex-direction:column;gap:12px;min-height:0">'+head('3','Set up next week')
-        +nrow('Meals','5 of 7 nights planned',btn('Plan the rest'))+nrow('Colton is away','Wednesday to Friday',pill('Travel mode on',bg='@INK@',fg='#fff',fs=18))
-        +nrow('Chore teams swap','Colton + [Kid 2] · Haley + Philip',pill('Swapped',fs=18))
+        +nrow('Meals','5 of 7 nights planned',btn('Plan the rest'))+nrow('Alex is away','Wednesday to Friday',pill('Travel mode on',bg='@INK@',fg='#fff',fs=18))
+        +nrow('Chore teams swap','Alex + [Kid 2] · Jo + Fi',pill('Swapped',fs=18))
         +'<div style="display:flex;flex-direction:column;gap:10px;margin-top:6px"><span style="@FD@font-size:25px;font-weight:700">Pick this week\'s reward</span><div style="display:flex;gap:8px;flex-wrap:wrap">'+pill('Movie night',bg='@INK@',fg='#fff',fs=21)+pill('Pancake breakfast',fs=21)+pill('Trip to the park',fs=21)+'</div></div>'
         +'<a href="V2Today.dc.html" style="margin-top:auto;height:80px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border-radius:999px;background:@INK@;color:#fff;font-size:27px;font-weight:800">Start the week</a></div>')
     body=topbar(h1('Sunday reset')+pill('About 10 minutes, all together',fs=22),pill('Sunday, December 20',fs=24))+'<div style="flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px">'+c1+c2+c3+'</div>'+dock(None)

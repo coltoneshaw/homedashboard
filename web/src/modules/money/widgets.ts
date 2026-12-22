@@ -36,6 +36,19 @@ export const budgetWidget = defineWidget({
   name: "This month's budget",
   sizes: ['2x2', '2x3', '3x2', '1x3'],
   parse: noSettings,
+  emptyState: {
+    'GET /money/budget': () => ({
+      month: '2026-12-01',
+      day: 1,
+      days: 31,
+      gone: 3,
+      categories: [],
+      groups: [],
+      spending: [],
+      savings: [],
+      went: [],
+    }),
+  },
   Component: BudgetTile,
 });
 
