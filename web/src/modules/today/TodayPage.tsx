@@ -52,7 +52,13 @@ export function TodayPage() {
       board="today"
       defaults={defaults}
       header={(arrange) => (
-        <WallHeader time={now.time} date={now.date} pills={[]} aside={arrange} />
+        <WallHeader
+          time={now.time}
+          period={now.period}
+          date={now.date}
+          pills={[]}
+          aside={arrange}
+        />
       )}
     />
   );

@@ -31,7 +31,7 @@ describe('TodayPage', () => {
     });
     renderUi(<TodayPage />, { route: '/today' });
     expect(await screen.findByText('Colton away')).toBeVisible();
-    expect(screen.getByRole('heading', { name: '10:05' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '10:05 am' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
     expect(screen.getByText('Dinners this week')).toBeVisible();
     expect(screen.queryByText('Start by 9 am')).not.toBeInTheDocument();
