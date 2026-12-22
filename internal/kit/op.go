@@ -121,9 +121,8 @@ func Status(code int) func(*huma.Operation) {
 }
 
 // OwnedBy says an operation belongs to a module other than the one that
-// registers it: the quick-log on a goal is registered with the to-dos and is
-// the goals module's. A module that is switched off does not answer its
-// operations.
+// registers it, such as a route the platform registers for one module. A
+// module that is switched off does not answer its operations.
 func OwnedBy(module string) func(*huma.Operation) {
 	return func(o *huma.Operation) { SetModule(o, module) }
 }

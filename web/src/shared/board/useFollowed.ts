@@ -23,13 +23,51 @@ export function useFollowable(isWanted = true): readonly Metric[] {
 }
 
 /**
-The number a tile follows, by the id kept in its settings: what a `follow`
-field stored. Undefined when the tile follows nothing, when what it
-followed has gone (its module is off, the category was closed), or when the
-server does not send it to whoever is at this screen; the tile then shows
-what it would by hand.
+Where a followed number stands, for a tile to draw. `unlinked` is a tile
+that follows nothing (show what was typed in); `gone` is a link whose number
+is no longer sent (its module is off, the category was closed, or the server
+does not send it to this reader); `failed` is a module that could not be
+reached while the number was not found.
 */
-export function useFollowed(id: string): Metric | undefined {
-  const metrics = useFollowable(id !== '');
-  return id === '' ? undefined : metrics.find((metric) => metric.id === id);
+export type Followed =
+  | { state: 'loading' }
+  | { state: 'failed'; error: Error; retry: () => void }
+  | { state: 'unlinked' }
+  | { state: 'gone' }
+  | { state: 'ready'; metric: Metric };
+
+/**
+The number a tile follows, by the id kept in its settings: what a `follow`
+field stored. Says which of loading, failed, unlinked, gone or ready it is.
+Hand it to `WidgetTile` as `followed` and the shared states are drawn.
+*/
+export function useFollowed(id: string): Followed {
+  const { metrics } = useRegistry();
+  const isLinked = id !== '';
+  return useQueries({
+    queries: metrics.map((source) => ({
+      queryKey: source.queryKey,
+      queryFn: source.read,
+      enabled: isLinked,
+      retry: false,
+      staleTime: 30_000,
+    })),
+    combine: (results): Followed => {
+      if (!isLinked) return { state: 'unlinked' };
+      const metric = results.flatMap((result) => result.data ?? []).find((m) => m.id === id);
+      if (metric) return { state: 'ready', metric };
+      if (results.some((result) => result.isPending)) return { state: 'loading' };
+      const failed = results.find((result) => result.isError);
+      if (failed?.error) {
+        return {
+          state: 'failed',
+          error: failed.error,
+          retry: () => {
+            for (const result of results) if (result.isError) void result.refetch();
+          },
+        };
+      }
+      return { state: 'gone' };
+    },
+  });
 }

@@ -1,0 +1,468 @@
+package goals
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Every query on Goals' own tables (00034_goals.sql): goal_containers, goals,
+// goal_people, goal_tracks, goal_steps and goal_entries. Each runs through
+// the store's helpers (docs/sql.md), takes a store.Querier so it works alone
+// or inside db.InTx, and is handed the time it writes and the day it reads:
+// nothing here reads a clock. No query joins a platform table; the service
+// reads people through the store.
+//
+// In the row types a nullable column the service reads as "not set" is held
+// as its zero value: "" for a word, 0 for the weekday mask, the zero
+// dates.Date for a day. A column whose NULL means something different from
+// its zero (an id, an amount on a track, an instant) is a pointer. A value is
+// a quantity.Quantity, whole thousandths, and never a float.
+
+// containerRow is one goal_containers row: a name that holds goals and other
+// containers, up to four levels deep.
+type containerRow struct {
+	ID                int64
+	ParentContainerID *int64 // nil: a top container
+	Depth             int
+	Name              string
+	Note              string
+	StartOn           dates.Date // information only
+	EndOn             dates.Date
+	SortOrder         int
+	PutAwayOn         dates.Date // its own stamp; one above it may be stamped instead
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+const containerColumns = `id, parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
+	created_at, updated_at`
+
+func scanContainer(row store.Row) (containerRow, error) {
+	var c containerRow
+	err := row.Scan(&c.ID, &c.ParentContainerID, &c.Depth, &c.Name, &c.Note, &c.StartOn, &c.EndOn, &c.SortOrder,
+		&c.PutAwayOn, &c.CreatedAt, &c.UpdatedAt)
+	return c, err
+}
+
+// insertContainer writes a container as it is given. The depth rule, which
+// compares two rows, is createContainer's (rules.go).
+func insertContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, "insert goal container", scanContainer, `
+		INSERT INTO goal_containers (parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
+			created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		RETURNING `+containerColumns,
+		c.ParentContainerID, c.Depth, c.Name, c.Note, c.StartOn, c.EndOn, c.SortOrder, c.PutAwayOn, at)
+}
+
+// getContainer reads one container. store.ErrNotFound when there is none.
+func getContainer(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal container %d", id), scanContainer,
+		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1`, id)
+}
+
+// listContainers reads every container, put away or not, a level at a time:
+// by depth, then parent, then the order a parent gave them. The tree
+// (tree.go) is built from this one read.
+func listContainers(ctx context.Context, q store.Querier) ([]containerRow, error) {
+	return store.QueryAll(ctx, q, "list goal containers", scanContainer, `
+		SELECT `+containerColumns+` FROM goal_containers
+		ORDER BY depth, parent_container_id NULLS FIRST, sort_order, id`)
+}
+
+// deleteContainer removes a container. store.ErrReferenced while it holds a
+// container or a goal; store.ErrNotFound when there is no such container.
+func deleteContainer(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal container %d", id),
+		`DELETE FROM goal_containers WHERE id = $1`, id)
+}
+
+// goalRow is one goals row: the definition the kernel scores, the goal's
+// place, and its life.
+type goalRow struct {
+	ID          int64
+	ContainerID int64
+	Title       string
+	ShortTitle  string
+	Why         string
+
+	TypeKey      string
+	Shape        string
+	Direction    string // "" unless a total
+	Aggregate    string // "" unless a level
+	Counting     string // "" unless a total
+	StepsOrdered bool
+	UnitKind     string
+	UnitLabel    string
+	Decimals     int
+	StepMilli    quantity.Quantity
+
+	Frame    string
+	StartOn  dates.Date
+	DueOn    dates.Date // zero: no end date
+	Period   string     // "" unless repeating
+	Weekdays int        // a bit mask, Monday 1 ... Sunday 64; 0: any day
+	Rhythm   string     // "" for a date goal
+
+	Audience  string
+	Tracking  string
+	IsCatchUp bool
+
+	ClosedOn        dates.Date // zero: open
+	Outcome         string     // "" while open
+	ContinuesGoalID *int64
+	ContinuesKind   string // "" unless ContinuesGoalID is set
+	StreakFromOn    dates.Date
+	ArchivedAt      *time.Time
+	CreatedByID     *int64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+const goalColumns = `id, container_id, title, short_title, why,
+	type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
+	frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
+	closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
+	created_at, updated_at`
+
+func scanGoal(row store.Row) (goalRow, error) {
+	var (
+		g                                                                  goalRow
+		direction, aggregate, counting, period, rhythm, outcome, continues *string
+		weekdays                                                           *int
+	)
+	err := row.Scan(&g.ID, &g.ContainerID, &g.Title, &g.ShortTitle, &g.Why,
+		&g.TypeKey, &g.Shape, &direction, &aggregate, &counting, &g.StepsOrdered, &g.UnitKind, &g.UnitLabel,
+		&g.Decimals, &g.StepMilli,
+		&g.Frame, &g.StartOn, &g.DueOn, &period, &weekdays, &rhythm, &g.Audience, &g.Tracking, &g.IsCatchUp,
+		&g.ClosedOn, &outcome, &g.ContinuesGoalID, &continues, &g.StreakFromOn, &g.ArchivedAt, &g.CreatedByID,
+		&g.CreatedAt, &g.UpdatedAt)
+	g.Direction, g.Aggregate, g.Counting = text(direction), text(aggregate), text(counting)
+	g.Period, g.Rhythm, g.Outcome, g.ContinuesKind = text(period), text(rhythm), text(outcome), text(continues)
+	if weekdays != nil {
+		g.Weekdays = *weekdays
+	}
+	return g, err
+}
+
+// insertGoal writes a goal's own row as it is given, closed or archived
+// included (the seed and the tests make both). The rules that span its
+// people, tracks and steps are createGoal's (rules.go).
+func insertGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, "insert goal", scanGoal, `
+		INSERT INTO goals (container_id, title, short_title, why,
+			type_key, shape, direction, aggregate, counting, steps_ordered, unit_kind, unit_label, decimals, step_milli,
+			frame, start_on, due_on, period, weekdays, rhythm, audience, tracking, is_catch_up,
+			closed_on, outcome, continues_goal_id, continues_kind, streak_from_on, archived_at, created_by_id,
+			created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+			$21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $31)
+		RETURNING `+goalColumns,
+		g.ContainerID, g.Title, g.ShortTitle, g.Why,
+		g.TypeKey, g.Shape, orNull(g.Direction), orNull(g.Aggregate), orNull(g.Counting), g.StepsOrdered,
+		g.UnitKind, g.UnitLabel, g.Decimals, g.StepMilli,
+		g.Frame, g.StartOn, g.DueOn, orNull(g.Period), maskOrNull(g.Weekdays), orNull(g.Rhythm),
+		g.Audience, g.Tracking, g.IsCatchUp,
+		g.ClosedOn, orNull(g.Outcome), g.ContinuesGoalID, orNull(g.ContinuesKind), g.StreakFromOn, g.ArchivedAt,
+		g.CreatedByID, at)
+}
+
+// getGoal reads one goal, closed or archived included. store.ErrNotFound
+// when there is none.
+func getGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal %d", id), scanGoal,
+		`SELECT `+goalColumns+` FROM goals WHERE id = $1`, id)
+}
+
+// listGoalsLive reads every goal live on a day: started, not closed and not
+// archived. Whether its container is put away is the tree's to answer, not
+// this query's.
+func listGoalsLive(ctx context.Context, q store.Querier, today dates.Date) ([]goalRow, error) {
+	return store.QueryAll(ctx, q, "list live goals", scanGoal, `
+		SELECT `+goalColumns+` FROM goals
+		WHERE start_on <= $1 AND closed_on IS NULL AND archived_at IS NULL
+		ORDER BY id`, today)
+}
+
+// listGoalsOverlapping reads every goal that is not archived whose life
+// touches the days from to to, both included: it started by the last day and
+// was not closed before the first. A goal across three years is one row,
+// found for a range in any of them.
+func listGoalsOverlapping(ctx context.Context, q store.Querier, from, to dates.Date) ([]goalRow, error) {
+	return store.QueryAll(ctx, q, "list goals in a range", scanGoal, `
+		SELECT `+goalColumns+` FROM goals
+		WHERE start_on <= $2 AND (closed_on IS NULL OR closed_on >= $1) AND archived_at IS NULL
+		ORDER BY id`, from, to)
+}
+
+// The states listGoalsByState answers. Active and done are live goals and are
+// read with listGoalsLive.
+const (
+	goalsClosed   = "closed"   // closed and not archived, whatever the container
+	goalsArchived = "archived" // archived, closed or not
+)
+
+// listGoalsByState reads every closed goal that is not archived
+// (goalsClosed), or every archived goal (goalsArchived).
+func listGoalsByState(ctx context.Context, q store.Querier, state string) ([]goalRow, error) {
+	if state != goalsClosed && state != goalsArchived {
+		return nil, fmt.Errorf("goals: list goals by state: no state %q", state)
+	}
+	return store.QueryAll(ctx, q, "list goals by state", scanGoal, `
+		SELECT `+goalColumns+` FROM goals
+		WHERE ($1 = 'closed' AND closed_on IS NOT NULL AND archived_at IS NULL)
+		   OR ($1 = 'archived' AND archived_at IS NOT NULL)
+		ORDER BY id`, state)
+}
+
+// goalLink is what the series walk and the list of things need of every
+// goal: what it continues, how, where it is, its title and whether it is
+// archived.
+type goalLink struct {
+	ID              int64
+	ContinuesGoalID *int64
+	ContinuesKind   string // "repeat" or "replacement"; "" when it continues nothing
+	ContainerID     int64
+	Title           string
+	ArchivedAt      *time.Time
+}
+
+const goalLinkColumns = `id, continues_goal_id, continues_kind, container_id, title, archived_at`
+
+func scanGoalLink(row store.Row) (goalLink, error) {
+	var (
+		l    goalLink
+		kind *string
+	)
+	err := row.Scan(&l.ID, &l.ContinuesGoalID, &kind, &l.ContainerID, &l.Title, &l.ArchivedAt)
+	l.ContinuesKind = text(kind)
+	return l, err
+}
+
+// listGoalLinks reads the links of every goal, archived ones included.
+func listGoalLinks(ctx context.Context, q store.Querier) ([]goalLink, error) {
+	return store.QueryAll(ctx, q, "list goal links", scanGoalLink,
+		`SELECT `+goalLinkColumns+` FROM goals ORDER BY id`)
+}
+
+// goalPersonRow is one goal_people row: a person a goal is for (an owner) or
+// who backs it (a supporter).
+type goalPersonRow struct {
+	GoalID    int64
+	PersonID  int64
+	Role      string // "owner" or "support"
+	Note      string
+	LeftOn    dates.Date // zero: still on the goal
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+const goalPersonColumns = `goal_id, person_id, role, note, left_on, created_at, updated_at`
+
+func scanGoalPerson(row store.Row) (goalPersonRow, error) {
+	var p goalPersonRow
+	err := row.Scan(&p.GoalID, &p.PersonID, &p.Role, &p.Note, &p.LeftOn, &p.CreatedAt, &p.UpdatedAt)
+	return p, err
+}
+
+// insertGoalPerson puts a person on a goal. store.ErrConflict when they are
+// on it already.
+func insertGoalPerson(ctx context.Context, q store.Querier, p goalPersonRow, at time.Time) (goalPersonRow, error) {
+	return store.QueryOne(ctx, q, "insert goal person", scanGoalPerson, `
+		INSERT INTO goal_people (goal_id, person_id, role, note, left_on, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $6)
+		RETURNING `+goalPersonColumns,
+		p.GoalID, p.PersonID, p.Role, p.Note, p.LeftOn, at)
+}
+
+// listGoalPeople reads the people of every goal named, those who have left
+// included, goal by goal.
+func listGoalPeople(ctx context.Context, q store.Querier, goalIDs []int64) ([]goalPersonRow, error) {
+	return store.QueryAll(ctx, q, "list goal people", scanGoalPerson, `
+		SELECT `+goalPersonColumns+` FROM goal_people
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, person_id`, goalIDs)
+}
+
+// trackRow is one goal_tracks row: one scored number of a goal, a person's
+// or, with no person, the goal's shared or household one.
+type trackRow struct {
+	ID          int64
+	GoalID      int64
+	PersonID    *int64 // nil: the shared or household number
+	StartMilli  *quantity.Quantity
+	TargetMilli *quantity.Quantity
+	FloorMilli  *quantity.Quantity
+	SortOrder   int
+	EndedOn     dates.Date // zero: live
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+const trackColumns = `id, goal_id, person_id, start_milli, target_milli, floor_milli, sort_order, ended_on,
+	created_at, updated_at`
+
+func scanTrack(row store.Row) (trackRow, error) {
+	var tr trackRow
+	err := row.Scan(&tr.ID, &tr.GoalID, &tr.PersonID, &tr.StartMilli, &tr.TargetMilli, &tr.FloorMilli,
+		&tr.SortOrder, &tr.EndedOn, &tr.CreatedAt, &tr.UpdatedAt)
+	return tr, err
+}
+
+// insertTrack adds a track to a goal. store.ErrReferenced when its person is
+// not on the goal; store.ErrConflict when the goal has a track for that
+// person, or one with no person, already.
+func insertTrack(ctx context.Context, q store.Querier, tr trackRow, at time.Time) (trackRow, error) {
+	return store.QueryOne(ctx, q, "insert goal track", scanTrack, `
+		INSERT INTO goal_tracks (goal_id, person_id, start_milli, target_milli, floor_milli, sort_order, ended_on,
+			created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+		RETURNING `+trackColumns,
+		tr.GoalID, tr.PersonID, tr.StartMilli, tr.TargetMilli, tr.FloorMilli, tr.SortOrder, tr.EndedOn, at)
+}
+
+// listTracks reads the tracks of every goal named, ended ones included, in
+// each goal's order.
+func listTracks(ctx context.Context, q store.Querier, goalIDs []int64) ([]trackRow, error) {
+	return store.QueryAll(ctx, q, "list goal tracks", scanTrack, `
+		SELECT `+trackColumns+` FROM goal_tracks
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, sort_order, id`, goalIDs)
+}
+
+// stepRow is one goal_steps row: one thing to tick on a list.
+type stepRow struct {
+	ID        int64
+	GoalID    int64
+	Title     string
+	SortOrder int
+	WeekOf    dates.Date // the Monday of the week it belongs to; zero: none
+	DueOn     dates.Date // zero: none
+	IsGate    bool       // only a parent ticks it, and it is left out of the count
+	RemovedAt *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+const stepColumns = `id, goal_id, title, sort_order, week_of, due_on, is_gate, removed_at, created_at, updated_at`
+
+func scanStep(row store.Row) (stepRow, error) {
+	var s stepRow
+	err := row.Scan(&s.ID, &s.GoalID, &s.Title, &s.SortOrder, &s.WeekOf, &s.DueOn, &s.IsGate, &s.RemovedAt,
+		&s.CreatedAt, &s.UpdatedAt)
+	return s, err
+}
+
+// insertStep adds a step to a goal's list.
+func insertStep(ctx context.Context, q store.Querier, s stepRow, at time.Time) (stepRow, error) {
+	return store.QueryOne(ctx, q, "insert goal step", scanStep, `
+		INSERT INTO goal_steps (goal_id, title, sort_order, week_of, due_on, is_gate, removed_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+		RETURNING `+stepColumns,
+		s.GoalID, s.Title, s.SortOrder, s.WeekOf, s.DueOn, s.IsGate, s.RemovedAt, at)
+}
+
+// listSteps reads the steps of every goal named, removed ones included, in
+// each list's order. The kernel is handed only the ones not removed.
+func listSteps(ctx context.Context, q store.Querier, goalIDs []int64) ([]stepRow, error) {
+	return store.QueryAll(ctx, q, "list goal steps", scanStep, `
+		SELECT `+stepColumns+` FROM goal_steps
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, sort_order, id`, goalIDs)
+}
+
+// entryRow is one goal_entries row: one dated fact on one track.
+type entryRow struct {
+	ID           int64
+	GoalID       int64
+	TrackID      int64
+	StepID       *int64
+	OnDate       dates.Date
+	ValueMilli   quantity.Quantity
+	PersonID     *int64 // who it is for; always nil on a household goal
+	RecordedByID *int64 // who entered it; the audit trail only
+	Origin       string // "hand", "todo" or "reset"
+	Note         string
+	Detail       json.RawMessage // a JSON object: reps, minutes
+	VoidedAt     *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+const entryColumns = `id, goal_id, track_id, step_id, on_date, value_milli, person_id, recorded_by_id, origin, note,
+	detail, voided_at, created_at, updated_at`
+
+func scanEntry(row store.Row) (entryRow, error) {
+	var e entryRow
+	err := row.Scan(&e.ID, &e.GoalID, &e.TrackID, &e.StepID, &e.OnDate, &e.ValueMilli, &e.PersonID,
+		&e.RecordedByID, &e.Origin, &e.Note, &e.Detail, &e.VoidedAt, &e.CreatedAt, &e.UpdatedAt)
+	return e, err
+}
+
+// insertEntry writes an entry as it is given: no rule of 02 section 13.7 is
+// checked here (the household credit and the entry bounds are phase 5's).
+// An empty origin is "hand" and an empty detail is {}.
+func insertEntry(ctx context.Context, q store.Querier, e entryRow, at time.Time) (entryRow, error) {
+	origin, detail := e.Origin, []byte(e.Detail)
+	if origin == "" {
+		origin = "hand"
+	}
+	if len(detail) == 0 {
+		detail = []byte(`{}`)
+	}
+	return store.QueryOne(ctx, q, "insert goal entry", scanEntry, `
+		INSERT INTO goal_entries (goal_id, track_id, step_id, on_date, value_milli, person_id, recorded_by_id, origin,
+			note, detail, voided_at, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+		RETURNING `+entryColumns,
+		e.GoalID, e.TrackID, e.StepID, e.OnDate, e.ValueMilli, e.PersonID, e.RecordedByID, origin,
+		e.Note, detail, e.VoidedAt, at)
+}
+
+// listLiveEntries reads what scoring reads: every entry on the tracks named
+// that is not voided, track by track, oldest first.
+func listLiveEntries(ctx context.Context, q store.Querier, trackIDs []int64) ([]entryRow, error) {
+	return store.QueryAll(ctx, q, "list live goal entries", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE track_id = ANY($1::bigint[]) AND voided_at IS NULL
+		ORDER BY track_id, on_date, id`, trackIDs)
+}
+
+// listEntriesInRange reads the entries of the goals named dated from to to,
+// both included, voided ones too, newest first.
+func listEntriesInRange(ctx context.Context, q store.Querier, goalIDs []int64, from, to dates.Date) ([]entryRow, error) {
+	return store.QueryAll(ctx, q, "list goal entries in a range", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE goal_id = ANY($1::bigint[]) AND on_date BETWEEN $2 AND $3
+		ORDER BY on_date DESC, id DESC`, goalIDs, from, to)
+}
+
+// text is a nullable word as the row types hold it: "" for NULL.
+func text(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// orNull binds "" as NULL, for a nullable word.
+func orNull(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+// maskOrNull binds a weekday mask of 0 (any day) as NULL.
+func maskOrNull(mask int) *int {
+	if mask == 0 {
+		return nil
+	}
+	return &mask
+}
