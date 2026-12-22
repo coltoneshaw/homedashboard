@@ -1,5 +1,7 @@
 import { createContext, use } from 'react';
 import type { DockItem } from '@/shared/ds';
+import type { GoalOfferUi } from './goalOffer';
+import type { GoalTemplate } from './goalTemplate';
 import type { MetricSource } from './metric';
 import type { Module } from './module';
 import type { Sheet } from './sheet';
@@ -14,6 +16,8 @@ export interface Registry {
   widgets: readonly Widget[];
   sheets: readonly Sheet[];
   metrics: readonly MetricSource[];
+  goalOffers: readonly GoalOfferUi[];
+  goalTemplates: readonly GoalTemplate[];
   widget: (id: string) => Widget | undefined;
   /**
   The widgets left out because every connection they need is off, by id,
@@ -25,6 +29,7 @@ export interface Registry {
   holds nothing else, by id. A page that carries one says it is sample.
   */
   samples: ReadonlySet<string>;
+  goalOffer: (type: string) => GoalOfferUi | undefined;
 }
 
 /**
@@ -69,15 +74,33 @@ export function createRegistry(
     if (sheetIds.has(sheet.id)) throw new Error(`Two sheets are called "${sheet.id}"`);
     sheetIds.add(sheet.id);
   }
+  const goalOffers = modules.flatMap((module) => module.goalOffers ?? []);
+  const offerTypes = new Set<string>();
+  for (const offer of goalOffers) {
+    if (offerTypes.has(offer.type)) throw new Error(`Two goal offers are called "${offer.type}"`);
+    offerTypes.add(offer.type);
+  }
+  const goalTemplates = modules.flatMap((module) => module.goalTemplates ?? []);
+  const templateIds = new Set<string>();
+  for (const template of goalTemplates) {
+    if (templateIds.has(template.id)) {
+      throw new Error(`Two goal templates are called "${template.id}"`);
+    }
+    templateIds.add(template.id);
+  }
+  const offerByType = new Map(goalOffers.map((offer) => [offer.type, offer]));
   return {
     modules,
     nav: modules.flatMap((module) => (module.nav ? [module.nav] : [])),
     widgets,
     sheets,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
+    goalOffers,
+    goalTemplates,
     widget: (id) => byId.get(id),
     waiting,
     samples,
+    goalOffer: (type) => offerByType.get(type),
   };
 }
 
