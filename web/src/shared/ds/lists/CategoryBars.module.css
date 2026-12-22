@@ -1,5 +1,5 @@
 .track {
-  height: var(--mantine-spacing-md);
+  height: var(--wall-bar-max);
   background: var(--wall-mark-empty, var(--wall-surface));
   border-radius: var(--mantine-radius-xl);
   overflow: hidden;

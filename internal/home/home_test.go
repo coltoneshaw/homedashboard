@@ -56,12 +56,12 @@ func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done b
 }
 
 type fixture struct {
-	deps   home.Deps
-	db     *store.DB
-	clk    *clock.Manual
-	bus    *events.Bus
-	colton store.Person
-	philip store.Person
+	deps home.Deps
+	db   *store.DB
+	clk  *clock.Manual
+	bus  *events.Bus
+	alex store.Person
+	fi   store.Person
 }
 
 func newFixture(t *testing.T, sources ...home.TodoSource) *fixture {
@@ -73,17 +73,17 @@ func newFixture(t *testing.T, sources ...home.TodoSource) *fixture {
 	f := &fixture{db: db, clk: clk, bus: bus}
 	f.deps = home.Deps{DB: db, Clock: clk, Bus: bus, Log: log, Src: &home.Sources{Todos: sources}}
 
-	// Philip sorts before Colton here, so the test shows the order comes from
+	// Fi sorts before Alex here, so the test shows the order comes from
 	// sort_order and not from ids or names.
 	var err error
-	f.colton, err = db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: "parent", SortOrder: 2, Active: true,
+	f.alex, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: "parent", SortOrder: 2, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.philip, err = db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 1, Active: true,
+	f.fi, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: "kid", SortOrder: 1, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func titles(todos []home.Todo) []string {
 func TestListTodosAggregatesAndOrders(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	c, p := f.colton.ID, f.philip.ID
+	c, p := f.alex.ID, f.fi.ID
 	chores := &fakeSource{key: "chore", todos: []home.Todo{
 		{Source: "chore", ID: "2", Title: "C chore second", PersonID: c, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: 2},
 		{Source: "chore", ID: "1", Title: "C chore first", PersonID: c, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: 1, Done: true},
@@ -131,9 +131,9 @@ func TestListTodosAggregatesAndOrders(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		// Philip first (sort order), by day part, then goal before chore.
+		// Fi first (sort order), by day part, then goal before chore.
 		"P chore morning", "P read", "P chore evening",
-		// Colton: anytime goal, task, meal prep, chores in their own order
+		// Alex: anytime goal, task, meal prep, chores in their own order
 		// (done ones keep their place), then the evening.
 		"C goal item", "C task", "C thaw the chicken", "C chore first", "C chore second", "C marinate tonight",
 	}
@@ -154,7 +154,7 @@ func TestListTodosAggregatesAndOrders(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Equal(titles(got), []string{"P chore morning", "P read", "P chore evening"}) {
-		t.Fatalf("for Philip: %q", titles(got))
+		t.Fatalf("for Fi: %q", titles(got))
 	}
 	if chores.queries[1].PersonID != p {
 		t.Errorf("the person was not passed on: %+v", chores.queries[1])
@@ -193,9 +193,9 @@ func TestListTodosEdges(t *testing.T) {
 	f.deps.Src.Todos = []home.TodoSource{
 		&fakeSource{key: "chore", todos: []home.Todo{
 			{Source: "chore", Title: "ghost", PersonID: 999},
-			{Source: "chore", Title: "chore", PersonID: f.colton.ID},
+			{Source: "chore", Title: "chore", PersonID: f.alex.ID},
 		}},
-		&fakeSource{key: "new", todos: []home.Todo{{Source: "new", Title: "new", PersonID: f.colton.ID}}},
+		&fakeSource{key: "new", todos: []home.Todo{{Source: "new", Title: "new", PersonID: f.alex.ID}}},
 	}
 	got, err = home.ListTodos(t.Context(), f.deps, home.TodoQuery{}, "")
 	if err != nil {
@@ -218,7 +218,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 	chores := &fakeSource{key: "chore", todos: []home.Todo{{Source: "chore", ID: "4-1", Title: "Bins", Stars: 1}}}
 	tasks := &fakeSource{key: "task"}
 	f := newFixture(t, chores, tasks)
-	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.colton.ID, Role: "parent"}
+	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.alex.ID, Role: "parent"}
 	on := dates.MustParse("2026-12-14")
 
 	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by)
@@ -243,7 +243,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 func TestLeftCounts(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	c, p := f.colton.ID, f.philip.ID
+	c, p := f.alex.ID, f.fi.ID
 	f.deps.Src.Todos = []home.TodoSource{
 		&fakeSource{key: "chore", todos: []home.Todo{
 			{Source: "chore", PersonID: c, Due: home.DueToday},
@@ -261,10 +261,10 @@ func TestLeftCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if left[c] != 2 {
-		t.Errorf("Colton has %d left, want 2", left[c])
+		t.Errorf("Alex has %d left, want 2", left[c])
 	}
 	if n, ok := left[p]; ok || n != 0 {
-		t.Errorf("Philip has finished: %d %v", n, ok)
+		t.Errorf("Fi has finished: %d %v", n, ok)
 	}
 
 	if got := home.CountLeft(nil); len(got) != 0 {
@@ -369,14 +369,14 @@ func TestBank(t *testing.T) {
 	thisMonday := time.Date(2026, time.December, 14, 0, 0, 0, 0, loc)
 	apply(store.StarEntry{Kind: "adjust", Amount: 8, Note: "Carried over", CreatedAt: thisMonday.AddDate(0, 0, -14)})
 	// Sunday 23:59 local is last week, though it is already Monday in UTC.
-	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &f.colton.ID, CreatedAt: thisMonday.Add(-time.Minute)})
-	apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &f.philip.ID, CreatedAt: thisMonday.Add(8 * time.Hour)})
+	apply(store.StarEntry{Kind: "earn", Amount: 1, PersonID: &f.alex.ID, CreatedAt: thisMonday.Add(-time.Minute)})
+	apply(store.StarEntry{Kind: "earn", Amount: 3, PersonID: &f.fi.ID, CreatedAt: thisMonday.Add(8 * time.Hour)})
 
 	bank, err = home.Bank(ctx, f.deps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c, p := f.colton.ID, f.philip.ID
+	c, p := f.alex.ID, f.fi.ID
 	if bank.Balance != 12 || bank.StarsToSpin != 8 || bank.AddedThisWeek != 3 {
 		t.Fatalf("bank: %+v", bank)
 	}
@@ -528,10 +528,10 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 	// Chores can be switched off; People is core, so its tasks are not in the map.
 	f.deps.Src.TodoModule = map[string]string{"chore": "chores"}
 	for _, todos := range [][]home.Todo{chores.todos, tasks.todos} {
-		todos[0].PersonID = f.colton.ID
+		todos[0].PersonID = f.alex.ID
 	}
 	ctx := t.Context()
-	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.colton.ID, Role: "parent"}
+	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.alex.ID, Role: "parent"}
 	on := dates.MustParse("2026-12-14")
 	q := home.TodoQuery{Date: on, Viewer: by}
 
@@ -546,7 +546,7 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 		t.Fatalf("a switched-off source was asked: %+v", chores.queries)
 	}
 	left, err := home.LeftCounts(ctx, f.deps, on, by)
-	if err != nil || left[f.colton.ID] != 1 {
+	if err != nil || left[f.alex.ID] != 1 {
 		t.Fatalf("left with chores off: %v, %v", left, err)
 	}
 	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by); !errors.Is(err, store.ErrNotFound) {

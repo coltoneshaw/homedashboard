@@ -102,13 +102,13 @@ func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
 	// thing changed and which queries to refetch, nothing more.
 	ts.Bus.Publish(t.Context(), events.Event{
 		Type: "chore.completed", Topics: []string{"todos", "stars"},
-		Data: map[string]any{"secret": "Philip did the bins"},
+		Data: map[string]any{"secret": "Fi did the bins"},
 	})
 	change := next(t, messages)
 	if change.event != "change" {
 		t.Fatalf("a published event went out as %q, want change", change.event)
 	}
-	if strings.Contains(change.data, "Philip") || strings.Contains(change.data, "secret") {
+	if strings.Contains(change.data, "Fi") || strings.Contains(change.data, "secret") {
 		t.Fatalf("the payload crossed the stream: %s", change.data)
 	}
 	var c wire.LiveChange
@@ -345,5 +345,25 @@ func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	other := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
 	if other.Header.Get("X-Request-Id") == id {
 		t.Fatal("two requests share an id")
+	}
+}
+
+// The wall reads whether each outside system is on, whoever is at the
+// screen, and gets nothing but the key, the name and the state.
+func TestConnectionStatesAreForAnyReader(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	for _, who := range []*apitest.Client{ts.AsDevice(t), ts.AsParent(t)} {
+		list := apitest.Decode[wire.ConnectionStateList](t, apitest.Do(t, who, http.MethodGet, "/api/v1/integrations/states", nil))
+		got := map[string]string{}
+		for _, c := range list.States {
+			got[c.Key] = c.State
+			if c.Name == "" {
+				t.Errorf("%s has no name", c.Key)
+			}
+		}
+		if got["ynab"] != "needs_setup" || got["actual"] != "planned" {
+			t.Errorf("states = %v", got)
+		}
 	}
 }

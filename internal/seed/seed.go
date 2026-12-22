@@ -101,14 +101,14 @@ type familyMember struct {
 // family is the sample household, in order. Birthdays and PINs are samples
 // to replace in Admin.
 var family = []familyMember{
-	{"Colton", "C", "#9ec9ff", auth.RoleParent, dates.New(1988, time.March, 9), "1234"},
-	{"Haley", "H", "#ffb3d4", auth.RoleParent, dates.New(1989, time.June, 21), "4321"},
-	{"Philip", "P", "#9be7b8", auth.RoleKid, dates.New(2017, time.September, 12), ""},
-	{"Winston", "W", "#cbb8ff", auth.RoleKid, dates.New(2020, time.April, 18), ""},
+	{"Alex", "A", "#9ec9ff", auth.RoleParent, dates.New(1990, time.January, 1), "1234"},
+	{"Jo", "J", "#ffb3d4", auth.RoleParent, dates.New(1990, time.January, 1), "4321"},
+	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2016, time.January, 1), ""},
+	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2019, time.January, 1), ""},
 }
 
-// Family creates the four sample people (Colton and Haley, parents; Philip
-// and Winston, kids) and returns them in order. They have no PINs: a test
+// Family creates the four sample people (Alex and Jo, parents; Fi
+// and Wren, kids) and returns them in order. They have no PINs: a test
 // that needs one sets it with tiny hash parameters, and Run sets the sample
 // ones.
 func Family(ctx context.Context, db *store.DB) ([]store.Person, error) {
@@ -170,15 +170,26 @@ func Run(
 	return result, nil
 }
 
+// Place is a point on the map.
+type Place struct{ Latitude, Longitude float64 }
+
+// SamplePlace is a made-up place for the seed, tests and screenshots: round
+// numbers in the middle of America/Chicago. The household's real place is
+// entered in Admin and lives only in the database.
+var SamplePlace = Place{Latitude: 40, Longitude: -90}
+
 // seedFoundation writes the rows every feature builds on: the settings, the
 // family and their PINs, the wall device, the star rules and the stars
 // carried over from before the sample fortnight.
 func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc *auth.Service, opts Options) (*Env, Result, error) {
+	lat, lon := SamplePlace.Latitude, SamplePlace.Longitude
 	settings, err := db.SettingsUpdate(ctx, store.SettingsParams{
 		Timezone:     "America/Chicago",
 		ResetWeekday: 7,
 		DinnerTime:   dates.TimeOfDay{Hour: 18},
 		IdleSeconds:  90,
+		Latitude:     &lat,
+		Longitude:    &lon,
 	})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: settings: %w", err)

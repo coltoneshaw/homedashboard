@@ -4,6 +4,7 @@ import { LeaveTimes, TomorrowsPlan } from './TimedTiles';
 export const leaveTimesWidget = defineWidget({
   id: 'today.leave',
   name: 'Leave times',
+  tone: 'sun',
   sizes: ['2x2', '2x1', '2x3'],
   parse: noSettings,
   Component: LeaveTimes,
@@ -12,6 +13,7 @@ export const leaveTimesWidget = defineWidget({
 export const tomorrowsPlanWidget = defineWidget({
   id: 'today.plan',
   name: "Tomorrow's plan",
+  tone: 'dark',
   sizes: ['2x2', '2x1', '2x3'],
   parse: noSettings,
   Component: TomorrowsPlan,

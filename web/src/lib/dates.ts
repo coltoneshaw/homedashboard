@@ -32,17 +32,32 @@ export function dayIn(moment: Date, timeZone: string): Day {
 }
 
 /**
-The time on the clock at a moment, in a zone: "10:05".
+The time on the clock, and whether it is morning or evening.
 */
-export function clockIn(moment: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat(LOCALE, {
+export interface Clock {
+  /**
+  "10:05", in 12-hour time with no marker.
+  */
+  time: string;
+  period: 'am' | 'pm';
+}
+
+/**
+The time on the clock at a moment, in a zone: "10:05" and "am". The marker
+comes apart from the time so a screen can set it smaller.
+*/
+export function clockIn(moment: Date, timeZone: string): Clock {
+  const parts = new Intl.DateTimeFormat(LOCALE, {
     timeZone,
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
-  })
-    .format(moment)
-    .replace(/\s?[AP]M$/u, '');
+  }).formatToParts(moment);
+  const read = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+  return {
+    time: `${read('hour')}:${read('minute')}`,
+    period: read('dayPeriod').toUpperCase() === 'PM' ? 'pm' : 'am',
+  };
 }
 
 /**

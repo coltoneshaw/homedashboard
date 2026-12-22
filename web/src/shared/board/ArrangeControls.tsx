@@ -4,6 +4,7 @@ import {
   IconArrowLeft,
   IconArrowRight,
   IconArrowsDiagonal,
+  IconClock,
   IconGripVertical,
   IconX,
 } from '@tabler/icons-react';
@@ -57,6 +58,19 @@ export function MoveControls({ frame, name }: { frame: Frame; name: string }) {
               );
             }}
             icon={IconAdjustmentsHorizontal}
+          />
+        ) : null}
+        {frame.onSchedule ? (
+          <IconButton
+            kind="ghost"
+            label={`When ${name} shows`}
+            onClick={(event) => {
+              const box = event.currentTarget.closest('[data-sized]')?.getBoundingClientRect();
+              frame.onSchedule?.(
+                box && box.width > 0 ? { width: box.width, height: box.height } : undefined,
+              );
+            }}
+            icon={IconClock}
           />
         ) : null}
         {frame.onRemove ? (

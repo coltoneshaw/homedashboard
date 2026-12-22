@@ -38,6 +38,11 @@ export interface Frame {
   */
   onEdit?: (from?: TileBox) => void;
   /**
+  Opens when the tile shows, for a widget with nothing else to set (one with
+  settings has this inside `onEdit`'s editor).
+  */
+  onSchedule?: (from?: TileBox) => void;
+  /**
   Picks the tile up to drag it somewhere else: what its grip does when pressed.
   */
   onGrab: (event: PointerEvent) => void;

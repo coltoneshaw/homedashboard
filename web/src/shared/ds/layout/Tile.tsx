@@ -147,7 +147,9 @@ export function Tile({
           <Stack gap="md" h="100%">
             {label ? (
               <Group justify="space-between" wrap="nowrap">
-                <Text kind="label">{label}</Text>
+                <Text kind="label" phone="itemName">
+                  {label}
+                </Text>
                 <Group gap="sm" wrap="nowrap">
                   {hint ? (
                     <Text size="sm" tone="quiet">

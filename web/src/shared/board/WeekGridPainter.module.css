@@ -1,0 +1,63 @@
+/* One week: a column a day, a row an hour. A finger scrolls it and taps a square; a pointer drags to paint. */
+.scroller {
+  max-height: calc(var(--mantine-spacing-xl) * 12);
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: calc(var(--mantine-spacing-xl) * 2) repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  position: relative;
+  user-select: none;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--wall-surface);
+
+  /* Covers the gaps around it, so a square scrolling past does not show between the days or below them. */
+  box-shadow: 0 0 0 var(--mantine-spacing-xs) var(--wall-surface);
+}
+
+.hour {
+  text-align: right;
+}
+
+.cell {
+  height: calc(var(--mantine-spacing-xl) * 1.25);
+  padding: 0;
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  scroll-margin-top: calc(var(--mantine-spacing-xl) * 1.5);
+}
+
+.cell[data-on] {
+  border-color: var(--mantine-color-text);
+  background: var(--wall-active);
+}
+
+.cell:focus-visible {
+  outline: var(--wall-focus-ring) solid var(--wall-active);
+  outline-offset: var(--wall-border-width);
+}
+
+.edge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A day's header is a button too: it keeps the header's background, so it hides the squares under it. */
+.edge.head {
+  background: var(--wall-surface);
+}

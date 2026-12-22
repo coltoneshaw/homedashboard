@@ -11,6 +11,8 @@ import {
 } from './CalendarTiles';
 import type { DaySettings } from './CalendarTiles';
 
+const noEvents = { 'GET /calendar/events': () => ({ events: [] }) };
+
 export const dayWidget = defineWidget({
   id: DAY,
   name: "Everyone's day",
@@ -27,6 +29,7 @@ export const dayWidget = defineWidget({
     ],
   }),
   Preview: DayPreview,
+  emptyState: noEvents,
   Component: DayTile,
 });
 
@@ -36,6 +39,7 @@ export const weekWidget = defineWidget({
   sizes: ['4x1', '3x1', '6x1', '2x1'],
   parse: noSettings,
   Preview: WeekPreview,
+  emptyState: noEvents,
   Component: WeekTile,
 });
 
@@ -45,6 +49,7 @@ export const monthWidget = defineWidget({
   sizes: ['4x2', '3x2', '6x2', '4x3'],
   parse: noSettings,
   Preview: MonthPreview,
+  emptyState: noEvents,
   Component: MonthTile,
 });
 
