@@ -254,7 +254,7 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 // narrows them to that person's. The flag is worked out as list-goals does
 // (askSight): Sight is asked about every goal the route could ever return,
 // before the range and person filters, and inScope says which those are
-// (nil: every goal that is not archived). So it never changes with the reader's own filters.
+// (nil: every goal). Archived goals are left out whatever inScope is. So it never changes with the reader's own filters.
 func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, from, to dates.Date, personID int64, inScope func(goalRow) bool) (wire.GoalEntryList, error) {
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
 	// The entry routes never return an archived goal, so Sight is not asked

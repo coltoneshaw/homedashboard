@@ -803,7 +803,7 @@ func TestAHiddenArchivedGoalAloneDoesNotSetMoreForParentsOnTheEntryRoutes(t *tes
 	t.Parallel()
 	w := newWorld(t, march10)
 	open := goals.AContainer(t, w.db)
-	hidden := goals.AContainer(t, w.db)
+	hidden := goals.AContainer(t, w.db, goals.Inside(open)) // inside the one the container route reads
 	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn), goals.Target(quantity.Whole(1)))
 	goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("Gone"), goals.ForEach(w.alex), goals.Target(quantity.Whole(1)), goals.With(archived))
 	w.forParents(t, goals.ContainerThing(hidden.ID))
