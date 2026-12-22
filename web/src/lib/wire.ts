@@ -1637,6 +1637,13 @@ export interface GoalChange {
   floorMilli?: number /* int64 */;
   dueOn?: string;
   /**
+   * OwnerIDs and SupportIDs, when sent, are the whole list for that role:
+   * who is left off stays in the history, and their entries keep their name.
+   * A goal for people keeps at least one owner; a household goal has none.
+   */
+  ownerIds?: number /* int64 */[];
+  supportIds?: number /* int64 */[];
+  /**
    * State closed needs an Outcome. State active opens a closed goal again.
    */
   state?: 'active' | 'closed';

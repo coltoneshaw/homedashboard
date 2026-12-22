@@ -535,6 +535,19 @@ func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at ti
 		tr.ID, tr.TargetMilli, tr.FloorMilli, at)
 }
 
+// setGoalPerson sets a person's role on a goal and whether they have left it.
+func setGoalPerson(ctx context.Context, q store.Querier, goalID, personID int64, role string, leftOn dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update goal %d person %d", goalID, personID), `
+		UPDATE goal_people SET role = $3, left_on = $4, updated_at = $5 WHERE goal_id = $1 AND person_id = $2`,
+		goalID, personID, role, leftOn, at)
+}
+
+// setTrackEnded puts a track away from a day, or brings it back with a zero day.
+func setTrackEnded(ctx context.Context, q store.Querier, trackID int64, endedOn dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("end goal track %d", trackID), `
+		UPDATE goal_tracks SET ended_on = $2, updated_at = $3 WHERE id = $1`, trackID, endedOn, at)
+}
+
 // lockGoal reads a goal and holds it until the transaction ends, so two
 // changes to it follow one another. store.ErrNotFound when there is none.
 func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
