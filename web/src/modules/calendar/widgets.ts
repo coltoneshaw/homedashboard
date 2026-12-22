@@ -1,5 +1,5 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { DAY, FULL, MONTH, WEEK } from './calendarBoardIds';
+import { DAY, FULL, MONTH, TIMER, WEEK } from './calendarBoardIds';
 import {
   CalendarSheet,
   DayPreview,
@@ -9,6 +9,7 @@ import {
   WeekPreview,
   WeekTile,
 } from './CalendarTiles';
+import { TimerPreview, TimerTile } from './TimerTile';
 import type { DaySettings } from './CalendarTiles';
 
 export const dayWidget = defineWidget({
@@ -49,3 +50,12 @@ export const monthWidget = defineWidget({
 });
 
 export const calendarSheet = defineSheet({ id: FULL, Component: CalendarSheet });
+
+export const timerWidget = defineWidget({
+  id: TIMER,
+  name: 'Timer',
+  sizes: ['3x2', '2x2', '3x3'],
+  parse: noSettings,
+  Preview: TimerPreview,
+  Component: TimerTile,
+});

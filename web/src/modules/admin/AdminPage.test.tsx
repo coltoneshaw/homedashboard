@@ -38,6 +38,7 @@ describe('AdminPage', () => {
     ).toEqual([
       'People',
       'Calendar',
+      'Sounds',
       'Chores',
       'Rewards',
       'Meals',

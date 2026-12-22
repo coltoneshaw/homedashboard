@@ -250,3 +250,26 @@ export const schedulePx = { hour: 44 } as const;
 The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capped for raw 4K.
 */
 export const rootFontSize = 'clamp(16px, 0.9vw, 36px)';
+
+/**
+A size that is full on the wall (2560 wide) and shrinks with the screen, to
+`floor` of itself on a phone. For the few things that must stay big on the
+wall and still fit a phone: a countdown, a headline on a card.
+*/
+export const fitToScreen = (size: number, floor = 0.35) =>
+  `clamp(${Math.round(size * floor)}px, ${(size / 25.6).toFixed(2)}vw, ${size}px)`;
+
+/**
+The sound cards and timers, sized for the wall.
+*/
+export const soundSize = { ring: 200, time: 72, headline: 88, notice: 72, preset: 120 } as const;
+
+/**
+The loud borders: a callout's edge, and the thin frame an alarm pulses in.
+*/
+export const soundBorder = { callout: '6px', frame: 'min(8px, 1vw)' } as const;
+
+/**
+How wide a card's text and buttons want to be before they wrap under the ring.
+*/
+export const soundBasis = { text: '1 1 200px', action: '1 1 160px' } as const;

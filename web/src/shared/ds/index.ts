@@ -9,7 +9,7 @@ with when to use it, on the /design page.
 export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
-export { personColours } from './theme/tokens';
+export { fitToScreen, personColours, soundBasis, soundBorder, soundSize } from './theme/tokens';
 
 // Bases: what every screen is built from. A screen says what a thing is
 // for, and the look follows.
