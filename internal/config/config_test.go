@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
 		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
-		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "MOCK_YNAB_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -185,5 +185,30 @@ func TestFromEnvPublicURL(t *testing.T) {
 	t.Setenv("PUBLIC_URL", "home.example.test")
 	if _, err := FromEnv(); err == nil {
 		t.Fatal("PUBLIC_URL without a scheme should be refused")
+	}
+}
+
+// The stand-in YNAB is off unless MOCK_YNAB_URL is set, and a value that is
+// not an address is refused.
+func TestMockYNABURL(t *testing.T) {
+	for _, tc := range []struct {
+		name, value, want string
+		bad               bool
+	}{
+		{name: "off", value: ""},
+		{name: "an address", value: "http://127.0.0.1:8501", want: "http://127.0.0.1:8501"},
+		{name: "a trailing slash", value: "http://127.0.0.1:8501/", want: "http://127.0.0.1:8501"},
+		{name: "no scheme", value: "127.0.0.1:8501", bad: true},
+		{name: "a path", value: "http://127.0.0.1:8501/v1", bad: true},
+		{name: "not http", value: "ftp://127.0.0.1:8501", bad: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("MOCK_YNAB_URL", tc.value)
+			cfg, err := FromEnv()
+			if (err != nil) != tc.bad || cfg.MockYNABURL != tc.want {
+				t.Fatalf("got %q, %v", cfg.MockYNABURL, err)
+			}
+		})
 	}
 }

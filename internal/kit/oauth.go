@@ -73,7 +73,7 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
 	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
-	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), browser, nil
+	return d.Outside.Routed(integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state)), browser, nil
 }
 
 // randomValue is 32 random bytes, written so they can travel in an address

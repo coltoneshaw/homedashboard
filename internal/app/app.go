@@ -68,6 +68,12 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	if err != nil {
 		runtime, _ = outside.NewRuntime(version, "")
 	}
+	if cfg.MockYNABURL != "" {
+		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
+			runtime.Reroute(address, cfg.MockYNABURL)
+		}
+		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
+	}
 	registry := modules.New(home.Deps{
 		DB:        db,
 		Clock:     clk,

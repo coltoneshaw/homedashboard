@@ -67,13 +67,27 @@ func NewRuntime(version, sealKey string) (*Runtime, error) {
 	return r, nil
 }
 
-// Reroute sends every call whose address starts with from to a server a
-// test runs. It is for tests: nothing in the server calls it.
+// Reroute sends every call whose address starts with from to another server,
+// and the address a person's browser is sent to for sign-in (see Routed). It
+// is for tests, which stand a server of their own in for a system, and for a
+// server started with MOCK_YNAB_URL, which the app reroutes at start to a
+// stand-in (internal/mock) so it can be run with no account. Nothing else
+// calls it.
 func (r *Runtime) Reroute(from, to string) {
 	if r.client.routes == nil {
 		r.client.routes = map[string]string{}
 	}
 	r.client.routes[from] = to
+}
+
+// Routed is where an address really leads: its own, unless Reroute has sent
+// the start of it elsewhere. A browser is sent to the result, so it has to be
+// an address the browser can reach.
+func (r *Runtime) Routed(address string) string {
+	if r == nil {
+		return address
+	}
+	return r.client.routed(address)
 }
 
 // Client is the one HTTP client.
