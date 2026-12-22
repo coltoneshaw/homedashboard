@@ -2,6 +2,8 @@
 
 Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
 
+`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes, settings that never throw, the gallery preview, and each size drawn while loading, with the server down and with the screen locked). Passing it is necessary, not enough: the reviewer still ticks the rest.
+
 A reviewer ticks each line against the tile, not against the module. A line that does not apply is marked "n/a" with the reason in the PR, never left out.
 
 ## 1. Declared once

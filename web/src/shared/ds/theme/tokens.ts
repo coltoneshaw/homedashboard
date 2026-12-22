@@ -175,6 +175,12 @@ export const surfaces = {
   now: '#e03131',
 } as const;
 
+/**
+The night track of the clock tile's daylight bar, in each scheme. The day fill
+is the preset's own primary (see wallVariables.ts).
+*/
+export const daylightNight = { light: '#d6d3e6', dark: ink[4] } as const;
+
 export const fonts = {
   text: "'Nunito Variable', Nunito, system-ui, sans-serif",
   display: "'Fredoka Variable', Fredoka, system-ui, sans-serif",
@@ -221,10 +227,11 @@ export const controlPx = {
 } as const;
 
 /**
-The five sizes an icon is drawn at, and the one weight of its line. Tabler
+The six sizes an icon is drawn at, and the one weight of its line. Tabler
 draws at 2 by default; 1.5 sits beside words without being heavier than them.
+`hero` is the weather tile's picture.
 */
-export const iconPx = { xs: 14, sm: 16, md: 20, lg: 24, xl: 32 } as const;
+export const iconPx = { xs: 14, sm: 16, md: 20, lg: 24, xl: 32, hero: 150 } as const;
 export const ICON_STROKE = 1.5;
 
 /**

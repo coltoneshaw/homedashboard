@@ -62,6 +62,17 @@ type CalendarEventDetail struct {
 	Link     string `json:"link"`
 	// Guests are who is invited.
 	Guests []CalendarGuest `json:"guests"`
+	// Repeats is how the event repeats, for an occurrence of one that does:
+	// daily, weekly, monthly or yearly, read from the repeating event in
+	// Google. Left out for an event that does not repeat, and for one whose
+	// rule the form cannot show (on certain days, every other week, until a
+	// date, or one Google could not be asked for just now). The web shows
+	// such an event as repeating, read only, and sends no repeats when it
+	// is changed.
+	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
+	// RepeatCount is how many times it happens in all, when Repeats is set
+	// and it stops after that many. Left out when it goes on or Repeats is left out.
+	RepeatCount int `json:"repeatCount,omitempty"`
 }
 
 // CalendarGuest is someone invited to an event.
@@ -83,11 +94,17 @@ type CalendarEventInput struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	IsAllDay bool      `json:"isAllDay"`
-	// Repeats makes a new event repeat from its start. Left out, it
-	// happens once. Only when adding.
-	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
-	// RepeatCount is how many times it happens in all. Left out, it goes
-	// on.
+	// Repeats says how it repeats. Adding: left out (or "never"), it
+	// happens once. Changing: left out, how it repeats stays as it is;
+	// "never" stops a repeating event repeating (it becomes one event, the
+	// first of them); daily, weekly, monthly or yearly sets the rule, and
+	// starts an event that happens once repeating from its start. A rule
+	// is changed for every occurrence, so on a repeating event it needs
+	// series=true; given for one occurrence on its own it is refused.
+	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly,never" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly' | 'never'"`
+	// RepeatCount is how many times it happens in all, with a Repeats of
+	// daily, weekly, monthly or yearly. Left out, it goes on. Ignored
+	// without one.
 	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
 	// Location is where it is and Notes what to say about it. Left out,
 	// each stays as it is; given empty, it is cleared.
