@@ -193,7 +193,7 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 		}
 	}
 
-	philip := env.Person(t, "Philip").ID
+	fi := env.Person(t, "Fi").ID
 	parent := env.AsParent(t)
 	everything := func(thing string) {
 		t.Helper()
@@ -222,7 +222,7 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 
 	// A wall a parent has locked and left, with nobody on it.
 	locked := env.AsDevice(t)
-	pin, _, err := env.Auth.OpenPinSession(ctx, locked.DeviceID, env.Person(t, "Colton").ID)
+	pin, _, err := env.Auth.OpenPinSession(ctx, locked.DeviceID, env.Person(t, "Alex").ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 	for name, c := range map[string]*apitest.Client{
 		"the family view": env.AsDevice(t),
 		"a locked wall":   locked,
-		"a child":         env.AsPerson(t, philip),
+		"a child":         env.AsPerson(t, fi),
 		"a reading token": env.AsService(t, "read"),
 		"a writing token": env.AsService(t, "write"),
 	} {
