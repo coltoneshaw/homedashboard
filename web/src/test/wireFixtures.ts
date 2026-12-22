@@ -6,7 +6,6 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
-  MoneyCategoryKind,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -44,10 +43,8 @@ import type {
   LivePing,
   MoneyBudget,
   MoneyCategory,
-  MoneyComing,
   MoneyGroup,
   MoneyMonth,
-  MoneyReview,
   Person,
   PersonDetail,
   PersonDetailList,
@@ -832,64 +829,6 @@ function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
     name: 'Everyday',
     percent: 58,
     months: [moneyMonth({ month: '2026-11-01', percent: 95 }), moneyMonth({ percent: 58 })],
-    ...overrides,
-  };
-}
-
-/**
-The next two weeks from December 14: pay coming in tomorrow, rent on Friday.
-*/
-function moneyComing(overrides: Partial<MoneyComing> = {}): MoneyComing {
-  return {
-    until: '2026-12-27',
-    items: [
-      {
-        id: 's-pay',
-        payee: 'Work',
-        on: '2026-12-15',
-        category: '',
-        every: 'every_other_week',
-        isIncome: true,
-      },
-      {
-        id: 's-rent',
-        payee: 'Rent',
-        on: '2026-12-18',
-        category: 'Home',
-        every: 'monthly',
-        isIncome: false,
-      },
-    ],
-    ...overrides,
-  };
-}
-
-/**
-Two to approve and one without a category, in YNAB.
-*/
-function moneyReview(overrides: Partial<MoneyReview> = {}): MoneyReview {
-  return {
-    unapproved: 2,
-    uncategorized: 1,
-    app: 'YNAB',
-    link: 'https://app.ynab.com/family/budget',
-    linkLabel: 'Open in YNAB',
-    ...overrides,
-  };
-}
-
-/**
-A category as a parent sorts it: Groceries, spending money as its target says.
-*/
-function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): MoneyCategoryKind {
-  return {
-    id: 'money.category.c-groceries',
-    name: 'Groceries',
-    group: 'Everyday',
-    is: 'spending',
-    byTarget: 'spending',
-    target: 'Spent every month',
-    chosen: 'target',
     ...overrides,
   };
 }
