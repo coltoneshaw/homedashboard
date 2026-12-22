@@ -395,6 +395,17 @@ func listTransactionsWithLines(ctx context.Context, q store.Querier, refs []stri
 		WHERE outside_ref = ANY($1::text[]) OR parent_ref = ANY($1::text[]) ORDER BY id`, refs)
 }
 
+// listSpent returns what was spent, as a transaction or a line of a split
+// that is in a category, from one day up to and not including another.
+// A transfer is not spending.
+func listSpent(ctx context.Context, q store.Querier, from, until dates.Date) ([]transaction, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list money spending from %s", from), scanTransaction, `
+		SELECT `+transactionColumns+` FROM money_transactions
+		WHERE happened_on >= $1 AND happened_on < $2 AND amount_milli < 0 AND category_ref <> ''
+		  AND transfer_account_ref = ''
+		ORDER BY happened_on, id`, from, until)
+}
+
 // listLines returns the lines of one transaction.
 func listLines(ctx context.Context, q store.Querier, parent string) ([]transaction, error) {
 	return store.QueryAll(ctx, q, "list money transaction lines", scanTransaction, `

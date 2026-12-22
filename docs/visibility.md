@@ -66,7 +66,7 @@ The wall with nobody signed in is everyone, so what is for the parents is not on
 
 Money's page starts closed. Every other page starts open.
 
-The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks.
+The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks. The same answer carries three more shapes, each over the categories the reader may see and no others: `spending` (each day of the month as a share of the busiest day), `savings` (the pots, month by month, as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending).
 
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
