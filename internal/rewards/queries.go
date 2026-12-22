@@ -175,3 +175,20 @@ func lastGot(ctx context.Context, q store.Querier) ([]got, error) {
 		WHERE refund_entry_id IS NULL
 		ORDER BY reward_id, created_at DESC, id DESC`)
 }
+
+// lastSpin returns the newest spin that was not given back, or nil.
+func lastSpin(ctx context.Context, q store.Querier) (*got, error) {
+	rows, err := store.QueryAll(ctx, q, "last spin", func(row store.Row) (got, error) {
+		var g got
+		err := row.Scan(&g.RewardID, &g.At, &g.PersonID)
+		return g, err
+	}, `
+		SELECT reward_id, created_at, person_id
+		FROM reward_redemptions
+		WHERE kind = 'spin' AND refund_entry_id IS NULL
+		ORDER BY created_at DESC, id DESC LIMIT 1`)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return &rows[0], nil
+}

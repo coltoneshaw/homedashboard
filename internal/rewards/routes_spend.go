@@ -86,6 +86,10 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 	if err != nil {
 		return wire.RewardShop{}, err
 	}
+	spin, err := lastSpin(ctx, s.deps.DB)
+	if err != nil {
+		return wire.RewardShop{}, err
+	}
 	byReward := make(map[int64]got, len(gots))
 	for _, g := range gots {
 		byReward[g.RewardID] = g
@@ -97,6 +101,9 @@ func (s *Service) readShop(ctx context.Context) (wire.RewardShop, error) {
 			r.LastGot = &wire.RewardGot{At: g.At, PersonID: g.PersonID}
 		}
 		out.Rewards = append(out.Rewards, r)
+	}
+	if spin != nil {
+		out.SpinLastGot = &wire.RewardGot{At: spin.At, PersonID: spin.PersonID}
 	}
 	if len(latest) > 0 {
 		last := toWireRedemption(&latest[0])

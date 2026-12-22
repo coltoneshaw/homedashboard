@@ -51,7 +51,7 @@ func toWireTodo(t *home.Todo) wire.Todo {
 // the bank uses it.
 func toWireStarBank(b home.StarBank) wire.StarBank {
 	out := wire.StarBank{
-		Balance: b.Balance, SpinCost: b.SpinCost, StarsToSpin: b.StarsToSpin, AddedThisWeek: b.AddedThisWeek,
+		Balance: b.Balance, SpinCost: b.SpinCost, StarsToSpin: b.StarsToSpin, AddedThisWeek: b.AddedThisWeek, SpentThisWeek: b.SpentThisWeek,
 		Lights: make([]wire.StarLight, 0, len(b.Lights)),
 	}
 	for _, person := range b.Lights {

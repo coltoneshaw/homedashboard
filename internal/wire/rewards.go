@@ -38,6 +38,9 @@ type RewardShop struct {
 	Rewards  []Reward `json:"rewards"`
 	// LastRedemption is the newest choice, given back or not.
 	LastRedemption *Redemption `json:"lastRedemption,omitempty"`
+	// SpinLastGot is when the wheel was last spun and who chose, absent when
+	// it never was. A spin given back does not count.
+	SpinLastGot *RewardGot `json:"spinLastGot,omitempty"`
 }
 
 // RewardChoice is the request body for buying a reward or spinning the

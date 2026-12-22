@@ -6307,6 +6307,9 @@
           "spinCost": {
             "format": "int64",
             "type": "integer"
+          },
+          "spinLastGot": {
+            "$ref": "#/components/schemas/RewardGot"
           }
         },
         "required": [
@@ -6825,6 +6828,10 @@
               "null"
             ]
           },
+          "spentThisWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "spinCost": {
             "format": "int64",
             "type": "integer"
@@ -6839,6 +6846,7 @@
           "spinCost",
           "starsToSpin",
           "addedThisWeek",
+          "spentThisWeek",
           "lights"
         ],
         "type": "object"
@@ -14790,7 +14798,8 @@
         "x-event": "stars.adjusted",
         "x-module": "chores",
         "x-topics": [
-          "stars"
+          "stars",
+          "chores"
         ]
       }
     },
