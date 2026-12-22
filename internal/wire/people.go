@@ -5,7 +5,7 @@ type Person struct {
 	ID      int64  `json:"id"`
 	Name    string `json:"name"`
 	Initial string `json:"initial"`
-	// Color is a lower-case hex colour, such as "#7b5cd6".
+	// Color is a lower-case hex color, such as "#7b5cd6".
 	Color     string `json:"color"`
 	Role      string `json:"role" enum:"parent,kid" tstype:"'parent' | 'kid'"`
 	SortOrder int    `json:"sortOrder"`

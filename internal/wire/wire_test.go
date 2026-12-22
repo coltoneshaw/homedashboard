@@ -201,7 +201,7 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 	bad := map[string]map[string]any{
 		"an empty name":         {"name": ""},
 		"a three-letter mark":   {"initial": "ADA"},
-		"an upper-case colour":  {"color": "#7B5CD6"},
+		"an upper-case color":   {"color": "#7B5CD6"},
 		"an unknown role":       {"role": "guest"},
 		"a birthday not a date": {"birthday": "April 2nd"},
 		"a negative sort order": {"sortOrder": -1},

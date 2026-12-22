@@ -54,7 +54,7 @@ func cli(t *testing.T, a *App, stdin string, args ...string) (string, error) {
 
 var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
 
-// browser is a cookie jar and a server, enough to walk the enrol flow.
+// browser is a cookie jar and a server, enough to walk the enroll flow.
 type browser struct {
 	t       *testing.T
 	url     string
@@ -270,7 +270,7 @@ func TestDeviceAdd(t *testing.T) {
 	if _, err := cli(t, a, "", "device", "add", "Fridge", "--kind", "fridge"); !errors.Is(err, errUsage) {
 		t.Fatalf("an unknown kind: %v", err)
 	}
-	if _, err := cli(t, a, "", "device", "add", "Fridge", "--colour", "red"); !errors.Is(err, errUsage) {
+	if _, err := cli(t, a, "", "device", "add", "Fridge", "--color", "red"); !errors.Is(err, errUsage) {
 		t.Fatalf("an unknown flag: %v", err)
 	}
 }

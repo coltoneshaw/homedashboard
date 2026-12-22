@@ -74,7 +74,7 @@ func (c *Client) Exchange(ctx context.Context, o *OAuth, clientID, clientSecret 
 }
 
 // Refresh trades a lasting permission for a new access token. ErrRevoked
-// when the system no longer honours it.
+// when the system no longer honors it.
 func (c *Client) Refresh(ctx context.Context, o *OAuth, clientID, clientSecret, refresh Secret) (Token, error) {
 	return c.token(ctx, o, url.Values{
 		"grant_type":    {"refresh_token"},

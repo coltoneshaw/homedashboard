@@ -210,7 +210,7 @@ web      P6.6 LookBackPage        (after P6.1) -------+
    | A repeat made by mistake | `delete-goal` (phase 5) while it has no entries |
 
 6. **The streak handed on** (`series.go`). When a goal has `continues_kind = repeat` and `streak_from_on` is empty, the service fills `score.Track.Before` with the marks of the goal it repeats and `BeforeLastOn` with its last entry's day, matched track to track by person (the one-track-per-person key makes that exact; the shared track matches the shared track). The marks come from `score.Within` over the old goal's life, so the cut-down windows at the join are `left_out` and neither break nor extend the streak. With `streak_from_on` set, `Before` is left empty and `Definition.StreakFrom` is set. "Last time" on a repeat with no entry is the old goal's last entry.
-7. `GoalDetail.before` and `after` name the neighbours in the series for both kinds of continuation.
+7. `GoalDetail.before` and `after` name the neighbors in the series for both kinds of continuation.
 
 **Rules likely to trip.**
 
@@ -484,7 +484,7 @@ This step changes platform files and names no goal. It is reviewed by itself.
 **Rules likely to trip.**
 
 - "A page under another declares `title` and `parent` on its route in the manifest."
-- "Buttons, badges, ... are the bases in `@/shared/ds`": headings are `Title`, words are `Text`, rows are `DataTable` or `ScrollList`; no colour, weight or variant.
+- "Buttons, badges, ... are the bases in `@/shared/ds`": headings are `Title`, words are `Text`, rows are `DataTable` or `ScrollList`; no color, weight or variant.
 - "A module never calls `new Date()`"; "`useQuery` only inside a named hook in a `.ts` file".
 - The page computes nothing: no count, no percent, no wording.
 

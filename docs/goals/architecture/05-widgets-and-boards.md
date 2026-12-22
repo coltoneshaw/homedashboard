@@ -6,7 +6,7 @@ Read with: [01-overview.md](01-overview.md) for vocabulary, [02-model.md](02-mod
 
 Operation ids in this document (`list-goals`, `get-goal` and so on) are working names. [07-backend-and-api.md](07-backend-and-api.md) owns the final names.
 
-## 1. The organising idea
+## 1. The organizing idea
 
 1. **Every Goals screen is a board.** The main Goals page, a person's page, a container's page and an opened goal are boards of the platform's engine (`web/src/shared/board`), each with a starting arrangement worked out from data, then arranged like any other board. Who may arrange is the platform's rule and the server's answer (`canArrange` on `GET /boards/{key}`, `docs/visibility.md` "Whose board it is"): a parent arranges any board, and a person only their own page, `me.<id>`. No Goals board has that key, so every Goals board is the whole family's and a parent arranges it. Letting a person arrange their own Goals page (`goals.person.<id>`) would be a change to the platform's `canArrange`; it is not built and not planned here.
 2. **Everything on a board is a widget.** Nothing that was a panel of a page survives as a panel. The record, the history, the entries, the pace and the people of a goal are widgets.
@@ -71,7 +71,7 @@ Each widget is declared with `defineWidget` in its own file `web/src/modules/goa
 | Figures | Every amount and count is drawn through `Figure` (D3, new). While the screen's numbers are hidden, a figure is a mark of the same width and a drawing keeps its shape with no digits. |
 | Loading, failed, empty | Each widget hands its query to `WidgetTile`, which draws the three states the same on every tile. The empty wording is the widget's (section 4.2). |
 | Sizes | From `TileSize` (`web/src/shared/ds/layout/tileSize.ts`): 1, 2, 3, 4 or 6 across by 1 to 3 down. The first size listed is the one the tile starts in. A tile is scaled to its cell and still draws for its `size`. |
-| Colour | A widget names an owner and an emphasis, a `tone` on a part, never a colour. |
+| Color | A widget names an owner and an emphasis, a `tone` on a part, never a color. |
 | Tone | The server sends one of five tones on a track, a roll-up and each of its parts. `web/src/modules/goals/parts/tones.ts` is the one table to the `tone` of `Badge` and `CountStrip`: `quiet` is `quiet`, `calm` is `plain`, `good` is `good`, `attention` is `attention`, `alert` is `urgent`. Nothing on the web maps a `health` or `worst` key to a tone or a word. |
 | Lists | Any list that can outgrow its tile is drawn on `ScrollList` (D1, new). No widget sets `overflow` itself. |
 | Opening | Tapping a goal opens the sheet `goals.goal` with the series id through `useOpenSheet`. Tapping a container navigates to its page. |
@@ -476,7 +476,7 @@ Putting away removes things from the boards. The list keeps every one of them fi
 | Who sees what | The server's answer for the reader, as everywhere. The `MoreForParents` line is the list's footer when the answer says so. |
 | Empty state | "Nothing has been put away." |
 
-Related behaviour on boards:
+Related behavior on boards:
 
 - A tile for a put-away container or a goal inside one is left off every board. Its placement stays in the stored arrangement, so bringing the container back brings the tile back where it was.
 - Putting a container away is `PutAwaySheet.tsx` (new), opened from the container page's "Put away" action: every goal still running inside, each with "keep going" and where, or "close" and an outcome, and how many tiles will leave the boards.

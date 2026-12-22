@@ -234,7 +234,7 @@ All of these are defined in [03-scoring.md](03-scoring.md).
 | Due | A share comes due at the end of its rhythm, and the last one on the goal's end date. |
 | Running rhythm | The rhythm today is in. It is shown ("12 of 20 this month") and never counted against the status. |
 | Health | The computed status word: on track, needs a push, behind, over, or none. |
-| Tone | How a status is drawn. A widget states the tone; the theme picks the colour. |
+| Tone | How a status is drawn. A widget states the tone; the theme picks the color. |
 | Thresholds | The household's settings for how many misses in a row need a push and how many are behind. |
 | Record | The row of marks for the finished windows of a goal that stands alone: hit, missed, caught up, or left out. |
 | Streak | Windows met in a row. A miss restarts it. An open-ended goal shows its streak in place of an on-track word. |

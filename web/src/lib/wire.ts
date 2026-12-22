@@ -2201,7 +2201,7 @@ export interface Person {
   name: string;
   initial: string;
   /**
-   * Color is a lower-case hex colour, such as "#7b5cd6".
+   * Color is a lower-case hex color, such as "#7b5cd6".
    */
   color: string;
   role: 'parent' | 'kid';
@@ -2516,7 +2516,7 @@ export interface TodoResult {
   starBalance: number /* int */;
 }
 /**
- * StarLight is one lit star in the bank, in the colour of whoever earned it.
+ * StarLight is one lit star in the bank, in the color of whoever earned it.
  */
 export interface StarLight {
   /**
