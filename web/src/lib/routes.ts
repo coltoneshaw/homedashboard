@@ -33,10 +33,18 @@ import type {
   IntegrationInput,
   IntegrationList,
   LogList,
+  MadeBoard,
+  MadeBoardInput,
+  MadeBoardList,
+  MadeBoardRename,
   ModuleInput,
   ModuleList,
   ModuleSettings,
   MoneyBudget,
+  MoneyCategoryKindInput,
+  MoneyCategoryKinds,
+  MoneyComing,
+  MoneyReview,
   Notice,
   NoticeInput,
   NoticeList,
@@ -89,11 +97,19 @@ export interface Routes {
   'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
+  'GET /made-boards': { response: MadeBoardList };
+  'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
+  'DELETE /made-boards/{key}': { path: { key: string }; response: void };
+  'PUT /made-boards/{key}': { path: { key: string }; body: MadeBoardRename; response: MadeBoard };
   'GET /modules': { response: ModuleList };
   'PUT /modules/{id}': { path: { id: string }; body: ModuleInput; response: ModuleList };
   'GET /modules/{id}/settings': { path: { id: string }; response: ModuleSettings };
   'PUT /modules/{id}/settings': { path: { id: string }; body: ModuleSettings; response: ModuleSettings };
   'GET /money/budget': { response: MoneyBudget };
+  'GET /money/categories': { response: MoneyCategoryKinds };
+  'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
+  'GET /money/coming': { response: MoneyComing };
+  'GET /money/review': { response: MoneyReview };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
@@ -149,8 +165,12 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
+  'POST /made-boards': ['dashboard', 'visibility', 'modules'],
+  'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
+  'PUT /made-boards/{key}': ['dashboard', 'visibility'],
   'PUT /modules/{id}': ['modules'],
   'PUT /modules/{id}/settings': ['modules'],
+  'PUT /money/categories/{ref}/kind': ['money'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],
   'DELETE /notices/{id}': ['notices'],
