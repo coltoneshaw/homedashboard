@@ -227,6 +227,9 @@
           "isFamily": {
             "type": "boolean"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "isMasked": {
             "type": "boolean"
           },
@@ -240,6 +243,9 @@
               "special_date",
               "goal"
             ],
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "personIds": {
@@ -280,6 +286,8 @@
           "isAllDay",
           "isFamily",
           "isMasked",
+          "isHealth",
+          "location",
           "personIds",
           "kind",
           "timeLabel",
@@ -446,6 +454,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -475,6 +486,7 @@
           "name",
           "canWrite",
           "shows",
+          "isHealth",
           "eventCount"
         ],
         "type": "object"
@@ -482,6 +494,9 @@
       "CalendarFeedInput": {
         "additionalProperties": false,
         "properties": {
+          "isHealth": {
+            "type": "boolean"
+          },
           "personId": {
             "format": "int64",
             "minimum": 1,
@@ -4319,6 +4334,9 @@
               "null"
             ]
           },
+          "placeSet": {
+            "type": "boolean"
+          },
           "resetWeekday": {
             "format": "int64",
             "type": "integer"
@@ -4332,6 +4350,7 @@
           "resetWeekday",
           "dinnerTime",
           "idleSeconds",
+          "placeSet",
           "latitude",
           "longitude"
         ],
@@ -4340,6 +4359,9 @@
       "SettingsInput": {
         "additionalProperties": false,
         "properties": {
+          "clearPlace": {
+            "type": "boolean"
+          },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"

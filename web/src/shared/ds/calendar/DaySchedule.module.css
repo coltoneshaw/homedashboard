@@ -15,3 +15,21 @@
 .person[data-first] .who {
   padding-left: calc(var(--mantine-spacing-xl) * 1.25);
 }
+
+/* One block across the people it is for: the seam between their columns goes. */
+.person :global(.mantine-DayView-event)[data-joined='start'] {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: 0;
+}
+
+.person :global(.mantine-DayView-event)[data-joined='end'] {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 0;
+}
+
+.person :global(.mantine-DayView-event)[data-joined='middle'] {
+  border-radius: 0;
+  border-inline: 0;
+}

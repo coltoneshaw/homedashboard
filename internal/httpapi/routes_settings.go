@@ -27,15 +27,20 @@ type settingsOutput struct {
 	Body wire.Settings
 }
 
-func toWireSettings(st store.Settings) wire.Settings {
-	return wire.Settings{
+// toWireSettings leaves the coordinates out unless the caller is a parent:
+// the household's exact place is not for every signed-in screen.
+func toWireSettings(st store.Settings, withPlace bool) wire.Settings {
+	w := wire.Settings{
 		Timezone:     st.Timezone,
 		ResetWeekday: st.ResetWeekday,
 		DinnerTime:   st.DinnerTime.String(),
 		IdleSeconds:  st.IdleSeconds,
-		Latitude:     st.Latitude,
-		Longitude:    st.Longitude,
+		PlaceSet:     st.Latitude != nil && st.Longitude != nil,
 	}
+	if withPlace {
+		w.Latitude, w.Longitude = st.Latitude, st.Longitude
+	}
+	return w
 }
 
 func (s *Server) getSettings(ctx context.Context, _ *struct{}) (*settingsOutput, error) {
@@ -43,7 +48,7 @@ func (s *Server) getSettings(ctx context.Context, _ *struct{}) (*settingsOutput,
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &settingsOutput{Body: toWireSettings(st)}, nil
+	return &settingsOutput{Body: toWireSettings(st, auth.From(ctx).Parent())}, nil
 }
 
 type updateSettingsInput struct {
@@ -60,20 +65,32 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 	if (in.Body.Latitude == nil) != (in.Body.Longitude == nil) {
 		return nil, huma.Error422UnprocessableEntity("latitude and longitude are both given or both left empty")
 	}
+	if in.Body.ClearPlace && in.Body.Latitude != nil {
+		return nil, huma.Error422UnprocessableEntity("clearPlace cannot be sent with a latitude and longitude")
+	}
 	dinner, err := dates.ParseTimeOfDay(in.Body.DinnerTime)
 	if err != nil {
 		return nil, huma.Error422UnprocessableEntity("dinnerTime must be a time, as HH:MM")
+	}
+	lat, lon := in.Body.Latitude, in.Body.Longitude
+	if lat == nil && !in.Body.ClearPlace {
+		// Left out means unchanged, not erased.
+		cur, err := s.db.SettingsGet(ctx)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.log, err)
+		}
+		lat, lon = cur.Latitude, cur.Longitude
 	}
 	st, err := s.db.SettingsUpdate(ctx, store.SettingsParams{
 		Timezone:     in.Body.Timezone,
 		ResetWeekday: in.Body.ResetWeekday,
 		DinnerTime:   dinner,
 		IdleSeconds:  in.Body.IdleSeconds,
-		Latitude:     in.Body.Latitude,
-		Longitude:    in.Body.Longitude,
+		Latitude:     lat,
+		Longitude:    lon,
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &settingsOutput{Body: toWireSettings(st)}, nil
+	return &settingsOutput{Body: toWireSettings(st, true)}, nil
 }

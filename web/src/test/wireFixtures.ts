@@ -269,12 +269,14 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     isAllDay: false,
     isFamily: true,
     isMasked: false,
+    isHealth: false,
+    location: '',
     personIds: [],
+    sources: [{ feedId: 1, feedName: 'Family' }],
     kind: 'event',
     timeLabel: '5:00 to 6:00',
     isEditable: false,
     isRepeating: false,
-    sources: [{ feedId: 1, feedName: 'Family' }],
     ...overrides,
   };
 }
@@ -299,6 +301,7 @@ export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFee
     eventCount: 0,
     name: 'Family',
     shows: 'everything',
+    isHealth: false,
     readAsPersonId: 1,
     syncedAt: NOW,
     ...overrides,
@@ -399,6 +402,7 @@ export function settings(overrides: Partial<Settings> = {}): Settings {
     resetWeekday: 7,
     dinnerTime: '18:00',
     idleSeconds: 90,
+    placeSet: false,
     ...overrides,
   };
 }
