@@ -1072,7 +1072,7 @@ export function goalPersonInput(overrides: Partial<GoalPersonInput> = {}): GoalP
 }
 
 export function goalTargetInput(overrides: Partial<GoalTargetInput> = {}): GoalTargetInput {
-  return { personId: 1, targetMilli: 12000, ...overrides };
+  return { personId: 1, targetMilli: 12_000, ...overrides };
 }
 
 export function goalStepInput(overrides: Partial<GoalStepInput> = {}): GoalStepInput {
@@ -1187,7 +1187,7 @@ export function goalRevision(overrides: Partial<GoalRevision> = {}): GoalRevisio
     byId: 1,
     at: '2026-11-29T20:00:00Z',
     oldMilli: 8000,
-    newMilli: 12000,
+    newMilli: 12_000,
     ...overrides,
   };
 }
