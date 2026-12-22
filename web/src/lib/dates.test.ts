@@ -3,6 +3,9 @@ import {
   addDays,
   clockIn,
   dayIn,
+  fullDay,
+  isoWeekOf,
+  monthName,
   daySpan,
   longDay,
   minutesIn,
@@ -56,5 +59,21 @@ describe('dates', () => {
     expect(weekdayName('2026-12-18')).toBe('Friday');
     expect(daySpan('2026-12-14', '2026-12-20')).toBe('December 14 to 20');
     expect(daySpan('2026-12-28', '2027-01-03')).toBe('December 28 to January 3');
+  });
+
+  it.each([
+    ['2026-12-14', 51],
+    ['2026-12-20', 51],
+    ['2026-12-21', 52],
+    ['2027-01-01', 53],
+    ['2026-01-01', 1],
+    ['2024-12-30', 1],
+  ])('numbers the week of %s as %s', (day, week) => {
+    expect(isoWeekOf(day)).toBe(week);
+  });
+
+  it('names a month and a full day', () => {
+    expect(monthName('2026-06-09')).toBe('June');
+    expect(fullDay('2026-01-05')).toBe('Jan 5, 2026');
   });
 });

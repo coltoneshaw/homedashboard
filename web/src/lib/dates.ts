@@ -136,6 +136,29 @@ export function weekdayName(day: Day): string {
 }
 
 /**
+"December", the month a day falls in.
+*/
+export function monthName(day: Day): string {
+  return write(day, { month: 'long' });
+}
+
+/**
+"Jan 5, 2026".
+*/
+export function fullDay(day: Day): string {
+  return write(day, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+The week of the year a day falls in, numbered as ISO 8601 does: the week with the year's first Thursday is week 1.
+*/
+export function isoWeekOf(day: Day): number {
+  const thursday = utc(addDays(day, 4 - weekdayOf(day)));
+  const first = Date.UTC(thursday.getUTCFullYear(), 0, 1);
+  return Math.floor((thursday.getTime() - first) / (7 * 86_400_000)) + 1;
+}
+
+/**
 A run of days as a title says it: "December 14 to 20", or "December 28 to
 January 3" across a month.
 */

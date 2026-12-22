@@ -1,0 +1,58 @@
+import { shortDay } from '@/lib/dates';
+import type { Day } from '@/lib/dates';
+import type { GoalDetail, GoalTrack } from '@/lib/wire';
+
+/**
+The number a one-goal tile shows: the reader's own when the goal is tracked by each, else the first.
+*/
+export function trackOf(goal: GoalDetail, personId?: number): GoalTrack | undefined {
+  return goal.tracks.find((track) => track.personId === personId) ?? goal.tracks[0];
+}
+
+const windowNouns: Partial<Record<string, string>> = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  quarter: 'quarter',
+  year: 'year',
+};
+
+/**
+What one window of the goal is called: "week", "month". Goals with no fixed window say "window".
+*/
+export function windowNoun(goal: GoalDetail): string {
+  const by = goal.period ?? goal.rhythm;
+  return (by === undefined ? undefined : windowNouns[by]) ?? 'window';
+}
+
+/**
+A count with its noun, the noun made singular for one: `counted(1, 'runs')` is "1 run".
+*/
+export function counted(count: number, noun: string): string {
+  return `${String(count)} ${nounFor(count, noun)}`;
+}
+
+/**
+The noun alone, singular for one: "run" for 1, "runs" for 2.
+*/
+export function nounFor(count: number, noun: string): string {
+  return count === 1 && noun.endsWith('s') ? noun.slice(0, -1) : noun;
+}
+
+/**
+A number of the goal's own unit: 12 for 12000 milli, to the places the unit shows.
+*/
+export function inUnits(milli: number, decimals: number): string {
+  return (milli / 1000).toLocaleString('en-US', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+/**
+A run of days the way it is said aloud: "Dec 14 to 20", or "Nov 30 to Dec 6" across a month.
+*/
+export function spanWords(from: Day, to: Day): string {
+  const end = from.slice(0, 7) === to.slice(0, 7) ? String(Number(to.slice(8))) : shortDay(to);
+  return `${shortDay(from)} to ${end}`;
+}
