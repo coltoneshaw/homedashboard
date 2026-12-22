@@ -5,7 +5,7 @@ import pizza from '@/shared/sample/pictures/pizza.svg';
 import pulledPork from '@/shared/sample/pictures/pulledPork.svg';
 import { samplePeople } from '@/shared/ds';
 
-const [colton, haley] = samplePeople;
+const [alex, jo] = samplePeople;
 
 /**
 A week of dinners, with drawn pictures standing in until recipes carry their own.
@@ -19,7 +19,7 @@ export const sampleMeals = [
       title: 'Chicken fajitas',
       photo: fajitas,
       sides: ['rice', 'guacamole'],
-      cook: haley,
+      cook: jo,
       note: '30 minutes',
       facts: ['30 minutes', 'Start at 5:30', 'Serves 4'],
     },
@@ -31,7 +31,7 @@ export const sampleMeals = [
       title: 'Crock pot pulled pork',
       photo: pulledPork,
       sides: ['coleslaw', 'rolls'],
-      cook: colton,
+      cook: alex,
       note: '8 hours, hands off',
       facts: ['8 hours, hands off', 'Serves 6', 'Leftovers for Thursday'],
       ahead: 'Start by 9 am',
@@ -44,7 +44,7 @@ export const sampleMeals = [
       title: 'Pasta bake',
       photo: pastaBake,
       sides: ['salad'],
-      cook: haley,
+      cook: jo,
       note: '45 minutes',
     },
   },
@@ -65,7 +65,7 @@ export const sampleMeals = [
       title: 'Burgers with the Garcias',
       photo: burgers,
       sides: ['corn', 'chips'],
-      cook: colton,
+      cook: alex,
       note: '40 minutes',
       ahead: 'Buy buns',
     },

@@ -28,7 +28,7 @@ import (
 
 // Actor returns the person who is signed in on this request, and false for
 // the wall with nobody signed in or a service token. It is who to write
-// down as having done something ("ticked by Philip"); it is never whose the
+// down as having done something ("ticked by Fi"); it is never whose the
 // thing is.
 func Actor(ctx context.Context) (personID int64, ok bool) {
 	p := auth.From(ctx)

@@ -61,11 +61,11 @@ Only a published release is deployed, by its tag or the digest in its notes, nev
 
 - Every action in `release.yml` and `release-please.yml` is pinned to a commit SHA with its version in a comment. Dependabot keeps them current; check the SHA belongs to the tag when it bumps one.
 - `release-please.yml` only runs in `coltoneshaw/homedashboard`, and only once `RELEASE_APP_CLIENT_ID` is set. The App's key is read by that one step.
-- The App can create tags, so a tag ruleset on `v*` (only the App may create, nobody may update or delete) is what stops anyone else starting `release.yml`. That setting is Colton's to make.
+- The App can create tags, so a tag ruleset on `v*` (only the App may create, nobody may update or delete) is what stops anyone else starting `release.yml`. That setting is the owner's to make.
 
 ## Rules for agents
 
 - Merge a pull request, the release pull request included, only when a person asked for it in the task.
 - Never push to main, and never push, move or delete a `v*` tag.
 - Never skip or weaken a failing check to get a release out.
-- Changes to the workflows or this path need Colton's approval.
+- Changes to the workflows or this path need the owner's approval.

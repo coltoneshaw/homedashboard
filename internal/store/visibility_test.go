@@ -32,7 +32,7 @@ func TestVisibility(t *testing.T) {
 	db := storetest.Open(t)
 	ctx := t.Context()
 
-	kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Philip", Initial: "P", Color: "#7b5cd6", Role: "kid"})
+	kid, err := db.PersonCreate(ctx, store.PersonParams{Name: "Fi", Initial: "F", Color: "#7b5cd6", Role: "kid"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,11 +2,11 @@ import { Group, Stack } from '@mantine/core';
 import { IconBackpack, IconSchool, IconSwimming } from '@tabler/icons-react';
 import { Badge, Icon, PersonAvatar, samplePeople, Text, Tile, Title } from '@/shared/ds';
 
-const [, haley, philip, winston] = samplePeople;
+const [, jo, fi, wren] = samplePeople;
 const kids = [
-  { who: winston, leave: '8:05', soon: 'in 35 min' },
-  { who: philip, leave: '8:05', soon: 'in 35 min' },
-  { who: haley, leave: '8:20', soon: 'in 50 min' },
+  { who: wren, leave: '8:05', soon: 'in 35 min' },
+  { who: fi, leave: '8:05', soon: 'in 35 min' },
+  { who: jo, leave: '8:20', soon: 'in 50 min' },
 ] as const;
 
 const plan = [

@@ -281,7 +281,7 @@ func TestSeedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Colton  1234", "Haley  4321", "Living room wall"} {
+	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Alex  1234", "Jo  4321", "Living room wall"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("seed printed %q, which lacks %q", out, want)
 		}

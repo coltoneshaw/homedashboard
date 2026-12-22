@@ -56,10 +56,10 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 		t.Fatal(err)
 	}
 	want := []struct{ name, initial, color, role, birthday string }{
-		{"Colton", "C", "#9ec9ff", "parent", "03-09"},
-		{"Haley", "H", "#ffb3d4", "parent", "06-21"},
-		{"Philip", "P", "#9be7b8", "kid", "09-12"},
-		{"Winston", "W", "#cbb8ff", "kid", "04-18"},
+		{"Alex", "A", "#9ec9ff", "parent", "05-27"},
+		{"Jo", "J", "#ffb3d4", "parent", "10-04"},
+		{"Fi", "F", "#9be7b8", "kid", "01-23"},
+		{"Wren", "W", "#cbb8ff", "kid", "11-08"},
 	}
 	if len(people) != len(want) {
 		t.Fatalf("%d people, want %d", len(people), len(want))
@@ -75,13 +75,13 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 			t.Errorf("%s: has a PIN = %v", p.Name, p.HasPin())
 		}
 	}
-	for name, pin := range map[string]string{"Colton": "1234", "Haley": "4321"} {
+	for name, pin := range map[string]string{"Alex": "1234", "Jo": "4321"} {
 		p, _ := f.db.PersonByName(ctx, name)
 		if ok, err := auth.VerifyPIN(pin, *p.PinHash); err != nil || !ok {
 			t.Errorf("%s's PIN is not %s: %v", name, pin, err)
 		}
 	}
-	if len(result.PINs) != 2 || result.PINs[0] != (seed.SamplePIN{Name: "Colton", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Haley", PIN: "4321"}) {
+	if len(result.PINs) != 2 || result.PINs[0] != (seed.SamplePIN{Name: "Alex", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Jo", PIN: "4321"}) {
 		t.Errorf("printed PINs: %+v", result.PINs)
 	}
 
@@ -219,7 +219,7 @@ func TestFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(people) != 4 || people[0].Name != "Colton" || people[1].Name != "Haley" || people[2].Name != "Philip" || people[3].Name != "Winston" {
+	if len(people) != 4 || people[0].Name != "Alex" || people[1].Name != "Jo" || people[2].Name != "Fi" || people[3].Name != "Wren" {
 		t.Fatalf("family: %+v", people)
 	}
 	for i, p := range people {

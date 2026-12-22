@@ -36,8 +36,8 @@ Open this on the wall to enrol it as "Living room wall":
   http://localhost:5173/enroll#hdd_...
 
 Sample PINs, to change in Admin:
-  Colton  1234
-  Haley  4321
+  Alex  1234
+  Jo    4321
 ```
 
 Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.

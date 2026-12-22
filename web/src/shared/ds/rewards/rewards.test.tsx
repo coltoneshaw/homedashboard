@@ -69,7 +69,7 @@ describe('GoalCard', () => {
       <GoalCard
         title="Read 20 books"
         pillar="Learning"
-        owners={[{ name: 'Philip', color: 'grape' }]}
+        owners={[{ name: 'Fi', color: 'grape' }]}
         status="push"
         standing="12 of 20 books"
       >

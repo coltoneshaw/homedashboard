@@ -14,7 +14,7 @@ import (
 )
 
 // keepBudget writes a small budget: three limits in Everyday (one a fund
-// saved up over many months), last month's Eating out, Philip's pocket money
+// saved up over many months), last month's Eating out, Fi's pocket money
 // in Kids, and a pot.
 func keepBudget(t *testing.T, env *apitest.Env) {
 	t.Helper()
@@ -26,7 +26,7 @@ func keepBudget(t *testing.T, env *apitest.Env) {
 		{Ref: "c-eating", Month: this.AddMonths(-1), GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 150_000, BalanceMilli: 50_000},
 		// Saved up over many months and not spent yet: only this month's 50,000 counts.
 		{Ref: "c-fund", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Christmas", BudgetedMilli: 50_000, BalanceMilli: 1_500_000},
-		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Philip's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000, BalanceMilli: 30_000},
+		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Fi's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000, BalanceMilli: 30_000},
 		{Ref: "c-camp", Month: this, GroupRef: "g-saving", Group: "Saving", Name: "Summer camp", TargetKind: source.TargetBalance, TargetMilli: 2_000_000, TargetPercent: 42},
 	} {
 		if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
@@ -74,7 +74,7 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 		{
 			name:   "a child given his own category",
 			rules:  []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 			groups: []group{{"money.group.g-kids", 25, 1}},
 			total:  &group{"money.budget", 25, 1},
 		},
@@ -96,7 +96,7 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 			keepBudget(t, env)
 			for _, r := range tc.rules {
 				if r.in.Audience == "people" {
-					r.in.PersonIDs = []int64{env.Person(t, "Philip").ID}
+					r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
 				}
 				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
 			}
@@ -180,23 +180,23 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 	}{
 		{name: "a parent", reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) }, sees: true},
 		{name: "the wall", reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) }},
-		{name: "a child", reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) }},
+		{name: "a child", reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) }},
 		{name: "a token that only reads", reader: func(env *apitest.Env) *apitest.Client { return env.AsService(t, "read") }},
 		{
 			name:   "a child given the whole budget",
 			rules:  []rule{{"money.budget", wire.VisibilityInput{Audience: "everyone"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 		},
 		{
 			name:   "a child given the transactions and bills",
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 			sees:   true,
 		},
 		{
 			name:   "another child, when it was given to one",
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Winston").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Wren").ID) },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,7 +205,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			keepLedger(t, env)
 			for _, r := range tc.rules {
 				if r.in.Audience == "people" {
-					r.in.PersonIDs = []int64{env.Person(t, "Philip").ID}
+					r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
 				}
 				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
 			}

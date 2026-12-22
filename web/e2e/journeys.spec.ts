@@ -22,5 +22,4 @@ wall('People lists the house personas', async ({ page, asParent }) => {
   for (const person of family) {
     await expect(page.getByText(person.name, { exact: true }).first()).toBeVisible();
   }
-  await expect(page.getByText('Colton')).toHaveCount(0);
 });
