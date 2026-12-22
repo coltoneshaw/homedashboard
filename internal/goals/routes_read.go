@@ -145,7 +145,11 @@ func (s *Service) getGoal(ctx context.Context, in *goalInput) (*goalDetailOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &goalDetailOutput{Body: presentDetail(v, g, presentOpts{marks: marksOnAGoal, span: spanPeriod})}, nil
+	body := presentDetail(v, g, presentOpts{marks: marksOnAGoal, span: spanPeriod})
+	if body.SeenBy, err = s.seenBy(ctx, v, g); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalDetailOutput{Body: body}, nil
 }
 
 type goalSeriesInput struct {
@@ -175,7 +179,11 @@ func (s *Service) getGoalSeries(ctx context.Context, in *goalSeriesInput) (*goal
 			return nil, kit.Fail(ctx, s.deps.Log, err)
 		}
 	}
-	return &goalDetailOutput{Body: presentDetail(v, g, o)}, nil
+	body := presentDetail(v, g, o)
+	if body.SeenBy, err = s.seenBy(ctx, v, g); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalDetailOutput{Body: body}, nil
 }
 
 type goalEntriesInput struct {
@@ -213,11 +221,15 @@ func (s *Service) listGoalEntries(ctx context.Context, in *goalEntriesInput) (*e
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries of goal %d: %w", in.ID, err))
 	}
 	roles := rolesOf(v)
+	edited, err := s.editedIDs(ctx, entries)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
 	for i := range entries {
 		e := &entries[i]
 		if in.TrackID == 0 || e.TrackID == in.TrackID {
-			out.Entries = append(out.Entries, presentEntry(*e, row, roles, false))
+			out.Entries = append(out.Entries, presentEntry(v.who, *e, row, roles, edited[e.ID], false))
 		}
 	}
 	return &entryListOutput{Body: out}, nil
@@ -289,10 +301,14 @@ func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, fr
 	}
 	out.IsMoreForParents = v.sight.Kept()
 	roles := rolesOf(v)
+	edited, err := s.editedIDs(ctx, entries)
+	if err != nil {
+		return out, err
+	}
 	for i := range entries {
 		e := &entries[i]
 		if shown[e.GoalID] {
-			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], roles, true))
+			out.Entries = append(out.Entries, presentEntry(v.who, *e, byID[e.GoalID], roles, edited[e.ID], true))
 		}
 	}
 	return out, nil

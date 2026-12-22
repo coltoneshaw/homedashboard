@@ -336,6 +336,13 @@ func listTracks(ctx context.Context, q store.Querier, goalIDs []int64) ([]trackR
 		ORDER BY goal_id, sort_order, id`, goalIDs)
 }
 
+// lockTrack holds a track's row until the transaction ends, so two writes to
+// the same track take turns.
+func lockTrack(ctx context.Context, q store.Querier, id int64) (trackRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal track %d", id), scanTrack,
+		`SELECT `+trackColumns+` FROM goal_tracks WHERE id = $1 FOR UPDATE`, id)
+}
+
 // stepRow is one goal_steps row: one thing to tick on a list.
 type stepRow struct {
 	ID        int64
@@ -465,4 +472,530 @@ func maskOrNull(mask int) *int {
 		return nil
 	}
 	return &mask
+}
+
+// goal_revisions (00030_goal_changes.sql): what a goal said before a day and
+// what it says from it. Written once, never changed.
+
+// revisionRow is one goal_revisions row. Only the pair of columns for its
+// field is set: a change of a number holds the two amounts, a change of the
+// weekdays the two masks, and so on. A pair's "not set" is the zero value (no
+// end date, any day, not repeating); an amount is a pointer because a floor
+// that was never set is not a floor of nothing.
+type revisionRow struct {
+	ID             int64
+	GoalID         int64
+	TrackID        *int64 // the track whose number changed; nil for the goal's own fields
+	Field          string
+	OldMilli       *quantity.Quantity
+	NewMilli       *quantity.Quantity
+	OldMask        int
+	NewMask        int
+	OldDate        dates.Date
+	NewDate        dates.Date
+	OldText        string
+	NewText        string
+	OldContainerID *int64
+	NewContainerID *int64
+	EffectiveOn    dates.Date
+	Reason         string
+	ChangedByID    *int64
+	CreatedAt      time.Time
+}
+
+const revisionColumns = `id, goal_id, track_id, field, old_milli, new_milli, old_mask, new_mask, old_date, new_date,
+	old_text, new_text, old_container_id, new_container_id, effective_on, reason, changed_by_id, created_at`
+
+func scanRevision(row store.Row) (revisionRow, error) {
+	var (
+		r                revisionRow
+		oldMask, newMask *int
+		oldText, newText *string
+	)
+	err := row.Scan(&r.ID, &r.GoalID, &r.TrackID, &r.Field, &r.OldMilli, &r.NewMilli, &oldMask, &newMask, &r.OldDate,
+		&r.NewDate, &oldText, &newText, &r.OldContainerID, &r.NewContainerID, &r.EffectiveOn, &r.Reason, &r.ChangedByID,
+		&r.CreatedAt)
+	r.OldText, r.NewText = text(oldText), text(newText)
+	if oldMask != nil {
+		r.OldMask = *oldMask
+	}
+	if newMask != nil {
+		r.NewMask = *newMask
+	}
+	return r, err
+}
+
+// createRevision writes a change as it is given. The schema refuses a row
+// whose columns do not fit its field.
+func createRevision(ctx context.Context, q store.Querier, r revisionRow, at time.Time) (revisionRow, error) {
+	return store.QueryOne(ctx, q, "create goal revision", scanRevision, `
+		INSERT INTO goal_revisions (goal_id, track_id, field, old_milli, new_milli, old_mask, new_mask, old_date,
+			new_date, old_text, new_text, old_container_id, new_container_id, effective_on, reason, changed_by_id,
+			created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+		RETURNING `+revisionColumns,
+		r.GoalID, r.TrackID, r.Field, r.OldMilli, r.NewMilli, maskOrNull(r.OldMask), maskOrNull(r.NewMask),
+		r.OldDate, r.NewDate, orNull(r.OldText), orNull(r.NewText), r.OldContainerID, r.NewContainerID,
+		r.EffectiveOn, r.Reason, r.ChangedByID, at)
+}
+
+// listRevisions reads the changes of every goal named, goal by goal in the
+// order they take effect.
+func listRevisions(ctx context.Context, q store.Querier, goalIDs []int64) ([]revisionRow, error) {
+	return store.QueryAll(ctx, q, "list goal revisions", scanRevision, `
+		SELECT `+revisionColumns+` FROM goal_revisions
+		WHERE goal_id = ANY($1::bigint[])
+		ORDER BY goal_id, effective_on, id`, goalIDs)
+}
+
+// goal_skips (00030_goal_changes.sql): the days that are not time. One table
+// holds a parent's skip of one window of one goal (kind "skip"), a pause
+// Goals made for a gap a module cannot answer for (kind "paused") and time
+// away for a person or the household (kind "away", no goal).
+
+// skipRow is one goal_skips row.
+type skipRow struct {
+	ID          int64
+	GoalID      *int64 // nil: time away, which is for every goal
+	PersonID    *int64 // nil: everyone on the goal; for time away, the household
+	FromOn      dates.Date
+	ToOn        dates.Date
+	Kind        string // "skip", "away" or "paused"
+	Reason      string
+	CreatedByID *int64
+	CreatedAt   time.Time
+}
+
+const skipColumns = `id, goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at`
+
+func scanSkip(row store.Row) (skipRow, error) {
+	var s skipRow
+	err := row.Scan(&s.ID, &s.GoalID, &s.PersonID, &s.FromOn, &s.ToOn, &s.Kind, &s.Reason, &s.CreatedByID, &s.CreatedAt)
+	return s, err
+}
+
+func insertSkip(ctx context.Context, q store.Querier, what string, s skipRow, at time.Time) (skipRow, error) {
+	return store.QueryOne(ctx, q, what, scanSkip, `
+		INSERT INTO goal_skips (goal_id, person_id, from_on, to_on, kind, reason, created_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING `+skipColumns,
+		s.GoalID, s.PersonID, s.FromOn, s.ToOn, s.Kind, s.Reason, s.CreatedByID, at)
+}
+
+// createSkip writes a skip of one window of one goal. An empty kind is
+// "skip"; a "paused" row is phase 7's. The schema refuses a row with no goal.
+func createSkip(ctx context.Context, q store.Querier, s skipRow, at time.Time) (skipRow, error) {
+	if s.Kind == "" {
+		s.Kind = "skip"
+	}
+	return insertSkip(ctx, q, "create goal skip", s, at)
+}
+
+// getSkip reads one skip or pause of a goal. store.ErrNotFound when there is
+// none, and for a row of time away.
+func getSkip(ctx context.Context, q store.Querier, id int64) (skipRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal skip %d", id), scanSkip,
+		`SELECT `+skipColumns+` FROM goal_skips WHERE id = $1 AND kind <> 'away'`, id)
+}
+
+// listSkips reads the skips and pauses of every goal named, goal by goal.
+// Time away is listAway's.
+func listSkips(ctx context.Context, q store.Querier, goalIDs []int64) ([]skipRow, error) {
+	return store.QueryAll(ctx, q, "list goal skips", scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips
+		WHERE goal_id = ANY($1::bigint[]) AND kind <> 'away'
+		ORDER BY goal_id, from_on, id`, goalIDs)
+}
+
+// deleteSkip removes a skip or pause. store.ErrNotFound when there is none,
+// and for a row of time away.
+func deleteSkip(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal skip %d", id),
+		`DELETE FROM goal_skips WHERE id = $1 AND kind <> 'away'`, id)
+}
+
+// findSameSkip reads the skip of this goal and person that covers exactly
+// these days, so a second tap on "skip this week" finds the first.
+// store.ErrNotFound when there is none. A nil person is a skip for everyone
+// on the goal.
+func findSameSkip(ctx context.Context, q store.Querier, goalID int64, personID *int64, fromOn, toOn dates.Date) (skipRow, error) {
+	return store.QueryOne(ctx, q, "find the same goal skip", scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips
+		WHERE goal_id = $1 AND kind = 'skip' AND person_id IS NOT DISTINCT FROM $2 AND from_on = $3 AND to_on = $4
+		ORDER BY id LIMIT 1`, goalID, personID, fromOn, toOn)
+}
+
+// createAway writes time away for a person, or for the household when no
+// person is named. Its goal is always empty and its kind "away".
+func createAway(ctx context.Context, q store.Querier, a skipRow, at time.Time) (skipRow, error) {
+	a.GoalID, a.Kind = nil, "away"
+	return insertSkip(ctx, q, "create time away", a, at)
+}
+
+// getAway reads one run of time away. store.ErrNotFound when there is none,
+// and for a skip.
+func getAway(ctx context.Context, q store.Querier, id int64) (skipRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get time away %d", id), scanSkip,
+		`SELECT `+skipColumns+` FROM goal_skips WHERE id = $1 AND kind = 'away'`, id)
+}
+
+// listAway reads every run of time away, the household's and each person's,
+// oldest first.
+func listAway(ctx context.Context, q store.Querier) ([]skipRow, error) {
+	return store.QueryAll(ctx, q, "list time away", scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips WHERE kind = 'away'
+		ORDER BY from_on, id`)
+}
+
+// deleteAway removes a run of time away. store.ErrNotFound when there is
+// none, and for a skip.
+func deleteAway(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete time away %d", id),
+		`DELETE FROM goal_skips WHERE id = $1 AND kind = 'away'`, id)
+}
+
+// findOverlappingAway reads a run of time away for this person (nil: the
+// household) that shares a day with from to to, both included, the earliest
+// first. store.ErrNotFound when there is none.
+func findOverlappingAway(ctx context.Context, q store.Querier, personID *int64, fromOn, toOn dates.Date) (skipRow, error) {
+	return store.QueryOne(ctx, q, "find overlapping time away", scanSkip, `
+		SELECT `+skipColumns+` FROM goal_skips
+		WHERE kind = 'away' AND person_id IS NOT DISTINCT FROM $1 AND from_on <= $3 AND to_on >= $2
+		ORDER BY from_on, id LIMIT 1`, personID, fromOn, toOn)
+}
+
+// goal_entry_edits (00030_goal_changes.sql): the record of every change to a
+// hand entry. Written once, never changed.
+
+// entryEditRow is one goal_entry_edits row. An edit holds the entry's day,
+// value, note and detail before and after; a removal, a restore and a
+// supersede hold who and when only, and every old and new field is empty.
+type entryEditRow struct {
+	ID            int64
+	EntryID       int64
+	Action        string // "edit", "remove", "restore" or "supersede"
+	OldOnDate     dates.Date
+	NewOnDate     dates.Date
+	OldValueMilli *quantity.Quantity
+	NewValueMilli *quantity.Quantity
+	OldNote       *string
+	NewNote       *string
+	OldDetail     json.RawMessage // nil: not an edit
+	NewDetail     json.RawMessage
+	ChangedByID   *int64 // nil for a supersede, and for a restore a job made
+	CreatedAt     time.Time
+}
+
+const entryEditColumns = `id, entry_id, action, old_on_date, new_on_date, old_value_milli, new_value_milli, old_note,
+	new_note, old_detail, new_detail, changed_by_id, created_at`
+
+func scanEntryEdit(row store.Row) (entryEditRow, error) {
+	var e entryEditRow
+	err := row.Scan(&e.ID, &e.EntryID, &e.Action, &e.OldOnDate, &e.NewOnDate, &e.OldValueMilli, &e.NewValueMilli,
+		&e.OldNote, &e.NewNote, &e.OldDetail, &e.NewDetail, &e.ChangedByID, &e.CreatedAt)
+	return e, err
+}
+
+// createEntryEdit writes one row of an entry's record. The schema refuses an
+// "edit" without all eight old and new fields and any other action with one.
+func createEntryEdit(ctx context.Context, q store.Querier, e entryEditRow, at time.Time) (entryEditRow, error) {
+	return store.QueryOne(ctx, q, "create goal entry edit", scanEntryEdit, `
+		INSERT INTO goal_entry_edits (entry_id, action, old_on_date, new_on_date, old_value_milli, new_value_milli,
+			old_note, new_note, old_detail, new_detail, changed_by_id, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		RETURNING `+entryEditColumns,
+		e.EntryID, e.Action, e.OldOnDate, e.NewOnDate, e.OldValueMilli, e.NewValueMilli, e.OldNote, e.NewNote,
+		jsonOrNull(e.OldDetail), jsonOrNull(e.NewDetail), e.ChangedByID, at)
+}
+
+// listEntryEdits reads one entry's record, oldest first.
+func listEntryEdits(ctx context.Context, q store.Querier, entryID int64) ([]entryEditRow, error) {
+	return store.QueryAll(ctx, q, "list goal entry edits", scanEntryEdit, `
+		SELECT `+entryEditColumns+` FROM goal_entry_edits
+		WHERE entry_id = $1
+		ORDER BY id`, entryID)
+}
+
+// listEditedEntryIDs reads which of the entries named have a record, so a
+// list of entries is marked "edited" in one read.
+func listEditedEntryIDs(ctx context.Context, q store.Querier, entryIDs []int64) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list edited goal entries", store.Value[int64], `
+		SELECT DISTINCT entry_id FROM goal_entry_edits
+		WHERE entry_id = ANY($1::bigint[])
+		ORDER BY entry_id`, entryIDs)
+}
+
+// jsonOrNull binds an empty JSON value as NULL.
+func jsonOrNull(raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	return []byte(raw)
+}
+
+// goal_entries (00029_goals.sql), the writes phase 5 adds to insertEntry.
+
+// getEntry reads one entry, voided or not. store.ErrNotFound when there is none.
+func getEntry(ctx context.Context, q store.Querier, id int64) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal entry %d", id), scanEntry,
+		`SELECT `+entryColumns+` FROM goal_entries WHERE id = $1`, id)
+}
+
+// findLiveTick reads the live entry on a track and day, for a goal that
+// counts days and so holds one a day. store.ErrNotFound when there is none.
+func findLiveTick(ctx context.Context, q store.Querier, trackID int64, on dates.Date) (entryRow, error) {
+	return store.QueryOne(ctx, q, "find the live tick", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE track_id = $1 AND on_date = $2 AND voided_at IS NULL
+		ORDER BY id LIMIT 1`, trackID, on)
+}
+
+// findLiveStepTick reads the live entry that ticks a step on a track.
+// store.ErrNotFound when there is none.
+func findLiveStepTick(ctx context.Context, q store.Querier, trackID, stepID int64) (entryRow, error) {
+	return store.QueryOne(ctx, q, "find the live step tick", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE track_id = $1 AND step_id = $2 AND voided_at IS NULL
+		ORDER BY id LIMIT 1`, trackID, stepID)
+}
+
+// updateEntry changes an entry's day, value, note and detail, and nothing
+// else: whose it is and which step it ticks do not change.
+func updateEntry(ctx context.Context, q store.Querier, e entryRow, at time.Time) (entryRow, error) {
+	detail := []byte(e.Detail)
+	if len(detail) == 0 {
+		detail = []byte(`{}`)
+	}
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal entry %d", e.ID), scanEntry, `
+		UPDATE goal_entries SET on_date = $2, value_milli = $3, note = $4, detail = $5, updated_at = $6
+		WHERE id = $1
+		RETURNING `+entryColumns,
+		e.ID, e.OnDate, e.ValueMilli, e.Note, detail, at)
+}
+
+// voidEntry removes an entry from the score; the row stays. store.ErrNotFound
+// when there is none or it is voided already.
+func voidEntry(ctx context.Context, q store.Querier, id int64, at time.Time) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("void goal entry %d", id), scanEntry, `
+		UPDATE goal_entries SET voided_at = $2, updated_at = $2
+		WHERE id = $1 AND voided_at IS NULL
+		RETURNING `+entryColumns, id, at)
+}
+
+// countEntries counts every entry a goal has, live and voided, to tell a goal
+// that was used from one that was not.
+func countEntries(ctx context.Context, q store.Querier, goalID int64) (int, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("count entries of goal %d", goalID), store.Value[int],
+		`SELECT count(*)::int FROM goal_entries WHERE goal_id = $1`, goalID)
+}
+
+// moveEntriesToTrack moves every entry of one track, voided ones included,
+// onto another track of the same goal. When the track they go to is a
+// person's, the entries become that person's; on a shared track each keeps
+// its person. It returns how many moved.
+func moveEntriesToTrack(ctx context.Context, q store.Querier, fromTrackID int64, to trackRow, at time.Time) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("move entries of track %d", fromTrackID), `
+		UPDATE goal_entries SET track_id = $2, person_id = COALESCE($3::bigint, person_id), updated_at = $4
+		WHERE track_id = $1 AND goal_id = $5`, fromTrackID, to.ID, to.PersonID, at, to.GoalID)
+}
+
+// countUnownedEntries counts the live entries of a shared track that are no
+// current owner's: done by nobody, or by someone not among ownerIDs.
+func countUnownedEntries(ctx context.Context, q store.Querier, trackID int64, ownerIDs []int64) (int, error) {
+	if ownerIDs == nil {
+		ownerIDs = []int64{} // a nil slice binds as NULL, and NOT (x = ANY(NULL)) is not true
+	}
+	return store.QueryOne(ctx, q, fmt.Sprintf("count unowned entries of track %d", trackID), store.Value[int], `
+		SELECT count(*)::int FROM goal_entries
+		WHERE track_id = $1 AND voided_at IS NULL AND (person_id IS NULL OR NOT (person_id = ANY($2::bigint[])))`,
+		trackID, ownerIDs)
+}
+
+// goal_containers, the writes phase 5 adds to insertContainer.
+
+// updateContainer changes a container's name, note, dates and order. Where it
+// sits is setContainerDepths'.
+func updateContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal container %d", c.ID), scanContainer, `
+		UPDATE goal_containers SET name = $2, note = $3, start_on = $4, end_on = $5, sort_order = $6, updated_at = $7
+		WHERE id = $1
+		RETURNING `+containerColumns,
+		c.ID, c.Name, c.Note, c.StartOn, c.EndOn, c.SortOrder, at)
+}
+
+// nextContainerSortOrder is the place after every container under a parent
+// (nil: among the top containers).
+func nextContainerSortOrder(ctx context.Context, q store.Querier, parentID *int64) (int, error) {
+	return store.QueryOne(ctx, q, "next container order", store.Value[int], `
+		SELECT COALESCE(max(sort_order), 0) + 1 FROM goal_containers
+		WHERE parent_container_id IS NOT DISTINCT FROM $1`, parentID)
+}
+
+// listContainersUnder reads everything below a container at any depth, not
+// the container itself, a level at a time.
+func listContainersUnder(ctx context.Context, q store.Querier, id int64) ([]containerRow, error) {
+	return store.QueryAll(ctx, q, fmt.Sprintf("list containers under %d", id), scanContainer, `
+		WITH RECURSIVE below AS (
+			SELECT id FROM goal_containers WHERE parent_container_id = $1
+			UNION ALL
+			SELECT c.id FROM goal_containers c JOIN below ON c.parent_container_id = below.id
+		)
+		SELECT `+containerColumns+` FROM goal_containers
+		WHERE id IN (SELECT id FROM below)
+		ORDER BY depth, parent_container_id, sort_order, id`, id)
+}
+
+// setContainerDepths moves a container under a parent (nil: to the top) and
+// changes the depth of it and everything below it by delta, in one statement,
+// so each row is judged against its parent as the statement ends (the schema
+// holds a container one deeper than its parent). It returns how many rows
+// were renumbered. A depth past four is the schema's refusal; the caller
+// checks first.
+func setContainerDepths(ctx context.Context, q store.Querier, id int64, parentID *int64, delta int, at time.Time) (int, error) {
+	return store.ExecCount(ctx, q, fmt.Sprintf("move goal container %d", id), `
+		WITH RECURSIVE moving AS (
+			SELECT id FROM goal_containers WHERE id = $1
+			UNION ALL
+			SELECT c.id FROM goal_containers c JOIN moving ON c.parent_container_id = moving.id
+		)
+		UPDATE goal_containers SET depth = depth + $3::int, updated_at = $4,
+			parent_container_id = CASE WHEN id = $1 THEN $2::bigint ELSE parent_container_id END
+		WHERE id IN (SELECT id FROM moving)`, id, parentID, delta, at)
+}
+
+// setContainerPutAway puts a container away from a day.
+func setContainerPutAway(ctx context.Context, q store.Querier, id int64, on dates.Date, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("put away goal container %d", id), scanContainer, `
+		UPDATE goal_containers SET put_away_on = $2, updated_at = $3
+		WHERE id = $1
+		RETURNING `+containerColumns, id, on, at)
+}
+
+// clearContainerPutAway brings a container back.
+func clearContainerPutAway(ctx context.Context, q store.Querier, id int64, at time.Time) (containerRow, error) {
+	return setContainerPutAway(ctx, q, id, dates.Date{}, at)
+}
+
+// countOpenGoalsUnder counts the goals in a container, or in any container
+// below it, that are not closed and not archived.
+func countOpenGoalsUnder(ctx context.Context, q store.Querier, id int64) (int, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("count open goals under %d", id), store.Value[int], `
+		WITH RECURSIVE inside AS (
+			SELECT id FROM goal_containers WHERE id = $1
+			UNION ALL
+			SELECT c.id FROM goal_containers c JOIN inside ON c.parent_container_id = inside.id
+		)
+		SELECT count(*)::int FROM goals
+		WHERE container_id IN (SELECT id FROM inside) AND closed_on IS NULL AND archived_at IS NULL`, id)
+}
+
+// goals, goal_people, goal_tracks and goal_steps: the writes phase 5 adds to
+// the inserts.
+
+// updateGoal changes what a goal's form may change: its words, its unit
+// label and decimals, its dates, period, weekdays and rhythm, catch-up, its
+// type key and tracking, who it is for and where it sits. Shape, direction,
+// aggregate, counting and unit kind never change; closing, archiving, the
+// streak and the series have their own writes.
+func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
+		UPDATE goals SET container_id = $2, title = $3, short_title = $4, why = $5, type_key = $6, steps_ordered = $7,
+			unit_label = $8, decimals = $9, step_milli = $10, frame = $11, start_on = $12, due_on = $13, period = $14,
+			weekdays = $15, rhythm = $16, audience = $17, tracking = $18, is_catch_up = $19, updated_at = $20
+		WHERE id = $1
+		RETURNING `+goalColumns,
+		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.TypeKey, g.StepsOrdered, g.UnitLabel, g.Decimals,
+		g.StepMilli, g.Frame, g.StartOn, g.DueOn, orNull(g.Period), maskOrNull(g.Weekdays), orNull(g.Rhythm),
+		g.Audience, g.Tracking, g.IsCatchUp, at)
+}
+
+// setGoalPersonLeft marks a person as off a goal from a day; a zero day puts
+// them back on it. The row stays either way. store.ErrNotFound when they are
+// not on the goal.
+func setGoalPersonLeft(ctx context.Context, q store.Querier, goalID, personID int64, left dates.Date, at time.Time) (goalPersonRow, error) {
+	return store.QueryOne(ctx, q, "set goal person left", scanGoalPerson, `
+		UPDATE goal_people SET left_on = $3, updated_at = $4
+		WHERE goal_id = $1 AND person_id = $2
+		RETURNING `+goalPersonColumns, goalID, personID, left, at)
+}
+
+// updateTrack changes a track's start, target, floor and place in the list.
+// Whose it is does not change.
+func updateTrack(ctx context.Context, q store.Querier, tr trackRow, at time.Time) (trackRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), scanTrack, `
+		UPDATE goal_tracks SET start_milli = $2, target_milli = $3, floor_milli = $4, sort_order = $5, updated_at = $6
+		WHERE id = $1
+		RETURNING `+trackColumns,
+		tr.ID, tr.StartMilli, tr.TargetMilli, tr.FloorMilli, tr.SortOrder, at)
+}
+
+// endTrack puts a track away from a day: its person left, or a tracking
+// change replaced it. Its entries stay.
+func endTrack(ctx context.Context, q store.Querier, id int64, on dates.Date, at time.Time) (trackRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("end goal track %d", id), scanTrack, `
+		UPDATE goal_tracks SET ended_on = $2, updated_at = $3
+		WHERE id = $1
+		RETURNING `+trackColumns, id, on, at)
+}
+
+// reopenTrack takes a track back from being put away.
+func reopenTrack(ctx context.Context, q store.Querier, id int64, at time.Time) (trackRow, error) {
+	return endTrack(ctx, q, id, dates.Date{}, at)
+}
+
+// updateStep changes a step's words, place, week, day and gate.
+func updateStep(ctx context.Context, q store.Querier, s stepRow, at time.Time) (stepRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal step %d", s.ID), scanStep, `
+		UPDATE goal_steps SET title = $2, sort_order = $3, week_of = $4, due_on = $5, is_gate = $6, updated_at = $7
+		WHERE id = $1
+		RETURNING `+stepColumns,
+		s.ID, s.Title, s.SortOrder, s.WeekOf, s.DueOn, s.IsGate, at)
+}
+
+// removeStep takes a step off its list; the row stays so entries that tick it
+// keep their step.
+func removeStep(ctx context.Context, q store.Querier, id int64, at time.Time) (stepRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("remove goal step %d", id), scanStep, `
+		UPDATE goal_steps SET removed_at = $2, updated_at = $2
+		WHERE id = $1 AND removed_at IS NULL
+		RETURNING `+stepColumns, id, at)
+}
+
+// setGoalOutcome closes a goal on a day with an outcome.
+func setGoalOutcome(ctx context.Context, q store.Querier, id int64, on dates.Date, outcome string, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("close goal %d", id), scanGoal, `
+		UPDATE goals SET closed_on = $2, outcome = $3, updated_at = $4
+		WHERE id = $1
+		RETURNING `+goalColumns, id, on, outcome, at)
+}
+
+// clearGoalOutcome opens a closed goal again.
+func clearGoalOutcome(ctx context.Context, q store.Querier, id int64, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("reopen goal %d", id), scanGoal, `
+		UPDATE goals SET closed_on = NULL, outcome = NULL, updated_at = $2
+		WHERE id = $1
+		RETURNING `+goalColumns, id, at)
+}
+
+// setGoalArchived archives a goal at an instant, or with nil brings it back.
+func setGoalArchived(ctx context.Context, q store.Querier, id int64, archivedAt *time.Time, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("archive goal %d", id), scanGoal, `
+		UPDATE goals SET archived_at = $2, updated_at = $3
+		WHERE id = $1
+		RETURNING `+goalColumns, id, archivedAt, at)
+}
+
+// setGoalStreakFrom starts a goal's streak again from a day; a zero day clears it.
+func setGoalStreakFrom(ctx context.Context, q store.Querier, id int64, on dates.Date, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("restart streak of goal %d", id), scanGoal, `
+		UPDATE goals SET streak_from_on = $2, updated_at = $3
+		WHERE id = $1
+		RETURNING `+goalColumns, id, on, at)
+}
+
+// deleteGoal removes a goal and what hangs from it (people, tracks, steps,
+// entries, revisions, skips). store.ErrReferenced while another goal
+// continues it; store.ErrNotFound when there is none.
+func deleteGoal(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete goal %d", id), `DELETE FROM goals WHERE id = $1`, id)
 }

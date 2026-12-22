@@ -26,6 +26,9 @@ import type {
   GoalContainerDetail,
   GoalContainerList,
   GoalDetail,
+  GoalEntry,
+  GoalEntryEditList,
+  GoalEntryInput,
   GoalEntryList,
   GoalList,
   GoalTypeList,
@@ -87,11 +90,15 @@ export interface Routes {
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'DELETE /goal-entries/{id}': { path: { id: number }; query?: { personId?: number }; response: void };
+  'PUT /goal-entries/{id}': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
+  'GET /goal-entries/{id}/edits': { path: { id: number }; response: GoalEntryEditList };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
+  'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
@@ -159,6 +166,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
+  'DELETE /goal-entries/{id}': ['goals', 'todos'],
+  'PUT /goal-entries/{id}': ['goals', 'todos'],
+  'POST /goals/{id}/entries': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

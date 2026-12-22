@@ -46,6 +46,27 @@ import type {
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
+  GoalSeenBy,
+  GoalPersonInput,
+  GoalTargetInput,
+  GoalStepInput,
+  GoalInput,
+  GoalEntryInput,
+  GoalOutcomeInput,
+  GoalContainerInput,
+  GoalPutAwayChoice,
+  GoalContainerPutAwayInput,
+  GoalSkipInput,
+  GoalAwayInput,
+  GoalSkip,
+  GoalSkipList,
+  GoalAway,
+  GoalAwayList,
+  GoalRevision,
+  GoalEntryEdit,
+  GoalEntryEditList,
+  GoalPaceChoice,
+  GoalPaceOffer,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -920,6 +941,8 @@ export function goalDetail(overrides: Partial<GoalDetail> = {}): GoalDetail {
     why: 'Evenings with a book beat evenings with a screen.',
     steps: [goalStep()],
     people: [goalPerson(), goalPerson({ personId: 2, role: 'support', note: 'Swaps books' })],
+    revisions: [goalRevision()],
+    skips: [],
     ...overrides,
   };
 }
@@ -1028,12 +1051,183 @@ export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
     detail: {},
     origin: 'hand',
     isVoided: false,
+    isEdited: false,
+    canChange: true,
     ...overrides,
   };
 }
 
 export function goalEntryList(overrides: Partial<GoalEntryList> = {}): GoalEntryList {
   return { entries: [goalEntry()], isMoreForParents: false, ...overrides };
+}
+
+// ── What Goals writes, and what its writes answer ───
+
+export function goalSeenBy(overrides: Partial<GoalSeenBy> = {}): GoalSeenBy {
+  return { audience: 'people', personIds: [3, 4], ...overrides };
+}
+
+export function goalPersonInput(overrides: Partial<GoalPersonInput> = {}): GoalPersonInput {
+  return { personId: 1, role: 'owner', note: '', ...overrides };
+}
+
+export function goalTargetInput(overrides: Partial<GoalTargetInput> = {}): GoalTargetInput {
+  return { personId: 1, targetMilli: 12_000, ...overrides };
+}
+
+export function goalStepInput(overrides: Partial<GoalStepInput> = {}): GoalStepInput {
+  return { title: 'Book the ferry', isGate: false, ...overrides };
+}
+
+/**
+"Read twelve books", as the form sends it for Alex alone.
+*/
+export function goalInput(overrides: Partial<GoalInput> = {}): GoalInput {
+  return {
+    containerId: 2,
+    title: 'Read twelve books',
+    shortTitle: 'Read books',
+    why: 'Evenings with a book beat evenings with a screen.',
+    typeKey: 'count',
+    frame: 'year',
+    startOn: '2026-01-01',
+    dueOn: '2026-12-31',
+    rhythm: 'month',
+    audience: 'people',
+    tracking: 'each',
+    people: [goalPersonInput()],
+    targets: [goalTargetInput()],
+    ...overrides,
+  };
+}
+
+export function goalEntryInput(overrides: Partial<GoalEntryInput> = {}): GoalEntryInput {
+  return {
+    trackId: 11,
+    valueMilli: 1000,
+    on: '2026-12-13',
+    note: 'Finished the lake book',
+    detail: {},
+    via: 'hand',
+    ...overrides,
+  };
+}
+
+export function goalOutcomeInput(overrides: Partial<GoalOutcomeInput> = {}): GoalOutcomeInput {
+  return { outcome: 'reached', ...overrides };
+}
+
+export function goalContainerInput(
+  overrides: Partial<GoalContainerInput> = {},
+): GoalContainerInput {
+  return { name: 'Read more', note: '', parentId: 1, ...overrides };
+}
+
+export function goalPutAwayChoice(overrides: Partial<GoalPutAwayChoice> = {}): GoalPutAwayChoice {
+  return { goalId: 21, outcome: 'dropped', ...overrides };
+}
+
+export function goalContainerPutAwayInput(
+  overrides: Partial<GoalContainerPutAwayInput> = {},
+): GoalContainerPutAwayInput {
+  return { goals: [], ...overrides };
+}
+
+export function goalSkipInput(overrides: Partial<GoalSkipInput> = {}): GoalSkipInput {
+  return { goalId: 21, personId: 1, on: '2026-12-09', reason: 'Away at camp', ...overrides };
+}
+
+export function goalAwayInput(overrides: Partial<GoalAwayInput> = {}): GoalAwayInput {
+  return { personId: 3, fromOn: '2026-12-21', toOn: '2026-12-27', reason: 'Camp', ...overrides };
+}
+
+export function goalSkip(overrides: Partial<GoalSkip> = {}): GoalSkip {
+  return {
+    id: 5,
+    goalId: 21,
+    personId: 1,
+    fromOn: '2026-12-07',
+    toOn: '2026-12-13',
+    kind: 'skip',
+    reason: 'Away at camp',
+    createdById: 2,
+    createdAt: '2026-12-14T09:00:00Z',
+    ...overrides,
+  };
+}
+
+export function goalSkipList(overrides: Partial<GoalSkipList> = {}): GoalSkipList {
+  return { skips: [goalSkip()], ...overrides };
+}
+
+export function goalAway(overrides: Partial<GoalAway> = {}): GoalAway {
+  return {
+    id: 6,
+    personId: 3,
+    fromOn: '2026-12-21',
+    toOn: '2026-12-27',
+    reason: 'Camp',
+    createdById: 1,
+    createdAt: '2026-12-14T09:00:00Z',
+    ...overrides,
+  };
+}
+
+export function goalAwayList(overrides: Partial<GoalAwayList> = {}): GoalAwayList {
+  return { away: [goalAway()], ...overrides };
+}
+
+export function goalRevision(overrides: Partial<GoalRevision> = {}): GoalRevision {
+  return {
+    id: 8,
+    trackId: 11,
+    field: 'target_milli',
+    effectiveOn: '2026-11-30',
+    reason: 'Raised after a strong month',
+    byId: 1,
+    at: '2026-11-29T20:00:00Z',
+    oldMilli: 8000,
+    newMilli: 12_000,
+    ...overrides,
+  };
+}
+
+export function goalEntryEdit(overrides: Partial<GoalEntryEdit> = {}): GoalEntryEdit {
+  return {
+    at: '2026-12-14T08:00:00Z',
+    byId: 1,
+    kind: 'changed',
+    oldOn: '2026-12-13',
+    newOn: '2026-12-13',
+    oldValueMilli: 3000,
+    newValueMilli: 4000,
+    oldNote: '',
+    newNote: 'Long loop',
+    oldDetail: {},
+    newDetail: {},
+    ...overrides,
+  };
+}
+
+export function goalEntryEditList(overrides: Partial<GoalEntryEditList> = {}): GoalEntryEditList {
+  return { edits: [goalEntryEdit()], ...overrides };
+}
+
+export function goalPaceChoice(overrides: Partial<GoalPaceChoice> = {}): GoalPaceChoice {
+  return { rhythm: 'month', shareMilli: 1000, sentence: '1 book each month', ...overrides };
+}
+
+export function goalPaceOffer(overrides: Partial<GoalPaceOffer> = {}): GoalPaceOffer {
+  return {
+    isAsked: true,
+    rhythms: [
+      goalPaceChoice(),
+      goalPaceChoice({ rhythm: 'quarter', shareMilli: 3000, sentence: '3 books each quarter' }),
+    ],
+    chosen: 'month',
+    canCatchUp: false,
+    ...overrides,
+  };
 }
 
 // ── Money ───────────────────────────────────────────

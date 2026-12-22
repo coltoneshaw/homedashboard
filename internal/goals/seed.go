@@ -2,6 +2,7 @@ package goals
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/goals/score"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -264,6 +267,8 @@ func (w *seedWriter) write(ctx context.Context) (parentsOnly containerRow, surpr
 	w.timeWithTheKids(ctx, withKids)
 	w.trips(ctx, trips)
 	w.summer(ctx, summer)
+	w.keptGoing(ctx, summer, outside)
+	w.awayFor(ctx, f.finn, day(-14), day(-8), "Away at camp")
 
 	// The parents' own container.
 	dateNight := w.goal(ctx, seedGoal{in: parentsOnly, owners: []int64{f.alex, f.jo}, target: w.whole(1), row: goalRow{
@@ -291,14 +296,19 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 		Direction: "at_least", Counting: "sum", UnitKind: "count", UnitLabel: "miles",
 		Frame: "repeating", StartOn: day(-63), Period: "week", Rhythm: "week",
 	}})
+	var edited entryRow
 	for k := 9; k >= 0; k-- {
-		w.log(ctx, miles, 0, day(-7*k+1), quantity.Whole(4), &f.alex, f.alex)
+		first := w.log(ctx, miles, 0, day(-7*k+1), quantity.Whole(4), &f.alex, f.alex)
+		if k == 3 {
+			edited = first
+		}
 		if k == 8 {
 			continue
 		}
 		w.log(ctx, miles, 0, day(-7*k+3), quantity.Whole(3), &f.alex, f.alex)
 		w.log(ctx, miles, 0, day(-7*k+5), quantity.Whole(3), &f.alex, f.alex)
 	}
+	w.changes(ctx, miles, edited)
 
 	// Catch-up: two weeks ago ended 6 short, and last week was 7 over.
 	walk := w.goal(ctx, seedGoal{in: in, owners: []int64{f.jo}, target: w.whole(15), row: goalRow{
@@ -333,6 +343,21 @@ func (w *seedWriter) gettingOutside(ctx context.Context, in containerRow) {
 		w.log(ctx, plank, 0, day(-7*k+1), quantity.Whole(finnBest[i]), &f.finn, f.finn)
 		w.log(ctx, plank, 1, day(-7*k+1), quantity.Whole(wrenBest[i]), &f.wren, f.wren)
 	}
+
+	// A week missed and then skipped by a parent: neither a hit nor a miss.
+	water := w.goal(ctx, seedGoal{in: in, owners: []int64{f.wren}, target: w.whole(2), row: goalRow{
+		Title: "Water the garden twice a week", ShortTitle: "Water the garden", TypeKey: "habit", Shape: "total",
+		Direction: "at_least", Counting: "days", UnitKind: "count", UnitLabel: "times",
+		Frame: "repeating", StartOn: day(-35), Period: "week", Rhythm: "week",
+	}})
+	for k := 5; k >= 0; k-- {
+		if k == 3 {
+			continue
+		}
+		w.log(ctx, water, 0, day(-7*k+1), quantity.Scale, &f.wren, f.wren)
+		w.log(ctx, water, 0, day(-7*k+4), quantity.Scale, &f.wren, f.wren)
+	}
+	w.skipWeek(ctx, water, day(-21), "Away at Grandma's")
 
 	// Begun more than a year ago, kept every week since, with no end date:
 	// a streak across a 1 January.
@@ -478,6 +503,98 @@ func (w *seedWriter) summer(ctx context.Context, in containerRow) {
 	}
 }
 
+// keptGoing is a goal that began in the put-away container and went on in
+// another: it sits in the other now, and a revision says where it was.
+func (w *seedWriter) keptGoing(ctx context.Context, from, to containerRow) {
+	f := w.fam
+	walks := w.goal(ctx, seedGoal{in: to, owners: []int64{f.jo}, target: w.whole(1), row: goalRow{
+		Title: "Evening walk with the dog", ShortTitle: "Dog walk", TypeKey: "habit", Shape: "total",
+		Direction: "at_least", Counting: "days", UnitKind: "count", UnitLabel: "walks",
+		Frame: "repeating", StartOn: from.StartOn, Period: "week", Rhythm: "week",
+	}})
+	for k := range 8 {
+		w.log(ctx, walks, 0, from.StartOn.AddDays(7*k+2), quantity.Scale, &f.jo, f.jo)
+	}
+	w.revise(ctx, revisionRow{
+		GoalID: walks.Goal.ID, Field: "container_id", OldContainerID: &from.ID, NewContainerID: &to.ID,
+		EffectiveOn: from.PutAwayOn.AddDays(-14), Reason: "Kept going after the summer", ChangedByID: &f.jo,
+	})
+}
+
+// changes writes what phase 5 adds to a goal's history: a target that was
+// lower until two weeks ago, and one entry with two recorded edits.
+func (w *seedWriter) changes(ctx context.Context, g madeGoal, entry entryRow) {
+	f, day := w.fam, w.env.Day
+	tr := g.Tracks[0].ID
+	w.revise(ctx, revisionRow{
+		GoalID: g.Goal.ID, TrackID: &tr, Field: "target_milli", OldMilli: w.whole(8), NewMilli: w.whole(10),
+		EffectiveOn: day(-14), Reason: "Raised after a strong month", ChangedByID: &f.alex,
+	})
+	// The entry first said 3 miles, then 4, and its note was then reworded.
+	on := entry.OnDate
+	edits := []struct {
+		edit entryEditRow
+		at   time.Time
+	}{
+		{entryEditRow{
+			EntryID: entry.ID, Action: "edit", OldOnDate: on, NewOnDate: on,
+			OldValueMilli: w.whole(3), NewValueMilli: w.whole(4), OldNote: kit.Ptr(""), NewNote: kit.Ptr(""),
+			OldDetail: json.RawMessage(`{}`), NewDetail: json.RawMessage(`{}`), ChangedByID: &f.alex,
+		}, w.env.At(on.AddDays(1), 8, 0)},
+		{entryEditRow{
+			EntryID: entry.ID, Action: "edit", OldOnDate: on, NewOnDate: on,
+			OldValueMilli: w.whole(4), NewValueMilli: w.whole(4), OldNote: kit.Ptr(""), NewNote: kit.Ptr("Long loop"),
+			OldDetail: json.RawMessage(`{}`), NewDetail: json.RawMessage(`{}`), ChangedByID: &f.jo,
+		}, w.env.At(on.AddDays(2), 8, 0)},
+	}
+	for i := range edits {
+		if w.err != nil {
+			return
+		}
+		if _, err := createEntryEdit(ctx, w.tx, edits[i].edit, edits[i].at); err != nil {
+			w.err = fmt.Errorf("edit of an entry on %q: %w", g.Goal.Title, err)
+		}
+	}
+}
+
+// revise writes one dated change, made the evening before it took effect.
+func (w *seedWriter) revise(ctx context.Context, r revisionRow) {
+	if w.err != nil {
+		return
+	}
+	if _, err := createRevision(ctx, w.tx, r, w.madeAt(r.EffectiveOn)); err != nil {
+		w.err = fmt.Errorf("revision: %w", err)
+	}
+}
+
+// skipWeek skips the window of a goal that holds a day, as a parent did the
+// day after it ended.
+func (w *seedWriter) skipWeek(ctx context.Context, g madeGoal, on dates.Date, reason string) {
+	if w.err != nil {
+		return
+	}
+	def := score.Definition{Shape: score.ShapeTotal, Frame: score.FrameRepeating, Period: score.PeriodWeek, Rhythm: score.RhythmWeek}
+	from, to, _ := score.WindowOf(def, on)
+	_, err := createSkip(ctx, w.tx, skipRow{
+		GoalID: &g.Goal.ID, FromOn: from, ToOn: to, Reason: reason, CreatedByID: &w.fam.jo,
+	}, w.env.At(to.AddDays(1), 9, 0))
+	if err != nil {
+		w.err = fmt.Errorf("skip of %q: %w", g.Goal.Title, err)
+	}
+}
+
+// awayFor sets one kid's week away, entered the evening before it began.
+func (w *seedWriter) awayFor(ctx context.Context, person int64, from, to dates.Date, reason string) {
+	if w.err != nil {
+		return
+	}
+	if _, err := createAway(ctx, w.tx, skipRow{
+		PersonID: &person, FromOn: from, ToOn: to, Reason: reason, CreatedByID: &w.fam.alex,
+	}, w.madeAt(from)); err != nil {
+		w.err = fmt.Errorf("time away: %w", err)
+	}
+}
+
 // container makes a container through createContainer.
 func (w *seedWriter) container(ctx context.Context, in newContainer) containerRow {
 	if w.err != nil {
@@ -537,8 +654,8 @@ func (w *seedWriter) goal(ctx context.Context, sg seedGoal) madeGoal {
 // which credits nobody), typed in by recorder. A day after today, or before
 // the goal began, is passed over, so the seed holds nothing in the future at
 // any clock.
-func (w *seedWriter) log(ctx context.Context, g madeGoal, track int, on dates.Date, value quantity.Quantity, doer *int64, recorder int64) {
-	w.entry(ctx, g, track, nil, on, value, doer, recorder)
+func (w *seedWriter) log(ctx context.Context, g madeGoal, track int, on dates.Date, value quantity.Quantity, doer *int64, recorder int64) entryRow {
+	return w.entry(ctx, g, track, nil, on, value, doer, recorder)
 }
 
 // tick ticks a step of a list, as log writes an entry.
@@ -552,9 +669,9 @@ func (w *seedWriter) tick(ctx context.Context, g madeGoal, step int, on dates.Da
 // entry is log and tick's one write.
 func (w *seedWriter) entry(
 	ctx context.Context, g madeGoal, track int, step *int64, on dates.Date, value quantity.Quantity, doer *int64, recorder int64,
-) {
+) entryRow {
 	if w.err != nil || on.After(w.env.Today) || on.Before(g.Goal.StartOn) {
-		return
+		return entryRow{}
 	}
 	// Typed in that evening, or in the first minute of today for today.
 	at := w.env.At(on, 20, 0)
@@ -562,13 +679,14 @@ func (w *seedWriter) entry(
 		at = w.env.At(on, 0, 1)
 	}
 	tr := g.Tracks[track]
-	_, err := insertEntry(ctx, w.tx, entryRow{
+	made, err := insertEntry(ctx, w.tx, entryRow{
 		GoalID: g.Goal.ID, TrackID: tr.ID, StepID: step, OnDate: on, ValueMilli: value,
 		PersonID: doer, RecordedByID: &recorder,
 	}, at)
 	if err != nil {
 		w.err = fmt.Errorf("entry on %q: %w", g.Goal.Title, err)
 	}
+	return made
 }
 
 // madeAt is when something for a day was written: the evening before it, or

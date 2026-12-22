@@ -1,7 +1,15 @@
 package goals
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/home"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals/score"
@@ -173,5 +181,73 @@ func TestScoreUntilIsTheEarlierOfClosedAndPutAway(t *testing.T) {
 				t.Errorf("ScoreUntil is %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestAWriteFindsOnlyWhatTheCallerMaySee is the helpers every write begins
+// with: a thing the caller may not see answers as one that does not exist.
+func TestAWriteFindsOnlyWhatTheCallerMaySee(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	fam := aFamily(t, db)
+	s := New(home.Deps{DB: db, Clock: clock.Fixed(time.Date(2027, 3, 10, 12, 0, 0, 0, time.UTC)), Log: slog.New(slog.DiscardHandler)})
+
+	open := aCount(t, db, forEach(fam.finn), placedIn(aContainer(t, db, named("Open"))))
+	closedBox := aContainer(t, db, named("For the parents"))
+	hidden := aCount(t, db, forEach(fam.finn), placedIn(closedBox))
+	entry := logged(t, db, hidden.Tracks[0], fixtureDay, quantity.Scale)
+	for _, thing := range []string{containerThing(closedBox.ID)} {
+		if err := db.VisibilityPut(t.Context(), store.VisibilityRule{Thing: thing, Audience: store.AudienceParents}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := func(p auth.Principal) (context.Context, *view) {
+		t.Helper()
+		ctx := auth.With(t.Context(), auth.Identity{Principal: p})
+		v, err := s.open(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ctx, v
+	}
+	parent := auth.Principal{Kind: auth.KindPIN, PersonID: fam.alex.ID, Role: auth.RoleParent}
+	kid := auth.Principal{Kind: auth.KindPIN, PersonID: fam.finn.ID, Role: auth.RoleKid}
+
+	ctx, v := as(parent)
+	if g, err := s.findGoal(ctx, db, v, hidden.Goal.ID); err != nil || g.ID != hidden.Goal.ID {
+		t.Errorf("a parent finds the goal: %+v, %v", g, err)
+	}
+	if c, err := s.findContainer(ctx, db, v, closedBox.ID); err != nil || c.ID != closedBox.ID {
+		t.Errorf("a parent finds the container: %+v, %v", c, err)
+	}
+	found, err := s.findEntry(ctx, db, v, entry.ID)
+	if err != nil || found.entry.ID != entry.ID || found.goal.ID != hidden.Goal.ID || found.track.ID != hidden.Tracks[0].ID {
+		t.Errorf("a parent finds the entry with its goal and track: %+v, %v", found, err)
+	}
+
+	ctx, v = as(kid)
+	if _, err := s.findGoal(ctx, db, v, open.Goal.ID); err != nil {
+		t.Errorf("a kid finds what everyone sees: %v", err)
+	}
+	for name, err := range map[string]error{
+		"a goal in a container for parents": func() error { _, err := s.findGoal(ctx, db, v, hidden.Goal.ID); return err }(),
+		"that container":                    func() error { _, err := s.findContainer(ctx, db, v, closedBox.ID); return err }(),
+		"an entry of that goal":             func() error { _, err := s.findEntry(ctx, db, v, entry.ID); return err }(),
+		"a goal that does not exist":        func() error { _, err := s.findGoal(ctx, db, v, 999999); return err }(),
+		"a container that does not exist":   func() error { _, err := s.findContainer(ctx, db, v, 999999); return err }(),
+		"an entry that does not exist":      func() error { _, err := s.findEntry(ctx, db, v, 999999); return err }(),
+	} {
+		if !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s is not found: %v", name, err)
+		}
+	}
+
+	wall, err := s.bareWall(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !wall.Can(true, goalThing(open.Goal.ID)) || wall.Can(true, containerThing(closedBox.ID)) {
+		t.Error("the bare wall sees the open goal and not the parents' container")
 	}
 }

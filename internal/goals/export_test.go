@@ -72,3 +72,19 @@ func TheFamily(t *testing.T, db *store.DB) (alex, jo, finn, wren store.Person) {
 
 // FixtureDay is the Monday the fixtures' goals start from, for the tests.
 var FixtureDay = fixtureDay
+
+// The change tables' writes, for the tests that read them back through a
+// server.
+var (
+	CreateRevision  = createRevision
+	CreateSkip      = createSkip
+	CreateAway      = createAway
+	CreateEntryEdit = createEntryEdit
+)
+
+// The row types of the change tables, for the same tests.
+type (
+	RevisionRow  = revisionRow
+	SkipRow      = skipRow
+	EntryEditRow = entryEditRow
+)
