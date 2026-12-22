@@ -7,6 +7,8 @@ import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
+import type { Followed } from './useFollowed';
+import type { Metric } from './metric';
 
 /**
 How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
@@ -100,9 +102,30 @@ container waits for. With a query the loading, failed and empty states are
 drawn here, the same on every tile, and the widget only draws its data.
 */
 type Content<Data> =
-  | { query?: undefined; children: ReactNode }
-  | { query?: undefined; notConnected: NotConnected; children?: ReactNode }
+  | { query?: undefined; followed?: undefined; children: ReactNode }
   | {
+      query?: undefined;
+      followed?: undefined;
+      notConnected: NotConnected;
+      children?: ReactNode;
+    }
+  | {
+      /**
+      What `useFollowed` returned. Loading, failed and gone are drawn here;
+      `unlinked` draws `ifUnlinked`, the tile as it is by hand.
+      */
+      followed: Followed;
+      ifUnlinked: ReactNode;
+      /**
+      What to say when the number has gone. Defaults to a plain sentence.
+      */
+      goneTitle?: string;
+      goneDetail?: string;
+      query?: undefined;
+      children: (metric: Metric) => ReactNode;
+    }
+  | {
+      followed?: undefined;
       query: UseQueryResult<Data>;
       /**
       True when there is nothing to show. Left out, data is never empty.
@@ -129,8 +152,45 @@ function tone(owner: Owner | undefined, emphasis: Emphasis) {
 What a tile shows for its content: the data, or why there is none yet.
 */
 function body<Data>(
-  content: Content<Data> | { query?: undefined; children?: ReactNode },
+  content: Content<Data> | { query?: undefined; followed?: undefined; children?: ReactNode },
 ): ReactNode {
+  if (content.followed) {
+    const {
+      followed,
+      ifUnlinked,
+      goneTitle = 'This is no longer there',
+      goneDetail = 'What this tile followed has gone. While arranging, link it again.',
+      children,
+    } = content;
+    switch (followed.state) {
+      case 'unlinked': {
+        return ifUnlinked;
+      }
+      case 'loading': {
+        return <Notice kind="loading" title="Loading" />;
+      }
+      case 'failed': {
+        return (
+          <Notice
+            kind="error"
+            title="This did not load"
+            detail={followed.error.message}
+            action={
+              <Button kind="quiet" onClick={followed.retry}>
+                Try again
+              </Button>
+            }
+          />
+        );
+      }
+      case 'gone': {
+        return <Notice kind="empty" title={goneTitle} detail={goneDetail} />;
+      }
+      case 'ready': {
+        return children(followed.metric);
+      }
+    }
+  }
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
   if (query.isPending) return <Notice kind="loading" title="Loading" />;

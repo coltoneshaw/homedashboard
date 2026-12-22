@@ -86,7 +86,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 		"rotate-device-token": auth.CapParent, "revoke-device": auth.CapParent,
 		"list-api-tokens": auth.CapParent, "create-api-token": auth.CapParent, "revoke-api-token": auth.CapParent,
 		"list-todos": auth.CapWall, "complete-todo": auth.CapWall, "reopen-todo": auth.CapWall,
-		"get-star-bank": auth.CapWall, "quick-log-goal": auth.CapWall,
+		"get-star-bank": auth.CapWall,
 	}
 	got := map[string]auth.Cap{}
 	for _, o := range operations(t, ts) {
