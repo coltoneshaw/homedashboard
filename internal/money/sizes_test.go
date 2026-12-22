@@ -174,6 +174,27 @@ func TestTheSizeSheetFieldsAreSharesAndAParentGetsTheAmounts(t *testing.T) {
 		}
 	})
 
+	t.Run("a due date far from the forecast keeps lateness within the wire range", func(t *testing.T) {
+		for name, due := range map[string]dates.Date{"long past": this.AddMonths(-400), "far off": this.AddMonths(400)} {
+			env := moduletest.New(t)
+			for back := range 3 {
+				if err := money.SaveCategory(ctx, env.DB, &money.Category{
+					Ref: "c-far", Month: this.AddMonths(-back), GroupRef: "g", Group: "Saving", Name: "Far",
+					BalanceMilli: 300_000 - int64(back)*100_000, TargetKind: source.TargetBalanceBy, TargetMilli: 1_000_000,
+					TargetPercent: 30 - back*10, TargetDue: kit.Ptr(due),
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/money.category.c-far",
+				wire.VisibilityInput{Audience: "everyone"}), http.StatusOK)
+			got := apitest.Decode[wire.MoneyBudget](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/money/budget", nil))
+			if len(got.Goals) != 1 || got.Goals[0].LateMonths == nil || *got.Goals[0].LateMonths < -240 || *got.Goals[0].LateMonths > 240 {
+				t.Fatalf("%s: %+v", name, got.Goals)
+			}
+		}
+	})
+
 	t.Run("the five biggest days and what each went on", func(t *testing.T) {
 		_, got := read(env.AsDevice(t))
 		type day struct {

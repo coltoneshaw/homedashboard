@@ -1150,7 +1150,11 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       },
     ],
     biggestDays: [
-      { day: 3, percent: 100, categories: [{ id: 'money.category.c-groceries', name: 'Groceries' }] },
+      {
+        day: 3,
+        percent: 100,
+        categories: [{ id: 'money.category.c-groceries', name: 'Groceries' }],
+      },
       { day: 1, percent: 40, categories: [{ id: 'money.category.c-eating', name: 'Eating out' }] },
     ],
     ...overrides,

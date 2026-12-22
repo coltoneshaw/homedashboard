@@ -296,7 +296,7 @@ func savingGoals(rows []category, shown map[string]bool, this dates.Date, amount
 				at := this.AddMonths(int(n))
 				g.Forecast = kit.Ptr(kit.Date(at))
 				if c.TargetDue != nil {
-					g.LateMonths = kit.Ptr(monthsBetween(*c.TargetDue, at))
+					g.LateMonths = kit.Ptr(max(min(monthsBetween(*c.TargetDue, at), maxForecast), -maxForecast))
 				}
 			}
 		}
