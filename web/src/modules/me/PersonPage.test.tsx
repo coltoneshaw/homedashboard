@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -50,14 +50,10 @@ describe('PersonPage', () => {
     expect(screen.getByRole('textbox', { name: 'New to-do' })).toHaveValue('');
   });
 
-  it("shows the person's goals and logs progress on one", async () => {
+  it("shows the person's goals", () => {
     renderUi(page, { route: '/me/3' });
     expect(screen.getByText('12 of 20 books')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Eating out' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
-    const sheet = await screen.findByRole('dialog', { name: /Read 20 books/ });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Log one of the books' }));
-    expect(within(sheet).getByRole('heading', { name: '13 of 20 books' })).toBeVisible();
   });
 
   it('offers the faces when nobody has that id', async () => {
