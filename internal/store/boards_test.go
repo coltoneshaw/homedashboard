@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -14,7 +15,7 @@ func init() {
 		t.Helper()
 		_, err := db.BoardPut(ctx, "today", []store.BoardItem{
 			{ID: "calendar.day", Widget: "calendar.day", Cols: 2, Rows: 3},
-		}, &store.BoardGrid{Across: 7, Down: 3})
+		}, &store.BoardGrid{Across: 7, Down: 3}, nil)
 		if err != nil {
 			t.Errorf("put board: %v", err)
 		}
@@ -34,7 +35,7 @@ func TestBoards(t *testing.T) {
 		{ID: "calendar.day", Widget: "calendar.day", Cols: 2, Rows: 3},
 		{ID: "goals.goal:g-camp", Widget: "goals.goal", Cols: 2, Rows: 1, Settings: []byte(`{"goalId": "g-camp"}`)},
 	}
-	if _, err := db.BoardPut(ctx, "today", first, &store.BoardGrid{Across: 7, Down: 3}); err != nil {
+	if _, err := db.BoardPut(ctx, "today", first, &store.BoardGrid{Across: 7, Down: 3}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := db.BoardGet(ctx, "today")
@@ -51,7 +52,7 @@ func TestBoards(t *testing.T) {
 
 	// Putting again replaces the whole arrangement, order included.
 	second := []store.BoardItem{first[1], {ID: "meals.week", Widget: "meals.week", Cols: 1, Rows: 1}, first[0]}
-	if _, err := db.BoardPut(ctx, "today", second, nil); err != nil {
+	if _, err := db.BoardPut(ctx, "today", second, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err = db.BoardGet(ctx, "today")
@@ -67,7 +68,7 @@ func TestBoards(t *testing.T) {
 
 	// One tile cannot be on a board twice, and a refused put changes nothing.
 	twice := []store.BoardItem{first[0], first[0]}
-	if _, err := db.BoardPut(ctx, "today", twice, nil); !errors.Is(err, store.ErrConflict) {
+	if _, err := db.BoardPut(ctx, "today", twice, nil, nil); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("the same tile twice: %v, want ErrConflict", err)
 	}
 	if got, err = db.BoardGet(ctx, "today"); err != nil || len(got.Items) != 3 {
@@ -75,17 +76,17 @@ func TestBoards(t *testing.T) {
 	}
 
 	// A shape the wall has no cell for is refused by the schema.
-	if _, err := db.BoardPut(ctx, "today", []store.BoardItem{{ID: "x.y", Widget: "x.y", Cols: 5, Rows: 1}}, nil); err == nil {
+	if _, err := db.BoardPut(ctx, "today", []store.BoardItem{{ID: "x.y", Widget: "x.y", Cols: 5, Rows: 1}}, nil, nil); err == nil {
 		t.Fatal("five columns wide should be refused")
 	}
 
 	// A grid wider than a tile can be read at is refused by the schema.
-	if _, err := db.BoardPut(ctx, "today", second, &store.BoardGrid{Across: 9, Down: 3}); err == nil {
+	if _, err := db.BoardPut(ctx, "today", second, &store.BoardGrid{Across: 9, Down: 3}, nil); err == nil {
 		t.Fatal("nine across should be refused")
 	}
 
 	// An empty board is still an arranged one.
-	if _, err := db.BoardPut(ctx, "goals", nil, nil); err != nil {
+	if _, err := db.BoardPut(ctx, "goals", nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, err = db.BoardGet(ctx, "goals"); err != nil || len(got.Items) != 0 {
@@ -100,5 +101,91 @@ func TestBoards(t *testing.T) {
 	}
 	if err := db.BoardDelete(ctx, "today"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("forgetting twice: %v, want ErrNotFound", err)
+	}
+}
+
+func week(masks ...int) []int {
+	h := make([]int, 7)
+	copy(h, masks)
+	return h
+}
+
+func TestBoardSchedules(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+
+	items := []store.BoardItem{
+		{ID: "a", Widget: "x.a", Cols: 1, Rows: 1},
+		{ID: "b", Widget: "x.b", Cols: 1, Rows: 1, Schedule: &store.Schedule{Hours: week(0xFF, 0, 0, 0, 0, 0, 1<<23), WhileOff: store.WhileOffCloseUp}},
+		{ID: "c", Widget: "x.c", Cols: 1, Rows: 1, Schedule: &store.Schedule{Hours: week(1), WhileOff: store.WhileOffReplace, ReplaceWith: "a"}},
+	}
+	board := &store.Schedule{Hours: week(0, 0, 0, 0, 0, store.HoursMask, store.HoursMask)}
+	if _, err := db.BoardPut(ctx, "today", items, nil, board); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.BoardGet(ctx, "today")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Items[0].Schedule != nil {
+		t.Errorf("an unscheduled tile read back with %+v", got.Items[0].Schedule)
+	}
+	if !reflect.DeepEqual(got.Items[1].Schedule, items[1].Schedule) || !reflect.DeepEqual(got.Items[2].Schedule, items[2].Schedule) {
+		t.Errorf("tile schedules read back: %+v, %+v", got.Items[1].Schedule, got.Items[2].Schedule)
+	}
+	if !reflect.DeepEqual(got.Schedule, board) {
+		t.Errorf("board schedule read back: %+v", got.Schedule)
+	}
+
+	// Saving again without schedules clears them.
+	if _, err := db.BoardPut(ctx, "today", []store.BoardItem{items[0]}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = db.BoardGet(ctx, "today"); got.Schedule != nil {
+		t.Errorf("the board kept a schedule: %+v", got.Schedule)
+	}
+}
+
+func TestBoardSchedulesRefused(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	tile := func(id string, s *store.Schedule) store.BoardItem {
+		return store.BoardItem{ID: id, Widget: "x.y", Cols: 1, Rows: 1, Schedule: s}
+	}
+	replace := func(with string) *store.Schedule {
+		return &store.Schedule{Hours: week(1), WhileOff: store.WhileOffReplace, ReplaceWith: with}
+	}
+	closeUp := func(h []int) *store.Schedule { return &store.Schedule{Hours: h, WhileOff: store.WhileOffCloseUp} }
+	cases := map[string]struct {
+		board *store.Schedule
+		items []store.BoardItem
+	}{
+		"six days":            {nil, []store.BoardItem{tile("a", closeUp([]int{1, 1, 1, 1, 1, 1}))}},
+		"a mask past 24 bits": {nil, []store.BoardItem{tile("a", closeUp(week(1<<24)))}},
+		"a negative mask":     {nil, []store.BoardItem{tile("a", closeUp(week(-1)))}},
+		"no hours on a tile":  {nil, []store.BoardItem{tile("a", closeUp(week()))}},
+		"no hours on a board": {&store.Schedule{Hours: week()}, nil},
+		"board with whileOff": {&store.Schedule{Hours: week(1), WhileOff: store.WhileOffCloseUp}, nil},
+		"no whileOff":         {nil, []store.BoardItem{tile("a", &store.Schedule{Hours: week(1)})}},
+		"replace with nobody": {nil, []store.BoardItem{tile("a", replace(""))}},
+		"replace itself":      {nil, []store.BoardItem{tile("a", replace("a"))}},
+		"replace a stranger":  {nil, []store.BoardItem{tile("a", replace("zzz"))}},
+		"replace each other":  {nil, []store.BoardItem{tile("a", replace("b")), tile("b", replace("a"))}},
+		"closeUp with target": {nil, []store.BoardItem{tile("a", &store.Schedule{Hours: week(1), WhileOff: store.WhileOffCloseUp, ReplaceWith: "b"}), tile("b", nil)}},
+	}
+	for name, c := range cases {
+		if _, err := db.BoardPut(ctx, "today", c.items, nil, c.board); !errors.Is(err, store.ErrBadSchedule) {
+			t.Errorf("%s: %v, want ErrBadSchedule", name, err)
+		}
+	}
+	if _, err := db.BoardGet(ctx, "today"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("a refused board was saved: %v", err)
+	}
+	// One tile standing in for another that is itself replaced is fine.
+	chain := []store.BoardItem{tile("a", replace("b")), tile("b", replace("c")), tile("c", nil)}
+	if _, err := db.BoardPut(ctx, "today", chain, nil, nil); err != nil {
+		t.Errorf("a chain: %v", err)
 	}
 }
