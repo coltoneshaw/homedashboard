@@ -1,0 +1,25 @@
+.table {
+  display: grid;
+  column-gap: var(--mantine-spacing-md);
+  align-items: center;
+}
+
+.plain {
+  grid-template-columns: 1fr auto;
+}
+
+.priced {
+  grid-template-columns: 1fr auto auto;
+}
+
+.rich {
+  grid-template-columns: 1.4fr calc(var(--mantine-spacing-xl) * 3) 1fr 1fr;
+}
+
+.detail {
+  grid-template-columns: 1.4fr calc(var(--mantine-spacing-xl) * 4) 1fr 1fr 0.9fr;
+}
+
+.ruled {
+  border-top: var(--wall-border-width) solid var(--mantine-color-default-border);
+}

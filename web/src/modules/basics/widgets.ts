@@ -2,6 +2,11 @@ import { defineWidget, fieldSettings } from '@/shared/board';
 import { everySize } from '@/shared/ds';
 import { ClockPreview, ClockTile } from './ClockTile';
 import type { ClockSettings } from './ClockTile';
+import { NewsPreview, NewsTile } from './NewsTile';
+import { newsSources } from './newsSources';
+import type { NewsSettings } from './NewsTile';
+import { StocksPreview, StocksTile } from './StocksTile';
+import type { StocksSettings } from './StocksTile';
 import { CountdownTile, NoteTile, NumberTile, ProgressTile } from './BasicTiles';
 import type {
   CountdownSettings,
@@ -186,4 +191,56 @@ export const clockWidget = defineWidget({
   emptyState: { 'GET /sun': () => ({ configured: false, sunrise: '', sunset: '' }) },
   Preview: ClockPreview,
   Component: ClockTile,
+});
+
+export const newsWidget = defineWidget({
+  id: 'basics.news',
+  name: 'News headlines',
+  sizes: ['2x1', '1x1', '1x2', '2x2', '3x2', '4x1'],
+  ...fieldSettings<NewsSettings>({
+    defaults: { source: '', count: 5, showAge: true },
+    fields: [
+      {
+        kind: 'select',
+        key: 'source',
+        label: 'Which source',
+        options: newsSources.map(({ value, label }) => ({ value, label })),
+      },
+      { kind: 'number', key: 'count', label: 'Most headlines to show', min: 1, max: 6 },
+      { kind: 'switch', key: 'showAge', label: 'Show how old each one is' },
+    ],
+  }),
+  emptyState: {
+    'GET /news/headlines': () => ({ connected: false, source: '', headlines: [], stale: false }),
+  },
+  Preview: NewsPreview,
+  Component: NewsTile,
+});
+
+// Stocks top out at 3 across by 2 down (the design handover), so no 4x1.
+export const stocksWidget = defineWidget({
+  id: 'basics.stocks',
+  name: 'Stock prices',
+  sizes: ['2x1', '1x1', '1x2', '2x2', '3x2'],
+  ...fieldSettings<StocksSettings>({
+    defaults: { symbols: 'AAPL\nMSFT\nVTI\nNVDA', showPrice: true },
+    fields: [
+      {
+        kind: 'textarea',
+        key: 'symbols',
+        label: 'Which symbols',
+        description: 'One on each line, up to six.',
+        isRequired: true,
+      },
+      {
+        kind: 'switch',
+        key: 'showPrice',
+        label: 'Show the price',
+        description: 'Only when the tile is two across or wider.',
+      },
+    ],
+  }),
+  emptyState: { 'GET /stocks/quotes': () => ({ connected: false, quotes: [], stale: false }) },
+  Preview: StocksPreview,
+  Component: StocksTile,
 });
