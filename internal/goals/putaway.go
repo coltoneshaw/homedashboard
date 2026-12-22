@@ -37,7 +37,16 @@ type putAwayPlan struct {
 // when named; one inside that the reader may not see cannot be answered for
 // and is refused without a name.
 func (s *Service) planPutAway(ctx context.Context, q store.Querier, v *view, c containerRow, lines []wire.GoalPutAwayChoice) (putAwayPlan, error) {
-	if _, away := v.tree.PutAwayOn(c.ID); away {
+	// c was read after the row lock, so a put away that finished while this one
+	// waited shows; the tree the request opened with may be older.
+	if !c.PutAwayOn.IsZero() {
+		return putAwayPlan{}, kit.Refuse(sentenceAlreadyAway)
+	}
+	rows, err := listContainers(ctx, q)
+	if err != nil {
+		return putAwayPlan{}, fmt.Errorf("goals: put away %d: %w", c.ID, err)
+	}
+	if _, away := newContainerTree(rows).PutAwayOn(c.ID); away {
 		return putAwayPlan{}, kit.Refuse(sentenceAlreadyAway)
 	}
 	places, err := s.series(ctx, v)

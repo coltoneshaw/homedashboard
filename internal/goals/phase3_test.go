@@ -88,7 +88,40 @@ func nineReads(g wire.Goal, containerID int64) []string {
 		fmt.Sprintf("/api/v1/goal-containers/%d", containerID),
 		fmt.Sprintf("/api/v1/goal-containers/%d/entries?%s", containerID, thisYear),
 		"/api/v1/goal-lookback?" + thisYear,
+		"/api/v1/goal-put-away",
 	}
+}
+
+// refusedWrites sends the three writes of P6.2 so that each is refused, 422,
+// 409 or a 404 for what the reader may not see, and answers "status detail"
+// for each. A missing id is the yardstick for what a reader may not see.
+func refusedWrites(t *testing.T, c *apitest.Client, containerID, goalID int64) []string {
+	t.Helper()
+	out := make([]string, 0, 3)
+	for _, r := range []struct {
+		method, path string
+		in           any
+	}{
+		// 422: a line that answers nothing.
+		{http.MethodPut, fmt.Sprintf("/api/v1/goal-containers/%d/put-away", containerID), map[string]any{"goals": []any{map[string]any{"goalId": goalID}}}},
+		// 409: bringing back what is not put away.
+		{http.MethodDelete, fmt.Sprintf("/api/v1/goal-containers/%d/put-away", containerID), nil},
+		// 409 for a goal with no end, 422 for an end before the start.
+		{http.MethodPost, fmt.Sprintf("/api/v1/goals/%d/repeat", goalID), map[string]any{"dueOn": "1999-01-01"}},
+	} {
+		resp := apitest.Do(t, c, r.method, r.path, r.in)
+		b, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var p struct {
+			Detail string `json:"detail"`
+		}
+		_ = json.Unmarshal(b, &p)
+		out = append(out, fmt.Sprintf("%d %s", resp.StatusCode, p.Detail))
+	}
+	return out
 }
 
 // putRule sets who may see a thing, as a parent through the API.
@@ -233,6 +266,35 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 			if status, _ := get(t, c, "/api/v1/visibility"); (status == http.StatusOK) != r.isParent {
 				t.Errorf("GET /visibility answers %d", status)
 			}
+
+			// The writes of put away and do again answer what a missing id does
+			// for a reader who may not see the thing, and never name it.
+			missing := refusedWrites(t, c, 99999999, 99999999)
+			for _, tc := range []struct {
+				what         string
+				containerID  int64
+				goalID       int64
+				sees         bool
+				mustNotNames []string
+			}{
+				{"a parents-only container and goal", outside.ID, stretch.ID, r.isParent, []string{"Getting outside", stretch.Title}},
+				{"Finn's piano goal", places["2026"].ID, piano.ID, r.seesPiano && r.isParent, []string{piano.Title}},
+			} {
+				got := refusedWrites(t, c, tc.containerID, tc.goalID)
+				for i, a := range got {
+					if tc.sees && !r.isParent {
+						continue
+					}
+					if !tc.sees && a != missing[i] {
+						t.Errorf("%s, write %d: answers %q, a missing id %q", tc.what, i, a, missing[i])
+					}
+					for _, name := range tc.mustNotNames {
+						if !tc.sees && strings.Contains(a, name) {
+							t.Errorf("%s, write %d: names %q", tc.what, i, name)
+						}
+					}
+				}
+			}
 		})
 	}
 }
@@ -350,6 +412,16 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 		_, cal := get(t, c, "/api/v1/calendar/events?from=2027-03-01&to=2027-07-31")
 		asks.WriteString(todos + cal)
 	}
+	// The refused writes of put away and do again, and the list, hold no amount.
+	var puts strings.Builder
+	for _, c := range readers {
+		for _, a := range refusedWrites(t, c, shelf.ID, big.Goal.ID) {
+			puts.WriteString(a)
+		}
+		_, list := get(t, c, "/api/v1/goal-put-away")
+		puts.WriteString(list)
+	}
+	asks.WriteString(puts.String())
 	id := goalTodoIDs(t, w.parent(t))
 	if len(id) == 0 {
 		t.Fatal("the ask is not on the to-do list")

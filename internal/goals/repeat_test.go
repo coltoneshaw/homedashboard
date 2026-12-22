@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -157,5 +158,149 @@ func TestTheStreakOfARepeat(t *testing.T) {
 	fresh := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID), body{"isStreakKept": false}, http.StatusCreated)
 	if got := goals.StreakFromOn(t, w.db, fresh.ID); got != "2028-01-01" {
 		t.Errorf("a streak started again counts from %q, want 2028-01-01", got)
+	}
+}
+
+func TestAGoalDoneAgainStartsAtZeroAndRemembersTheLastTime(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 3, 10))
+	alex := w.parent(t)
+	old := makeGoal(t, alex, yearGoal("Hike", nil))
+	loggedOKByPath(t, alex, old.ID, "2027-02-01")
+	loggedOKByPath(t, alex, old.ID, "2027-03-05")
+
+	got := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID), body{}, http.StatusCreated)
+	tr := got.Tracks[0]
+	if tr.Amounts == nil || tr.Amounts.CurrentMilli != 0 || tr.Fraction == nil || *tr.Fraction != 0 {
+		t.Errorf("the repeat starts with %+v, want nothing done", tr.Amounts)
+	}
+	if tr.LastOn == nil || *tr.LastOn != "2027-03-05" {
+		t.Errorf("last time is %v, want the old goal's last entry, 2027-03-05", tr.LastOn)
+	}
+}
+
+func TestDoAgainHandsTheStreakOn(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 2, 15))
+	alex := w.parent(t)
+	mondays := []string{"2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01"}
+	run := func(title string) wire.GoalDetail {
+		g := makeGoal(t, alex, habitBody(title, body{"dueOn": "2027-02-07"}))
+		for _, m := range mondays {
+			day, _ := dates.Parse(m)
+			for d := range 3 {
+				loggedOKByPath(t, alex, g.ID, day.AddDays(d).String())
+			}
+		}
+		return g
+	}
+	firstWeek := func(g wire.GoalDetail) wire.GoalDetail {
+		for d := range 3 {
+			loggedOKByPath(t, alex, g.ID, dates.New(2027, 2, 8).AddDays(d).String())
+		}
+		return send[wire.GoalDetail](t, alex, http.MethodGet, goalPath(g.ID), nil, http.StatusOK)
+	}
+	streak := func(g wire.GoalDetail) int {
+		if g.Tracks[0].Streak == nil {
+			return 0
+		}
+		return g.Tracks[0].Streak.Count
+	}
+
+	if got := streak(send[wire.GoalDetail](t, alex, http.MethodGet, goalPath(run("Walk").ID), nil, http.StatusOK)); got != 5 {
+		t.Fatalf("the old habit has a streak of %d, want 5", got)
+	}
+	for _, tc := range []struct {
+		name string
+		in   body
+		want int
+	}{
+		{"unchanged keeps the streak", body{}, 6},
+		{"asked to start again", body{"isStreakKept": false}, 1},
+		{"a changed target with the field left out starts again", body{"targets": []body{{"targetMilli": 3000 + 1000}}}, 1},
+		{"a changed target asked to keep it", body{"targets": []body{{"targetMilli": 4000}}, "isStreakKept": true}, 6},
+	} {
+		old := run(tc.name)
+		again := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID), tc.in, http.StatusCreated)
+		if tc.in["targets"] != nil {
+			// The week must reach the new target of four to count.
+			loggedOKByPath(t, alex, again.ID, "2027-02-11")
+		}
+		if got := streak(firstWeek(again)); got != tc.want {
+			t.Errorf("%s: the streak is %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestADoneAgainGoalIsSeenByWhoSawItBefore(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	alex := w.parent(t)
+	forFinn := yearGoal("Finn's reading", body{
+		"audience": "people", "tracking": "each",
+		"people":  []body{{"personId": w.finn.ID, "role": "owner"}},
+		"targets": []body{{"personId": w.finn.ID, "targetMilli": 3000}},
+	})
+	old := makeGoal(t, alex, forFinn)
+	// Who sees a goal is the rule on its series, set before the repeat.
+	w.putRule(t, goals.GoalThing(old.SeriesID), wire.VisibilityInput{Audience: "people", PersonIDs: []int64{w.finn.ID}})
+	_, rulesBefore := get(t, alex, "/api/v1/visibility")
+
+	again := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID), body{}, http.StatusCreated)
+	for _, r := range []struct {
+		name   string
+		client *apitest.Client
+		sees   bool
+	}{
+		{"Alex", alex, true},
+		{"Jo", w.env.AsPerson(t, w.jo.ID), true},
+		{"Finn", w.env.AsPerson(t, w.finn.ID), true},
+		{"Wren", w.env.AsPerson(t, w.wren.ID), false},
+		{"the wall", w.wall(t), false},
+	} {
+		status, _ := get(t, r.client, goalPath(again.ID))
+		if (status == http.StatusOK) != r.sees {
+			t.Errorf("%s reads the repeat with %d, want seen %v", r.name, status, r.sees)
+		}
+	}
+	if _, rulesAfter := get(t, alex, "/api/v1/visibility"); rulesAfter != rulesBefore {
+		t.Errorf("a repeat wrote a visibility rule:\n%s\nwas\n%s", rulesAfter, rulesBefore)
+	}
+}
+
+func TestAnEachGoalDoneAgainKeepsEachPersonsOwnStreak(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 2, 15))
+	alex := w.parent(t)
+	old := makeGoal(t, alex, habitBody("Reading", body{
+		"dueOn": "2027-02-07", "audience": "people", "tracking": "each",
+		"people":  []body{{"personId": w.finn.ID, "role": "owner"}, {"personId": w.wren.ID, "role": "owner"}},
+		"targets": []body{{"personId": w.finn.ID, "targetMilli": 3000}, {"personId": w.wren.ID, "targetMilli": 3000}},
+	}))
+	log := func(goalID, person int64, day dates.Date) {
+		send[wire.GoalEntry](t, alex, http.MethodPost, goalPath(goalID)+"/entries", body{"valueMilli": 1000, "on": day.String(), "personId": person}, http.StatusOK)
+	}
+	for week, monday := range []dates.Date{dates.New(2027, 1, 4), dates.New(2027, 1, 11), dates.New(2027, 1, 18), dates.New(2027, 1, 25), dates.New(2027, 2, 1)} {
+		for d := range 3 {
+			log(old.ID, w.finn.ID, monday.AddDays(d))
+			if week < 2 { // Wren stops after two weeks
+				log(old.ID, w.wren.ID, monday.AddDays(d))
+			}
+		}
+	}
+	again := send[wire.GoalDetail](t, alex, http.MethodPost, repeatPath(old.ID), body{}, http.StatusCreated)
+	for d := range 3 {
+		log(again.ID, w.finn.ID, dates.New(2027, 2, 8).AddDays(d))
+		log(again.ID, w.wren.ID, dates.New(2027, 2, 8).AddDays(d))
+	}
+	got := send[wire.GoalDetail](t, alex, http.MethodGet, goalPath(again.ID), nil, http.StatusOK)
+	counts := map[int64]int{}
+	for _, tr := range got.Tracks {
+		if tr.PersonID != nil && tr.Streak != nil {
+			counts[*tr.PersonID] = tr.Streak.Count
+		}
+	}
+	if counts[w.finn.ID] != 6 || counts[w.wren.ID] != 1 {
+		t.Errorf("streaks by person %v, want Finn 6 (five weeks and the new one) and Wren 1 (she stopped)", counts)
 	}
 }
