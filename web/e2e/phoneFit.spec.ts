@@ -69,7 +69,10 @@ test('Money is reached by scrolling the dock to the end at 390 px', async ({
   const dock = page.getByRole('navigation', { name: 'Screens' });
   const row = dock.getByRole('link').first().locator('xpath=..');
   await expect(row).toHaveAttribute('data-more', 'true');
-  await row.evaluate('(element) => { element.scrollLeft = element.scrollWidth; }');
+  await page.evaluate(`(() => {
+    const row = document.querySelector('nav[aria-label="Screens"] [data-more]');
+    row.scrollLeft = row.scrollWidth;
+  })()`);
   await expect(row).toHaveAttribute('data-more', 'false');
   const money = dock.getByRole('link', { name: 'Money' });
   await expect(money).toBeInViewport();
