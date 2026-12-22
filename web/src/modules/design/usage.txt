@@ -35,6 +35,12 @@
 <TickRow label="Take out the bins" isDone={isDone} onChange={setIsDone} />
 <TickRow label="Long run, 8 miles" detail="Saturday" color={haley.color} aside={<Badge color="sun">Weekly</Badge>} isDone={isDone} onChange={setIsDone} />
 
+### RowList
+<RowList label="Pots" total={5}>
+  <ListRow name="Holiday" detail={countOf(1, 'transaction')} value={<Badge>50%</Badge>} />
+</RowList>
+// rows that fit: rowsForSize(size, [3, 7, 11]) — one, two, three cells tall
+
 ### TickRow, large
 <TickRow size="lg" label="Feed the dogs" color={philip.color} isDone={isDone} onChange={setIsDone} />
 
@@ -265,3 +271,11 @@ const fields: readonly FormField<Plant>[] = [
 <ConfirmDialog opened={isAsking} onClose={close} title="Remove Winnie?" confirmLabel="Remove" onConfirm={remove}>
   This cannot be undone.
 </ConfirmDialog>
+
+### CategoryBars
+<CategoryBars label="Limits" closeAt={85} categories={[{ id: 'a', name: 'Alpha', percent: 90, amount: '90 of 100' }]} />
+// amount is drawn only when given
+
+### SpendCalendar
+<SpendCalendar month="2026-12-01" passedDays={14} today={14} levels={levels} label="Activity on each day of December" />
+// levels: 0 to 4 per day, index 0 is the 1st

@@ -116,6 +116,9 @@
           },
           "key": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -163,6 +166,9 @@
               "array",
               "null"
             ]
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -177,6 +183,9 @@
             "maxLength": 120,
             "minLength": 1,
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           },
           "settings": {},
           "size": {
@@ -243,6 +252,15 @@
               "null"
             ]
           },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEventSource"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "start": {
             "format": "date-time",
             "type": "string"
@@ -266,7 +284,8 @@
           "kind",
           "timeLabel",
           "isEditable",
-          "isRepeating"
+          "isRepeating",
+          "sources"
         ],
         "type": "object"
       },
@@ -292,6 +311,19 @@
             "type": "string"
           },
           "notes": {
+            "type": "string"
+          },
+          "repeatCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "repeats": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ],
             "type": "string"
           }
         },
@@ -338,7 +370,8 @@
               "daily",
               "weekly",
               "monthly",
-              "yearly"
+              "yearly",
+              "never"
             ],
             "type": "string"
           },
@@ -375,6 +408,27 @@
         },
         "required": [
           "events"
+        ],
+        "type": "object"
+      },
+      "CalendarEventSource": {
+        "additionalProperties": false,
+        "properties": {
+          "feedId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "feedName": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feedId",
+          "feedName"
         ],
         "type": "object"
       },
@@ -1497,6 +1551,79 @@
         ],
         "type": "object"
       },
+      "MadeBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "madeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "madeBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "madeAt"
+        ],
+        "type": "object"
+      },
+      "MadeBoardInput": {
+        "additionalProperties": false,
+        "properties": {
+          "everyone": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "everyone"
+        ],
+        "type": "object"
+      },
+      "MadeBoardList": {
+        "additionalProperties": false,
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/MadeBoard"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "boards"
+        ],
+        "type": "object"
+      },
+      "MadeBoardRename": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Module": {
         "additionalProperties": false,
         "properties": {
@@ -1605,9 +1732,21 @@
             "minimum": 0,
             "type": "integer"
           },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyGroup"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "month": {
             "format": "date",
             "type": "string"
+          },
+          "total": {
+            "$ref": "#/components/schemas/MoneyGroup"
           }
         },
         "required": [
@@ -1615,7 +1754,8 @@
           "day",
           "days",
           "gone",
-          "categories"
+          "categories",
+          "groups"
         ],
         "type": "object"
       },
@@ -1664,6 +1804,195 @@
         ],
         "type": "object"
       },
+      "MoneyCategoryKind": {
+        "additionalProperties": false,
+        "properties": {
+          "byTarget": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "chosen": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is": {
+            "enum": [
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group",
+          "is",
+          "byTarget",
+          "target",
+          "chosen"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKindInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "target",
+              "spending",
+              "building"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "MoneyCategoryKinds": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCategoryKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "categories"
+        ],
+        "type": "object"
+      },
+      "MoneyComing": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyComingItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "until": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "until",
+          "items"
+        ],
+        "type": "object"
+      },
+      "MoneyComingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "every": {
+            "enum": [
+              "once",
+              "daily",
+              "weekly",
+              "every_other_week",
+              "twice_a_month",
+              "every_4_weeks",
+              "monthly",
+              "every_other_month",
+              "every_3_months",
+              "every_4_months",
+              "twice_a_year",
+              "yearly",
+              "every_other_year",
+              "other"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isIncome": {
+            "type": "boolean"
+          },
+          "on": {
+            "format": "date",
+            "type": "string"
+          },
+          "payee": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "payee",
+          "on",
+          "category",
+          "every",
+          "isIncome"
+        ],
+        "type": "object"
+      },
+      "MoneyGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyMonth"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 999,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percent",
+          "months"
+        ],
+        "type": "object"
+      },
       "MoneyMonth": {
         "additionalProperties": false,
         "properties": {
@@ -1681,6 +2010,38 @@
         "required": [
           "month",
           "percent"
+        ],
+        "type": "object"
+      },
+      "MoneyReview": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "linkLabel": {
+            "type": "string"
+          },
+          "unapproved": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uncategorized": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unapproved",
+          "uncategorized",
+          "app",
+          "link",
+          "linkLabel"
         ],
         "type": "object"
       },
@@ -1703,6 +2064,59 @@
         "required": [
           "month",
           "day"
+        ],
+        "type": "object"
+      },
+      "NewsHeadline": {
+        "additionalProperties": false,
+        "properties": {
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "NewsHeadlines": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "headlines": {
+            "items": {
+              "$ref": "#/components/schemas/NewsHeadline"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "source",
+          "headlines",
+          "stale"
         ],
         "type": "object"
       },
@@ -2098,6 +2512,31 @@
         ],
         "type": "object"
       },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "replaceWith": {
+            "type": "string"
+          },
+          "whileOff": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours"
+        ],
+        "type": "object"
+      },
       "ScreenLock": {
         "additionalProperties": false,
         "properties": {
@@ -2291,6 +2730,129 @@
         ],
         "type": "object"
       },
+      "Sounds": {
+        "additionalProperties": false,
+        "properties": {
+          "calendars": {
+            "items": {
+              "$ref": "#/components/schemas/SoundsFeed"
+            },
+            "type": "array"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "quietHours": {
+            "$ref": "#/components/schemas/SoundsQuietHours"
+          },
+          "quietNow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted",
+          "quietHours",
+          "quietNow",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "SoundsFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "chime": {
+            "type": "boolean"
+          },
+          "feedId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minutesBefore": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedId",
+          "name",
+          "chime",
+          "minutesBefore"
+        ],
+        "type": "object"
+      },
+      "SoundsFeedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "chime": {
+            "type": "boolean"
+          },
+          "feedId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minutesBefore": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feedId",
+          "chime",
+          "minutesBefore"
+        ],
+        "type": "object"
+      },
+      "SoundsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "calendars": {
+            "items": {
+              "$ref": "#/components/schemas/SoundsFeedInput"
+            },
+            "type": "array"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "quietHours": {
+            "$ref": "#/components/schemas/SoundsQuietHours"
+          }
+        },
+        "required": [
+          "muted",
+          "quietHours",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "SoundsQuietHours": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
       "StarBank": {
         "additionalProperties": false,
         "properties": {
@@ -2352,6 +2914,93 @@
         },
         "required": [
           "pin"
+        ],
+        "type": "object"
+      },
+      "StockQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "change": {
+            "format": "double",
+            "type": "number"
+          },
+          "changePercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "high": {
+            "format": "double",
+            "type": "number"
+          },
+          "line": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "low": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "format": "double",
+            "type": "number"
+          },
+          "price": {
+            "format": "double",
+            "type": "number"
+          },
+          "symbol": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "price",
+          "change",
+          "changePercent",
+          "previous",
+          "low",
+          "high",
+          "line"
+        ],
+        "type": "object"
+      },
+      "StockQuotes": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/StockQuote"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "quotes",
+          "stale"
         ],
         "type": "object"
       },
@@ -2689,6 +3338,155 @@
           "label",
           "state",
           "height"
+        ],
+        "type": "object"
+      },
+      "Weather": {
+        "additionalProperties": false,
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "feelsF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "highF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/WeatherHour"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "humidityPct": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lowF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rainPct": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tempF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "windMph": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connected",
+          "observedAt",
+          "tempF",
+          "feelsF",
+          "sky",
+          "summary",
+          "highF",
+          "lowF",
+          "windMph",
+          "humidityPct",
+          "rainPct",
+          "hours",
+          "days"
+        ],
+        "type": "object"
+      },
+      "WeatherDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "highF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lowF": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "sky",
+          "highF",
+          "lowF"
+        ],
+        "type": "object"
+      },
+      "WeatherHour": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sky": {
+            "enum": [
+              "sun",
+              "cloud",
+              "rain"
+            ],
+            "type": "string"
+          },
+          "tempF": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "sky",
+          "tempF"
         ],
         "type": "object"
       }
@@ -3143,7 +3941,7 @@
         "x-module": "calendar"
       },
       "put": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own, or every occurrence with series. Naming another calendar moves it there.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges it in Google. One occurrence of a repeating event is changed on its own, or every occurrence with series. Naming another calendar moves it there. Repeats sets how it repeats for every occurrence (so with series), \"never\" stops it repeating, and on an event that happens once it starts it repeating from that event.",
         "operationId": "set-calendar-event",
         "parameters": [
           {
@@ -3333,6 +4131,106 @@
           "Calendar"
         ],
         "x-event": "calendar.feed_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
+      }
+    },
+    "/calendar/sounds": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nMute, quiet hours and which calendars chime, merged with the calendars on the wall. quietNow says whether quiet hours are on and it is inside them, by the household's clock.",
+        "operationId": "get-calendar-sounds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sounds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The wall's sound settings",
+        "tags": [
+          "Calendar"
+        ],
+        "x-module": "calendar"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
+        "operationId": "set-calendar-sounds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoundsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sounds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change the wall's sound settings",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.sounds_changed",
         "x-module": "calendar",
         "x-topics": [
           "calendar"
@@ -4745,6 +5643,230 @@
         ]
       }
     },
+    "/made-boards": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nIn the order they were made, cut down to the boards whoever asks may see (Admin, Visibility). A board someone may not see is left out and its address answers 404.",
+        "operationId": "list-made-boards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoardList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The boards a parent made",
+        "tags": [
+          "Boards"
+        ]
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe key is picked from the name. A new board is for the parents alone unless everyone is true.",
+        "operationId": "make-board",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MadeBoardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoard"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a board",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.made",
+        "x-topics": [
+          "dashboard",
+          "visibility",
+          "modules"
+        ]
+      }
+    },
+    "/made-boards/{key}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nParents only. The board, its arrangement, its tiles and who sees it go. What the tiles showed is untouched. There is no undo.",
+        "operationId": "remove-board",
+        "parameters": [
+          {
+            "description": "The board's key",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The board's key",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a board a parent made",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.removed",
+        "x-topics": [
+          "dashboard",
+          "visibility",
+          "modules"
+        ]
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nParents only. Its key does not change.",
+        "operationId": "rename-board",
+        "parameters": [
+          {
+            "description": "The board's key",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The board's key",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MadeBoardRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rename a board a parent made",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.renamed",
+        "x-topics": [
+          "dashboard",
+          "visibility"
+        ]
+      }
+    },
     "/modules": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach with the pages of it that whoever asks may open. A page is a thing a parent can show to some of the family (Admin, Visibility): a parent is sent every page, a child theirs, and a screen with nobody signed in only what is for everyone. A page that is left out is not in the dock and its address is not a page.",
@@ -5024,6 +6146,280 @@
           "Money"
         ],
         "x-module": "money"
+      }
+    },
+    "/money/categories": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThis month's categories that the budget does not hide, in its order, each with what it is on the screens, what its target makes it and why, and what a parent chose. Never an amount.",
+        "operationId": "list-money-category-kinds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Each category, as spending money or money that builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/categories/{ref}/kind": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA category that builds up (a sinking fund, savings) is a pot and is left out of what is left to spend. The kind target leaves it to its target again.",
+        "operationId": "set-money-category-kind",
+        "parameters": [
+          {
+            "description": "The budget app's own id for the category.",
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "description": "The budget app's own id for the category.",
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyCategoryKindInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyCategoryKinds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say whether a category is spending money or builds up",
+        "tags": [
+          "Money"
+        ],
+        "x-event": "money.category.kind",
+        "x-module": "money",
+        "x-topics": [
+          "money"
+        ]
+      }
+    },
+    "/money/coming": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach scheduled transaction that comes in the next fourteen days, by who is paid and when, soonest first. Never an amount. Sent only to a reader a parent has given Transactions and bills (Admin, Visibility); anyone else is sent nothing.",
+        "operationId": "get-money-coming",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyComing"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What is scheduled in the next two weeks",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/money/review": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nHow many transactions wait to be approved and how many have no category, with where to open the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else is sent zeros.",
+        "operationId": "get-money-review",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyReview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What waits for a parent in the budget app",
+        "tags": [
+          "Money"
+        ],
+        "x-module": "money"
+      }
+    },
+    "/news/headlines": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe newest headlines of the feed the tile names, or the module's default. Answers connected false, and no headlines, when no news source is set up. Reads are cached for ten minutes, and the last answer is sent (stale true) while the source is down. No provider is named.",
+        "operationId": "get-news-headlines",
+        "parameters": [
+          {
+            "description": "The feed to read; left out, the module's default.",
+            "explode": false,
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "description": "The feed to read; left out, the module's default.",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many headlines; left out or 0, six.",
+            "explode": false,
+            "in": "query",
+            "name": "count",
+            "schema": {
+              "description": "How many headlines; left out or 0, six.",
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsHeadlines"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Headlines for the news tile",
+        "tags": [
+          "News"
+        ],
+        "x-module": "basics"
       }
     },
     "/notices": {
@@ -6048,6 +7444,63 @@
         ]
       }
     },
+    "/stocks/quotes": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nToday's price, change and line for each symbol the tile names (comma separated), or the module's default symbols. Answers connected false when no price source is set up. Cached for a minute, and the last answer is sent (stale true) while the source is down.",
+        "operationId": "get-stock-quotes",
+        "parameters": [
+          {
+            "description": "Comma separated symbols, such as AAPL,VTI; left out, the module's default.",
+            "explode": false,
+            "in": "query",
+            "name": "symbols",
+            "schema": {
+              "description": "Comma separated symbols, such as AAPL,VTI; left out, the module's default.",
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockQuotes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Prices for the stocks tile",
+        "tags": [
+          "Stocks"
+        ],
+        "x-module": "basics"
+      }
+    },
     "/themes": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.",
@@ -6884,6 +8337,50 @@
           "visibility",
           "modules"
         ]
+      }
+    },
+    "/weather": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEverything the weather tile shows. With no source, connected is false and the rest is empty.",
+        "operationId": "get-weather",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Weather"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The weather reading",
+        "tags": [
+          "Weather"
+        ],
+        "x-module": "calendar"
       }
     }
   },

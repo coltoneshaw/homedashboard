@@ -32,6 +32,13 @@ export { Panel } from './base/Panel';
 export { Text } from './base/Text';
 export { Title } from './base/Title';
 
+// Lists: the rows of a list tile, and how many fit.
+export { ListRow } from './lists/ListRow';
+export { RowList } from './lists/RowList';
+export { rowsForSize } from './lists/rowsForSize';
+export { countOf } from './lists/countOf';
+export { CategoryBars } from './lists/CategoryBars';
+
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';
@@ -65,6 +72,7 @@ export { TickRow } from './tasks/TickRow';
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
 export { MonthGrid } from './calendar/MonthGrid';
+export { SpendCalendar } from './calendar/SpendCalendar';
 export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 

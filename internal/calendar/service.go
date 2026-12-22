@@ -94,6 +94,7 @@ func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.P
 			out = append(out, more...)
 		}
 	}
+	out = mergeSame(out)
 	slices.SortStableFunc(out, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
 	return out, nil
 }
@@ -111,9 +112,16 @@ func shown(e *event, local home.Local) home.Event {
 	if e.PersonID != nil {
 		out.PersonIDs = []int64{*e.PersonID}
 	}
+	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
+	if e.PersonID != nil {
+		source.PersonID = *e.PersonID
+	}
 	if e.Shows == showsBusy {
 		out.Title, out.Masked = "Busy", true
+		// A calendar that shows only its times does not give its name away.
+		source.Name = "Busy"
 	}
+	out.Sources = []home.EventFeed{source}
 	if out.Title == "" {
 		out.Title = "No title"
 	}
@@ -127,6 +135,7 @@ func shown(e *event, local home.Local) home.Event {
 
 // Routes are the module's endpoints.
 func (s *Service) Routes(api huma.API) {
+	s.soundsRoutes(api)
 	huma.Register(api, kit.Op("list-calendar-events", http.MethodGet, "/calendar/events",
 		"The calendar for a range of days", "Calendar", auth.CapWall,
 		kit.Describe("Every event that touches the days asked for, earliest first. While a screen keeps asking, "+
@@ -151,7 +160,9 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("set-calendar-event", http.MethodPut, "/calendar/events/{id}",
 		"Change an event", "Calendar", auth.CapParent,
 		kit.Describe("Changes it in Google. One occurrence of a repeating event is changed on its own, or every "+
-			"occurrence with series. Naming another calendar moves it there."),
+			"occurrence with series. Naming another calendar moves it there. Repeats sets how it repeats for every "+
+			"occurrence (so with series), \"never\" stops it repeating, and on an event that happens once it starts it "+
+			"repeating from that event."),
 		kit.Tells("calendar.event_changed", ID)), s.setEvent)
 	huma.Register(api, kit.Op("remove-calendar-event", http.MethodDelete, "/calendar/events/{id}",
 		"Remove an event", "Calendar", auth.CapParent,
@@ -196,10 +207,15 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	if people == nil {
 		people = []int64{}
 	}
+	sources := make([]wire.CalendarEventSource, 0, len(e.Sources))
+	for _, f := range e.Sources {
+		sources = append(sources, wire.CalendarEventSource{FeedID: f.FeedID, FeedName: f.Name, PersonID: f.PersonID})
+	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
+		Sources: sources,
 	}
 }
 

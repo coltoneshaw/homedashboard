@@ -25,6 +25,7 @@ import {
   MealCard,
   MealWeek,
   MonthGrid,
+  SpendCalendar,
   Notice,
   PaceBar,
   PageBar,
@@ -45,6 +46,11 @@ import {
   TextLink,
   ThemedMantine,
   TickRow,
+  CategoryBars,
+  ListRow,
+  RowList,
+  countOf,
+  rowsForSize,
   Tile,
   TileGrid,
   Title,
@@ -339,6 +345,18 @@ export function DesignPage() {
           >
             <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
           </Specimen>
+          <Specimen
+            name="SpendCalendar"
+            use="A month as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are dashed, today is ringed. The caller says what the picture means."
+          >
+            <SpendCalendar
+              month={'2026-12-01'}
+              passedDays={14}
+              today={14}
+              levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
+              label="Sample activity on each day of December"
+            />
+          </Specimen>
         </Tile>
 
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
@@ -363,6 +381,34 @@ export function DesignPage() {
                 }}
                 color={haley.color}
                 aside={<Badge tone="family">Weekly</Badge>}
+              />
+            </Specimen>
+            <Specimen
+              name="RowList"
+              use="The rows of a list tile: a name, a detail, a value at the end, and 'And N more' when the tile is too small for them all. rowsForSize says how many fit; countOf says '1 transaction' or '3 transactions'."
+            >
+              <RowList label="Pots" total={5}>
+                {['Holiday', 'Car'].slice(0, rowsForSize('2x1', [3, 7, 11])).map((name, index) => (
+                  <ListRow
+                    key={name}
+                    name={name}
+                    detail={countOf(index + 1, 'transaction')}
+                    value={<Badge tone="plain">{index === 0 ? '50%' : '80%'}</Badge>}
+                  />
+                ))}
+              </RowList>
+            </Specimen>
+            <Specimen
+              name="CategoryBars"
+              use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal colour otherwise. An amount shows only for a row that has one."
+            >
+              <CategoryBars
+                label="Sample limits"
+                categories={[
+                  { id: 'a', name: 'Alpha', percent: 40, amount: '40 of 100' },
+                  { id: 'b', name: 'Beta', percent: 90, amount: '90 of 100' },
+                  { id: 'c', name: 'Gamma', percent: 120, amount: '120 of 100' },
+                ]}
               />
             </Specimen>
             <Specimen
