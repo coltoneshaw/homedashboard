@@ -8,6 +8,7 @@ export const leaveTimesWidget = defineWidget({
   sizes: ['2x2', '2x1', '2x3'],
   parse: noSettings,
   Component: LeaveTimes,
+  emptyState: { 'GET /today/leave-times': () => ({ leaveTimes: [] }) },
 });
 
 export const tomorrowsPlanWidget = defineWidget({
@@ -17,4 +18,5 @@ export const tomorrowsPlanWidget = defineWidget({
   sizes: ['2x2', '2x1', '2x3'],
   parse: noSettings,
   Component: TomorrowsPlan,
+  emptyState: { 'GET /today/tomorrow': () => ({ date: '2026-12-15', items: [], more: 0 }) },
 });
