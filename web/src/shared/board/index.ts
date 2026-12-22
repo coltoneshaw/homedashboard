@@ -25,7 +25,6 @@ export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
 export { useFamily, usePeopleIds } from './useFamily';
 export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
-export { MoreForParentsLine } from './MoreForParentsLine';
 export { useAskParent } from './useAskParent';
 export { useAskWho } from './useAskWho';
 export { resetHere, useHere } from './useHere';
