@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { ApiError } from '@/lib/api';
 import type { BoardItem, Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 import { useResetBoard, useSaveBoard, useSaveBoardAs, useSavedBoard } from './useSavedBoard';
@@ -289,7 +290,9 @@ export function useBoardLayout(
     },
     isFollowing: follows !== undefined,
     isKept,
-    canArrange: saved.data ? saved.data.canArrange : saved.isError,
+    canArrange: saved.data
+      ? saved.data.canArrange
+      : saved.error !== null && !(saved.error instanceof ApiError),
     canArrangeTemplate: shared?.canArrange ?? false,
     ...(failed && { saveError: failed.message }),
     has: (id) => items.some((placement) => placement.id === id),

@@ -125,7 +125,6 @@ async function drawAndOpenGallery(expected: readonly string[]) {
 describe('a widget that needs another module on', () => {
   beforeEach(() => {
     localStorage.clear();
-    resetBoards();
   });
 
   it('skips a placed tile while a needed module is off, and puts it back', async () => {

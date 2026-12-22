@@ -9,7 +9,7 @@ import { session } from '@/test/wireFixtures';
 import type { ConnectionState, Session } from '@/lib/wire';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
-import { resetBoards, useBoardLayout } from './boardStore';
+import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { ArrangeButton } from './ArrangeButton';
@@ -93,7 +93,6 @@ function show(defaults: readonly Placement[], Shown = Page) {
 
 describe('widgets of a connection that is off', () => {
   beforeEach(() => {
-    resetBoards();
     localStorage.clear();
     server.states = [];
     server.who = session();

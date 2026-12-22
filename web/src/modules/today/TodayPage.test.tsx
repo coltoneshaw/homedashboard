@@ -1,16 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { resetBoards } from '@/shared/board';
+import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { calendarEvent, personList } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
 
 describe('TodayPage', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('shows the day, dinner, each person and the days ahead', async () => {
     // The calendar's tiles are real: the rest of Today is still a draft.
     stubApi({

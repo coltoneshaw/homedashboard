@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
-import { Board, resetBoards, resetHere, useBoardLayout } from '@/shared/board';
+import { Board, useBoardLayout } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
@@ -40,10 +40,6 @@ function LinkedBoard() {
 }
 
 describe('PlaygroundPage', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('starts with one of each tile a parent fills in', () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     expect(screen.getByRole('heading', { name: 'Widget playground' })).toBeVisible();
@@ -248,13 +244,6 @@ function playground({
 }
 
 describe('PlaygroundPage, every part together', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-  afterEach(() => {
-    resetHere();
-  });
-
   it('shows someone who may arrange a board for one thing, with its kept tile and the square', async () => {
     playground();
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });

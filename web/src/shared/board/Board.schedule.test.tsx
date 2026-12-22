@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Text } from '@/shared/ds';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { Board } from './Board';
-import { resetBoards, useBoardLayout } from './boardStore';
+import { useBoardLayout } from './boardStore';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
 import { defineWidget, noSettings } from './widget';
@@ -75,10 +75,6 @@ function at(hour: number, minute = 0) {
 const bodies = () => screen.queryAllByText(/ body$/).map((each) => each.textContent);
 
 describe('Board with times', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('shows the morning tile and lets the others fill the space', async () => {
     at(7, 30);
     renderUi(<Wall />);

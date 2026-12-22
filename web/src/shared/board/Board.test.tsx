@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
 import { useAskParent, useModuleSettings, useSaveModuleSettings } from '@/shared/board';
 import type { BoardSubject } from '@/shared/board';
@@ -87,10 +87,6 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
 const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
 
 describe('Board', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('draws each tile with its widget, in the shape the layout gives it', () => {
     renderUi(<SampleBoard />);
     expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex']);
@@ -387,10 +383,6 @@ function widenByOneCell(name: string) {
 }
 
 describe('A tile the board keeps', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('draws a kept tile on a board nobody has arranged', () => {
     renderUi(<KeptBoard />);
     expect(labels()).toEqual(['Clock at 1x1', 'Feed Rex', 'Feed Tom']);
@@ -592,10 +584,6 @@ const templateTiles: BoardItem[] = [
 ];
 
 describe('A board that starts from another', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('starts from the template when it has no arrangement of its own', async () => {
     twoBoards({
       template: {
@@ -853,10 +841,6 @@ const offered = async () => {
 };
 
 describe('A board for one thing', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it("hands the board's subject to every tile", () => {
     renderUi(
       <ThingBoard
@@ -1084,10 +1068,6 @@ const rex: Placement = {
 };
 
 describe('The "Add a widget" square', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('shows whoever may arrange the square after the last tile, without arranging', async () => {
     serve();
     renderUi(<SamplePage />);
