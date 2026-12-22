@@ -36,14 +36,20 @@ Merging the release pull request tags the commit `vX.Y.Z` and makes a draft GitH
 
 1. checks the tag is semver and on main,
 2. runs the gate on that commit (the same Makefile targets as CI),
-3. builds the image with `VERSION` set to the tag and checks `homedashboard version` says it,
-4. and only when all of that is green, pushes `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z` and publishes the release with the image's digest in its notes.
+3. builds the image with `VERSION` set to the tag and checks `homedashboard version` says it, and reports the tarball's sha256 as an output of the `image` job,
+4. and only when all of that is green, downloads the artifact by its id, checks the tarball against that output (not against a file in the artifact), then pushes `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z` and publishes the release with the image's digest in its notes.
 
 A failed run publishes nothing. Fix the cause on main through a pull request; the next release pull request carries it.
 
 ## 4. Deploy
 
 Only a published release is deployed, by its tag or the digest in its notes, never a branch or a checkout. There is no staging or production yet, so release.yml has no deploy job, only a marked placeholder where one goes.
+
+## Release path hardening
+
+- Every action in `release.yml` and `release-please.yml` is pinned to a commit SHA with its version in a comment. Dependabot keeps them current; check the SHA belongs to the tag when it bumps one.
+- `release-please.yml` only runs in `coltoneshaw/homedashboard`, and only once `RELEASE_APP_CLIENT_ID` is set. The App's key is read by that one step.
+- The App can create tags, so a tag ruleset on `v*` (only the App may create, nobody may update or delete) is what stops anyone else starting `release.yml`. That setting is Colton's to make.
 
 ## Rules for agents
 
