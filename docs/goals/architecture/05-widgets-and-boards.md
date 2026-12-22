@@ -48,7 +48,7 @@ goals.everything                    "Goals"            parent: none
 |---|---|
 | A goal's id | Its **series id**. A goal that is done again or replaced shares the series id of the goal before it, so its tile, its board, its visibility rule and its published number carry over with no board write. |
 | A container's id | Never changes, put away or not. |
-| `Open` | True for every thing. There is no type-based rule: a goal fed by a budget is open like any other. The new-goal form may start "Who sees it" on "Parents only" when the offer says so; that is a prefill and writes an ordinary rule (section 11.5). |
+| `Open` | True for every thing. There is no type-based rule: a goal fed by a budget is open like any other. The new-goal form may start "Who sees it" on "Parents only" when the offer says so; that is a prefill and writes an ordinary rule, unless the offer locks it (section 11.5). |
 | The chain asked of `kit.Sees` | The goal, each container above it, then `goals.everything`. The nearest rule decides. |
 | What a widget does about it | Nothing. A widget never hides what the server sent and never reads a rule. A thing the reader may not see is in no answer, so it is in no list, no count and no gallery choice. |
 
@@ -544,7 +544,7 @@ After a save the form closes and the new goal's sheet opens on its own board.
 | Some of the kids, picked by face | A rule on the goal naming them. |
 
 - Anything but the first is sent with the create and written in the same transaction through `kit.Show` (S3, new), so a goal is never visible to the wrong reader between two requests.
-- **All goals are treated the same.** There is no rule by type. When an offer declares the parents as its audience, the field **starts** on "Parents only"; the person making the goal may change it. When they widen it, the form says once what that means: "Everyone who sees this goal sees its amounts."
+- **All goals are treated the same.** There is no rule by type. When an offer declares the parents as its audience, the field **starts** on "Parents only"; the person making the goal may change it. When they widen it, the form says once what that means: "Everyone who sees this goal sees its amounts." When the offer locks it (`AudienceLocked`, Money's two offers, which read real amounts), the field shows "Parents only" with no way to change it ([10-decisions.md](10-decisions.md), R12.6).
 - A template cannot skip this step.
 - After creation, who sees a goal is changed in Admin under Visibility, like every module's things. The goal's settings say who sees it in words and link there.
 
