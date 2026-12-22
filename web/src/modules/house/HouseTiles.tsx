@@ -16,7 +16,7 @@ import {
   IconWashMachine,
   IconWind,
 } from '@tabler/icons-react';
-import { useOpenSheet, WidgetTile } from '@/shared/board';
+import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Button, IconButton, Panel, Sheet, Text, Tile, Title, Icon } from '@/shared/ds';
 import {
@@ -295,23 +295,6 @@ export function AroundTile() {
         />
       </Stack>
     </Tile>
-  );
-}
-
-/**
-Says the House tiles are sample content until Home Assistant is connected.
-*/
-export function SampleNoticeTile() {
-  return (
-    <WidgetTile
-      label="Home Assistant"
-      emphasis="quiet"
-      notConnected={{
-        title: 'This is sample content',
-        detail:
-          'The real lights, locks, speakers and cameras show up here once Home Assistant is connected.',
-      }}
-    />
   );
 }
 

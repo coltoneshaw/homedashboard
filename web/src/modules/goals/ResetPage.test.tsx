@@ -19,11 +19,6 @@ describe('ResetPage', () => {
     expect(screen.getByText('7 of 9')).toBeVisible();
   });
 
-  it('says it is sample content', () => {
-    renderUi(<ResetPage />, { route: '/goals/reset' });
-    expect(screen.getByText('This is sample content')).toBeVisible();
-  });
-
   it('checks in on a shared goal from the list', async () => {
     renderUi(<ResetPage />, { route: '/goals/reset' });
     expect(screen.getByText('8 weeks since the last one')).toBeVisible();

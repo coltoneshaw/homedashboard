@@ -167,7 +167,7 @@ describe('widgets of a connection that is off', () => {
     expect(screen.queryByText(/YNAB/)).not.toBeInTheDocument();
   });
 
-  it('stay, and the page says it is sample, while the connection holds only seeded rows', async () => {
+  it('stay while the connection holds only seeded rows', async () => {
     server.states = [
       connection('ynab', 'YNAB', 'needs_connecting', true),
       connection('actual', 'Actual Budget', 'planned'),
@@ -175,10 +175,10 @@ describe('widgets of a connection that is off', () => {
     show(both, BankPage);
     expect(await screen.findByText('Budget tile')).toBeInTheDocument();
     expect(screen.queryByText('Nothing to show here yet')).not.toBeInTheDocument();
-    expect(await screen.findByText('This is sample content')).toBeInTheDocument();
+    expect(screen.queryByText('This is sample content')).not.toBeInTheDocument();
   });
 
-  it('go again, with the sample note, once a real account is connected', async () => {
+  it('go again once a real account is connected', async () => {
     server.states = [connection('ynab', 'YNAB', 'connected', false)];
     show(both, BankPage);
     expect(await screen.findByText('Budget tile')).toBeInTheDocument();

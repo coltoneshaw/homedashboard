@@ -5,7 +5,6 @@ import {
   FridayTile,
   HomeShelfTile,
   NewShelfTile,
-  SampleFilmsTile,
   SearchTile,
   WaitingTile,
 } from './MoviesTiles';
@@ -56,14 +55,6 @@ export const newShelfWidget = defineWidget({
   sizes: ['4x1', '4x2', '3x2', '6x1', '2x2'],
   parse: noSettings,
   Component: NewShelfTile,
-});
-
-export const sampleFilmsWidget = defineWidget({
-  id: 'movies.notice',
-  name: 'Sample films notice',
-  sizes: ['2x1', '1x1', '3x1'],
-  parse: noSettings,
-  Component: SampleFilmsTile,
 });
 
 export const filmSheet = defineSheet({ id: 'movies.film', Component: FilmSheet });

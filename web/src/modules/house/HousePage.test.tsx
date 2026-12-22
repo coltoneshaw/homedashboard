@@ -5,7 +5,7 @@ import { renderUi, stubApi } from '@/test/renderUi';
 import { HousePage } from './HousePage';
 
 describe('HousePage', () => {
-  it('shows the rooms, speakers, cameras, house signals and the sample notice', () => {
+  it('shows the rooms, speakers, cameras, and house signals', () => {
     renderUi(<HousePage />, { route: '/house' });
     expect(screen.getByRole('heading', { name: 'House' })).toBeVisible();
     expect(screen.getByText('7 of 16 on')).toBeVisible();
@@ -14,8 +14,6 @@ describe('HousePage', () => {
     expect(screen.getByText('Jingle Bell Rock')).toBeVisible();
     expect(screen.getByText('Driveway')).toBeVisible();
     expect(screen.getByText('3 need a look')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'This is sample content' })).toBeVisible();
-    expect(screen.getByText(/once Home Assistant is connected/)).toBeVisible();
   });
 
   it('turns a whole room off and on', async () => {

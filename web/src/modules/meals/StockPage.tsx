@@ -35,7 +35,7 @@ export function StockPage() {
   };
 
   return (
-    <Page isSample>
+    <Page>
       <Stack gap="md" flex={1}>
         <Tile label="Add something" tone="sun" h="auto">
           <Group gap="sm" align="flex-end">

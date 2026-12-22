@@ -14,14 +14,10 @@ import type { DaySettings } from './CalendarTiles';
 import { WeatherPreview, WeatherTile } from './WeatherTile';
 import type { WeatherSettings } from './WeatherTile';
 
-// Their events are the seeded calendars' until a real Google account is connected.
-const GOOGLE = ['google_calendar'] as const;
-
 const noEvents = { 'GET /calendar/events': () => ({ events: [] }) };
 
 export const dayWidget = defineWidget({
   id: DAY,
-  sampleOf: GOOGLE,
   name: "Everyone's day",
   sizes: ['2x3', '2x2', '1x3', '3x3'],
   ...fieldSettings<DaySettings>({
@@ -42,7 +38,6 @@ export const dayWidget = defineWidget({
 
 export const weekWidget = defineWidget({
   id: WEEK,
-  sampleOf: GOOGLE,
   name: 'This week',
   sizes: ['4x1', '3x1', '6x1', '2x1'],
   parse: noSettings,
@@ -53,7 +48,6 @@ export const weekWidget = defineWidget({
 
 export const monthWidget = defineWidget({
   id: MONTH,
-  sampleOf: GOOGLE,
   name: 'This month',
   sizes: ['4x2', '3x2', '6x2', '4x3'],
   parse: noSettings,

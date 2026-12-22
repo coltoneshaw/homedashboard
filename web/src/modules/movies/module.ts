@@ -7,7 +7,6 @@ import {
   fridayWidget,
   homeShelfWidget,
   newShelfWidget,
-  sampleFilmsWidget,
   searchWidget,
   waitingWidget,
 } from './widgets';
@@ -27,7 +26,6 @@ export const moviesModule = defineModule({
     newShelfWidget,
     waitingWidget,
     comingWidget,
-    sampleFilmsWidget,
   ],
   sheets: [filmSheet],
 });

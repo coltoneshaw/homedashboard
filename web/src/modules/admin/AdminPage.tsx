@@ -133,8 +133,7 @@ function Overview() {
 
 /**
 The admin area: plain forms and tables for a laptop or phone. Its sections
-are the family, whatever each module brings, and the dashboard's own, all
-on sample data for now.
+are the family, whatever each module brings, and the dashboard's own.
 */
 export function AdminPage() {
   const [isMenuOpen, menu] = useDisclosure(false);

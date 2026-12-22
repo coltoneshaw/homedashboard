@@ -751,20 +751,6 @@
           "notices": [
             "house.garage"
           ]
-        },
-        {
-          "id": "house.notice",
-          "name": "Sample content notice",
-          "sizes": [
-            "1x1",
-            "2x1",
-            "3x1"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": false,
-          "notices": []
         }
       ],
       "sheets": [
@@ -868,20 +854,6 @@
             "2x1",
             "1x1",
             "1x2"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": false,
-          "notices": []
-        },
-        {
-          "id": "movies.notice",
-          "name": "Sample films notice",
-          "sizes": [
-            "2x1",
-            "1x1",
-            "3x1"
           ],
           "isRepeatable": false,
           "settings": [],
