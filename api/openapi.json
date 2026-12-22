@@ -1528,6 +1528,79 @@
         ],
         "type": "object"
       },
+      "MadeBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "madeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "madeBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "madeAt"
+        ],
+        "type": "object"
+      },
+      "MadeBoardInput": {
+        "additionalProperties": false,
+        "properties": {
+          "everyone": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "everyone"
+        ],
+        "type": "object"
+      },
+      "MadeBoardList": {
+        "additionalProperties": false,
+        "properties": {
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/MadeBoard"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "boards"
+        ],
+        "type": "object"
+      },
+      "MadeBoardRename": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "Module": {
         "additionalProperties": false,
         "properties": {
@@ -5147,6 +5220,230 @@
         "summary": "The log as JSON Lines",
         "tags": [
           "Logs"
+        ]
+      }
+    },
+    "/made-boards": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nIn the order they were made, cut down to the boards whoever asks may see (Admin, Visibility). A board someone may not see is left out and its address answers 404.",
+        "operationId": "list-made-boards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoardList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The boards a parent made",
+        "tags": [
+          "Boards"
+        ]
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe key is picked from the name. A new board is for the parents alone unless everyone is true.",
+        "operationId": "make-board",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MadeBoardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoard"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a board",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.made",
+        "x-topics": [
+          "dashboard",
+          "visibility",
+          "modules"
+        ]
+      }
+    },
+    "/made-boards/{key}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nParents only. The board, its arrangement, its tiles and who sees it go. What the tiles showed is untouched. There is no undo.",
+        "operationId": "remove-board",
+        "parameters": [
+          {
+            "description": "The board's key",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The board's key",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a board a parent made",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.removed",
+        "x-topics": [
+          "dashboard",
+          "visibility",
+          "modules"
+        ]
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nParents only. Its key does not change.",
+        "operationId": "rename-board",
+        "parameters": [
+          {
+            "description": "The board's key",
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The board's key",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MadeBoardRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MadeBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Rename a board a parent made",
+        "tags": [
+          "Boards"
+        ],
+        "x-event": "board.renamed",
+        "x-topics": [
+          "dashboard",
+          "visibility"
         ]
       }
     },
