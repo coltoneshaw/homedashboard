@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
 Browser tests: the real binary, the real bundle and a real database, driven
@@ -23,6 +23,28 @@ export default defineConfig({
   // One server and one database: the tests share them, so they take turns.
   workers: 1,
   reporter: [['list']],
+  // Every spec runs at all three sizes, so it is written once. The names are
+  // what `e2e/sizes.ts` and the screenshots use. The wall is the 4K panel at
+  // 1.5x scaling (2560 x 1440 layout); the phone is touch with a mobile UA.
+  projects: [
+    {
+      name: 'wall',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 2560, height: 1440 } },
+    },
+    {
+      name: 'laptop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'phone',
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+  ],
   globalSetup: './e2e/seed.ts',
   use: {
     baseURL,

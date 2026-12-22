@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './shots';
 import { test as wall } from './wall';
 
 // What only a real browser on the real binary can show: the bundle loads,
