@@ -387,11 +387,29 @@ func TestUpdatePersonDecidesFromTheLockedRow(t *testing.T) {
 		go func() {
 			status <- apitest.Do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in).StatusCode
 		}()
-		select {
-		case got := <-status:
-			t.Errorf("the update did not wait for the held row: status %d", got)
-			return nil
-		case <-time.After(300 * time.Millisecond):
+		// Commit only once the request is blocked on the held row, which
+		// Postgres reports as a backend waiting on a lock. A fixed sleep let
+		// a slow machine commit first, and the request then met a session
+		// that was already a kid.
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			select {
+			case got := <-status:
+				t.Errorf("the update did not wait for the held row: status %d", got)
+				return nil
+			default:
+			}
+			waiting, err := store.QueryOne(ctx, ts.DB, "count backends waiting on a lock", store.Value[int],
+				`SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+			if err != nil {
+				return err
+			}
+			if waiting > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Error("the update never waited on the held row")
+				return nil
+			}
 		}
 		_, err = ts.DB.PersonUpdateTx(ctx, tx, haley.ID, store.PersonParams{
 			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: "kid",
