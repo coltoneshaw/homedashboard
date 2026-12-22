@@ -20,6 +20,7 @@ export { BoardPage } from './BoardPage';
 export { BoardSheet } from './BoardSheet';
 export { Page } from './Page';
 export { OffBoard } from './OffBoard';
+export { offeredOn } from './offers';
 export { createRegistry, useRegistry } from './registry';
 export { RegistryProvider } from './RegistryProvider';
 export { defineSheet } from './sheet';

@@ -39,8 +39,9 @@ import {
 // Budget: it shows when either is on.
 const BUDGET = ['ynab', 'actual'] as const;
 
-// The budget's own tiles show what the server sends whoever is at the
-// screen, so they go on any board. The goals on the Money board are the
+// The family's budget tiles are for the parents: they are offered only on a
+// parents' board, so a child's gallery lists the child's own tiles below. The
+// server still sends each reader only what a parent has let them see. The goals on the Money board are the
 // goals module's own `goals.goal` tile, placed there by id: Money declares
 // none of them.
 
@@ -62,6 +63,7 @@ const nothingSpent = {
 
 export const budgetUsedWidget = defineWidget({
   id: 'money.used',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'Budget used',
   sizes: ['1x1', '2x1', '2x2'],
@@ -73,6 +75,7 @@ export const budgetUsedWidget = defineWidget({
 
 export const daysLeftWidget = defineWidget({
   id: 'money.days',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'Days left',
   sizes: ['1x1'],
@@ -84,6 +87,7 @@ export const daysLeftWidget = defineWidget({
 
 export const budgetWidget = defineWidget({
   id: 'money.budget',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'Against the limits',
   sizes: ['2x2', '2x1', '1x1'],
@@ -95,6 +99,7 @@ export const budgetWidget = defineWidget({
 
 export const yearSoFarWidget = defineWidget({
   id: 'money.year',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'How the year is going',
   sizes: ['2x1', '3x1', '1x1'],
@@ -108,6 +113,7 @@ export const yearSoFarWidget = defineWidget({
 
 export const spendCalendarWidget = defineWidget({
   id: 'money.spending',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'Spending day by day',
   sizes: ['2x2', '2x1', '1x1'],
@@ -119,6 +125,7 @@ export const spendCalendarWidget = defineWidget({
 
 export const wentWidget = defineWidget({
   id: 'money.went',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'Where the money went',
   sizes: ['2x1', '1x1', '2x2'],
@@ -130,6 +137,7 @@ export const wentWidget = defineWidget({
 
 export const savingsWidget = defineWidget({
   id: 'money.savings',
+  isParentsOnly: true,
   needs: BUDGET,
   name: 'All savings',
   sizes: ['2x1', '1x1'],

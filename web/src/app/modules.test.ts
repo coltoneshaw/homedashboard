@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRegistry, templateProblems, type Module } from '@/shared/board';
+import { createRegistry, offeredOn, templateProblems, type Module } from '@/shared/board';
 import { offerModule } from '@/test/offerModule';
 import { modules } from './modules';
 
@@ -31,13 +31,9 @@ describe('modules', () => {
     }
   });
 
-  it("offers Money's budget on any board and has no tile for the parents alone", () => {
+  it("offers a kid's page only the kid's Money tiles, and the parents' Money board the family's", () => {
     const widgets = modules.find((module) => module.id === 'money')?.widgets ?? [];
-    // The budget's tiles show what the server sends their reader, so nothing here holds them back.
-    const open = widgets
-      .filter((widget) => !widget.isParentsOnly && !widget.isPersonal)
-      .map((widget) => widget.id);
-    expect(open).toEqual([
+    const family = [
       'money.used',
       'money.days',
       'money.budget',
@@ -45,8 +41,18 @@ describe('modules', () => {
       'money.went',
       'money.savings',
       'money.year',
-    ]);
-    expect(widgets.length).toBeGreaterThan(open.length);
+    ];
+    const subject = { kind: 'person', id: '3' };
+    const onKidPage = widgets.filter(offeredOn({ subject })).map((widget) => widget.id);
+    expect(onKidPage.length).toBeGreaterThan(0);
+    expect(onKidPage.every((id) => id.startsWith('money.kid.'))).toBe(true);
+    const onMoneyBoard = widgets
+      .filter(offeredOn({ isParentsBoard: true }))
+      .map((widget) => widget.id);
+    expect(onMoneyBoard).toEqual(expect.arrayContaining(family));
+    expect(widgets.filter((widget) => widget.isParentsOnly).map((widget) => widget.id)).toEqual(
+      family,
+    );
   });
 
   it('gives every widget a parent fills in fields to fill and a picture for the gallery', () => {
