@@ -164,6 +164,16 @@ func TestWhoMayLogAGoal(t *testing.T) {
 		t.Fatalf("the read does not say Alex entered Jo's: %+v", listed.Entries)
 	}
 
+	// The to-do list is no way round these rules: a kid ticks no one else's
+	// ask, and a bare screen ticks nobody's.
+	ids := goalTodoIDs(t, finn)
+	if len(ids) == 0 {
+		t.Fatal("Finn has no ask on his list")
+	} else {
+		apitest.WantStatus(t, tick(t, w.asKid(t, w.wren), ids[0], entriesDay, w.finn.ID), http.StatusForbidden)
+		apitest.WantStatus(t, tick(t, w.wall(t), ids[0], entriesDay, 0), http.StatusConflict)
+	}
+
 	// A bare screen, a person who does not exist, and a proxy with no one linked.
 	wall := w.wall(t)
 	for _, in := range []wire.GoalEntryInput{amount(1), forPerson(amount(1), w.finn), forPerson(amount(1), w.alex)} {
