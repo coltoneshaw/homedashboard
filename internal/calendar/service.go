@@ -135,6 +135,7 @@ func shown(e *event, local home.Local) home.Event {
 
 // Routes are the module's endpoints.
 func (s *Service) Routes(api huma.API) {
+	s.soundsRoutes(api)
 	huma.Register(api, kit.Op("list-calendar-events", http.MethodGet, "/calendar/events",
 		"The calendar for a range of days", "Calendar", auth.CapWall,
 		kit.Describe("Every event that touches the days asked for, earliest first. While a screen keeps asking, "+

@@ -2696,6 +2696,129 @@
         ],
         "type": "object"
       },
+      "Sounds": {
+        "additionalProperties": false,
+        "properties": {
+          "calendars": {
+            "items": {
+              "$ref": "#/components/schemas/SoundsFeed"
+            },
+            "type": "array"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "quietHours": {
+            "$ref": "#/components/schemas/SoundsQuietHours"
+          },
+          "quietNow": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted",
+          "quietHours",
+          "quietNow",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "SoundsFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "chime": {
+            "type": "boolean"
+          },
+          "feedId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "minutesBefore": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedId",
+          "name",
+          "chime",
+          "minutesBefore"
+        ],
+        "type": "object"
+      },
+      "SoundsFeedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "chime": {
+            "type": "boolean"
+          },
+          "feedId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minutesBefore": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feedId",
+          "chime",
+          "minutesBefore"
+        ],
+        "type": "object"
+      },
+      "SoundsInput": {
+        "additionalProperties": false,
+        "properties": {
+          "calendars": {
+            "items": {
+              "$ref": "#/components/schemas/SoundsFeedInput"
+            },
+            "type": "array"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "quietHours": {
+            "$ref": "#/components/schemas/SoundsQuietHours"
+          }
+        },
+        "required": [
+          "muted",
+          "quietHours",
+          "calendars"
+        ],
+        "type": "object"
+      },
+      "SoundsQuietHours": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "end": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "start",
+          "end"
+        ],
+        "type": "object"
+      },
       "StarBank": {
         "additionalProperties": false,
         "properties": {
@@ -3825,6 +3948,106 @@
           "Calendar"
         ],
         "x-event": "calendar.feed_changed",
+        "x-module": "calendar",
+        "x-topics": [
+          "calendar"
+        ]
+      }
+    },
+    "/calendar/sounds": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nMute, quiet hours and which calendars chime, merged with the calendars on the wall. quietNow says whether quiet hours are on and it is inside them, by the household's clock.",
+        "operationId": "get-calendar-sounds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sounds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The wall's sound settings",
+        "tags": [
+          "Calendar"
+        ],
+        "x-module": "calendar"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces the settings. A feed id that is not a calendar is dropped; a calendar left out does not chime.",
+        "operationId": "set-calendar-sounds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoundsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sounds"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change the wall's sound settings",
+        "tags": [
+          "Calendar"
+        ],
+        "x-event": "calendar.sounds_changed",
         "x-module": "calendar",
         "x-topics": [
           "calendar"
