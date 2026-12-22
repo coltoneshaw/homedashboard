@@ -1,7 +1,14 @@
 import { IconCalendar } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { CalendarPage } from './CalendarPage';
-import { calendarSheet, dayWidget, monthWidget, timerWidget, weatherWidget, weekWidget } from './widgets';
+import {
+  calendarSheet,
+  dayWidget,
+  monthWidget,
+  timerWidget,
+  weatherWidget,
+  weekWidget,
+} from './widgets';
 import { CalendarAdmin } from './CalendarAdmin';
 import { SoundsAdmin } from './SoundsAdmin';
 
