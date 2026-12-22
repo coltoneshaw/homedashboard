@@ -115,7 +115,6 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `GET /logs?subject={key}&level=debug` | its entries in the log (`docs/api.md`, the log) |
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
-
 | `GET /integrations/states` | any reader: each integration's key, name and state, built by the same code as the list above. The wall uses it to hide the widgets of a connection that is off (`docs/modules.md` section 7) |
 
 A widget names the integration keys it needs (`needs` in `defineWidget`). Money names `ynab` and `actual`, and shows when either is on.

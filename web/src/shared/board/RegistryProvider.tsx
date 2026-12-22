@@ -29,7 +29,7 @@ function asSaid(module: Module, said: readonly Said[]): readonly Module[] {
 /**
 Leaves out the widgets whose every connection is off or was never set up,
 the way a module that is switched off is left out, and notes what each was
-waiting for. A connection the server does not name is off. A widget that
+waiting for. A connection that is only planned is not named, as Admin cannot set it up yet. A connection the server does not name is off. A widget that
 needs none is never touched.
 */
 function whileConnected(
@@ -45,7 +45,9 @@ function whileConnected(
       if (named.some((each) => isConnectionOn(each?.state))) return true;
       waiting.set(
         widget.id,
-        widget.needs.map((key, at) => named[at]?.name ?? key),
+        widget.needs
+          .filter((_, at) => named[at]?.state !== 'planned')
+          .map((key) => states.find((each) => each.key === key)?.name ?? key),
       );
       return false;
     });
