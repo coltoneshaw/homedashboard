@@ -39,6 +39,14 @@ func (s *Server) registerSession(api huma.API) {
 			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.startPinSession)
 
+	huma.Register(api, kit.Op("start-face-session", http.MethodPost, "/session/face", "Sign in the person whose face was tapped",
+		"Session", auth.CapWall, kit.EvenLocked(),
+		kit.Describe("For a kid with no PIN, at the wall: the same session a PIN opens, with no PIN. Sets the `hd_pin` "+
+			"cookie. Only on an enrolled screen (403 otherwise). Answers 409, with a sentence, for a person who is not "+
+			"active, a screen that is not the wall, a parent, and anyone who has a PIN: each of them types a PIN."),
+		kit.Quiet("who a screen is changes nothing another screen shows")),
+		s.startFaceSession)
+
 	huma.Register(api, kit.Op("end-pin-session", http.MethodDelete, "/session/pin", "Sign the person out", "Session",
 		auth.CapWall, kit.EvenLocked(), kit.Describe("Clears the `hd_pin` cookie. The device stays enrolled."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.endPinSession)
@@ -182,6 +190,12 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 
+	return s.signedIn(ctx, id, token, sess)
+}
+
+// signedIn answers a session just opened on the caller's device: the
+// cookie that carries it, and who the screen now is.
+func (s *Server) signedIn(ctx context.Context, id auth.Identity, token string, sess store.PinSession) (*sessionOutput, error) {
 	signedIn := auth.Identity{
 		Principal: auth.Principal{
 			Kind: auth.KindPIN, DeviceID: id.Device.ID, PersonID: sess.PersonID, Role: sess.PersonRole,
@@ -194,6 +208,29 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &sessionOutput{SetCookie: []string{s.auth.PinCookie(token).String()}, Body: body}, nil
+}
+
+type startFaceSessionInput struct {
+	Body wire.StartFaceSession
+}
+
+func (s *Server) startFaceSession(ctx context.Context, in *startFaceSessionInput) (*sessionOutput, error) {
+	id := auth.IdentityFrom(ctx)
+	if id.Device == nil {
+		// Signed in through the proxy, or a service token: there is no
+		// screen whose face was tapped.
+		return nil, kit.Fail(ctx, s.log, huma.Error403Forbidden("A face only works on an enrolled screen."))
+	}
+
+	token, sess, err := s.auth.StartFace(ctx, id.Device.ID, in.Body.PersonID)
+	err = kit.When(err, auth.ErrFaceGone, "That person is not here any more.")
+	err = kit.When(err, auth.ErrFaceNotWall, "On this screen you need a PIN.")
+	err = kit.When(err, auth.ErrFaceParent, "A parent needs a PIN.")
+	err = kit.When(err, auth.ErrFaceHasPIN, "Type your PIN.")
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	return s.signedIn(ctx, id, token, sess)
 }
 
 func (s *Server) endPinSession(ctx context.Context, _ *struct{}) (*cookieOutput, error) {

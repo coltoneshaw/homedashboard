@@ -1,0 +1,50 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* The whole: an empty track when there is nothing to count. */
+.strip {
+  display: flex;
+  overflow: hidden;
+  height: var(--drawing-bar, var(--mantine-spacing-md));
+  background: var(--wall-mark-empty, var(--wall-surface));
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-xs);
+}
+
+/* Each count takes its share of the width. The look follows the tone, as a Badge's does. */
+.segment {
+  flex: var(--count-share) 1 0;
+  min-width: 0;
+  background: var(--mantine-primary-color-filled);
+
+  & + & {
+    border-left: var(--wall-border-width) solid var(--wall-border);
+  }
+
+  &[data-tone='plain'] {
+    background: var(--wall-surface);
+  }
+
+  &[data-tone='family'] {
+    background: var(--mantine-color-sun-filled);
+  }
+
+  &[data-tone='good'] {
+    background: var(--mantine-color-green-filled);
+  }
+
+  &[data-tone='attention'] {
+    background: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  }
+
+  &[data-tone='urgent'] {
+    background: var(--mantine-color-red-filled);
+  }
+}
+
+.words {
+  font-variant-numeric: tabular-nums;
+}

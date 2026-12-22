@@ -83,6 +83,13 @@ func (db *DB) PersonGet(ctx context.Context, id int64) (Person, error) {
 		`SELECT `+personColumns+` FROM people WHERE id = $1`, id)
 }
 
+// PersonGetForUpdateTx reads a person and holds their row until the
+// transaction ends, so a role, PIN or active change waits for it.
+func (db *DB) PersonGetForUpdateTx(ctx context.Context, tx Tx, id int64) (Person, error) {
+	return QueryOne(ctx, tx, fmt.Sprintf("lock person %d", id), scanPerson,
+		`SELECT `+personColumns+` FROM people WHERE id = $1 FOR UPDATE`, id)
+}
+
 // PersonByName returns the person with exactly this name.
 func (db *DB) PersonByName(ctx context.Context, name string) (Person, error) {
 	return QueryOne(ctx, db, "get person by name", scanPerson,
@@ -108,7 +115,16 @@ func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) 
 
 // PersonUpdate replaces a person's details, leaving the PIN alone.
 func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Person, error) {
-	return QueryOne(ctx, db, fmt.Sprintf("update person %d", id), scanPerson, `
+	return db.personUpdate(ctx, db, id, p)
+}
+
+// PersonUpdateTx is PersonUpdate inside a transaction.
+func (db *DB) PersonUpdateTx(ctx context.Context, tx Tx, id int64, p PersonParams) (Person, error) {
+	return db.personUpdate(ctx, tx, id, p)
+}
+
+func (db *DB) personUpdate(ctx context.Context, q Querier, id int64, p PersonParams) (Person, error) {
+	return QueryOne(ctx, q, fmt.Sprintf("update person %d", id), scanPerson, `
 		UPDATE people
 		SET name = $2, initial = $3, color = $4, role = $5, birthday = $6, sso_subject = $7,
 		    sort_order = $8, active = $9, board_locked = $10, updated_at = $11
@@ -119,7 +135,16 @@ func (db *DB) PersonUpdate(ctx context.Context, id int64, p PersonParams) (Perso
 
 // PersonSetPinHash stores a new PIN hash, or clears the PIN when hash is nil.
 func (db *DB) PersonSetPinHash(ctx context.Context, id int64, hash *string) error {
-	return ExecOne(ctx, db, fmt.Sprintf("set pin for person %d", id),
+	return db.personSetPinHash(ctx, db, id, hash)
+}
+
+// PersonSetPinHashTx is PersonSetPinHash inside a transaction.
+func (db *DB) PersonSetPinHashTx(ctx context.Context, tx Tx, id int64, hash *string) error {
+	return db.personSetPinHash(ctx, tx, id, hash)
+}
+
+func (db *DB) personSetPinHash(ctx context.Context, q Querier, id int64, hash *string) error {
+	return ExecOne(ctx, q, fmt.Sprintf("set pin for person %d", id),
 		`UPDATE people SET pin_hash = $2, updated_at = $3 WHERE id = $1`, id, hash, db.Now())
 }
 
