@@ -86,3 +86,28 @@ func TestHowOftenATargetFallsDue(t *testing.T) {
 		})
 	}
 }
+
+// A "by a date" target is due the month it names, whatever day of it YNAB
+// says, and one with no date, or one that cannot be read, has none.
+func TestATargetIsDueInTheMonthYNABNames(t *testing.T) {
+	t.Parallel()
+	s := func(v string) *string { return &v }
+	for _, tc := range []struct {
+		name string
+		in   *string
+		want string
+	}{
+		{"none", nil, ""},
+		{"a month", s("2027-03-01"), "2027-03-01"},
+		{"a day in it", s("2027-03-17"), "2027-03-01"},
+		{"unreadable", s("soon"), ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := dueMonth(tc.in)
+			if tc.want == "" && !got.IsZero() || tc.want != "" && got.String() != tc.want {
+				t.Errorf("due = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

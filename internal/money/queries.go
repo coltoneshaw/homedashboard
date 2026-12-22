@@ -35,7 +35,9 @@ type category struct {
 	TargetPercent int
 	// TargetEvery is how many months apart the target falls due (Target.EveryMonths).
 	TargetEvery int
-	SortOrder   int
+	// TargetDue is the month the target is to be reached by, nil for none.
+	TargetDue *dates.Date
+	SortOrder int
 	// Chosen is what a parent says it is (money_category_kinds), or ''.
 	// It is not a column of the row: the reader that needs it fills it in.
 	Chosen    string
@@ -48,7 +50,7 @@ func (c *category) same(o *category) bool {
 	return c.GroupRef == o.GroupRef && c.Group == o.Group && c.Name == o.Name && c.Hidden == o.Hidden &&
 		c.BudgetedMilli == o.BudgetedMilli && c.SpentMilli == o.SpentMilli && c.SortOrder == o.SortOrder &&
 		c.BalanceMilli == o.BalanceMilli && c.TargetKind == o.TargetKind && c.TargetMilli == o.TargetMilli &&
-		c.TargetPercent == o.TargetPercent && c.TargetEvery == o.TargetEvery
+		c.TargetPercent == o.TargetPercent && c.TargetEvery == o.TargetEvery && sameDue(c.TargetDue, o.TargetDue)
 }
 
 // differs says what about the budget app's side of two rows is not the
@@ -66,7 +68,7 @@ func (c *category) differs(o *category) string {
 		{c.BudgetedMilli != o.BudgetedMilli, "set aside"},
 		{c.SpentMilli != o.SpentMilli, "spent"},
 		{c.BalanceMilli != o.BalanceMilli, "left"},
-		{c.TargetKind != o.TargetKind || c.TargetMilli != o.TargetMilli || c.TargetEvery != o.TargetEvery, "target"},
+		{c.TargetKind != o.TargetKind || c.TargetMilli != o.TargetMilli || c.TargetEvery != o.TargetEvery || !sameDue(c.TargetDue, o.TargetDue), "target"},
 		{c.TargetPercent != o.TargetPercent, "target progress"},
 		{c.SortOrder != o.SortOrder, "order"},
 	} {
@@ -78,13 +80,21 @@ func (c *category) differs(o *category) string {
 }
 
 const categoryColumns = `id, outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli,
-	balance_milli, target_kind, target_milli, target_percent, target_every_months, sort_order, created_at, updated_at`
+	balance_milli, target_kind, target_milli, target_percent, target_every_months, target_due, sort_order, created_at, updated_at`
+
+// sameDue says two targets are due the same month, or neither has a date.
+func sameDue(a, b *dates.Date) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
 
 func scanCategory(row store.Row) (category, error) {
 	var c category
 	var target string
 	err := row.Scan(&c.ID, &c.Ref, &c.Month, &c.GroupRef, &c.Group, &c.Name, &c.Hidden, &c.BudgetedMilli, &c.SpentMilli,
-		&c.BalanceMilli, &target, &c.TargetMilli, &c.TargetPercent, &c.TargetEvery, &c.SortOrder, &c.CreatedAt, &c.UpdatedAt)
+		&c.BalanceMilli, &target, &c.TargetMilli, &c.TargetPercent, &c.TargetEvery, &c.TargetDue, &c.SortOrder, &c.CreatedAt, &c.UpdatedAt)
 	c.TargetKind = source.TargetKind(target)
 	return c, err
 }
@@ -103,17 +113,17 @@ func saveCategory(ctx context.Context, q store.Querier, c *category, at time.Tim
 	return store.QueryOne(ctx, q, "save money category", scanCategory, `
 		INSERT INTO money_categories
 			(outside_ref, month, group_ref, group_name, name, hidden, budgeted_milli, spent_milli, balance_milli,
-			 target_kind, target_milli, target_percent, target_every_months, sort_order, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+			 target_kind, target_milli, target_percent, target_every_months, target_due, sort_order, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
 		ON CONFLICT (month, outside_ref) DO UPDATE
 		SET group_ref = EXCLUDED.group_ref, group_name = EXCLUDED.group_name, name = EXCLUDED.name,
 		    hidden = EXCLUDED.hidden, budgeted_milli = EXCLUDED.budgeted_milli, spent_milli = EXCLUDED.spent_milli,
 		    balance_milli = EXCLUDED.balance_milli, target_kind = EXCLUDED.target_kind,
 		    target_milli = EXCLUDED.target_milli, target_percent = EXCLUDED.target_percent,
-		    target_every_months = EXCLUDED.target_every_months, sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
+		    target_every_months = EXCLUDED.target_every_months, target_due = EXCLUDED.target_due, sort_order = EXCLUDED.sort_order, updated_at = EXCLUDED.updated_at
 		RETURNING `+categoryColumns,
 		c.Ref, c.Month, c.GroupRef, c.Group, c.Name, c.Hidden, c.BudgetedMilli, c.SpentMilli, c.BalanceMilli,
-		string(c.TargetKind), c.TargetMilli, c.TargetPercent, c.TargetEvery, c.SortOrder, at)
+		string(c.TargetKind), c.TargetMilli, c.TargetPercent, c.TargetEvery, c.TargetDue, c.SortOrder, at)
 }
 
 // listShownCategories returns the categories the budget does not hide, of

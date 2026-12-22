@@ -156,7 +156,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 
 // amountWords are the words of the amounts' fields: none of them is in an
 // answer to anyone but a parent, and the figures behind them are not either.
-var amountWords = regexp.MustCompile(`amounts|[sS]pentCents|limitCents|savedCents|targetCents|\d{5,}|412|263`)
+var amountWords = regexp.MustCompile(`amounts|[sS]pentCents|limitCents|savedCents|targetCents|neededCents|addsCents|needsCents|\d{5,}|412|263`)
 
 // Amounts go to a parent and to nobody else: not the family view, not a
 // child, not a locked wall, not a token that only reads, and not a parent

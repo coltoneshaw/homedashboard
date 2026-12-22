@@ -41,6 +41,8 @@ const nothingSpent = {
     spending: [],
     savings: [],
     went: [],
+    goals: [],
+    biggestDays: [],
   }),
 };
 
