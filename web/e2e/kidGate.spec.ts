@@ -1,0 +1,62 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test } from './wall';
+import { pins } from './family';
+
+// A kid's own PIN ask on the real binary. The ask draws before any board
+// does, so it needs its own Mantine provider; a component test wraps one
+// around everything and cannot see it missing.
+
+async function fiId(page: Page) {
+  const response = await page.request.get('/api/v1/people');
+  const { people } = (await response.json()) as {
+    people: { id: number; name: string }[];
+  };
+  const fi = people.find((person) => person.name === 'Fi');
+  if (!fi) throw new Error('the seed has no Fi');
+  return fi.id;
+}
+
+// Money's page is the parents' alone until a parent opens it. The ask is for
+// a family that has, so a parent does that here and puts it back after.
+test.describe.configure({ mode: 'serial' });
+test.beforeEach(async ({ page }) => {
+  await page.request.post('/api/v1/session/pin', { data: { pin: pins.parent } });
+  const opened = await page.request.put('/api/v1/visibility/money.page', {
+    data: { audience: 'everyone', personIds: [] },
+  });
+  expect(opened.ok()).toBe(true);
+  await page.request.delete('/api/v1/session/pin');
+});
+test.afterEach(async ({ page }) => {
+  await page.request.post('/api/v1/session/pin', { data: { pin: pins.parent } });
+  await page.request.delete('/api/v1/visibility/money.page');
+  await page.request.delete('/api/v1/session/pin');
+});
+
+const sizes = [
+  { name: 'wall', width: 1920, height: 1080 },
+  { name: 'laptop', width: 1366, height: 768 },
+  { name: 'phone', width: 390, height: 844 },
+] as const;
+
+for (const size of sizes) {
+  test(`a kid's own PIN is asked for at ${size.name} size, and no Money is fetched`, async ({
+    page,
+  }, info) => {
+    const money: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/') && request.url().includes('/money')) {
+        money.push(request.url());
+      }
+    });
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`/money?kid=${await fiId(page)}`);
+    await expect(page.getByRole('dialog').getByText("Fi's PIN")).toBeVisible();
+    await expect(page.getByText('Fi, tap your PIN to open your money')).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`kid-ask-${size.name}.png`),
+    });
+    expect(money).toEqual([]);
+  });
+}
