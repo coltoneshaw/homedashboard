@@ -1,6 +1,6 @@
 # Testing
 
-How this project is tested, what each kind of test is for, and where a new one goes. `make check` runs all of it except the browser tests.
+How this project is tested, what each kind of test is for, and where a new one goes. `make check` runs all of it except the browser tests, which CI runs.
 
 ## 1. The kinds
 
@@ -11,7 +11,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 | Frontend, a component | `make ui-test` | yes | a part of the design system, a hook, one screen's behaviour |
 | Frontend, a module end to end | `make ui-test` | yes | a module's pages, tiles and Admin as the shell mounts them, over a stubbed server |
 | Schemes | both | yes | the rules themselves: every table, query, migration, catalogue entry and theme |
-| Browser | `make ui-e2e` | no | what only the real binary in a real browser shows |
+| Browser | `make ui-e2e` | CI only | what only the real binary in a real browser shows |
 
 ## 2. Go
 
@@ -88,7 +88,9 @@ The framework is in place and deliberately almost empty.
 
 - `make ui-e2e` builds the binary, creates an empty scratch database, starts the server on its own port (it migrates as it starts), seeds the sample family, runs `web/e2e`, and drops the database. It never touches the dev database. `E2E_VERBOSE=1` shows the server's log; `E2E_BASE_URL` runs against a server that is already up.
 - `web/e2e/wall.ts` gives a spec an enrolled browser: `import { test } from './wall'`, and `page` is the wall. Asking for `asParent` too gives it after a parent's PIN.
-- It is not part of `make check` or CI.
+- Every spec runs at three sizes, as Playwright projects: `wall` (2560 x 1440), `laptop` (1440 x 900) and `phone` (390 x 844, touch, mobile). A module's e2e test asks for phone by doing nothing: write it once and it runs at all three. To run one size, `yarn test:e2e --project=phone` in `web`. A flow that only makes sense at one size says so with `test.skip(test.info().project.name !== 'wall', 'why')`.
+- `import { test } from './shots'` (or `./wall`) saves a screenshot of every test at every size to `web/e2e-screenshots/<size>/`. CI uploads the folder as the `e2e-screenshots` artifact on the run; download it to attach the three sizes to a PR.
+- It is not part of `make check`. CI runs it as the `e2e` job.
 
 What belongs here is only what a component test cannot see: the bundle loading from the binary, a deep link, cookies and enrolment across a reload, live updates between two browsers, drag and drop on a real layout. A module's own flows are `renderModule` tests, which run in milliseconds and are typed against the API.
 
