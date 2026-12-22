@@ -26,7 +26,7 @@ s3=tile(2,'c3 r2','Step 3 of 4 &middot; Who and who sees it',
  +fld('Who sees it',pills(['Same as the page it is on','Everyone','Parents only','Some of the kids'],'Everyone'))
  +'<span class="q">Everyone who sees this goal sees its amounts.</span>','')
 s4=tile(3,'c3','Step 4 of 4 &middot; Check',
- '<div class="m">Philip: read 20 books in 2027, paced by the month, everyone sees it.</div><div style="display:flex;gap:16px;align-items:center"><span class="pill">&#9745; Show on the main Goals page</span><a class="btn y push" style="margin-left:auto;height:72px;font-size:26px">Make the goal</a></div>','')
+ '<div class="m">Philip: read 20 books in 2027, paced by the month, everyone sees it.</div><div style="display:flex;gap:16px;align-items:center"><span class="pill">&#9745; Show on the main Goals page</span><a class="btn y cta push" style="margin-left:auto">Make the goal</a></div>','')
 open('../boards/V3NewGoal-steps.html','w').write(page('New goal',hd('New goal',1),'<div class="grid">%s%s%s</div>'%(s2,s3,s4),FORM_CSS))
 # Heading board
 h1=tile(1,'c3 r3','A heading with one goal for each',
@@ -36,5 +36,5 @@ h1=tile(1,'c3 r3','A heading with one goal for each',
  +fld('Every',pills(['Day','Week','Month','Year','By a date'],'Year'))
  +fld('Who sees it',pills(['Same as the page it is on','Everyone','Parents only'],'Everyone')),'')
 h2=tile(2,'c3 r3','What one save makes',
- '<div class="m">A heading, <b>Summer reading</b>, and a goal in it for each person:</div>'+''.join('<div class="row">%s<div><b>Read 20 books</b><small>%s, a year, by the month</small></div><em>0 of 20</em></div>'%(av(p,True),p) for p in ['Philip']) +'<div class="row"><span class="q">Pick more people on the left and each gets a row here.</span></div><a class="btn y push" style="align-self:flex-start;height:72px;font-size:26px">Make the heading and its goals</a>','')
+ '<div class="m">A heading, <b>Summer reading</b>, and a goal in it for each person:</div>'+''.join('<div class="row">%s<div><b>Read 20 books</b><small>%s, a year, by the month</small></div><em>0 of 20</em></div>'%(av(p,True),p) for p in ['Philip']) +'<div class="row"><span class="q">Pick more people on the left and each gets a row here.</span></div><a class="btn y cta push">Make the heading and its goals</a>','')
 open('../boards/V3NewGoal-heading.html','w').write(page('New goal, heading',hd('A heading with one goal for each',1),'<div class="grid">%s%s</div>'%(h1,h2),FORM_CSS))
