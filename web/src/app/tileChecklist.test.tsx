@@ -99,24 +99,23 @@ describe('tile checklist', () => {
       }
     });
 
-    it('6. a gallery tile draws without asking the server', () => {
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(() => {
-          throw new Error('the gallery must not fetch');
-        }),
-      );
+    it('6. a gallery tile draws without asking the server', async () => {
       if (!widget.renderPreview) return;
-      {
-        const { unmount } = render(
-          <QueryClientProvider client={new QueryClient()}>
-            <ThemedMantine surface={everyday}>
-              <MemoryRouter>{widget.renderPreview()}</MemoryRouter>
-            </ThemedMantine>
-          </QueryClientProvider>,
-        );
-        unmount();
-      }
+      const fetchSpy = vi.fn(() => {
+        throw new Error('the gallery must not fetch');
+      });
+      vi.stubGlobal('fetch', fetchSpy);
+      const { unmount } = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ThemedMantine surface={everyday}>
+            <MemoryRouter>{widget.renderPreview()}</MemoryRouter>
+          </ThemedMantine>
+        </QueryClientProvider>,
+      );
+      // Give a query the chance to start before checking.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(fetchSpy).not.toHaveBeenCalled();
+      unmount();
     });
 
     it('5. a locked screen shows no raw server error and does not crash', async () => {
@@ -129,7 +128,7 @@ describe('tile checklist', () => {
     });
 
     describe.each(widget.sizes)('size %s', (size) => {
-      it('4. says so when the server is down, and never goes blank', async () => {
+      it('4. draws something when the server is down, and never goes blank', async () => {
         serve('down');
         const { container } = draw(widget, size);
         await waitFor(() => {
