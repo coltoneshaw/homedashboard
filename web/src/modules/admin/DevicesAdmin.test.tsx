@@ -102,18 +102,23 @@ describe('DevicesAdmin', () => {
     expect(calls).toEqual(['PUT 2 Jo tablet']);
   });
 
-  it('shows the new link once after the server answers', async () => {
+  it('shows the new link once after the server answers, copies it, and drops it on close', async () => {
+    const user = userEvent.setup();
     serve({
       'POST /devices/{id}/rotate': () =>
         deviceCreated({ enrollUrl: 'https://home.example/enroll#abc' }),
     });
     renderUi(<DevicesAdmin />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: "New link for Jo's phone" }));
+    await user.click(await screen.findByRole('button', { name: "New link for Jo's phone" }));
     const confirm = await screen.findByRole('dialog', { name: "New link for Jo's phone?" });
-    await userEvent.click(within(confirm).getByRole('button', { name: 'New link' }));
+    await user.click(within(confirm).getByRole('button', { name: 'New link' }));
     const link = await screen.findByRole('dialog', { name: "New link for Jo's phone" });
     expect(within(link).getByText('https://home.example/enroll#abc')).toBeVisible();
-    await userEvent.click(within(link).getByRole('button', { name: 'Close' }));
+    expect(within(link).getByText('Open it on the screen. It works once.')).toBeVisible();
+    await user.click(within(link).getByRole('button', { name: 'Copy link' }));
+    expect(await within(link).findByText('Copied')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe('https://home.example/enroll#abc');
+    await user.click(within(link).getByRole('button', { name: 'Close' }));
     await waitFor(() => {
       expect(screen.queryByText('https://home.example/enroll#abc')).not.toBeInTheDocument();
     });

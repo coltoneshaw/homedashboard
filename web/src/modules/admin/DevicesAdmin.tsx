@@ -1,5 +1,5 @@
 import { Group, Stack } from '@mantine/core';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { IconCopy, IconPencil, IconPlus } from '@tabler/icons-react';
 import { useState } from 'react';
 import { whenWords } from '@/lib/dates';
 import type { Device } from '@/lib/wire';
@@ -14,11 +14,13 @@ import {
   Form,
   Icon,
   IconButton,
+  Panel,
   Text,
   Title,
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { useCopy } from '@/shared/ui/useCopy';
 import { AddDeviceDialog } from './AddDeviceDialog';
 import { useHousehold } from './useHousehold';
 import { useDevices, useRenameDevice, useRevokeDevice, useRotateDevice } from './useDevices';
@@ -59,6 +61,13 @@ export function DevicesAdmin() {
   const thisScreen = session.data?.deviceId;
   const isBusy = revoke.isPending || rotate.isPending;
   const failure = revoke.error ?? rotate.error ?? undefined;
+
+  const { isCopied, copy } = useCopy(link?.url ?? '');
+  // The link is shown once: closing drops it from here and from the change.
+  const closeLink = () => {
+    setLink(undefined);
+    rotate.reset();
+  };
 
   const confirm = () => {
     if (!asking || isBusy) return;
@@ -232,22 +241,33 @@ export function DevicesAdmin() {
 
       <Dialog
         opened={link !== undefined}
-        onClose={() => {
-          setLink(undefined);
-        }}
+        onClose={closeLink}
         title={link ? `New link for ${link.name}` : 'New link'}
       >
         <Stack gap="md">
-          <Text>Open this on the screen. It works once and is not shown again.</Text>
-          <Text size="sm" style={{ wordBreak: 'break-all' }}>
-            {link?.url}
-          </Text>
+          <Text>Open it on the screen. It works once.</Text>
+          <Panel kind="outlined" p="xs">
+            <Text
+              size="sm"
+              aria-label="Link"
+              style={{ userSelect: 'all', whiteSpace: 'nowrap', overflowX: 'auto' }}
+            >
+              {link?.url}
+            </Text>
+          </Panel>
           <Group justify="flex-end">
+            <Text size="sm" role="status" tone="quiet">
+              {isCopied ? 'Copied' : ''}
+            </Text>
             <Button
+              leftSection={<Icon of={IconCopy} />}
               onClick={() => {
-                setLink(undefined);
+                if (link) void copy();
               }}
             >
+              Copy link
+            </Button>
+            <Button kind="quiet" onClick={closeLink}>
               Close
             </Button>
           </Group>
