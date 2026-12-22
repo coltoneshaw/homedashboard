@@ -1,5 +1,6 @@
 import { AreaChart, DonutChart } from '@mantine/charts';
 import { Box, Group, Stack } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import { useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import {
@@ -289,6 +290,32 @@ export function SpendCalendarTile() {
 const SLICE_COLORS = ['blue.6', 'orange.5', 'teal.6', 'grape.5', 'yellow.5', 'gray.5'] as const;
 
 /**
+The size before the box has been measured, and where nothing measures (tests).
+*/
+const UNMEASURED = 96;
+
+/**
+The donut fills the square its box gives it, as the shared ring does.
+*/
+function WentDonut({ data }: { data: { name: string; value: number; color: string }[] }) {
+  const { ref, width, height } = useElementSize();
+  const across = Math.floor(Math.min(width, height)) || UNMEASURED;
+  return (
+    <Box ref={ref} flex="0 0 40%" h="100%" mih={0}>
+      <DonutChart
+        size={across}
+        style={{ width: across, height: across, minWidth: across, minHeight: across }}
+        thickness={Math.max(6, Math.round(across * 0.16))}
+        strokeWidth={0}
+        withTooltip={false}
+        chartLabel="Spent"
+        data={data}
+      />
+    </Box>
+  );
+}
+
+/**
 Where the money went: each category's share of the month's spending as a
 donut, the biggest four named beside it. Shares only, never an amount.
 */
@@ -311,14 +338,7 @@ export function WentTile() {
         }));
         return (
           <Group gap="lg" wrap="nowrap" align="center" flex={1}>
-            <DonutChart
-              size={120}
-              thickness={20}
-              strokeWidth={0}
-              withTooltip={false}
-              chartLabel="Spent"
-              data={slices}
-            />
+            <WentDonut data={slices} />
             <Stack gap="xs" flex={1} miw={0}>
               {slices.slice(0, 4).map((slice) => (
                 <Group key={slice.name} gap="xs" wrap="nowrap">
