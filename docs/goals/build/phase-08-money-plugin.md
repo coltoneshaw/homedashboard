@@ -42,7 +42,7 @@ What round 11 fixed and this phase must hold:
 | Such a goal cannot exist without the budget connected. | `Choices` has nothing to list and `Check` refuses while the ledger has never been read. |
 | Weekly and monthly spending are both worked out from transactions, so they always agree. | The spending offer answers days and never a window. `money_categories.spent_milli` is never read by an offer. |
 | A week that straddles two months is labelled as such. | Goals' label on its windows, for every weekly goal. Money does nothing. P8.5 asserts it. |
-| "Who sees it" starts on "Parents only" for a budget-linked goal. | `Audience: home.GoalAudienceParents` on both offers: a prefill, never a rule. It agrees with main, where the budget itself is closed until a parent opens it: a money goal starts as closed as the budget, and widening the goal shows that goal's amounts and opens none of the budget. |
+| A budget-linked goal is seen by parents only, and nobody can widen it. | `Audience: home.GoalAudienceParents` and `AudienceLocked: true` on both offers: a rule, not a prefill. `ValidGoalOffer` refuses a locked audience that is not parents, and refuses any offer whose unit is money without the lock. Both offers read real amounts, and [the Money README](../../money/README.md) (section 1, and the visibility table in section 8) sends real amounts to nobody but a parent; no visibility setting can open them. Goals refuses to create such a goal with `seenBy` other than parents, and refuses any later change that widens it (section 4.2, "The locked audience"). |
 | There is no automatic money rule anywhere. | Nothing in this phase writes a visibility rule. Who sees a goal is the goal's own thing chain. |
 
 ### Hard rules for every step of this phase
@@ -200,7 +200,7 @@ The offer's fields are exactly the table in [09](../architecture/09-plugins.md),
 | `For` | Household only. |
 | `Fields` | One: `account`, kind one, required, `Choices: s.accountChoices`. A category's balance is not offered in this phase ([09](../architecture/09-plugins.md), 1.10, point 1). |
 | `Hand`, `Match` | `home.GoalHandNone`; `Match` left zero. |
-| `Audience`, `CatchUp`, `Integration` | `home.GoalAudienceParents`; false; `Budget` (the existing constant). `Integration` is read by Goals for `kit.IntegrationState` only. |
+| `Audience`, `AudienceLocked`, `CatchUp`, `Integration` | `home.GoalAudienceParents`; true; false; `Budget` (the existing constant). `Integration` is read by Goals for `kit.IntegrationState` only. |
 | `Suggest` | Nil. The budget app puts targets on categories, not accounts. |
 | `Open` | `openBudget`: the label "Open in YNAB" and the budget app's front address, a constant in `offers.go`. It takes no context and builds no deep link. |
 | `accountChoices` | `listAccounts`, leaving out closed accounts. Ask `kit.Sees(ctx, s.deps.DB)` once and keep a choice only when `sight.Can(false, accountThing(ref), accountsThing)`. `Value` is the account's `outside_ref`; `Label` its name; `Thing` is `accountThing(ref)`; `Group` is "Owed" or "Held" by `isOwed(kind)`. No choice carries a balance. |
@@ -235,6 +235,15 @@ Two **new** queries in `queries.go`, each through the store helpers with named c
 
 **Likely trips.** `kit.Sees` needs the request's `ctx`; `Read` is called by a job with no principal and must not call it. `home.LocalNow` gives the household's today; do not call `time.Now()`. A balance reading for every day is deliberate ([09](../architecture/09-plugins.md), 1.10, point 2): a sparse answer breaks "a part of a range is the matching part of the whole".
 
+#### The locked audience
+
+Added by COL-298, from the security review of Money's budget connection (COL-291). Both Money offers set `AudienceLocked`, and `home.ValidGoalOffer` holds the rule on the offer side. What Goals must do with it:
+
+1. **Create.** `create-goal` from an offer with `AudienceLocked` refuses any `seenBy` but `parents`, as a 422 with a sentence; a goal made with no `seenBy` is written as parents, not as its container is seen. The form shows "Parents only" and no way to change it.
+2. **Change.** Any write that sets who sees the goal or its container (the goal's settings, a container's settings, `PUT /visibility/{thing}` on the goal's thing chain) refuses to widen it beyond parents while the goal's source is a locked offer. Narrowing is not possible, as parents is the narrowest.
+3. **Read.** Undecided. `GET /money/numbers` sends real amounts only to a parent with a fresh PIN session. Whether reading a goal made from a Money offer also needs the fresh PIN is decided with the Money README before phase 8 ships the read. If the Goals design wants these amounts shown to a parent without a PIN, that changes the Money README's rule (section 1 and section 8) and goes to Frank first; until he decides, the README's rule stands.
+4. **Test.** P8.5 row 11 walks the create and change refusals.
+
 ### 4.3 P8.3 The spending offer
 
 | Field | |
@@ -264,7 +273,7 @@ func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (
 | `Key`, `Shape`, `Direction`, `Counting` | `money.spending`; total; at most; sum. |
 | `Frames`, `Periods` | Repeating; a week or a month. The strings are the constants P2.5 declared in `home`. |
 | `Fields` | `categories` (kind many) and `group` (kind one). Neither is `Required`; `checkSpending` requires exactly one of the two. |
-| `Hand`, `Audience`, `CatchUp`, `Integration`, `Open`, `Since` | `GoalHandNone`; `GoalAudienceParents`; false (a limit is never caught up, and `ValidGoalOffer` would allow true here, so the test asserts false); `Budget`; `openBudget`; `keptSince`. |
+| `Hand`, `Audience`, `AudienceLocked`, `CatchUp`, `Integration`, `Open`, `Since` | `GoalHandNone`; `GoalAudienceParents`; true; false (a limit is never caught up, and `ValidGoalOffer` would allow true here, so the test asserts false); `Budget`; `openBudget`; `keptSince`. |
 | `categoryChoices` | `listCategoryNames` (the latest kept month, not hidden). `Value` is the category's `outside_ref`, `Label` its name, `Group` its group's name, `Thing` `categoryThing(ref)`. Kept only when `sight.Can(false, c.chain()...)`, the same question `read.go` asks. Any category P8.1's rule leaves out is not listed. |
 | `groupChoices` | One per group of the same list, by `GroupRef`. `Value` is the group's `group_ref` (the budget app's own id), `Label` its name, `Thing` `groupThing(groupRef)`, so no group name is kept in what was picked. Kept only when `sight.Can(false, groupThing(groupRef), budgetThing)`. A category whose `GroupRef` is still `''` belongs to no group that can be picked. |
 | `checkSpending` | Neither field or both: an error wrapping `kit.Invalid("Pick some categories or one group.")`. Ledger never read: refused as in P8.2. Every picked category in the latest kept month: `ok`. Some gone: `partial`, "1 of 5 categories is no longer in the budget." with the real counts. None left, or no category of the latest kept month has the picked `group_ref`: `missing`, "None of what was picked is in the budget any more." |
@@ -386,7 +395,7 @@ The fake budget holds a made-up household: two accounts (one held, one owed), th
 | 8 | Make a `money.spending` goal over a group; the fake moves a category into the group; sync and run | The goal's number rises with nothing picked again. |
 | 9 | The fake deletes one picked category; sync and run | The goal's source reads `partial`, with a sentence holding counts and no category name. |
 | 10 | As the wall (`env.AsDevice`) and as Finn, `list-goals` and `GET /money/budget` | Neither is sent any of these goals: the maker kept them to the parents. Nothing about their sources is in any list. As Jo, all are listed. The budget answers both with no category: nobody opened it. |
-| 11 | As Alex, make one more balance goal with `seenBy` everyone | The wall is sent it. There is no automatic money rule. `GET /money/budget` as the wall still holds no category: showing a goal opened none of the budget. |
+| 11 | As Alex, make one more balance goal with `seenBy` everyone; then change one of the row 3 goals' `seenBy` to everyone, and to `people` with Finn | Each is refused with a sentence, and nothing is written: the offer's audience is locked to parents. The wall and Finn are still sent none of these goals. `GET /money/budget` as the wall still holds no category. |
 | 12 | Take the connection's permission back at the fake, as the existing test does; advance a day; run the jobs | The goals are not paused; their figures stand; the source reads `not_connected` with its last-read time. |
 | 13 | Restore the permission; switch Money off (`update-module`) | `list-goal-types` lists neither offer; `create-goal` of either type is refused; each goal's source reads `paused` with `pausedOn`; its entries are still listed. |
 | 14 | Advance two days; the fake gains a transaction dated in the gap; switch Money on; sync and run | The gap is read: entries exist for the days in between; `pausedOn` is cleared; no streak was broken by the pause. |

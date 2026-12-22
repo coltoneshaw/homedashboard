@@ -1,9 +1,9 @@
 exec(open('./gen2_base.py').read())
 def today():
-    PPL=[('c','C','Colton','#','Next · Pickup at 3:00',[('c1','Pack for trip'),('c2','Thaw the pork')],'Move 3 a week · 1 of 3',boxes(3,1,'@INK@',24)),
-         ('h','H','Haley','#','Next · Run at 12:00',[('h1','Run 3 miles'),('h2','School form')],'Half marathon · week 2',boxes(13,1,'@INK@',24,5)),
-         ('p','P','Philip','V2Kid.dc.html','Next · BJJ at 5:00',[('p1','Make my bed'),('p2','Feed the dogs'),('p3','Set the table')],'Read 20 books · 12 done',boxes(20,12,'@INK@',24,5)),
-         ('k','W','Winston','#','Next · BJJ at 5:00',[('k1','Make my bed'),('k2','Tidy my toys'),('k3','Shoes away')],'Ride a bike · step 2 of 4',boxes(4,1,'@INK@',24))]
+    PPL=[('c','A','Alex','#','Next · Pickup at 3:00',[('c1','Pack for trip'),('c2','Thaw the pork')],'Move 3 a week · 1 of 3',boxes(3,1,'@INK@',24)),
+         ('h','J','Jo','#','Next · Run at 12:00',[('h1','Run 3 miles'),('h2','School form')],'Half marathon · week 2',boxes(13,1,'@INK@',24,5)),
+         ('p','F','Fi','V2Kid.dc.html','Next · BJJ at 5:00',[('p1','Make my bed'),('p2','Feed the dogs'),('p3','Set the table')],'Read 20 books · 12 done',boxes(20,12,'@INK@',24,5)),
+         ('k','W','Wren','#','Next · BJJ at 5:00',[('k1','Make my bed'),('k2','Tidy my toys'),('k3','Shoes away')],'Ride a bike · step 2 of 4',boxes(4,1,'@INK@',24))]
     cards=''
     for k,l,n,href,nxt,tasks,glabel,gviz in PPL:
         kidsz='24px' if k in 'pk' else '21px'
@@ -16,8 +16,8 @@ def today():
         '<div style="@FD@font-size:34px;font-weight:700;line-height:1.1">Sheet-pan chicken fajitas</div><div style="font-size:20px;font-weight:700">30 minutes · quick for BJJ night</div>'
         '<div style="margin-top:auto;background:@f@;color:@INK@;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:4px"><span style="font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:1px">Get ahead for tomorrow</span><span style="font-size:21px;font-weight:800;line-height:1.2">Tonight: move the pork from freezer to fridge</span></div>'
         '<div style="display:flex;gap:10px"><button style="height:48px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:@INK@;font-size:19px;font-weight:800">Recipe</button><button style="height:48px;padding:0 20px;border-radius:999px;border:2px solid #fff;background:none;color:#fff;font-size:19px;font-weight:800">Send to phone</button></div></div>')
-    DAYS=[('Mon','14',[('BJJ 5:00','pk')],'Chicken fajitas','30 minutes',0,1),('Tue','15',[('Appointment 4:30','p')],'Crock pot pulled pork','Start it by 9:00 am',1,0),('Wed','16',[('Colton away','c'),('BJJ 5:00','pk')],'Pasta bake','45 minutes',0,0),
-          ('Thu','17',[('Colton away','c')],'Leftovers','Nothing to cook',0,0),('Fri','18',[('Early dismissal','pk'),('Colton home','c'),('Family fun night','f')],'Pizza and a movie','Order by 5:30',0,0),
+    DAYS=[('Mon','14',[('BJJ 5:00','pk')],'Chicken fajitas','30 minutes',0,1),('Tue','15',[('Appointment 4:30','p')],'Crock pot pulled pork','Start it by 9:00 am',1,0),('Wed','16',[('Alex away','c'),('BJJ 5:00','pk')],'Pasta bake','45 minutes',0,0),
+          ('Thu','17',[('Alex away','c')],'Leftovers','Nothing to cook',0,0),('Fri','18',[('Early dismissal','pk'),('Alex home','c'),('Family fun night','f')],'Pizza and a movie','Order by 5:30',0,0),
           ('Sat','19',[('Garcias overnight','f')],'Burgers with the Garcias','Buy buns Saturday',1,0),('Sun','20',[('Cookie baking 12:00','f'),('Weekly reset','f')],'Not planned yet','Pick at the reset',1,0)]
     cols=''
     for d,n,items,din,prep,flag,on in DAYS:

@@ -50,7 +50,7 @@ func TestValidGoalOffer(t *testing.T) {
 			o.Direction, o.Counting = home.GoalAtMost, home.GoalCountSum
 			o.Hand, o.Match = home.GoalHandNone, home.GoalMatch{}
 			o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: 10}
-			o.Audience = home.GoalAudienceParents
+			o.Audience, o.AudienceLocked = home.GoalAudienceParents, true
 		}},
 		{name: "a level", change: func(o *home.GoalOffer) {
 			o.Shape, o.Direction, o.Counting, o.Aggregate = home.GoalShapeLevel, "", "", home.GoalBest
@@ -143,6 +143,17 @@ func TestValidGoalOffer(t *testing.T) {
 		{
 			name: "an audience that is no word", change: func(o *home.GoalOffer) { o.Audience = "kids" },
 			want: `home: goal offer "pets.walks": the audience "kids" is not a known one`,
+		},
+		{
+			name: "a locked audience that is not parents", change: func(o *home.GoalOffer) { o.AudienceLocked = true },
+			want: `home: goal offer "pets.walks": a locked audience must be parents`,
+		},
+		{
+			name: "money with an audience a person may change", change: func(o *home.GoalOffer) {
+				o.Unit = home.GoalUnit{Kind: "money", Label: "$", Decimals: 2, Step: 10}
+				o.Audience = home.GoalAudienceParents
+			},
+			want: `home: goal offer "pets.walks": an amount of money must lock its audience to parents`,
 		},
 		{
 			name: "nothing to read it with", change: func(o *home.GoalOffer) { o.Read = nil },

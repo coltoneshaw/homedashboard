@@ -1,0 +1,49 @@
+/*
+The page header's view switcher and period nav. On the wall they sit on one
+line; on a phone each is on its own line (the PageBar stacks them) and every
+target is at least the touch size.
+*/
+.switcher {
+  flex: none;
+}
+
+.switcher :global(.mantine-SegmentedControl-label) {
+  min-height: var(--wall-touch);
+  display: flex;
+  align-items: center;
+}
+
+.switcher :global(.mantine-SegmentedControl-label[data-active]) {
+  color: var(--mantine-color-black);
+}
+
+.switcher :global(.mantine-SegmentedControl-input:focus-visible + .mantine-SegmentedControl-label),
+.nav :focus-visible {
+  outline: var(--wall-focus-ring) solid var(--wall-active, var(--mantine-primary-color-filled));
+  outline-offset: var(--mantine-spacing-xs);
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wall-touch);
+  padding: 0 var(--mantine-spacing-md);
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-xl);
+  background: var(--mantine-color-body);
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.step {
+  min-width: var(--wall-touch);
+  min-height: var(--wall-touch);
+}
+
+.today {
+  min-height: var(--wall-touch);
+}
