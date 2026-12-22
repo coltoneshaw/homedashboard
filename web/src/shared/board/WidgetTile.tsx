@@ -166,7 +166,6 @@ The tile's actions: up to two as buttons, more behind one menu.
 */
 function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
   const parent = useAskParent('do this');
-  if (actions.length === 0) return null;
   const run = (action: TileAction) => {
     if (action.isForParents) parent.ask(action.onRun);
     else action.onRun();
@@ -254,7 +253,7 @@ export function WidgetTile<Data = never>({
       actions={
         <>
           {status}
-          {isArranging ? null : <Actions actions={actions} title={title} />}
+          {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
           {settings ? (
             <Popover position="bottom-end" withArrow>
               <Popover.Target>
