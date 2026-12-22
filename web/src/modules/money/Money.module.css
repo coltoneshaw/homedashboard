@@ -83,21 +83,3 @@ The Money tiles at each size. Lengths come from the theme spacing.
 .big[data-phone] {
   font-size: calc(var(--mantine-spacing-xl) * 1.1);
 }
-
-/* A label that cuts off with an ellipsis instead of running out of its box. */
-.cut {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.caption {
-  font-family: var(--mantine-font-family-monospace);
-}
-
-/* A list row with a hairline under it, so long lists read as rows without a key. */
-.row + .row {
-  border-top: calc(var(--mantine-spacing-xs) * 0.25) solid
-    color-mix(in srgb, var(--mantine-color-text) 10%, transparent);
-}

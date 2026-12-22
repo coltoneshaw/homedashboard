@@ -3,15 +3,13 @@ import { Box, Flex, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { Badge, Figure, Text, tileSpan } from '@/shared/ds';
+import { Badge, Figure, seriesColour, Text, tileSpan } from '@/shared/ds';
 import type { MoneySavings } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { TICK } from './colors';
 import { Big } from './parts';
 import { useBudget } from './useBudget';
-
-const FLOW_GREEN = 'var(--mantine-color-teal-6)';
 
 /**
 How far along the savings are: of their targets when they have them, otherwise of their best month.
@@ -98,7 +96,7 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
                 h="100%"
                 data={months}
                 dataKey="label"
-                series={[{ name: 'value', label: 'Saved', color: FLOW_GREEN }]}
+                series={[{ name: 'value', label: 'Saved', color: seriesColour.saved }]}
                 curveType="natural"
                 unit="%"
                 strokeWidth={3}

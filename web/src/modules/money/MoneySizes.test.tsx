@@ -73,25 +73,26 @@ function draw(widget: (typeof SHEET)[number][0], size: (typeof SHEET)[number][1]
 }
 
 describe('the Money tiles at each size on the size sheet', () => {
-  it('offers exactly the sizes on the sheet', () => {
-    for (const [widget, sizes] of SHEET) expect(new Set(widget.sizes)).toEqual(new Set(sizes));
-  });
+  it.each(SHEET.map(([widget, sizes]) => [widget.name, widget, sizes] as const))(
+    'offers %s exactly the sizes on the sheet',
+    (_name, widget, sizes) => {
+      expect(new Set(widget.sizes)).toEqual(new Set(sizes));
+    },
+  );
 
-  for (const [widget, sizes] of SHEET) {
-    for (const size of sizes) {
-      it(`draws ${widget.name} at ${size}, with shares and with amounts`, async () => {
-        stubApi({ 'GET /money/budget': () => moneyBudget({ day: 20, gone: 65 }) });
-        const plain = draw(widget, size);
-        expect(await screen.findByText(widget.name)).toBeVisible();
-        expect(screen.queryByText('This did not load')).toBeNull();
-        plain.unmount();
-        stubApi({ 'GET /money/budget': parentBudget });
-        draw(widget, size);
-        expect(await screen.findByText(widget.name)).toBeVisible();
-        expect(screen.queryByText('This did not load')).toBeNull();
-      });
-    }
-  }
+  it.each(
+    SHEET.flatMap(([widget, sizes]) => sizes.map((size) => [widget.name, size, widget] as const)),
+  )('draws %s at %s, with shares and with amounts', async (_name, size, widget) => {
+    stubApi({ 'GET /money/budget': () => moneyBudget({ day: 20, gone: 65 }) });
+    const plain = draw(widget, size);
+    expect(await screen.findByText(widget.name)).toBeVisible();
+    expect(screen.queryByText('This did not load')).toBeNull();
+    plain.unmount();
+    stubApi({ 'GET /money/budget': parentBudget });
+    draw(widget, size);
+    expect(await screen.findByText(widget.name)).toBeVisible();
+    expect(screen.queryByText('This did not load')).toBeNull();
+  });
 
   it('adds what is left and a day to the budget used at 2x1, and where it ends at 2x2', async () => {
     stubApi({ 'GET /money/budget': parentBudget });

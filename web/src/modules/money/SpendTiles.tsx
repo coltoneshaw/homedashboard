@@ -6,38 +6,31 @@ import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import {
+  heatColour,
   ListRow,
   pick,
   RowList,
+  sliceColour,
   rowsForSize,
   Text,
   tileSpan,
-  useIsNumbersHidden,
 } from '@/shared/ds';
-import { Cents, formatCents } from './amounts';
+import { Cents } from './amounts';
 import {
   againstLastWeek,
   bigDayCount,
   biggestDay,
   dearestWeekday,
-  totalCents,
 } from './budgetFacts';
 import classes from './Money.module.css';
 import { FAINT } from './colors';
 import { Big, Dot } from './parts';
 import { useBudget } from './useBudget';
 
-const HEAT = [
-  FAINT,
-  'color-mix(in srgb, var(--mantine-color-blue-6) 25%, transparent)',
-  'color-mix(in srgb, var(--mantine-color-blue-6) 50%, transparent)',
-  'color-mix(in srgb, var(--mantine-color-blue-6) 75%, transparent)',
-  'var(--mantine-color-blue-7)',
-];
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 function shade(isReal: boolean, isPast: boolean, level: number): string {
-  if (isPast) return HEAT[level] ?? FAINT;
+  if (isPast) return heatColour(level);
   return isReal ? FAINT : 'transparent';
 }
 
@@ -180,24 +173,11 @@ export function SpendCalendarTile({ size }: WidgetProperties<unknown>) {
   );
 }
 
-const SLICE_COLORS = [
-  'var(--mantine-color-blue-5)',
-  'var(--mantine-color-orange-5)',
-  'var(--mantine-color-teal-5)',
-  'var(--mantine-color-grape-5)',
-  'var(--mantine-color-lime-6)',
-  'var(--mantine-color-gray-5)',
-] as const;
-
 /**
 The size before the box has been measured, and where nothing measures (tests).
 */
 const UNMEASURED = 96;
 const DONUT_2X2 = 200;
-
-function sliceColor(index: number): string {
-  return SLICE_COLORS[index % SLICE_COLORS.length] ?? 'gray';
-}
 
 /**
 Where the money went: each category's share of the month's spending as a
@@ -210,7 +190,6 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
   const { ref, width, height } = useElementSize();
   const measured =
     Math.floor(Math.min(width * (cols === 1 ? 1 : 0.48), height * 0.82)) || UNMEASURED;
-  const isHidden = useIsNumbersHidden();
   const across = rows === 2 ? DONUT_2X2 : measured;
   return (
     <WidgetTile
@@ -222,7 +201,6 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
       emptyDetail="A parent says who sees each part of the budget under Visibility."
     >
       {(data) => {
-        const money = totalCents(data);
         const spentOf = (id: string) =>
           data.categories.find((category) => category.id === id)?.amounts?.spentCents;
         const words = (share: (typeof data.went)[number]) => {
@@ -239,11 +217,11 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
             paddingAngle={3}
             withTooltip={false}
             pieProps={{ isAnimationActive: false }}
-            chartLabel={money && !isHidden ? formatCents(money.spent) : 'Spent'}
+            chartLabel="Spent"
             data={data.went.map((share, index) => ({
               name: share.name,
               value: share.percent,
-              color: sliceColor(index),
+              color: sliceColour(index),
             }))}
           />
         );
@@ -257,7 +235,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               </Box>
               {biggest ? (
                 <Group gap="xs" wrap="nowrap">
-                  <Dot color={sliceColor(0)} />
+                  <Dot color={sliceColour(0)} />
                   <Text size="sm" kind="strong" truncate="end">
                     {biggest.name} {words(biggest)}
                   </Text>
@@ -273,7 +251,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               <Stack gap="xs" flex={1} miw={0}>
                 {data.went.slice(0, 4).map((share, index) => (
                   <Group key={share.id} gap="xs" wrap="nowrap">
-                    <Dot color={sliceColor(index)} />
+                    <Dot color={sliceColour(index)} />
                     <Text size="md" kind="strong" flex={1} truncate="end">
                       {share.name}
                     </Text>
@@ -308,7 +286,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
                       <Text size="md" kind="strong">
                         {words(share)}
                       </Text>
-                      <Dot color={sliceColor(index)} />
+                      <Dot color={sliceColour(index)} />
                     </Group>
                   }
                 />

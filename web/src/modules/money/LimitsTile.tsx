@@ -1,12 +1,11 @@
 import { Box, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Figure, ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
+import { Figure, limitFill, limitMark, ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords } from './amounts';
 import { categoryWords, limitCounts } from './budgetFacts';
 import { byAttention } from './budgetWords';
-import { barColor, OVER } from './colors';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
@@ -36,10 +35,10 @@ function CategoryRow({
         <ThinBar
           value={category.percent}
           scale={SCALE}
-          color={barColor(category.percent)}
+          color={limitFill(category.percent)}
           marks={[
             { at: gone, color: 'currentColor' },
-            { at: 100, color: OVER },
+            { at: 100, color: limitMark },
           ]}
           label={`${category.name}: ${category.percent} percent of its limit`}
         />
@@ -85,7 +84,7 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
       isEmpty={(data) => byAttention(data.categories).length === 0}
       emptyTitle="No budget to show"
       emptyDetail="A parent connects the budget in Admin, and says who sees each part of it under Visibility."
-      info="On each bar the dark mark is today and the red mark is the limit. A bar is orange from 85% of its limit and red when over."
+      info="On each bar the dark mark is today and the coral mark is the limit. A bar turns coral as it nears its limit, and strongest when over."
     >
       {(data) => {
         const categories = byAttention(data.categories);

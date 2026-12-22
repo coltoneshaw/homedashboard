@@ -2,14 +2,14 @@ import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, Figure, pick, Text, tileSpan, Title } from '@/shared/ds';
+import { Badge, Figure, limitFill, pick, seriesColour, Text, tileSpan, Title } from '@/shared/ds';
 import { addDays } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { isOverLimit, monthName } from './budgetWords';
 import classes from './Money.module.css';
-import { FAINT, INK, TICK, WARN } from './colors';
+import { FAINT, INK, TICK } from './colors';
 import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
@@ -41,7 +41,7 @@ function headline(data: MoneyBudget) {
         </Flex>
         <ThinBar
           value={used}
-          color={WARN}
+          color={limitFill(used)}
           marks={[{ at: data.gone, color: 'currentColor' }]}
           label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
         />
@@ -91,8 +91,8 @@ function MonthLine({ data }: { data: MoneyBudget }) {
         data={points}
         dataKey="day"
         series={[
-          { name: 'spent', label: 'Spent', color: 'var(--mantine-color-orange-5)' },
-          { name: 'pace', label: 'Even pace', color: 'var(--mantine-color-gray-5)' },
+          { name: 'spent', label: 'Spent', color: seriesColour.spent },
+          { name: 'pace', label: 'Even pace', color: seriesColour.pace },
         ]}
         curveType="monotone"
         strokeWidth={3}
@@ -128,7 +128,7 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
       isEmpty={(data) => data.total === undefined}
       emptyTitle="No budget to show"
       emptyDetail="A parent says who sees each part of the budget under Visibility."
-      info="The dark mark on the bar is today. The line is the month so far; the grey line is an even pace."
+      info="The dark mark on the bar is today. The line is the month so far; the faint line is an even pace."
     >
       {(data) => {
         if (cols === 1) return headline(data);
