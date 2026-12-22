@@ -588,7 +588,8 @@ func listAccountDayTotals(ctx context.Context, q store.Querier, accountRef strin
 // split and through a transaction that has none; a split's own row names no
 // category. Money out counts up and a refund counts down. When groupRefs is
 // not empty, a category counts when its row for the month of the transaction
-// is in one of those groups.
+// is in one of those groups; a month read before groups were kept (no group id
+// yet) takes the category's group from the nearest later month that has one.
 func listSpendingByDay(
 	ctx context.Context, q store.Querier, categoryRefs, groupRefs []string, from, to dates.Date,
 ) ([]dayTotal, error) {
@@ -601,7 +602,10 @@ func listSpendingByDay(
 		  AND (t.category_ref = ANY($3::text[]) OR EXISTS (
 		        SELECT 1 FROM money_categories c
 		        WHERE c.outside_ref = t.category_ref AND c.month = date_trunc('month', t.happened_on)::date
-		          AND c.group_ref = ANY($4::text[])))
+		          AND (CASE WHEN c.group_ref <> '' THEN c.group_ref ELSE (
+		                SELECT n.group_ref FROM money_categories n
+		                WHERE n.outside_ref = c.outside_ref AND n.month > c.month AND n.group_ref <> ''
+		                ORDER BY n.month LIMIT 1) END) = ANY($4::text[])))
 		  AND NOT EXISTS (SELECT 1 FROM money_transactions l WHERE l.parent_ref = t.outside_ref AND t.parent_ref = '')
 		GROUP BY t.happened_on ORDER BY t.happened_on`, from, to, categoryRefs, groupRefs)
 }
@@ -636,4 +640,26 @@ func listKeptRefs(ctx context.Context, q store.Querier) (categories, groups map[
 		}
 	}
 	return categories, groups, nil
+}
+
+// targetedCategory is a category of the latest month kept, with what the
+// budget aims for it, for a suggested limit.
+type targetedCategory struct {
+	Ref, GroupRef string
+	Target        source.Target
+}
+
+// listTargets returns every category of the latest month kept, hidden or not,
+// with its target.
+func listTargets(ctx context.Context, q store.Querier) ([]targetedCategory, error) {
+	return store.QueryAll(ctx, q, "list money targets", func(row store.Row) (targetedCategory, error) {
+		var c targetedCategory
+		var kind string
+		var milli int64
+		var every int
+		err := row.Scan(&c.Ref, &c.GroupRef, &kind, &milli, &every)
+		c.Target = source.Target{Kind: source.TargetKind(kind), AmountMilli: milli, EveryMonths: every}
+		return c, err
+	}, `SELECT outside_ref, group_ref, target_kind, target_milli, target_every_months FROM money_categories
+		WHERE month = (SELECT max(month) FROM money_categories)`)
 }
