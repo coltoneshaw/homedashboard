@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -22,24 +23,30 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	feeds := map[string]int64{}
-	for _, who := range []string{"Colton", "Haley"} {
-		person := env.P(who)
+	for _, who := range []string{"Colton", "Haley", "Haley health"} {
+		person := env.P(strings.TrimSuffix(who, " health"))
+		health := who != strings.TrimSuffix(who, " health")
 		f, err := createFeed(ctx, env.DB, &feed{Ref: "sample-" + who, Name: who}, now)
 		if err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
-		if _, err := updateFeed(ctx, env.DB, f.ID, &person, showsEverything, now); err != nil {
+		if _, err := updateFeed(ctx, env.DB, f.ID, &person, showsEverything, &health, now); err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
 		feeds[who] = f.ID
 	}
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
 	samples := []event{
-		{FeedID: feeds["Colton"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10)},
-		{FeedID: feeds["Haley"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21)},
+		{FeedID: feeds["Colton"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10), Location: "Smile Dental"},
+		{FeedID: feeds["Haley"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21), Location: "Luigi's"},
 		// The same event on both calendars, written a little differently.
-		{FeedID: feeds["Colton"], Ref: "soccer", Title: "Soccer practice", StartsAt: day(3, 17), EndsAt: day(3, 18)},
-		{FeedID: feeds["Haley"], Ref: "soccer", Title: "soccer  Practice", StartsAt: day(3, 17), EndsAt: day(3, 18)},
+		{FeedID: feeds["Colton"], Ref: "soccer", Title: "Soccer practice", StartsAt: day(3, 17), EndsAt: day(3, 18), Location: "Rec centre"},
+		{FeedID: feeds["Haley"], Ref: "soccer", Title: "soccer  Practice", StartsAt: day(3, 17), EndsAt: day(3, 18), Location: "Rec centre"},
+		{FeedID: feeds["Haley"], Ref: "piano", Title: "Piano lesson", StartsAt: day(4, 16), EndsAt: day(4, 17), Location: "Music school"},
+		{FeedID: feeds["Colton"], Ref: "council", Title: "Council meeting", StartsAt: day(5, 18), EndsAt: day(5, 20), Location: "Town hall"},
+		{FeedID: feeds["Colton"], Ref: "conference", Title: "Conference", StartsAt: day(8, 0), EndsAt: day(10, 0), AllDay: true, Location: "Denver"},
+		// A health calendar: it goes out as "Appointment", with no place.
+		{FeedID: feeds["Haley health"], Ref: "checkup", Title: "Haley's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
 	}
 	for i := range samples {
 		e := &samples[i]

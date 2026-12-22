@@ -121,6 +121,15 @@ func shown(e *event, local home.Local) home.Event {
 		// A calendar that shows only its times does not give its name away.
 		source.Name = "Busy"
 	}
+	out.Location = e.Location
+	if e.Shows == showsBusy {
+		out.Location = ""
+	}
+	if e.IsHealth {
+		// A health calendar's words never go out: the server decides, not the screen.
+		out.Title, out.Health, out.Location, out.Editable = "Appointment", true, "", false
+		source.Name = "Appointment"
+	}
 	out.Sources = []home.EventFeed{source}
 	if out.Title == "" {
 		out.Title = "No title"
@@ -213,7 +222,7 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
-		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
+		IsMasked: e.Masked, IsHealth: e.Health, Location: e.Location, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
 		Sources: sources,
 	}
@@ -242,7 +251,7 @@ func (s *Service) readers(ctx context.Context) (map[int64]int64, error) {
 
 func toWireFeed(f *feed, readers map[int64]int64, counts map[int64]int) wire.CalendarFeed {
 	out := wire.CalendarFeed{
-		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, SyncedAt: f.PulledAt,
+		ID: f.ID, Name: f.Name, PersonID: f.PersonID, Shows: f.Shows, IsHealth: f.IsHealth, SyncedAt: f.PulledAt,
 		CanWrite: f.CanWrite && f.AccountID != nil, EventCount: counts[f.ID],
 	}
 	if f.AccountID != nil {
@@ -282,7 +291,7 @@ func (s *Service) setFeed(ctx context.Context, in *setFeedInput) (*feedOutput, e
 	var saved feed
 	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		var err error
-		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, s.deps.Clock.Now()); err != nil {
+		if saved, err = updateFeed(ctx, tx, in.ID, in.Body.PersonID, in.Body.Shows, in.Body.IsHealth, s.deps.Clock.Now()); err != nil {
 			return err
 		}
 		if saved.Shows == showsHidden {

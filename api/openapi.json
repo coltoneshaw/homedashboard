@@ -227,6 +227,9 @@
           "isFamily": {
             "type": "boolean"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "isMasked": {
             "type": "boolean"
           },
@@ -240,6 +243,9 @@
               "special_date",
               "goal"
             ],
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "personIds": {
@@ -280,6 +286,8 @@
           "isAllDay",
           "isFamily",
           "isMasked",
+          "isHealth",
+          "location",
           "personIds",
           "kind",
           "timeLabel",
@@ -446,6 +454,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -475,6 +486,7 @@
           "name",
           "canWrite",
           "shows",
+          "isHealth",
           "eventCount"
         ],
         "type": "object"
@@ -482,6 +494,9 @@
       "CalendarFeedInput": {
         "additionalProperties": false,
         "properties": {
+          "isHealth": {
+            "type": "boolean"
+          },
           "personId": {
             "format": "int64",
             "minimum": 1,
