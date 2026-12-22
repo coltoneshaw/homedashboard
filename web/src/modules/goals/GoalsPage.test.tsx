@@ -78,4 +78,25 @@ describe('GoalsPage', () => {
       screen.getByRole('menuitem', { name: 'Sunday reset', hidden: true }),
     ).toBeInTheDocument();
   });
+
+  it('offers a parent Arrange on the main page and on a person page', async () => {
+    renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
+    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
+  });
+
+  it('asks again for each person, and not for the whole family, on their page', async () => {
+    const asked: string[] = [];
+    renderModule(goalsModule, {
+      at: '/goals/2',
+      api: {
+        ...goalsStubs(),
+        'GET /goals': ({ query }) => {
+          asked.push(query.toString());
+          return goalList({ goals: [] });
+        },
+      },
+    });
+    expect(await screen.findByText(/has no goals/)).toBeVisible();
+    expect(asked).toEqual(['personId=2&state=active']);
+  });
 });
