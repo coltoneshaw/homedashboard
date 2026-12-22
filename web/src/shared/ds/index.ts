@@ -71,6 +71,7 @@ export { TickRow } from './tasks/TickRow';
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
 export { MonthGrid } from './calendar/MonthGrid';
+export { RollingGrid } from './calendar/RollingGrid';
 export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 

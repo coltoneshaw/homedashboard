@@ -1,0 +1,31 @@
+/* An event on two calendars: both people's colours, side by side. */
+.merged {
+  background-image: linear-gradient(90deg, var(--half-from) 50%, var(--half-to) 50%);
+}
+
+.body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The light "C H" tag: initials, not names. */
+.tag {
+  flex-shrink: 0;
+  padding-inline: var(--mantine-spacing-xs);
+  border: var(--wall-border-width) solid currentcolor;
+  border-radius: var(--mantine-radius-xl);
+  background: var(--mantine-color-body);
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+}

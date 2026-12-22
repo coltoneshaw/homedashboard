@@ -80,6 +80,15 @@ export interface BoardInput {
 // source: calendar.go
 
 /**
+ * CalendarEventSource is one calendar an event is on.
+ */
+export interface CalendarEventSource {
+  feedId: number /* int64 */;
+  feedName: string;
+  personId?: number /* int64 */;
+}
+
+/**
  * CalendarEvent is one thing on the calendar, repeats already written out.
  */
 export interface CalendarEvent {
@@ -111,6 +120,11 @@ export interface CalendarEvent {
    * PersonIDs are whose it is; empty for everyone's.
    */
   personIds: number /* int64 */[];
+  /**
+   * Sources are the calendars the event is on: one, or two or more when
+   * the same event is on several and is shown once.
+   */
+  sources: CalendarEventSource[];
   /**
    * Kind is event, travel, special_date or goal.
    */

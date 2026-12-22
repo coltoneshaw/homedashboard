@@ -1,0 +1,190 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { renderAdmin, renderModule } from '@/test/renderModule';
+import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
+import { calendarModule } from './module';
+
+const colton = { feedId: 1, feedName: "Colton's calendar", personId: 1 };
+const haley = { feedId: 2, feedName: "Haley's calendar", personId: 2 };
+
+// Today is Dec 14 in the tests.
+const together = calendarEvent({
+  id: 'feed-9',
+  entryId: 9,
+  title: 'Parent meeting',
+  isFamily: false,
+  personIds: [1, 2],
+  sources: [colton, haley],
+});
+
+const moved = (id: string, who: typeof colton, start: string, end: string, label: string) =>
+  calendarEvent({
+    id,
+    title: 'Piano',
+    isFamily: false,
+    personIds: [who.personId],
+    sources: [who],
+    start,
+    end,
+    timeLabel: label,
+  });
+
+const settings = (monthView?: string) => ({
+  'GET /modules/{id}/settings': () => ({ settings: monthView ? { monthView } : {} }),
+});
+
+describe('an event on two calendars', () => {
+  it('is one item in the month with a light initials tag', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [together] }) },
+    });
+    expect(await screen.findByText('C H')).toBeVisible();
+    expect(screen.getAllByText('C H')).toHaveLength(1);
+  });
+
+  it('shows the names as plain text in the week', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [together] }) },
+    });
+    // Once in the week and once on the day's block.
+    expect(await screen.findAllByText('Colton + Haley')).toHaveLength(2);
+  });
+
+  it('is one block across both columns in the day, with the title once', async () => {
+    const { container } = renderModule(calendarModule, {
+      at: '/calendar',
+      api: { 'GET /calendar/events': () => ({ events: [together] }) },
+    });
+    await screen.findAllByText('Colton + Haley');
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-joined]')).toHaveLength(2);
+    });
+    const [start, end] = [...container.querySelectorAll('[data-joined]')];
+    expect(start).toHaveAttribute('data-joined', 'start');
+    expect(end).toHaveAttribute('data-joined', 'end');
+    expect(start).toHaveTextContent('Parent meeting');
+    expect(end).not.toHaveTextContent('Parent meeting');
+  });
+
+  it('says in the sheet which calendars it is on and why it is shown once', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [together] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+    expect(
+      await sheet.findByText(/On 2 calendars: Colton's calendar, Haley's calendar/),
+    ).toBeVisible();
+    expect(sheet.getByText(/Shown once because the title and the time are the same/)).toBeVisible();
+    // Both initials, one face each.
+    expect(sheet.getByText('C')).toBeVisible();
+    expect(sheet.getByText('H')).toBeVisible();
+  });
+
+  it('shows an event twice when the times differ, because it is not the same event', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({
+          events: [
+            moved('a', colton, '2026-12-14T23:00:00Z', '2026-12-15T00:00:00Z', '4:00 to 5:00'),
+            moved('b', haley, '2026-12-15T00:00:00Z', '2026-12-15T01:00:00Z', '5:00 to 6:00'),
+          ],
+        }),
+      },
+    });
+    expect(await screen.findByText('Piano 4:00')).toBeVisible();
+    expect(screen.getByText('Piano 5:00')).toBeVisible();
+    expect(screen.queryByText('C H')).toBeNull();
+  });
+});
+
+describe('the rolling month', () => {
+  it('stays the calendar month unless a parent chooses rolling', async () => {
+    const asked: string[] = [];
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        ...settings(),
+        'GET /calendar/events': ({ query }) => {
+          asked.push(`${query.get('from') ?? ''} to ${query.get('to') ?? ''}`);
+          return { events: [] };
+        },
+      },
+    });
+    expect(await screen.findByText('This month')).toBeVisible();
+    await waitFor(() => {
+      expect(asked).toContain('2026-12-01 to 2026-12-31');
+    });
+    expect(screen.queryByRole('button', { name: /Earlier weeks/ })).toBeNull();
+  });
+
+  it('starts at the start of this week, runs five weeks and steps back and home', async () => {
+    const asked: string[] = [];
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        ...settings('rolling'),
+        'GET /calendar/events': ({ query }) => {
+          asked.push(`${query.get('from') ?? ''} to ${query.get('to') ?? ''}`);
+          return { events: [] };
+        },
+      },
+    });
+    const earlier = await screen.findByRole('button', { name: /Earlier weeks/ });
+    // Monday Dec 14 and five weeks: to Sunday Jan 17.
+    await waitFor(() => {
+      expect(asked).toContain('2026-12-14 to 2027-01-17');
+    });
+    expect(screen.queryByText(/Showing from/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull();
+
+    await userEvent.click(earlier);
+    expect(await screen.findByText('Showing from Dec 7')).toBeVisible();
+    expect(asked).toContain('2026-12-07 to 2027-01-10');
+    await userEvent.click(screen.getByRole('button', { name: /Earlier weeks/ }));
+    expect(await screen.findByText('Showing from Nov 30')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'This week' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Showing from/)).toBeNull();
+    });
+  });
+
+  it('shows an event on two calendars once, with its tag', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: { ...settings('rolling'), 'GET /calendar/events': () => ({ events: [together] }) },
+    });
+    await screen.findByRole('button', { name: /Earlier weeks/ }, { timeout: 5000 });
+    expect(await screen.findByText('C H', {}, { timeout: 5000 })).toBeVisible();
+  });
+
+  it('is chosen in Admin, Calendar and saved with the module settings', async () => {
+    const saved: unknown[] = [];
+    renderAdmin(calendarModule, 'calendar', {
+      api: {
+        ...settings(),
+        'GET /calendar/feeds': () => ({ feeds: [] }),
+        'PUT /modules/{id}/settings': ({ path, body }) => {
+          saved.push([path['id'], body]);
+          return body;
+        },
+      },
+    });
+    const choice = await screen.findByRole('combobox', { name: 'Month view' });
+    expect(choice).toHaveValue('calendar');
+    await userEvent.selectOptions(choice, 'Rolling');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toEqual([['calendar', { settings: { monthView: 'rolling' } }]]);
+    });
+  });
+});
