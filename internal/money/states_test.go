@@ -9,7 +9,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
-	"github.com/coltoneshaw/homedashboard/internal/money"
+	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -29,21 +29,21 @@ func budgetState(t *testing.T, secrets bool, change func(*fakeYNAB)) (wire.Integ
 	opts := []apitest.Option{apitest.WithOutside("https://api.ynab.com", srv.URL), apitest.WithOutside("https://app.ynab.com", srv.URL)}
 	if secrets {
 		opts = append(opts, apitest.WithSecrets(map[string]map[string]string{
-			money.Budget: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+			ynab.Key: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
 		}))
 	}
 	env := moduletest.New(t, opts...)
 	parent := env.AsParent(t)
 	if secrets {
-		apitest.Authorize(t, parent, money.Budget, "a-code")
+		apitest.Authorize(t, parent, ynab.Key, "a-code")
 		fake.set(change)
 		env.Clock.Advance(2 * time.Hour)
-		apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil)
+		apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/"+ynab.Key+"/sync", nil)
 	}
 	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	for _, i := range apitest.Decode[wire.IntegrationList](t, resp).Integrations {
-		if i.Key == money.Budget {
+		if i.Key == ynab.Key {
 			return i, fake
 		}
 	}
