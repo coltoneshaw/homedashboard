@@ -315,18 +315,35 @@ func (s *Service) claimAttempt(
 	return nil
 }
 
-// SameNetwork reports whether two addresses are on one network: the same
-// address for IPv4, the same /64 for IPv6.
+// lanBlocks are the private IPv4 ranges (RFC 1918). Two addresses in the
+// same one are on the same LAN as far as a claim can tell: behind a proxy or
+// a router with several subnets, a laptop and a phone are rarely in one /24.
+var lanBlocks = []netip.Prefix{
+	netip.MustParsePrefix("10.0.0.0/8"),
+	netip.MustParsePrefix("172.16.0.0/12"),
+	netip.MustParsePrefix("192.168.0.0/16"),
+}
+
+// SameNetwork reports whether two addresses are on one network. IPv4: the
+// same /24, or both inside the same private block (10/8, 172.16/12,
+// 192.168/16). IPv6: the same /64. Never across the two families, and never
+// for an address that is not valid.
 func SameNetwork(a, b netip.Addr) bool {
 	a, b = a.Unmap(), b.Unmap()
 	if !a.IsValid() || !b.IsValid() || a.Is4() != b.Is4() {
 		return false
 	}
+	bits := 64
 	if a.Is4() {
-		return a == b
+		for _, block := range lanBlocks {
+			if block.Contains(a) && block.Contains(b) {
+				return true
+			}
+		}
+		bits = 24
 	}
-	pa, errA := a.Prefix(64)
-	pb, errB := b.Prefix(64)
+	pa, errA := a.Prefix(bits)
+	pb, errB := b.Prefix(bits)
 	return errA == nil && errB == nil && pa == pb
 }
 

@@ -86,7 +86,11 @@ type Config struct {
 	// SSOEnabled honors the sign-in proxy's headers. It needs
 	// TrustedProxies and SSOProxySecret.
 	SSOEnabled bool
-	// TrustedProxies are the networks the sign-in proxy connects from.
+	// TrustedProxies are the networks a reverse proxy connects from. Only a
+	// peer inside one has its X-Forwarded-For read, for every use of the
+	// client address (rate limits, claims, the log), and only one inside one
+	// may carry sign-in headers. Empty means the peer's own address is always
+	// the client's.
 	TrustedProxies []netip.Prefix
 	// SSOProxySecret is the value the proxy sends in SSOSecretHeader on the
 	// route that has passed forward-auth.
@@ -303,6 +307,9 @@ func parsePrefixes(key string) ([]netip.Prefix, error) {
 		prefix, err := netip.ParsePrefix(part)
 		if err != nil {
 			return nil, fmt.Errorf("config: %s: %q is not an address or a network", key, part)
+		}
+		if prefix.Bits() == 0 {
+			return nil, fmt.Errorf("config: %s: %q would trust every address; name the proxy's network", key, part)
 		}
 		out = append(out, prefix.Masked())
 	}

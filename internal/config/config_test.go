@@ -339,3 +339,30 @@ func TestMigrateFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestFromEnvReadsTrustedProxies(t *testing.T) {
+	cases := []struct {
+		name, value string
+		want        int
+		wantErr     bool
+	}{
+		{"unset", "", 0, false},
+		{"one network", "172.18.0.0/16", 1, false},
+		{"a list with spaces", "172.18.0.0/16, 10.0.0.5 ,fd00::/8", 3, false},
+		{"not a network", "proxy.local", 0, true},
+		{"a bad mask", "10.0.0.0/33", 0, true},
+		{"every IPv4 address", "0.0.0.0/0", 0, true},
+		{"every IPv6 address", "::/0", 0, true},
+		{"every address inside a list", "172.18.0.0/16,0.0.0.0/0", 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("AUTH_TRUSTED_PROXIES", tc.value)
+			cfg, err := FromEnv()
+			if (err != nil) != tc.wantErr || len(cfg.TrustedProxies) != tc.want {
+				t.Fatalf("got %d ranges, err %v", len(cfg.TrustedProxies), err)
+			}
+		})
+	}
+}
