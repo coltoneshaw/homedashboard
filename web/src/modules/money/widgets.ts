@@ -1,5 +1,23 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
 import {
+  BudgetPreview,
+  BudgetUsedPreview,
+  DaysLeftPreview,
+  KidBuysPreview,
+  KidClimbPreview,
+  KidDaysPreview,
+  KidFamilyPreview,
+  KidGoalPreview,
+  KidKeptPreview,
+  KidLastPreview,
+  KidSpendingPreview,
+  KidStreakPreview,
+  SavingsPreview,
+  SpendCalendarPreview,
+  WentPreview,
+  YearPreview,
+} from './MoneyPreviews';
+import {
   BudgetTile,
   BudgetUsedTile,
   DaysLeftTile,
@@ -51,6 +69,7 @@ export const budgetUsedWidget = defineWidget({
   sizes: ['1x1'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: BudgetUsedPreview,
   Component: BudgetUsedTile,
 });
 
@@ -61,6 +80,7 @@ export const daysLeftWidget = defineWidget({
   sizes: ['1x1'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: DaysLeftPreview,
   Component: DaysLeftTile,
 });
 
@@ -71,6 +91,7 @@ export const budgetWidget = defineWidget({
   sizes: ['2x2', '2x3', '3x2', '1x3'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: BudgetPreview,
   Component: BudgetTile,
 });
 
@@ -83,6 +104,7 @@ export const yearSoFarWidget = defineWidget({
     defaults: { follow: '' },
     fields: [{ kind: 'follow', key: 'follow', label: 'Which limit', kinds: ['limit'] }],
   }),
+  Preview: YearPreview,
   Component: YearSoFarTile,
 });
 
@@ -93,6 +115,7 @@ export const spendCalendarWidget = defineWidget({
   sizes: ['2x2'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: SpendCalendarPreview,
   Component: SpendCalendarTile,
 });
 
@@ -103,6 +126,7 @@ export const wentWidget = defineWidget({
   sizes: ['2x1'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: WentPreview,
   Component: WentTile,
 });
 
@@ -113,6 +137,7 @@ export const savingsWidget = defineWidget({
   sizes: ['2x1'],
   parse: noSettings,
   emptyState: nothingSpent,
+  Preview: SavingsPreview,
   Component: SavingsTile,
 });
 
@@ -134,6 +159,7 @@ export const kidGoalWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidGoalPreview,
   Component: KidGoalTile,
 });
 export const kidSpendingWidget = defineWidget({
@@ -144,6 +170,7 @@ export const kidSpendingWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidSpendingPreview,
   Component: KidSpendingTile,
 });
 export const kidStreakWidget = defineWidget({
@@ -154,6 +181,7 @@ export const kidStreakWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidStreakPreview,
   Component: KidStreakTile,
 });
 export const kidDaysWidget = defineWidget({
@@ -164,6 +192,7 @@ export const kidDaysWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidDaysPreview,
   Component: KidDaysLeftTile,
 });
 export const kidClimbWidget = defineWidget({
@@ -174,6 +203,7 @@ export const kidClimbWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidClimbPreview,
   Component: KidClimbTile,
 });
 export const kidKeptWidget = defineWidget({
@@ -184,6 +214,7 @@ export const kidKeptWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidKeptPreview,
   Component: KidKeptTile,
 });
 export const kidFamilyWidget = defineWidget({
@@ -194,6 +225,7 @@ export const kidFamilyWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidFamilyPreview,
   Component: KidFamilyGoalsTile,
 });
 export const kidBuysWidget = defineWidget({
@@ -204,6 +236,7 @@ export const kidBuysWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidBuysPreview,
   Component: KidBuysTile,
 });
 export const kidLastWidget = defineWidget({
@@ -214,5 +247,6 @@ export const kidLastWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   emptyState: KID_EMPTY,
+  Preview: KidLastPreview,
   Component: KidLastTile,
 });
