@@ -1,0 +1,38 @@
+.table {
+  display: grid;
+  column-gap: var(--mantine-spacing-md);
+  align-items: center;
+}
+
+.plain {
+  grid-template-columns: 1fr auto;
+}
+
+.priced {
+  grid-template-columns: 1fr auto auto;
+}
+
+.rich {
+  --line: calc(var(--mantine-spacing-xl) * 3);
+
+  grid-template-columns: minmax(0, 1.2fr) var(--line) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.detail {
+  --line: calc(var(--mantine-spacing-xl) * 2);
+  --price: calc(var(--mantine-spacing-xl) * 3);
+  --change: calc(var(--mantine-spacing-xl) * 3.3);
+  --range: calc(var(--mantine-spacing-xl) * 5.6);
+
+  grid-template-columns: minmax(0, 1fr) var(--line) var(--price) var(--change) var(--range);
+  column-gap: var(--mantine-spacing-xs);
+}
+
+.cell {
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ruled {
+  border-top: var(--wall-border-width) solid var(--mantine-color-default-border);
+}
