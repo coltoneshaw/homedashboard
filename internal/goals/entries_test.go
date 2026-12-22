@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -536,4 +537,49 @@ func TestKidLockClosesEntries(t *testing.T) {
 	}
 	// A parent's goes through, signed in again on the same screen.
 	apitest.WantStatus(t, logs(t, w.signedIn(t, wall, w.alex.ID), household, amount(1)), http.StatusOK)
+}
+
+// atOnce posts the same entry from two screens together and answers both.
+func atOnce(t *testing.T, c *apitest.Client, g goals.MadeGoal, in wire.GoalEntryInput) [2]wire.GoalEntry {
+	t.Helper()
+	var out [2]wire.GoalEntry
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range out {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			resp := logs(t, c, g, in)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			out[i] = apitest.Decode[wire.GoalEntry](t, resp)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	return out
+}
+
+func TestTwoTapsAtOnceAreOneEntry(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, entriesDay)
+	finn := w.asKid(t, w.finn)
+	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn))
+	list := goals.AChecklist(t, w.db)
+	for name, c := range map[string]struct {
+		g  goals.MadeGoal
+		in wire.GoalEntryInput
+		by *apitest.Client
+	}{
+		"a daily tick": {habit, wire.GoalEntryInput{}, finn},
+		"a step":       {list, wire.GoalEntryInput{StepID: &list.Steps[0].ID}, w.parent(t)},
+	} {
+		got := atOnce(t, c.by, c.g, c.in)
+		if got[0].ID != got[1].ID {
+			t.Fatalf("%s: two entries, %d and %d", name, got[0].ID, got[1].ID)
+		}
+		if n := countOf(t, w, `SELECT count(*)::int FROM goal_entries WHERE goal_id = $1 AND voided_at IS NULL`, c.g.Goal.ID); n != 1 {
+			t.Fatalf("%s: %d live entries", name, n)
+		}
+	}
 }

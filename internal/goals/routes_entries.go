@@ -103,6 +103,10 @@ func (s *Service) logEntry(ctx context.Context, tx store.Tx, v *view, goalID int
 	if err != nil {
 		return g, entryRow{}, err
 	}
+	// Taps for the same tick take turns on the track.
+	if _, err := lockTrack(ctx, tx, t.ID); err != nil {
+		return g, entryRow{}, fmt.Errorf("goals: lock track %d: %w", t.ID, err)
+	}
 	personID := int64(0)
 	if in.PersonID != nil {
 		personID = *in.PersonID
@@ -372,6 +376,9 @@ func (s *Service) changeEntry(ctx context.Context, tx store.Tx, v *view, id int6
 		}
 	}
 	if next.OnDate != old.OnDate && ty.Log == types.LogTick && next.StepID == nil {
+		if _, err := lockTrack(ctx, tx, found.track.ID); err != nil {
+			return g, old, fmt.Errorf("goals: lock track %d: %w", found.track.ID, err)
+		}
 		if other, ok, err := sameTick(ctx, tx, ty, found.track, nil, next.OnDate); err != nil {
 			return g, old, err
 		} else if ok && other.ID != old.ID {
