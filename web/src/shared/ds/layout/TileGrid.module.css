@@ -53,6 +53,8 @@ suit the cell, so it looks the same on any grid, only scaled.
   .grid[data-squares] {
     grid-template-columns: repeat(var(--tile-across), var(--tile-cell));
     justify-content: center;
+    /* The grid is this many across here, so a tile may span as many. */
+    --sg-cols: var(--tile-across);
   }
 
   .grid[data-squares] > * {
