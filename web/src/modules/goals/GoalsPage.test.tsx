@@ -7,6 +7,9 @@ import { renderUi } from '@/test/renderUi';
 import { GoalsPage } from './GoalsPage';
 import { resetGoals } from './goalsStore';
 
+// No wait between steps: each click is one tick, not a timer.
+const user = userEvent.setup({ delay: null });
+
 const page = (
   <Routes>
     <Route path="/goals/:personId?" element={<GoalsPage />} />
@@ -43,7 +46,7 @@ describe('GoalsPage', () => {
 
   it('keeps Our year and Sunday reset reachable from a "More" menu', async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'More', hidden: true }));
+    await user.click(screen.getByRole('button', { name: 'More', hidden: true }));
     expect(
       await screen.findByRole('menuitem', { name: 'Our year', hidden: true }),
     ).toBeInTheDocument();
@@ -54,22 +57,22 @@ describe('GoalsPage', () => {
 
   it("shows one person's goals when they are picked under Pages in the dock", async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'Pages' }));
-    await userEvent.click(await screen.findByRole('link', { name: "Fi's goals" }));
+    await user.click(screen.getByRole('button', { name: 'Pages' }));
+    await user.click(await screen.findByRole('link', { name: "Fi's goals" }));
     expect(screen.getByRole('heading', { name: "Fi's goals · 2027" })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     expect(screen.queryByText('Intentional')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByText('Intentional')).toBeVisible();
   });
 
   it('rolls the goals under an overarching goal up into it', async () => {
     renderUi(page, { route: '/goals' });
     expect(screen.getAllByText('2 of 5 on track')).toHaveLength(2);
-    await userEvent.click(screen.getByRole('button', { name: 'Open Physical health' }));
+    await user.click(screen.getByRole('button', { name: 'Open Physical health' }));
     const sheet = await screen.findByRole('dialog', { name: /Physical health/ });
     expect(within(sheet).getByText('Half marathon in March')).toBeVisible();
-    await userEvent.click(
+    await user.click(
       within(sheet).getByRole('button', { name: 'Open Half marathon in March from the group' }),
     );
     expect(await screen.findByRole('dialog', { name: /Half marathon in March/ })).toBeVisible();
@@ -77,13 +80,13 @@ describe('GoalsPage', () => {
 
   it('draws a goal another way and moves it under another group from its settings', async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Pay down debt' }));
+    await user.click(screen.getByRole('button', { name: 'Settings for Pay down debt' }));
     const shows = await screen.findByRole('radiogroup', { name: 'Show Pay down debt as' });
     expect(within(shows).getByRole('radio', { name: 'Ring' })).toBeChecked();
     expect(screen.getByRole('img', { name: 'Pay down debt: 18 percent' })).toBeVisible();
-    await userEvent.click(within(shows).getByRole('radio', { name: 'Big number' }));
+    await user.click(within(shows).getByRole('radio', { name: 'Big number' }));
     expect(screen.getByRole('heading', { name: '18%' })).toBeVisible();
-    await userEvent.selectOptions(
+    await user.selectOptions(
       screen.getByRole('combobox', { name: 'Pay down debt sits under' }),
       'Relational health',
     );
@@ -99,81 +102,82 @@ describe('GoalsPage', () => {
         .filter((heading) => !heading.closest('[role="alert"]'))
         .map((heading) => heading.textContent);
     expect(titles().slice(0, 2)).toEqual(['Financial health', 'Physical health']);
-    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Move Physical health earlier' }));
     expect(titles().slice(0, 2)).toEqual(['Physical health', 'Financial health']);
     expect(await screen.findByRole('alert')).toHaveTextContent('Only on this screen');
-    await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Put Read 20 books on this page' }),
-    );
+  });
+
+  it('lets a parent add a goal to the main page and take it off again', async () => {
+    renderUi(page, { route: '/goals' });
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(screen.getByRole('button', { name: 'Add a tile' }));
+    await user.click(await screen.findByRole('button', { name: 'Put Read 20 books on this page' }));
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));
-    await userEvent.click(
-      await screen.findByRole('switch', { name: 'Show on the main goals page' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));
+    await user.click(await screen.findByRole('switch', { name: 'Show on the main goals page' }));
     expect(screen.queryByRole('heading', { name: 'Read 20 books' })).not.toBeInTheDocument();
   });
 
   it('opens a goal and logs progress on it', async () => {
     renderUi(page, { route: '/goals/3' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
+    await user.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
     const sheet = await screen.findByRole('dialog', { name: /Read 20 books/ });
     expect(within(sheet).getByRole('heading', { name: '12 of 20 books' })).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Log one of the books' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Log one of the books' }));
     expect(within(sheet).getByRole('heading', { name: '13 of 20 books' })).toBeVisible();
     expect(within(sheet).getByText('Today')).toBeVisible();
   });
 
   it('adds a goal for the person being looked at', async () => {
     renderUi(page, { route: '/goals/4' });
-    await userEvent.click(screen.getByRole('button', { name: 'Add a goal' }));
+    await user.click(screen.getByRole('button', { name: 'Add a goal' }));
     const form = await screen.findByRole('dialog', { name: 'Add a goal' });
     expect(within(form).getByRole('checkbox', { name: 'Wren' })).toBeChecked();
-    await userEvent.type(
+    await user.type(
       within(form).getByRole('textbox', { name: 'What is the goal' }),
       'Learn to swim',
     );
-    await userEvent.type(within(form).getByRole('textbox', { name: 'Of what' }), 'lessons');
-    await userEvent.click(within(form).getByRole('button', { name: 'Add this goal' }));
+    await user.type(within(form).getByRole('textbox', { name: 'Of what' }), 'lessons');
+    await user.click(within(form).getByRole('button', { name: 'Add this goal' }));
     expect(screen.getByRole('heading', { name: 'Learn to swim' })).toBeVisible();
     expect(screen.getByText('0 of 10 lessons')).toBeVisible();
   });
 
   it('renames a goal and removes it', async () => {
     renderUi(page, { route: '/goals/3' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
+    await user.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
     const sheet = await screen.findByRole('dialog', { name: /Read 20 books/ });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Edit this goal' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Edit this goal' }));
     const form = await screen.findByRole('dialog', { name: 'Edit this goal' });
     const title = within(form).getByRole('textbox', { name: 'What is the goal' });
-    await userEvent.clear(title);
-    await userEvent.type(title, 'Read 25 books');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await user.clear(title);
+    await user.type(title, 'Read 25 books');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
     const renamed = await screen.findByRole('dialog', { name: /Read 25 books/ });
-    await userEvent.click(within(renamed).getByRole('button', { name: 'Remove' }));
-    await userEvent.click(within(renamed).getByRole('button', { name: 'Yes, remove it' }));
+    await user.click(within(renamed).getByRole('button', { name: 'Remove' }));
+    await user.click(within(renamed).getByRole('button', { name: 'Yes, remove it' }));
     expect(screen.queryByRole('heading', { name: 'Read 25 books' })).not.toBeInTheDocument();
   });
 
   it('makes a goal bigger from its settings', async () => {
     renderUi(page, { route: '/goals/3' });
-    await userEvent.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));
+    await user.click(screen.getByRole('button', { name: 'Settings for Read 20 books' }));
     const sizes = await screen.findByRole('radiogroup', { name: 'Size of Read 20 books' });
     expect(within(sizes).getByRole('radio', { name: 'Small' })).toBeChecked();
-    await userEvent.click(within(sizes).getByRole('radio', { name: 'Large' }));
+    await user.click(within(sizes).getByRole('radio', { name: 'Large' }));
     expect(within(sizes).getByRole('radio', { name: 'Large' })).toBeChecked();
   });
 
   it('changes how a goal is going and when it is due', async () => {
     renderUi(page, { route: '/goals/3' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
+    await user.click(screen.getByRole('button', { name: 'Open Read 20 books' }));
     const sheet = await screen.findByRole('dialog', { name: /Read 20 books/ });
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Edit this goal' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Edit this goal' }));
     const form = await screen.findByRole('dialog', { name: 'Edit this goal' });
-    await userEvent.click(within(form).getByRole('radio', { name: 'Behind' }));
-    await userEvent.type(within(form).getByRole('textbox', { name: 'Due' }), 'By summer');
-    await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await user.click(within(form).getByRole('radio', { name: 'Behind' }));
+    await user.type(within(form).getByRole('textbox', { name: 'Due' }), 'By summer');
+    await user.click(within(form).getByRole('button', { name: 'Save' }));
     expect(within(sheet).getByText('Behind')).toBeVisible();
     expect(within(sheet).getByText('By summer')).toBeVisible();
   });
@@ -188,12 +192,12 @@ describe('GoalsPage', () => {
 
   it('marks time together when it happens', async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('button', { name: 'Open Date night, once a month' }));
+    await user.click(screen.getByRole('button', { name: 'Open Date night, once a month' }));
     const sheet = await screen.findByRole('dialog', { name: /Date night/ });
     expect(
       within(sheet).getByRole('heading', { name: '8 weeks since the last one' }),
     ).toBeVisible();
-    await userEvent.click(within(sheet).getByRole('button', { name: 'We had one' }));
+    await user.click(within(sheet).getByRole('button', { name: 'We had one' }));
     expect(within(sheet).getByRole('heading', { name: 'Had one this week' })).toBeVisible();
   });
 
