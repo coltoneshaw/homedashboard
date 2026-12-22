@@ -376,7 +376,7 @@ func (s *Service) listGoalSkips(ctx context.Context, in *goalSkipsInput) (*skipL
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: skips of goal %d: %w", row.ID, err))
 	}
-	return &skipListOutput{Body: wire.GoalSkipList{Skips: presentSkips(rows)}}, nil
+	return &skipListOutput{Body: wire.GoalSkipList{Skips: presentSkips(rows, canManage(v.who))}}, nil
 }
 
 type createSkipInput struct {
@@ -445,7 +445,7 @@ func (s *Service) createGoalSkip(ctx context.Context, in *createSkipInput) (*ski
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &skipOutput{Body: presentSkips([]skipRow{made})[0]}, nil
+	return &skipOutput{Body: presentSkips([]skipRow{made}, true)[0]}, nil
 }
 
 type skipIDInput struct {
@@ -482,21 +482,28 @@ type awayListOutput struct {
 	Body wire.GoalAwayList
 }
 
-func presentAway(r skipRow) wire.GoalAway {
+// presentAway is one run of time away. The reason is free text a parent typed,
+// so it goes only to a parent (withReason).
+func presentAway(r skipRow, withReason bool) wire.GoalAway {
+	reason := r.Reason
+	if !withReason {
+		reason = ""
+	}
 	return wire.GoalAway{
-		ID: r.ID, PersonID: r.PersonID, FromOn: kit.Date(r.FromOn), ToOn: kit.Date(r.ToOn), Reason: r.Reason,
+		ID: r.ID, PersonID: r.PersonID, FromOn: kit.Date(r.FromOn), ToOn: kit.Date(r.ToOn), Reason: reason,
 		CreatedByID: r.CreatedByID, CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
 func (s *Service) listGoalAway(ctx context.Context, _ *struct{}) (*awayListOutput, error) {
+	withReason := canManage(auth.From(ctx))
 	rows, err := listAway(ctx, s.deps.DB)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: time away: %w", err))
 	}
 	out := wire.GoalAwayList{Away: make([]wire.GoalAway, 0, len(rows))}
 	for i := range rows {
-		out.Away = append(out.Away, presentAway(rows[i]))
+		out.Away = append(out.Away, presentAway(rows[i], withReason))
 	}
 	return &awayListOutput{Body: out}, nil
 }
@@ -554,7 +561,7 @@ func (s *Service) createGoalAway(ctx context.Context, in *createAwayInput) (*awa
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &awayOutput{Body: presentAway(made)}, nil
+	return &awayOutput{Body: presentAway(made, true)}, nil
 }
 
 // activePerson reports whether a person is in the family and active.
