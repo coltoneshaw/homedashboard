@@ -14,7 +14,7 @@ Wall images are 2560 x 1440, phone images 390 x 844 at 2x. A folder holds only w
 |---|---|---|---|
 | Money wall v7, parents' view (COL-9) | not here, held back | Yes | Yes, #109 |
 | Calendar editing v1 (COL-9) | not here, held back | Yes | No |
-| What the kids see on Money (COL-266) | not here, held back | Yes | Yes, #164 |
+| What the kids see on Money (COL-266) | [`kid-money/`](kid-money): wall for Fi and Wren, PIN, phone | Yes, approved by Colton (COL-266) | Yes, #164 |
 | Goals: opened goal, new goal steps, person page, look-back (COL-78) | not here, held back | Yes | No |
 | Chores travel entry, Calendar page, event sheet, parent dashboard (COL-79) | [`chores-calendar-my-page/`](chores-calendar-my-page): travel entry, locked page | Yes | No |
 | Goals year grid v5 (COL-100) | [`goals-year/`](goals-year): one goal, wall and phone | Yes | No |
