@@ -1,8 +1,9 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory, moneyGroup } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
@@ -110,6 +111,33 @@ describe('MoneyPage', () => {
     expect(await screen.findByText('No category picked')).toBeVisible();
   });
 
+  it('says it is loading while the year of its limit is on the way', () => {
+    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) as never });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(screen.getByText('Loading')).toBeVisible();
+  });
+
+  it('says why the year did not load and offers another try', async () => {
+    stubApi({ 'GET /money/budget': () => refuse(500, 'The budget would not answer') });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('This did not load')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('says its category has gone, and how to pick another', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-removed' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('That category has gone')).toBeVisible();
+    expect(screen.getByText(/pick another of the budget's limits/)).toBeVisible();
+    expect(screen.queryByText('No category picked')).toBeNull();
+  });
+
   it('shows the budget used and the days left from the server', async () => {
     open();
     expect(await screen.findByText('Budget used')).toBeVisible();
@@ -149,6 +177,37 @@ describe('MoneyPage', () => {
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
     expect(screen.getByText('$300 of $250')).toBeVisible();
+  });
+
+  it('hides every amount a parent is sent when the numbers are hidden', async () => {
+    const plain = moneyBudget();
+    open({
+      ...plain,
+      total: moneyGroup({
+        id: 'money.budget',
+        name: 'The whole budget',
+        percent: 61,
+        amounts: { spentCents: 124_600, limitCents: 160_000 },
+      }),
+      categories: plain.categories.map((category, index) =>
+        index === 0
+          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          : category,
+      ),
+      spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
+      savings: plain.savings.map((month) => ({
+        ...month,
+        savedCents: 500_000,
+        targetCents: 800_000,
+      })),
+    });
+    expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
+    expect(wordsOnScreen()).toMatch(currency);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
+    expect(screen.queryByText('$1,246 of $1,600')).toBeNull();
+    expect(screen.queryByText('$300 of $250')).toBeNull();
+    expect(wordsOnScreen()).not.toMatch(currency);
+    expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });
 
   it('never shows an amount of money when none is sent', async () => {

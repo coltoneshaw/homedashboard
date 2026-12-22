@@ -1,0 +1,128 @@
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { use, useEffect } from 'react';
+import { qk } from '@/lib/queryKeys';
+import type { Session } from '@/lib/wire';
+import { PersonGate } from './PersonGate';
+import { useFamily } from './useFamily';
+import { changeHere, readHere, useHereState } from './useHere';
+import { StayContext, useIdle } from './useIdle';
+import { useLeave } from './useScreenLock';
+import { useSession, useStartFace } from './useSession';
+
+const sessionKey = hashKey(qk.session.all());
+
+interface Seen {
+  personId?: number | undefined;
+  isParent: boolean;
+}
+
+/**
+Who is here, kept true. Mounted once by `Screen`, beside `LockHost`. It
+draws the pad a face opens, and holds two rules about the session changing
+under the screen:
+
+- When nobody is signed in any more, acting for a kid ends and the shell
+  forgets that it opened the session.
+- Kid lock wins, and then gives the screen back. On a locked wall a change
+  borrows a parent's PIN and signs the parent out again (`LockHost`); that
+  PIN ended the session of a kid who was here by their face. When the
+  session goes from that parent to nobody on a locked screen, the kid is
+  signed in by their face again. Never when the kid's own session ended, and
+  never on a screen that is not locked, where a parent who typed their PIN
+  took the screen on purpose.
+
+And it forgets who is here when nobody touches the screen. After the
+screen's idle seconds (`session.idleSeconds`, or `pinIdleSeconds` on a page
+that asked to stay long) acting for a kid ends, and a session the shell
+opened is signed out. A parent who came in another way (the key at the
+top, a parent's PIN in front of Admin or a tile's action) keeps theirs until
+the server's own PIN idle time ends it, as the key promises.
+
+The rules read every answer the session is given, not only the ones the
+screen is drawn with: kid lock's parent can come and go between two draws.
+*/
+export function HereHost() {
+  const client = useQueryClient();
+  const family = useFamily();
+  const here = useHereState();
+  const { mutate: startFace } = useStartFace();
+  const session = useSession().data;
+  const stay = use(StayContext);
+  const leave = useLeave();
+
+  const keeps = stay === 'long' ? session?.pinIdleSeconds : session?.idleSeconds;
+  const idleSeconds = session?.personId === undefined ? 0 : (keeps ?? 0);
+  useIdle(idleSeconds, () => {
+    const held = readHere();
+    changeHere({ actingForId: undefined });
+    const isOpenedHere = held.openedForId !== undefined && held.openedForId === session?.personId;
+    if (!isOpenedHere || session.kind !== 'pin') return;
+    changeHere({ openedForId: undefined, faceKidId: undefined });
+    void leave();
+  });
+
+  useEffect(() => {
+    const current = client.getQueryData<Session>(qk.session.all());
+    let seen: Seen = { personId: current?.personId, isParent: current?.role === 'parent' };
+    return client.getQueryCache().subscribe((event) => {
+      if (
+        event.query.queryHash !== sessionKey ||
+        event.type !== 'updated' ||
+        event.action.type !== 'success'
+      ) {
+        return;
+      }
+      const session = event.action.data as Session | undefined;
+      const was = seen;
+      seen = { personId: session?.personId, isParent: session?.role === 'parent' };
+      if (was.personId === seen.personId) return;
+      const held = readHere();
+      changeHere({ actingForId: undefined });
+      if (seen.personId === undefined) {
+        changeHere({ openedForId: undefined, faceKidId: undefined });
+        const kid = held.faceKidId;
+        if (kid !== undefined && was.isParent && session?.isLocked === true) {
+          startFace(
+            { personId: kid },
+            {
+              onSuccess: () => {
+                changeHere({ openedForId: kid, faceKidId: kid });
+              },
+            },
+          );
+        }
+      } else if (!seen.isParent && seen.personId !== held.faceKidId) {
+        // A different kid, by their own PIN: nobody to put back.
+        changeHere({ faceKidId: undefined });
+      }
+    });
+  }, [client, startFace]);
+
+  const asking = here.asking;
+  const person = asking ? family.people.find((each) => each.id === asking.id) : undefined;
+  if (!asking || !person) return null;
+  return (
+    <PersonGate
+      person={person}
+      isOpen
+      onClose={() => {
+        changeHere({ asking: undefined });
+        asking.after?.(undefined);
+      }}
+      onSignedIn={(signedIn) => {
+        // Whoever typed their PIN took the screen on purpose: no kid to put back.
+        changeHere({
+          asking: undefined,
+          openedForId: signedIn.personId,
+          actingForId: undefined,
+          faceKidId: undefined,
+        });
+        asking.after?.(
+          signedIn.personId === undefined
+            ? undefined
+            : { forId: signedIn.personId, isParent: signedIn.role === 'parent' },
+        );
+      }}
+    />
+  );
+}

@@ -57,6 +57,16 @@
 ### Segments
 <Segments total={20} filled={12} label="Read 20 books" />
 
+### CountStrip
+<CountStrip
+  label="Jobs this week"
+  counts={[
+    { tone: 'good', count: 5, label: 'done' },
+    { tone: 'attention', count: 2, label: 'late' },
+    { tone: 'plain', count: 3, label: 'to do' },
+  ]}
+/>
+
 ### PaceBar
 <PaceBar value={42} pace={48} label="Summer camp fund" />
 
@@ -128,7 +138,14 @@
 <PersonAvatar name={fi.name} color={fi.color} size="lg" left={2} />
 
 ### Dock
-<Dock active="/" people={people} isReading={isReading} onToggleReading={toggleReading} onTalk={talk} />
+<Dock
+  active="/"
+  people={people}
+  isReading={isReading}
+  onToggleReading={toggleReading}
+  onTalk={talk}
+  here={{ personId: alex.id, actingForId: finn.id, onFace: say, onDone: done }}
+/>
 
 ### StarBank
 <StarBank earned={starColours} target={12} reward="a spin of the wheel" />
@@ -258,6 +275,7 @@ const fields: FilterField[] = [
 const fields: readonly FormField<Plant>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
   { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+  { kind: 'choices', key: 'care', label: 'What it needs', options: [{ value: 'sun', label: 'Full sun', group: 'Where it sits' }] },
 ];
 <Form fields={fields} value={draft} onChange={setDraft} onSubmit={save} onCancel={close} error={saving.error?.message} />
 
@@ -272,6 +290,20 @@ const fields: readonly FormField<Plant>[] = [
   This cannot be undone.
 </ConfirmDialog>
 
+### Figure
+<Text>Saved <Figure value="1,250" /> of <Figure>{target}</Figure></Text>
+// A drawing with numbers on it asks for itself and keeps its shape:
+const isHidden = useIsNumbersHidden();
+### ScrollList
+<Tile size="2x3" label="Jobs">
+  <ScrollList
+    label="Everything in here"
+    count={14}
+    resetKey={hereKey}
+    groups={[{ heading: 'Kitchen', href: '/chores', rows: [{ id, people: [alex], name: 'Empty the dishwasher', badge: { tone: 'attention', label: 'Late' }, words: 'Due Friday', control: <Button kind="soft">Done</Button> }] }]}
+    footer="That is everything."
+  />
+</Tile>
 ### ViewSwitcher and PeriodNav
 <Page title="Calendar"
   controls={<>

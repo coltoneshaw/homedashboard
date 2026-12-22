@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -380,4 +381,367 @@ func TestPinSessionForANamedKid(t *testing.T) {
 		named(fi.ID, "1234")
 	}
 	apitest.WantStatus(t, named(fi.ID, "2468"), http.StatusTooManyRequests)
+}
+
+// family is the sample family by role: the parents and the kids, in the
+// order the family lists them. Nobody has a PIN until a test sets one.
+func family(t *testing.T, ts *testServer) (parents, kids []store.Person) {
+	t.Helper()
+	for _, p := range ts.People(t) {
+		if p.Role == auth.RoleParent {
+			parents = append(parents, p)
+		} else {
+			kids = append(kids, p)
+		}
+	}
+	if len(parents) < 2 || len(kids) < 2 {
+		t.Fatalf("the sample family has %d parents and %d kids; these tests need two of each", len(parents), len(kids))
+	}
+	return parents, kids
+}
+
+// face taps a person's face on a screen.
+func face(t *testing.T, c *apitest.Client, personID int64) *http.Response {
+	t.Helper()
+	return apitest.Do(t, c, http.MethodPost, "/api/v1/session/face", wire.StartFaceSession{PersonID: personID})
+}
+
+// asBrowser returns a client enrolled as a new browser device: a phone or a
+// laptop, not the wall.
+func asBrowser(t *testing.T, ts *testServer, name string) *apitest.Client {
+	t.Helper()
+	_, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: name, Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	device, token, err := ts.Auth.EnrolDevice(t.Context(), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := ts.Anonymous()
+	c.SetCookie(auth.DeviceCookieName, token)
+	c.DeviceID = device.ID
+	return c
+}
+
+func TestFaceSessionThroughTheAPI(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+
+	resp := face(t, wall, kid.ID)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	cookie := setCookie(resp, auth.PinCookieName)
+	if cookie == nil || cookie.Value == "" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode ||
+		cookie.MaxAge != 0 || cookie.Path != "/" {
+		t.Fatalf("hd_pin should be the strict session cookie a PIN sets: %+v", cookie)
+	}
+	s := apitest.Decode[wire.Session](t, resp)
+	if s.Kind != "pin" || s.CanAdmin || s.PersonID == nil || *s.PersonID != kid.ID || s.Role == nil || *s.Role != "kid" ||
+		s.DeviceID == nil || *s.DeviceID != wall.DeviceID ||
+		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(30*time.Minute)) {
+		t.Fatalf("the answer to a face: %+v", s)
+	}
+	// The cookie carries it from here, as a kid and nothing more.
+	if s := getSession(t, wall); s.Kind != "pin" || s.PersonID == nil || *s.PersonID != kid.ID ||
+		s.Role == nil || *s.Role != "kid" || s.CanAdmin {
+		t.Fatalf("GET /session after a face: %+v", s)
+	}
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
+
+	// Signing out is the same as for a PIN.
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
+	if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil {
+		t.Fatalf("after signing out: %+v", s)
+	}
+}
+
+func TestFaceSessionRefusals(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parents, kids := family(t, ts)
+	parentWithPIN, parentWithNoPIN := parents[0], parents[1]
+	kidWithPIN, kid := kids[0], kids[1]
+	if err := ts.Auth.SetPIN(t.Context(), parentWithPIN.ID, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ts.Auth.SetPIN(t.Context(), kidWithPIN.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := ts.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Sky", Initial: "S", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 9, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name     string
+		personID int64
+		status   int
+		detail   string
+	}{
+		{"nobody", 999999, http.StatusNotFound, "Not found"},
+		{"someone not active", gone.ID, http.StatusConflict, "That person is not here any more."},
+		{"a parent with no PIN", parentWithNoPIN.ID, http.StatusConflict, "A parent needs a PIN."},
+		{"a parent with a PIN", parentWithPIN.ID, http.StatusConflict, "A parent needs a PIN."},
+		{"a kid with a PIN", kidWithPIN.ID, http.StatusConflict, "Type your PIN."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			wall := ts.AsDevice(t)
+			resp := face(t, wall, tc.personID)
+			if got := apitest.WantProblem(t, resp, tc.status); got != tc.detail {
+				t.Fatalf("detail %q, want %q", got, tc.detail)
+			}
+			if setCookie(resp, auth.PinCookieName) != nil {
+				t.Fatal("a refused face set a cookie")
+			}
+			if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil {
+				t.Fatalf("a refused face signed someone in: %+v", s)
+			}
+		})
+	}
+
+	t.Run("no person at all", func(t *testing.T) {
+		apitest.WantStatus(t, face(t, ts.AsDevice(t), 0), http.StatusUnprocessableEntity)
+		apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodPost, "/api/v1/session/face", struct{}{}),
+			http.StatusUnprocessableEntity)
+	})
+	t.Run("no screen", func(t *testing.T) {
+		// Nobody at all is not let in.
+		apitest.WantStatus(t, face(t, ts.Anonymous(), kid.ID), http.StatusUnauthorized)
+		// A token is not a screen, whatever it may do.
+		for _, scope := range []string{"write", "admin"} {
+			resp := face(t, ts.AsService(t, scope), kid.ID)
+			if got := apitest.WantProblem(t, resp, http.StatusForbidden); got != "A face only works on an enrolled screen." {
+				t.Fatalf("a %s token: detail %q", scope, got)
+			}
+		}
+	})
+	t.Run("the kid it is for", func(t *testing.T) {
+		// The same wall, after all of that, still takes the kid with no PIN.
+		apitest.WantStatus(t, face(t, ts.AsDevice(t), kid.ID), http.StatusOK)
+	})
+}
+
+func TestFaceNeedsAWall(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parents, kids := family(t, ts)
+	phone := asBrowser(t, ts, "Phone")
+
+	// A kid with no PIN cannot be here on a phone, and neither can anyone
+	// else by their face.
+	for _, p := range []store.Person{kids[0], parents[0]} {
+		resp := face(t, phone, p.ID)
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "On this screen you need a PIN." {
+			t.Fatalf("a face on a browser: detail %q", got)
+		}
+		if setCookie(resp, auth.PinCookieName) != nil {
+			t.Fatal("a face on a browser set a cookie")
+		}
+	}
+	if s := getSession(t, phone); s.Kind != "device" || s.PersonID != nil {
+		t.Fatalf("the phone after a face: %+v", s)
+	}
+	// A PIN still works there.
+	if err := ts.Auth.SetPIN(t.Context(), kids[0].ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, apitest.Do(t, phone, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}), http.StatusOK)
+}
+
+func TestAFaceEndsTheParentWhoWasHere(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parents, kids := family(t, ts)
+	if err := ts.Auth.SetPIN(t.Context(), parents[0].ID, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1234"}), http.StatusOK)
+	parentCookie := wall.With("X-Test", "parent")
+
+	apitest.WantStatus(t, face(t, wall, kids[0].ID), http.StatusOK)
+	if s := getSession(t, wall); s.PersonID == nil || *s.PersonID != kids[0].ID || s.CanAdmin {
+		t.Fatalf("after the kid's face: %+v", s)
+	}
+	// The parent's cookie, kept from before, is worth nothing now.
+	if s := getSession(t, parentCookie); s.CanAdmin || (s.PersonID != nil && *s.PersonID == parents[0].ID) {
+		t.Fatalf("the parent's old session after a face: %+v", s)
+	}
+}
+
+// A face only checks the role when the session opens, and the session reads
+// the role from the person's row on every request. Making the kid a parent
+// must end the face session, or a tapped face becomes a parent without a PIN.
+func TestARoleChangeEndsAFaceSession(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+	if s := getSession(t, wall); s.Kind != "pin" || s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("after the kid's face: %+v", s)
+	}
+
+	in := wire.PersonInput{
+		Name: kid.Name, Initial: kid.Initial, Color: kid.Color, Role: auth.RoleParent,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+
+	if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil || s.CanAdmin {
+		t.Fatalf("the face session after the kid was made a parent: %+v", s)
+	}
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
+}
+
+// A change that is not to who someone is leaves their session alone.
+func TestANameChangeKeepsAFaceSession(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+
+	in := wire.PersonInput{
+		Name: kid.Name + " Jr", Initial: kid.Initial, Color: kid.Color, Role: kid.Role,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+
+	if s := getSession(t, wall); s.Kind != "pin" || s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("the face session after a new name: %+v", s)
+	}
+}
+
+func TestAKidSignedInByFaceArrangesTheirOwnPage(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid, sibling := kids[0], kids[1]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+
+	own := fmt.Sprintf("me.%d", kid.ID)
+	theirs := fmt.Sprintf("me.%d", sibling.ID)
+	in := wire.BoardInput{Items: []wire.BoardItem{{ID: "chores.mine", Widget: "chores.mine", Size: "2x2"}}}
+	want := func(key string, may bool) {
+		t.Helper()
+		got := apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/"+key, nil))
+		if got.CanArrange != may {
+			t.Errorf("reading %s: canArrange = %v, want %v", key, got.CanArrange, may)
+		}
+		status := http.StatusForbidden
+		if may {
+			status = http.StatusOK
+		}
+		if resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/boards/"+key, in); resp.StatusCode != status {
+			t.Errorf("arranging %s: status %d, want %d", key, resp.StatusCode, status)
+		}
+	}
+	want(own, true)
+	want(theirs, false)
+	want("today", false)
+
+	// A parent locks the kid's page; the kid by face no longer arranges it.
+	resp := apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), wire.PersonInput{
+		Name: kid.Name, Initial: kid.Initial, Color: kid.Color, Role: kid.Role,
+		SortOrder: kid.SortOrder, Active: true, BoardLocked: true,
+	})
+	apitest.WantStatus(t, resp, http.StatusOK)
+	want(own, false)
+}
+
+// Saving a new PIN and ending the person's sessions are one commit. If ending
+// the sessions fails, the new PIN is not kept, so the old one still works and
+// the same save can be tried again.
+func TestAFailedSessionEndKeepsTheOldPin(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	ctx := t.Context()
+	if err := ts.Auth.SetPIN(ctx, kid.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Exec(ctx, ts.Server.db, "break ending sessions", `
+		CREATE FUNCTION refuse_session_end() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'no ending sessions'; END $$;
+		CREATE TRIGGER refuse_session_end BEFORE UPDATE ON pin_sessions
+		FOR EACH ROW EXECUTE FUNCTION refuse_session_end()`); err != nil {
+		t.Fatal(err)
+	}
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}), http.StatusOK)
+
+	if err := ts.Auth.SetPIN(ctx, kid.ID, "1357"); err == nil {
+		t.Fatal("a new PIN whose session end failed was saved without error")
+	}
+	got, err := ts.Server.db.PersonGet(ctx, kid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.PinHash == nil {
+		t.Fatal("the PIN was cleared by a failed save")
+	}
+	if same, err := auth.VerifyPIN("2468", *got.PinHash); err != nil || !same {
+		t.Fatalf("the old PIN after a failed save: same=%v err=%v", same, err)
+	}
+	if s := getSession(t, wall); s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("the session after a failed save: %+v", s)
+	}
+}
+
+// Saving the change and ending the sessions are one commit. If ending the
+// sessions fails, the new role is not kept, so the same save can be tried
+// again and still ends them.
+func TestAFailedSessionEndKeepsTheOldRole(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+
+	ctx := t.Context()
+	if err := store.Exec(ctx, ts.Server.db, "break ending sessions", `
+		CREATE FUNCTION refuse_session_end() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'no ending sessions'; END $$;
+		CREATE TRIGGER refuse_session_end BEFORE UPDATE ON pin_sessions
+		FOR EACH ROW EXECUTE FUNCTION refuse_session_end()`); err != nil {
+		t.Fatal(err)
+	}
+
+	in := wire.PersonInput{
+		Name: kid.Name, Initial: kid.Initial, Color: kid.Color, Role: auth.RoleParent,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	put := func() int {
+		return apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in).StatusCode
+	}
+	if code := put(); code < 500 {
+		t.Fatalf("a save whose session end failed: status %d", code)
+	}
+	got, err := ts.Server.db.PersonGet(ctx, kid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Role != kid.Role {
+		t.Fatalf("the role after a failed session end: %q, want %q", got.Role, kid.Role)
+	}
+
+	// Mend it: the same save now works and ends the session.
+	if err := store.Exec(ctx, ts.Server.db, "mend ending sessions", `DROP TRIGGER refuse_session_end ON pin_sessions`); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+	if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil {
+		t.Fatalf("the face session after the retry: %+v", s)
+	}
 }

@@ -1,5 +1,5 @@
 import { rem } from '@mantine/core';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -12,11 +12,13 @@ import { Callout } from './Callout';
 import { DataTable } from './DataTable';
 import { ConfirmDialog } from './Dialog';
 import { Expander } from './Expander';
+import { Figure } from './Figure';
 import { Filters } from './Filters';
 import { Form } from './Form';
 import type { FormField } from './Form';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
+import { NumbersHiddenContext } from './numbersHidden';
 import { Panel } from './Panel';
 import { SidePanel } from './SidePanel';
 import { Text } from './Text';
@@ -340,6 +342,88 @@ describe('the bases', () => {
     expect(onSubmit).toHaveBeenCalledWith({ who: [2] });
   });
 
+  describe('a many-choice field', () => {
+    interface Thing {
+      picks: readonly string[];
+    }
+    const options = [
+      { value: 'loose', label: 'Loose one' },
+      { value: 'fig', label: 'Fig', group: 'Kitchen' },
+      { value: 'fern', label: 'Fern', group: 'Porch' },
+      { value: 'basil', label: 'Basil', group: 'Kitchen' },
+    ] as const;
+    function Sample({
+      start,
+      isRequired = false,
+      offered = options,
+      onSubmit,
+    }: {
+      start: readonly string[];
+      isRequired?: boolean;
+      offered?: readonly { value: string; label: string; group?: string }[];
+      onSubmit: (thing: Thing) => void;
+    }) {
+      const fields: readonly FormField<Thing>[] = [
+        { kind: 'choices', key: 'picks', label: 'Which ones', isRequired, options: offered },
+      ];
+      const [draft, setDraft] = useState<Thing>({ picks: start });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+
+    it('picks several of many choices, under their groups', async () => {
+      const onSubmit = vi.fn();
+      renderUi(<Sample start={[]} onSubmit={onSubmit} />);
+      const kitchen = screen.getByRole('group', { name: 'Kitchen' });
+      expect(
+        within(kitchen)
+          .getAllByRole('button')
+          .map((each) => each.textContent),
+      ).toEqual(['Fig', 'Basil']);
+      expect(screen.getByRole('group', { name: 'Porch' })).toHaveTextContent('Fern');
+      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Fig' }));
+      expect(screen.getByRole('button', { name: 'Fig' })).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
+    });
+
+    it('asks for at least one when the field is required', async () => {
+      const onSubmit = vi.fn();
+      renderUi(<Sample start={[]} isRequired onSubmit={onSubmit} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(screen.getByText('Which ones is needed')).toBeVisible();
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('reaches every choice by keyboard', async () => {
+      const onSubmit = vi.fn();
+      renderUi(<Sample start={[]} onSubmit={onSubmit} />);
+      for (const option of ['Loose one', 'Fig', 'Basil', 'Fern']) {
+        await userEvent.tab();
+        expect(screen.getByRole('button', { name: option })).toHaveFocus();
+        await userEvent.keyboard(' ');
+        expect(screen.getByRole('button', { name: option })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+      }
+    });
+
+    it('drops a value that is no longer offered', async () => {
+      const onSubmit = vi.fn();
+      renderUi(<Sample start={['gone', 'fig']} onSubmit={onSubmit} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Fern' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSubmit).toHaveBeenCalledWith({ picks: ['fig', 'fern'] });
+    });
+
+    it('says when there is nothing to choose from', () => {
+      renderUi(<Sample start={[]} offered={[]} onSubmit={vi.fn()} />);
+      expect(screen.getByText('Which ones')).toBeVisible();
+      expect(screen.getByText('Nothing to choose from yet.')).toBeVisible();
+    });
+  });
+
   it('asks a field only while it applies, and does not check it otherwise', async () => {
     interface Tile {
       isLinked: boolean;
@@ -405,5 +489,22 @@ describe('the bases', () => {
     await waitFor(() => {
       expect(screen.getByText('Family')).toBeVisible();
     });
+  });
+
+  it('draws a figure, and a mark of the same width when numbers are hidden', () => {
+    renderUi(
+      <>
+        <Figure value="1,250" />
+        <NumbersHiddenContext value={true}>
+          <Figure>42%</Figure>
+        </NumbersHiddenContext>
+      </>,
+    );
+    expect(screen.getByText('1,250')).toBeVisible();
+    expect(screen.queryByText('42%')).not.toBeInTheDocument();
+    const mark = screen.getByRole('img', { name: 'Hidden' });
+    expect(mark).toBeEmptyDOMElement();
+    // As wide as the three characters it stands for.
+    expect(mark.style.getPropertyValue('--figure-width')).toBe('3ch');
   });
 });
