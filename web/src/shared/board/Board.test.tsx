@@ -113,13 +113,13 @@ function OneSample() {
 }
 
 describe('Board', () => {
-  it('marks a sample tile Sample in its label row, and the tile keeps its own place', () => {
+  it('marks a sample tile Sample on its edge, outside its label row, and the tile keeps its own place', () => {
     resetBoards();
     renderUi(<OneSample />);
     const mark = screen.getByText('Sample');
     const tile = mark.closest('[data-sized]');
     expect(tile).toContainElement(screen.getByText('Last line'));
-    expect(screen.getByText('Sample clock').parentElement).toContainElement(mark);
+    expect(screen.getByText('Sample clock').parentElement).not.toContainElement(mark);
     // Nothing is wrapped around the tile, so the grid gives it the shape it asks for.
     expect(tile?.parentElement).toHaveAttribute('data-fill');
     expect(screen.queryByText('This is sample content')).not.toBeInTheDocument();

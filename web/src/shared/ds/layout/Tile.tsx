@@ -176,7 +176,6 @@ export function Tile({
                     {frame.when.words}
                   </Badge>
                 ) : null}
-                {mark}
                 {onOpen ? (
                   // Kept, and switched off, while arranging: a tile is the same size either way.
                   <IconButton
@@ -191,7 +190,6 @@ export function Tile({
               </Group>
             </Group>
           ) : null}
-          {mark && !label ? <Box className={pick(classes, 'mark')}>{mark}</Box> : null}
           {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
           {arranging ? (
             // What is in a tile being arranged is not for pressing: the whole tile is the handle.
@@ -226,6 +224,8 @@ export function Tile({
       {...arranging?.drag}
     >
       {panel}
+      {/* On the tile's top edge, outside its box: it takes no room from the title or the content. */}
+      {mark ? <Box className={pick(classes, 'mark')}>{mark}</Box> : null}
     </Indicator>
   );
 }

@@ -46,9 +46,11 @@ describe('a board that counts its own columns', () => {
       String.raw`@container board \(min-width: ${width}em\)\s*\{\s*([^{]*)\{`,
     ).exec(css);
     const selector = rule?.[1] ?? '';
-    const listed = [...selector.matchAll(/\[data-most='(\d)'\]/g)].map((m) => Number(m[1]));
-    const reached = selector.includes(':not(') ? !listed.includes(most) : listed.includes(most);
-    expect(reached).toBe(applies);
+    const listed = new Set(
+      Array.from(selector.matchAll(/\[data-most='(\d)'\]/g), (m) => Number(m[1])),
+    );
+    const isReached = selector.includes(':not(') ? !listed.has(most) : listed.has(most);
+    expect(isReached).toBe(applies);
   });
 
   it('never makes a row shorter than one unit', () => {
