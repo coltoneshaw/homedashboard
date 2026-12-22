@@ -67,6 +67,11 @@ import type {
   GoalEntryEditList,
   GoalPaceChoice,
   GoalPaceOffer,
+  GoalReset,
+  GoalResetCheckin,
+  GoalResetInput,
+  GoalResetRow,
+  GoalResetTrack,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -1228,6 +1233,33 @@ export function goalPaceOffer(overrides: Partial<GoalPaceOffer> = {}): GoalPaceO
     canCatchUp: false,
     ...overrides,
   };
+}
+
+export function goalResetTrack(overrides: Partial<GoalResetTrack> = {}): GoalResetTrack {
+  return {
+    trackId: 11,
+    health: 'on_track',
+    healthLabel: 'On track',
+    week: 'On track this week',
+    nextAsk: '1 book by the end of the month',
+    ...overrides,
+  };
+}
+
+export function goalResetRow(overrides: Partial<GoalResetRow> = {}): GoalResetRow {
+  return { goal: goal(), tracks: [goalResetTrack()], note: '', ...overrides };
+}
+
+export function goalReset(overrides: Partial<GoalReset> = {}): GoalReset {
+  return { monday: '2026-12-14', isFinished: false, rows: [goalResetRow()], ...overrides };
+}
+
+export function goalResetCheckin(overrides: Partial<GoalResetCheckin> = {}): GoalResetCheckin {
+  return { goalId: 1, note: 'Finished the lake book', ...overrides };
+}
+
+export function goalResetInput(overrides: Partial<GoalResetInput> = {}): GoalResetInput {
+  return { checkins: [goalResetCheckin()], isFinished: false, ...overrides };
 }
 
 // ── Money ───────────────────────────────────────────
