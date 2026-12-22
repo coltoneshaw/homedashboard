@@ -62,3 +62,10 @@ func SaveRead(ctx context.Context, db *store.DB, kind, app, budget string) error
 
 // Used is used, for the tests.
 func Used(spent, balance int64) (int, bool) { return used(spent, balance) }
+
+// SaveWholeRead records that a kind was read whole from an app's budget, for
+// the tests.
+func SaveWholeRead(ctx context.Context, db *store.DB, kind, app, budget string) error {
+	at := db.Now()
+	return saveRead(ctx, db, kind, read{App: app, Budget: budget, Cursor: "1", FilledAt: &at}, at)
+}

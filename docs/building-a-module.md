@@ -187,6 +187,8 @@ offertest.Contract(t, offer, home.GoalAsk{Picked: picked, People: []int64{0}, Fr
 
 A module that cannot tell what it has (the example, while it is off) answers an error and never "missing": Goals takes "missing" at its word.
 
+Money is the first real plug-in, in `internal/money/offers.go`: `money.balance` (a level: an account's balance, a debt read as its size) and `money.spending` (a total with a cap: what went out of some categories or a group). Copy it when a number comes from an outside system: both answer one reading per day from the module's own tables, never from the outside system; `Check` refuses to make a goal until the ledger has been read whole and says `missing` or `partial` after; `Choices` asks `kit.Sees` so nobody is offered what they may not see; and `Integration` names the module's own integration so Goals can say "Not connected". Its tests (`internal/money/offers_test.go`) run `offertest.Contract` over transactions written to the real tables.
+
 Two rules a plug-in keeps: it never imports `internal/goals` (it imports `internal/home`, in tests as well), and it never names a `goal_*` table. If an offer seems to need a change in Goals, the seam is missing something for every module.
 
 ## 7. The screens
