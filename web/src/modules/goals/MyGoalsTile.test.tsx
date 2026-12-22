@@ -1,10 +1,19 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import type * as Board from '@/shared/board';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goalList, goalRollup } from '@/test/wireFixtures';
 import { MyGoalsFor, MyGoalsTile, MyGoalsView } from './MyGoalsTile';
+
+const opened = vi.hoisted(() => vi.fn<(id: string, subject: string) => void>());
+
+vi.mock('@/shared/board', async (importOriginal) => ({
+  ...(await importOriginal<typeof Board>()),
+  useOpenSheet: () => ({ open: opened }),
+}));
 
 const { goals } = goalsHousehold();
 const rollup = goalRollup({ label: 'All on track', tone: 'good' });
@@ -92,6 +101,15 @@ describe('goals the server sends', () => {
     renderUi(<MyGoalsTile size="2x1" settings={{}} />);
     expect(screen.queryByRole('heading')).toBeNull();
     expect(screen.queryByText(/goals/i)).toBeNull();
+  });
+
+  it('opens the sheet with the real goal id when a goal is tapped', async () => {
+    stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ goals }) });
+    renderUi(<MyGoalsFor personId={1} size="2x1" />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Open Walk three times a week' }),
+    );
+    expect(opened).toHaveBeenCalledWith('goals.goal', String(goals[1]?.id));
   });
 
   it('says so when goals cannot be read', async () => {
