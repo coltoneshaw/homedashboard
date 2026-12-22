@@ -227,7 +227,7 @@ The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm`
 
 ## Wall screens
 
-A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`.
+A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`. The dock is one row at every width and fits itself to its own box: page links that do not fit go under Pages, and the controls fold in the order `DOCK_STEPS` in `layout/dockFit.ts` gives.
 
 A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. `wallColumns` sets the column count on the wall itself, which is wider than the widest named breakpoint.
 

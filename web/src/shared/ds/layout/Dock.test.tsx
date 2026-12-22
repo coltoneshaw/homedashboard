@@ -1,5 +1,5 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -37,6 +37,22 @@ function renderDock({
     />,
   );
   return { onToggleReading, onTalk, onFace, onDone };
+}
+
+// A dock of a given width: the row is `row` wide, the controls beside the
+// links take `controls`, and every page link is 100 wide.
+function stubWidths(row: number, controls: number) {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const parent = this.parentElement;
+    let width = 0;
+    if ('step' in (this as HTMLElement).dataset) width = row;
+    else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
+      width = controls;
+    else if (parent?.getAttribute('aria-hidden') === 'true') width = 100;
+    return DOMRect.fromRect({ width, height: 40 });
+  });
 }
 
 describe('Dock', () => {
@@ -125,24 +141,55 @@ describe('Dock', () => {
     expect(within(document.body).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
   });
 
-  it('fades the right edge only while there is more to scroll to', () => {
-    const sizes = { scrollWidth: 600, clientWidth: 300 };
-    const spies = (['scrollWidth', 'clientWidth'] as const).map((key) =>
-      vi.spyOn(HTMLElement.prototype, key, 'get').mockImplementation(() => sizes[key]),
-    );
+  it.each([
+    {
+      when: 'room for two links',
+      row: 500,
+      controls: 300,
+      inDock: ['Today', 'Goals'],
+      underPages: ['Meals', 'Money'],
+    },
+    {
+      when: 'no room for even this page',
+      row: 300,
+      controls: 290,
+      inDock: [],
+      underPages: ['Today', 'Goals', 'Meals', 'Money', 'Talk to me', 'My page'],
+    },
+  ])('puts what does not fit under Pages: $when', async ({ row, controls, inDock, underPages }) => {
+    const spy = stubWidths(row, controls);
     try {
-      renderDock();
-      const row = screen.getByRole('navigation').querySelector('[data-more]');
-      if (!row) throw new Error('no dock row');
-      expect(row).toHaveAttribute('data-more', 'true');
-      row.scrollLeft = 300;
-      fireEvent.scroll(row);
-      expect(row).toHaveAttribute('data-more', 'false');
-      row.scrollLeft = 100;
-      fireEvent.scroll(row);
-      expect(row).toHaveAttribute('data-more', 'true');
+      renderUi(
+        <Dock
+          active="/goals"
+          items={[
+            { to: '/today', label: 'Today', icon: IconSun },
+            { to: '/goals', label: 'Goals', icon: IconTarget },
+            { to: '/meals', label: 'Meals', icon: IconSun },
+            { to: '/money', label: 'Money', icon: IconTarget },
+          ]}
+          people={family}
+          isReading={false}
+          onToggleReading={() => undefined}
+          onTalk={() => undefined}
+          here={{ personId: 11, onFace: () => undefined, onDone: () => undefined }}
+        />,
+      );
+      const dock = screen.getByRole('navigation', { name: 'Screens' });
+      expect(
+        within(dock)
+          .queryAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(inDock);
+      expect(within(dock).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+      await userEvent.click(within(dock).getByRole('button', { name: 'Pages' }));
+      await screen.findByRole('link', { name: "Alex's day" });
+      for (const name of underPages)
+        expect(
+          within(document.body).getByRole(name === 'Talk to me' ? 'button' : 'link', { name }),
+        ).toBeVisible();
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      spy.mockRestore();
     }
   });
 });
