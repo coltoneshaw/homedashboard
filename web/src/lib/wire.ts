@@ -2592,6 +2592,79 @@ export interface ThemeShownInput {
 }
 
 //////////
+// source: today.go
+
+/**
+ * LeaveTime is when one person has to be out of the door today: the start of
+ * the first event today that involves them and begins before 10:00.
+ */
+export interface LeaveTime {
+  /**
+   * PersonID is who is leaving.
+   */
+  personId: number /* int64 */;
+  /**
+   * Start is when the event starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * Title is the event as Calendar shows it to the wall: "Busy" for a
+   * calendar that only shows its times, "Appointment" for a health one.
+   */
+  title: string;
+}
+/**
+ * LeaveTimes is the answer from GET /api/v1/today/leave-times.
+ */
+export interface LeaveTimes {
+  /**
+   * LeaveTimes are sorted by start, then by who comes first in the family.
+   * A person with no event before 10:00 is left out.
+   */
+  leaveTimes: LeaveTime[];
+}
+/**
+ * PlanItem is one thing on tomorrow's plan.
+ */
+export interface PlanItem {
+  /**
+   * Start is when it starts, in the household's timezone.
+   */
+  start: string /* RFC3339 */;
+  /**
+   * IsAllDay is true for an event that has no time: the tile says "all day".
+   */
+  isAllDay: boolean;
+  /**
+   * Title is as Calendar shows it to the wall.
+   */
+  title: string;
+  /**
+   * PersonIDs are who it involves, in the family's order; everyone's
+   * events list every active person.
+   */
+  personIds: number /* int64 */[];
+}
+/**
+ * TomorrowPlan is the answer from GET /api/v1/today/tomorrow.
+ */
+export interface TomorrowPlan {
+  /**
+   * Date is tomorrow, YYYY-MM-DD, where the household lives.
+   */
+  date: string;
+  /**
+   * Items are tomorrow's events in start order, all-day ones first, at
+   * most 6.
+   */
+  items: PlanItem[];
+  /**
+   * More is how many further events there are beyond the 6 shown.
+   */
+  more: number /* int */;
+}
+
+//////////
 // source: visibility.go
 
 /**
