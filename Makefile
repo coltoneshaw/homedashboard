@@ -238,7 +238,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
@@ -390,6 +390,11 @@ ui-typecheck: ## tsc
 
 ui-test: ## vitest
 	@cd $(WEB_DIR) && $(YARN) test
+
+# Work in progress only: the tests that import what this branch changed. The
+# gate and CI run the whole suite (ui-test), so this never replaces it.
+ui-test-changed: ## vitest on what this branch changed against origin/main (fast, not the gate)
+	@cd $(WEB_DIR) && $(YARN) vitest run --changed origin/main --passWithNoTests
 
 ui-deadcode: ## knip: unused files, deps and exports
 	@cd $(WEB_DIR) && $(YARN) deadcode
