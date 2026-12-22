@@ -27,7 +27,8 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Personal dashboard (adult) | | | Not drawn |
 | Idle photo collage, PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
-| Phone | | | Only an early sketch in the old style, on the artifact |
+| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Drafted, see [`tile-states.md`](tile-states.md) |
+| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Drafted, waiting on Colton |
 
 ## Style ("Blocks")
 

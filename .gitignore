@@ -19,6 +19,7 @@ web/.yarn/*
 web/*.tsbuildinfo
 web/src/lib/wire.ts.check
 web/test-results/
+web/e2e-screenshots/
 web/playwright-report/
 
 # Secrets and local config

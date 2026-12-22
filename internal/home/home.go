@@ -76,6 +76,9 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// GoalOffers are the things modules offer as goals, each with the id of
+	// its module.
+	GoalOffers []GoalOffer
 	// Visibles are the services with things a parent can show or hide, each
 	// with the id of its module.
 	Visibles []ModuleThings
@@ -183,6 +186,19 @@ type Event struct {
 	Kind      string
 	DayLabel  string
 	TimeLabel string
+	// Sources are the calendars the event is on, by person then feed. Empty
+	// for a date another feature contributes.
+	Sources []EventFeed
+}
+
+// EventFeed is one calendar an event is on. Name is "Busy" for a calendar
+// that shows only its times.
+type EventFeed struct {
+	// EntryID is the stored entry this copy came from. Server only, never on the wire.
+	EntryID  int64
+	FeedID   int64
+	Name     string
+	PersonID int64
 }
 
 // EventSource is the calendar: stored entries expanded, masked for the

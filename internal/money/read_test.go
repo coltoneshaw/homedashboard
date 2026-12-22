@@ -12,6 +12,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -28,7 +29,8 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 		t.Helper()
 		c := money.Category{
 			Ref: ref, Month: month, GroupRef: groupRef, Group: group, Name: name,
-			BudgetedMilli: budgeted, SpentMilli: spent,
+			// Nothing carried over: what is left is what was set aside, less what was spent.
+			BudgetedMilli: budgeted, SpentMilli: spent, BalanceMilli: budgeted - spent,
 		}
 		if more != nil {
 			more(&c)
@@ -45,7 +47,7 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	keep(this.AddMonths(-1), "c-eating", "g-everyday", "Everyday", "Eating out", 200_000, 150_000, nil)
 	keep(this, "c-pocket", "g-kids", "Kids", "Philip's pocket money", 40_000, 10_000, nil)
 	keep(this, "c-camp", "g-saving", "Saving", "Summer camp", 0, 0, func(c *money.Category) {
-		c.GoalType, c.GoalTargetMilli, c.GoalPercent = "TB", 2_000_000, 42
+		c.TargetKind, c.TargetMilli, c.TargetPercent = source.TargetBalance, 2_000_000, 42
 	})
 	// Neither of these has anything to show: one the budget hides, one with
 	// nothing set aside and no target.

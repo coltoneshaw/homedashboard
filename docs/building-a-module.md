@@ -2,7 +2,7 @@
 
 How to add a part to the dashboard, written against code that runs. `docs/modules.md` is why the system is this shape and `docs/api.md` is the API's scheme; this is the order to do things in and what to copy.
 
-The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served. `TestTheExampleModuleWorksEndToEnd` in `internal/httpapi/example_test.go` lists it on a real server and drives every part below, so the example cannot go stale.
+The pattern for the backend is `internal/example`: a whole module's service (house plants that want watering) with one of everything. It is not in the list of modules, so it is never served. `TestTheExampleModuleWorksEndToEnd` in `internal/example/example_test.go` lists it on a real server and drives every part below, so the example cannot go stale.
 
 ## 1. What a module is
 
@@ -32,6 +32,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Something a parent can set | a settings struct read with `kit.Settings` | `Settings`, `Valid`, `plants` |
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
+| A number that can become a goal | `GoalOffers() []home.GoalOffer` | `GoalOffers`, `readWaterings` (`offer.go`) |
 
 What the platform does for you, so do not do it yourself:
 
@@ -153,6 +154,41 @@ Sync: &home.Sync{Every: 6 * time.Hour, Run: s.readAlmanac}      // the platform 
 
 `docs/integrations.md` is the scheme, and the example's almanac is the worked one. A system a parent connects with OAuth (Google, YNAB) declares `OAuth`, and the kit keeps their permission. A module never reads `os.Getenv`, builds an HTTP client or keeps a token itself.
 
+### Offering something as a goal
+
+A module with a number worth aiming at (miles run, a balance, the days a plant was watered) offers it, and Goals can make a goal of it. The module declares the offer and answers readings; it does not know whether any goal uses it. This is the example's last "one of everything", in `internal/example/offer.go`:
+
+```go
+func (s *Service) GoalOffers() []home.GoalOffer { ... }   // nothing else lists it: the registry finds the method
+```
+
+One offer is one kind of number, not one thing: `example.waterings` is "times a plant was watered", with a field that picks the plant. It says its shape (a total that counts days), its unit, whose numbers it has (the household's), whether a tick logged by hand may sit beside it, and three functions: `Choices` for the field, `Check` for whether what was picked is still there, and `Read`. `home.ValidGoalOffer` is the form an offer must have, and `TestEveryOfferIsWellFormed` holds every listed module's offers to it.
+
+`Read` answers every reading in a range of days, and Goals relies on all of this (`docs/goals/architecture/04-plugin-seam.md`, section 3.2):
+
+| Rule | What it means |
+|---|---|
+| Complete | Every reading it has for what was picked and who was asked for, with a day in `From` to `To`. A reference missing from the answer is a fact that is gone. |
+| Stable references | The same fact has the same `Ref` on every read, and keeps it when it is corrected. The example's is `Fern:2027-03-14`. |
+| Its own tables only | A read never calls the outside system; keeping the tables in step is the `Sync`'s work. So a read is cheap and may run inside a request. |
+| Finest grain, no windows | A total answers one reading per fact or per day and never adds up a week or a month: Goals owns windows. A level answers at most one reading per day and person. |
+| No viewer | A read is asked by a job and answers unmasked. Who may see the result is decided on the goal. (`Choices` is the other way round: it asks `kit.Sees` and leaves out what the reader may not see.) |
+| No names | No payee, memo or title crosses. `Detail` is for small measured extras only. |
+| Bounded | `Since` says how far back it can answer. Goals asks for at most `home.GoalAskMaxDays` days and refuses an answer of more than `home.GoalAnswerMax` readings whole. |
+| Context | Every query takes the caller's `ctx`. |
+
+The module's own test holds what a test can check of that, over rows the test wrote, with one call:
+
+```go
+offertest.Contract(t, offer, home.GoalAsk{Picked: picked, People: []int64{0}, From: first, To: last})
+```
+
+`TestTheWateringsOfferHoldsTheContract` in `internal/example/offer_test.go` is the pattern: water plants through the module's endpoint on days the stopped clock is moved to, then ask. The ask covers at least two days and at least two readings, so there is something to compare.
+
+A module that cannot tell what it has (the example, while it is off) answers an error and never "missing": Goals takes "missing" at its word.
+
+Two rules a plug-in keeps: it never imports `internal/goals` (it imports `internal/home`, in tests as well), and it never names a `goal_*` table. If an offer seems to need a change in Goals, the seam is missing something for every module.
+
 ## 7. The screens
 
 `web/src/modules/<id>/module.ts` is the manifest (`defineModule`): the dock entry, the routes, the widgets, the sheets, the Admin sections. `modules/movies` is a small complete one.
@@ -185,6 +221,7 @@ function PlantsTile() {
 - `actions`: data, not buttons. One or two are buttons, more go in a menu. `isForParents` asks for a parent's PIN on the wall first; the server is still what refuses anyone else, so the endpoint behind it needs `auth.CapParent`.
 - `owner` and `emphasis` (`lead`, `normal`, `quiet`): the theme turns them into colour. A module never names a colour or reads the theme, so it looks right in every theme and both schemes without knowing which is on (`docs/modules.md`, section 9). A page that is not a `Screen` draws with `useWallPreset()`.
 - A widget only parents should see is `isParentsOnly`. One that needs a person is `isPersonal`.
+- **Before a tile is done it passes `docs/tile-checklist.md`**: sizes, settings, every state (loading, error, empty, not connected, not shown, locked behind the PIN), the gallery, wall and phone, and its tests. The known gaps in the shared parts are in `docs/shared-parts-audit.md`.
 - A full-screen view is a sheet (`defineSheet`), opened by id with `useOpenSheet`, including from another module.
 - Until a module's endpoints exist its tiles read `lib/sampleStore.ts`. Moving to real data is replacing that store with hooks; the tiles do not change.
 
@@ -383,3 +420,4 @@ A module's screens are tested the same way, from the module's own folder: `rende
 - Draw a banner, a toast or a badge of your own for something that wants attention: raise a notice.
 - Name a colour in a widget, or keep a tile's shape or settings in the module: the board has them.
 - Fail on stored settings. Parse them, with defaults.
+- Import `internal/goals` or name a `goal_*` table. Offer the number as a goal instead (section 6, "Offering something as a goal").

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './shots';
 import { test as wall } from './wall';
 
 // What only a real browser on the real binary can show: the bundle loads,
@@ -33,7 +34,7 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/integrations');
   const built = page.getByRole('list', { name: 'Integrations' });
   await expect(built.getByRole('listitem', { name: 'Google Calendar' })).toBeVisible();
-  await expect(built.getByRole('listitem', { name: 'Budget' })).toBeVisible();
+  await expect(built.getByRole('listitem', { name: 'YNAB' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Planned' })).toBeVisible();
   // An integration's own link narrows the log to it.
   await built
@@ -51,5 +52,8 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/logs?level=error');
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
-  await expect(page.getByText('No calendars yet.')).toBeVisible();
+  // The seeded family has one calendar each for Colton and Haley.
+  await expect(page.getByRole('rowheader', { name: 'Colton' })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: 'Haley' })).toBeVisible();
+  await expect(page.getByText('No calendars yet.')).toHaveCount(0);
 });

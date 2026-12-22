@@ -94,6 +94,7 @@ func (s *Service) Events(ctx context.Context, from, to dates.Date, viewer auth.P
 			out = append(out, more...)
 		}
 	}
+	out = mergeSame(out)
 	slices.SortStableFunc(out, func(a, b home.Event) int { return a.Start.Compare(b.Start) })
 	return out, nil
 }
@@ -111,9 +112,16 @@ func shown(e *event, local home.Local) home.Event {
 	if e.PersonID != nil {
 		out.PersonIDs = []int64{*e.PersonID}
 	}
+	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
+	if e.PersonID != nil {
+		source.PersonID = *e.PersonID
+	}
 	if e.Shows == showsBusy {
 		out.Title, out.Masked = "Busy", true
+		// A calendar that shows only its times does not give its name away.
+		source.Name = "Busy"
 	}
+	out.Sources = []home.EventFeed{source}
 	if out.Title == "" {
 		out.Title = "No title"
 	}
@@ -196,10 +204,15 @@ func toWireEvent(e *home.Event) wire.CalendarEvent {
 	if people == nil {
 		people = []int64{}
 	}
+	sources := make([]wire.CalendarEventSource, 0, len(e.Sources))
+	for _, f := range e.Sources {
+		sources = append(sources, wire.CalendarEventSource{FeedID: f.FeedID, FeedName: f.Name, PersonID: f.PersonID})
+	}
 	return wire.CalendarEvent{
 		ID: e.ID, Title: e.Title, Start: e.Start, End: e.End, IsAllDay: e.AllDay, IsFamily: e.Family,
 		IsMasked: e.Masked, PersonIDs: people, Kind: e.Kind, TimeLabel: e.TimeLabel,
 		EntryID: e.EntryID, IsEditable: e.Editable, IsRepeating: e.Repeating,
+		Sources: sources,
 	}
 }
 
