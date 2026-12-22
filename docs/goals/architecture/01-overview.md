@@ -260,7 +260,7 @@ All of these are defined in [04-plugin-seam.md](04-plugin-seam.md) and are new.
 | Possible duplicate | A hand entry and a copied entry that are close but not a clear match. It is flagged, not resolved. |
 | Hand beside | An offer's statement that hand entries are allowed beside copied ones. Without it the goal takes no hand entry and shows an "Open in ..." link. |
 | Template | A ready-made goal in a module's manifest: a type, a prefilled form and a starting board that may mix goal tiles with the module's own. |
-| Prefill | A starting value in the new-goal form. An offer may prefill "Who sees it"; a prefill is never a rule. |
+| Prefill | A starting value in the new-goal form. An offer may prefill "Who sees it"; a prefill is never a rule. An offer that locks its audience (`AudienceLocked`, Money's two offers) sets a rule instead. |
 | Paused | The state of a goal whose module was switched off: no reads, no entries, no asks, scored as of the day it paused, history kept. |
 
 ### 5.6 People and visibility

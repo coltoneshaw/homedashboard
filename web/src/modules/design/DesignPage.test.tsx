@@ -13,6 +13,7 @@ describe('DesignPage', () => {
       'MonthGrid',
       'TickRow',
       'RowList',
+      'ViewSwitcher and PeriodNav',
       'CategoryBars',
       'SpendCalendar',
       'PaceBar',
