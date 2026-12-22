@@ -37,4 +37,10 @@
   &[data-state='open'] {
     color: var(--mantine-color-dimmed);
   }
+
+  &[data-shape='pill'] {
+    aspect-ratio: 2;
+    max-width: calc(var(--mantine-spacing-xl) * 1.5);
+    border-radius: var(--mantine-radius-xl);
+  }
 }

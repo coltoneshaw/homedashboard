@@ -59,6 +59,32 @@ describe('KidMoneyPage', () => {
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
   });
 
+  it('draws the saving streak as plain pills, with no letters and nothing missed', async () => {
+    const base = moneyKid().goal;
+    if (!base) throw new Error('the fixture has a goal');
+    const goal = { ...base, streak: 1, lastSix: [false, false, false, false, false, true] };
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid({ goal }) },
+    });
+    const row = await screen.findByRole('img', {
+      name: 'The last six months, added or not: 1 of 6',
+    });
+    expect(row.textContent).toBe('');
+    expect(row.querySelectorAll('[data-state="missed"]')).toHaveLength(0);
+    expect(row.querySelectorAll('[data-state="open"]')).toHaveLength(5);
+    expect(row.querySelectorAll('[data-state="done"]')).toHaveLength(1);
+    expect(screen.getByText('Added last month')).toBeVisible();
+  });
+
+  it('says how many months the streak covers when there are several', async () => {
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    expect(await screen.findByText('Added each of the last 3 months')).toBeVisible();
+  });
+
   it('scales the left-over bars to the highest month', async () => {
     renderModule(moneyModule, {
       at: AT,

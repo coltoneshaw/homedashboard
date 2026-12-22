@@ -23,13 +23,17 @@ interface MarkRowProperties {
   The colour of a done box; the default is the primary colour.
   */
   color?: string;
+  /**
+  Small unlettered pills, filled or plain, for a row that must never read as a score.
+  */
+  pills?: boolean;
 }
 
 /**
 A row of lettered boxes, one per day or month, for "keep a rhythm" and "stay
 under" goals: filled when it happened, coral when it was missed.
 */
-export function MarkRow({ marks, label, color }: MarkRowProperties) {
+export function MarkRow({ marks, label, color, pills }: MarkRowProperties) {
   const done = marks.filter((mark) => mark.state === 'done').length;
   return (
     <Box
@@ -40,7 +44,12 @@ export function MarkRow({ marks, label, color }: MarkRowProperties) {
     >
       {marks.map((mark, index) => (
         // Marks have no identity but their position.
-        <Box key={index} className={pick(classes, 'mark')} data-state={mark.state}>
+        <Box
+          key={index}
+          className={pick(classes, 'mark')}
+          data-state={mark.state}
+          data-shape={pills ? 'pill' : undefined}
+        >
           {mark.label}
         </Box>
       ))}
