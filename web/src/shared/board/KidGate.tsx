@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/lib/api';
-import { Dialog, PinPad, Text } from '@/shared/ds';
+import { Dialog, everyday, PinPad, Text, ThemedMantine } from '@/shared/ds';
 import { useFamily } from './useFamily';
 import { forgetWhatAParentWasSent, useSession, useStartPin } from './useSession';
 import { useLeave } from './useScreenLock';
@@ -73,32 +73,35 @@ export function KidGate({ personId, onClose, children }: KidGateProperties) {
   if (session.isPending) return null;
 
   const hasNoPin = start.error instanceof ApiError && start.error.status === NO_PIN_SET;
+  // The ask draws before any board does, so it brings its own Mantine provider.
   return (
-    <Dialog
-      opened
-      onClose={() => {
-        start.reset();
-        onClose();
-      }}
-      title={`${name}'s PIN`}
-      centered
-      size="lg"
-    >
-      <Stack gap="lg" align="center">
-        {hasNoPin ? (
-          <Text kind="strong">{`${name} has no PIN yet. Ask a parent to set one in Admin.`}</Text>
-        ) : (
-          <>
-            <Text kind="strong">{`${name}, tap your PIN to open your money`}</Text>
-            <PinPad
-              {...(start.error ? { error: start.error.message } : {})}
-              onComplete={(pin) => {
-                start.mutate({ pin, personId });
-              }}
-            />
-          </>
-        )}
-      </Stack>
-    </Dialog>
+    <ThemedMantine surface={everyday}>
+      <Dialog
+        opened
+        onClose={() => {
+          start.reset();
+          onClose();
+        }}
+        title={`${name}'s PIN`}
+        centered
+        size="lg"
+      >
+        <Stack gap="lg" align="center">
+          {hasNoPin ? (
+            <Text kind="strong">{`${name} has no PIN yet. Ask a parent to set one in Admin.`}</Text>
+          ) : (
+            <>
+              <Text kind="strong">{`${name}, tap your PIN to open your money`}</Text>
+              <PinPad
+                {...(start.error ? { error: start.error.message } : {})}
+                onComplete={(pin) => {
+                  start.mutate({ pin, personId });
+                }}
+              />
+            </>
+          )}
+        </Stack>
+      </Dialog>
+    </ThemedMantine>
   );
 }
