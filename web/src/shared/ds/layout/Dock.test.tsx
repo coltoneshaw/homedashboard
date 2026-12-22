@@ -408,7 +408,7 @@ describe('Dock faces', () => {
   });
 });
 
-// The dock as a browser lays it out: `row` wide, page links 100 wide, the controls as `controlsAt` says, and the faces 48 wide with a count hanging 8 past, 12 apart until they get smaller (step 4), then 4 apart, which is closer than the count's overhang.
+// The dock as a browser lays it out: `row` wide, page links 100 wide, the controls as `controlsAt` says, and the faces 48 wide 20 apart (`xl`) until they get smaller at step 4, then 40 wide 16 apart (`lg`), with a count hanging 8 past each: at no step do neighbors touch.
 function stubDock(row: number, linkWidth = 100) {
   return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: Element,
@@ -418,10 +418,11 @@ function stubDock(row: number, linkWidth = 100) {
     const faces = faceButton?.parentElement;
     if (faceButton && faces) {
       const index = [...faces.children].indexOf(faceButton);
-      const pitch = step < 4 ? 60 : 52;
+      const face = step < 4 ? 48 : 40;
+      const pitch = face + (step < 4 ? 20 : 16);
       return DOMRect.fromRect({
         x: index * pitch,
-        width: this === faceButton ? 48 : 56,
+        width: this === faceButton ? face : face + 8,
         height: 48,
       });
     }
@@ -473,7 +474,7 @@ describe('Dock with room', () => {
     ['a parent', { personId: 11 }],
     ['a kid', { personId: 13 }],
   ] as const;
-  // Each width settles on the step the controls need (five links, 75 wide each); the faces are 60 apart through step 3, so none touch.
+  // Each width settles on the step the controls need (five links, 75 wide each); the faces never touch in the stub.
   const widths = [
     [1440, 0],
     [1280, 0],
