@@ -129,7 +129,7 @@ export const sampleFilms: readonly Film[] = [
     rating: 'For everyone',
     length: '1 hr 33 min',
     description:
-      'The new neighbour upstairs keeps setting off the smoke alarm. He is very sorry. He is also a dragon.',
+      'The new neighbor upstairs keeps setting off the smoke alarm. He is very sorry. He is also a dragon.',
     shelf: 'new',
     picture: 'flame',
     tone: 'dark',

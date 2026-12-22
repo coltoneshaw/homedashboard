@@ -1479,6 +1479,14 @@
           "note": {
             "type": "string"
           },
+          "noteById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "noteOn": {
+            "format": "date",
+            "type": "string"
+          },
           "parentId": {
             "format": "int64",
             "type": "integer"
@@ -1494,6 +1502,9 @@
           },
           "putAwayOn": {
             "format": "date",
+            "type": "string"
+          },
+          "question": {
             "type": "string"
           },
           "rollup": {
@@ -1513,6 +1524,7 @@
           "depth",
           "name",
           "note",
+          "question",
           "sortOrder",
           "isPutAway",
           "path",
@@ -1564,6 +1576,14 @@
           "note": {
             "type": "string"
           },
+          "noteById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "noteOn": {
+            "format": "date",
+            "type": "string"
+          },
           "parentId": {
             "format": "int64",
             "type": "integer"
@@ -1579,6 +1599,9 @@
           },
           "putAwayOn": {
             "format": "date",
+            "type": "string"
+          },
+          "question": {
             "type": "string"
           },
           "rollup": {
@@ -1600,10 +1623,50 @@
           "depth",
           "name",
           "note",
+          "question",
           "sortOrder",
           "isPutAway",
           "path",
           "rollup"
+        ],
+        "type": "object"
+      },
+      "GoalContainerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "parentId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -1627,6 +1690,37 @@
           "containers",
           "isMoreForParents"
         ],
+        "type": "object"
+      },
+      "GoalContainerPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "GoalContainerRef": {
@@ -7968,6 +8062,62 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMakes a container at the end of those beside it, at the top or inside another. Refused (409) inside one that is put away, and (422) past four levels.",
+        "operationId": "create-goal-container",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalContainerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a container",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goal-containers/{id}": {
@@ -8026,6 +8176,76 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "patch": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges what is sent: name, note, question, dates and place among its siblings. Writing a new note records who wrote it and the day. A container does not move.",
+        "operationId": "update-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalContainerPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a container",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goal-containers/{id}/entries": {
@@ -8110,6 +8330,128 @@
           "Goals"
         ],
         "x-module": "goals"
+      }
+    },
+    "/goal-containers/{id}/put-away": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nBrings a container back. Its goals stay as they are. Refused (409) when it is not put away itself, or while a container above it is put away.",
+        "operationId": "restore-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Bring a container back",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPuts a container away with everything in it, as of today. Refused (422) while a goal is still running inside it, and (409) when it is already put away.",
+        "operationId": "put-away-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put a container away",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goal-entries": {
