@@ -1,12 +1,22 @@
 import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
+import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
   approvalsWidget,
   budgetWidget,
   checkInWidget,
   decidedWidget,
+  kidBuysWidget,
+  kidClimbWidget,
+  kidDaysWidget,
+  kidFamilyWidget,
+  kidGoalWidget,
+  kidKeptWidget,
+  kidLastWidget,
+  kidSpendingWidget,
+  kidStreakWidget,
   yearSoFarWidget,
 } from './widgets';
 
@@ -20,6 +30,29 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [budgetWidget, approvalsWidget, decidedWidget, yearSoFarWidget, checkInWidget],
+  widgets: [
+    budgetWidget,
+    approvalsWidget,
+    decidedWidget,
+    yearSoFarWidget,
+    checkInWidget,
+    kidGoalWidget,
+    kidSpendingWidget,
+    kidStreakWidget,
+    kidDaysWidget,
+    kidClimbWidget,
+    kidKeptWidget,
+    kidFamilyWidget,
+    kidBuysWidget,
+    kidLastWidget,
+  ],
   metrics: moneyMetrics,
+  admin: [
+    {
+      path: 'money',
+      label: 'Money',
+      about: 'Which categories are spending money and which build up, like a sinking fund.',
+      Component: MoneyAdmin,
+    },
+  ],
 });

@@ -11,7 +11,8 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`                                 |
 | `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                 |
 | `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                              |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`                                                                     |
+| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                       |
+| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                    |
 | `progress/` | `Segments`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
 | `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                |
 | `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                       |
@@ -37,7 +38,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   module fetches and passes props.
 - **Icons are drawn one way.** An icon is `<Icon of={IconPencil} />` or the
   `icon` of an `IconButton`, never a Tabler icon with a `size` or a colour of
-  its own. There are five sizes (`iconPx` in the tokens) and one weight of
+  its own. There are six sizes (`iconPx` in the tokens) and one weight of
   line. Its `tone` is its state: `quiet` is there and not in use, `active` is
   on, `disabled` cannot be used. An icon that is pressed is an `IconButton`,
   which has the same three states: grey at rest, the accent under the pointer

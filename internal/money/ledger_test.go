@@ -14,7 +14,7 @@ import (
 )
 
 // keepBudget writes a small budget: three limits in Everyday (one a fund
-// saved up over many months), last month's Eating out, Philip's pocket money
+// saved up over many months), last month's Eating out, Fi's pocket money
 // in Kids, and a pot.
 func keepBudget(t *testing.T, env *apitest.Env) {
 	t.Helper()
@@ -26,7 +26,7 @@ func keepBudget(t *testing.T, env *apitest.Env) {
 		{Ref: "c-eating", Month: this.AddMonths(-1), GroupRef: "g-everyday", Group: "Everyday", Name: "Eating out", BudgetedMilli: 200_000, SpentMilli: 150_000, BalanceMilli: 50_000},
 		// Saved up over many months and not spent yet: only this month's 50,000 counts.
 		{Ref: "c-fund", Month: this, GroupRef: "g-everyday", Group: "Everyday", Name: "Christmas", BudgetedMilli: 50_000, BalanceMilli: 1_500_000},
-		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Philip's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000, BalanceMilli: 30_000},
+		{Ref: "c-pocket", Month: this, GroupRef: "g-kids", Group: "Kids", Name: "Fi's pocket money", BudgetedMilli: 40_000, SpentMilli: 10_000, BalanceMilli: 30_000},
 		{Ref: "c-camp", Month: this, GroupRef: "g-saving", Group: "Saving", Name: "Summer camp", TargetKind: source.TargetBalance, TargetMilli: 2_000_000, TargetPercent: 42},
 	} {
 		if err := money.SaveCategory(ctx, env.DB, &c); err != nil {
@@ -74,9 +74,9 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 		{
 			name:   "a child given his own category",
 			rules:  []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
-			groups: []group{{"money.group.g-kids", 25, 1}},
-			total:  &group{"money.budget", 25, 1},
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
+			// Nothing of the family's budget, not even a group or the whole
+			// as the child's one category adds up to: that is the child's own.
 		},
 		{
 			name: "the wall, a group given but one category in it held back",
@@ -96,7 +96,7 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 			keepBudget(t, env)
 			for _, r := range tc.rules {
 				if r.in.Audience == "people" {
-					r.in.PersonIDs = []int64{env.Person(t, "Philip").ID}
+					r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
 				}
 				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
 			}
@@ -177,26 +177,29 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 		rules  []rule
 		reader func(env *apitest.Env) *apitest.Client
 		sees   bool
+		// kid says the reader is a child, who is not told the category.
+		kid bool
 	}{
 		{name: "a parent", reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) }, sees: true},
 		{name: "the wall", reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) }},
-		{name: "a child", reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) }},
+		{name: "a child", reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) }},
 		{name: "a token that only reads", reader: func(env *apitest.Env) *apitest.Client { return env.AsService(t, "read") }},
 		{
 			name:   "a child given the whole budget",
 			rules:  []rule{{"money.budget", wire.VisibilityInput{Audience: "everyone"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 		},
 		{
 			name:   "a child given the transactions and bills",
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Fi").ID) },
 			sees:   true,
+			kid:    true,
 		},
 		{
 			name:   "another child, when it was given to one",
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
-			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Winston").ID) },
+			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Wren").ID) },
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,7 +208,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			keepLedger(t, env)
 			for _, r := range tc.rules {
 				if r.in.Audience == "people" {
-					r.in.PersonIDs = []int64{env.Person(t, "Philip").ID}
+					r.in.PersonIDs = []int64{env.Person(t, "Fi").ID}
 				}
 				apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+r.thing, r.in), http.StatusOK)
 			}
@@ -222,7 +225,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			// three weeks out, never an amount.
 			if coming.Until != dates.Of(apitest.Now).AddDays(13).String() || len(coming.Items) != 2 ||
 				coming.Items[0].Payee != "Work" || !coming.Items[0].IsIncome || coming.Items[0].Every != "every_other_week" ||
-				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != "Home" {
+				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != map[bool]string{false: "Home", true: ""}[tc.kid] {
 				t.Fatalf("coming: %+v", coming)
 			}
 			if review.Unapproved != 1 || review.Uncategorized != 2 || review.App != "YNAB" ||

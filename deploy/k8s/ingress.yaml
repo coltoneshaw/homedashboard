@@ -6,7 +6,8 @@ spec:
   # Placeholder: match beekeeper's HTTPS entry point.
   entryPoints: [websecure]
   routes:
-    - match: Host(`home-staging.silverhollow.xyz`)
+    # The real host is supplied at deploy time and never committed.
+    - match: Host(`home-staging.example.com`)
       kind: Rule
       middlewares:
         # Placeholders: the Authentik middleware name, namespace and

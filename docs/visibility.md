@@ -33,7 +33,9 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
    if sight.Can(true, feedThing(e.FeedID), feedsThing) { /* include it */ }
    ```
 
-   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, so a reader learns nothing about what they were not shown. A source that is handed its viewer and not the request uses `kit.SeesAs`.
+   A list leaves the row out. One thing asked for by id answers `store.ErrNotFound`, the same as a thing that does not exist. A source that is handed its viewer and not the request uses `kit.SeesAs`.
+
+   A reader may be told one thing about what they were not shown: that there is more for the parents. `sight.Kept()` is the only way a module learns it: true once any `Can` of this `Sight` has answered no, and always false for a parent. A list answer may copy it to one boolean, read after the last `Can`, and the screen shows at most one quiet line, "More for parents · PIN". Nothing else is sent: no count, no names, no placeholder. Whoever is sent a thing is sent its values whole, and since a screen never hides what the server sent, nothing is blurred. One thing asked for by id carries no such hint; it is not there.
 
 3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
@@ -53,7 +55,7 @@ A page and what it shows are separate things. Hiding the Money page from a child
 
 ### A parent at the wall
 
-The wall with nobody signed in is everyone, so what is for the parents is not on it and nothing says there is more. The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
+The wall with nobody signed in is everyone, so what is for the parents is not on it; at most a list says, in one quiet line, that there is more for the parents (`Kept`, above). The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
 ## What is under it today
 
@@ -63,10 +65,11 @@ The wall with nobody signed in is everyone, so what is for the parents is not on
 | The budget: its groups and categories | Yes | Yes: `GET /money/budget` sends a reader only their categories, and that one answer is what the Money tiles draw and what a tile or a goal can be linked to |
 | Accounts | Yes | Nothing to hold yet: no endpoint reads an account out, because no screen shows one |
 | The pages of every module that can be switched off | Yes | Yes: `GET /modules` sends a reader only their pages, and the dock and the router are built from it |
+| Goals: all of them, each container, and each goal (one thing for a goal and every goal that does it again) | Yes | Yes: every Goals read leaves out what its reader may not see, one asked for by id is a 404, a list says only that there is more for the parents, and a goal's path stops below the nearest container its reader may not see |
 
-Money's page starts closed. Every other page starts open.
+Money's page starts closed. Every other page starts open. Everything in Goals starts open: no type, module or unit makes a goal the parents' alone, only a rule a parent sets.
 
-The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), never an amount, whoever asks.
+The budget is closed until a parent opens it: with no rule, the wall and the children are sent none of it. A category is sent as a share (percent of its limit used, percent of the way to its target), and an amount only to a parent: a parent signed in by PIN at the wall (until the PIN runs out), through the proxy, or a token with the admin scope. The family view, a locked wall with nobody on it, a child and any other token are sent shares and nothing else, and the amounts are not in their JSON at all: the server never puts them there, and no visibility rule can open them. The same answer carries three more shapes, each over the categories the reader may see and no others: `spending` (each day of the month as a share of the busiest day), `savings` (the pots, month by month, as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending). For a parent each of them also carries its money in whole cents: `amounts` on a category, a group and the whole budget (`spentCents` and `limitCents` for a limit, `savedCents` and `targetCents` for a pot), `spentCents` on a day of `spending` and `savedCents` and `targetCents` on a month of `savings`. When a parent's PIN runs out the next read is shares only; the shell fetches again when it ends (`useSessionEnds`).
 
 A number a tile is linked to follows the same answer. The frontend has no "parents only" switch for one: a tile can be linked to any number its reader is sent, and shows what was typed in to a reader who is not sent it (`docs/widgets.md`).
 
@@ -85,7 +88,7 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 
 ## What it does not do yet
 
-- **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall they would need a PIN of their own, and the wall's only PIN prompt takes a parent's.
+- **A kid arranging at the wall.** A kid arranges their own page where they are signed in as themselves: their phone, through the proxy. At the wall the Money screen asks for that kid's own PIN: the PIN call takes a `personId`, only that kid's PIN opens it, and a sibling's or parent's PIN counts as wrong toward the lock. A kid with no PIN set is refused with a 409 (a parent sets one in Admin).
 
 - **Changing, not seeing.** Who may change a thing is still `kit.ActFor`, `kit.OnlyOwner` and the endpoint's own capability. A second answer beside each rule ("may change") would bring it here.
 - **Roles.** A rule names children one by one. A named group of people would be a fourth `audience`.
@@ -94,4 +97,3 @@ Who sees something is this document. Who arranges a board is a second, smaller r
 - **A screen that was never enrolled.** It is nobody, and every read refuses it. It is drawn with every page and none of their contents, as it was before.
 - **A child at the wall.** The server signs a child in by their PIN and then answers them as themselves, but the wall's only PIN prompt is worded for a parent and nothing on the screen says which child is there. A child is reliably themselves on a phone signed in through the proxy.
 - **Tiles that are still samples.** What the family asked to buy, what was decided, the monthly check-in and the money goals are kept in the browser, not on the server, so nothing holds them back from a reader: a child a parent opens the Money page to sees those tiles, with their sample rows and their buttons, beside the one category they were given. Each needs its own endpoint that asks `kit.Sees` before the Money page is opened to anyone but the parents. Issue #18 holds that work, with the accounts endpoint.
-- **Goals** keep their own "parents only" switch.

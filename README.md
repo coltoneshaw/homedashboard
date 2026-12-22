@@ -25,7 +25,7 @@ Prerequisites: Go, Node 26 with corepack (`npm install -g corepack`), Docker.
 make db-up        # Postgres on 127.0.0.1:5440
 make ui-install   # frontend dependencies
 make migrate      # create the schema in the dev database
-make seed         # the sample family; prints an enrol link and two PINs
+make seed         # the sample family; prints an enrol link and four PINs
 make dev          # air (Go, on LISTEN_ADDR) and Vite (on VITE_PORT) with hot reload
 ```
 
@@ -36,8 +36,10 @@ Open this on the wall to enrol it as "Living room wall":
   http://localhost:5173/enroll#hdd_...
 
 Sample PINs, to change in Admin:
-  Colton  1234
-  Haley  4321
+  Alex  1234
+  Jo  4321
+  Fi  2580
+  Wren  1357
 ```
 
 Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
@@ -146,6 +148,7 @@ Make variables for development, set once in the shell or on the command line:
 | Variable | Default | Meaning |
 |---|---|---|
 | `WORKER` | (unset) | `1` to `9`: a worker's own slot, in any checkout. Sets every default below to the worker's own and refuses the household's database and ports (see Working side by side) |
+| `HOUSEHOLD_OK` | (unset) | `yes`, on the command line only: lets `db-recreate`, `migrate-down` and `seed --reset` run on the household's database (or with a `DATABASE_URL` from outside) without `WORKER`. Ignored with `WORKER` |
 | `DEV_DB` | `homedashboard`; in a worktree `homedashboard_<folder>`; with `WORKER` `homedashboard_w<N>` | The database `migrate`, `seed`, `dev`, `run`, `psql`, `db-create` and `db-recreate` use |
 | `LISTEN_ADDR` | `127.0.0.1:8080`; in a worktree `8100` + its slot; with `WORKER` `8400` + N | Where the Go server binds under `dev`, `dev-backend` and `run` |
 | `VITE_PORT` | `5173`; in a worktree `5200` + its slot; with `WORKER` `5400` + N | The Vite dev server's port: the one to open under `make dev` |
@@ -210,15 +213,19 @@ make test-db-down                          # stops homedashboard-test-w2 only
 - A worker's test server stays up until it is stopped. `make test-db-down` with `WORKER` set stops that worker's and no other: not another worker's, not the shared one.
 - Two workers in one checkout still share its `bin/`, `tmp/`, `.tools`, `web/node_modules` and generated files; a worker with its own worktree shares none of them.
 
+Without `WORKER`, `make db-recreate`, `make migrate-down` and `make seed` with `--reset` in `SEED_ARGS` refuse when `DEV_DB` is the household's `homedashboard` (the main checkout's default, or `DEV_DB=homedashboard` anywhere), and when `DATABASE_URL` is set from outside make (the environment or the command line), because `migrate-down` and `seed` connect to it rather than to `DEV_DB`. The check is a make function in each recipe, so `-n`, `-k`, `-j` and `-o` do not get round it. The household's owner has one deliberate way through: `HOUSEHOLD_OK=yes` on the command line (not the environment; the guard's own functions are defined with `override`, so nothing from the environment or a makefile redefines them; a guarded target is refused too when make's starting environment has a variable assignment (a word with `=` in it, or anything after `--`), a backslash, an `--eval`, or the environment-overrides flag (`-e`) in `MAKEFLAGS` or `GNUMAKEFLAGS`, or a non-empty `MAKEFILES`, whatever `MAKELEVEL` says; that read of the environment runs once, in `/bin/sh` with an absolute `grep` in the C locale (`LC_ALL=C`), so bash's or make's own shell settings, `PATH` and the locale in the environment cannot silence it; plain flags like `-k` or `-j4` are fine), for example `make migrate-down HOUSEHOLD_OK=yes`. `TEST_DB_PROJECT` is never taken from outside, with or without `WORKER`. This guard is there to catch accidents, not someone set on getting round it.
+
 What `WORKER` does not guard, on purpose or for now:
 
 - **Internal make variables set on the command line.** `DEV_VITE_ENV`, `DEV_SERVER_ENV`, `DEV_LOOP_ENV`, `E2E_DATABASE_URL`, `DB_ADMIN`, `TEST_DB` and the like are how the Makefile hands values to its recipes; overriding one (for example `make dev-frontend DEV_VITE_ENV="VITE_PORT=5173 ..."`) bypasses the checks, which look at `DEV_DB`, `DB_PORT`, `LISTEN_ADDR`, `VITE_PORT`, `E2E_DB`, `E2E_ADDR` and `E2E_BASE_URL`. So does a `-f` or `--eval` that adds make text of its own. Guarding every internal variable is not worth what it costs; do not override them.
 - **`SEED_ARGS`.** It is passed to `seed` as typed, into the shell command. It reaches only the worker's own `DEV_DB`.
 - **`docker-run` and `docker-down`.** They run and delete the deploy stack from `deploy/compose.yml` (its own compose project and volume, published on `APP_PORT`, 8080 by default), not the dev database. They are for trying the image, not for development, and a worker has no reason to run them.
 - **`db-drop`.** It is not behind the worker guard, but it never drops `homedashboard`, `postgres` or the templates, with or without `WORKER`, and refuses a `DB` that is not a lower-case identifier. It does drop any other database it is named, another checkout's or worker's included.
+- **`MAKEFLAGS` without `/proc`.** The refusal of a variable assignment, backslash, `--eval`, `-e` or `MAKEFILES` in the environment reads make's starting environment from `/proc`, so it works on Linux only. Elsewhere that refusal does not fire.
 - **Another checkout's database by name.** A worker that sets `DEV_DB` or `E2E_DB` to another checkout's or worker's database is not stopped; only the household's name is.
 - **Docker's and Postgres's own environment.** `COMPOSE_*`, `DOCKER_HOST` and the like are read by `docker compose` and not checked.
-- **`DATABASE_URL` without `WORKER`.** Unset, a `DATABASE_URL` from outside still wins, as it always has.
+- **`DATABASE_URL` without `WORKER`.** Unset, a `DATABASE_URL` from outside still wins for the targets that are not listed in the next section, as it always has.
+- **`LISTEN_ADDR` on 0.0.0.0.** A worker can bind its dev server to every interface with `LISTEN_ADDR=0.0.0.0:84NN`; that exposes only its own sample data, on its own port.
 - **Anything outside make.** `docker compose`, `psql` or `dropdb` typed by hand do not see `WORKER`.
 
 ## Deploying
@@ -233,6 +240,8 @@ docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard devic
 ```
 
 The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
+
+Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
 
 Set `PUBLIC_URL` to the address people type. Enrol links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defence).
 

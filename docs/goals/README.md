@@ -84,7 +84,7 @@ P2 values --> P3 read API --> P4 widgets --> P5 writes --> P6 time and tidy --> 
 14. Every Goals screen is a platform board with a starting arrangement: the main board, a person's page, a container's page, an opened goal. Goals adds no layout tables. Who may arrange one is the platform's answer: a Goals board is the family's, so a parent does.
 15. Tapping a face says who is here. Kids' PINs are optional and parents' are required; anything that is not the wall needs a PIN; a parent may act for a kid.
 16. Any hand entry can be edited or removed at any time by its person, whoever entered it, or a parent, and every edit is recorded. A household entry credits the household.
-17. Who sees a goal is the platform's visibility rule on the goal's own thing, set by whoever makes it. No type decides it; an offer may only prefill the form.
+17. Who sees a goal is the platform's visibility rule on the goal's own thing, set by whoever makes it. No type decides it; an offer may only prefill the form, except that a goal reading real budget amounts is locked to parents by its offer (`AudienceLocked`; decision R12.6).
 18. A reader who is not sent everything gets one quiet line, "More for parents · PIN", with no count, no names and no blur. The hide-numbers eye is a screen convenience, not a protection.
 19. Putting away takes a goal or container off the boards and keeps it in a "Put away" list. Looking back is two dates laid over the tree; the app keeps no year.
 20. Anything platform-agnostic is built first as a shared part; Money is the first plug-in, and Chores and Workout arrive later with no change to Goals.

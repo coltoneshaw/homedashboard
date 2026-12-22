@@ -75,7 +75,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 
 	// The capabilities the contract gives Foundation's operations.
 	want := map[string]auth.Cap{
-		"get-health": auth.CapPublic, "stream-events": auth.CapWall, "list-integrations": auth.CapParent,
+		"get-health": auth.CapPublic, "stream-events": auth.CapWall, "list-integrations": auth.CapParent, "list-connection-states": auth.CapWall,
 		"get-session": auth.CapPublic, "enroll-device": auth.CapPublic,
 		"start-pin-session": auth.CapWall, "end-pin-session": auth.CapWall,
 		"get-settings": auth.CapWall, "update-settings": auth.CapParent,
@@ -86,7 +86,7 @@ func TestEveryOperationHasACapability(t *testing.T) {
 		"rotate-device-token": auth.CapParent, "revoke-device": auth.CapParent,
 		"list-api-tokens": auth.CapParent, "create-api-token": auth.CapParent, "revoke-api-token": auth.CapParent,
 		"list-todos": auth.CapWall, "complete-todo": auth.CapWall, "reopen-todo": auth.CapWall,
-		"get-star-bank": auth.CapWall, "quick-log-goal": auth.CapWall,
+		"get-star-bank": auth.CapWall,
 	}
 	got := map[string]auth.Cap{}
 	for _, o := range operations(t, ts) {
@@ -131,7 +131,7 @@ func fill(path string) string {
 func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	kid := ts.Person(t, "Philip")
+	kid := ts.Person(t, "Fi")
 	// The signed-in callers are made afresh for each operation: one of the
 	// operations is signing out.
 	same := func(c *apitest.Client) func() *apitest.Client { return func() *apitest.Client { return c } }
@@ -212,7 +212,9 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 // forbiddenInHandler lists the 403s that come from a handler's own rule and
 // not from the capability: a PIN needs a device under it.
 func forbiddenInHandler(operationID string, p auth.Principal) bool {
-	return operationID == "start-pin-session" && p.Kind == auth.KindService
+	return operationID == "start-pin-session" && p.Kind == auth.KindService ||
+		// A kid's Money is for a kid signed in as themselves, and no one else.
+		operationID == "get-money-kid" && !p.Kid()
 }
 
 func TestRefusalsSayWhy(t *testing.T) {
@@ -341,7 +343,7 @@ func TestSSOThroughTheAPI(t *testing.T) {
 	}
 	signedIn := func(ts *testServer) *apitest.Client {
 		return ts.Anonymous().
-			With("X-authentik-username", "haley").
+			With("X-authentik-username", "jo").
 			With("X-authentik-groups", "family|dashboard-parents")
 	}
 

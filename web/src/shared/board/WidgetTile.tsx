@@ -2,16 +2,19 @@ import { Group, Menu, Popover } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ApiError } from '@/lib/api';
 import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
+import type { Followed } from './useFollowed';
+import type { Metric } from './metric';
 
 /**
 How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
 */
-type Emphasis = 'lead' | 'normal' | 'quiet';
+type Emphasis = 'lead' | 'alarm' | 'normal' | 'quiet';
 
 /**
 Whose the tile is: the whole family, or one person by their colour.
@@ -71,6 +74,27 @@ interface Frame {
   definition instead, and the board shows them while arranging.
   */
   settings?: ReactNode;
+  /**
+  Set while the outside system the tile reads is not connected. The tile
+  draws this notice instead of its content and does not draw the query. The
+  widget has already called its own hooks, so one whose query would fail
+  while not connected turns it off (`enabled: isConnected`) or makes none.
+  The widget gives it only while it is true, so the tile goes live when the
+  key arrives with no code change. It is not an error and not an empty list.
+  */
+  notConnected?: NotConnected;
+}
+
+/**
+What a not-connected tile says: what is missing, and what to do about it.
+*/
+export interface NotConnected {
+  title: string;
+  detail?: string;
+  /**
+  A button, such as "Connect it in Admin".
+  */
+  action?: ReactNode;
 }
 
 /**
@@ -79,8 +103,30 @@ container waits for. With a query the loading, failed and empty states are
 drawn here, the same on every tile, and the widget only draws its data.
 */
 type Content<Data> =
-  | { query?: undefined; children: ReactNode }
+  | { query?: undefined; followed?: undefined; children: ReactNode }
   | {
+      query?: undefined;
+      followed?: undefined;
+      notConnected: NotConnected;
+      children?: ReactNode;
+    }
+  | {
+      /**
+      What `useFollowed` returned. Loading, failed and gone are drawn here;
+      `unlinked` draws `ifUnlinked`, the tile as it is by hand.
+      */
+      followed: Followed;
+      ifUnlinked: ReactNode;
+      /**
+      What to say when the number has gone. Defaults to a plain sentence.
+      */
+      goneTitle?: string;
+      goneDetail?: string;
+      query?: undefined;
+      children: (metric: Metric) => ReactNode;
+    }
+  | {
+      followed?: undefined;
       query: UseQueryResult<Data>;
       /**
       True when there is nothing to show. Left out, data is never empty.
@@ -97,19 +143,110 @@ type Content<Data> =
 type WidgetTileProperties<Data> = Frame & Content<Data>;
 
 function tone(owner: Owner | undefined, emphasis: Emphasis) {
+  if (emphasis === 'alarm') return { tone: 'night' } as const;
   if (emphasis === 'lead') return { tone: 'dark', isRaised: true } as const;
   if (owner === 'family') return { tone: 'sun' } as const;
   if (owner) return { color: owner.color } as const;
   return { tone: emphasis === 'quiet' ? 'quiet' : 'plain' } as const;
 }
 
+const LOCKED = 423;
+const NOT_ALLOWED = 403;
+
+/**
+A read the wall refused until a parent unlocks it. Nothing private is drawn
+and nothing looks broken. Where the wall can ask for a PIN, a button does;
+anywhere else there is no button, because there is nobody to ask.
+*/
+function Locked({ retry }: { retry: () => void }) {
+  const parent = useAskParent('see this');
+  return (
+    <>
+      <Notice
+        kind="locked"
+        title="Locked"
+        detail="A parent can unlock this."
+        // No button when a parent is already signed in or there is no session.
+        {...(parent.isLocked
+          ? {
+              action: (
+                <Button
+                  kind="quiet"
+                  onClick={() => {
+                    parent.ask(retry);
+                  }}
+                >
+                  Unlock
+                </Button>
+              ),
+            }
+          : {})}
+      />
+      {parent.gate}
+    </>
+  );
+}
+
 /**
 What a tile shows for its content: the data, or why there is none yet.
 */
-function body<Data>(content: Content<Data>): ReactNode {
+function body<Data>(
+  content: Content<Data> | { query?: undefined; followed?: undefined; children?: ReactNode },
+): ReactNode {
+  if (content.followed) {
+    const {
+      followed,
+      ifUnlinked,
+      goneTitle = 'This is no longer there',
+      goneDetail = 'What this tile followed has gone. While arranging, link it again.',
+      children,
+    } = content;
+    switch (followed.state) {
+      case 'unlinked': {
+        return ifUnlinked;
+      }
+      case 'loading': {
+        return <Notice kind="loading" title="Loading" />;
+      }
+      case 'failed': {
+        return (
+          <Notice
+            kind="error"
+            title="This did not load"
+            detail={followed.error.message}
+            action={
+              <Button kind="quiet" onClick={followed.retry}>
+                Try again
+              </Button>
+            }
+          />
+        );
+      }
+      case 'gone': {
+        return <Notice kind="empty" title={goneTitle} detail={goneDetail} />;
+      }
+      case 'ready': {
+        return children(followed.metric);
+      }
+    }
+  }
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
   if (query.isPending) return <Notice kind="loading" title="Loading" />;
+  if (query.isError && query.error instanceof ApiError) {
+    // Says nothing about what is hidden: no name, no detail from the server.
+    if (query.error.status === NOT_ALLOWED)
+      return <Notice kind="not-shown" title="Not shown here" />;
+    if (query.error.status === LOCKED) {
+      return (
+        <Locked
+          retry={() => {
+            void query.refetch();
+          }}
+        />
+      );
+    }
+  }
   if (query.isError) {
     return (
       <Notice
@@ -142,7 +279,6 @@ The tile's actions: up to two as buttons, more behind one menu.
 */
 function Actions({ actions, title }: { actions: readonly TileAction[]; title: string }) {
   const parent = useAskParent('do this');
-  if (actions.length === 0) return null;
   const run = (action: TileAction) => {
     if (action.isForParents) parent.ask(action.onRun);
     else action.onRun();
@@ -214,6 +350,7 @@ export function WidgetTile<Data = never>({
   status,
   actions = [],
   settings,
+  notConnected,
   ...content
 }: WidgetTileProperties<Data>) {
   const isArranging = useFrame()?.isArranging === true;
@@ -229,7 +366,7 @@ export function WidgetTile<Data = never>({
       actions={
         <>
           {status}
-          {isArranging ? null : <Actions actions={actions} title={title} />}
+          {isArranging || actions.length === 0 ? null : <Actions actions={actions} title={title} />}
           {settings ? (
             <Popover position="bottom-end" withArrow>
               <Popover.Target>
@@ -247,7 +384,16 @@ export function WidgetTile<Data = never>({
         </>
       }
     >
-      {body(content)}
+      {notConnected ? (
+        <Notice
+          kind="not-connected"
+          title={notConnected.title}
+          {...(notConnected.detail ? { detail: notConnected.detail } : {})}
+          {...(notConnected.action ? { action: notConnected.action } : {})}
+        />
+      ) : (
+        body(content)
+      )}
     </Tile>
   );
 }

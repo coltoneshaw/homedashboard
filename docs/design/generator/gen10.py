@@ -5,14 +5,14 @@ s9=open(D+'gen9.py').read()
 i=s9.rindex("today(); today('V2Themes.dc.html','Theme overlay'); goals(); year(); goalplan(); newgoal(); reset(); admin()")
 exec(s9[:i])
 PATCH.setdefault('V2Rewards.dc.html',[]).append(('Tick a job and a star lights up in your colour.','Everyone\'s jobs count, parents too. Each one lights a star in your colour.'))
-SPATCH.setdefault('V2Rewards.dc.html',[]).append(("['j2', 'Set the table', 'Philip', 'p']","['j2', 'Take out the bins', 'Colton', 'c']"))
+SPATCH.setdefault('V2Rewards.dc.html',[]).append(("['j2', 'Set the table', 'Fi', 'p']","['j2', 'Take out the bins', 'Alex', 'c']"))
 # name: ground, shadow, accent, dark, banner bg, banner text, greeting, runs
 TH10=[('none','Everyday','#f2f0fa','#1d1d27','#ffe37a','#1d1d27','','#1d1d27','Movie night · 5 of 7 jobs done','All year'),
  ('xmas','Christmas','#edf6ee','#c92a2a','#ffc9c9','#14532d','#c92a2a','#ffffff','11 sleeps to Christmas','Dec 1 to Dec 26'),
  ('val','Valentine\\\'s','#fdeef3','#d6336c','#ffe3e3','#a61e4d','#e64980','#ffffff','Happy Valentine\\\'s Day','Feb 7 to Feb 14'),
  ('easter','Easter','#f4f8e8','#7b5cd6','#fff3a0','#5f3dc4','#d8f5a2','#1d1d27','Egg hunt on Sunday at 10:00','Week before Easter'),
  ('hall','Halloween','#fff1e0','#e8590c','#ffc078','#2b2140','#2b2140','#ffc078','Trick or treat at 6:00','Oct 24 to Oct 31'),
- ('bday','Birthday','#f2f0fa','#7b5cd6','#ffe37a','#1d1d27','#cbb8ff','#1d1d27','Happy birthday, Winston!','On each birthday')]
+ ('bday','Birthday','#f2f0fa','#7b5cd6','#ffe37a','#1d1d27','#cbb8ff','#1d1d27','Happy birthday, Wren!','On each birthday')]
 HDR='height:96px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:24px'
 PILL='display:inline-flex;align-items:center;gap:8px;background:#ffe37a;color:#1d1d27;border:2px solid #1d1d27;border-radius:999px;padding:6px 16px;font-size:23px;font-weight:800;white-space:nowrap;'
 THJS10='const TH = {\n'+',\n'.join("%s: ['%s', '%s', '%s', '%s', '%s', '%s', '%s']"%(k,g,sh,ac,dk,bb,bf,gr) for k,n,g,sh,ac,dk,bb,bf,gr,runs in TH10)+''' };

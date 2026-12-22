@@ -4,6 +4,7 @@ import { AlertHost } from './AlertHost';
 import { LockButton } from './LockButton';
 import { LockHost } from './LockHost';
 import { ParentButton } from './ParentButton';
+import { SoundChip, SoundHost } from './SoundHost';
 import type { Module } from './module';
 import { useRegistry } from './registry';
 import { useFamily } from './useFamily';
@@ -116,6 +117,7 @@ export function Screen({ children, people, ...frame }: Frame) {
       preset={preset}
       tools={
         <>
+          <SoundChip />
           <SchemeToggle />
           <ParentButton />
           <LockButton />
@@ -124,6 +126,7 @@ export function Screen({ children, people, ...frame }: Frame) {
       people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
       {...frame}
     >
+      <SoundHost />
       {children}
       <SheetHost />
       <AlertHost />

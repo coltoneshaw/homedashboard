@@ -33,9 +33,9 @@ type DeviceInput struct {
 // DeviceCreated is the answer when a device is created or its token rotated.
 type DeviceCreated struct {
 	Device Device `json:"device"`
-	// Token is shown once; only its hash is stored.
-	Token string `json:"token"`
 	// EnrollURL is the address to open on the device, also drawn as a QR code.
+	// It carries a single-use code that lapses after an hour, never the
+	// device's own token. Shown once.
 	EnrollURL string `json:"enrollUrl"`
 }
 

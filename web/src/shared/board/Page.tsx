@@ -4,6 +4,7 @@ import { matchPath, useLocation, useNavigate } from 'react-router';
 import { PageBar } from '@/shared/ds';
 import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
+import { SampleNote } from './SampleNote';
 import { Screen } from './Screen';
 
 interface Place {
@@ -47,6 +48,15 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   */
   status?: ReactNode;
   /**
+  The page still runs on sample content: it says so beside the title.
+  */
+  isSample?: boolean;
+  /**
+  Controls beside the title: `ViewSwitcher` and `PeriodLabel`. Put
+  `PeriodNav` in `actions`.
+  */
+  controls?: ReactNode;
+  /**
   Buttons for what can be done here. One main action at most.
   */
   actions?: ReactNode;
@@ -72,7 +82,9 @@ export function Page({
   parent: givenParent,
   lead,
   status,
+  isSample = false,
   actions,
+  controls,
   header,
   children,
   ...frame
@@ -108,9 +120,11 @@ export function Page({
               void navigate(back);
             },
           })}
+      {...(controls ? { controls } : {})}
       actions={
-        status || actions ? (
+        status || isSample || actions ? (
           <>
+            {isSample && <SampleNote />}
             {status}
             {actions}
           </>

@@ -97,7 +97,6 @@ type Sources struct {
 	Contributors []DateContributor
 	Weather      WeatherSource
 	Dinners      DinnerSource
-	Goals        GoalSource
 	Chores       ChoreSource
 	Year         YearSource
 }
@@ -176,6 +175,11 @@ type Event struct {
 	Title                              string
 	Start, End                         time.Time
 	AllDay, Family, Masked, ShowInWeek bool
+	// Health is true for an event of a calendar a parent marked as health: its
+	// words are already left out. Location is where it is, empty when the
+	// words were left out.
+	Health   bool
+	Location string
 	// Editable is true for a stored entry that may be changed or removed;
 	// Repeating for one occurrence of something that repeats.
 	Editable, Repeating bool
@@ -222,6 +226,31 @@ type Weather struct {
 	// Text is the finished pill text, or "Weather not connected".
 	Text       string
 	ObservedAt time.Time
+
+	// The richer reading the weather tile shows. Zero when the source has
+	// only the pill's fields.
+	FeelsF      int
+	Sky         string // "sun", "cloud" or "rain"
+	LowF        int
+	WindMph     int
+	HumidityPct int
+	RainPct     int
+	Hours       []WeatherHour
+	Days        []WeatherDay
+}
+
+// WeatherHour is one step of today's forecast.
+type WeatherHour struct {
+	At    time.Time
+	Sky   string
+	TempF int
+}
+
+// WeatherDay is one day after today in the forecast.
+type WeatherDay struct {
+	Date        dates.Date
+	Sky         string
+	HighF, LowF int
 }
 
 // WeatherSource is where the weather comes from.
@@ -260,84 +289,6 @@ type DinnerSource interface {
 	GetAhead(ctx context.Context, on dates.Date) (*GetAhead, error)
 	// PlannedNights counts the dinners planned in the week starting monday.
 	PlannedNights(ctx context.Context, monday dates.Date) (planned, total int, err error)
-}
-
-// GoalStatus is how a goal is going: a tone ("ok", "push", "over") and a few
-// words.
-type GoalStatus struct{ Tone, Label string }
-
-// VizCell is one box, day, month or rung of a goal drawing.
-type VizCell struct {
-	Label string
-	// State is one of done, planned, open, yes, no, now, soon, current,
-	// upcoming.
-	State string
-	// Height is 0 to 100, for ladders only.
-	Height int
-}
-
-// GoalViz is the drawing of a goal's progress, already worked out.
-type GoalViz struct {
-	// Type is one of boxes, days, months, ladder, countdown, text.
-	Type          string
-	Total, Filled int
-	Cells         []VizCell
-	Value, Unit   string
-	Text          string
-}
-
-// GoalSlice is one person's share of one goal, as their dashboard and Today
-// show it. It mirrors wire.GoalSlice.
-type GoalSlice struct {
-	GoalID, PersonID int64
-	// Kind is one of the six goal kinds; KindLabel says it in words.
-	Kind, KindLabel   string
-	Title, ShortTitle string
-	Caption           string
-	Segments, Filled  int
-	Footer            string
-	// ActionLabel is the quick-log button's text; empty when the goal has no
-	// quick action.
-	ActionLabel string
-	Viz         GoalViz
-}
-
-// PillarGoals is one pillar's goals as Our year shows them.
-type PillarGoals struct {
-	PillarID int64
-	// Count is the goals the viewer can see plus HiddenParentCount.
-	Count, HiddenParentCount int
-	Chips                    []GoalChip
-}
-
-// GoalChip is one goal on a pillar card.
-type GoalChip struct {
-	GoalID     int64
-	ShortTitle string
-	OwnerIDs   []int64
-	Family     bool
-}
-
-// GoalCheckin is one goal's row on the Sunday reset: a summary and one pill,
-// the action when ActionLabel is set and the status otherwise.
-type GoalCheckin struct {
-	GoalID                int64
-	Title, Summary        string
-	Status                *GoalStatus
-	ActionLabel, ActionTo string
-}
-
-// GoalSource is the goals feature.
-type GoalSource interface {
-	// Slices returns every slice the viewer may see, in display order, one
-	// per goal and owner.
-	Slices(ctx context.Context, viewer auth.Principal) ([]GoalSlice, error)
-	ByPillar(ctx context.Context, viewer auth.Principal) ([]PillarGoals, error)
-	Checkins(ctx context.Context, closingMonday dates.Date, viewer auth.Principal) ([]GoalCheckin, error)
-	// QuickLog adds one, today, to a goal whose slice has an action label,
-	// and returns the new slice. It answers a Refused when the goal has no
-	// quick action and ErrForbidden when the viewer may not see it.
-	QuickLog(ctx context.Context, goalID int64, viewer auth.Principal) (GoalSlice, error)
 }
 
 // PersonCount is one person's share of a week's jobs.

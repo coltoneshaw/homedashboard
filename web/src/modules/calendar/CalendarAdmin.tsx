@@ -8,6 +8,8 @@ import { personChoices, PersonCell, useAdminPeople } from '@/shared/admin';
 import { DataTable, Dialog, Form, IconButton, Text, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { useCalendarSettings, useSaveCalendarSettings } from './calendarSettings';
+import type { CalendarSettings } from './calendarSettings';
 import { useCalendarFeeds, useSetCalendarFeed } from './useCalendar';
 
 const shows = [
@@ -21,6 +23,52 @@ interface Draft {
   name: string;
   personId: string;
   shows: string;
+}
+
+const monthViews = [
+  { value: 'calendar', label: 'Calendar month' },
+  { value: 'rolling', label: 'Rolling' },
+] as const;
+
+const monthFields: readonly FormField<CalendarSettings>[] = [
+  {
+    kind: 'select',
+    key: 'monthView',
+    label: 'Month view',
+    options: monthViews,
+  },
+];
+
+/**
+How the wall draws the month: the calendar month, or rolling, which starts at
+the start of this week and runs five weeks.
+*/
+function MonthViewSetting() {
+  const saved = useCalendarSettings();
+  // Starts again from what is saved when that changes, such as when it first arrives.
+  return <MonthViewForm key={saved.monthView} saved={saved} />;
+}
+
+function MonthViewForm({ saved }: { saved: CalendarSettings }) {
+  const save = useSaveCalendarSettings();
+  const [draft, setDraft] = useState(saved);
+  return (
+    <Stack gap="xs">
+      <Text tone="quiet">
+        Calendar month shows the month as printed. Rolling starts at the start of this week and runs
+        five weeks, so weeks that are over are not shown.
+      </Text>
+      <Form
+        fields={monthFields}
+        value={draft}
+        onChange={setDraft}
+        error={save.error?.message}
+        onSubmit={(done) => {
+          save.mutate(done);
+        }}
+      />
+    </Stack>
+  );
 }
 
 const wordsFor = (value: string) => shows.find((each) => each.value === value)?.label ?? value;
@@ -51,6 +99,7 @@ export function CalendarAdmin() {
           off the wall. Connect an account under Integrations to find its calendars.
         </Text>
       </Stack>
+      <MonthViewSetting />
       <QueryState query={feeds} errorTitle="Could not load the calendars">
         {(list) => (
           <DataTable<CalendarFeed>

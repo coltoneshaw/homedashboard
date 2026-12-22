@@ -14,9 +14,9 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// registerTodos wires what several features share: the one to-do list, the
-// star bank, and the quick-log button on a goal slice. Each reads through
-// internal/home, so none of them knows which feature answers.
+// registerTodos wires what several features share: the one to-do list and
+// the star bank. Each reads through internal/home, so none of them knows
+// which feature answers.
 func (s *Server) registerTodos(api huma.API) {
 	huma.Register(api, kit.Op("list-todos", http.MethodGet, "/todos", "Everything there is to do on a day", "Todos",
 		auth.CapWall, kit.Describe("Every source's todos for the date, in the order the wall shows them.")),
@@ -30,11 +30,6 @@ func (s *Server) registerTodos(api huma.API) {
 
 	huma.Register(api, kit.Op("get-star-bank", http.MethodGet, "/stars", "The family's star bank", "Stars",
 		auth.CapWall), s.getStarBank)
-
-	huma.Register(api, kit.Op("quick-log-goal", http.MethodPost, "/goals/{id}/quick-log", "Add one to a goal from a dashboard",
-		"Goals", auth.CapWall, kit.Describe("The button on a goal slice, such as \"I finished a book\". Answers 403 "+
-			"when the viewer may not see the goal and 409 when the goal has no quick action."), kit.OwnedBy("goals"), kit.Touches("goals", "todos")),
-		s.quickLogGoal)
 }
 
 // toWireTodo converts a todo for the wire. Every area that sends todos uses
@@ -68,28 +63,6 @@ func toWireStarBank(b home.StarBank) wire.StarBank {
 		out.Lights = append(out.Lights, light)
 	}
 	return out
-}
-
-// toWireGoalViz converts a goal drawing for the wire.
-func toWireGoalViz(v home.GoalViz) wire.GoalViz {
-	out := wire.GoalViz{
-		Type: v.Type, Total: v.Total, Filled: v.Filled, Value: v.Value, Unit: v.Unit, Text: v.Text,
-		Cells: make([]wire.VizCell, 0, len(v.Cells)),
-	}
-	for _, c := range v.Cells {
-		out.Cells = append(out.Cells, wire.VizCell{Label: c.Label, State: c.State, Height: c.Height})
-	}
-	return out
-}
-
-// toWireGoalSlice converts a goal slice for the wire. Every area that sends
-// slices uses it.
-func toWireGoalSlice(g home.GoalSlice) wire.GoalSlice {
-	return wire.GoalSlice{
-		GoalID: g.GoalID, PersonID: g.PersonID, Kind: g.Kind, KindLabel: g.KindLabel, Title: g.Title,
-		ShortTitle: g.ShortTitle, Caption: g.Caption, Segments: g.Segments, Filled: g.Filled, Footer: g.Footer,
-		ActionLabel: g.ActionLabel, Viz: toWireGoalViz(g.Viz),
-	}
 }
 
 type listTodosInput struct {
@@ -201,16 +174,4 @@ func (s *Server) getStarBank(ctx context.Context, _ *struct{}) (*starBankOutput,
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &starBankOutput{Body: toWireStarBank(bank)}, nil
-}
-
-type goalSliceOutput struct {
-	Body wire.GoalSlice
-}
-
-func (s *Server) quickLogGoal(ctx context.Context, in *kit.IDPath) (*goalSliceOutput, error) {
-	slice, err := s.home.Src.Goals.QuickLog(ctx, in.ID, auth.From(ctx))
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
-	}
-	return &goalSliceOutput{Body: toWireGoalSlice(slice)}, nil
 }

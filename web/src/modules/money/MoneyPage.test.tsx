@@ -50,17 +50,27 @@ describe('MoneyPage', () => {
     expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
   });
 
+  it('labels the money goals as sample content, and the budget not', async () => {
+    open();
+    const budget = await screen.findByRole('list', { name: 'Budget by category' });
+    const goals = screen.getByText('Money goals').closest('[data-testid="sample-tile"]');
+    expect(goals).not.toBeNull();
+    const note = (goals as HTMLElement).parentElement?.querySelector('[data-testid="sample-note"]');
+    expect(note).toHaveTextContent('This is sample content');
+    expect(budget.closest('[data-testid="sample-tile"]')).toBeNull();
+  });
+
   it('shows a reader who was given one category that category and nothing else', async () => {
     open(
       moneyBudget({
-        categories: [moneyCategory({ name: "Philip's pocket money", percent: 25, months: [] })],
+        categories: [moneyCategory({ name: "Fi's pocket money", percent: 25, months: [] })],
       }),
     );
     const rows = within(
       await screen.findByRole('list', { name: 'Budget by category' }),
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toHaveTextContent("Philip's pocket money");
+    expect(rows[0]).toHaveTextContent("Fi's pocket money");
     expect(rows[0]).toHaveTextContent('Room left');
     expect(screen.getByText('Every category has room left')).toBeVisible();
     expect(screen.queryByText('Groceries')).toBeNull();
@@ -97,17 +107,17 @@ describe('MoneyPage', () => {
     const waiting = screen.getByRole('list', { name: 'Waiting for a yes' });
     const decided = screen.getByRole('list', { name: 'Decided' });
     const [cleats = waiting, lego = waiting] = within(waiting).getAllByRole('listitem');
-    expect(cleats).toHaveTextContent('New soccer cleats for Philip');
+    expect(cleats).toHaveTextContent('New soccer cleats for Fi');
 
     await userEvent.click(within(cleats).getByRole('button', { name: 'Yes' }));
     await userEvent.click(within(lego).getByRole('button', { name: 'Not now' }));
 
     expect(within(waiting).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(waiting).queryByText('New soccer cleats for Philip')).toBeNull();
+    expect(within(waiting).queryByText('New soccer cleats for Fi')).toBeNull();
     const [latest, earlier] = within(decided).getAllByRole('listitem');
     expect(latest).toHaveTextContent('A Lego set with star money');
     expect(latest).toHaveTextContent('Not now');
-    expect(earlier).toHaveTextContent('New soccer cleats for Philip');
+    expect(earlier).toHaveTextContent('New soccer cleats for Fi');
     expect(earlier).toHaveTextContent('Yes');
   });
 

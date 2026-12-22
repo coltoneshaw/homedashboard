@@ -56,6 +56,106 @@ describe('WidgetTile with a query', () => {
   });
 });
 
+function MoneyTile({ isLive = false }: { isLive?: boolean }) {
+  const query = useTestDinner();
+  return (
+    <WidgetTile
+      label="Budget"
+      query={query}
+      {...(isLive
+        ? {}
+        : {
+            notConnected: {
+              title: 'Budget is not connected',
+              detail: 'A parent can connect it.',
+            },
+          })}
+    >
+      {(dinner) => <Text>{dinner.dishes.join(' and ')}</Text>}
+    </WidgetTile>
+  );
+}
+
+describe('WidgetTile not connected', () => {
+  it('draws the not-connected notice, not an error or an empty list, and goes live without it', async () => {
+    stubApi({ 'GET /modules/{id}/settings': () => ({ settings: { dishes: ['Fajitas'] } }) });
+    const view = renderUi(<MoneyTile />);
+    expect(screen.getByRole('status')).toHaveTextContent('Budget is not connected');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet')).not.toBeInTheDocument();
+    view.unmount();
+
+    renderUi(<MoneyTile isLive />);
+    expect(await screen.findByText('Fajitas')).toBeVisible();
+    expect(screen.queryByText('Budget is not connected')).not.toBeInTheDocument();
+  });
+});
+
+describe('WidgetTile refused reads', () => {
+  const wall = session({ kind: 'device', canAdmin: false });
+
+  it('says "Not shown here" on a 403 and hints at nothing', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: false, role: 'kid' }),
+      'GET /modules/{id}/settings': () => refuse(403, 'Budget Secret is for parents.'),
+    });
+    renderUi(<DinnerTile />);
+    expect(await screen.findByText('Not shown here')).toBeVisible();
+    expect(screen.queryByText(/Secret/)).not.toBeInTheDocument();
+    expect(screen.queryByText('This did not load')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says "Locked" on a 423 with no way to unlock where nobody can be asked', async () => {
+    stubApi({
+      'GET /modules/{id}/settings': () => refuse(423, 'locked'),
+    });
+    renderUi(<DinnerTile />);
+    expect(await screen.findByText('Locked')).toBeVisible();
+    expect(screen.queryByText('This did not load')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock' })).not.toBeInTheDocument();
+  });
+
+  it('offers a kid on the wall the same state, with a PIN for a parent', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: false, role: 'kid' }),
+      'GET /modules/{id}/settings': () => refuse(423, 'locked'),
+    });
+    renderUi(<DinnerTile />);
+    expect(await screen.findByText('Locked')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Unlock' })).toBeVisible();
+  });
+
+  it('lets a parent unlock a locked wall and then reads again', async () => {
+    let isOpen = false;
+    stubApi({
+      'GET /session': () => wall,
+      'POST /session/pin': () => {
+        isOpen = true;
+        return { ...wall, kind: 'pin', canAdmin: true, personId: 1, role: 'parent' };
+      },
+      'GET /modules/{id}/settings': () =>
+        isOpen ? { settings: { dishes: ['Soup'] } } : refuse(423, 'locked'),
+    });
+    renderUi(<DinnerTile />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Unlock' }));
+    const gate = within(await screen.findByRole('dialog'));
+    for (const digit of '1234') {
+      await userEvent.click(gate.getByRole('button', { name: digit }));
+    }
+    expect(await screen.findByText('Soup')).toBeVisible();
+  });
+
+  it('as a parent, a 403 is still just not shown', async () => {
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, role: 'parent' }),
+      'GET /modules/{id}/settings': () => refuse(403, 'no'),
+    });
+    renderUi(<DinnerTile />);
+    expect(await screen.findByText('Not shown here')).toBeVisible();
+  });
+});
+
 describe('WidgetTile actions', () => {
   const wall = session({ kind: 'device', canAdmin: false });
 

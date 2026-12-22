@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { useFollowable } from '@/shared/board';
+import { useFollowable, useNow } from '@/shared/board';
 import type { Metric } from '@/shared/board';
 import { goalPercent } from '@/shared/ds';
 import type { GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
+import { goalsOn } from './sampleDays';
 
 const state = { goals: sampleGoals, next: 1 };
 const listeners = new Set<() => void>();
@@ -244,11 +245,12 @@ The family's goals, shared by every screen until the Goals endpoints
 exist: they last while the app is open and start again on reload.
 */
 export function useGoals() {
+  const now = useNow();
   const stored = useSyncExternalStore(subscribe, () => state.goals);
   const metrics = useFollowable();
   const linkOf = (linkId: string | undefined) => metrics.find((metric) => metric.id === linkId);
   return {
-    goals: withGroups(withLinks(stored, metrics)),
+    goals: withGroups(withLinks(goalsOn(stored, now.today), metrics)),
     /**
     Everything on the dashboard a goal can follow, from whichever modules are switched on.
     */

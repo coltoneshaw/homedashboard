@@ -62,8 +62,8 @@ function wallServer({ isLocked = false } = {}) {
     'GET /notices': () => ({ notices: [] }),
     'GET /people': () => ({
       people: [
-        person({ id: 1, name: 'Colton', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
-        person({ id: 3, name: 'Philip', color: '#9be7b8', role: 'kid', leftCount: 0 }),
+        person({ id: 1, name: 'Alex', color: '#9ec9ff', role: 'parent', leftCount: 0 }),
+        person({ id: 3, name: 'Fi', color: '#9be7b8', role: 'kid', leftCount: 0 }),
       ],
     }),
     'POST /session/pin': () => {
@@ -108,7 +108,7 @@ function wallServer({ isLocked = false } = {}) {
 async function tapPin() {
   const gate = within(await screen.findByRole('dialog'));
   // Nobody is asked who they are: the PIN says it.
-  expect(gate.queryByText('Colton')).not.toBeInTheDocument();
+  expect(gate.queryByText('Alex')).not.toBeInTheDocument();
   for (const digit of '1234') {
     await userEvent.click(await gate.findByRole('button', { name: digit }));
   }

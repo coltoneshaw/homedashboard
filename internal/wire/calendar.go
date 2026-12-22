@@ -6,8 +6,8 @@ import "time"
 type CalendarEvent struct {
 	// ID names the event among the ones in the same answer.
 	ID string `json:"id"`
-	// Title is what it is, or "Busy" for an event of a calendar that only
-	// shows its times.
+	// Title is what it is, "Busy" for an event of a calendar that only
+	// shows its times, or "Appointment" for a health one.
 	Title string    `json:"title"`
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
@@ -18,6 +18,13 @@ type CalendarEvent struct {
 	IsFamily bool `json:"isFamily"`
 	// IsMasked is true when the words were left out.
 	IsMasked bool `json:"isMasked"`
+	// IsHealth is true for an event of a calendar a parent marked as health.
+	// It is sent as "Appointment" with no place; the sheet shows "Private
+	// details hidden".
+	IsHealth bool `json:"isHealth"`
+	// Location is where it is. Empty when there is none, when the words were
+	// left out, and for a health event.
+	Location string `json:"location"`
 	// PersonIDs are whose it is; empty for everyone's.
 	PersonIDs []int64 `json:"personIds"`
 	// Kind is event, travel, special_date or goal.
@@ -56,12 +63,23 @@ type CalendarEventDetail struct {
 	Event CalendarEvent `json:"event"`
 	// Location is where it is, Notes what its calendar says about it, as
 	// words alone, and Link its page in that calendar. All empty when the
-	// words were left out.
+	// words were left out, and for a health event.
 	Location string `json:"location"`
 	Notes    string `json:"notes"`
 	Link     string `json:"link"`
 	// Guests are who is invited.
 	Guests []CalendarGuest `json:"guests"`
+	// Repeats is how the event repeats, for an occurrence of one that does:
+	// daily, weekly, monthly or yearly, read from the repeating event in
+	// Google. Left out for an event that does not repeat, and for one whose
+	// rule the form cannot show (on certain days, every other week, until a
+	// date, or one Google could not be asked for just now). The web shows
+	// such an event as repeating, read only, and sends no repeats when it
+	// is changed.
+	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
+	// RepeatCount is how many times it happens in all, when Repeats is set
+	// and it stops after that many. Left out when it goes on or Repeats is left out.
+	RepeatCount int `json:"repeatCount,omitempty"`
 }
 
 // CalendarGuest is someone invited to an event.
@@ -83,11 +101,17 @@ type CalendarEventInput struct {
 	Start    time.Time `json:"start"`
 	End      time.Time `json:"end"`
 	IsAllDay bool      `json:"isAllDay"`
-	// Repeats makes a new event repeat from its start. Left out, it
-	// happens once. Only when adding.
-	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly'"`
-	// RepeatCount is how many times it happens in all. Left out, it goes
-	// on.
+	// Repeats says how it repeats. Adding: left out (or "never"), it
+	// happens once. Changing: left out, how it repeats stays as it is;
+	// "never" stops a repeating event repeating (it becomes one event, the
+	// first of them); daily, weekly, monthly or yearly sets the rule, and
+	// starts an event that happens once repeating from its start. A rule
+	// is changed for every occurrence, so on a repeating event it needs
+	// series=true; given for one occurrence on its own it is refused.
+	Repeats string `json:"repeats,omitempty" enum:"daily,weekly,monthly,yearly,never" tstype:"'daily' | 'weekly' | 'monthly' | 'yearly' | 'never'"`
+	// RepeatCount is how many times it happens in all, with a Repeats of
+	// daily, weekly, monthly or yearly. Left out, it goes on. Ignored
+	// without one.
 	RepeatCount int `json:"repeatCount,omitempty" minimum:"2" maximum:"730"`
 	// Location is where it is and Notes what to say about it. Left out,
 	// each stays as it is; given empty, it is cleared.
@@ -113,6 +137,9 @@ type CalendarFeed struct {
 	// Shows is everything, busy (its times without its words) or hidden
 	// (kept off the wall, and not read).
 	Shows string `json:"shows" enum:"everything,busy,hidden" tstype:"'everything' | 'busy' | 'hidden'"`
+	// IsHealth is true when every event of it goes out as "Appointment" with
+	// no place, notes, link or guests.
+	IsHealth bool `json:"isHealth"`
 	// ReadAsPersonID is the parent whose connection it is read through.
 	// Left out when that parent has disconnected.
 	ReadAsPersonID *int64 `json:"readAsPersonId,omitempty"`
@@ -132,4 +159,6 @@ type CalendarFeedInput struct {
 	// PersonID is whose it is on the wall. Left out, everyone's.
 	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
 	Shows    string `json:"shows" enum:"everything,busy,hidden" tstype:"'everything' | 'busy' | 'hidden'"`
+	// IsHealth marks the calendar as health. Left out, it stays as it is.
+	IsHealth *bool `json:"isHealth,omitempty"`
 }

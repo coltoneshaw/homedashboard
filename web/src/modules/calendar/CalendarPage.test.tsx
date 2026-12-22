@@ -83,7 +83,7 @@ describe('CalendarPage', () => {
     const details = within(await screen.findByRole('dialog', { name: 'Soccer practice' }));
     expect(await details.findByText('Field 3')).toBeVisible();
     expect(details.getByText('Bring water')).toBeVisible();
-    expect(details.getByText('Haley')).toBeVisible();
+    expect(details.getByText('Jo')).toBeVisible();
     expect(details.getByText('Going')).toBeVisible();
     expect(details.getByRole('link', { name: 'Open in Google Calendar' })).toBeVisible();
   });

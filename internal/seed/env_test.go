@@ -15,11 +15,11 @@ func TestEnvHelpers(t *testing.T) {
 	}
 	env := &Env{
 		Loc: loc, Today: dates.MustParse("2026-12-16"), W: dates.MustParse("2026-12-14"),
-		people: map[string]int64{"Colton": 1, "Haley": 2},
+		people: map[string]int64{"Alex": 1, "Jo": 2},
 	}
 
-	if env.P("Haley") != 2 {
-		t.Fatalf("P(Haley) = %d", env.P("Haley"))
+	if env.P("Jo") != 2 {
+		t.Fatalf("P(Jo) = %d", env.P("Jo"))
 	}
 	func() {
 		defer func() {

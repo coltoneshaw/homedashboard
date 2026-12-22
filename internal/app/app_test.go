@@ -175,7 +175,7 @@ func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
 
 	// A PIN typed without a newline at the end still counts; nothing typed,
 	// or not a PIN, does not, and nobody is created.
-	if _, err := cli(t, a, "2468", "parent", "add", "Alex"); err != nil {
+	if _, err := cli(t, a, "2468", "parent", "add", "Robin"); err != nil {
 		t.Fatalf("a PIN with no newline: %v", err)
 	}
 	for _, stdin := range []string{"", "\n", "12\n", "abcd\n"} {
@@ -281,7 +281,7 @@ func TestSeedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Colton  1234", "Haley  4321", "Living room wall"} {
+	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hde_", "Alex  1234", "Jo  4321", "Fi  2580", "Wren  1357", "Living room wall"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("seed printed %q, which lacks %q", out, want)
 		}
@@ -299,6 +299,36 @@ func TestSeedCommand(t *testing.T) {
 	if _, err := cli(t, a, "", "seed", "--rest"); !errors.Is(err, errUsage) {
 		t.Fatalf("a misspelt flag: %v", err)
 	}
+}
+
+// A seeded kid taps their face, enters their sample PIN and is answered by
+// their Money page, not refused. No budget is connected, so it is empty.
+func TestASeededKidOpensTheirMoneyPage(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	out, err := cli(t, a, "", "seed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := enrolLink.FindStringSubmatch(out)
+	if link == nil {
+		t.Fatalf("seed printed %q", out)
+	}
+	srv := httptest.NewServer(a.Handler())
+	t.Cleanup(srv.Close)
+	b := &browser{t: t, url: srv.URL, cookies: map[string]string{}}
+	if resp := b.do(http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: link[1]}); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("enrolling: status %d", resp.StatusCode)
+	}
+	if resp := b.do(http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2580"}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("Fi's PIN: status %d", resp.StatusCode)
+	}
+	resp := b.do(http.MethodGet, "/api/v1/money/kid", nil)
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /money/kid as Fi: status %d: %s", resp.StatusCode, body)
+	}
+	t.Logf("Fi's Money page on a fresh seed: %s", body)
 }
 
 // seed --reset builds the schema itself, so it works on a database nobody
@@ -400,7 +430,11 @@ func TestEnsureSchema(t *testing.T) {
 func TestRunServesAndShutsDown(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	_, token, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	_, code, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := a.Auth.EnrolDevice(t.Context(), code)
 	if err != nil {
 		t.Fatal(err)
 	}

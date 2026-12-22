@@ -22,7 +22,7 @@ func TestTheOldBudgetConnectionIsDeleted(t *testing.T) {
 	if err := db.MigrateDownTo(ctx, nil, 30); err != nil {
 		t.Fatal(err)
 	}
-	person, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	person, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,6 +39,7 @@ func TestTheOldBudgetConnectionIsDeleted(t *testing.T) {
 			VALUES ($1, $2, $3, $4, $4)`, key, person.ID, "hash-"+key, foundationAt)
 	}
 
+	// 00031 and every migration after it, so a later one does not break this.
 	if n, err := db.Migrate(ctx, nil); err != nil || n < 1 {
 		t.Fatalf("migrate: applied %d, err %v", n, err)
 	}
