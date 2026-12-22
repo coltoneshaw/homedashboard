@@ -362,6 +362,7 @@ export function KidBuysTile() {
             <BigNumber big={String(spending.buysThisWeek)} small="so far" />
             <MarkRow
               label="Days this week with a buy"
+              variant="pills"
               marks={spending.buysByDay.map((count, index) => ({
                 label: WEEK[index] ?? '',
                 state: count > 0 ? ('done' as const) : ('open' as const),
