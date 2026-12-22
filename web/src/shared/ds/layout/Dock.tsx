@@ -179,9 +179,16 @@ export function Dock({
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
   const [width, setWidth] = useState(0);
+  const lastWidth = useRef(0);
 
-  // What is in the dock changed: fold again from the start.
-  const shape = `${items.map((item) => item.to).join(' ')}/${String(people.length)}/${String(forId)}`;
+  // What is in the dock changed, or what sets the width of its parts (a count's
+  // badge, the name beside the faces): fold again from the start.
+  const shape = [
+    items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
+    String(people.length),
+    String(forId),
+    words,
+  ].join('/');
   const [seenShape, setSeenShape] = useState(shape);
   if (seenShape !== shape) {
     setSeenShape(shape);
@@ -193,10 +200,10 @@ export function Dock({
     if (!panel || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       const next = Math.round(widthOf(panel));
-      setWidth((previous) => {
-        if (previous !== next) setStep(0);
-        return next;
-      });
+      if (next === lastWidth.current) return;
+      lastWidth.current = next;
+      setWidth(next);
+      setStep(0);
     });
     observer.observe(panel);
     return () => {
@@ -228,6 +235,7 @@ export function Dock({
   const visible = items.filter((_, index) => shown.includes(index));
   const tucked = items.filter((_, index) => !shown.includes(index));
   const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
+  const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
   let faceSize: 'lg' | 'md' | 'sm' = 'lg';
   if (hasFolded(DOCK_STEPS.smallerFaces)) faceSize = 'md';
   if (hasFolded(DOCK_STEPS.smallestFaces)) faceSize = 'sm';
@@ -266,10 +274,11 @@ export function Dock({
     </Button>
   );
   const pagesButton = hasFolded(DOCK_STEPS.quietPages) ? (
-    <IconButton size="input-lg" kind="quiet" label="Pages" icon={IconUsers} />
+    <IconButton size="input-lg" kind="quiet" label={`Pages${tuckedWords}`} icon={IconUsers} />
   ) : (
     <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
       Pages
+      {tuckedCount > 0 ? <VisuallyHidden>{tuckedWords}</VisuallyHidden> : null}
     </Button>
   );
   const myPage = forId === undefined || here === undefined ? null : faces.href(forId);
@@ -343,6 +352,7 @@ export function Dock({
         wrap="nowrap"
         className={pick(classes, 'bar')}
         data-step={step}
+        data-last={step === DOCK_LAST_STEP || undefined}
       >
         <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
           {visible.map((item) => (
@@ -386,6 +396,7 @@ export function Dock({
                   aria-label={person.name}
                   aria-pressed={isFor}
                   data-behind={isBehind || undefined}
+                  data-size={faceSize}
                   className={pick(classes, 'face')}
                   onClick={() => {
                     here?.onFace(person.id);
