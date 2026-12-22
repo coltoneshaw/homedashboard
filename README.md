@@ -234,6 +234,8 @@ docker compose -f deploy/compose.yml exec app /usr/local/bin/homedashboard devic
 
 The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
 
+Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
+
 Set `PUBLIC_URL` to the address people type. Enrol links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defence).
 
 ### Sign-in through Authentik (forward-auth)
