@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -13,6 +14,8 @@ func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	var steady, failing, panicking atomic.Int32
 	enough := make(chan struct{})
+	var failed, panicked sync.Once
+	failedRan, panickedRan := make(chan struct{}), make(chan struct{})
 
 	jobs := []Job{
 		{Name: "steady", Every: time.Millisecond, Run: func(context.Context) error {
@@ -23,10 +26,12 @@ func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
 		}},
 		{Name: "failing", Every: time.Millisecond, Run: func(context.Context) error {
 			failing.Add(1)
+			failed.Do(func() { close(failedRan) })
 			return errors.New("not today")
 		}},
 		{Name: "panicking", Every: time.Millisecond, Run: func(context.Context) error {
 			panicking.Add(1)
+			panicked.Do(func() { close(panickedRan) })
 			panic("boom")
 		}},
 		{Name: "no interval", Run: func(context.Context) error {
@@ -41,10 +46,12 @@ func TestRunCallsEachJobUntilTheContextEnds(t *testing.T) {
 		close(done)
 	}()
 
-	select {
-	case <-enough:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the steady job did not run three times")
+	for name, ch := range map[string]chan struct{}{"steady": enough, "failing": failedRan, "panicking": panickedRan} {
+		select {
+		case <-ch:
+		case <-time.After(30 * time.Second):
+			t.Fatalf("the %s job did not run", name)
+		}
 	}
 	cancel()
 	select {

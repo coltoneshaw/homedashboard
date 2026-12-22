@@ -132,3 +132,140 @@ func deleteTick(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("delete chore tick %d", id),
 		`DELETE FROM chore_ticks WHERE id = $1`, id)
 }
+
+// tripJob is one of the traveler's jobs a trip deals with: excused when
+// StandInID is nil, else handed to that person.
+type tripJob struct {
+	TripID    int64
+	JobID     int64
+	StandInID *int64
+}
+
+// trip is one row of chore_trips with its jobs.
+type trip struct {
+	ID          int64
+	PersonID    *int64
+	Title       string
+	FirstDay    dates.Date
+	LastDay     dates.Date
+	CreatedByID *int64
+	Jobs        []tripJob
+}
+
+const tripColumns = `id, person_id, title, first_day, last_day, created_by_id`
+
+func scanTrip(row store.Row) (trip, error) {
+	var t trip
+	err := row.Scan(&t.ID, &t.PersonID, &t.Title, &t.FirstDay, &t.LastDay, &t.CreatedByID)
+	return t, err
+}
+
+func scanTripJob(row store.Row) (tripJob, error) {
+	var j tripJob
+	err := row.Scan(&j.TripID, &j.JobID, &j.StandInID)
+	return j, err
+}
+
+// withJobs fills in the jobs of each trip.
+func withJobs(ctx context.Context, q store.Querier, trips []trip) ([]trip, error) {
+	if len(trips) == 0 {
+		return trips, nil
+	}
+	ids := make([]int64, len(trips))
+	for i := range trips {
+		ids[i] = trips[i].ID
+	}
+	jobs, err := store.QueryAll(ctx, q, "list chore trip jobs", scanTripJob, `
+		SELECT trip_id, job_id, stand_in_id FROM chore_trip_jobs
+		WHERE trip_id = ANY($1)
+		ORDER BY trip_id, job_id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	at := map[int64]int{}
+	for i := range trips {
+		at[trips[i].ID] = i
+		trips[i].Jobs = []tripJob{}
+	}
+	for _, j := range jobs {
+		trips[at[j.TripID]].Jobs = append(trips[at[j.TripID]].Jobs, j)
+	}
+	return trips, nil
+}
+
+// listTrips returns the trips that touch the days from to to inclusive,
+// earliest first.
+func listTrips(ctx context.Context, q store.Querier, from, to dates.Date) ([]trip, error) {
+	trips, err := store.QueryAll(ctx, q, "list chore trips", scanTrip, `
+		SELECT `+tripColumns+` FROM chore_trips
+		WHERE last_day >= $1 AND first_day <= $2
+		ORDER BY first_day, id`, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return withJobs(ctx, q, trips)
+}
+
+// listTripsFrom returns the trips that end on or after a day, earliest first.
+func listTripsFrom(ctx context.Context, q store.Querier, from dates.Date) ([]trip, error) {
+	trips, err := store.QueryAll(ctx, q, "list chore trips from a day", scanTrip, `
+		SELECT `+tripColumns+` FROM chore_trips
+		WHERE last_day >= $1
+		ORDER BY first_day, id`, from)
+	if err != nil {
+		return nil, err
+	}
+	return withJobs(ctx, q, trips)
+}
+
+// insertTrip adds a trip and its jobs. ErrConflict when the person is
+// already away in those days, ErrReferenced for a person or job that is not
+// there.
+func insertTrip(ctx context.Context, q store.Querier, t trip, at time.Time) (trip, error) {
+	made, err := store.QueryOne(ctx, q, "insert chore trip", scanTrip, `
+		INSERT INTO chore_trips (person_id, title, first_day, last_day, created_by_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $6)
+		RETURNING `+tripColumns, t.PersonID, t.Title, t.FirstDay, t.LastDay, t.CreatedByID, at)
+	if err != nil {
+		return trip{}, err
+	}
+	return putTripJobs(ctx, q, made, t.Jobs)
+}
+
+// updateTrip changes a trip and replaces its jobs. ErrNotFound when there
+// is none; ErrConflict as insertTrip.
+func updateTrip(ctx context.Context, q store.Querier, id int64, t trip, at time.Time) (trip, error) {
+	made, err := store.QueryOne(ctx, q, fmt.Sprintf("update chore trip %d", id), scanTrip, `
+		UPDATE chore_trips
+		SET person_id = $2, title = $3, first_day = $4, last_day = $5, updated_at = $6
+		WHERE id = $1
+		RETURNING `+tripColumns, id, t.PersonID, t.Title, t.FirstDay, t.LastDay, at)
+	if err != nil {
+		return trip{}, err
+	}
+	if err := store.Exec(ctx, q, fmt.Sprintf("clear chore trip %d jobs", id),
+		`DELETE FROM chore_trip_jobs WHERE trip_id = $1`, id); err != nil {
+		return trip{}, err
+	}
+	return putTripJobs(ctx, q, made, t.Jobs)
+}
+
+func putTripJobs(ctx context.Context, q store.Querier, t trip, jobs []tripJob) (trip, error) {
+	t.Jobs = []tripJob{}
+	for _, j := range jobs {
+		j.TripID = t.ID
+		if err := store.ExecOne(ctx, q, fmt.Sprintf("add job %d to chore trip %d", j.JobID, t.ID), `
+			INSERT INTO chore_trip_jobs (trip_id, job_id, stand_in_id) VALUES ($1, $2, $3)`,
+			j.TripID, j.JobID, j.StandInID); err != nil {
+			return trip{}, err
+		}
+		t.Jobs = append(t.Jobs, j)
+	}
+	return t, nil
+}
+
+// deleteTrip takes a trip away with its jobs. ErrNotFound when there is none.
+func deleteTrip(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("delete chore trip %d", id),
+		`DELETE FROM chore_trips WHERE id = $1`, id)
+}

@@ -56,6 +56,10 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 	if err != nil {
 		return wire.ChoresBoard{}, fmt.Errorf("chores: %w", err)
 	}
+	trips, err := s.awayIn(ctx, s.deps.DB, monday, sunday)
+	if err != nil {
+		return wire.ChoresBoard{}, err
+	}
 
 	out := wire.ChoresBoard{
 		Date: date.String(), WeekStart: monday.String(), WeekEnd: sunday.String(), MonthStart: date.MonthStart().String(),
@@ -68,15 +72,20 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		if !shows(j, t, monday, sunday) {
 			continue
 		}
+		d := trips.dutyOf(j, date)
+		if d.excused {
+			continue
+		}
 		item := itemFor(j, date, ticksOf(ticks, j.ID))
+		item.HandedFrom = d.handedFrom()
 		if j.PersonID == nil {
 			out.Grabs = append(out.Grabs, item)
 			continue
 		}
-		p := byPerson[*j.PersonID]
+		p := byPerson[d.who]
 		if p == nil {
-			p = &wire.ChorePerson{PersonID: *j.PersonID, Jobs: []wire.ChoreItem{}}
-			byPerson[*j.PersonID] = p
+			p = &wire.ChorePerson{PersonID: d.who, Jobs: []wire.ChoreItem{}}
+			byPerson[d.who] = p
 		}
 		p.Jobs = append(p.Jobs, item)
 		if !item.IsDone && (item.Cadence != "monthly" || item.Due != home.DueMonth) {
@@ -84,7 +93,7 @@ func (s *Service) board(ctx context.Context, date dates.Date) (wire.ChoresBoard,
 		}
 	}
 
-	counts := weekCounts(jobs, ticks, monday, date)
+	counts := weekCounts(jobs, ticks, trips, monday, date)
 	stars := map[int64]int{}
 	perDay := map[dates.Date]map[int64]int{}
 	for i := range ticks {
@@ -139,15 +148,21 @@ func (s *Service) Todos(ctx context.Context, q home.TodoQuery) ([]home.Todo, err
 	if err != nil {
 		return nil, fmt.Errorf("chores: %w", err)
 	}
+	trips, err := s.awayIn(ctx, s.deps.DB, q.Date, q.Date)
+	if err != nil {
+		return nil, err
+	}
 	var out []home.Todo
 	for i := range jobs {
 		j := &jobs[i]
 		t := currentTick(j, q.Date, ticks)
-		if !shows(j, t, q.Date, q.Date) || j.PersonID == nil && t == nil {
+		d := trips.dutyOf(j, q.Date)
+		if d.excused || !shows(j, t, q.Date, q.Date) || j.PersonID == nil && t == nil {
 			continue
 		}
 		item := itemFor(j, q.Date, ticksOf(ticks, j.ID))
-		out = append(out, toTodo(j, &item))
+		item.HandedFrom = d.handedFrom()
+		out = append(out, toTodo(j, &item, d.who))
 	}
 	return out, nil
 }
@@ -164,8 +179,12 @@ func (s *Service) WeekStats(ctx context.Context, monday dates.Date) (home.ChoreW
 	if err != nil {
 		return home.ChoreWeekStats{}, fmt.Errorf("chores: %w", err)
 	}
+	trips, err := s.awayIn(ctx, s.deps.DB, monday, monday.AddDays(6))
+	if err != nil {
+		return home.ChoreWeekStats{}, err
+	}
 	var out home.ChoreWeekStats
-	counts := weekCounts(jobs, ticks, monday, monday.AddDays(6))
+	counts := weekCounts(jobs, ticks, trips, monday, monday.AddDays(6))
 	ids := make([]int64, 0, len(counts))
 	for id := range counts {
 		ids = append(ids, id)

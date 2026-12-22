@@ -62,6 +62,11 @@ type GoalChange struct {
 	TargetMilli *int64  `json:"targetMilli,omitempty"`
 	FloorMilli  *int64  `json:"floorMilli,omitempty"`
 	DueOn       *string `json:"dueOn,omitempty" format:"date"`
+	// OwnerIDs and SupportIDs, when sent, are the whole list for that role:
+	// who is left off stays in the history, and their entries keep their name.
+	// A goal for people keeps at least one owner; a household goal has none.
+	OwnerIDs   []int64 `json:"ownerIds,omitempty" uniqueItems:"true"`
+	SupportIDs []int64 `json:"supportIds,omitempty" uniqueItems:"true"`
 	// State closed needs an Outcome. State active opens a closed goal again.
 	State   *string `json:"state,omitempty" enum:"active,closed" tstype:"'active' | 'closed'"`
 	Outcome *string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`

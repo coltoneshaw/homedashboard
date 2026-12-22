@@ -32,13 +32,10 @@ function open(budget: MoneyBudget = moneyBudget()) {
 }
 
 describe('MoneyPage', () => {
-  it('starts with all ten tiles at their declared sizes', () => {
+  it('starts with all six tiles at their declared sizes', () => {
     expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
       'money.used:1x1',
       'money.days:1x1',
-      'goals.goal:1x1',
-      'goals.goal:1x1',
-      'goals.goal:1x1',
       'money.went:2x1',
       'money.budget:2x2',
       'money.savings:2x1',
@@ -70,7 +67,9 @@ describe('MoneyPage', () => {
   it('does not label the budget as sample content', async () => {
     open();
     const budget = await screen.findByRole('list', { name: 'Budget by category' });
-    expect(budget.closest('[data-testid="sample-tile"]')).toBeNull();
+    const tile = budget.closest('[data-sized]');
+    expect(tile).not.toBeNull();
+    expect(within(tile as HTMLElement).queryByText('Sample')).not.toBeInTheDocument();
   });
 
   it('shows a reader who was given one category that category and nothing else', async () => {

@@ -168,7 +168,7 @@ export function BoardPage({
           layout={layout}
           isArranging={isArrangingNow}
           rows="fit"
-          columns={{ base: 1, sm: 2, lg: 6 }}
+          most={6}
           isParentsBoard={isParentsBoard}
           isFixed={isFixed}
           {...(about && { subject: about })}

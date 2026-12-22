@@ -24,9 +24,12 @@ interface TileGridProperties {
   */
   rows?: 'content' | 'fixed' | 'fit';
   /**
-  How many cells across on the wall itself, when that is more than a wide laptop gets.
+  In place of `columns`: the grid counts its columns from its own width,
+  as many cells at least a narrow cell wide as fit, and never more than
+  this many. A slightly narrower window then loses a column, not the
+  layout, and the grid follows the box it is in, not the screen.
   */
-  wallColumns?: number;
+  most?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
   A grid of squares in place of `rows`: this many across and this many down
   fill what room the screen has, each cell as big a square as lets them all
@@ -45,24 +48,25 @@ and the grid packs them, so a screen is a list of tiles and not a layout.
 export function TileGrid({
   columns = { base: 1, md: 4 },
   rows = 'content',
-  wallColumns,
+  most,
   squares,
   children,
 }: TileGridProperties) {
   // The grid's CSS works out the cell; this reads it back off a cell-wide
   // box, because how much to zoom a tile is a number and CSS only has the length.
   const { ref: probe, width: cellWidth } = useElementSize();
+  if (most !== undefined) {
+    return (
+      <Box className={pick(classes, 'room')} mod={{ rows }}>
+        <Box className={pick(classes, 'grid')} mod={{ rows, most, fill: true }}>
+          {children}
+        </Box>
+      </Box>
+    );
+  }
   if (!squares) {
     return (
-      <SimpleGrid
-        cols={columns}
-        spacing="md"
-        className={pick(classes, 'grid')}
-        mod={{ rows, wall: wallColumns !== undefined }}
-        {...(wallColumns !== undefined && {
-          __vars: { '--tile-wall-columns': String(wallColumns) },
-        })}
-      >
+      <SimpleGrid cols={columns} spacing="md" className={pick(classes, 'grid')} mod={{ rows }}>
         {children}
       </SimpleGrid>
     );

@@ -520,6 +520,11 @@ export interface ChoreItem {
    */
   creditId?: number /* int64 */;
   /**
+   * HandedFrom is who the job belongs to, when a trip handed it to the person
+   * it is shown under.
+   */
+  handedFrom?: number /* int64 */;
+  /**
    * WeekDone is a daily job's seven days, Monday to Sunday.
    */
   weekDone?: boolean[];
@@ -600,6 +605,51 @@ export interface ChoreTickResult {
    */
   starsAdded: number /* int */;
   starBalance: number /* int */;
+}
+/**
+ * ChoreTripJob is one of the traveler's jobs a trip deals with.
+ */
+export interface ChoreTripJob {
+  jobId: number /* int64 */;
+  /**
+   * StandInID is who does the job while the traveler is away and earns its
+   * stars. Left out, the job is excused.
+   */
+  standInId?: number /* int64 */;
+}
+/**
+ * ChoreTripInput is the request body for adding or changing a trip.
+ */
+export interface ChoreTripInput {
+  /**
+   * PersonID is who is away. Left out, the whole family is.
+   */
+  personId?: number /* int64 */;
+  title?: string;
+  /**
+   * FirstDay and LastDay are the days away, both included. At most 61 days.
+   */
+  firstDay: string;
+  lastDay: string;
+  /**
+   * Jobs are the traveler's jobs the trip excuses or hands over. A trip for
+   * the family excuses every job on its days and names none.
+   */
+  jobs: ChoreTripJob[];
+}
+/**
+ * ChoreTrip is a trip as a parent sees it.
+ */
+export interface ChoreTrip {
+  id: number /* int64 */;
+  ChoreTripInput: ChoreTripInput;
+  createdBy?: number /* int64 */;
+}
+/**
+ * ChoreTrips is the answer to listing trips, earliest first.
+ */
+export interface ChoreTrips {
+  trips: ChoreTrip[];
 }
 
 //////////
@@ -1702,6 +1752,13 @@ export interface GoalChange {
   targetMilli?: number /* int64 */;
   floorMilli?: number /* int64 */;
   dueOn?: string;
+  /**
+   * OwnerIDs and SupportIDs, when sent, are the whole list for that role:
+   * who is left off stays in the history, and their entries keep their name.
+   * A goal for people keeps at least one owner; a household goal has none.
+   */
+  ownerIds?: number /* int64 */[];
+  supportIds?: number /* int64 */[];
   /**
    * State closed needs an Outcome. State active opens a closed goal again.
    */

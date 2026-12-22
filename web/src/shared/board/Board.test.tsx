@@ -113,16 +113,16 @@ function OneSample() {
 }
 
 describe('Board', () => {
-  it("gives a sample tile's note its own row, not a place over the tile", () => {
+  it('marks a sample tile Sample on its edge, outside its label row, and the tile keeps its own place', () => {
     resetBoards();
     renderUi(<OneSample />);
-    const tile = screen.getByTestId('sample-tile');
-    const note = screen.getByTestId('sample-note');
+    const mark = screen.getByText('Sample');
+    const tile = mark.closest('[data-sized]');
     expect(tile).toContainElement(screen.getByText('Last line'));
-    expect(tile).not.toContainElement(note);
-    expect(tile.parentElement).toBe(note.parentElement);
-    expect(tile.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(note).getByText('This is sample content')).toBeInTheDocument();
+    expect(screen.getByText('Sample clock').parentElement).not.toContainElement(mark);
+    // Nothing is wrapped around the tile, so the grid gives it the shape it asks for.
+    expect(tile?.parentElement).toHaveAttribute('data-fill');
+    expect(screen.queryByText('This is sample content')).not.toBeInTheDocument();
   });
 
   beforeEach(() => {

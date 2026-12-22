@@ -16,7 +16,7 @@ export const GOAL_SHEET = 'goals.goal';
 /**
 The shapes a goal's tile can take.
 */
-export const goalSizes = ['1x1', '2x1', '1x2', '2x2'] as const satisfies readonly TileSize[];
+export const goalSizes = ['1x1', '2x1', '2x2'] as const satisfies readonly TileSize[];
 
 /**
 The tile shape a goal starts with, from what its drawing needs.

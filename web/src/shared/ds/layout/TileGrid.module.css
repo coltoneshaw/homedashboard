@@ -83,9 +83,75 @@ the height of the screen.
   }
 }
 
-/* The wall is far wider than the widest named breakpoint, so it gets its own column count. */
-@media (min-width: 120em) {
-  .grid[data-wall] {
-    --sg-cols: var(--tile-wall-columns);
+/*
+A grid that counts its own columns. The box around it is what it is
+measured against, so the same board folds the same way in a sheet, beside
+a side list or full width: one column more for every narrow cell (15em)
+and gap that fits, up to the most the board takes.
+*/
+.room {
+  width: 100%;
+  container: board / inline-size;
+}
+
+.grid[data-fill] {
+  --tile-gap: var(--mantine-spacing-md);
+  --tile-unit: calc(var(--mantine-spacing-xl) * 9.4);
+  --sg-cols: 1;
+  --tile-cell: calc((100cqi - (var(--sg-cols) - 1) * var(--tile-gap)) / var(--sg-cols));
+
+  display: grid;
+  gap: var(--tile-gap);
+  grid-template-columns: repeat(var(--sg-cols), minmax(0, 1fr));
+}
+
+@container board (min-width: 31em) {
+  .grid[data-fill]:not([data-most='1']) {
+    --sg-cols: 2;
+  }
+}
+
+@container board (min-width: 47em) {
+  .grid[data-fill]:not([data-most='1'], [data-most='2']) {
+    --sg-cols: 3;
+  }
+}
+
+@container board (min-width: 63em) {
+  .grid[data-fill]:not([data-most='1'], [data-most='2'], [data-most='3']) {
+    --sg-cols: 4;
+  }
+}
+
+@container board (min-width: 79em) {
+  .grid[data-fill]:not([data-most='1'], [data-most='2'], [data-most='3'], [data-most='4']) {
+    --sg-cols: 5;
+  }
+}
+
+@container board (min-width: 95em) {
+  .grid[data-fill][data-most='6'] {
+    --sg-cols: 6;
+  }
+}
+
+/*
+A row is never shorter than the unit the tiles were drawn at, so what is in
+a tile is never squeezed out of it. It grows with its cells up to a bit
+over one unit, and on a screen that does not scroll the rows share what
+height is left inside that range. A board taller than the screen scrolls.
+*/
+.grid[data-fill][data-rows='fit'] {
+  grid-auto-rows: minmax(
+    var(--tile-unit),
+    clamp(var(--tile-unit), var(--tile-cell), calc(var(--tile-unit) * 1.25))
+  );
+}
+
+@media (min-width: 75em) {
+  .room[data-rows='fit'] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
   }
 }

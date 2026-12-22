@@ -49,6 +49,10 @@ type App struct {
 	// never the logger, so no log handler can carry the code.
 	SetupOut io.Writer
 
+	// drainWait returns what ends the drain. Nil means a timer of DrainDelay;
+	// a test sets it to end the drain on its own signal.
+	drainWait func(time.Duration) <-chan time.Time
+
 	api *httpapi.Server
 }
 
@@ -247,8 +251,12 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	a.api.Drain()
 	// Readiness now says 503; the listener stays open until the cluster has
 	// stopped sending requests here.
+	wait := time.After
+	if a.drainWait != nil {
+		wait = a.drainWait
+	}
 	select {
-	case <-time.After(a.DrainDelay):
+	case <-wait(a.DrainDelay):
 	case err := <-errc:
 		return fmt.Errorf("serve: %w", err)
 	}
