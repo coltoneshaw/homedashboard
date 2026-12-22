@@ -67,7 +67,7 @@ describe('KidMoneyPage', () => {
     });
     const row = await screen.findByRole('img', { name: '11 days left this month: 11 of 11' });
     expect(row.children).toHaveLength(11);
-    for (const cell of row.children) expect(cell).toHaveAttribute('data-filled');
+    for (const cell of row.children) expect(cell).toHaveAttribute('data-state', 'done');
   });
 
   it('scales the left-over bars to the highest month', async () => {

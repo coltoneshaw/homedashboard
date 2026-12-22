@@ -2,7 +2,7 @@ import { AreaChart } from '@mantine/charts';
 import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, barMaxPx, BigNumber, MarkRow, PaceBar, Ring, Segments, Text } from '@/shared/ds';
+import { Badge, barMaxPx, BigNumber, MarkRow, PaceBar, Ring, Text } from '@/shared/ds';
 import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
 import { monthName } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
@@ -315,11 +315,12 @@ export function KidDaysLeftTile() {
         return (
           <Stack gap="sm" flex={1} justify="space-between">
             <BigNumber big={String(data.daysLeft)} small="to go" />
-            <Segments
-              size="sm"
-              total={data.daysLeft}
-              filled={data.daysLeft}
+            <MarkRow
               label={`${data.daysLeft} days left this month`}
+              marks={Array.from({ length: data.daysLeft }, () => ({
+                label: '',
+                state: 'done' as const,
+              }))}
               {...(color ? { color } : {})}
             />
             <Text size="md">{`Spending money starts again on 1 ${monthName(nextMonthFirst(today))}`}</Text>
