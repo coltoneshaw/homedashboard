@@ -3,6 +3,8 @@ package goals_test
 import (
 	"fmt"
 	"net/http"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -165,4 +167,54 @@ func TestTimeAway(t *testing.T) {
 	problem(t, alex, http.MethodPost, "/api/v1/goal-away", body{"personId": w.wren.ID, "fromOn": "2027-01-01", "toOn": "2028-01-02"}, http.StatusUnprocessableEntity)
 	problem(t, alex, http.MethodPost, "/api/v1/goal-away", body{"personId": 999999, "fromOn": "2027-08-01", "toOn": "2027-08-02"}, http.StatusUnprocessableEntity)
 	apitest.WantStatus(t, apitest.Do(t, w.env.AsPerson(t, w.finn.ID), http.MethodPost, "/api/v1/goal-away", body{"fromOn": "2027-08-01", "toOn": "2027-08-02"}), http.StatusForbidden)
+}
+
+// twice sends the same request from two screens together and answers both
+// statuses.
+func twice(t *testing.T, c *apitest.Client, path string, in body) []int {
+	t.Helper()
+	got := make([]int, 2)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range got {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			got[i] = apitest.Do(t, c, http.MethodPost, path, in).StatusCode
+		}()
+	}
+	close(start)
+	wg.Wait()
+	slices.Sort(got)
+	return got
+}
+
+func TestTwoTapsOnSkipMakeOneSkip(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 2, 1))
+	h := goals.AHabit(t, w.db, goals.StartingOn(dates.New(2027, 1, 4)))
+	alex := w.parent(t)
+	path := "/api/v1/goal-skips?goalId=" + fmt.Sprint(h.Goal.ID)
+	if got := twice(t, alex, "/api/v1/goal-skips", body{"goalId": h.Goal.ID, "on": "2027-01-14"}); got[0] != http.StatusCreated || got[1] != http.StatusConflict {
+		t.Fatalf("two skips of one week answer %v, want 201 and 409", got)
+	}
+	if n := len(send[wire.GoalSkipList](t, alex, http.MethodGet, path, nil, http.StatusOK).Skips); n != 1 {
+		t.Fatalf("%d skips stored, want 1", n)
+	}
+}
+
+func TestTwoRunsOfTimeAwayThatOverlapMakeOne(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, dates.New(2027, 2, 1))
+	alex := w.parent(t)
+	in := body{"personId": w.finn.ID, "fromOn": "2027-02-10", "toOn": "2027-02-14"}
+	defer func() {
+		if n := len(send[wire.GoalAwayList](t, alex, http.MethodGet, "/api/v1/goal-away", nil, http.StatusOK).Away); n != 1 {
+			t.Errorf("%d runs of time away stored, want 1", n)
+		}
+	}()
+	if got := twice(t, alex, "/api/v1/goal-away", in); got[0] != http.StatusCreated || got[1] != http.StatusConflict {
+		t.Fatalf("two runs of time away answer %v, want 201 and 409", got)
+	}
 }

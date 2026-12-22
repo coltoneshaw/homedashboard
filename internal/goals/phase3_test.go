@@ -137,6 +137,7 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 	alex := w.parent(t)
 	swimWhole := valuesOf(t, read[wire.Goal](t, alex, fmt.Sprintf("/api/v1/goals/%d", swim.ID)))
 	missingGoal := refused(t, alex, "/api/v1/goals/99999999", http.StatusNotFound)
+	missingSkips := refused(t, alex, "/api/v1/goal-skips?goalId=99999999", http.StatusNotFound)
 	missingSeries := refused(t, alex, "/api/v1/goal-series/99999999", http.StatusNotFound)
 	missingContainer := refused(t, alex, "/api/v1/goal-containers/99999999", http.StatusNotFound)
 
@@ -161,6 +162,8 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 			}{
 				{fmt.Sprintf("/api/v1/goals/%d", piano.ID), missingGoal, r.seesPiano},
 				{fmt.Sprintf("/api/v1/goals/%d/entries?%s", piano.ID, thisYear), missingGoal, r.seesPiano},
+				{fmt.Sprintf("/api/v1/goal-skips?goalId=%d", piano.ID), missingSkips, r.seesPiano},
+				{fmt.Sprintf("/api/v1/goal-skips?goalId=%d", stretch.ID), missingSkips, r.isParent},
 				{fmt.Sprintf("/api/v1/goal-series/%d", piano.SeriesID), missingSeries, r.seesPiano},
 				{fmt.Sprintf("/api/v1/goals/%d", stretch.ID), missingGoal, r.isParent},
 				{fmt.Sprintf("/api/v1/goal-series/%d", stretch.SeriesID), missingSeries, r.isParent},

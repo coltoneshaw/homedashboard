@@ -120,7 +120,7 @@ func (s *Service) createReplacement(ctx context.Context, in *replacementInput) (
 	at := s.deps.Clock.Now()
 	var id int64
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		old, err := s.findGoal(ctx, tx, v, in.ID)
+		old, err := s.findGoalLocked(ctx, tx, v, in.ID)
 		if err != nil {
 			return err
 		}
@@ -176,7 +176,7 @@ func (s *Service) deleteGoal(ctx context.Context, in *goalIDInput) (*struct{}, e
 	at := s.deps.Clock.Now()
 	var root *int64
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, in.ID)
+		row, err := s.findGoalLocked(ctx, tx, v, in.ID)
 		if err != nil {
 			return err
 		}
@@ -232,7 +232,7 @@ func (s *Service) closeGoal(ctx context.Context, in *closeGoalInput) (*goalDetai
 	}
 	at := s.deps.Clock.Now()
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, in.ID)
+		row, err := s.findGoalLocked(ctx, tx, v, in.ID)
 		if err != nil {
 			return err
 		}
@@ -264,7 +264,7 @@ func (s *Service) reopenGoal(ctx context.Context, in *reopenGoalInput) (*goalDet
 	}
 	at := s.deps.Clock.Now()
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, in.ID)
+		row, err := s.findGoalLocked(ctx, tx, v, in.ID)
 		if err != nil {
 			return err
 		}
@@ -323,7 +323,7 @@ func (s *Service) setArchived(ctx context.Context, id int64, archive bool) (*goa
 	}
 	at := s.deps.Clock.Now()
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, id)
+		row, err := s.findGoalLocked(ctx, tx, v, id)
 		if err != nil {
 			return err
 		}
@@ -400,7 +400,7 @@ func (s *Service) createGoalSkip(ctx context.Context, in *createSkipInput) (*ski
 	at := s.deps.Clock.Now()
 	var made skipRow
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, b.GoalID)
+		row, err := s.findGoalLocked(ctx, tx, v, b.GoalID)
 		if err != nil {
 			return err
 		}
@@ -465,7 +465,7 @@ func (s *Service) deleteGoalSkip(ctx context.Context, in *skipIDInput) (*struct{
 		if skip.GoalID == nil {
 			return fmt.Errorf("goals: skip %d: %w", in.ID, store.ErrNotFound)
 		}
-		if _, err := s.findGoal(ctx, tx, v, *skip.GoalID); err != nil {
+		if _, err := s.findGoalLocked(ctx, tx, v, *skip.GoalID); err != nil {
 			return err
 		}
 		return deleteSkip(ctx, tx, skip.ID)
@@ -538,6 +538,9 @@ func (s *Service) createGoalAway(ctx context.Context, in *createAwayInput) (*awa
 	at := s.deps.Clock.Now()
 	var made skipRow
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := lockTimeAway(ctx, tx); err != nil {
+			return fmt.Errorf("goals: lock time away: %w", err)
+		}
 		if _, err := findOverlappingAway(ctx, tx, b.PersonID, from, to); err == nil {
 			return kit.Refuse(sentenceAwayTwice)
 		} else if !errors.Is(err, store.ErrNotFound) {

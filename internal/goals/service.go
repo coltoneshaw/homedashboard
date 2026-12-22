@@ -565,6 +565,15 @@ func (s *Service) findGoal(ctx context.Context, q store.Querier, v *view, id int
 	return row, nil
 }
 
+// findGoalLocked is findGoal for a write: it takes the goal's row first, so
+// writes to one goal take turns and each checks what the last one left.
+func (s *Service) findGoalLocked(ctx context.Context, q store.Querier, v *view, id int64) (goalRow, error) {
+	if _, err := lockGoal(ctx, q, id); err != nil {
+		return goalRow{}, fmt.Errorf("goals: goal %d: %w", id, err)
+	}
+	return s.findGoal(ctx, q, v, id)
+}
+
 // findContainer reads one container for a write, in the transaction q is.
 // One that does not exist and one the reader may not see answer alike:
 // store.ErrNotFound.

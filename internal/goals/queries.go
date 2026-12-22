@@ -180,6 +180,20 @@ func getGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
 		`SELECT `+goalColumns+` FROM goals WHERE id = $1`, id)
 }
 
+// lockGoal reads one goal and holds its row until the transaction ends, so
+// two writes to the same goal take turns. store.ErrNotFound when there is none.
+func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal %d", id), scanGoal,
+		`SELECT `+goalColumns+` FROM goals WHERE id = $1 FOR UPDATE`, id)
+}
+
+// lockTimeAway takes the one lock every write of time away takes, so two
+// overlapping runs cannot both pass the check for an overlap. There is no row
+// to lock for a run that does not exist yet.
+func lockTimeAway(ctx context.Context, q store.Querier) error {
+	return store.Exec(ctx, q, "lock time away", `SELECT pg_advisory_xact_lock(hashtext('goals.time-away'))`)
+}
+
 // listGoalsLive reads every goal live on a day: started, not closed and not
 // archived. Whether its container is put away is the tree's to answer, not
 // this query's.

@@ -235,7 +235,7 @@ func (s *Service) updateGoal(ctx context.Context, in *updateGoalInput) (*goalDet
 	}
 	at := s.deps.Clock.Now()
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		row, err := s.findGoal(ctx, tx, v, in.ID)
+		row, err := s.findGoalLocked(ctx, tx, v, in.ID)
 		if err != nil {
 			return err
 		}
