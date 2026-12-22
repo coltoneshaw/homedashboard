@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { VisibilityRule, VisibleThing } from '@/lib/wire';
@@ -167,6 +167,9 @@ describe('VisibilityAdmin', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+    expect(server.rules()).toEqual([
+      { thing: 'money.group.kids', audience: 'people', personIds: [3] },
+    ]);
     await click('Open Kids');
     expect(line('Swimming').getByText('From Kids')).toBeVisible();
 
@@ -197,6 +200,38 @@ describe('VisibilityAdmin', () => {
     expect(screen.getByRole('dialog', { name: 'Who else sees Work' })).toBeVisible();
     expect(within(dialog).getByRole('switch', { name: /Everyone/ })).not.toBeChecked();
     expect(server.rules()).toEqual([]);
+    // The list still says what is true, not the unsaved choice.
+    expect(line('Work').getByLabelText('Everyone')).toBeVisible();
+    // Cancel forgets the sentence: another line's editor does not show it.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(line('Work').getByLabelText('Everyone')).toBeVisible();
+    expect(line('Work').queryByLabelText('Only parents')).toBeNull();
+    const other = await openEditor([], 'Family');
+    expect(within(other).queryByText('Only a parent can do that.')).toBeNull();
+  });
+
+  it('keeps Save off until every write of several picked has answered', async () => {
+    const server = visibilityServer({ refusePut: 'money.category.swim' });
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));
+    await click('Open Kids');
+    await click('Pick several');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Swimming' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Camp' }));
+    await click('Edit the 2 picked');
+    const dialog = await screen.findByRole('dialog', { name: 'Who else sees the 2 picked' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    // Two taps with no wait between them, as a double tap is.
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(await within(dialog).findByText('Only a parent can do that.')).toBeVisible();
+    // Both were tried once, the one refused did not stop the other, and the dialog stays.
+    expect(server.puts.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'money.category.camp',
+      'money.category.swim',
+    ]);
+    expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('cannot send twice on a double tap', async () => {
@@ -222,6 +257,7 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Pick Camp' }));
     await click('Edit the 2 picked');
     const dialog = await screen.findByRole('dialog', { name: 'Who else sees the 2 picked' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Wren' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -230,6 +266,12 @@ describe('VisibilityAdmin', () => {
         'money.category.swim',
       ]);
     });
+    // Each rule names both children.
+    expect(server.rules().map((rule) => [rule.audience, rule.personIds.length])).toEqual([
+      ['people', 2],
+      ['people', 2],
+    ]);
+    expect(server.rules().every((rule) => rule.personIds.includes(3))).toBe(true);
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });

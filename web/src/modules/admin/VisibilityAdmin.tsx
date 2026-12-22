@@ -127,6 +127,7 @@ export function VisibilityAdmin() {
 
   const edited = things.filter((thing) => editing?.ids.includes(thing.id));
   const close = () => {
+    set.reset();
     setEditing(undefined);
   };
 

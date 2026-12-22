@@ -47,13 +47,12 @@ export function useSetVisibility() {
   const running = useRef(false);
 
   const didSettle = async (writes: readonly Promise<unknown>[]) => {
-    try {
-      await Promise.all(writes);
-      return true;
-    } catch (error_) {
-      setError(error_ instanceof Error ? error_ : new Error('That did not work.'));
-      return false;
-    }
+    const results = await Promise.allSettled(writes);
+    const refused = results.find((result) => result.status === 'rejected');
+    if (!refused) return true;
+    const reason: unknown = refused.reason;
+    setError(reason instanceof Error ? reason : new Error('That did not work.'));
+    return false;
   };
   const didRunOnce = async (start: () => readonly Promise<unknown>[]) => {
     if (running.current) return false;
@@ -77,6 +76,12 @@ export function useSetVisibility() {
     */
     clear: (things: readonly string[]) =>
       didRunOnce(() => things.map((thing) => forget.mutateAsync(thing))),
+    /**
+    Forgets the last refusal, for when the dialog closes.
+    */
+    reset: () => {
+      setError(undefined);
+    },
     isBusy,
     error,
   };
