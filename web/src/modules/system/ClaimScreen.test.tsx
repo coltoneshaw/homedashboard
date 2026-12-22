@@ -7,6 +7,7 @@ import type { DeviceClaim, DeviceClaimState } from '@/lib/wire';
 import { ClaimScreen } from './ClaimScreen';
 
 const NOW = '2026-12-22T18:00:00Z';
+// eslint-disable-next-line no-restricted-syntax -- the screen's own clock is what is under test
 const clockAt = (serverTime: string) => ({ serverTime, readAt: Date.now() });
 const FAR = '2099-01-01T00:00:00Z';
 const PAST = '2000-01-01T00:00:00Z';
