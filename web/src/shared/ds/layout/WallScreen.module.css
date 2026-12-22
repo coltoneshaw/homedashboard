@@ -1,7 +1,49 @@
-/* On the wall the screen is exactly as tall as the glass, so a fitted board has a height to share out. A screen with more on it than fits scrolls inside the glass, under the dock. */
+/*
+The dock is held to the bottom of the window you can see, not of the page, so
+the phone's collapsing toolbars never move it. Its band is the page's own
+color from the dock's top to the screen's edge (and under the home bar), so
+nothing shows through the dock's corners or in a gap below it. The screen
+ends with room the band's measured height, so the last tile clears the dock.
+*/
+.screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.room {
+  flex: none;
+}
+
+.band {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--mantine-z-index-app);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md) var(--mantine-spacing-md);
+  padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
+  background: var(--mantine-color-body);
+}
+
+@media (min-width: 48em) {
+  .band {
+    padding-inline: var(--mantine-spacing-xl);
+  }
+}
+
+/* On the wall the screen is exactly as tall as the glass, so a fitted board has a height to share out. A screen with more on it than fits scrolls inside the glass, under the dock, which holds to the glass's bottom. */
 @media (min-width: 120em) {
   .screen {
     height: 100vh;
     overflow-y: auto;
+  }
+
+  .room {
+    display: none;
+  }
+
+  .band {
+    position: sticky;
+    margin-top: auto;
+    padding-inline: 0;
   }
 }
