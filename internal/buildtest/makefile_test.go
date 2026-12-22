@@ -223,7 +223,6 @@ func TestHouseholdOptIn(t *testing.T) {
 		{"MAKEFLAGS=e"},
 		{"MAKEFLAGS=-e"},
 		{"MAKEFLAGS=-ke"},
-		{"GNUMAKEFLAGS=-j4e"},
 		{"MAKEFLAGS=--environment-overrides"},
 		{"GNUMAKEFLAGS=--en"},
 		{`MAKEFLAGS=-k --ev\al x:=1`},
@@ -236,12 +235,15 @@ func TestHouseholdOptIn(t *testing.T) {
 			}
 		}
 	}
-	// A bare --eval with no argument is stopped by make itself before the
-	// makefile is read, so it never reaches the guard; it must still fail.
-	for _, d := range destructive {
-		args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
-		if out, err := runMake(t, []string{"GNUMAKEFLAGS=--eval"}, args...); err == nil {
-			t.Fatalf("%s with a bare --eval must fail:\n%s", d.name, out)
+	// A bare --eval, and -j4e (which newer make rejects as a bad -j argument),
+	// are stopped by make itself before the makefile is read, so they never
+	// reach the guard; they must still fail.
+	for _, env := range [][]string{{"GNUMAKEFLAGS=--eval"}, {"GNUMAKEFLAGS=-j4e"}} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, env, args...); err == nil {
+				t.Fatalf("%s with %q must fail:\n%s", d.name, env, out)
+			}
 		}
 	}
 	// Ordinary flags in the environment keep working, and an empty MAKEFILES
@@ -302,11 +304,11 @@ func TestHouseholdOptIn(t *testing.T) {
 		{"BASH_FUNC_grep%%=() { return 1; }"},
 		{".SHELLFLAGS=-n -c"},
 		{"PATH=" + quiet + ":" + os.Getenv("PATH")},
-		{"LC_ALL=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=yes \xff"},
-		{"LC_ALL=C.UTF-8", "MAKEFLAGS=\xff HOUSEHOLD_OK=yes"},
-		{"LC_ALL=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=y\xffes"},
-		{"LANG=C.UTF-8", "LC_CTYPE=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=yes \xc3("},
-		{"LANG=en_US.UTF-8", "LC_CTYPE=en_US.UTF-8", "MAKEFLAGS=\xc3( HOUSEHOLD_OK=yes"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=yes \xff"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k \xff HOUSEHOLD_OK=yes"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=y\xffes"},
+		{"LANG=C.UTF-8", "LC_CTYPE=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=yes \xc3("},
+		{"LANG=en_US.UTF-8", "LC_CTYPE=en_US.UTF-8", "MAKEFLAGS=-k \xc3( HOUSEHOLD_OK=yes"},
 	} {
 		for _, d := range destructive {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
