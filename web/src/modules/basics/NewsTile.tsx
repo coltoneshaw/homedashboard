@@ -50,7 +50,7 @@ function NewsFace({
   else if (cols >= 3) bodySize = 'lg';
   return (
     <Stack gap="xs" h="100%">
-      <RowList label="Headlines" total={headlines.length} isSpread>
+      <RowList label="Headlines" total={headlines.length} isRuled>
         {shown.map((line) => (
           <ListRow
             key={line.title}

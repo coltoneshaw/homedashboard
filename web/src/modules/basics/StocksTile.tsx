@@ -132,7 +132,7 @@ function StocksFace({
             </Stack>
             {isRich ? (
               <Box role="cell">
-                <Line points={quote.line} isUp={isUp} width={isDetail ? 72 : 80} />
+                <Line points={quote.line} isUp={isUp} width={isDetail ? 56 : 80} />
               </Box>
             ) : null}
             {hasPrice ? (
