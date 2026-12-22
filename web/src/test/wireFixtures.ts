@@ -614,7 +614,7 @@ export function deviceInput(overrides: Partial<DeviceInput> = {}): DeviceInput {
 }
 
 export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCreated {
-  const token = enrollDevice().token;
+  const code = enrollDevice().token;
   return {
     // Just made, so never seen.
     device: {
@@ -625,8 +625,7 @@ export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCre
       colorScheme: 'auto',
       createdAt: NOW,
     },
-    token,
-    enrollUrl: `http://dashboard.test/enroll#${token}`,
+    enrollUrl: `http://dashboard.test/enroll#${code}`,
     ...overrides,
   };
 }

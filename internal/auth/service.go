@@ -96,9 +96,10 @@ func (s *Service) PinIdleTimeout() time.Duration { return s.cfg.PinIdleTimeout }
 // PublicURL is the address people reach the app at, without a trailing slash.
 func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL, "/") }
 
-// EnrollURL is the link that enrols a browser as a device. The token rides in
-// the fragment, which browsers never send to a server or write to its logs.
-func (s *Service) EnrollURL(token string) string { return s.PublicURL() + "/enroll#" + token }
+// EnrollURL is the link that enrols a browser as a device. The enrol code
+// rides in the fragment, which browsers never send to a server or write to its
+// logs. It works once, for an hour (EnrolCodeLife).
+func (s *Service) EnrollURL(code string) string { return s.PublicURL() + "/enroll#" + code }
 
 // Identity is a principal and the rows it was resolved from.
 type Identity struct {

@@ -214,10 +214,14 @@ func (ts *Env) Anonymous() *Client {
 func (ts *Env) AsDevice(t *testing.T) *Client {
 	t.Helper()
 	ts.devices++
-	device, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
+	added, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
 		Name: fmt.Sprintf("Test device %d", ts.devices), Kind: "wall",
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	device, token, err := ts.Auth.EnrolDevice(t.Context(), code)
+	if err != nil || device.ID != added.ID {
 		t.Fatal(err)
 	}
 	c := ts.Anonymous()

@@ -449,11 +449,9 @@ export interface DeviceInput {
 export interface DeviceCreated {
   device: Device;
   /**
-   * Token is shown once; only its hash is stored.
-   */
-  token: string;
-  /**
    * EnrollURL is the address to open on the device, also drawn as a QR code.
+   * It carries a single-use code that lapses after an hour, never the
+   * device's own token. Shown once.
    */
   enrollUrl: string;
 }

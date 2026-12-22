@@ -27,7 +27,7 @@ func (s *Server) registerSession(api huma.API) {
 
 	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
 		"Session", auth.CapPublic,
-		kit.Describe("Takes the token from an enrol link and sets the `hd_device` cookie."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		kit.Describe("Redeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.enrollDevice)
 
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
@@ -127,14 +127,14 @@ type enrollDeviceInput struct {
 }
 
 func (s *Server) enrollDevice(ctx context.Context, in *enrollDeviceInput) (*cookieOutput, error) {
-	_, err := s.db.DeviceByTokenHash(ctx, auth.HashToken(in.Body.Token))
+	_, token, err := s.auth.EnrolDevice(ctx, in.Body.Token)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, huma.Error401Unauthorized("That link does not work any more. Ask a parent for a new one.")
 	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(in.Body.Token).String()}}, nil
+	return &cookieOutput{SetCookie: []string{s.auth.DeviceCookie(token).String()}}, nil
 }
 
 type startPinSessionInput struct {
