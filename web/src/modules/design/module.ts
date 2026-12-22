@@ -1,5 +1,6 @@
 import { defineModule } from '@/shared/board';
 import { DesignPage } from './DesignPage';
+import { HouseMockup } from './house/HouseMockup';
 import { PlaygroundPage } from './PlaygroundPage';
 
 /**
@@ -14,6 +15,12 @@ export const designModule = defineModule({
       path: '/design/widgets',
       Component: PlaygroundPage,
       title: 'Widget playground',
+      parent: '/design',
+    },
+    {
+      path: '/design/mockups/house',
+      Component: HouseMockup,
+      title: 'House mockup',
       parent: '/design',
     },
   ],
