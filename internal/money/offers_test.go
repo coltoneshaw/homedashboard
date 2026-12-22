@@ -2,10 +2,12 @@ package money_test
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/home/offertest"
@@ -14,6 +16,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // offers is Money's two offers over a world the test wrote.
@@ -261,6 +264,51 @@ func TestAReadingCarriesNoNames(t *testing.T) {
 	for _, name := range []string{"Zebra", "Quokka", "Narwhal", "Yak"} {
 		if strings.Contains(text, name) {
 			t.Errorf("a reading carries %q", name)
+		}
+	}
+}
+
+// A kid is offered no account until a parent shows them one, then exactly
+// that one; a parent is offered every open account. No choice holds a figure.
+func TestOfferChoicesAreOnlyWhatTheReaderSees(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	base := context.WithoutCancel(t.Context())
+	for _, a := range []money.Account{
+		{Ref: "a-one", Name: "One", Kind: source.AccountSavings, BalanceMilli: 123_456},
+		{Ref: "a-two", Name: "Two", Kind: source.AccountChecking, BalanceMilli: 654_321},
+	} {
+		if err := money.SaveAccount(base, o.env.DB, &a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	choices := func(id auth.Identity) []home.GoalChoice {
+		t.Helper()
+		got, err := o.balance.Fields[0].Choices(auth.With(base, id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	kid := auth.Identity{Principal: auth.Principal{
+		Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: o.env.Person(t, "Philip").ID,
+	}}
+	parent := auth.Identity{Principal: auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}}
+	if got := choices(parent); len(got) != 2 {
+		t.Errorf("a parent was offered %d accounts, want 2", len(got))
+	}
+	if got := choices(kid); len(got) != 0 {
+		t.Errorf("a kid was offered %+v before being shown any", got)
+	}
+	in := wire.VisibilityInput{Audience: "people", PersonIDs: []int64{kid.Principal.PersonID}}
+	apitest.WantStatus(t, apitest.Do(t, o.env.AsParent(t), http.MethodPut, "/api/v1/visibility/money.account.a-one", in), http.StatusOK)
+	got := choices(kid)
+	if len(got) != 1 || got[0].Value != "a-one" {
+		t.Fatalf("a kid shown one account was offered %+v", got)
+	}
+	for _, c := range got {
+		if strings.ContainsAny(c.Value+c.Label+c.Group, "0123456789") && c.Value != "a-one" {
+			t.Errorf("a choice holds a figure: %+v", c)
 		}
 	}
 }
