@@ -1,7 +1,6 @@
 import { IconCircleCheck } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { ChoresPage } from './ChoresPage';
-import { TravelPage } from './TravelPage';
 import {
   grabsSheet,
   grabsWidget,
@@ -23,10 +22,7 @@ export const choresModule = defineModule({
   id: 'chores',
   name: 'Chores',
   nav: { to: '/chores', label: 'Chores', icon: IconCircleCheck },
-  routes: [
-    { path: '/chores', Component: ChoresPage },
-    { path: '/chores/travel', Component: TravelPage, title: 'Travel', parent: '/chores' },
-  ],
+  routes: [{ path: '/chores', Component: ChoresPage }],
   widgets: [
     personJobsWidget,
     starBankWidget,
