@@ -7,7 +7,7 @@ scratch database, and runs this; this file starts the server on it (which
 migrates as it starts), `e2e/seed.ts` fills it with the sample family, and
 the database is dropped afterwards. Nothing here touches the dev database.
 
-They are not part of `make check`. `docs/testing.md` says what belongs here
+They are not part of `make check`; CI runs them as the `e2e` job.
 and what belongs in a component test.
 
 To run against a server that is already up instead, set E2E_BASE_URL.

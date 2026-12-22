@@ -11,7 +11,7 @@ How this project is tested, what each kind of test is for, and where a new one g
 | Frontend, a component | `make ui-test` | yes | a part of the design system, a hook, one screen's behaviour |
 | Frontend, a module end to end | `make ui-test` | yes | a module's pages, tiles and Admin as the shell mounts them, over a stubbed server |
 | Schemes | both | yes | the rules themselves: every table, query, migration, catalogue entry and theme |
-| Browser | `make ui-e2e` | no | what only the real binary in a real browser shows |
+| Browser | `make ui-e2e` | CI job `e2e`, not `make check` | what only the real binary in a real browser shows |
 
 ## 2. Go
 
