@@ -42,6 +42,20 @@ weakened for them: a widget not listed here fails.
 */
 const largeDefaultSizeTasks: Record<string, string> = {};
 
+/**
+Tiles that fetch and have no Preview yet, each in a module another owner is
+building. Each needs its owner to add a Preview; remove the line when it
+lands. The check is not weakened for them: a tile not listed here fails.
+*/
+const fetchWithoutPreviewTasks = new Set<string>([
+  'today.leave',
+  'today.plan',
+  'goals.goal',
+  'goals.kept',
+  'goals.mine',
+  'goals.money',
+]);
+
 function cells(size: string) {
   const [across = 0, down = 0] = size.split('x').map(Number);
   return across * down;
@@ -241,13 +255,29 @@ describe('tile checklist', () => {
       }
     });
 
-    it('6. a gallery tile draws without asking the server', async () => {
+    it('6. a tile that fetches has a Preview for the gallery', () => {
+      const isFetching = Object.keys(widget.emptyState ?? {}).length > 0;
+      if (!isFetching) return;
+      if (fetchWithoutPreviewTasks.has(widget.id)) {
+        expect(
+          widget.renderPreview,
+          `${widget.id} has a Preview now: remove it from the list`,
+        ).toBe(undefined);
+        return;
+      }
+      expect(
+        widget.renderPreview !== undefined || widget.preview !== undefined,
+        `${widget.id} fetches and gives no Preview: the gallery would draw the family's own data`,
+      ).toBe(true);
+    });
+
+    it('6. a gallery tile draws without asking the server, and is not blank', async () => {
       if (!widget.renderPreview) return;
       const fetchSpy = vi.fn(() => {
         throw new Error('the gallery must not fetch');
       });
       vi.stubGlobal('fetch', fetchSpy);
-      const { unmount } = render(
+      const { container, unmount } = render(
         <QueryClientProvider client={new QueryClient()}>
           <ThemedMantine surface={everyday}>
             <MemoryRouter>{widget.renderPreview()}</MemoryRouter>
@@ -257,6 +287,8 @@ describe('tile checklist', () => {
       // Give a query the chance to start before checking.
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(fetchSpy).not.toHaveBeenCalled();
+      expect(container.textContent.length).toBeGreaterThan(0);
+      expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
       unmount();
     });
 
