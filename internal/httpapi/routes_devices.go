@@ -19,7 +19,7 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("list-devices", http.MethodGet, "/devices", "The enrolled screens", "Devices",
 		auth.CapParent), s.listDevices)
 	huma.Register(api, kit.Op("create-device", http.MethodPost, "/devices", "Add a screen", "Devices", auth.CapParent,
-		kit.Status(http.StatusCreated), kit.Describe("The enrol link is shown once. It works once, for an hour."), kit.Tells("device.created", "devices")), s.createDevice)
+		kit.Status(http.StatusCreated), kit.Describe("The enroll link is shown once. It works once, for an hour."), kit.Tells("device.created", "devices")), s.createDevice)
 	huma.Register(api, kit.Op("update-device", http.MethodPut, "/devices/{id}", "Change a screen", "Devices",
 		auth.CapParent, kit.Tells("device.updated", "devices", "session")), s.updateDevice)
 	huma.Register(api, kit.Op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",

@@ -65,7 +65,7 @@ func (db *DB) DeviceByTokenHash(ctx context.Context, tokenHash string) (Device, 
 		SELECT `+deviceColumns+` FROM devices WHERE token_hash = $1 AND revoked_at IS NULL`, tokenHash)
 }
 
-// DeviceCreate enrols a device. ErrConflict when a live device has the name.
+// DeviceCreate enrolls a device. ErrConflict when a live device has the name.
 func (db *DB) DeviceCreate(ctx context.Context, p DeviceParams) (Device, error) {
 	return QueryOne(ctx, db, "create device", scanDevice, `
 		INSERT INTO devices (name, kind, token_hash, idle_seconds, layout_mode, color_scheme, created_at)
@@ -135,7 +135,7 @@ func (db *DB) DeviceTouch(ctx context.Context, id int64) error {
 		`UPDATE devices SET last_seen_at = $2 WHERE id = $1`, id, db.Now())
 }
 
-// DeviceEnrolCodeAdd stores the hash of a new enrol code for a live device.
+// DeviceEnrolCodeAdd stores the hash of a new enroll code for a live device.
 // Codes it had before stop working: the newest link is the only one.
 func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash string, expiresAt time.Time) error {
 	return db.InTx(ctx, func(tx Tx) error {
@@ -144,17 +144,17 @@ func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash s
 			`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE`, deviceID); err != nil {
 			return err
 		}
-		if err := Exec(ctx, tx, "retire old enrol codes",
+		if err := Exec(ctx, tx, "retire old enroll codes",
 			`UPDATE device_enrol_codes SET used_at = $2 WHERE device_id = $1 AND used_at IS NULL`, deviceID, now); err != nil {
 			return err
 		}
-		return Exec(ctx, tx, "add enrol code",
+		return Exec(ctx, tx, "add enroll code",
 			`INSERT INTO device_enrol_codes (device_id, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
 			deviceID, codeHash, expiresAt, now)
 	})
 }
 
-// DeviceEnrolRedeem uses up an enrol code and gives its device a new token,
+// DeviceEnrolRedeem uses up an enroll code and gives its device a new token,
 // ending any PIN session on it, all in one transaction. ErrNotFound when the
 // code is unknown, used, expired or its device is revoked: the caller cannot
 // tell which. Of two redeems of one code at once, exactly one succeeds.
@@ -162,7 +162,7 @@ func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash stri
 	var d Device
 	err := db.InTx(ctx, func(tx Tx) error {
 		now := db.Now()
-		id, err := QueryOne(ctx, tx, "redeem enrol code", func(r Row) (int64, error) {
+		id, err := QueryOne(ctx, tx, "redeem enroll code", func(r Row) (int64, error) {
 			var id int64
 			err := r.Scan(&id)
 			return id, err
@@ -175,7 +175,7 @@ func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash stri
 		if err != nil {
 			return err
 		}
-		d, err = QueryOne(ctx, tx, "set token on enrol", scanDevice, `
+		d, err = QueryOne(ctx, tx, "set token on enroll", scanDevice, `
 			UPDATE devices SET token_hash = $2 WHERE id = $1 AND revoked_at IS NULL
 			RETURNING `+deviceColumns, id, newTokenHash)
 		if err != nil {

@@ -187,7 +187,7 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
   <ScrollList label="Everything in here" count={14} resetKey={hereKey}
               groups={[{ heading, href?, rows: [{ id, people, name, badge?, words?, control? }] }]} />
   ```
-  It takes tones and owners, never a colour. A changed `resetKey` returns it to the top.
+  It takes tones and owners, never a color. A changed `resetKey` returns it to the top.
 - **Tests.** `renderUi`: every row is in the document and reachable by keyboard; the region has a label and says how many rows it holds; a heading given a link is one; a changed `resetKey` puts it at the top. `/design` shows forty rows under five headings.
 - **Other users.** Chores (all jobs), Meals (a grocery list), Calendar (coming up), Money (transactions).
 - **When.** `first`. How it scrolls under a finger is on the list for the wall (section 5).
@@ -195,7 +195,7 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
 ### D2. `CountStrip`: counts by tone
 
 - **What.** Several counts drawn as one strip, each segment a tone, with the words beside it.
-- **Why agnostic.** `Segments` (`web/src/shared/ds/progress/Segments.tsx`) fills one count in one colour. A roll-up of anything by status (jobs done, late and open; meals planned and not) is the same drawing.
+- **Why agnostic.** `Segments` (`web/src/shared/ds/progress/Segments.tsx`) fills one count in one color. A roll-up of anything by status (jobs done, late and open; meals planned and not) is the same drawing.
 - **Where.** `web/src/shared/ds/progress/CountStrip.tsx` (**new**).
 - **Surface.** `<CountStrip counts={[{ tone: 'good', count: 5, label: 'on track' }, ...]} />`.
 - **Tests.** `renderUi`: each count is read out with its label; a zero count draws no segment; `/design` specimen.
@@ -237,7 +237,7 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
 
 ### D5. Plain progress parts: exports and reshaping
 
-- **What.** The presentational drawings Goals composes: `Ring`, `PaceBar`, `Segments` and `Countdown` stay as they are; `MarkRow` gains two states, `caughtUp` and `leftOut`, each told apart from `done` and `open` without relying on colour alone; `Trend` gains a real-value mode and a date axis; `Ladder` takes a window of steps; `StepList` is new. All are exported from `shared/ds/index.ts` (`Ring`, `PaceBar`, `Segments`, `MarkRow`, `Countdown`, `Ladder` and `BigNumber` already are; `Trend` exports only its point type, `TrendPoint`; `StepList` is new).
+- **What.** The presentational drawings Goals composes: `Ring`, `PaceBar`, `Segments` and `Countdown` stay as they are; `MarkRow` gains two states, `caughtUp` and `leftOut`, each told apart from `done` and `open` without relying on color alone; `Trend` gains a real-value mode and a date axis; `Ladder` takes a window of steps; `StepList` is new. All are exported from `shared/ds/index.ts` (`Ring`, `PaceBar`, `Segments`, `MarkRow`, `Countdown`, `Ladder` and `BigNumber` already are; `Trend` exports only its point type, `TrendPoint`; `StepList` is new).
 - **Why agnostic.** They take plain props and name no goal. `basics` already draws with `Ring` and `BigNumber`.
 - **Where.** `web/src/shared/ds/progress/`.
 - **Tests.** `renderUi` specimens; with numbers hidden, axis labels are marks.
@@ -327,7 +327,7 @@ Each part ends with **When**: `first` (before any Goals work that uses it), `alo
 - **What.** A leaf package for a value in whole thousandths: a count, a distance, a weight, an amount. `Quantity int64`, `Scale`, `Whole`, `Parse`, `Format`, `FloorTo`, `CeilTo`, `MulDiv`, `CmpProducts`, `Reveal`. It has no `String`, and its `LogValue` prints `[amount]`, so a value cannot reach a log or an error by accident.
 - **Why agnostic.** Money's tables already count in thousandths (`*_milli`). The plug-in seam passes values between modules through `internal/home`, and a seam type cannot live in a module. Chores (stars), Workout (miles, weights) and Meals (quantities) count the same way.
 - **Where.** `internal/quantity/` (**new**; it imports nothing of this module). Web: `web/src/lib/quantity.ts` (**new**): parse and format thousandths for display and for a typed amount, so no module divides by 1000 by hand. No such helper exists in `web/src/lib` or `web/src/shared` today.
-- **Surface.** The Go surface is in [03-scoring.md](03-scoring.md) and the kernel design it summarises. Web: `formatQuantity(milli, decimals)`, `parseQuantity(text, decimals)`.
+- **Surface.** The Go surface is in [03-scoring.md](03-scoring.md) and the kernel design it summarizes. Web: `formatQuantity(milli, decimals)`, `parseQuantity(text, decimals)`.
 - **Tests.** Table tests: `Parse` refuses a fourth decimal place, an exponent, a currency sign; `Format` rounds half away from zero; `MulDiv` and `CmpProducts` do not overflow; one tick is 1000 and 3.2 is 3200. Web: the same table, shared as fixtures.
 - **Other users.** Money, Chores, Workout, Meals, `home` seam types.
 - **When.** `first`. The scoring kernel imports it.

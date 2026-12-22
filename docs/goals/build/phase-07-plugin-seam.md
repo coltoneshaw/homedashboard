@@ -85,7 +85,7 @@ Copied from [04](../architecture/04-plugin-seam.md), section 9. The reviewer of 
 |---|---|
 | 1 | A Go file imports another module's package, or a web file imports `@/modules/<other>`. |
 | 2 | A module's id, an offer's key or an outside system's name appears as a literal in non-test source. Keys arrive as data. Goals' own id, `goals`, is the one exception. |
-| 3 | Code branches on a type key or on `Module`. Behaviour differs only by an offer's declared fields: `Hand`, `CatchUp`, `Audience`, `Counting`, `Unit`. |
+| 3 | Code branches on a type key or on `Module`. Behavior differs only by an offer's declared fields: `Hand`, `CatchUp`, `Audience`, `Counting`, `Unit`. |
 | 4 | Code branches on a money unit to decide who sees a goal, whether it can be logged, or how it is scored. Formatting a value by unit kind is allowed. |
 | 5 | A query names a table that is not `goal_*`, or reads a platform table by a join. |
 | 6 | Goals reads into a reading's `Ref` or a picked value: splits it, matches a prefix, builds one. |
@@ -577,7 +577,7 @@ Likely trips: "a service never checks its own switch" (`CLAUDE.md`): Goals asks 
 - With `offerModule` beside it, a goal and its board are made from a template.
 - `make check` is green (`make catalogue` committed for the new sheet).
 
-Likely trips: bases from `@/shared/ds` only (`Form`, `Button`, `Callout`, `Text`); `QueryState` for every query; no `invalidateQueries` after a write; an icon is `<Icon of={...} />`; no colour.
+Likely trips: bases from `@/shared/ds` only (`Form`, `Button`, `Callout`, `Text`); `QueryState` for every query; no `invalidateQueries` after a write; an icon is `<Icon of={...} />`; no color.
 
 ### P7.9 Tiles on the web
 
@@ -631,7 +631,7 @@ Likely trips: bases from `@/shared/ds` only (`Form`, `Button`, `Callout`, `Text`
 - `make catalogue` is committed.
 - `make check` is green.
 
-Likely trips: a widget names an owner and an emphasis, never a colour; a list that can outgrow its tile is a `ScrollList`; `useNow()` and `lib/dates` for "N days ago", never `Date.now()`; a module's words ("account", "category", the link's label) come from the server and are never typed in Goals.
+Likely trips: a widget names an owner and an emphasis, never a color; a list that can outgrow its tile is a `ScrollList`; `useNow()` and `lib/dates` for "N days ago", never `Date.now()`; a module's words ("account", "category", the link's label) come from the server and are never typed in Goals.
 
 ### P7.10 Exit: `TestAnOfferBecomesAGoal`
 

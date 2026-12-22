@@ -19,7 +19,7 @@ The 22 December answers supersede this table where they differ: parent-made boar
 | Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
 | New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign. Superseded 22 December: a parent can make, name and remove their own boards for the 28th |
 | Notifications | Roll-up to dock and faces, urgency levels, interrupting alerts, push to phones |
-| Themes | One whole-system theme with light and dark. Each person keeps their own colour. No per-board presets, no module accents, no parent-chosen tile colours |
+| Themes | One whole-system theme with light and dark. Each person keeps their own color. No per-board presets, no module accents, no parent-chosen tile colors |
 
 Deferred: what "urgent" looks like. Which interrupting alert is first is now decided: "time to leave" before a calendar event, then the doorbell.
 
@@ -58,7 +58,7 @@ A widget supplies content and declarations. The container does everything else, 
 |---|---|---|
 | Identity | A label and an optional hint | Draws the label row |
 | Size | The shapes it supports | Assigns one, tells the widget which, scales the contents |
-| Colour | Who owns it (a person, the family, nobody) and its emphasis (lead, normal, quiet) | Picks the tone from the theme. A widget never names a colour |
+| Color | Who owns it (a person, the family, nobody) and its emphasis (lead, normal, quiet) | Picks the tone from the theme. A widget never names a color |
 | State | Its query | Loading, empty, error and locked-behind-PIN all draw the same `Notice`. A connection that is off is not a tile state: see section 7 |
 | Notification | Which notification types are its own | The coral dot, with count and level |
 | Open | A sheet or a route | The expand button |
@@ -136,7 +136,7 @@ A module declares notification **types**; the platform routes them.
 
 ## 9. Themes
 
-A theme is a preset and a scheme (light or dark), resolved once by the shell. Widgets say who owns a tile and how much it matters; the theme turns that into a tone. A person's colour is data on the person and follows ownership. Built:
+A theme is a preset and a scheme (light or dark), resolved once by the shell. Widgets say who owns a tile and how much it matters; the theme turns that into a tone. A person's color is data on the person and follows ownership. Built:
 
 | Part | Where | What it holds |
 |---|---|---|
@@ -147,7 +147,7 @@ A theme is a preset and a scheme (light or dark), resolved once by the shell. Wi
 | Changing it | Admin, Themes | show one now, follow the dates, set a theme's run |
 | The scheme | the device | light, dark or the device's own, from the toggle in the header |
 
-Adding a theme is one `WallPreset` in `presets.ts` and its key in `themes.Keys`. Two tests keep it honest: the server's keys must equal the design system's, and every preset must have whole colour tuples and keep text legible (4.5:1) on everything it changes.
+Adding a theme is one `WallPreset` in `presets.ts` and its key in `themes.Keys`. Two tests keep it honest: the server's keys must equal the design system's, and every preset must have whole color tuples and keep text legible (4.5:1) on everything it changes.
 
 ## 10. Modules
 

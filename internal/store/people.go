@@ -13,7 +13,7 @@ type Person struct {
 	ID      int64
 	Name    string
 	Initial string
-	// Color is a lower-case hex colour, such as "#9ec9ff".
+	// Color is a lower-case hex color, such as "#9ec9ff".
 	Color string
 	// Role is "parent" or "kid".
 	Role     string
@@ -102,7 +102,7 @@ func (db *DB) PersonBySSOSubject(ctx context.Context, subject string) (Person, e
 		`SELECT `+personColumns+` FROM people WHERE sso_subject = $1 AND active`, subject)
 }
 
-// PersonCreate adds a person. ErrConflict when the name, the colour or the
+// PersonCreate adds a person. ErrConflict when the name, the color or the
 // SSO subject is taken.
 func (db *DB) PersonCreate(ctx context.Context, p PersonParams) (Person, error) {
 	at := db.timeOr(p.CreatedAt)

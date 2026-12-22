@@ -188,7 +188,7 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.
 #
-# Under `make dev` the UI a browser opens is Vite's, so enrol links and their
+# Under `make dev` the UI a browser opens is Vite's, so enroll links and their
 # QR codes have to name Vite's address, not the Go server's: that is
 # DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
 # the bundle embedded in the binary and keeps the server's own address.
@@ -542,7 +542,7 @@ run: worker-guard ## Run the server once against the dev database, on LISTEN_ADD
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
-# The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
+# The enroll link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
 	@$(worker-check)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)

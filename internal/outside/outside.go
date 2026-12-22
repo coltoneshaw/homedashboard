@@ -77,7 +77,7 @@ func (Secret) GoString() string { return redacted }
 func (Secret) LogValue() slog.Value { return slog.StringValue(redacted) }
 
 // MarshalText never shows the value, for JSON and anything else that
-// serialises.
+// serializes.
 func (Secret) MarshalText() ([]byte, error) { return []byte(redacted), nil }
 
 // Secrets are every secret the process was started with, by integration key
