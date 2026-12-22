@@ -114,3 +114,28 @@ describe('the start', () => {
     expect(await screen.findByText('v0.0.0')).toBeVisible();
   });
 });
+
+describe('a screen that is not enrolled', () => {
+  it.each([
+    { case: 'a session of nobody', session: () => session({ kind: 'none', canAdmin: false }) },
+    { case: 'a refused session', session: () => refuse(401, 'This browser is not enrolled.') },
+  ])('says it is not set up and how to set it up, given $case', async ({ session: answer }) => {
+    server();
+    stubApi({ 'GET /session': answer });
+    open('/today');
+    expect(
+      await screen.findByRole('heading', { name: 'This screen is not set up yet' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('A parent makes an enrol link for it. Open the link on this screen.'),
+    ).toBeVisible();
+  });
+
+  it('still opens the enrol link', async () => {
+    const { sent } = server();
+    open(`/enroll#${TOKEN}`);
+    await waitFor(() => {
+      expect(sent).toEqual([TOKEN]);
+    });
+  });
+});

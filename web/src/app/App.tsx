@@ -1,10 +1,12 @@
 import { AppShell, Group } from '@mantine/core';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { ApiError } from '@/lib/api';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
+import { NotSetUp } from '@/modules/system/NotSetUp';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { RegistryProvider, useRegistry } from '@/shared/board';
+import { RegistryProvider, useRegistry, useSession } from '@/shared/board';
 import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
@@ -39,6 +41,13 @@ enrol link's page, the status page, or Page not found.
 */
 function ModuleRoutes() {
   const registry = useRegistry();
+  const session = useSession();
+  const { pathname } = useLocation();
+  const isOpenToAll = pathname === '/enroll' || pathname === '/status';
+  const isNobody =
+    (session.isError && session.error instanceof ApiError && session.error.status === 401) ||
+    session.data?.kind === 'none';
+  if (isNobody && !isOpenToAll) return <NotSetUp />;
   return (
     <Routes>
       {registry.modules.flatMap((module) =>
