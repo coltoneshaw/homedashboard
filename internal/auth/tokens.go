@@ -40,3 +40,17 @@ func HashToken(token string) string {
 	sum := sha256.Sum256([]byte(token))
 	return hex.EncodeToString(sum[:])
 }
+
+// IsTokenText reports whether s is made only of the characters a token holds
+// (letters, digits, "_" and "-"). A string with anything else cannot be a
+// token, and is refused like a wrong one.
+func IsTokenText(s string) bool {
+	for _, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
+		default:
+			return false
+		}
+	}
+	return s != ""
+}

@@ -194,10 +194,12 @@ func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash s
 }
 
 // DeviceEnrolRedeem uses up an enroll code and gives its device a new token,
-// ending any PIN session on it, all in one transaction. ErrNotFound when the
+// ending any PIN session on it, all in one transaction. With carryLock the
+// device ends up locked, keeping when it was first locked: a locked screen
+// that redeems a link for another device does not shed its lock. ErrNotFound when the
 // code is unknown, used, expired or its device is revoked: the caller cannot
 // tell which. Of two redeems of one code at once, exactly one succeeds.
-func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash string) (Device, error) {
+func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash string, carryLock bool) (Device, error) {
 	var d Device
 	err := db.InTx(ctx, func(tx Tx) error {
 		now := db.Now()
@@ -215,8 +217,10 @@ func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash stri
 			return err
 		}
 		d, err = QueryOne(ctx, tx, "set token on enroll", scanDevice, `
-			UPDATE devices SET token_hash = $2 WHERE id = $1 AND revoked_at IS NULL
-			RETURNING `+deviceColumns, id, newTokenHash)
+			UPDATE devices SET token_hash = $2,
+				locked_at = CASE WHEN $3 THEN COALESCE(locked_at, $4) ELSE locked_at END
+			WHERE id = $1 AND revoked_at IS NULL
+			RETURNING `+deviceColumns, id, newTokenHash, carryLock, now)
 		if err != nil {
 			return err
 		}

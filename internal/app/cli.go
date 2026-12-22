@@ -178,7 +178,7 @@ func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {
 	}
 	var out strings.Builder
 	out.WriteString("Seeded the sample family.\n\n")
-	fmt.Fprintf(&out, "Open this on the wall to enroll it as %q:\n  %s\n\n", seed.WallDeviceName, result.EnrollURL)
+	fmt.Fprintf(&out, "Open this link on the wall to enroll it as %q. It works once and lapses in an hour.\n\n%s\n\n", seed.WallDeviceName, result.EnrollURL)
 	out.WriteString("Sample PINs, to change in Admin:\n")
 	for _, p := range result.PINs {
 		fmt.Fprintf(&out, "  %s  %s\n", p.Name, p.PIN)
@@ -217,7 +217,7 @@ func (c CLI) deviceAdd(ctx context.Context, a *App, name string, flags map[strin
 	if err != nil {
 		return err
 	}
-	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this on it to enroll it. The link works once and lapses in an hour; ask for a new one if it does not:\n  %s\n",
+	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this link on it to enroll it. It works once and lapses in an hour; ask for a new one if it does not.\n\n%s\n",
 		device.Kind, device.Name, a.Auth.EnrollURL(code)))
 }
 

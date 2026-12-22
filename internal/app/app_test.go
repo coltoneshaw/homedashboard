@@ -256,6 +256,20 @@ func TestDeviceAdd(t *testing.T) {
 	if !strings.Contains(out, `Added the wall device "Living room wall"`) || enrolLink.FindString(out) == "" {
 		t.Fatalf("printed %q", out)
 	}
+	// The link is a line of its own with nothing before or after it, so it
+	// survives a terminal, a copy and a paste; the words say it works once.
+	var own []string
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, "/enroll#") {
+			own = append(own, line)
+		}
+	}
+	if len(own) != 1 || own[0] != strings.TrimSpace(own[0]) || !enrolLink.MatchString(own[0]) || enrolLink.FindString(own[0]) != own[0] {
+		t.Fatalf("the link is not alone on its line: %q", own)
+	}
+	if !strings.Contains(out, "works once and lapses in an hour") {
+		t.Fatalf("printed %q, which does not say when the link lapses", out)
+	}
 	// The default kind is the wall.
 	if _, err := cli(t, a, "", "device", "add", "Kitchen"); err != nil {
 		t.Fatal(err)
@@ -464,7 +478,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, token, err := a.Auth.EnrolDevice(t.Context(), code)
+	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

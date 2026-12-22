@@ -58,7 +58,7 @@ func TestPinBurstRightPinAllSucceed(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				d, _, err := f.svc.EnrolDevice(t.Context(), code)
+				d, _, err := f.svc.EnrolDevice(t.Context(), code, false)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -143,7 +143,7 @@ func TestPinHashHoldsNoThrottleLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _, err := f.svc.EnrolDevice(t.Context(), code)
+	other, _, err := f.svc.EnrolDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

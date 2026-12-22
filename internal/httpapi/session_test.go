@@ -416,7 +416,7 @@ func asBrowser(t *testing.T, ts *testServer, name string) *apitest.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, token, err := ts.Auth.EnrolDevice(t.Context(), code)
+	device, token, err := ts.Auth.EnrolDevice(t.Context(), code, false)
 	if err != nil {
 		t.Fatal(err)
 	}

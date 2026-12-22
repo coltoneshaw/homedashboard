@@ -240,7 +240,7 @@ func (ts *Env) AsDevice(t *testing.T) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	device, token, err := ts.Auth.EnrolDevice(t.Context(), code)
+	device, token, err := ts.Auth.EnrolDevice(t.Context(), code, false)
 	if err != nil || device.ID != added.ID {
 		t.Fatal(err)
 	}
