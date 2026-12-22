@@ -205,6 +205,10 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.GoalResetTrack{},
 		wire.GoalResetInput{},
 		wire.GoalResetCheckin{},
+		wire.GoalLookback{},
+		wire.GoalLookbackLine{},
+		wire.GoalLookbackTrack{},
+		wire.GoalLookbackRange{},
 	}
 	registry := huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer)
 	for _, v := range types {

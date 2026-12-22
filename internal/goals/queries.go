@@ -1023,3 +1023,15 @@ func moveEntryToTrack(ctx context.Context, q store.Querier, id, trackID int64, p
 		UPDATE goal_entries SET track_id = $2, person_id = COALESCE($3::bigint, person_id), updated_at = $4
 		WHERE id = $1`, id, trackID, person, at)
 }
+
+// P6.1: the look-back
+
+// listContainerMoves reads the container_id revisions of every goal named,
+// goal by goal in the order they took effect: each says the container a goal
+// left, the one it went to, and the day.
+func listContainerMoves(ctx context.Context, q store.Querier, goalIDs []int64) ([]revisionRow, error) {
+	return store.QueryAll(ctx, q, "list goal container moves", scanRevision, `
+		SELECT `+revisionColumns+` FROM goal_revisions
+		WHERE goal_id = ANY($1::bigint[]) AND field = 'container_id'
+		ORDER BY goal_id, effective_on, id`, goalIDs)
+}

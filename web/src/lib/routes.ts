@@ -38,6 +38,7 @@ import type {
   GoalEntryList,
   GoalInput,
   GoalList,
+  GoalLookback,
   GoalOutcomeInput,
   GoalPaceOffer,
   GoalReset,
@@ -115,6 +116,7 @@ export interface Routes {
   'DELETE /goal-entries/{id}': { path: { id: number }; query?: { personId?: number }; response: void };
   'PUT /goal-entries/{id}': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
   'GET /goal-entries/{id}/edits': { path: { id: number }; response: GoalEntryEditList };
+  'GET /goal-lookback': { query?: { containerId?: number; from?: string; to?: string }; response: GoalLookback };
   'GET /goal-pace': { query: { dueOn?: string; frame: 'by_date' | 'year' | 'repeating' | 'open'; period?: 'day' | 'week' | 'month' | 'year'; startOn?: string; targetMilli?: number; typeKey: string }; response: GoalPaceOffer };
   'GET /goal-resets/{monday}': { path: { monday: string }; response: GoalReset };
   'PUT /goal-resets/{monday}': { path: { monday: string }; body: GoalResetInput; response: GoalReset };

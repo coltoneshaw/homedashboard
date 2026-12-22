@@ -1061,6 +1061,96 @@ export interface GoalEntryList {
 }
 
 //////////
+// source: goals_lookback.go
+
+/**
+ * GoalLookbackTrack is one track of a goal in a look-back: how it stood at the
+ * end, and what happened inside the range.
+ */
+export interface GoalLookbackTrack {
+  trackId: number /* int64 */;
+  /**
+   * PersonID is left out for the shared or household number.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Standing is how it stood at the end of the line's days, worded as a
+   * tile's standing line is.
+   */
+  standing: string;
+  /**
+   * Inside is what happened inside the range: "Hit 9 of 12 weeks · best run
+   * 5 weeks". It is empty when nothing is to be said.
+   */
+  inside: string;
+}
+/**
+ * GoalLookbackLine is one goal in a look-back, listed under one container.
+ * A goal kept going out of a container that was put away has two lines.
+ */
+export interface GoalLookbackLine {
+  goal: Goal;
+  /**
+   * ContainerID is the container the line is listed under: the nearest one
+   * the reader may see. Left out for a line at the top.
+   */
+  containerId?: number /* int64 */;
+  /**
+   * Result is how the goal ended when it was closed inside the range; going
+   * otherwise.
+   */
+  result: 'reached' | 'missed' | 'dropped' | 'replaced' | 'going';
+  /**
+   * Since is "Since March 2026", when the goal began before the range.
+   */
+  since: string;
+  /**
+   * RunsTo is "Runs to June 2028" or "Still going", when the goal is open
+   * at the end of the range.
+   */
+  runsTo: string;
+  /**
+   * KeptIn is "Still going in Outdoors" on the line under a put-away
+   * container for a goal that went on elsewhere. Empty when the reader may
+   * not see where.
+   */
+  keptIn: string;
+  tracks: GoalLookbackTrack[];
+}
+/**
+ * GoalLookbackRange is one quick pick.
+ */
+export interface GoalLookbackRange {
+  label: string;
+  from: string;
+  to: string;
+  /**
+   * ContainerID is set when the pick is a container's own dates.
+   */
+  containerId?: number /* int64 */;
+}
+/**
+ * GoalLookback is the answer of GET /goal-lookback.
+ */
+export interface GoalLookback {
+  from: string;
+  to: string;
+  /**
+   * Containers are the live ones first, in tree order, then those put away
+   * that the range touches, newest first. Each one's roll-up is of the
+   * lines listed under it at any depth, as of the end of the range or the
+   * day it was put away.
+   */
+  containers: GoalContainer[];
+  lines: GoalLookbackLine[];
+  ranges: GoalLookbackRange[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader.
+   */
+  isMoreForParents: boolean;
+}
+
+//////////
 // source: goals_reset.go
 
 /**

@@ -61,6 +61,10 @@ import {
   goalEntryEditList,
   goalPaceChoice,
   goalPaceOffer,
+  goalLookback,
+  goalLookbackLine,
+  goalLookbackRange,
+  goalLookbackTrack,
   goalReset,
   goalResetCheckin,
   goalResetInput,
@@ -174,6 +178,10 @@ const builders = {
   GoalEntryEditList: goalEntryEditList,
   GoalPaceChoice: goalPaceChoice,
   GoalPaceOffer: goalPaceOffer,
+  GoalLookback: goalLookback,
+  GoalLookbackLine: goalLookbackLine,
+  GoalLookbackRange: goalLookbackRange,
+  GoalLookbackTrack: goalLookbackTrack,
   GoalReset: goalReset,
   GoalResetCheckin: goalResetCheckin,
   GoalResetInput: goalResetInput,
@@ -282,6 +290,7 @@ describe('wire fixtures', () => {
       'goals_entries.go',
       'goals_write.go',
       'goals_reset.go',
+      'goals_lookback.go',
     ]);
     const declared: string[] = [];
     let isFoundation = false;
