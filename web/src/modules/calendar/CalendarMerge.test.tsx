@@ -106,6 +106,34 @@ describe('an event on two calendars', () => {
   });
 });
 
+describe('an event with no calendar', () => {
+  it('shows no tag and no calendar list, in the month or the sheet', async () => {
+    const trip = calendarEvent({
+      id: 'trip-1',
+      entryId: 9,
+      title: 'Trip to Lisbon',
+      isFamily: true,
+      personIds: [1, 2],
+      sources: [],
+    });
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [trip] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: trip }),
+      },
+    });
+    const [open] = await screen.findAllByRole('button', { name: /Trip to Lisbon/ });
+    if (open === undefined) throw new Error('no event button');
+    await userEvent.click(open);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Trip to Lisbon' }));
+    expect(sheet.queryByText(/calendars:/)).toBeNull();
+    expect(sheet.queryByText(/Shown once/)).toBeNull();
+    expect(screen.queryByText('C H')).toBeNull();
+    expect(screen.queryByText('Colton + Haley')).toBeNull();
+  });
+});
+
 describe('the rolling month', () => {
   it('stays the calendar month unless a parent chooses rolling', async () => {
     const asked: string[] = [];

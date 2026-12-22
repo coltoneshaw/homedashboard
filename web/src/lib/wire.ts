@@ -121,8 +121,9 @@ export interface CalendarEvent {
    */
   personIds: number /* int64 */[];
   /**
-   * Sources are the calendars the event is on: one, or two or more when
-   * the same event is on several and is shown once.
+   * Sources are the calendars the event is on: none for a date another
+   * feature adds (trips, goals), one, or two or more when the same event
+   * is on several and is shown once.
    */
   sources: CalendarEventSource[];
   /**
