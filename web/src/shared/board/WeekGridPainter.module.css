@@ -1,0 +1,53 @@
+/* One week: a column a day, a row an hour. A finger dragged across it paints and does not scroll the page. */
+.scroller {
+  max-height: calc(var(--mantine-spacing-xl) * 12);
+  overflow: auto;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: calc(var(--mantine-spacing-xl) * 2) repeat(7, minmax(0, 1fr));
+  gap: var(--mantine-spacing-xs);
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--mantine-color-body);
+}
+
+.hour {
+  text-align: right;
+}
+
+.cell {
+  height: calc(var(--mantine-spacing-xl) * 1.25);
+  padding: 0;
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cell[data-on] {
+  border-color: var(--mantine-color-text);
+  background: var(--wall-active);
+}
+
+.cell:focus-visible {
+  outline: var(--wall-focus-ring) solid var(--wall-active);
+  outline-offset: var(--wall-border-width);
+}
+
+.edge {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

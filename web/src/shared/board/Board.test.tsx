@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -158,6 +158,52 @@ describe('Board', () => {
       expect(saved).toHaveLength(1);
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves the times of a tile and of the whole view', async () => {
+    const saved: unknown[] = [];
+    stubApi({
+      'GET /boards/{key}': () => ({
+        key: 'sample',
+        isArranged: true,
+        canArrange: true,
+        items: [
+          { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
+          { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+        ],
+      }),
+      'PUT /boards/{key}': ({ body }) => {
+        saved.push(body);
+        return { key: 'sample', isArranged: true, canArrange: true, items: body.items };
+      },
+    });
+    renderUi(<SampleBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Mon 6:00' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Mon 6:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(saved[0]).toMatchObject({
+      items: [
+        { id: 'sample.clock', schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } },
+        {},
+      ],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'When this view shows: always' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Tue 7:00' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Tue 7:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(2);
+    });
+    expect(saved[1]).toMatchObject({ schedule: { hours: [0, 128, 0, 0, 0, 0, 0] } });
   });
 
   it('keeps a change on this screen and says so when it cannot be saved', async () => {

@@ -1,0 +1,22 @@
+/* Three columns when there is room (the tile, the week, what else is scheduled); stacked on a phone. */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--mantine-spacing-xl) * 1.5);
+  align-items: flex-start;
+}
+
+.subject {
+  flex: 0 1 calc(var(--mantine-spacing-xl) * 12);
+  min-width: 0;
+}
+
+.week {
+  flex: 1 1 calc(var(--mantine-spacing-xl) * 12);
+  min-width: calc(var(--mantine-spacing-xl) * 10);
+}
+
+.others {
+  flex: 0 1 calc(var(--mantine-spacing-xl) * 9);
+  min-width: 0;
+}
