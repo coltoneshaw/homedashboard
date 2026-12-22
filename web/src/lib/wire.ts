@@ -175,8 +175,8 @@ export interface CalendarEvent {
    */
   id: string;
   /**
-   * Title is what it is, or "Busy" for an event of a calendar that only
-   * shows its times.
+   * Title is what it is, "Busy" for an event of a calendar that only
+   * shows its times, or "Appointment" for a health one.
    */
   title: string;
   start: string /* RFC3339 */;
@@ -194,6 +194,17 @@ export interface CalendarEvent {
    * IsMasked is true when the words were left out.
    */
   isMasked: boolean;
+  /**
+   * IsHealth is true for an event of a calendar a parent marked as health.
+   * It is sent as "Appointment" with no place; the sheet shows "Private
+   * details hidden".
+   */
+  isHealth: boolean;
+  /**
+   * Location is where it is. Empty when there is none, when the words were
+   * left out, and for a health event.
+   */
+  location: string;
   /**
    * PersonIDs are whose it is; empty for everyone's.
    */
@@ -253,7 +264,7 @@ export interface CalendarEventDetail {
   /**
    * Location is where it is, Notes what its calendar says about it, as
    * words alone, and Link its page in that calendar. All empty when the
-   * words were left out.
+   * words were left out, and for a health event.
    */
   location: string;
   notes: string;
@@ -357,6 +368,11 @@ export interface CalendarFeed {
    */
   shows: 'everything' | 'busy' | 'hidden';
   /**
+   * IsHealth is true when every event of it goes out as "Appointment" with
+   * no place, notes, link or guests.
+   */
+  isHealth: boolean;
+  /**
    * ReadAsPersonID is the parent whose connection it is read through.
    * Left out when that parent has disconnected.
    */
@@ -385,6 +401,10 @@ export interface CalendarFeedInput {
    */
   personId?: number /* int64 */;
   shows: 'everything' | 'busy' | 'hidden';
+  /**
+   * IsHealth marks the calendar as health. Left out, it stays as it is.
+   */
+  isHealth?: boolean;
 }
 
 //////////
@@ -2120,6 +2140,17 @@ export interface Settings {
    */
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * PlaceSet says a household place has been entered. Anyone signed in may
+   * read it; the Clock gets its sunrise and sunset from GET /sun.
+   */
+  placeSet: boolean;
+  /**
+   * Latitude and Longitude are the household's place in degrees. They are
+   * sent to a parent only (for the Admin form), and are null when not set.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -2131,6 +2162,16 @@ export interface SettingsInput {
   resetWeekday: number /* int */;
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * Latitude and Longitude are both given or both left out. Left out, the
+   * stored place is kept.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
+   * ClearPlace removes the stored place. It cannot be sent with a place.
+   */
+  clearPlace?: boolean;
 }
 /**
  * ScreenLock is the request body for PUT /api/v1/session/lock.
@@ -2524,6 +2565,22 @@ export interface IntegrationInput {
   settings: { [key: string]: string};
 }
 /**
+ * ConnectionState is one outside system's key, name and state, and nothing else: no
+ * settings, no account, no failure text. It is what the wall reads, for any
+ * reader, to leave out the widgets of a connection that is off.
+ */
+export interface ConnectionState {
+  key: string;
+  name: string;
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+}
+/**
+ * ConnectionStateList is the answer from GET /api/v1/integrations/states.
+ */
+export interface ConnectionStateList {
+  states: ConnectionState[];
+}
+/**
  * IntegrationList is the answer from GET /api/v1/integrations.
  */
 export interface IntegrationList {
@@ -2734,4 +2791,26 @@ export interface Weather {
    * Days are the days after today, soonest first.
    */
   days: WeatherDay[];
+}
+/**
+ * Sun is the answer from GET /api/v1/sun: sunrise and sunset today for the
+ * household's place, for the Clock's daylight bar.
+ */
+export interface Sun {
+  /**
+   * Configured is false until a parent enters the household's place in
+   * Admin: every other field is then empty and the bar is not drawn.
+   */
+  configured: boolean;
+  /**
+   * Sunrise and Sunset are today's, in the household's zone. They are zero
+   * when Polar is set.
+   */
+  sunrise: string /* RFC3339 */;
+  sunset: string /* RFC3339 */;
+  /**
+   * Polar is left out on an ordinary day, "day" when the sun does not set and
+   * "night" when it does not rise.
+   */
+  polar?: 'day' | 'night';
 }

@@ -15,13 +15,21 @@ export interface Registry {
   sheets: readonly Sheet[];
   metrics: readonly MetricSource[];
   widget: (id: string) => Widget | undefined;
+  /**
+  The widgets left out because every connection they need is off, by id,
+  with the name of what to connect. Their placements are kept in the layout.
+  */
+  waiting: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
 Builds the registry from the list of modules. An id used twice is a
 mistake that would otherwise show the wrong tile, so it throws.
 */
-export function createRegistry(modules: readonly Module[]): Registry {
+export function createRegistry(
+  modules: readonly Module[],
+  waiting: ReadonlyMap<string, readonly string[]> = new Map(),
+): Registry {
   const widgets = modules.flatMap((module) => module.widgets ?? []);
   const sheets = modules.flatMap((module) => module.sheets ?? []);
   const byId = new Map<string, Widget>();
@@ -41,6 +49,7 @@ export function createRegistry(modules: readonly Module[]): Registry {
     sheets,
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     widget: (id) => byId.get(id),
+    waiting,
   };
 }
 

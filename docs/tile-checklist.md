@@ -38,15 +38,15 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 - [ ] **Loading**: the shared "Loading" notice.
 - [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
 - [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer. A tile that fetches declares `emptyState` on its `defineWidget`: what the server answers for each route it asks when there is nothing (`emptyState: { 'GET /money/budget': () => ({ ..., categories: [] }) }`, typed from the server). The checklist test draws the tile against it and fails if the tile is blank, crashes, shows "This did not load" or asks for a route it did not declare. The routes every screen asks (session, modules, people) are answered by the test itself.
-- [ ] **Not connected**: a tile that needs an outside system whose key or account is not in shows the `not-connected` notice, says what to connect and where, and goes live when the key arrives without a code change. It is not the error state and not an empty list.
-- [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
+- [ ] **Connection off** (replaces "Not connected", 22 December): a tile that needs an outside system declares it with `needs: ['<integration key>']` on its widget (several keys: it shows when any one is on). While the connection is off or not set up the widget is left out of the gallery and skipped on the wall, with its place kept, and it returns in the same place when the connection turns on, with no code change. The tile never draws a "not connected" notice of its own. A connection that is on but failing keeps the tile, which shows the error state. Test: off (hidden in the gallery and on the wall), turned on (back in place), failing (shown with the error).
+- [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden. `WidgetTile` draws this itself when its query returns a 403, so a module gets it for free and does not build it by hand.
 
 ## 5. Locked behind PIN
 
 - [ ] A tile only parents should see sets `isParentsOnly` and sits on a board with `isParentsBoard`.
 - [ ] The endpoint behind it enforces the same (`auth.CapParent` or `kit.Sees`). The browser flag is only for the gallery; the server is what refuses.
 - [ ] An action only parents may do is `isForParents: true` and asks for the PIN on the wall.
-- [ ] With the screen locked (a 423 from the server) or a kid signed in, the tile shows nothing private and nothing broken. It does not show the generic error.
+- [ ] With the screen locked (a 423 from the server) or a kid signed in, the tile shows nothing private and nothing broken. It does not show the generic error. `WidgetTile` draws "Locked" itself when its query returns a 423 (with an Unlock button where a parent can be asked), so a module does not build it by hand.
 - [ ] Tested as a parent, as a kid, and on a locked wall.
 
 ## 6. The gallery

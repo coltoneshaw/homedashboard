@@ -47,23 +47,23 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 
 	// A question is answered once, for the system it was asked about, and
 	// not after it lapses.
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", "b1", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken for another system: %v", err)
 	}
-	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); err != nil || who != parent.ID {
+	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); err != nil || who != parent.ID {
 		t.Fatalf("take: %d, %v", who, err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken twice: %v", err)
 	}
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", "b2", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(11 * time.Minute)
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2", "b2"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken after it lapsed: %v", err)
 	}
 
@@ -296,8 +296,8 @@ func init() {
 	registerRoundTrip("14_calendar_feeds", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, created_at, updated_at)
-			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, $1, $1
+			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, is_health, created_at, updated_at)
+			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, TRUE, $1, $1
 			FROM integration_accounts a`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO calendar_events (feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at)

@@ -43,45 +43,62 @@ func stateHash(state string) string {
 
 // Authorize begins connecting a person to an outside system that takes
 // OAuth, and returns the address to send them to. The state that will come
-// back with them is kept as a hash, for ten minutes, and is good once.
+// back with them is kept as a hash, for ten minutes, and is good once. So is
+// a second value, which the caller puts in the browser that asked (as a
+// cookie) and which must come back with it: a link finished from another
+// browser connects nothing.
 // outside.ErrNotConfigured when the integration is not set up or does not
 // take OAuth.
-func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (string, error) {
+func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (address, browser string, err error) {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.OAuth == nil {
-		return "", fmt.Errorf("kit: authorize %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
+		return "", "", fmt.Errorf("kit: authorize %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
 	}
 	kept, err := d.DB.Integration(ctx, key)
 	if err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
 	if env, fields := IntegrationMissing(d, &integration, IntegrationSettings(&integration, kept.Settings)); len(env)+len(fields) > 0 {
-		return "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
+		return "", "", fmt.Errorf("kit: authorize %s: it is not set up: %w", key, outside.ErrNotConfigured)
 	}
-	raw := make([]byte, 32)
-	if _, err := rand.Read(raw); err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	state, err := randomValue()
+	if err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	state := base64.RawURLEncoding.EncodeToString(raw)
-	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), d.Clock.Now().Add(authorizeFor)); err != nil {
-		return "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	browser, err = randomValue()
+	if err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
+	}
+	if err := d.DB.IntegrationAuthorizationBegin(ctx, key, personID, stateHash(state), stateHash(browser), d.Clock.Now().Add(authorizeFor)); err != nil {
+		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
 	clientID, _ := d.Secrets.Get(key, "CLIENT_ID")
-	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), nil
+	return integration.OAuth.AuthorizeURL(clientID, AuthorizeCallback(d, key), state), browser, nil
+}
+
+// randomValue is 32 random bytes, written so they can travel in an address
+// or a cookie.
+func randomValue() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
 // Authorized finishes what Authorize began: the person came back with a
 // state and a code. The code is traded for tokens, the lasting one is
 // sealed and kept as that person's connection, and Admin is told. The error
 // is store.ErrNotFound for a state nobody was sent with (or one that has
-// lapsed or been used), outside.ErrRevoked when the system gave no lasting
+// lapsed or been used, or for a browser that is not the one that began: the
+// value Authorize gave back must come with it), outside.ErrRevoked when the system gave no lasting
 // permission, or the failure to reach it.
-func Authorized(ctx context.Context, d home.Deps, key, state, code string) error {
+func Authorized(ctx context.Context, d home.Deps, key, state, browser, code string) error {
 	integration, ok := IntegrationOf(d, key)
 	if !ok || integration.OAuth == nil {
 		return fmt.Errorf("kit: authorized %s: it is not connected this way: %w", key, outside.ErrNotConfigured)
 	}
-	personID, err := d.DB.IntegrationAuthorizationTake(ctx, key, stateHash(state))
+	personID, err := d.DB.IntegrationAuthorizationTake(ctx, key, stateHash(state), stateHash(browser))
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}

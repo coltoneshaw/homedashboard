@@ -22,7 +22,7 @@ Boards for COL-164. Sample data only. Drawn with the shared parts; the routes ar
 
 ## Not connected in the gallery
 
-Decided on COL-154: still offered. The preview is the not-connected notice, the card carries a "Not connected" badge, and "Add to this board" works so a parent can arrange the board before the key arrives.
+Replaced on 22 December (COL-222, COL-239). COL-154 decided that a not-connected tile is still offered with a badge; Colton's direction of 22 December supersedes it. A widget whose connection is off or never set up is "Hidden from dashboard": it is not in the gallery and not on the wall, and there is no not-connected badge or preview. Its place is kept and it returns when the connection turns on. A page with nothing left shows one page-level notice. A connection that is on but failing keeps its tile, which shows the error state. The not-connected tile row above is kept only as the look of the page-level notice.
 
 ## Locked and the wall
 

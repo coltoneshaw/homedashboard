@@ -118,6 +118,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	cfg.DocsPath = ""
 	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
+	api.UseMiddleware(noStore)
 	api.UseMiddleware(s.audit)
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
@@ -448,4 +449,11 @@ func (t *toldRequest) SetStatus(code int) {
 		t.publish()
 	}
 	t.request.SetStatus(code)
+}
+
+// noStore marks every API answer uncacheable. What a reader is sent depends
+// on who they are, and a shared wall browser must not keep it on disk.
+func noStore(ctx huma.Context, next func(huma.Context)) {
+	ctx.SetHeader("Cache-Control", "no-store")
+	next(ctx)
 }
