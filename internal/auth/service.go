@@ -80,6 +80,11 @@ type Service struct {
 	setup *setupState
 	// gate counts PIN guesses being hashed, per device.
 	gate *pinGate
+
+	// beforeHash is a test seam: when set, startPIN calls it with the device
+	// just before it hashes a guess. Nil in the product; only export_test.go
+	// sets it.
+	beforeHash func(deviceID int64)
 }
 
 // New builds a Service. Zero values in cfg get the defaults.

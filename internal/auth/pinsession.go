@@ -125,7 +125,10 @@ func (s *Service) StartPINFor(ctx context.Context, deviceID, personID int64, pin
 	return s.startPIN(ctx, deviceID, pin, false, personID)
 }
 
-// pinGate holds how many guesses are being hashed for each device. A guess
+// pinGate holds how many guesses are being hashed for each device. It lives
+// in this process, which is right only while one replica runs (README,
+// Containers): a second replica would multiply the limit.
+// A guess
 // is counted here before it is hashed, so the slow hash runs with no row
 // locked and still no more guesses are in flight than the device has tries
 // left.
@@ -229,6 +232,9 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		}
 	}
 
+	if s.beforeHash != nil {
+		s.beforeHash(deviceID)
+	}
 	person, err := s.whose(ctx, pin)
 	if err != nil {
 		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)

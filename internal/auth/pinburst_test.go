@@ -131,3 +131,65 @@ func TestPinBurstRightPinsBetweenWrongOnes(t *testing.T) {
 		t.Fatalf("%d wrong guesses were counted, the limit is 5", counted)
 	}
 }
+
+// TestPinHashHoldsNoThrottleLock holds one guess inside its hash and shows
+// that other guesses, on the same device and on another, get to their hash
+// too: nothing is locked while a hash runs. Then it shows the counts are
+// still exact once all of them finish.
+func TestPinHashHoldsNoThrottleLock(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	_, code, err := f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Tablet 2", Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := f.svc.EnrolDevice(t.Context(), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entered := make(chan int64, 8)
+	release := make(chan struct{})
+	auth.SetBeforeHash(f.svc, func(deviceID int64) {
+		entered <- deviceID
+		<-release
+	})
+	var wg sync.WaitGroup
+	t.Cleanup(func() {
+		close(release)
+		wg.Wait()
+	})
+	// Two wrong guesses on one device and one on the other, all held in the hash.
+	for _, d := range []int64{f.device.ID, f.device.ID, other.ID} {
+		wg.Go(func() { _, _, _ = f.svc.StartPIN(t.Context(), d, "0000", false) })
+	}
+	seen := map[int64]int{}
+	for range 3 {
+		select {
+		case d := <-entered:
+			seen[d]++
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only %v reached the hash while others were hashing: a lock is held across it", seen)
+		}
+	}
+	if seen[f.device.ID] != 2 || seen[other.ID] != 1 {
+		t.Fatalf("reached the hash per device: %v, want 2 and 1", seen)
+	}
+
+	close(release)
+	wg.Wait()
+	release = make(chan struct{}) // the cleanup closes it again
+	auth.SetBeforeHash(f.svc, nil)
+
+	// 2 wrong guesses were counted on the first device and 1 on the other.
+	for _, tc := range []struct {
+		device    int64
+		triesLeft int
+	}{{f.device.ID, 2}, {other.ID, 3}} {
+		_, _, err := f.svc.StartPIN(t.Context(), tc.device, "0000", false)
+		pinErr, ok := errors.AsType[*auth.PinError](err)
+		if !ok || pinErr.TriesLeft != tc.triesLeft {
+			t.Errorf("device %d: got %v, want %d tries left", tc.device, err, tc.triesLeft)
+		}
+	}
+}
