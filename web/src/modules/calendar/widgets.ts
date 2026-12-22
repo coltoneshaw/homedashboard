@@ -10,6 +10,8 @@ import {
   WeekTile,
 } from './CalendarTiles';
 import type { DaySettings } from './CalendarTiles';
+import { WeatherPreview, WeatherTile } from './WeatherTile';
+import type { WeatherSettings } from './WeatherTile';
 
 const noEvents = { 'GET /calendar/events': () => ({ events: [] }) };
 
@@ -51,6 +53,36 @@ export const monthWidget = defineWidget({
   Preview: MonthPreview,
   emptyState: noEvents,
   Component: MonthTile,
+});
+
+export const weatherWidget = defineWidget({
+  id: 'calendar.weather',
+  name: 'Weather',
+  sizes: ['2x1', '1x1', '1x2', '2x2', '3x2', '4x1'],
+  ...fieldSettings<WeatherSettings>({
+    defaults: { place: 'Home', units: 'F', showForecast: true },
+    fields: [
+      {
+        kind: 'text',
+        key: 'place',
+        label: 'Place',
+        description: 'A town or a postcode.',
+        isRequired: true,
+      },
+      {
+        kind: 'select',
+        key: 'units',
+        label: 'Temperature',
+        options: [
+          { value: 'F', label: 'Fahrenheit' },
+          { value: 'C', label: 'Celsius' },
+        ],
+      },
+      { kind: 'switch', key: 'showForecast', label: 'Show the days after today' },
+    ],
+  }),
+  Preview: WeatherPreview,
+  Component: WeatherTile,
 });
 
 export const calendarSheet = defineSheet({ id: FULL, Component: CalendarSheet });
