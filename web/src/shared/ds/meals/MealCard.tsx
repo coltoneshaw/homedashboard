@@ -113,7 +113,13 @@ export function MealCard({
       </Group>
     );
     return (
-      <Panel kind={meal ? (isToday ? 'accent' : 'surface') : 'dashed'} radius="md" px="md" py="xs">
+      <Panel
+        kind={meal ? (isToday ? 'accent' : 'surface') : 'dashed'}
+        radius="md"
+        px="md"
+        py="xs"
+        className={pick(fit, 'row')}
+      >
         <Group gap="sm" justify="space-between" h="100%">
           {meal && onOpen ? (
             <UnstyledButton
@@ -127,7 +133,9 @@ export function MealCard({
           ) : (
             words
           )}
-          <Group gap="xs">{pills}</Group>
+          <Group gap="xs" className={pick(fit, 'pills')}>
+            {pills}
+          </Group>
         </Group>
       </Panel>
     );
