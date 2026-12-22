@@ -24,7 +24,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   // Every spec runs at all three sizes, so it is written once. The names are
-  // what `e2e/sizes.ts` and the screenshots use. The wall is the 4K panel at
+  // what `e2e/shots.ts` and the screenshots use. The wall is the 4K panel at
   // 1.5x scaling (2560 x 1440 layout); the phone is touch with a mobile UA.
   projects: [
     {
