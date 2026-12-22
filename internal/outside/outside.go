@@ -199,6 +199,12 @@ func (c *Conn) JSON(ctx context.Context, call Call, out any) error {
 	return c.HTTP.JSON(ctx, call, out)
 }
 
+// Bytes is Client.Bytes for this connection: the body of an answer that is
+// not JSON. It carries no person's token; a system read this way is public.
+func (c *Conn) Bytes(ctx context.Context, call Call) ([]byte, error) {
+	return c.HTTP.Bytes(ctx, call)
+}
+
 // Setting returns what a parent set for one of the integration's fields in
 // Admin, or its default: an address, a calendar's name. Never a secret.
 func (c *Conn) Setting(field string) string { return c.settings[field] }

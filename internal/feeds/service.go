@@ -23,7 +23,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/feeds/rss"
 	"github.com/coltoneshaw/homedashboard/internal/feeds/source"
+	"github.com/coltoneshaw/homedashboard/internal/feeds/yahoo"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -85,9 +87,11 @@ type Service struct {
 	quotesCache cache[source.Quote]
 }
 
-// New builds the service over the providers there are. None is built yet:
-// the tiles answer "not connected" until one is, or the sample is on.
-func New(deps home.Deps) *Service { return NewWith(deps, nil, nil) }
+// New builds the service over the providers there are: public RSS and Atom
+// feeds for the news, and Yahoo's public chart for prices.
+func New(deps home.Deps) *Service {
+	return NewWith(deps, []source.News{rss.New()}, []source.Quotes{yahoo.New()})
+}
 
 // NewWith builds it over the given providers.
 func NewWith(deps home.Deps, news []source.News, quotes []source.Quotes) *Service {
