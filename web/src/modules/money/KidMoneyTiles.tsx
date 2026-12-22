@@ -92,13 +92,13 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
             <Box
               flex={1}
               mih={size === '2x2' ? { base: 180, sm: 0 } : 0}
-              style={{ display: 'grid', placeItems: 'center' }}
+              style={{ display: 'grid', placeItems: 'center', containerType: 'size' }}
             >
+              {/* The ring is the larger square the tile has room for, so on a phone it never runs past the tile's edge. */}
               <Box
-                h="100%"
                 style={{
-                  aspectRatio: '1',
-                  maxWidth: '100%',
+                  width: 'min(100cqw, 100cqh)',
+                  height: 'min(100cqw, 100cqh)',
                   ['--drawing-height' as string]: '100%',
                 }}
               >
