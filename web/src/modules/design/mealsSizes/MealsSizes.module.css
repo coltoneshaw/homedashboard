@@ -192,7 +192,7 @@ md 12, lg 16, xl 20 (px at the phone scale).
 
 .picturePhone {
   width: calc(var(--mantine-spacing-xl) * 4.4);
-  height: calc(var(--mantine-spacing-xl) * 3.6);
+  height: calc(var(--mantine-spacing-xl) * 5.4);
   flex-shrink: 0;
 }
 
@@ -302,9 +302,20 @@ md 12, lg 16, xl 20 (px at the phone scale).
   border-radius: var(--mantine-spacing-sm);
 }
 
+/* Every day's picture is the same height, with or without a cook under it. */
 .dayPicture {
-  flex: 1 1 0;
-  min-height: calc(var(--mantine-spacing-xl) * 3);
+  height: calc(var(--mantine-spacing-xl) * 5.4);
+  flex-shrink: 0;
+}
+
+/* The cook's place at the foot of a day. */
+.cookSlot {
+  margin-top: auto;
+}
+
+/* Where a cook's face would be: the same room, nothing drawn. */
+.noCook {
+  visibility: hidden;
 }
 
 /* A dinner as a card: its picture over its name, then the rest. */
@@ -353,9 +364,18 @@ md 12, lg 16, xl 20 (px at the phone scale).
   text-align: center;
 }
 
+/* Every card in a row has the same picture height, with or without a cook. */
 .cardPicture {
-  flex: 1 1 0;
-  min-height: calc(var(--mantine-spacing-xl) * 2.4);
+  height: var(--picture-height);
+  flex-shrink: 0;
+}
+
+.cards[data-shape='2x2'] .cardPicture {
+  --picture-height: calc(var(--mantine-spacing-xl) * 6);
+}
+
+.cards[data-shape='4x1'] .cardPicture {
+  --picture-height: calc(var(--mantine-spacing-xl) * 4);
 }
 
 /* Stores side by side in a wide grocery tile. */

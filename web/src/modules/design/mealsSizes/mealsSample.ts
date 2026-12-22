@@ -104,7 +104,7 @@ export const week: readonly Dinner[] = [
     sides: ['potatoes', 'carrots'],
     cook: jo,
     note: 'In the oven at 4',
-    ahead: { note: 'Chicken to the fridge Wed', isDone: false },
+    ahead: { note: 'Thaw chicken Wed', isDone: false },
   },
   {
     date: '2026-12-26',
@@ -213,6 +213,22 @@ const groceries: readonly GroceryItem[] = [
     forDate: '2026-12-21',
     isGot: true,
   },
+  {
+    id: 'g-pork',
+    name: 'Pork shoulder',
+    amount: '3 lb',
+    store: "Trader Joe's",
+    forDate: '2026-12-22',
+    isGot: true,
+  },
+  {
+    id: 'g-sauce',
+    name: 'Pasta sauce',
+    amount: '1 jar',
+    store: 'Costco',
+    forDate: '2026-12-23',
+    isGot: true,
+  },
   { id: 'g-eggs', name: 'Eggs', amount: '1 dozen', store: 'Anywhere', isGot: true },
 ];
 
@@ -270,6 +286,10 @@ export interface StockItem {
   Kept for a planned dinner: "for Fri".
   */
   keptFor?: string;
+  /**
+  The day it moves to the fridge to thaw for its dinner: "Wed".
+  */
+  thaw?: string;
 }
 
 const stock: readonly StockItem[] = [
@@ -316,6 +336,7 @@ const stock: readonly StockItem[] = [
     place: 'Freezer',
     isMeal: false,
     keptFor: 'for Fri',
+    thaw: 'Wed',
   },
   {
     id: 's-fajitas',
@@ -335,6 +356,13 @@ const stock: readonly StockItem[] = [
   },
   { id: 's-broth', name: 'Chicken broth', count: 2, place: 'Pantry', isMeal: false },
   { id: 's-beans', name: 'Black beans', count: 3, place: 'Pantry', isMeal: false },
+  {
+    id: 's-penne',
+    name: 'Penne',
+    count: 2,
+    place: 'Pantry',
+    isMeal: false,
+  },
 ];
 
 /**
@@ -350,6 +378,11 @@ A freezer dinner that has been in this long is the one to eat next.
 export const isOld = (item: StockItem) => (item.weeks ?? 0) >= 8;
 
 export const oldest = readyMeals.find((item) => item.place === 'Freezer');
+
+/**
+Kept in the freezer for a planned dinner, with the day it comes out.
+*/
+export const thawing = stock.find((item) => item.thaw !== undefined);
 
 export const stockIn = (place: Place) => stock.filter((item) => item.place === place);
 

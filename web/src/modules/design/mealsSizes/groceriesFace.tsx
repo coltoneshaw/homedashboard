@@ -20,7 +20,7 @@ Room around a row: tight on a phone, more where the rows have two lines.
 */
 function rowSpace(shape: Shape, isDetailed: boolean) {
   if (isPhone(shape)) return 'xs';
-  return isDetailed ? 'md' : 'sm';
+  return isDetailed ? 'lg' : 'sm';
 }
 
 function Item({
@@ -50,7 +50,7 @@ function Item({
         {isDetailed && detail ? (
           <Text
             size={note(shape)}
-            tone={when === 'tonight' ? 'attention' : 'quiet'}
+            tone={when === 'tonight' && !item.isGot ? 'attention' : 'quiet'}
             className={css('cut')}
           >
             {detail}
@@ -153,7 +153,7 @@ function Lists({ shape }: { shape: Shape }) {
           <Text size={note(shape)} tone="quiet">
             Add again
           </Text>
-          <Group gap="xs">
+          <Group gap="xs" align="center">
             {usual.map((name) => (
               <Badge
                 key={name}
@@ -164,8 +164,6 @@ function Lists({ shape }: { shape: Shape }) {
                 {name}
               </Badge>
             ))}
-          </Group>
-          <Group gap="sm">
             <Button
               kind="soft"
               size={isPhone(shape) ? 'xs' : 'sm'}

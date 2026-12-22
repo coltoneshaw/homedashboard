@@ -56,8 +56,26 @@ export function Picture({
   );
 }
 
-export function Face({ cook, size = 'sm' }: { cook?: Cook | undefined; size?: 'sm' | 'md' }) {
-  return cook ? <PersonAvatar name={cook.name} color={cook.color} size={size} /> : null;
+/**
+The cook's face. With `keepsPlace`, a dinner nobody cooks keeps the same
+room, so its neighbours' pictures and lines stay level with it.
+*/
+export function Face({
+  cook,
+  size = 'sm',
+  keepsPlace = false,
+}: {
+  cook?: Cook | undefined;
+  size?: 'sm' | 'md';
+  keepsPlace?: boolean;
+}) {
+  if (cook) return <PersonAvatar name={cook.name} color={cook.color} size={size} />;
+  if (!keepsPlace) return null;
+  return (
+    <Box className={css('noCook')} aria-hidden>
+      <PersonAvatar name="-" color="gray" size={size} />
+    </Box>
+  );
 }
 
 export function Tick({ isDone }: { isDone: boolean }) {

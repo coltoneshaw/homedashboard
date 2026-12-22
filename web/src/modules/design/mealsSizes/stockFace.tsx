@@ -1,7 +1,16 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { IconMinus, IconPlus } from '@tabler/icons-react';
 import { Button, Icon, IconButton, Text } from '@/shared/ds';
-import { isOld, mealsReady, oldest, places, readyMeals, stockIn, unplanned } from './mealsSample';
+import {
+  isOld,
+  mealsReady,
+  oldest,
+  places,
+  readyMeals,
+  stockIn,
+  thawing,
+  unplanned,
+} from './mealsSample';
 import type { StockItem } from './mealsSample';
 import { Big } from './parts';
 import { css } from './css';
@@ -9,6 +18,14 @@ import { body, isPhone, note } from './shape';
 import type { FaceProperties, Shape } from './shape';
 
 const openDay = unplanned[0];
+
+/**
+Room around a row: more on the 2x2, where the house's stock fills the tile.
+*/
+function rowSpace(shape: Shape, isDetailed: boolean) {
+  if (shape === '2x2') return 'sm';
+  return isDetailed ? 'xs' : 0;
+}
 
 function Row({
   item,
@@ -23,7 +40,7 @@ function Row({
 }) {
   const detail = item.keptFor ?? (item.since === undefined ? undefined : `in since ${item.since}`);
   return (
-    <Group gap="sm" wrap="nowrap" py={isDetailed ? 'xs' : 0} className={css('row')}>
+    <Group gap="sm" wrap="nowrap" py={rowSpace(shape, isDetailed)} className={css('row')}>
       <Stack gap={0} flex={1} miw={0}>
         <Text size={body(shape)} kind={isOld(item) ? 'strong' : 'body'} className={css('cut')}>
           {item.name}
@@ -59,22 +76,72 @@ function Row({
 /**
 Sunday has nothing planned, and the dinner in longest could be it.
 */
-function Suggestion({ shape }: { shape: Shape }) {
+function Suggestion({ shape, isInline = false }: { shape: Shape; isInline?: boolean }) {
   if (!openDay || !oldest) return null;
-  return (
-    <Stack gap="xs">
+  const words = (
+    <Stack gap={isInline ? 0 : 'xs'} miw={0}>
       <Text size={note(shape)} tone="attention" kind="strong">
         {`${openDay.weekday === 'Sun' ? 'Sunday' : openDay.weekday} has nothing planned`}
       </Text>
       <Text size={body(shape)} kind="strong" className={css('two')}>
         {`${oldest.name}, in longest`}
       </Text>
-      <Group>
-        <Button kind="family" size={isPhone(shape) ? 'xs' : 'sm'}>
-          {`Have it ${openDay.weekday}`}
-        </Button>
-      </Group>
     </Stack>
+  );
+  const button = (
+    <Group>
+      <Button kind="family" size={isPhone(shape) ? 'xs' : 'sm'}>
+        {`Have it ${openDay.weekday}`}
+      </Button>
+    </Group>
+  );
+  if (isInline) {
+    return (
+      <Group gap="md" wrap="nowrap">
+        {words}
+        {button}
+      </Group>
+    );
+  }
+  return (
+    <Stack gap="xs">
+      {words}
+      {button}
+    </Stack>
+  );
+}
+
+/**
+What is kept in the freezer for a planned dinner, and the day it comes out.
+*/
+function Thawing({ shape }: { shape: Shape }) {
+  if (!thawing) return null;
+  return (
+    <Stack gap={0}>
+      <Text size={note(shape)} tone="quiet" kind="strong">
+        {`Kept ${thawing.keptFor ?? ''}`}
+      </Text>
+      <Text size={body(shape)} kind="strong" className={css('cut')}>
+        {thawing.name}
+      </Text>
+      <Text size={note(shape)} className={css('cut')}>
+        {`To the fridge ${thawing.thaw ?? ''}`}
+      </Text>
+    </Stack>
+  );
+}
+
+function PutOneIn({ shape }: { shape: Shape }) {
+  return (
+    <Group>
+      <Button
+        kind="soft"
+        size={isPhone(shape) ? 'xs' : 'sm'}
+        leftSection={<Icon of={IconPlus} size="sm" />}
+      >
+        Put one in
+      </Button>
+    </Group>
   );
 }
 
@@ -125,13 +192,14 @@ function Wide({ shape }: { shape: Shape }) {
   return (
     <Group gap="lg" wrap="nowrap" align="stretch" className={css('fill')}>
       {list}
-      <Stack w="34%" justify="space-between" style={{ flexShrink: 0 }}>
+      <Stack w="34%" gap="sm" style={{ flexShrink: 0 }}>
         <Suggestion shape={shape} />
-        <Group>
-          <Button kind="soft" size="sm" leftSection={<Icon of={IconPlus} size="sm" />}>
-            Put one in
-          </Button>
-        </Group>
+        <Box className={css('rule')} pt="sm">
+          <Thawing shape={shape} />
+        </Box>
+        <Box mt="auto">
+          <PutOneIn shape={shape} />
+        </Box>
       </Stack>
     </Group>
   );
@@ -143,7 +211,7 @@ on each, and the dinner for the empty day.
 */
 function Large({ shape }: { shape: Shape }) {
   return (
-    <Stack gap="sm" className={css('fill')} justify="space-between">
+    <Stack gap="md" className={css('fill')}>
       <Group gap="lg" wrap="nowrap" align="flex-start">
         <Stack gap={0} flex={1} miw={0}>
           <Text size="sm" kind="label">
@@ -168,9 +236,17 @@ function Large({ shape }: { shape: Shape }) {
             </Stack>
           ))}
       </Group>
-      <Box className={css('rule')} pt="sm">
-        <Suggestion shape={shape} />
-      </Box>
+      <Group
+        gap="lg"
+        wrap="nowrap"
+        justify="space-between"
+        className={css('rule')}
+        pt="sm"
+        mt="auto"
+      >
+        <Suggestion shape={shape} isInline />
+        <PutOneIn shape={shape} />
+      </Group>
     </Stack>
   );
 }

@@ -92,8 +92,8 @@ function Columns({ shape }: { shape: Shape }) {
               <Text size="sm" kind="strong" className={css('two')}>
                 {dinner.short}
               </Text>
-              <Box mt="auto">
-                <Face cook={dinner.cook} />
+              <Box className={css('cookSlot')}>
+                <Face cook={dinner.cook} keepsPlace />
               </Box>
             </>
           ) : (

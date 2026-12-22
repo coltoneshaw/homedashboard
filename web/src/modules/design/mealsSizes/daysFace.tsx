@@ -21,7 +21,14 @@ function AheadLine({ dinner, shape }: { dinner: Dinner; shape: Shape }) {
 
 function ToBuyLine({ dinner, shape }: { dinner: Dinner; shape: Shape }) {
   const count = toBuyFor(dinner.date);
-  if (count === 0 || dinner.isPast) return null;
+  if (dinner.isPast) return null;
+  if (count === 0) {
+    return (
+      <Text size={note(shape)} tone="quiet">
+        Nothing to buy
+      </Text>
+    );
+  }
   return (
     <Text size={note(shape)} tone="attention" kind="strong">
       {`${count} to buy`}
@@ -49,7 +56,7 @@ function Card({ dinner, shape }: { dinner: Dinner; shape: Shape }) {
         <Text size="sm" kind="strong">
           {dinner.isToday ? 'Tonight' : `${dinner.weekday} ${dinner.day}`}
         </Text>
-        <Face cook={dinner.cook} />
+        <Face cook={dinner.cook} keepsPlace />
       </Group>
       <Picture src={dinner.photo} title={dinner.title} className={css('cardPicture')} />
       <Text size={body(shape)} kind="strong" className={css('cut')}>
