@@ -1,21 +1,21 @@
 .track {
   position: relative;
-  height: calc(var(--mantine-spacing-xl) * 1.75);
+  height: calc(var(--mantine-spacing-xl) * 2.6);
   border-radius: var(--mantine-radius-md);
   background: var(--mantine-color-gray-1);
 }
 
 .bar {
   position: absolute;
-  top: calc(var(--mantine-spacing-xs) / 2);
-  bottom: calc(var(--mantine-spacing-xs) / 2);
+  top: calc(var(--mantine-spacing-xl) * 0.32);
+  bottom: calc(var(--mantine-spacing-xl) * 0.32);
   border-radius: var(--mantine-radius-sm);
 }
 
 .now {
   position: absolute;
-  top: calc(var(--mantine-spacing-xs) * -0.75);
-  bottom: calc(var(--mantine-spacing-xs) * -0.75);
+  top: calc(var(--mantine-spacing-xl) * -0.23);
+  bottom: calc(var(--mantine-spacing-xl) * -0.23);
   width: calc(var(--mantine-spacing-xs) / 2);
   background: var(--mantine-color-red-6);
 }
