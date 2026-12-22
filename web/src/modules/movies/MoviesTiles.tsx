@@ -1,13 +1,12 @@
 import { Box, Flex, Group, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useState } from 'react';
-import { OffBoard, useFamily, useOpenSheet } from '@/shared/board';
+import { OffBoard, useFamily, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import {
   Badge,
   Button,
   Dialog,
-  Notice,
   Panel,
   PersonAvatar,
   Sheet,
@@ -254,13 +253,14 @@ Says the films are sample content until the movie library is connected.
 */
 export function SampleFilmsTile() {
   return (
-    <Tile tone="group" name="Sample films notice">
-      <Notice
-        kind="not-connected"
-        title="These are sample films"
-        detail="Real films show up here once the movie library is connected."
-      />
-    </Tile>
+    <WidgetTile
+      label="Movie library"
+      emphasis="quiet"
+      notConnected={{
+        title: 'These are sample films',
+        detail: 'Real films show up here once the movie library is connected.',
+      }}
+    />
   );
 }
 
