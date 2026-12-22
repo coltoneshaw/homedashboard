@@ -4,10 +4,12 @@ import { moneyMetrics } from './metrics';
 import { MoneyAdmin } from './MoneyAdmin';
 import { MoneyPage } from './MoneyPage';
 import {
-  approvalsWidget,
+  budgetUsedWidget,
   budgetWidget,
-  checkInWidget,
-  decidedWidget,
+  daysLeftWidget,
+  savingsWidget,
+  spendCalendarWidget,
+  wentWidget,
   kidBuysWidget,
   kidClimbWidget,
   kidDaysWidget,
@@ -21,7 +23,7 @@ import {
 } from './widgets';
 
 /**
-The month's budget, the money goals and what the family asked to buy. Its
+The month's budget as shares, beside the money goals. Its
 page is the parents' own until one of them shows it to someone (Admin,
 Visibility): the server leaves it out of everyone else's dock.
 */
@@ -31,11 +33,13 @@ export const moneyModule = defineModule({
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
   widgets: [
+    budgetUsedWidget,
+    daysLeftWidget,
     budgetWidget,
-    approvalsWidget,
-    decidedWidget,
+    spendCalendarWidget,
+    wentWidget,
+    savingsWidget,
     yearSoFarWidget,
-    checkInWidget,
     kidGoalWidget,
     kidSpendingWidget,
     kidStreakWidget,

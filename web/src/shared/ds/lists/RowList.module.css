@@ -1,0 +1,5 @@
+/* A rule between rows, each row padded off it. */
+.ruled > * + * {
+  border-top: var(--wall-border-width) solid var(--mantine-color-default-border);
+  padding-top: var(--mantine-spacing-xs);
+}

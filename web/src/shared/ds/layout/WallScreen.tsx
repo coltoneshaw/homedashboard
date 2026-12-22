@@ -8,7 +8,7 @@ import { pick } from '../internal/pick';
 import { Dock } from './Dock';
 import { HeaderTools } from './headerTools';
 import classes from './WallScreen.module.css';
-import type { DockFaces, DockItem } from './Dock';
+import type { DockFaces, DockHere, DockItem } from './Dock';
 
 interface ScreenPerson {
   id: number;
@@ -35,9 +35,13 @@ interface WallScreenProperties {
   */
   header: ReactNode;
   /**
-  Where the dock's faces lead on this screen. Left out, each opens that person's dashboard.
+  Where Pages and My page lead on this screen. Left out, each person's dashboard.
   */
   faces?: DockFaces;
+  /**
+  Who is here, and what a face and Done do. Left out, nobody.
+  */
+  here?: DockHere;
   /**
   Controls for the far end of the header, whichever header the screen uses.
   */
@@ -60,6 +64,7 @@ export function WallScreen({
   people,
   header,
   faces,
+  here,
   tools,
   preset = everyday,
   children,
@@ -96,6 +101,7 @@ export function WallScreen({
             }}
             onTalk={() => undefined}
             {...(faces ? { faces } : {})}
+            {...(here ? { here } : {})}
           />
         </Box>
       </Stack>

@@ -1,0 +1,15 @@
+/* One cell of the grid, the whole of it the button: big enough for a finger at the wall. */
+.square {
+  width: 100%;
+  height: 100%;
+  min-height: calc(var(--mantine-spacing-xl) * 4);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.square:hover,
+.square:focus-visible {
+  outline: var(--wall-border-width) solid var(--mantine-color-text);
+  outline-offset: var(--mantine-spacing-xs);
+}

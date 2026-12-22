@@ -241,6 +241,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -254,6 +255,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -449,6 +451,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -722,6 +725,30 @@
       ],
       "widgets": [
         {
+          "id": "money.used",
+          "name": "Budget used",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.budget",
           "name": "This month's budget",
           "sizes": [
@@ -737,31 +764,39 @@
           "notices": []
         },
         {
-          "id": "money.approvals",
-          "name": "Waiting for a yes",
+          "id": "money.spending",
+          "name": "Spending day by day",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
           "notices": []
         },
         {
-          "id": "money.decided",
-          "name": "Decided",
+          "id": "money.went",
+          "name": "Where the money went",
           "sizes": [
-            "2x1",
-            "2x2",
-            "1x2"
+            "2x1"
           ],
           "isRepeatable": false,
           "settings": [],
           "isPersonal": false,
-          "isParentsOnly": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.savings",
+          "name": "All savings",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
           "notices": []
         },
         {
@@ -785,20 +820,6 @@
           "notices": []
         },
         {
-          "id": "money.checkin",
-          "name": "Monthly check-in",
-          "sizes": [
-            "2x1",
-            "1x1",
-            "3x1"
-          ],
-          "isRepeatable": false,
-          "settings": [],
-          "isPersonal": false,
-          "isParentsOnly": true,
-          "notices": []
-        },
-        {
           "id": "money.kid.goal",
           "name": "My saving goal",
           "sizes": [
@@ -808,6 +829,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -821,6 +843,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -834,6 +857,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -847,6 +871,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -860,6 +885,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -873,6 +899,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -886,6 +913,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -899,6 +927,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -912,6 +941,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -960,6 +990,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -974,6 +1005,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -989,6 +1021,7 @@
           ],
           "isRepeatable": false,
           "settings": [],
+          "subject": "person",
           "isPersonal": true,
           "isParentsOnly": false,
           "notices": []
@@ -1219,6 +1252,66 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "basics.news",
+          "name": "News headlines",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "source",
+              "label": "Which source",
+              "kind": "select"
+            },
+            {
+              "key": "count",
+              "label": "Most headlines to show",
+              "kind": "number"
+            },
+            {
+              "key": "showAge",
+              "label": "Show how old each one is",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "basics.stocks",
+          "name": "Stock prices",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "symbols",
+              "label": "Which symbols",
+              "kind": "textarea"
+            },
+            {
+              "key": "showPrice",
+              "label": "Show the price",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [],
@@ -1235,8 +1328,87 @@
         "/design/mockups/tile-states",
         "/design/mockups/phone"
       ],
-      "widgets": [],
-      "sheets": [],
+      "widgets": [
+        {
+          "id": "design.about",
+          "name": "The thing itself",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "3x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.list",
+          "name": "A long list",
+          "sizes": [
+            "2x3",
+            "2x2",
+            "3x3"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.counts",
+          "name": "Counts and figures",
+          "sizes": [
+            "2x1",
+            "2x2",
+            "3x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.who",
+          "name": "Somebody does it",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "design.needs",
+          "name": "Needs Money",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "design.thing",
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "needs": [
+            "money"
+          ],
+          "notices": []
+        }
+      ],
+      "sheets": [
+        "design.thing"
+      ],
       "hasMetrics": false,
       "admin": [],
       "hasAttention": false

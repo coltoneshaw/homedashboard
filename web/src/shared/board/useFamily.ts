@@ -12,6 +12,11 @@ export interface FamilyPerson {
   name: string;
   color: string;
   isKid: boolean;
+  /**
+  Whether they have a PIN. A face with one asks for it; a kid's face with
+  none signs them in with a tap, on the wall only.
+  */
+  hasPin: boolean;
   left: number;
 }
 
@@ -25,7 +30,11 @@ export interface Family {
   isSample: boolean;
 }
 
-const sample: Family = { people: samplePeople, isSample: true };
+// The sample parents have PINs and the sample kids have none, as the seed's do.
+const sample: Family = {
+  people: samplePeople.map((person) => ({ ...person, hasPin: !person.isKid })),
+  isSample: true,
+};
 
 /**
 The family. It is the one thing every module shares: the people the server
@@ -47,6 +56,7 @@ export function useFamily(): Family {
       name: person.name,
       color: person.color,
       isKid: person.role === 'kid',
+      hasPin: person.hasPin,
       left: person.leftCount,
     })),
   };

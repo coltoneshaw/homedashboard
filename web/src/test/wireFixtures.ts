@@ -92,6 +92,7 @@ import type {
   StarBank,
   StarLight,
   ScreenLock,
+  StartFaceSession,
   StartPinSession,
   Todo,
   TodoList,
@@ -404,6 +405,10 @@ export function enrollDevice(overrides: Partial<EnrollDevice> = {}): EnrollDevic
 
 export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
   return { isLocked: true, ...overrides };
+}
+
+export function startFaceSession(overrides: Partial<StartFaceSession> = {}): StartFaceSession {
+  return { personId: 3, ...overrides };
 }
 
 export function startPinSession(overrides: Partial<StartPinSession> = {}): StartPinSession {
@@ -1139,7 +1144,7 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
 /**
 Several limits together: Everyday, a little over half used.
 */
-function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
+export function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
   return {
     id: 'money.group.g-everyday',
     name: 'Everyday',
