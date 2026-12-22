@@ -19,7 +19,7 @@ export function useDevices() {
 What a rename sends: the server replaces the whole record, so every other
 setting goes back as it was read.
 */
-export function inputOf(device: Device, name: string): DeviceInput {
+function inputOf(device: Device, name: string): DeviceInput {
   return {
     name,
     kind: device.kind,
