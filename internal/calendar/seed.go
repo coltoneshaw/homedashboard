@@ -2,13 +2,15 @@ package calendar
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 )
 
-// Seed writes the sample calendars: one for Colton and one for Haley, each
+// Seed writes the sample calendars: one for Alex and one for Jo, each
 // with an event of its own, and one event that is on both, so the wall shows
 // it once with both of them. Nothing is written when calendars are there.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
@@ -21,33 +23,52 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		return nil
 	}
 	feeds := map[string]int64{}
-	for _, who := range []string{"Colton", "Haley"} {
-		person := env.P(who)
+	for _, who := range []string{"Alex", "Jo", "Jo health"} {
+		person := env.P(strings.TrimSuffix(who, " health"))
+		health := who != strings.TrimSuffix(who, " health")
 		f, err := createFeed(ctx, env.DB, &feed{Ref: "sample-" + who, Name: who}, now)
 		if err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
-		if _, err := updateFeed(ctx, env.DB, f.ID, &person, showsEverything, now); err != nil {
+		if _, err := updateFeed(ctx, env.DB, f.ID, &person, showsEverything, &health, now); err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
 		feeds[who] = f.ID
 	}
-	// Haley is connected, Colton is not, so the wall shows its notice. The
+	// Jo is connected, Alex is not, so the wall shows its notice. The
 	// sealed value is not a real permission and is never opened.
-	haley, err := env.DB.IntegrationAccountSave(ctx, Google, env.P("Haley"), "sample", "")
+	jo, err := env.DB.IntegrationAccountSave(ctx, Google, env.P("Jo"), "sample", "")
 	if err != nil {
 		return fmt.Errorf("calendar: seed: %w", err)
 	}
-	if err := env.DB.IntegrationAccountChecked(ctx, haley.ID, "", ""); err != nil {
+	if err := env.DB.IntegrationAccountChecked(ctx, jo.ID, "", ""); err != nil {
 		return fmt.Errorf("calendar: seed: %w", err)
 	}
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
+	today := func(hour int) time.Time { return env.At(env.Today, hour, 0) }
+	// Today's own: relative to the clock's day, not the week, so Today's leave
+	// times and tomorrow's plan answer something whatever day it is seeded.
+	near := func(offset, hour int) time.Time { return env.At(env.Today.AddDays(offset), hour, 0) }
 	samples := []event{
-		{FeedID: feeds["Colton"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10)},
-		{FeedID: feeds["Haley"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21)},
+		{FeedID: feeds["Jo"], Ref: "school-run", Title: "School run", StartsAt: near(0, 8), EndsAt: near(0, 9), Location: "Maple Street School"},
+		{FeedID: feeds["Alex"], Ref: "standup", Title: "Team stand-up", StartsAt: near(0, 9), EndsAt: near(0, 10)},
+		{FeedID: feeds["Alex"], Ref: "tomorrow-eye-test", Title: "Eye test", StartsAt: near(1, 9), EndsAt: near(1, 10), Location: "Clear Optics"},
+		{FeedID: feeds["Jo"], Ref: "tomorrow-swim", Title: "Swim class", StartsAt: near(1, 16), EndsAt: near(1, 17), Location: "Rec centre"},
+		{FeedID: feeds["Alex"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10), Location: "Smile Dental"},
+		{FeedID: feeds["Jo"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21), Location: "Luigi's"},
 		// The same event on both calendars, written a little differently.
-		{FeedID: feeds["Colton"], Ref: "soccer", Title: "Soccer practice", StartsAt: day(3, 17), EndsAt: day(3, 18)},
-		{FeedID: feeds["Haley"], Ref: "soccer", Title: "soccer  Practice", StartsAt: day(3, 17), EndsAt: day(3, 18)},
+		{FeedID: feeds["Alex"], Ref: "soccer", Title: "Soccer practice", StartsAt: day(3, 17), EndsAt: day(3, 18), Location: "Rec centre"},
+		{FeedID: feeds["Jo"], Ref: "soccer", Title: "soccer  Practice", StartsAt: day(3, 17), EndsAt: day(3, 18), Location: "Rec centre"},
+		{FeedID: feeds["Jo"], Ref: "piano", Title: "Piano lesson", StartsAt: day(4, 16), EndsAt: day(4, 17), Location: "Music school"},
+		{FeedID: feeds["Alex"], Ref: "council", Title: "Council meeting", StartsAt: day(5, 18), EndsAt: day(5, 20), Location: "Town hall"},
+		{FeedID: feeds["Alex"], Ref: "conference", Title: "Conference", StartsAt: day(8, 0), EndsAt: day(10, 0), AllDay: true, Location: "Denver"},
+		// Today: the same event on both calendars (the Day tile's merged block), and
+		// one more of the same name at another time, which stays a separate event.
+		{FeedID: feeds["Alex"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Fi", StartsAt: today(17), EndsAt: today(18), Location: "Rec centre"},
+		// A health calendar: it goes out as "Appointment", with no place.
+		{FeedID: feeds["Jo health"], Ref: "checkup", Title: "Jo's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
 	}
 	for i := range samples {
 		e := &samples[i]
@@ -55,6 +76,26 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		if _, err := saveEvent(ctx, env.DB, e, now); err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
+	}
+	return seedSounds(ctx, env, feeds)
+}
+
+// seedSounds writes the wall's sound settings for the sample calendars:
+// Alex's chimes ten minutes before, Jo's does not, quiet from 21:00 to
+// 07:00, not muted.
+func seedSounds(ctx context.Context, env *seed.Env, feeds map[string]int64) error {
+	raw, err := json.Marshal(sounds{
+		QuietHours: quietHours{Enabled: true, Start: "21:00", End: "07:00"},
+		Calendars: []feedSound{
+			{FeedID: feeds["Alex"], Chime: true, MinutesBefore: 10},
+			{FeedID: feeds["Jo"], Chime: false, MinutesBefore: 5},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("calendar: seed sounds: %w", err)
+	}
+	if err := env.DB.ModuleSettingsSet(ctx, soundsKey, raw); err != nil {
+		return fmt.Errorf("calendar: seed sounds: %w", err)
 	}
 	return nil
 }

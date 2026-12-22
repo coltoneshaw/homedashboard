@@ -18,12 +18,18 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ConnectionStateList,
   Device,
   DeviceCreated,
   DeviceInput,
   DeviceList,
   EnrollDevice,
-  GoalSlice,
+  GoalContainerDetail,
+  GoalContainerList,
+  GoalDetail,
+  GoalEntryList,
+  GoalList,
+  GoalTypeList,
   Health,
   Integration,
   IntegrationAuthorize,
@@ -32,6 +38,7 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
@@ -44,7 +51,9 @@ import type {
   MoneyCategoryKindInput,
   MoneyCategoryKinds,
   MoneyComing,
+  MoneyKid,
   MoneyReview,
+  NewsHeadlines,
   Notice,
   NoticeInput,
   NoticeList,
@@ -58,15 +67,21 @@ import type {
   SetPin,
   Settings,
   SettingsInput,
+  Sounds,
+  SoundsInput,
   StarBank,
   StartPinSession,
+  StockQuotes,
+  Sun,
   ThemeRun,
   ThemeShownInput,
   Themes,
   TodoList,
   TodoResult,
+  TomorrowPlan,
   Visibility,
   VisibilityInput,
+  Weather,
 } from './wire';
 
 export interface Routes {
@@ -80,14 +95,25 @@ export interface Routes {
   'PUT /calendar/events/{id}': { path: { id: number }; query?: { series?: boolean }; body: CalendarEventInput; response: CalendarEvent };
   'GET /calendar/feeds': { response: CalendarFeedList };
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
+  'GET /calendar/sounds': { response: Sounds };
+  'PUT /calendar/sounds': { body: SoundsInput; response: Sounds };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
-  'POST /goals/{id}/quick-log': { path: { id: number }; response: GoalSlice };
+  'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
+  'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
+  'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
+  'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
+  'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
+  'GET /goal-types': { response: GoalTypeList };
+  'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
+  'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
   'POST /integrations/{key}/authorize': { path: { key: string }; body: IntegrationAuthorizeInput; response: IntegrationAuthorize };
@@ -109,7 +135,9 @@ export interface Routes {
   'GET /money/categories': { response: MoneyCategoryKinds };
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
+  'GET /money/kid': { response: MoneyKid };
   'GET /money/review': { response: MoneyReview };
+  'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
@@ -130,11 +158,15 @@ export interface Routes {
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
+  'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
+  'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/leave-times': { response: LeaveTimes };
+  'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
   'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
@@ -144,6 +176,7 @@ export interface Routes {
   'GET /visibility': { response: Visibility };
   'DELETE /visibility/{thing}': { path: { thing: string }; response: void };
   'PUT /visibility/{thing}': { path: { thing: string }; body: VisibilityInput; response: Visibility };
+  'GET /weather': { response: Weather };
 }
 
 // What each write makes stale: the topics its operation declares with kit.Tells
@@ -156,11 +189,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /calendar/events/{id}': ['calendar'],
   'PUT /calendar/events/{id}': ['calendar'],
   'PUT /calendar/feeds/{id}': ['calendar'],
+  'PUT /calendar/sounds': ['calendar'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
-  'POST /goals/{id}/quick-log': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

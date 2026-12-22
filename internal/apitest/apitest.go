@@ -162,8 +162,8 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	return &Env{URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src}
 }
 
-// People returns the sample family (Colton and Haley, parents; Philip and
-// Winston, kids), creating it the first time it is asked for. Nobody has a
+// People returns the sample family (Alex and Jo, parents; Fi and
+// Wren, kids), creating it the first time it is asked for. Nobody has a
 // PIN until a test sets one.
 func (ts *Env) People(t *testing.T) []store.Person {
 	t.Helper()
@@ -214,10 +214,14 @@ func (ts *Env) Anonymous() *Client {
 func (ts *Env) AsDevice(t *testing.T) *Client {
 	t.Helper()
 	ts.devices++
-	device, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
+	added, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
 		Name: fmt.Sprintf("Test device %d", ts.devices), Kind: "wall",
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	device, token, err := ts.Auth.EnrolDevice(t.Context(), code)
+	if err != nil || device.ID != added.ID {
 		t.Fatal(err)
 	}
 	c := ts.Anonymous()
@@ -240,10 +244,10 @@ func (ts *Env) AsPerson(t *testing.T, personID int64) *Client {
 	return c
 }
 
-// AsParent returns a client with Colton, a parent, signed in by PIN.
+// AsParent returns a client with Alex, a parent, signed in by PIN.
 func (ts *Env) AsParent(t *testing.T) *Client {
 	t.Helper()
-	return ts.AsPerson(t, ts.Person(t, "Colton").ID)
+	return ts.AsPerson(t, ts.Person(t, "Alex").ID)
 }
 
 // AsService returns a client holding a new service token with the scope.
@@ -360,7 +364,13 @@ func Authorize(t *testing.T, c *Client, key, code string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Callback(t, c.env, key, sent.Query().Get("state"), code)
+	var browser string
+	for _, set := range begun.Cookies() {
+		if set.Name == "hd_oauth" {
+			browser = set.Value
+		}
+	}
+	return CallbackFrom(t, c.env, key, sent.Query().Get("state"), browser, code)
 }
 
 // Callback is an outside system sending a browser back with a state and a
@@ -368,15 +378,25 @@ func Authorize(t *testing.T, c *Client, key, code string) string {
 // returns where the browser is sent on to.
 func Callback(t *testing.T, ts *Env, key, state, code string) string {
 	t.Helper()
+	return CallbackFrom(t, ts, key, state, "", code)
+}
+
+// CallbackFrom is Callback from a browser holding the cookie Authorize set,
+// when browser is not empty.
+func CallbackFrom(t *testing.T, ts *Env, key, state, browser, code string) string {
+	t.Helper()
 	back := ts.URL + "/api/v1/integrations/" + key + "/authorize/callback?" +
 		url.Values{"state": {state}, "code": {code}}.Encode()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, back, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if browser != "" {
+		req.AddCookie(&http.Cookie{Name: "hd_oauth", Value: browser}) //nolint:gosec // G124: a request cookie, as a browser would send it
+	}
 	// The answer is a redirect to the app, which no test is serving.
-	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := browser.Do(req)
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := noFollow.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

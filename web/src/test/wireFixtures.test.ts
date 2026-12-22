@@ -9,9 +9,37 @@ import {
   deviceInput,
   deviceList,
   enrollDevice,
-  goalSlice,
-  goalStatus,
-  goalViz,
+  goalUnit,
+  goalPace,
+  goalRunning,
+  goalStreak,
+  goalMark,
+  goalCatchUp,
+  goalRecord,
+  goalAsk,
+  goalCell,
+  goalPoint,
+  goalAmounts,
+  goalTrackCan,
+  goalTrack,
+  goalCan,
+  goalContainerReference,
+  goal,
+  goalStep,
+  goalPerson,
+  goalNeighbour,
+  goalDetail,
+  goalList,
+  goalType,
+  goalTypeList,
+  goalHealthCounts,
+  goalRollupPart,
+  goalRollup,
+  goalContainer,
+  goalContainerList,
+  goalContainerDetail,
+  goalEntry,
+  goalEntryList,
   health,
   integration,
   integrationAccount,
@@ -28,6 +56,8 @@ import {
   integrationHeld,
   integrationHeldList,
   integrationInput,
+  connectionState,
+  connectionStateList,
   integrationList,
   liveChange,
   liveHello,
@@ -50,7 +80,6 @@ import {
   todo,
   todoList,
   todoResult,
-  vizCell,
 } from './wireFixtures';
 
 /**
@@ -68,9 +97,37 @@ const builders = {
   DeviceInput: deviceInput,
   DeviceList: deviceList,
   EnrollDevice: enrollDevice,
-  GoalSlice: goalSlice,
-  GoalStatus: goalStatus,
-  GoalViz: goalViz,
+  GoalUnit: goalUnit,
+  GoalPace: goalPace,
+  GoalRunning: goalRunning,
+  GoalStreak: goalStreak,
+  GoalMark: goalMark,
+  GoalCatchUp: goalCatchUp,
+  GoalRecord: goalRecord,
+  GoalAsk: goalAsk,
+  GoalCell: goalCell,
+  GoalPoint: goalPoint,
+  GoalAmounts: goalAmounts,
+  GoalTrackCan: goalTrackCan,
+  GoalTrack: goalTrack,
+  GoalCan: goalCan,
+  GoalContainerRef: goalContainerReference,
+  Goal: goal,
+  GoalStep: goalStep,
+  GoalPerson: goalPerson,
+  GoalNeighbour: goalNeighbour,
+  GoalDetail: goalDetail,
+  GoalList: goalList,
+  GoalType: goalType,
+  GoalTypeList: goalTypeList,
+  GoalHealthCounts: goalHealthCounts,
+  GoalRollupPart: goalRollupPart,
+  GoalRollup: goalRollup,
+  GoalContainer: goalContainer,
+  GoalContainerList: goalContainerList,
+  GoalContainerDetail: goalContainerDetail,
+  GoalEntry: goalEntry,
+  GoalEntryList: goalEntryList,
   Health: health,
   Integration: integration,
   IntegrationAccount: integrationAccount,
@@ -87,6 +144,8 @@ const builders = {
   IntegrationHeld: integrationHeld,
   IntegrationHeldList: integrationHeldList,
   IntegrationInput: integrationInput,
+  ConnectionState: connectionState,
+  ConnectionStateList: connectionStateList,
   IntegrationList: integrationList,
   LiveChange: liveChange,
   LiveHello: liveHello,
@@ -109,7 +168,6 @@ const builders = {
   Todo: todo,
   TodoList: todoList,
   TodoResult: todoResult,
-  VizCell: vizCell,
 } satisfies Record<string, () => object>;
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -169,6 +227,9 @@ describe('wire fixtures', () => {
       'devices.go',
       'shared.go',
       'log.go',
+      'goals.go',
+      'goals_containers.go',
+      'goals_entries.go',
     ]);
     const declared: string[] = [];
     let isFoundation = false;
@@ -182,9 +243,9 @@ describe('wire fixtures', () => {
   });
 
   it('lets a test override just the field it cares about', () => {
-    expect(person({ name: 'Haley', leftCount: 0 })).toMatchObject({
+    expect(person({ name: 'Jo', leftCount: 0 })).toMatchObject({
       id: 1,
-      name: 'Haley',
+      name: 'Jo',
       leftCount: 0,
       role: 'parent',
     });
@@ -225,7 +286,7 @@ describe('wire fixtures', () => {
 
     // People.
     const family = personList().people;
-    expect(family.map((p) => p.name)).toEqual(['Colton', 'Haley', 'Philip', 'Winston']);
+    expect(family.map((p) => p.name)).toEqual(['Alex', 'Jo', 'Fi', 'Wren']);
     expect(family.map((p) => p.sortOrder)).toEqual([1, 2, 3, 4]);
     expect(family.filter((p) => p.hasPin).map((p) => p.role)).toEqual(['parent', 'parent']);
     for (const p of family) expect(p.color).toMatch(HEX);
@@ -246,7 +307,7 @@ describe('wire fixtures', () => {
     expect(isTimestamp(device().createdAt)).toBe(true);
     expect(deviceInput().name).not.toBe('');
     const made = deviceCreated();
-    expect(made.enrollUrl).toContain(made.token);
+    expect(made.enrollUrl).toContain(enrollDevice().token);
     expect(made.enrollUrl.startsWith(wall.publicUrl)).toBe(true);
     expect(apiTokenList().tokens[0]).toEqual(apiToken());
     expect(apiTokenInput().scope).toBe(apiToken().scope);
@@ -277,27 +338,5 @@ describe('wire fixtures', () => {
     expect(result.todo.done).toBe(true);
     expect(result.starsAdded).toBe(result.todo.stars);
     expect(result.starBalance).toBe(bank.balance + result.starsAdded);
-  });
-
-  it('draws a goal whose numbers agree with its cells', () => {
-    expect(goalStatus()).toEqual({ tone: 'ok', label: 'On track' });
-    expect(goalStatus({ tone: 'push', label: 'Behind' }).tone).toBe('push');
-    expect(vizCell({ state: 'planned' })).toEqual({ label: 'M', state: 'planned', height: 0 });
-
-    const viz = goalViz();
-    expect(viz.cells).toHaveLength(7);
-    expect(viz.cells.filter((cell) => cell.state === 'done')).toHaveLength(viz.filled);
-    expect(viz.cells.filter((cell) => cell.state !== 'open')).toHaveLength(viz.total);
-    for (const cell of viz.cells) {
-      expect(cell.height).toBeGreaterThanOrEqual(0);
-      expect(cell.height).toBeLessThanOrEqual(100);
-    }
-
-    const slice = goalSlice();
-    expect(slice.viz).toEqual(viz);
-    expect(slice.filled).toBe(viz.filled);
-    expect(slice.segments).toBe(viz.total);
-    expect(slice.filled).toBeLessThanOrEqual(slice.segments);
-    expect(personList().people.some((p) => p.id === slice.personId)).toBe(true);
   });
 });

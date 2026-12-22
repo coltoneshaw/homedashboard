@@ -23,6 +23,11 @@ describe('YearPage', () => {
     expect(screen.getByText('Draft until the retreat')).toBeVisible();
   });
 
+  it('says it is sample content', () => {
+    renderModule(goalsModule, { at: '/goals/year' });
+    expect(screen.getByText('This is sample content')).toBeVisible();
+  });
+
   it('names the goals under each part and says how the ones in trouble are going', () => {
     renderModule(goalsModule, { at: '/goals/year' });
     expect(screen.getByText('Date night, once a month · Behind')).toBeVisible();
@@ -36,6 +41,6 @@ describe('YearPage', () => {
     expect(screen.getByText('Weekly reset')).toBeVisible();
     expect(screen.getByText('Next: Dec 20')).toBeVisible();
     expect(screen.getByText('0 of 6 sessions')).toBeVisible();
-    expect(screen.getByText('Italy')).toBeVisible();
+    expect(screen.getByText('Camping trip')).toBeVisible();
   });
 });

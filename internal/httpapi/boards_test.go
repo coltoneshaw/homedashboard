@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -113,4 +114,66 @@ func TestBoards(t *testing.T) {
 		t.Fatalf("after forgetting: %+v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/boards/today", nil), http.StatusNotFound)
+}
+
+func TestBoardSchedule(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
+
+	week := func(masks ...int) []int {
+		h := make([]int, 7)
+		copy(h, masks)
+		return h
+	}
+	tile := func(id string, s *wire.Schedule) wire.BoardItem {
+		return wire.BoardItem{ID: id, Widget: "x.y", Size: "1x1", Schedule: s}
+	}
+	put := func(board *wire.Schedule, items ...wire.BoardItem) *http.Response {
+		return apitest.Do(t, parent, http.MethodPut, "/api/v1/boards/today", wire.BoardInput{Items: items, Schedule: board})
+	}
+
+	board := &wire.Schedule{Hours: week(0, 0, 0, 0, 0, 1<<24-1, 1<<24-1)}
+	off := &wire.Schedule{Hours: week(0xFF, 0, 0, 0, 0, 0, 1<<23), WhileOff: "closeUp"}
+	swap := &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "a"}
+	apitest.WantStatus(t, put(board, tile("a", nil), tile("b", off), tile("c", swap)), http.StatusOK)
+
+	got := apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/today", nil))
+	if !reflect.DeepEqual(got.Schedule, board) || got.Items[0].Schedule != nil ||
+		!reflect.DeepEqual(got.Items[1].Schedule, off) || !reflect.DeepEqual(got.Items[2].Schedule, swap) {
+		t.Fatalf("read back: board %+v, tiles %+v", got.Schedule, got.Items)
+	}
+
+	// Saving without schedules clears them: today's behaviour.
+	apitest.WantStatus(t, put(nil, tile("a", nil)), http.StatusOK)
+	got = apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/today", nil))
+	if got.Schedule != nil || got.Items[0].Schedule != nil {
+		t.Fatalf("schedules were kept: %+v", got)
+	}
+
+	refusals := map[string]struct {
+		board *wire.Schedule
+		items []wire.BoardItem
+		say   string
+	}{
+		"six days":            {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: []int{1, 1, 1, 1, 1, 1}, WhileOff: "closeUp"})}, "7 days"},
+		"a mask past 24 bits": {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1 << 24), WhileOff: "closeUp"})}, "24 bits"},
+		"no hours":            {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(), WhileOff: "closeUp"})}, "no hours"},
+		"no hours on a board": {&wire.Schedule{Hours: week()}, nil, "no hours"},
+		"whileOff on a board": {&wire.Schedule{Hours: week(1), WhileOff: "closeUp"}, nil, "only hours"},
+		"replace no one":      {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1), WhileOff: "replace"})}, "does not say which"},
+		"replace itself":      {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "a"})}, "itself"},
+		"replace a stranger":  {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "zz"})}, "not on this board"},
+		"replace each other": {nil, []wire.BoardItem{
+			tile("a", &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "b"}),
+			tile("b", &wire.Schedule{Hours: week(1), WhileOff: "replace", ReplaceWith: "a"}),
+		}, "each other"},
+		"closeUp naming a tile": {nil, []wire.BoardItem{tile("a", &wire.Schedule{Hours: week(1), WhileOff: "closeUp", ReplaceWith: "b"}), tile("b", nil)}, "closes up"},
+	}
+	for name, c := range refusals {
+		if detail := apitest.WantProblem(t, put(c.board, c.items...), http.StatusBadRequest); !strings.Contains(detail, c.say) {
+			t.Errorf("%s: %q, want it to say %q", name, detail, c.say)
+		}
+	}
 }

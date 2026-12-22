@@ -1,8 +1,8 @@
 # Family Home Dashboard: plan
 
-Updated 2026-12-22 to the accepted module queue and Colton's 22 December answers. Where this file and an older doc disagree, this file and `requirements.md` win. IDs in brackets refer to `docs/requirements.md`.
+Updated 2026-12-22 to the accepted module queue and the owner's 22 December answers. Where this file and an older doc disagree, this file and `requirements.md` win. IDs in brackets refer to `docs/requirements.md`.
 
-**Stack (D-5):** Colton's `go-mantine-homedashboard` template. Go with huma, Postgres via pgx and goose, React 19, Mantine 9 and TanStack Query, one distroless image. `make check` is the gate.
+**Stack (D-5):** the owner's `go-mantine-homedashboard` template. Go with huma, Postgres via pgx and goose, React 19, Mantine 9 and TanStack Query, one distroless image. `make check` is the gate.
 
 ## 1. The date
 
@@ -51,18 +51,18 @@ A module is done when:
 
 - Modules never import each other. They meet through typed contracts (`docs/modules.md`).
 - A tile is declared once, as a widget, and every board that shows it uses that declaration.
-- Outside connections are built against a recorded stand-in and show "not connected yet" without a key [DEV-8].
+- Outside connections are built against a recorded stand-in and leave out their widgets, from the wall and the gallery, until the connection is on [DEV-8]. The owner decided this on 22 December: it replaces the "not connected yet" notice on a tile.
 - Shared parts are built once, by Platform. A module does not build its own.
 
 ## 5. What each module is, as decided on 22 December
 
-- **Money.** YNAB only, on made-up data until Colton's key is in. Approving transactions and Actual Budget are out of the first version. Percentages and words on the wall, never an amount [FIN-2].
+- **Money.** YNAB only, on made-up data until the owner's key is in. Approving transactions and Actual Budget are out of the first version. Percentages and words on the wall, never an amount, for the family view and anyone who is not a parent [FIN-2]; amounts only to a parent behind the PIN [PRO-7].
 - **Goals.** All eight phases for 3 January. A miss must be easy to see on a year grid; that needs an approved design and does not hold the date.
 - **Chores.** A spin costs 20 stars. No weekly limit and no parent swap; the 14 December proposal is closed. The real wall starts empty and the parents fill in jobs, star values and rewards in Admin.
 - **Calendar.** Google Calendar is the only source; events typed into Admin are not built. A parent can add, change and remove events from the wall behind the PIN. "Time to leave" before an event is the first alert allowed to interrupt the screen; the doorbell pop-up comes after it.
 - **My page.** A person's own page. A parent's page also shows what is waiting on them as a parent.
 - **Today.** One board of widgets the whole family shares. It does not change layout by time of day and there is no Today per person.
-- **Meals.** Recipes come from Mealie on Colton's cluster; Crouton is left behind. The wall and Today show dinner only; breakfast and lunch show inside the Meals page and while planning the week.
+- **Meals.** Recipes come from Mealie on the owner's cluster; Crouton is left behind. The wall and Today show dinner only; breakfast and lunch show inside the Meals page and while planning the week.
 - **Admin.** Plain Mantine forms and tables at `/admin` for every module [ADM-5, ADM-6].
 - **House.** Kids use lights, scenes and speakers freely. Locks, the garage and the thermostat ask for a parent's PIN, and so does a scene that unlocks a door or opens the garage.
 - **Movies.** A kid's request waits for a parent. New releases are a widget that can be added to any board. The review queue starts empty; nothing is moved over from the old `household` app.
@@ -78,7 +78,7 @@ Wall screen (Pi 5, Chromium kiosk) ──device token──┐
 Phones / laptops ──Authentik SSO or enrolled──────┤
 n8n and scripts ──service token───────────────────┤
                                                    ▼
-                                    Traefik internal (silverhollow.xyz)
+                                    Traefik internal (example.com)
                                                    │
                                      dashboard (one container): Go API + embedded React UI,
                                      workers, live events, webhook delivery
@@ -107,7 +107,7 @@ n8n and scripts ──service token───────────────
 - A PIN is a lightweight sign-in as that person [PRO-11]. It works only on an enrolled device, never as an Authentik password [PRO-10]. Five wrong tries lock that person on that device for five minutes, doubling up to an hour.
 - The unlocked state ends after 90 idle seconds on the wall's own screens, after five idle minutes in Admin or on a phone or laptop, after thirty minutes regardless, and whenever the screen returns to the family view [PRO-7]. Only taps and typing count as activity, so a screen left open in Admin locks itself.
 - Authentik headers are trusted only when the feature is switched on, the request comes from the configured proxy, and it carries a shared secret the proxy adds after sign-in. The wall and the phones come through the same proxy, so the address alone is not proof.
-- The server decides what the wall may see. Parents-only goals are sent only as a count. A private goal is sent only as "A private goal" [GOL-18]. Health calendar entries are sent as "Appointment". Money goals are sent as words, boxes and months, never amounts [FIN-2].
+- The server decides what the wall may see. Parents-only goals are sent only as a count. A private goal is sent only as "A private goal" [GOL-18]. Health calendar entries are sent as "Appointment". Money goals are sent as words, boxes and months, never amounts [FIN-2]; Money's budget carries amounts only when the reader is a parent [PRO-7].
 - A private goal is private from the other parent too. To make that true, a parent's PIN can be changed only by that parent; a forgotten one is reset from the command line. Parents can always reset a kid's PIN.
 - The first parent and the first screen are created from the command line, so a real install never needs the sample family.
 - In this build people are kept in the dashboard's own table with a field linking each to an Authentik user. Making Authentik the source of truth waits for the cluster work [PRO-9, PRO-12].
@@ -155,4 +155,4 @@ n8n and scripts ──service token───────────────
 4. Hardware: touchscreen within the $1,000 budget, Pi 5 kiosk image, mount, microphone, and a light and presence sensor for Home Assistant if none is in the living room.
 5. Where image builds live, and the Authentik group design [PRO-9].
 
-Decided: hostname `home.silverhollow.xyz`.
+Decided: the hostname is supplied at deploy time; the repo uses the placeholder `home.example.com`.

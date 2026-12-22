@@ -1,8 +1,10 @@
 import { Box, Group, Indicator, Stack, VisuallyHidden } from '@mantine/core';
-import { IconArrowsMaximize } from '@tabler/icons-react';
+import { IconArrowsMaximize, IconClock, IconClockOff } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
 import { use } from 'react';
 import type { ReactNode } from 'react';
+import { Badge } from '../base/Badge';
+import { Icon } from '../base/Icon';
 import { Text } from '../base/Text';
 import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
@@ -16,6 +18,7 @@ const variants = {
   plain: 'surface',
   quiet: 'lane',
   dark: 'contrast',
+  night: 'night',
   sun: 'accent',
   empty: 'dashed',
   group: 'group',
@@ -109,6 +112,10 @@ export function Tile({
     );
   }
   const arranging = frame?.arranging;
+  // A tile that is off right now stays on the page, dashed, whatever it is otherwise.
+  const isOff = frame?.when?.isOff === true;
+  const owned = color ? 'fill' : variants[tone];
+  const surface = isOff ? 'dashed' : owned;
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
   return (
@@ -131,24 +138,38 @@ export function Tile({
     >
       <Panel
         p={tone === 'group' && !color ? 0 : 'lg'}
+        miw={0}
         h="100%"
-        kind={color ? 'fill' : variants[tone]}
-        {...(color ? { bg: color } : {})}
-        {...(isRaised && tone !== 'dark' ? { shadow: 'md' } : {})}
+        kind={surface}
+        {...(color && !isOff ? { bg: color } : {})}
+        {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
       >
         {/* What is inside a tile is not in the board's place; only the tile is. */}
         <TileFrameContext value={undefined}>
-          <Stack gap="md" h="100%">
+          <Stack gap="md" h="100%" miw={0}>
             {label ? (
-              <Group justify="space-between" wrap="nowrap">
-                <Text kind="label">{label}</Text>
-                <Group gap="sm" wrap="nowrap">
+              <Group justify="space-between" wrap="nowrap" miw={0}>
+                <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+                  {label}
+                </Text>
+                <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
                   {hint ? (
-                    <Text size="sm" tone="quiet">
+                    <Text size="sm" tone="quiet" truncate="end">
                       {hint}
                     </Text>
                   ) : null}
                   {actions}
+                  {frame?.when ? (
+                    <Badge
+                      tone={frame.when.isOff ? 'plain' : 'family'}
+                      size="lg"
+                      leftSection={
+                        <Icon of={frame.when.isOff ? IconClockOff : IconClock} size="xs" />
+                      }
+                    >
+                      {frame.when.words}
+                    </Badge>
+                  ) : null}
                   {onOpen ? (
                     // Kept, and switched off, while arranging: a tile is the same size either way.
                     <IconButton

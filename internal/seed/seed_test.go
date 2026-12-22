@@ -56,10 +56,10 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 		t.Fatal(err)
 	}
 	want := []struct{ name, initial, color, role, birthday string }{
-		{"Colton", "C", "#9ec9ff", "parent", "03-09"},
-		{"Haley", "H", "#ffb3d4", "parent", "06-21"},
-		{"Philip", "P", "#9be7b8", "kid", "09-12"},
-		{"Winston", "W", "#cbb8ff", "kid", "04-18"},
+		{"Alex", "A", "#9ec9ff", "parent", "01-01"},
+		{"Jo", "J", "#ffb3d4", "parent", "01-01"},
+		{"Fi", "F", "#9be7b8", "kid", "01-01"},
+		{"Wren", "W", "#cbb8ff", "kid", "01-01"},
 	}
 	if len(people) != len(want) {
 		t.Fatalf("%d people, want %d", len(people), len(want))
@@ -70,18 +70,18 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 			p.Birthday == nil || !strings.HasSuffix(p.Birthday.String(), "-"+w.birthday) {
 			t.Errorf("person %d: %+v, want %+v", i, p, w)
 		}
-		// The parents have the sample PINs; the kids have none.
-		if p.HasPin() != (p.Role == "parent") {
+		// Everyone has a sample PIN.
+		if !p.HasPin() {
 			t.Errorf("%s: has a PIN = %v", p.Name, p.HasPin())
 		}
 	}
-	for name, pin := range map[string]string{"Colton": "1234", "Haley": "4321"} {
+	for name, pin := range map[string]string{"Alex": "1234", "Jo": "4321", "Fi": "2580", "Wren": "1357"} {
 		p, _ := f.db.PersonByName(ctx, name)
 		if ok, err := auth.VerifyPIN(pin, *p.PinHash); err != nil || !ok {
 			t.Errorf("%s's PIN is not %s: %v", name, pin, err)
 		}
 	}
-	if len(result.PINs) != 2 || result.PINs[0] != (seed.SamplePIN{Name: "Colton", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Haley", PIN: "4321"}) {
+	if len(result.PINs) != 4 || result.PINs[0] != (seed.SamplePIN{Name: "Alex", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Jo", PIN: "4321"}) || result.PINs[2] != (seed.SamplePIN{Name: "Fi", PIN: "2580"}) || result.PINs[3] != (seed.SamplePIN{Name: "Wren", PIN: "1357"}) {
 		t.Errorf("printed PINs: %+v", result.PINs)
 	}
 
@@ -93,12 +93,12 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 	if len(devices) != 1 || devices[0].Name != "Living room wall" || devices[0].Kind != "wall" {
 		t.Fatalf("devices: %+v", devices)
 	}
-	token, found := strings.CutPrefix(result.EnrollURL, "http://wall.test/enroll#")
+	code, found := strings.CutPrefix(result.EnrollURL, "http://wall.test/enroll#")
 	if !found {
 		t.Fatalf("enrol link %q", result.EnrollURL)
 	}
-	if d, err := f.db.DeviceByTokenHash(ctx, auth.HashToken(token)); err != nil || d.ID != devices[0].ID {
-		t.Errorf("the printed link does not enrol the wall: %v", err)
+	if !strings.HasPrefix(code, "hde_") {
+		t.Errorf("the printed link carries %q, not an enrol code", code)
 	}
 	if tokens, _ := f.db.APITokenList(ctx); len(tokens) != 0 {
 		t.Errorf("the seed made service tokens: %+v", tokens)
@@ -162,9 +162,13 @@ func TestSeedRunsTwiceSafely(t *testing.T) {
 	if second.EnrollURL == first.EnrollURL {
 		t.Error("a reset kept the old device token")
 	}
-	oldToken := strings.TrimPrefix(first.EnrollURL, "http://wall.test/enroll#")
-	if _, err := f.db.DeviceByTokenHash(t.Context(), auth.HashToken(oldToken)); !errors.Is(err, store.ErrNotFound) {
+	oldCode := strings.TrimPrefix(first.EnrollURL, "http://wall.test/enroll#")
+	if _, _, err := f.auth.EnrolDevice(t.Context(), oldCode); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("the old enrol link still works after a reset: %v", err)
+	}
+	newCode := strings.TrimPrefix(second.EnrollURL, "http://wall.test/enroll#")
+	if _, token, err := f.auth.EnrolDevice(t.Context(), newCode); err != nil || token == newCode {
+		t.Errorf("the printed link does not enrol the wall: %v", err)
 	}
 
 	// And a third time, to be sure a reset leaves a database a reset can
@@ -219,7 +223,7 @@ func TestFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(people) != 4 || people[0].Name != "Colton" || people[1].Name != "Haley" || people[2].Name != "Philip" || people[3].Name != "Winston" {
+	if len(people) != 4 || people[0].Name != "Alex" || people[1].Name != "Jo" || people[2].Name != "Fi" || people[3].Name != "Wren" {
 		t.Fatalf("family: %+v", people)
 	}
 	for i, p := range people {

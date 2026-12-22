@@ -31,12 +31,14 @@ export function ComingUp({ days }: ComingUpProperties) {
     <Tile label="Coming up" h="100%">
       <SimpleGrid cols={{ base: 1, sm: days.length }} spacing="md">
         {days.map((day) => (
-          <Stack key={day.date} gap="xs" align="flex-start">
+          <Stack key={day.date} gap="xs" align="flex-start" miw={0} maw="100%">
             <Title order={4}>{day.weekday}</Title>
             {day.lines.map((line) => (
-              <Group key={line.id} gap="xs" wrap="nowrap">
+              <Group key={line.id} gap="xs" wrap="nowrap" miw={0} maw="100%">
                 <PersonDots colors={line.colors} />
-                <Text size="sm">{line.text}</Text>
+                <Text size="sm" truncate miw={0}>
+                  {line.text}
+                </Text>
               </Group>
             ))}
             <Text size="sm" tone="quiet">

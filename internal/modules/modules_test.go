@@ -163,7 +163,7 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 	}
 	for name, got := range map[string]any{
 		"events": src.Events, "weather": src.Weather, "dinners": src.Dinners,
-		"goals": src.Goals, "chores": src.Chores, "year": src.Year,
+		"chores": src.Chores, "year": src.Year,
 	} {
 		if got == nil {
 			t.Errorf("nobody offers %s", name)

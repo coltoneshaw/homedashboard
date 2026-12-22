@@ -31,17 +31,18 @@ func TestDeviceLifecycle(t *testing.T) {
 		created.Device.IdleSeconds != nil || created.Device.LastSeenAt != nil || !created.Device.CreatedAt.Equal(testNow) {
 		t.Fatalf("created: %+v", created.Device)
 	}
-	if !strings.HasPrefix(created.Token, "hdd_") || created.EnrollURL != testPublicURL+"/enroll#"+created.Token {
-		t.Fatalf("token %q, enrol link %q", created.Token, created.EnrollURL)
+	createdCode := strings.TrimPrefix(created.EnrollURL, testPublicURL+"/enroll#")
+	if !strings.HasPrefix(createdCode, "hde_") || strings.Contains(mustJSON(t, created), "hdd_") {
+		t.Fatalf("enrol link %q, answer %s", created.EnrollURL, mustJSON(t, created))
 	}
 	if got := events(); !slices.Equal(got, []string{"device.created: devices"}) {
 		t.Fatalf("events after create: %v", got)
 	}
 	id := itoa(created.Device.ID)
 
-	// The token works, and is nowhere in the list.
+	// The code works, and no token is anywhere in the list.
 	tablet := ts.Anonymous()
-	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: created.Token}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: createdCode}), http.StatusNoContent)
 	if s := getSession(t, tablet); s.Kind != "device" {
 		t.Fatalf("the enrolled tablet: %+v", s)
 	}
@@ -82,16 +83,16 @@ func TestDeviceLifecycle(t *testing.T) {
 	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/devices/"+id+"/rotate", nil)
 	apitest.WantStatus(t, resp, http.StatusOK)
 	rotated := apitest.Decode[wire.DeviceCreated](t, resp)
-	if rotated.Token == created.Token || !strings.HasPrefix(rotated.Token, "hdd_") ||
-		rotated.EnrollURL != testPublicURL+"/enroll#"+rotated.Token || rotated.Device.ID != created.Device.ID {
+	rotatedCode := strings.TrimPrefix(rotated.EnrollURL, testPublicURL+"/enroll#")
+	if rotatedCode == createdCode || !strings.HasPrefix(rotatedCode, "hde_") || rotated.Device.ID != created.Device.ID {
 		t.Fatalf("rotated: %+v", rotated)
 	}
 	if got := events(); !slices.Equal(got, []string{"device.updated: devices"}) {
 		t.Fatalf("events after rotate: %v", got)
 	}
 	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodGet, "/api/v1/people", nil), http.StatusUnauthorized)
-	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: created.Token}), http.StatusUnauthorized)
-	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: rotated.Token}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: createdCode}), http.StatusUnauthorized)
+	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: rotatedCode}), http.StatusNoContent)
 	apitest.WantStatus(t, apitest.Do(t, tablet, http.MethodGet, "/api/v1/people", nil), http.StatusOK)
 
 	// Revoke.

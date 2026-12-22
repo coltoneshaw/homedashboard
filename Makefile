@@ -123,16 +123,16 @@ LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
 #   is-port    1 to 5 digits, no leading zero (08080 would be 8080 to Go and Vite)
 #   is-ident   a lower-case identifier of at most 63 characters
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
-DIGITS := 0 1 2 3 4 5 6 7 8 9
-LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
-UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
-drop-chars = $(if $(2),$(call drop-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-spread     = $(if $(2),$(call spread,$(subst $(firstword $(2)),$(firstword $(2)) ,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
-exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip $(1)),,$(1)),,yes)),yes)
-is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
-is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
-is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
-port-of    = $(lastword $(subst :, ,$(1)))
+override DIGITS := 0 1 2 3 4 5 6 7 8 9
+override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
+override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+override drop-chars = $(if $(2),$(call drop-chars,$(subst $(firstword $(2)),,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+override spread     = $(if $(2),$(call spread,$(subst $(firstword $(2)),$(firstword $(2)) ,$(1)),$(wordlist 2,$(words $(2)),$(2))),$(1))
+override exact      = $(if $(and $(filter 1,$(words $(1))),$(if $(subst $(strip $(1)),,$(1)),,yes)),yes)
+override is-port    = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(DIGITS)),,yes),$(filter-out 0%,$(1))),$(if $(word 6,$(call spread,$(1),$(DIGITS))),,yes))
+override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(DIGITS) _),,yes),$(filter-out $(addsuffix %,$(DIGITS)),$(1))),$(if $(word 64,$(call spread,$(1),$(LOWER) $(DIGITS) _)),,yes))
+override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
+override port-of    = $(lastword $(subst :, ,$(1)))
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
 # worker-guard's check of DEV_DB covers it. One supplied from outside that
@@ -158,7 +158,10 @@ export DB_PORT
 # TEST_DB_CLUSTER, so a worker's tests never run on another worker's server.
 TEST_DB_PORT    ?= $(if $(WORKER),$(shell echo $$(( 5460 + $(WORKER) ))),5450)
 TEST_DB_CLUSTER ?= $(APP)-test$(if $(WORKER),-w$(WORKER))
-TEST_DB_PROJECT := $(APP)-test$(if $(WORKER),-w$(WORKER))
+# override: the project test-db-down stops is never taken from the command
+# line or the environment, with or without WORKER (without it, a stray value
+# could stop the shared dev Postgres).
+override TEST_DB_PROJECT := $(APP)-test$(if $(WORKER),-w$(WORKER))
 export TEST_DATABASE_URL ?= postgres://$(APP):$(APP)@127.0.0.1:$(TEST_DB_PORT)/postgres?sslmode=disable
 export TEST_DB_PORT
 export TEST_DB_CLUSTER
@@ -418,7 +421,7 @@ ports: ## This checkout's dev database, ports and test server
 # the recipe of every target that uses these values, so -n, -k, -j, -i and
 # -o worker-guard cannot run the command without it. worker-guard runs it
 # early, so that without -j or -o a refusal comes before anything is started.
-worker-check = $(if $(WORKER),$(strip \
+override worker-check = $(if $(WORKER),$(strip \
   $(if $(call is-ident,$(DEV_DB)),,$(error WORKER=$(WORKER) but DEV_DB is not a lower-case identifier of at most 63 characters, got '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB is the household's database '$(HOUSEHOLD_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
   $(if $(filter postgres template0 template1,$(DEV_DB)),$(error WORKER=$(WORKER) but DEV_DB cannot be '$(DEV_DB)'. Unset DEV_DB: the worker's own is $(APP)_w$(WORKER))) \
@@ -432,6 +435,48 @@ worker-check = $(if $(WORKER),$(strip \
 
 worker-guard:
 	@$(worker-check)
+
+# Without WORKER, the three targets that destroy or roll back data (db-recreate,
+# migrate-down and seed with --reset) refuse the household's database: DEV_DB
+# equal to HOUSEHOLD_DB (the main checkout, or DEV_DB=homedashboard), and a
+# DATABASE_URL from outside make, which migrate-down and seed (and the migrate
+# at the end of db-recreate) connect to instead of DEV_DB. With WORKER set
+# worker-check already covers both, since DATABASE_URL is rebuilt from DEV_DB.
+# The one way through is HOUSEHOLD_OK=yes on the command line, never the
+# environment: `make migrate-down HOUSEHOLD_OK=yes`.
+# Like worker-check it is a make function written into each recipe, so -n, -k,
+# -j and -o cannot run the command without it.
+# This guard is there to catch accidents, not someone set on getting round it.
+# MAKEFLAGS=HOUSEHOLD_OK=yes or GNUMAKEFLAGS=HOUSEHOLD_OK=yes in the environment
+# would give HOUSEHOLD_OK the origin "command line", and other things the
+# environment can hand make (a variable of any name, an --eval, MAKEFILES) can
+# switch the check off the same way. So household-check refuses a guarded
+# target when make's starting environment has: a word with = or a backslash in
+# it, a --, an --eval or -E, or the environment-overrides flag (-e, also inside
+# a bundle like -ke, or as the first word without a dash) in MAKEFLAGS or
+# GNUMAKEFLAGS, or a non-empty MAKEFILES. Plain flags such as -k or -j4 are
+# fine. Any short-flag word containing e or E is refused, which is more than
+# needed and on purpose. An eval or MAKEFILES runs before this file is read, so
+# every function the guard uses is defined with override: nothing from the
+# environment, an eval or a makefile can redefine it. It reads that environment from /proc (Linux
+# only; without /proc this refusal does not fire), because newer make versions
+# export command-line variables back to $(shell) as MAKEFLAGS.
+# It does not look at MAKELEVEL, which the environment can set too. No sub-make
+# runs a guarded target, so none needs an inherited opt-in.
+override household-env-pattern = ^(GNU)?MAKEFLAGS=[[:space:]]*[^-=\\[:space:]]*[eE]|^(GNU)?MAKEFLAGS=([^[:space:]]*[[:space:]]+)*(--|[^[:space:]]*[=\\][^[:space:]]*|-[^-[:space:]]*[eE][^[:space:]]*|--e[^[:space:]]*)([[:space:]].*)?$$|^MAKEFILES=.
+# The read runs once, at parse time, in /bin/sh with fixed flags and an absolute
+# grep: bash's startup file and function variables, make's shell flags and PATH
+# in the environment cannot make it report nothing, and grep runs with LC_ALL=C
+# so the locale in the environment cannot make the pattern miss. SHELL goes back
+# to bash straight after.
+override SHELL := /bin/sh
+override .SHELLFLAGS := -c
+override household-in-env := $(strip $(shell LC_ALL=C /usr/bin/grep -azqE '$(household-env-pattern)' /proc/$$PPID/environ 2>/dev/null && echo yes))
+override SHELL := /bin/bash
+override household-check = $(if $(household-in-env),$(error The environment sets make up to skip this check: MAKEFLAGS or GNUMAKEFLAGS has a variable assignment, --, an eval, the environment-overrides flag or a backslash, or MAKEFILES is set. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
+  $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
+  $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))
+override seed-check = $(if $(findstring reset,$(SEED_ARGS)),$(call household-check,seed with --reset))
 
 # The dev Postgres is one container every checkout and worker shares, so a
 # worker never stops or resets it: with WORKER set, db-down and db-reset
@@ -465,7 +510,7 @@ run: worker-guard ## Run the server once against the dev database, on LISTEN_ADD
 # The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
-	@$(worker-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
+	@$(worker-check)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)
 
 # ── Database ────────────────────────────────────────
 # One Postgres container serves every checkout's dev database. db-down and
@@ -507,7 +552,7 @@ db-create: worker-guard dev-db-name-check ## Create the DEV_DB database when it 
 	fi
 
 db-recreate: worker-guard dev-db-name-check ## Drop and recreate DEV_DB only, then migrate it
-	@$(worker-check)$(dev-db-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
+	@$(worker-check)$(call household-check,db-recreate)$(dev-db-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(DEV_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(DEV_DB)
 	@echo "==> recreated database $(DEV_DB)"
 	@$(MAKE) --no-print-directory migrate
@@ -516,7 +561,7 @@ migrate: worker-guard ## Apply pending migrations to DEV_DB
 	@$(worker-check)go run ./cmd/$(APP)-migrate up
 
 migrate-down: worker-guard ## Roll back one migration on DEV_DB
-	@$(worker-check)go run ./cmd/$(APP)-migrate down
+	@$(worker-check)$(call household-check,migrate-down)go run ./cmd/$(APP)-migrate down
 
 migrate-status: worker-guard ## List migrations on DEV_DB
 	@$(worker-check)go run ./cmd/$(APP)-migrate status

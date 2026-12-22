@@ -1,5 +1,6 @@
-import { useFamily, useFrame } from '@/shared/board';
-import { sampleDate, sampleNowMinutes, samplePersonDays } from './meFixtures';
+import { useFamily, useFrame, useNow } from '@/shared/board';
+import { sampleWeekFor } from '@/shared/sample/sampleWeek';
+import { samplePersonDaysFor } from './meFixtures';
 import { MyDay, WhatsNext } from './MyDay';
 import { QuickTodos } from './QuickTodos';
 import { useTodos } from './todosStore';
@@ -10,8 +11,11 @@ The person a board is for and their day, or nothing on a board that is nobody's.
 function useMine() {
   const personId = useFrame()?.personId;
   const person = useFamily().people.find((candidate) => candidate.id === personId);
-  const day = samplePersonDays.find((candidate) => candidate.id === personId);
-  return person && day ? { person, day } : undefined;
+  const now = useNow();
+  const tonight = sampleWeekFor(now.today).find((slot) => slot.isToday);
+  const dinner = tonight && 'dinner' in tonight ? tonight.dinner.title : undefined;
+  const day = samplePersonDaysFor(dinner).find((candidate) => candidate.id === personId);
+  return person && day ? { person, day, now } : undefined;
 }
 
 /**
@@ -23,8 +27,8 @@ export function MyDayTile() {
   return (
     <MyDay
       events={mine.day.events}
-      now={sampleNowMinutes}
-      date={sampleDate}
+      now={mine.now.minutes}
+      date={mine.now.date}
       isBig={mine.person.isKid}
     />
   );
@@ -35,7 +39,7 @@ The very next thing in a person's day, in the biggest type on the screen.
 */
 export function WhatsNextTile() {
   const mine = useMine();
-  return mine ? <WhatsNext events={mine.day.events} now={sampleNowMinutes} /> : null;
+  return mine ? <WhatsNext events={mine.day.events} now={mine.now.minutes} /> : null;
 }
 
 /**

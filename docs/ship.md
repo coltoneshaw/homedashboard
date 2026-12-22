@@ -19,18 +19,9 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 - Squash only: the repository allows nothing else, and the squashed commit takes the pull request's title.
 - Every CI check is green first. A red check is fixed on the branch, never merged around.
 - `gh pr merge <n> --squash`.
+- An ordinary pull request is squash-merged by whoever gives its last needed review, in the same run, once `go`, `web`, `image` and `e2e` are green. No label is needed.
 
-## Queue a PR
-
-Instead of merging by hand, add the `queue` label to a pull request once its reviews are recorded. The queue (`.github/workflows/merge-queue.yml`) never decides readiness; the owner or steward does.
-
-- It takes queued pull requests one at a time, oldest label first, and only while `go`, `web`, `image` and `e2e` are green on main.
-- It updates the branch from main, runs CI on the new head, and squash-merges when the three checks pass. The pull request title is the commit title. It then starts CI and the release PR update on main.
-- It runs when a label is added, after CI runs, every 10 minutes, or by hand (Actions, Merge queue, Run workflow).
-
-A comment starting "left the queue:" means the label was removed and the PR was skipped: a conflict with main, a failed or timed-out check (named), a fork PR, or a refused merge. Fix it and add the label again.
-
-To pull a PR out, remove the `queue` label. Do this before pushing to its branch.
+The merge queue is disabled. Do not add a `queue` label.
 
 ## 3. Release
 
@@ -61,11 +52,12 @@ Only a published release is deployed, by its tag or the digest in its notes, nev
 
 - Every action in `release.yml` and `release-please.yml` is pinned to a commit SHA with its version in a comment. Dependabot keeps them current; check the SHA belongs to the tag when it bumps one.
 - `release-please.yml` only runs in `coltoneshaw/homedashboard`, and only once `RELEASE_APP_CLIENT_ID` is set. The App's key is read by that one step.
-- The App can create tags, so a tag ruleset on `v*` (only the App may create, nobody may update or delete) is what stops anyone else starting `release.yml`. That setting is Colton's to make.
+- The App can create tags, so a tag ruleset on `v*` (only the App may create, nobody may update or delete) is what stops anyone else starting `release.yml`. That setting is the owner's to make.
 
 ## Rules for agents
 
-- Merge a pull request, the release pull request included, only when a person asked for it in the task.
+- Squash-merge an ordinary pull request when you give its last needed review and `go`, `web`, `image` and `e2e` are green, with no label.
+- Merge the release pull request only when the owner asks for it.
 - Never push to main, and never push, move or delete a `v*` tag.
 - Never skip or weaken a failing check to get a release out.
-- Changes to the workflows or this path need Colton's approval.
+- Changes to the workflows or this path need the owner's approval.

@@ -5,6 +5,8 @@
 
 .mark {
   flex: 1;
+  /* A flex item will not shrink below its letter unless told; twelve months then run off a phone. */
+  min-width: 0;
   max-width: var(--drawing-mark, calc(var(--mantine-spacing-xl) * 2.5));
   aspect-ratio: 1;
   display: grid;
