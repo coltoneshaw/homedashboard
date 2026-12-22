@@ -115,7 +115,7 @@ in Admin. It asks for one code when it opens and never again by itself; when
 the code runs out it says so and waits for "New code". It reads no household
 data, because it has none.
 */
-export function ClaimScreen({ serverClock }: { serverClock?: ServerClock }) {
+export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undefined }) {
   const clock = useClock();
   // The code runs out on the server's clock. A wall's own clock may be wrong,
   // so time is the server's last word plus what this screen has counted since.
