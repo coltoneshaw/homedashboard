@@ -3,6 +3,9 @@ import { defineModule } from '@/shared/board';
 import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
 import {
+  activityWidget,
+  allWidget,
+  dueWidget,
   goalSheet,
   goalWidget,
   keptWidget,
@@ -27,7 +30,16 @@ export const goalsModule = defineModule({
     { path: '/goals/reset', Component: ResetPage, title: 'Sunday reset', parent: '/goals' },
     { path: '/goals/:personId?', Component: GoalsPage },
   ],
-  widgets: [yearWidget, goalWidget, keptWidget, myGoalsWidget, moneyGoalsWidget],
+  widgets: [
+    yearWidget,
+    goalWidget,
+    keptWidget,
+    myGoalsWidget,
+    moneyGoalsWidget,
+    allWidget,
+    dueWidget,
+    activityWidget,
+  ],
   sheets: [goalSheet],
   admin: [
     {
