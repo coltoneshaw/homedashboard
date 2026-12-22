@@ -221,6 +221,14 @@ func TestHouseholdOptIn(t *testing.T) {
 		{"GNUMAKEFLAGS=--eval"},
 		{"MAKEFLAGS=-E x:=1"},
 		{"MAKEFILES=/dev/null"},
+		{"MAKEFLAGS=e"},
+		{"MAKEFLAGS=-e"},
+		{"MAKEFLAGS=-ke"},
+		{"GNUMAKEFLAGS=-j4e"},
+		{"MAKEFLAGS=--environment-overrides"},
+		{"GNUMAKEFLAGS=--en"},
+		{`MAKEFLAGS=-k --ev\al x:=1`},
+		{`MAKEFLAGS=-k a\ b`},
 	} {
 		for _, d := range destructive {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
@@ -235,6 +243,40 @@ func TestHouseholdOptIn(t *testing.T) {
 		out, err := runMake(t, env, "migrate-down", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes")
 		if err != nil {
 			t.Fatalf("%q must not stop the opt-in: %v\n%s", env, err, out)
+		}
+	}
+	// With environment overrides on, an environment variable named after the
+	// guard's own must have no effect: the guard is refused or still holds.
+	for _, name := range []string{"household-check", "household-in-env", "household-env-pattern", "seed-check", "worker-check", "is-ident", "exact", "spread", "drop-chars", "HOUSEHOLD_DB", "DIGITS"} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, []string{"MAKEFLAGS=e", name + "="}, args...); err == nil {
+				t.Fatalf("%s with -e and %s in the environment must be refused:\n%s", d.name, name, out)
+			}
+		}
+	}
+	// An eval or a MAKEFILES file whose text redefines the guard is refused,
+	// and even if it were read, override keeps the guard's own definitions.
+	mk := filepath.Join(t.TempDir(), "evil.mk")
+	if err := os.WriteFile(mk, []byte("household-check=\nhousehold-in-env=\nseed-check=\nworker-check=\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, env := range [][]string{
+		{"MAKEFILES=" + mk},
+		{"MAKEFLAGS=--eval=household-check="},
+		{"GNUMAKEFLAGS=--eval=household-in-env="},
+	} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, env, args...); err == nil {
+				t.Fatalf("%s with %q must be refused:\n%s", d.name, env, out)
+			}
+		}
+	}
+	for _, d := range destructive {
+		args := append(append([]string{}, d.args...), "DEV_DB=homedashboard", "household-check=", "household-in-env=", "seed-check=")
+		if out, err := runMake(t, nil, args...); err == nil {
+			t.Fatalf("%s must not let the command line redefine the guard:\n%s", d.name, out)
 		}
 	}
 	// From the environment it is not accepted.
