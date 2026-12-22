@@ -103,14 +103,14 @@ type familyMember struct {
 var family = []familyMember{
 	{"Alex", "A", "#9ec9ff", auth.RoleParent, dates.New(1990, time.January, 1), "1234"},
 	{"Jo", "J", "#ffb3d4", auth.RoleParent, dates.New(1990, time.January, 1), "4321"},
-	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2016, time.January, 1), ""},
-	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2019, time.January, 1), ""},
+	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2016, time.January, 1), "2580"},
+	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2019, time.January, 1), "1357"},
 }
 
 // Family creates the four sample people (Alex and Jo, parents; Fi
 // and Wren, kids) and returns them in order. They have no PINs: a test
 // that needs one sets it with tiny hash parameters, and Run sets the sample
-// ones.
+// ones (1234, 4321, 2580 and 1357; no two alike).
 func Family(ctx context.Context, db *store.DB) ([]store.Person, error) {
 	people := make([]store.Person, 0, len(family))
 	for i, m := range family {

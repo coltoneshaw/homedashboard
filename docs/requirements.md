@@ -22,7 +22,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | D-4 | Apple Reminders is skipped (no server API) | Proposed |
 | D-5 | Built from the owner's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
 | D-7 | The existing `household` Go app (kids' Plex review queue) is pulled into this dashboard as a module | Decided |
-| D-8 | Hostname is `home.silverhollow.xyz` | Decided |
+| D-8 | Hostname is supplied at deploy time (placeholder `home.example.com` in the repo) | Decided |
 | D-6 | First deliverable is a plan, no code until it is agreed | Decided |
 
 ## 3. Requirements
@@ -283,15 +283,15 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 | App conventions | bjw-s `app-template` HelmRelease, iSCSI PVC, VolSync backups, SOPS secrets, non-root containers, pinned image tags | Follow `beekeeper/docs/ADDING-AN-APP.md` |
 | Ingress and auth | Traefik internal (LAN) with Authentik forward-auth; Traefik external needs a device certificate | Phones and laptops get SSO for free. The kiosk needs its own way in |
 | Database | CloudNativePG operator in use by several apps | Postgres is available the standard way |
-| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.silverhollow.xyz`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
+| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.example.com`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
 | Local AI limits | One model loaded at a time, one request at a time; idle models unload after 10 minutes | First voice request after idle will be slow while the model loads |
 | Speech-to-text | Nothing deployed (no Whisper or similar found) | Must be added for the mic feature |
 | AI roadmap | Cluster notes say the AI stack is due to be rearchitected | Talk to LiteLLM only, never to Ollama directly, so the change doesn't break the dashboard |
-| Home Assistant | HAOS virtual machine at `ha.silverhollow.xyz`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
+| Home Assistant | HAOS virtual machine at `ha.example.com`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
 | Photos | Immich running, about 22k assets; iCloud stays primary and Immich is the independent copy | Use the Immich API with a read-only key |
-| Budget | Actual Budget deployed at `actual.silverhollow.xyz`; YNAB still in use with an API key | Both are reachable |
+| Budget | Actual Budget deployed at `actual.example.com`; YNAB still in use with an API key | Both are reachable |
 | Notifications | ntfy running | Candidate for pushing recipes and reminders to phones |
-| Existing dashboard | `household` Go app at `household.silverhollow.xyz` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
+| Existing dashboard | `household` Go app at `household.example.com` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
 
 ## 6. Interview log
 

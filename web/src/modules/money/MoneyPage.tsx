@@ -1,5 +1,7 @@
+import { useSearchParams } from 'react-router';
 import { BoardPage, useNow, useSession } from '@/shared/board';
 import { monthName } from './budgetWords';
+import { KidMoneyGate } from './KidMoneyGate';
 import { KidMoneyPage } from './KidMoneyPage';
 import { moneyDefaults } from './moneyDefaults';
 
@@ -15,6 +17,14 @@ whoever opens it is sent, are both the server's answer to who is asking
 (`docs/visibility.md`): to begin with, the parents alone.
 */
 export function MoneyPage() {
+  const kid = Number(useSearchParams()[0].get('kid'));
+  // `/money?kid=3` is that kid's own page: it asks for their PIN at the wall.
+  // This comes before the session-kid check below, so the gate stays mounted
+  // when the right PIN turns the session into that kid's, and can end it.
+  return Number.isSafeInteger(kid) && kid > 0 ? <KidMoneyGate personId={kid} /> : <OwnMoneyPage />;
+}
+
+function OwnMoneyPage() {
   const { today } = useNow();
   const session = useSession().data;
   // A kid, on their own phone or after their own PIN at the wall, is sent
