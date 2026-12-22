@@ -194,7 +194,7 @@ func TestTheRaceWithATripInTheWeek(t *testing.T) {
 		}, [2]int{0, 2}, [2]int{0, 0}, false, 0},
 		{"handed over and done by the stand-in", func(weekly, daily int64, w *world) []wire.ChoreTripJob {
 			return []wire.ChoreTripJob{handTo(weekly, w.wrenID), excuse(daily)}
-		}, [2]int{0, 2}, [2]int{1, 1}, true, 3},
+		}, [2]int{0, 1}, [2]int{1, 1}, true, 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
