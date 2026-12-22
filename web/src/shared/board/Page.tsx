@@ -6,6 +6,7 @@ import type { Module, ModuleRoute } from './module';
 import { useRegistry } from './registry';
 import { SampleNote } from './SampleNote';
 import { Screen } from './Screen';
+import { StayContext } from './useIdle';
 
 interface Place {
   module: Module;
@@ -65,6 +66,12 @@ interface PageProperties extends Pick<Frame, 'people' | 'faces'> {
   clock on Today. The trail and the way back are not drawn with it.
   */
   header?: ReactNode;
+  /**
+  `'long'` on a page read without touching the screen (a review the family
+  talks through): whoever is here is kept for a PIN session's idle time
+  (`pinIdleSeconds`) instead of the screen's own. Left out, the screen's.
+  */
+  stay?: 'long';
   children: ReactNode;
 }
 
@@ -86,6 +93,7 @@ export function Page({
   actions,
   controls,
   header,
+  stay,
   children,
   ...frame
 }: PageProperties) {
@@ -134,24 +142,26 @@ export function Page({
   );
 
   return (
-    <Screen
-      active={here?.module.nav?.to ?? ''}
-      header={
-        header ??
-        (lead ? (
-          <Group gap="md" wrap="nowrap" align="center">
-            {lead}
-            <Box flex={1} miw={0}>
-              {bar}
-            </Box>
-          </Group>
-        ) : (
-          bar
-        ))
-      }
-      {...frame}
-    >
-      {children}
-    </Screen>
+    <StayContext value={stay}>
+      <Screen
+        active={here?.module.nav?.to ?? ''}
+        header={
+          header ??
+          (lead ? (
+            <Group gap="md" wrap="nowrap" align="center">
+              {lead}
+              <Box flex={1} miw={0}>
+                {bar}
+              </Box>
+            </Group>
+          ) : (
+            bar
+          ))
+        }
+        {...frame}
+      >
+        {children}
+      </Screen>
+    </StayContext>
   );
 }

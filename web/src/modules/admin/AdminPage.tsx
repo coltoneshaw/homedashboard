@@ -11,6 +11,7 @@ import { LogsAdmin } from './LogsAdmin';
 import { ModulesAdmin } from './ModulesAdmin';
 import { NoticesAdmin } from './NoticesAdmin';
 import { PeopleAdmin } from './PeopleAdmin';
+import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { VisibilityAdmin } from './VisibilityAdmin';
 import { WebhooksAdmin } from './WebhooksAdmin';
@@ -60,6 +61,12 @@ const last: readonly AdminSection[] = [
     label: 'Themes',
     about: 'The look of the wall, and which one is showing.',
     Component: ThemesAdmin,
+  },
+  {
+    path: 'screens',
+    label: 'Screens',
+    about: 'How long a screen waits before it forgets who is here.',
+    Component: ScreensAdmin,
   },
   {
     path: 'devices',

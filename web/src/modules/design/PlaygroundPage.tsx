@@ -1,47 +1,37 @@
 import { BoardPage } from '@/shared/board';
-import type { Placement } from '@/shared/board';
-
-/**
-What the playground starts with: one of each tile a parent fills in, set
-the way a family might.
-*/
-const defaults: readonly Placement[] = [
-  {
-    id: 'basics.note:1',
-    widget: 'basics.note',
-    size: '2x1',
-    settings: {
-      title: 'Try it',
-      words: 'Press Arrange.\nAdd a tile, then set it from the sliders on its handle.',
-      look: 'lead',
-    },
-  },
-  {
-    id: 'basics.countdown:1',
-    widget: 'basics.countdown',
-    size: '2x1',
-    settings: { title: 'the camping trip', day: '2027-06-14' },
-  },
-  {
-    id: 'basics.number:1',
-    widget: 'basics.number',
-    size: '1x1',
-    settings: { title: 'Books', value: 12, caption: 'read this year' },
-  },
-  {
-    id: 'basics.progress:1',
-    widget: 'basics.progress',
-    size: '1x1',
-    settings: { title: 'Swimming lessons', done: 6, of: 10, drawing: 'ring' },
-  },
-];
+import {
+  thing,
+  thingBoard,
+  thingDefaults,
+  thingGrid,
+  thingKeeps,
+  thingSuggests,
+  thingTemplate,
+  thingTemplateActions,
+} from './playgroundBoard';
 
 /**
 A board to try widgets on: every tile there is can be added, moved, given
 any shape it allows and set, without touching a screen the family uses. It
-is on a grid of squares, six across and three down to start with, and the
-size of that grid is changed while arranging like anything else.
+is the board for one made-up thing, "The camping trip", so every board part
+is on it together: the thing's own tile, which it keeps and which opens the
+thing as a board in a sheet; what it suggests; the template it starts from;
+a list that scrolls, counts and figures the eye hides, a tile that needs
+Money on and a button that asks who it is. It is on a grid of squares, six
+across and three down to start with, and the size of that grid is changed
+while arranging like anything else.
 */
 export function PlaygroundPage() {
-  return <BoardPage board="design.widgets" defaults={defaults} grid={{ across: 6, down: 3 }} />;
+  return (
+    <BoardPage
+      board={thingBoard(thing.id)}
+      subject={thing}
+      defaults={thingDefaults}
+      keeps={thingKeeps}
+      suggests={thingSuggests}
+      startsFrom={thingTemplate}
+      template={thingTemplateActions}
+      grid={thingGrid}
+    />
+  );
 }

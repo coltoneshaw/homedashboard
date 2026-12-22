@@ -103,7 +103,7 @@ describe('widgets of a connection that is off', () => {
     expect(await screen.findByText('Clock tile')).toBeInTheDocument();
     expect(screen.queryByText('Budget tile')).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Add a tile' }));
-    await screen.findByRole('dialog', { name: 'Add a tile' });
+    await screen.findByRole('dialog', { name: 'Add a widget' });
     expect(
       screen.queryByRole('button', { name: 'Put The budget on this page' }),
     ).not.toBeInTheDocument();

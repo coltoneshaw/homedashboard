@@ -1085,3 +1085,198 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 		t.Fatalf("their own PIN on a locked device: %v", err)
 	}
 }
+
+// kidWithNoPIN adds a second kid, with no PIN, beside the fixture's.
+func (f *fixture) kidWithNoPIN(t *testing.T) store.Person {
+	t.Helper()
+	kid, err := f.db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Finn", Initial: "F", Color: "#ffd59e", Role: auth.RoleKid, SortOrder: 3, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kid
+}
+
+func TestAFaceOpensASessionForAKidWithNoPIN(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	kid := f.fi
+	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
+
+	parentToken := f.signIn(t)
+	// Four wrong PINs on the wall: a face is not a guess, so it neither
+	// counts nor clears them.
+	for range 4 {
+		f.wrong(t)
+	}
+	token, sess, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
+	if err != nil {
+		t.Fatalf("StartFace: %v", err)
+	}
+	if token == "" || sess.PersonID != kid.ID || sess.DeviceID != f.device.ID || sess.PersonRole != auth.RoleKid ||
+		!sess.ExpiresAt.Equal(start.Add(30*time.Minute)) {
+		t.Fatalf("the face session: %+v", sess)
+	}
+	got := f.resolve(t, req(token)).Principal
+	if got.Kind != auth.KindPIN || got.PersonID != kid.ID || got.Role != auth.RoleKid || got.Parent() {
+		t.Fatalf("the face session resolves to %+v", got)
+	}
+	// One person at a time: the parent who was here is not any more.
+	if got := f.resolve(t, req(parentToken)).Principal; got.Kind != auth.KindDevice {
+		t.Fatalf("the parent's session after a face: %+v", got)
+	}
+	// The count of wrong PINs is where it was: one more locks the pad.
+	if e := f.wrong(t); !e.Locked {
+		t.Fatalf("the fifth wrong PIN after a face: %+v", e)
+	}
+}
+
+func TestAFaceIsRefused(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	parentWithPIN, kidWithPIN := f.alex, f.fi
+	if err := f.svc.SetPIN(ctx, kidWithPIN.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	parentWithNoPIN, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Jo", Initial: "J", Color: "#f4b6c2", Role: auth.RoleParent, SortOrder: 3, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Wren", Initial: "W", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 4, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	goneParent, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Sam", Initial: "S", Color: "#b3e5fc", Role: auth.RoleParent, SortOrder: 5, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	kid := f.kidWithNoPIN(t)
+	_, phoneCode, err := f.svc.DeviceAdd(ctx, store.DeviceParams{Name: "Phone", Kind: "browser"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, phoneToken, err := f.svc.EnrolDevice(ctx, phoneCode)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name     string
+		device   store.Device
+		token    string
+		personID int64
+		want     error
+	}{
+		{"nobody", f.device, f.deviceToken, 999999, store.ErrNotFound},
+		{"someone not active", f.device, f.deviceToken, gone.ID, auth.ErrFaceGone},
+		{"a parent with no PIN", f.device, f.deviceToken, parentWithNoPIN.ID, auth.ErrFaceParent},
+		{"a parent with a PIN", f.device, f.deviceToken, parentWithPIN.ID, auth.ErrFaceParent},
+		{"a kid with a PIN", f.device, f.deviceToken, kidWithPIN.ID, auth.ErrFaceHasPIN},
+		{"a kid with no PIN, on a browser", phone, phoneToken, kid.ID, auth.ErrFaceNotWall},
+		// The order: not active before anything, and the screen before
+		// who it is.
+		{"a parent not active", f.device, f.deviceToken, goneParent.ID, auth.ErrFaceGone},
+		{"a parent, on a browser", phone, phoneToken, parentWithNoPIN.ID, auth.ErrFaceNotWall},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Each case starts with the parent here; a refusal ends nothing.
+			here, _, err := f.svc.OpenPinSession(ctx, tc.device.ID, parentWithPIN.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			token, sess, err := f.svc.StartFace(ctx, tc.device.ID, tc.personID)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("StartFace: %v, want %v", err, tc.want)
+			}
+			if token != "" || sess.ID != 0 {
+				t.Fatalf("a refusal opened a session: %+v", sess)
+			}
+			got := f.resolve(t, auth.Request{DeviceToken: tc.token, PinToken: here}).Principal
+			if got.Kind != auth.KindPIN || got.PersonID != parentWithPIN.ID {
+				t.Fatalf("the session already open after a refusal: %+v", got)
+			}
+		})
+	}
+}
+
+func TestGivingAKidAPINEndsTheirFaceSession(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	kid := f.fi
+	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
+
+	token, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SetPIN(ctx, kid.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice || got.PersonID != 0 {
+		t.Fatalf("a face session after the kid was given a PIN: %+v", got)
+	}
+	// From now on the kid types it.
+	if _, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID); !errors.Is(err, auth.ErrFaceHasPIN) {
+		t.Fatalf("a face after the PIN was set: %v", err)
+	}
+	if _, sess, err := f.svc.StartPIN(ctx, f.device.ID, "2468", false); err != nil || sess.PersonID != kid.ID {
+		t.Fatalf("the kid's new PIN: %v", err)
+	}
+
+	// Taking the PIN away again makes the face work again.
+	if err := f.svc.ClearPIN(ctx, kid.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID); err != nil {
+		t.Fatalf("a face after the PIN was cleared: %v", err)
+	}
+}
+
+// A face checks the person's role on the row held by the transaction that
+// opens the session. A role change in flight is waited for, then seen.
+func TestAFaceSeesARoleChangeCommittedBeforeTheSessionOpens(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	kid := f.fi
+
+	errs := make(chan error, 1)
+	err := f.db.InTx(ctx, func(tx store.Tx) error {
+		// Hold the kid's row, as a role change in progress does.
+		held, err := f.db.PersonGetForUpdateTx(ctx, tx, kid.ID)
+		if err != nil {
+			return err
+		}
+		go func() {
+			_, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
+			errs <- err
+		}()
+		select {
+		case err := <-errs:
+			t.Errorf("StartFace did not wait for the held row: %v", err)
+			return nil
+		case <-time.After(200 * time.Millisecond):
+		}
+		_, err = f.db.PersonUpdateTx(ctx, tx, kid.ID, store.PersonParams{
+			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: auth.RoleParent,
+			SortOrder: held.SortOrder, Active: true,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-errs; !errors.Is(err, auth.ErrFaceParent) {
+		t.Fatalf("a face after the kid became a parent: %v, want %v", err, auth.ErrFaceParent)
+	}
+}

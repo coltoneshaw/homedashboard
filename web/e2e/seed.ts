@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { request } from '@playwright/test';
+import { MORNING } from './clock';
 import { family, pins } from './family';
 
 /**
@@ -17,6 +18,7 @@ export default async function seed() {
     env: {
       ...process.env,
       DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
+      CLOCK_FIXED: MORNING,
     },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
