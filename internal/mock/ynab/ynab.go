@@ -44,6 +44,9 @@ type Mock struct {
 	mux  *http.ServeMux
 	mu   sync.Mutex
 	gave int
+	// sentTo is the redirect_uri the sign-in was started with, which the
+	// code must be traded with.
+	sentTo string
 }
 
 // New is a stand-in YNAB whose data runs up to the day now gives.
@@ -78,6 +81,9 @@ func (m *Mock) authorize(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the mock YNAB needs response_type=code and an http redirect_uri", http.StatusBadRequest)
 		return
 	}
+	m.mu.Lock()
+	m.sentTo = q.Get("redirect_uri")
+	m.mu.Unlock()
 	got := back.Query()
 	got.Set("code", Code)
 	if state := q.Get("state"); state != "" {
@@ -103,7 +109,7 @@ func (m *Mock) token(w http.ResponseWriter, r *http.Request) {
 	}
 	switch r.PostForm.Get("grant_type") {
 	case "authorization_code":
-		if r.PostForm.Get("code") != Code {
+		if r.PostForm.Get("code") != Code || m.sentTo == "" || r.PostForm.Get("redirect_uri") != m.sentTo {
 			refuse(w, "invalid_grant")
 			return
 		}
