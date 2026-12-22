@@ -1259,6 +1259,65 @@ export interface GoalSlice {
 }
 
 //////////
+// source: sounds.go
+
+/**
+ * SoundsQuietHours is the window in which the wall makes no sound. It may
+ * wrap past midnight: 21:00 to 07:00 is the night. Equal times are an empty
+ * window.
+ */
+export interface SoundsQuietHours {
+  enabled: boolean;
+  /**
+   * Start and End are times of day in the household's time zone, "HH:MM".
+   */
+  start: string;
+  end: string;
+}
+/**
+ * SoundsFeedInput is one calendar's chime, as a parent sets it.
+ */
+export interface SoundsFeedInput {
+  feedId: number /* int64 */;
+  chime: boolean;
+  /**
+   * MinutesBefore is how long before an event the chime plays.
+   */
+  minutesBefore: 5 | 10;
+}
+/**
+ * SoundsInput is what a parent sets for the wall's sounds. A feed id that is
+ * not a calendar is dropped; a calendar left out does not chime.
+ */
+export interface SoundsInput {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  calendars: SoundsFeedInput[];
+}
+/**
+ * SoundsFeed is one calendar on the wall with whether it chimes.
+ */
+export interface SoundsFeed {
+  feedId: number /* int64 */;
+  name: string;
+  chime: boolean;
+  minutesBefore: 5 | 10;
+}
+/**
+ * Sounds is the wall's sound settings merged with the calendars it shows.
+ */
+export interface Sounds {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  /**
+   * QuietNow is true while quiet hours are on and it is inside them, by the
+   * household's clock.
+   */
+  quietNow: boolean;
+  calendars: SoundsFeed[];
+}
+
+//////////
 // source: system.go
 
 /**
