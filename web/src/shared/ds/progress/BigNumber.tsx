@@ -1,8 +1,8 @@
-import { Group, Stack } from "@mantine/core";
-import { Text } from "../base/Text";
-import { Title } from "../base/Title";
-import { pick } from "../internal/pick";
-import classes from "./Countdown.module.css";
+import { Group, Stack } from '@mantine/core';
+import { Text } from '../base/Text';
+import { Title } from '../base/Title';
+import { pick } from '../internal/pick';
+import classes from './Countdown.module.css';
 
 interface BigNumberProperties {
   /**
@@ -26,8 +26,8 @@ A goal as one big number, for a goal that only needs a glance.
 export function BigNumber({ big, small, stacked }: BigNumberProperties) {
   if (stacked) {
     return (
-      <Stack gap="xs" miw={0}>
-        <Title order={1} phone="bigNumber" className={classes.words}>
+      <Stack gap="xs" miw={0} data-layout="stacked">
+        <Title order={1} phone="bigNumber" className={pick(classes, 'words')}>
           {big}
         </Title>
         <Text kind="strong">{small}</Text>
@@ -35,8 +35,8 @@ export function BigNumber({ big, small, stacked }: BigNumberProperties) {
     );
   }
   return (
-    <Group gap="md" align="center" wrap="nowrap">
-      <Title order={1} phone="bigNumber" className={pick(classes, "count")}>
+    <Group gap="md" align="center" wrap="nowrap" data-layout="inline">
+      <Title order={1} phone="bigNumber" className={pick(classes, 'count')}>
         {big}
       </Title>
       <Stack gap={0}>

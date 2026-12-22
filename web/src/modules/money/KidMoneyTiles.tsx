@@ -1,28 +1,14 @@
-import { AreaChart } from "@mantine/charts";
-import { Box, Flex, SimpleGrid, Stack } from "@mantine/core";
-import { useFamily, useFrame, useNow, WidgetTile } from "@/shared/board";
-import type { WidgetProperties } from "@/shared/board";
-import {
-  Badge,
-  barMaxPx,
-  BigNumber,
-  MarkRow,
-  PaceBar,
-  Ring,
-  Segments,
-  Text,
-} from "@/shared/ds";
-import { addDays } from "@/lib/dates";
-import type {
-  MoneyKid,
-  MoneyKidGoal,
-  MoneyKidSpending,
-  MoneyMonth,
-} from "@/lib/wire";
-import { monthName } from "./budgetWords";
-import { useKidMoney } from "./useKidMoney";
+import { AreaChart } from '@mantine/charts';
+import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
+import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
+import type { WidgetProperties } from '@/shared/board';
+import { Badge, barMaxPx, BigNumber, MarkRow, PaceBar, Ring, Segments, Text } from '@/shared/ds';
+import { addDays } from '@/lib/dates';
+import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
+import { monthName } from './budgetWords';
+import { useKidMoney } from './useKidMoney';
 
-const INK = "var(--mantine-color-text)";
+const INK = 'var(--mantine-color-text)';
 /**
 The month a day falls in, counted from year 0: "2026-12-14" is 24323.
 */
@@ -35,7 +21,7 @@ The first day of the month after a day's: "2027-01-01" for "2026-12-14".
 */
 function nextMonthFirst(day: string): string {
   const next = monthIndexOf(day) + 1;
-  const month = String((next % 12) + 1).padStart(2, "0");
+  const month = String((next % 12) + 1).padStart(2, '0');
   return `${String(Math.floor(next / 12))}-${month}-01`;
 }
 
@@ -46,21 +32,21 @@ function daysInMonth(day: string): number {
   return Number(addDays(nextMonthFirst(day), -1).slice(8, 10));
 }
 
-const tick = { fontSize: "var(--mantine-font-size-sm)", fill: "currentColor" };
-const INITIALS = "JFMAMJJASOND";
-const WEEK = ["M", "T", "W", "T", "F", "S", "S"] as const;
+const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
+const INITIALS = 'JFMAMJJASOND';
+const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
 /**
 The words a kid sees when a parent has not given them a goal, and when the
 server could not be reached. Kept in one place so the tiles say the same thing.
 */
 const NO_GOAL = {
-  emptyTitle: "No saving goal yet",
-  emptyDetail: "A parent can give you a goal in Admin.",
+  emptyTitle: 'No saving goal yet',
+  emptyDetail: 'A parent can give you a goal in Admin.',
 };
 const NO_SPENDING = {
-  emptyTitle: "No spending money yet",
-  emptyDetail: "A parent can give you some in Admin.",
+  emptyTitle: 'No spending money yet',
+  emptyDetail: 'A parent can give you some in Admin.',
 };
 
 /**
@@ -100,7 +86,7 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
   const color = useKidColor();
   return (
     <WidgetTile
-      label={money.data?.goal?.name ?? "My saving goal"}
+      label={money.data?.goal?.name ?? 'My saving goal'}
       {...(color ? { owner: { color } } : {})}
       query={money}
       isEmpty={(data) => goalOf(data) === undefined}
@@ -114,33 +100,26 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
           <Stack gap="sm" flex={1} justify="space-between" mih={0}>
             <Box
               flex={1}
-              mih={size === "2x2" ? { base: 180, sm: 0 } : 0}
-              style={{ display: "grid", placeItems: "center" }}
+              mih={size === '2x2' ? { base: 180, sm: 0 } : 0}
+              style={{ display: 'grid', placeItems: 'center' }}
             >
               <Box
                 h="100%"
                 style={{
-                  aspectRatio: "1",
-                  maxWidth: "100%",
-                  ["--drawing-height" as string]: "100%",
+                  aspectRatio: '1',
+                  maxWidth: '100%',
+                  ['--drawing-height' as string]: '100%',
                 }}
               >
-                <Ring
-                  value={goal.percent}
-                  label={goal.name}
-                  {...(color ? { color } : {})}
-                />
+                <Ring value={goal.percent} label={goal.name} {...(color ? { color } : {})} />
               </Box>
             </Box>
             <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
-              <Badge size="md" tone={isBehind ? "attention" : "good"}>
+              <Badge size="md" tone={isBehind ? 'attention' : 'good'}>
                 {goal.words}
               </Badge>
               {goal.doneBy ? (
-                <Text
-                  size="md"
-                  kind="strong"
-                >{`Done around ${shortMonth(goal.doneBy)}`}</Text>
+                <Text size="md" kind="strong">{`Done around ${shortMonth(goal.doneBy)}`}</Text>
               ) : null}
             </Flex>
           </Stack>
@@ -167,10 +146,7 @@ export function KidSpendingTile() {
           <Stack gap="xs" flex={1} justify="space-between">
             <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
               <BigNumber big={`${spending.left}%`} small="left this month" />
-              <Badge
-                size="md"
-                tone={spending.left < 20 ? "attention" : "plain"}
-              >
+              <Badge size="md" tone={spending.left < 20 ? 'attention' : 'plain'}>
                 {spending.words}
               </Badge>
             </Flex>
@@ -217,14 +193,14 @@ export function KidStreakTile() {
           const at = monthIndexOf(today) - (last - index);
           return {
             label: INITIALS.charAt(((at % 12) + 12) % 12),
-            state: isDone ? ("done" as const) : ("missed" as const),
+            state: isDone ? ('done' as const) : ('missed' as const),
           };
         });
         return (
           <Stack gap="sm" flex={1} justify="space-between">
             <BigNumber
               big={String(goal.streak)}
-              small={goal.streak === 1 ? "month in a row" : "months in a row"}
+              small={goal.streak === 1 ? 'month in a row' : 'months in a row'}
             />
             <MarkRow
               marks={marks}
@@ -248,11 +224,7 @@ export function KidClimbTile() {
   const color = useKidColor();
   return (
     <WidgetTile
-      label={
-        money.data?.goal
-          ? `${money.data.goal.name}, month by month`
-          : "Month by month"
-      }
+      label={money.data?.goal ? `${money.data.goal.name}, month by month` : 'Month by month'}
       query={money}
       isEmpty={(data) => (goalOf(data)?.climb.length ?? 0) === 0}
       {...NO_GOAL}
@@ -270,9 +242,9 @@ export function KidClimbTile() {
               dataKey="label"
               series={[
                 {
-                  name: "value",
-                  label: "How far",
-                  color: color ?? "var(--mantine-color-teal-6)",
+                  name: 'value',
+                  label: 'How far',
+                  color: color ?? 'var(--mantine-color-teal-6)',
                 },
               ]}
               curveType="natural"
@@ -313,28 +285,19 @@ export function KidKeptTile() {
         return (
           <Flex flex={1} gap="sm" align="flex-end" mih={{ base: 140, sm: 0 }}>
             {kept.map((month) => (
-              <Stack
-                key={month.month}
-                flex={1}
-                gap="xs"
-                align="center"
-                h="100%"
-                justify="flex-end"
-              >
+              <Stack key={month.month} flex={1} gap="xs" align="center" h="100%" justify="flex-end">
                 <Text size="sm" kind="strong">{`${month.percent}%`}</Text>
                 <Box
                   role="img"
                   aria-label={`${shortMonth(month.month)}: ${month.percent} percent kept`}
                   style={{
                     width: barMaxPx * 2,
-                    maxWidth: "100%",
+                    maxWidth: '100%',
                     // Tall in proportion to the highest month, so small numbers still fill the tile.
                     height: `${Math.max((month.percent / top) * 70, 2)}%`,
                     background:
-                      color ??
-                      "color-mix(in srgb, var(--mantine-color-text) 12%, transparent)",
-                    borderRadius:
-                      "var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0",
+                      color ?? 'color-mix(in srgb, var(--mantine-color-text) 12%, transparent)',
+                    borderRadius: 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
                   }}
                 />
                 <Text size="sm" tone="quiet">
@@ -399,8 +362,8 @@ export function KidBuysTile() {
             <MarkRow
               label="Days this week with a buy"
               marks={spending.buysByDay.map((count, index) => ({
-                label: WEEK[index] ?? "",
-                state: count > 0 ? ("done" as const) : ("open" as const),
+                label: WEEK[index] ?? '',
+                state: count > 0 ? ('done' as const) : ('open' as const),
               }))}
               {...(color ? { color } : {})}
             />
@@ -441,12 +404,12 @@ export function KidLastTile() {
           <Stack gap="sm" flex={1} justify="space-between">
             <BigNumber
               stacked={isSmall}
-              big={isSmall ? "Less than 1%" : `${perDay}%`}
+              big={isSmall ? 'Less than 1%' : `${perDay}%`}
               small="a day"
             />
             <Text size="md">
               {isSmall
-                ? "Use less than 1% of your spending money each day and it lasts to the end of the month"
+                ? 'Use less than 1% of your spending money each day and it lasts to the end of the month'
                 : `Use about ${perDay}% of your spending money each day and it lasts to the end of the month`}
             </Text>
           </Stack>

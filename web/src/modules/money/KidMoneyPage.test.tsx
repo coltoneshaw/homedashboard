@@ -102,7 +102,9 @@ describe('KidMoneyPage', () => {
       at: AT,
       api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
     });
-    expect(await screen.findByText('Less than 1%')).toBeVisible();
+    const words = await screen.findByText('Less than 1%');
+    expect(words).toBeVisible();
+    expect(words.closest('[data-layout]')).toHaveAttribute('data-layout', 'stacked');
     expect(screen.queryByText(/Use about/)).toBeNull();
     expect(
       screen.getByText(
@@ -122,6 +124,9 @@ describe('KidMoneyPage', () => {
     });
     const used = await screen.findAllByText('All used up');
     expect(used.length).toBeGreaterThan(0);
+    expect(
+      used.some((node) => node.closest('[data-layout]')?.getAttribute('data-layout') === 'stacked'),
+    ).toBe(true);
     expect(screen.queryByText(/each day and it lasts/)).toBeNull();
     expect(screen.queryByText('Less than 1%')).toBeNull();
   });
@@ -139,6 +144,8 @@ describe('KidMoneyPage', () => {
       'Use about 3% of your spending money each day and it lasts to the end of the month',
     );
     expect(line).toBeVisible();
+    const share = screen.getByText('3%');
+    expect(share.closest('[data-layout]')).toHaveAttribute('data-layout', 'inline');
   });
 
   it('draws what the server sent when the kid has only a goal', async () => {
