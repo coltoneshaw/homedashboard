@@ -258,7 +258,7 @@ export function DaysLeftTile() {
             <Text size="sm">
               {over === 0
                 ? 'No category at its limit'
-                : `${over} ${over === 1 ? 'category' : 'categories'} at its limit`}
+                : `${over} ${over === 1 ? 'category' : 'categories'} at ${over === 1 ? 'its' : 'their'} limit`}
             </Text>
           </Stack>
         );

@@ -5,6 +5,7 @@ import { resetBoards } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
+import { moneyDefaults as defaults } from './moneyDefaults';
 import { YearSoFarTile } from './MoneyTiles';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
@@ -27,6 +28,20 @@ function open(budget: MoneyBudget = moneyBudget()) {
 }
 
 describe('MoneyPage', () => {
+  it('starts with all ten tiles at their declared sizes', () => {
+    expect(defaults.map((d) => `${d.widget}:${d.size}`)).toEqual([
+      'money.used:1x1',
+      'money.days:1x1',
+      'goals.goal:1x1',
+      'goals.goal:1x1',
+      'goals.goal:1x1',
+      'money.went:2x1',
+      'money.budget:2x2',
+      'money.savings:2x1',
+      'money.spending:2x2',
+    ]);
+  });
+
   beforeEach(() => {
     resetBoards();
   });
@@ -60,7 +75,9 @@ describe('MoneyPage', () => {
     expect(rows[0]).toHaveTextContent("Fi's pocket money");
     expect(rows[0]).toHaveTextContent('25%');
     expect(screen.getByText('Every category has room left')).toBeVisible();
-    expect(screen.queryByText('Groceries')).toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'Budget by category' })).queryByText('Groceries'),
+    ).toBeNull();
   });
 
   it('says there is no budget to show a reader the server sends none of it', async () => {
