@@ -5,7 +5,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
 import { Badge, Figure, Text, tileSpan } from '@/shared/ds';
 import type { MoneySavings } from '@/lib/wire';
-import { formatCents } from './amounts';
+import { Cents, formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { TICK } from './colors';
 import { Big } from './parts';
@@ -26,11 +26,11 @@ function monthStep(last: MoneySavings, before: MoneySavings | undefined): ReactN
     const step = last.savedCents - before.savedCents;
     return step >= 0 ? (
       <>
-        <Figure value={formatCents(step)} /> this month
+        <Cents cents={step} /> this month
       </>
     ) : (
       <>
-        <Figure value={formatCents(-step)} /> less this month
+        <Cents cents={-step} /> less this month
       </>
     );
   }

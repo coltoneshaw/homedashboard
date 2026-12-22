@@ -5,7 +5,7 @@ import type { WidgetProperties } from '@/shared/board';
 import { Badge, Figure, pick, Text, tileSpan, Title } from '@/shared/ds';
 import { addDays } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
-import { formatCents } from './amounts';
+import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
 import { isOverLimit, monthName } from './budgetWords';
 import classes from './Money.module.css';
@@ -62,12 +62,12 @@ function remaining(data: MoneyBudget) {
   const money = totalCents(data);
   const leftCents = money ? Math.max(0, money.limit - money.spent) : 0;
   const perDayShare = `${Math.round((left / toGo) * 10) / 10}%`;
-  const perDayAmount = money ? <Figure value={formatCents(leftCents / toGo)} /> : perDayShare;
+  const perDayAmount = money ? <Cents cents={leftCents / toGo} /> : perDayShare;
   const perDay = toGo === 0 ? undefined : perDayAmount;
   return (
     <Stack gap="md" justify="space-around" flex={1}>
       <Stack gap={0}>
-        <Title order={3}>{money ? <Figure value={formatCents(leftCents)} /> : `${left}%`}</Title>
+        <Title order={3}>{money ? <Cents cents={leftCents} /> : `${left}%`}</Title>
         <Text size="md">{`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}</Text>
       </Stack>
       {perDay === undefined ? null : (

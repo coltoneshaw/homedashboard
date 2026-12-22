@@ -1,4 +1,6 @@
+/* eslint-disable react-refresh/only-export-components -- the formatters and the part that draws them through Figure stay in one file, as the figures test needs */
 import type { MoneyAmounts } from '@/lib/wire';
+import { Figure } from '@/shared/ds';
 
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -29,4 +31,12 @@ export function amountWords(amounts: MoneyAmounts | undefined): string | undefin
       : `${formatCents(amounts.savedCents)} of ${formatCents(amounts.targetCents)}`;
   }
   return undefined;
+}
+
+/**
+Whole cents drawn as dollars through `Figure`, so the eye at the top of the
+wall hides them with the screen's other numbers.
+*/
+export function Cents({ cents }: { cents: number }) {
+  return <Figure value={formatCents(cents)} />;
 }

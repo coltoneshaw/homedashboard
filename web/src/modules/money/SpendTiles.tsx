@@ -6,7 +6,6 @@ import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import {
-  Figure,
   ListRow,
   pick,
   RowList,
@@ -15,7 +14,7 @@ import {
   tileSpan,
   useIsNumbersHidden,
 } from '@/shared/ds';
-import { formatCents } from './amounts';
+import { Cents, formatCents } from './amounts';
 import {
   againstLastWeek,
   bigDayCount,
@@ -228,7 +227,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
           data.categories.find((category) => category.id === id)?.amounts?.spentCents;
         const words = (share: (typeof data.went)[number]) => {
           const spent = spentOf(share.id);
-          return spent === undefined ? `${share.percent}%` : <Figure value={formatCents(spent)} />;
+          return spent === undefined ? `${share.percent}%` : <Cents cents={spent} />;
         };
         const biggest = data.went[0];
         const donut = (
