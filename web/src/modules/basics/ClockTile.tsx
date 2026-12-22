@@ -79,7 +79,7 @@ function DaylightBar({
 }) {
   const span = daylight.sunset - daylight.sunrise;
   const through = Math.min(100, Math.max(0, ((now - daylight.sunrise) / span) * 100));
-  const left = Math.max(0, daylight.sunset - now);
+  const left = Math.max(0, daylight.sunset - Math.max(now, daylight.sunrise));
   const rise = clockWords(daylight.sunrise, hours);
   const set = clockWords(daylight.sunset, hours);
   return (
