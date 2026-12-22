@@ -390,7 +390,7 @@ export function KidLastTile() {
         if (spending.left <= 0) {
           return (
             <Stack gap="sm" flex={1} justify="space-between">
-              <BigNumber big={spending.words} />
+              <BigNumber big={spending.words} small="this month" />
             </Stack>
           );
         }

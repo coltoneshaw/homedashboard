@@ -30,6 +30,12 @@ function kidWithout(...left: ('goal' | 'spending' | 'family')[]) {
   };
 }
 
+function spendingOfFixture() {
+  const spending = moneyKid().spending;
+  if (!spending) throw new Error('the fixture has spending money');
+  return spending;
+}
+
 describe('KidMoneyPage', () => {
   beforeEach(() => {
     resetBoards();
@@ -106,13 +112,12 @@ describe('KidMoneyPage', () => {
   });
 
   it('shows the server words and no daily share when nothing is left', async () => {
-    const base = moneyKid().spending;
+    const base = spendingOfFixture();
     renderModule(moneyModule, {
       at: AT,
       api: {
         'GET /session': asFi,
-        'GET /money/kid': () =>
-          moneyKid({ spending: base && { ...base, left: 0, words: 'All used up' } }),
+        'GET /money/kid': () => moneyKid({ spending: { ...base, left: 0, words: 'All used up' } }),
       },
     });
     const used = await screen.findAllByText('All used up');
@@ -122,12 +127,12 @@ describe('KidMoneyPage', () => {
   });
 
   it('shows a whole share a day when at least 1% a day is left', async () => {
-    const base = moneyKid().spending;
+    const base = spendingOfFixture();
     renderModule(moneyModule, {
       at: AT,
       api: {
         'GET /session': asFi,
-        'GET /money/kid': () => moneyKid({ spending: base && { ...base, left: 51 } }),
+        'GET /money/kid': () => moneyKid({ spending: { ...base, left: 51 } }),
       },
     });
     const line = await screen.findByText(
