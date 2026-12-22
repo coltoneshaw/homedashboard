@@ -15,7 +15,7 @@ module declares. A new tile is picked up by being listed in its module; it
 does not add itself here and cannot opt out. What needs eyes (design,
 wall and phone screenshots) is Keith's and stays in the PR.
 
-Colton's four standing widget rules (22 December), as far as a machine can
+The owner's four standing widget rules (22 December), as far as a machine can
 check them: rule 2 (bar, track and segment at most 6 px, today mark at most 12
 px) and rule 4 (no default size above half the wall) are here; rule 1's
 overflow at 390 px is in web/e2e/phoneFit.spec.ts, because jsdom cannot
@@ -26,7 +26,7 @@ measure. Rule 3 and the type sizes in rule 1 are human checks.
 The wall a board starts on is 6 across and 3 down (18 cells); half of it is 9.
 */
 /**
-Colton's limits, in px (22 December). The tokens that hold them are checked against these
+The owner's limits, in px (22 December). The tokens that hold them are checked against these
 in shared/ds/progress/Bars.test.ts.
 */
 const barMaxPx = 6;
