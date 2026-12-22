@@ -1818,6 +1818,17 @@
             ],
             "type": "string"
           },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
           "rhythm": {
             "enum": [
               "each",
@@ -1840,6 +1851,17 @@
               "closed"
             ],
             "type": "string"
+          },
+          "supportIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
           },
           "targetMilli": {
             "format": "int64",
@@ -9821,7 +9843,7 @@
         "x-module": "goals"
       },
       "patch": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nChanges what is sent and leaves the rest. State closed with an outcome closes the goal today; state active opens a closed one again. Only a parent changes a goal.",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nChanges what is sent and leaves the rest. ownerIds and supportIds, when sent, are the whole list for that role. State closed with an outcome closes the goal today; state active opens a closed one again. Only a parent changes a goal.",
         "operationId": "change-goal",
         "parameters": [
           {
