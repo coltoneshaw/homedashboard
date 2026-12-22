@@ -112,7 +112,7 @@ func shown(e *event, local home.Local) home.Event {
 	if e.PersonID != nil {
 		out.PersonIDs = []int64{*e.PersonID}
 	}
-	source := home.EventFeed{FeedID: e.FeedID, Name: e.FeedName}
+	source := home.EventFeed{EntryID: e.ID, FeedID: e.FeedID, Name: e.FeedName}
 	if e.PersonID != nil {
 		source.PersonID = *e.PersonID
 	}

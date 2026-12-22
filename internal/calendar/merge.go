@@ -75,3 +75,14 @@ func mergeSame(in []home.Event) []home.Event {
 	}
 	return out
 }
+
+// mergedHolding is the merged event that has the stored entry among its
+// sources, or nil.
+func mergedHolding(merged []home.Event, entryID int64) *home.Event {
+	for i := range merged {
+		if slices.ContainsFunc(merged[i].Sources, func(f home.EventFeed) bool { return f.EntryID == entryID }) {
+			return &merged[i]
+		}
+	}
+	return nil
+}

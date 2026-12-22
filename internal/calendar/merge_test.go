@@ -146,3 +146,22 @@ func TestTwoCopiesOnOneCalendarStayTwo(t *testing.T) {
 		t.Fatalf("one calendar's copies merged: %+v", got)
 	}
 }
+
+func TestTheDetailOfACopyIsTheEventItIsIn(t *testing.T) {
+	t.Parallel()
+	// Copies 1 and 2 are on one calendar, copy 3 on another. The list has
+	// copy 1, and copy 2 merged with copy 3. Asking for copy 2 must not give
+	// copy 1 back.
+	got := merged(
+		copyOn(1, 10, ptr(1), "Soccer", noon, noon.Add(time.Hour)),
+		copyOn(2, 10, ptr(1), "Soccer", noon, noon.Add(time.Hour)),
+		copyOn(3, 20, ptr(2), "Soccer", noon, noon.Add(time.Hour)),
+	)
+	two := mergedHolding(got, 2)
+	if two == nil || len(two.Sources) != 2 || two.EntryID == 1 {
+		t.Fatalf("the event holding copy 2: %+v", two)
+	}
+	if one := mergedHolding(got, 1); one == nil || len(one.Sources) != 1 || one.EntryID != 1 {
+		t.Fatalf("the event holding copy 1: %+v", one)
+	}
+}

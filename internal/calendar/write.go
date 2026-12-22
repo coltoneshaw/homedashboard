@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -227,13 +226,8 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	}
 	shownAs := mine
 	chosen := &e
-	merged := mergeSame(seen)
-	for i := range merged {
-		m := &merged[i]
-		if slices.ContainsFunc(m.Sources, func(f home.EventFeed) bool { return f.FeedID == e.FeedID }) {
-			shownAs, chosen = *m, keptBy[m.ID]
-			break
-		}
+	if m := mergedHolding(mergeSame(seen), e.ID); m != nil {
+		shownAs, chosen = *m, keptBy[m.ID]
 	}
 	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
 	if !shownAs.Masked {

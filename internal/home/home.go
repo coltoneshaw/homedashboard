@@ -194,6 +194,8 @@ type Event struct {
 // EventFeed is one calendar an event is on. Name is "Busy" for a calendar
 // that shows only its times.
 type EventFeed struct {
+	// EntryID is the stored entry this copy came from. Server only, never on the wire.
+	EntryID  int64
 	FeedID   int64
 	Name     string
 	PersonID int64
