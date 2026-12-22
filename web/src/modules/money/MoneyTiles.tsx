@@ -3,10 +3,12 @@ import { Box, Group, Stack } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
+import type { MoneyAmounts } from '@/lib/wire';
 import {
   Badge,
   BigNumber,
   CategoryBars,
+  Figure,
   MarkRow,
   Notice,
   PaceBar,
@@ -15,9 +17,49 @@ import {
   tileSpan,
   Title,
 } from '@/shared/ds';
-import { amountWords, formatCents } from './amounts';
 import { byAttention, isOverLimit } from './budgetWords';
 import { useBudget } from './useBudget';
+
+const dollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+});
+
+/**
+Whole cents as dollars: 124600 is "$1,246".
+*/
+function formatCents(cents: number): string {
+  return dollars.format(Math.round(cents / 100));
+}
+
+/**
+"$1,246 of $1,600" for what a limit spent, or what a pot holds against its
+target. Undefined when the reader was sent no amounts: the tile then keeps to
+shares.
+*/
+function amountWords(amounts: MoneyAmounts | undefined): string | undefined {
+  if (amounts === undefined) return undefined;
+  if (amounts.spentCents !== undefined && amounts.limitCents !== undefined) {
+    return `${formatCents(amounts.spentCents)} of ${formatCents(amounts.limitCents)}`;
+  }
+  if (amounts.savedCents !== undefined) {
+    return amounts.targetCents === undefined
+      ? formatCents(amounts.savedCents)
+      : `${formatCents(amounts.savedCents)} of ${formatCents(amounts.targetCents)}`;
+  }
+  return undefined;
+}
+
+/**
+`amountWords` as a tile draws them: through `Figure`, so the eye at the top
+of the wall hides them with the screen's other numbers. Nothing when the
+reader was sent no amounts.
+*/
+function AmountWords({ amounts }: { amounts: MoneyAmounts | undefined }) {
+  const words = amountWords(amounts);
+  return words === undefined ? null : <Figure value={words} />;
+}
 
 /**
 How many categories a tile has room to list, by how many cells tall it is.
@@ -181,7 +223,9 @@ export function BudgetUsedTile() {
             <Stack gap={0}>
               <BigNumber big={`${used}%`} small="used" />
               {amountWords(data.total?.amounts) === undefined ? null : (
-                <Text size="sm">{amountWords(data.total?.amounts)}</Text>
+                <Text size="sm">
+                  <AmountWords amounts={data.total?.amounts} />
+                </Text>
               )}
             </Stack>
             <Stack gap="xs">
@@ -291,7 +335,9 @@ export function SpendCalendarTile() {
         return (
           <Stack gap="xs" flex={1}>
             {hasAmounts ? (
-              <Text size="sm" kind="strong">{`${formatCents(spent)} spent this month`}</Text>
+              <Text size="sm" kind="strong">
+                <Figure value={formatCents(spent)} /> spent this month
+              </Text>
             ) : null}
             <SpendCalendar
               month={data.month}
@@ -408,10 +454,12 @@ export function SavingsTile() {
           <Stack gap="xs" flex={1} mih={0}>
             {last?.savedCents === undefined ? null : (
               <Text size="sm" kind="strong">
-                {amountWords({
-                  savedCents: last.savedCents,
-                  ...(last.targetCents !== undefined && { targetCents: last.targetCents }),
-                })}
+                <AmountWords
+                  amounts={{
+                    savedCents: last.savedCents,
+                    ...(last.targetCents !== undefined && { targetCents: last.targetCents }),
+                  }}
+                />
               </Text>
             )}
             {last?.ofTarget === undefined ? null : (

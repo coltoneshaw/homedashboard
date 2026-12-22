@@ -3,7 +3,7 @@ import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowDownRight, IconArrowUpRight } from '@tabler/icons-react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Icon, Text, tileSpan } from '@/shared/ds';
+import { Figure, Icon, Text, tileSpan } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import type { StockQuote } from '@/lib/wire';
 import classes from './StocksTile.module.css';
@@ -142,7 +142,7 @@ function StocksFace({
                 ta="right"
                 {...(isRich ? { kind: 'strong' as const } : {})}
               >
-                {dollars(quote.price)}
+                <Figure value={dollars(quote.price)} />
               </Text>
             ) : null}
             <Stack gap={0} align="flex-end" role="cell">
@@ -156,22 +156,22 @@ function StocksFace({
                   size={isRich && !isDetail ? 'lg' : 'md'}
                   tone={isUp ? 'plain' : 'attention'}
                 >
-                  {percent(quote.changePercent)}
+                  <Figure value={percent(quote.changePercent)} />
                 </Text>
               </Group>
               {isRich ? (
                 <Text size={isDetail ? 'xs' : 'sm'} tone="quiet" className={classes['cell']}>
-                  {amount(quote.change)} today
+                  <Figure value={amount(quote.change)} /> today
                 </Text>
               ) : null}
             </Stack>
             {isDetail ? (
               <Stack gap={0} role="cell">
                 <Text size="xs" className={classes['cell']}>
-                  {dollars(quote.low)} – {dollars(quote.high)}
+                  <Figure value={dollars(quote.low)} /> – <Figure value={dollars(quote.high)} />
                 </Text>
                 <Text size="xs" tone="quiet" className={classes['cell']}>
-                  Yesterday {dollars(quote.previous)}
+                  Yesterday <Figure value={dollars(quote.previous)} />
                 </Text>
               </Stack>
             ) : null}
