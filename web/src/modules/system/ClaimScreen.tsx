@@ -8,6 +8,7 @@ import type { DeviceClaim } from '@/lib/wire';
 import { useFinishClaim } from '@/shared/board';
 import {
   Button,
+  everyday,
   fitToScreen,
   Icon,
   Panel,
@@ -110,7 +111,7 @@ function Steps({ left }: { left: string }) {
     'This screen opens by itself.',
   ];
   return (
-    <Panel kind="fill" p="lg" w="100%" maw="40rem">
+    <Panel kind="surface" p="xl" w="100%" maw="44rem">
       <Stack gap="sm">
         <Stack component="ol" gap="sm" m={0} p={0} style={{ listStyle: 'none' }}>
           {steps.map((step, index) => (
@@ -297,7 +298,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
     body = <Live code={held.code} left={minutesLeft(expiresAt - now)} onNew={ask} foot={foot} />;
   }
 
-  return <ThemedMantine surface="admin">{body}</ThemedMantine>;
+  return <ThemedMantine surface={everyday}>{body}</ThemedMantine>;
 }
 
 /**
@@ -323,8 +324,7 @@ function Live({
       <Code code={code} />
       <Group justify="center" gap="sm">
         <Button
-          kind="soft"
-          size="lg"
+          size="xl"
           leftSection={<Icon of={IconCopy} />}
           onClick={() => {
             void copy();
@@ -332,7 +332,7 @@ function Live({
         >
           Copy code
         </Button>
-        <Button kind="quiet" size="lg" onClick={onNew}>
+        <Button kind="quiet" size="xl" onClick={onNew}>
           New code
         </Button>
         <Text size="sm" role="status" tone="quiet" miw="4rem">
