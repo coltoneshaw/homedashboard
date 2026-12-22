@@ -84,7 +84,16 @@ func (db *DB) PinSessionEndForDeviceTx(ctx context.Context, tx Tx, deviceID int6
 // PinSessionEndForPerson ends every open PIN session a person has, on any
 // device. Called when their PIN changes.
 func (db *DB) PinSessionEndForPerson(ctx context.Context, personID int64) error {
-	return Exec(ctx, db, fmt.Sprintf("end pin sessions for person %d", personID),
+	return db.pinSessionEndForPerson(ctx, db, personID)
+}
+
+// PinSessionEndForPersonTx is PinSessionEndForPerson inside a transaction.
+func (db *DB) PinSessionEndForPersonTx(ctx context.Context, tx Tx, personID int64) error {
+	return db.pinSessionEndForPerson(ctx, tx, personID)
+}
+
+func (db *DB) pinSessionEndForPerson(ctx context.Context, q Querier, personID int64) error {
+	return Exec(ctx, q, fmt.Sprintf("end pin sessions for person %d", personID),
 		`UPDATE pin_sessions SET ended_at = $2 WHERE person_id = $1 AND ended_at IS NULL`, personID, db.Now())
 }
 

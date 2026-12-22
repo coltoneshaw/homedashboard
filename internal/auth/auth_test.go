@@ -1166,3 +1166,42 @@ func TestGivingAKidAPINEndsTheirFaceSession(t *testing.T) {
 		t.Fatalf("a face after the PIN was cleared: %v", err)
 	}
 }
+
+// A face checks the person's role on the row held by the transaction that
+// opens the session. A role change in flight is waited for, then seen.
+func TestAFaceSeesARoleChangeCommittedBeforeTheSessionOpens(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	kid := f.philip
+
+	errs := make(chan error, 1)
+	err := f.db.InTx(ctx, func(tx store.Tx) error {
+		// Hold the kid's row, as a role change in progress does.
+		held, err := f.db.PersonGetForUpdateTx(ctx, tx, kid.ID)
+		if err != nil {
+			return err
+		}
+		go func() {
+			_, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
+			errs <- err
+		}()
+		select {
+		case err := <-errs:
+			t.Errorf("StartFace did not wait for the held row: %v", err)
+			return nil
+		case <-time.After(200 * time.Millisecond):
+		}
+		_, err = f.db.PersonUpdateTx(ctx, tx, kid.ID, store.PersonParams{
+			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: auth.RoleParent,
+			SortOrder: held.SortOrder, Active: true,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-errs; !errors.Is(err, auth.ErrFaceParent) {
+		t.Fatalf("a face after the kid became a parent: %v, want %v", err, auth.ErrFaceParent)
+	}
+}

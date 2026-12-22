@@ -144,8 +144,16 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
 			return err
 		}
-		if parentOnly && person.Role != RoleParent {
-			return ErrNotParent
+		if parentOnly {
+			// The role is read again with the row held, so a role change
+			// committed since the PIN was matched is seen.
+			locked, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
+			if err != nil {
+				return err
+			}
+			if locked.Role != RoleParent {
+				return ErrNotParent
+			}
 		}
 		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
 		return err
@@ -201,14 +209,17 @@ var (
 // and nobody that does not exist with store.ErrNotFound. A refusal ends
 // nothing. There is no PIN to guess, so the PIN throttle is not touched.
 func (s *Service) StartFace(ctx context.Context, deviceID, personID int64) (string, store.PinSession, error) {
-	if err := s.faceMay(ctx, deviceID, personID); err != nil {
-		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
-	}
 	var (
 		token string
 		sess  store.PinSession
 	)
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		// Checked against the person's row held for this transaction. A role,
+		// PIN or active change waits for the commit, and then ends the
+		// session this opens, so no change slips between check and session.
+		if err := s.faceMay(ctx, tx, deviceID, personID); err != nil {
+			return err
+		}
 		var err error
 		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
 		return err
@@ -216,26 +227,13 @@ func (s *Service) StartFace(ctx context.Context, deviceID, personID int64) (stri
 	if err != nil {
 		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
 	}
-	// Asked again now that the session exists. A PIN set between the first
-	// check and the commit ended that person's sessions before this one was
-	// there to end. Setting a PIN stores it and then ends the person's
-	// sessions, so either this read sees the PIN or the end comes after this
-	// session and ends it.
-	if err := s.faceMay(ctx, deviceID, personID); err != nil {
-		if endErr := s.db.PinSessionEnd(ctx, sess.ID); endErr != nil {
-			// Not a refusal any more: the token is never handed out, but
-			// the failure is the one to report.
-			return "", store.PinSession{}, fmt.Errorf("auth: end a refused face session: %w", endErr)
-		}
-		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
-	}
 	return token, sess, nil
 }
 
 // faceMay is nil when a tap on personID's face may sign them in on the
-// device, or the refusal that says why not.
-func (s *Service) faceMay(ctx context.Context, deviceID, personID int64) error {
-	person, err := s.db.PersonGet(ctx, personID)
+// device, or the refusal that says why not. It locks the person's row.
+func (s *Service) faceMay(ctx context.Context, tx store.Tx, deviceID, personID int64) error {
+	person, err := s.db.PersonGetForUpdateTx(ctx, tx, personID)
 	if err != nil {
 		return err
 	}
