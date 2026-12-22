@@ -477,6 +477,47 @@
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
+        },
+        {
+          "id": "goals.all",
+          "name": "Our goals",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.due",
+          "name": "Still to do",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.activity",
+          "name": "Lately",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
