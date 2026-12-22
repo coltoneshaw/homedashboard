@@ -83,6 +83,11 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
   Small controls at the end of the label row, such as a settings button.
   */
   actions?: ReactNode;
+  /**
+  The tile is as tall as what is in it, and a board's row grows to hold it, for
+  a tile whose content folds with its width (the week's day cards).
+  */
+  isGrowing?: boolean;
   children: ReactNode;
 }
 
@@ -105,6 +110,7 @@ export function Tile({
   info,
   actions,
   h = '100%',
+  isGrowing = false,
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
@@ -211,9 +217,10 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
+      mod={{ sized: size !== undefined, grows: isGrowing }}
+      {...(isGrowing ? { mih: 'min-content' } : {})}
       {...(size
         ? {
-            mod: { sized: true },
             __vars: {
               '--tile-cols': String(tileSpan(size).cols),
               '--tile-rows': String(tileSpan(size).rows),

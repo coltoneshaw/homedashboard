@@ -1,26 +1,77 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { MealCard } from './MealCard';
 
-const meal = { title: 'Pasta bake', photo: '/pasta.png', note: '45 minutes', toBuy: 1 };
+const meal = {
+  title: 'Pasta bake',
+  photo: '/pasta.png',
+  note: '45 minutes',
+  sides: ['salad'],
+  toBuy: 1,
+  cook: { name: 'Jo', color: 'pink' },
+  ahead: { note: 'Start by 9 am', isDone: false },
+};
 
+/*
+How big a card draws is the width of its box (CSS container queries, which
+jsdom has no layout for), so every size is the same parts: a card has to show
+all of them, and a card with no dinner none of the picture.
+*/
 describe('MealCard', () => {
   it.each([
-    { name: 'full card', isCompact: false, hasPicture: true },
-    { name: 'compact card', isCompact: true, hasPicture: false },
-  ])('$name: the name always shows, the picture only when roomy', ({ isCompact, hasPicture }) => {
-    renderUi(<MealCard day="Wed 23" isCompact={isCompact} meal={meal} onOpen={() => undefined} />);
-    expect(screen.getByRole('heading', { name: 'Pasta bake' })).toBeVisible();
-    expect(screen.getByText('Wed 23')).toBeVisible();
-    expect(screen.queryByRole('img', { name: 'Pasta bake' }) !== null).toBe(hasPicture);
+    { name: 'a planned day', isToday: false, day: 'Wed 23', title: 'Pasta bake' },
+    { name: 'tonight', isToday: true, day: 'Wed 23 · Tonight', title: 'Pasta bake' },
+  ])('$name keeps its picture, name, sides, note, face and tag', ({ isToday, day, title }) => {
+    renderUi(
+      <MealCard
+        day="Wed 23"
+        isToday={isToday}
+        meal={meal}
+        onOpen={() => undefined}
+        onAheadToggle={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('img', { name: title })).toBeVisible();
+    expect(screen.getByText(day)).toBeVisible();
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByText('with salad')).toBeVisible();
+    expect(screen.getByText('45 minutes')).toBeVisible();
+    expect(screen.getByText('Start by 9 am')).toBeVisible();
   });
 
   it.each([
-    { name: 'full', isCompact: false },
-    { name: 'compact', isCompact: true },
-  ])('$name: a day with nothing planned offers a pick', ({ isCompact }) => {
-    renderUi(<MealCard day="Sun 27" isCompact={isCompact} onPick={() => undefined} />);
-    expect(screen.getByRole('button', { name: 'Pick a dinner' })).toBeVisible();
+    { name: 'with a photo', photo: '/pasta.png', picture: 'Pasta bake' },
+    { name: 'without one', photo: undefined, picture: 'Pasta bake, no picture yet' },
+  ])('a picture is drawn $name', ({ photo, picture }) => {
+    renderUi(<MealCard day="Wed 23" meal={{ title: 'Pasta bake', ...(photo && { photo }) }} />);
+    expect(screen.getByRole('img', { name: picture })).toBeVisible();
+  });
+
+  it('clamps a long name to two lines and keeps the full name for assistive tech', () => {
+    const title =
+      'Slow-roasted pulled pork shoulder with coleslaw, pickles and soft rolls for everyone';
+    renderUi(<MealCard day="Wed 23" meal={{ title }} />);
+    const heading = screen.getByRole('heading', { name: title });
+    expect(heading).toHaveTextContent(title);
+    expect(heading).toHaveAttribute('data-line-clamp', 'true');
+    expect(heading.getAttribute('style')).toContain('--title-line-clamp: 2');
+  });
+
+  it('opens the meal from its name', async () => {
+    const onOpen = vi.fn();
+    renderUi(<MealCard day="Wed 23" meal={meal} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open Pasta bake' }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+
+  it('a day with nothing planned is dashed, offers a pick and has no picture', async () => {
+    const onPick = vi.fn();
+    renderUi(<MealCard day="Sun 27" onPick={onPick} />);
+    expect(screen.getByText('Not planned yet')).toBeVisible();
+    expect(screen.queryByRole('img')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Pick a dinner' }));
+    expect(onPick).toHaveBeenCalled();
   });
 });

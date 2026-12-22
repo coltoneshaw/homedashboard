@@ -114,7 +114,7 @@ export { DinnerPicker } from './meals/DinnerPicker';
 export { MealCard } from './meals/MealCard';
 export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';
-export { FitGrid } from './meals/FitGrid';
+export { DayCards } from './meals/DayCards';
 export { MoreLine } from './layout/MoreLine';
 export { useFitting } from './layout/useFitting';
 

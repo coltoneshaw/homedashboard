@@ -1,5 +1,7 @@
 import { Group, SimpleGrid } from '@mantine/core';
+import { IconPlus, IconSend } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
+import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
@@ -59,12 +61,46 @@ export function GroceryList({
   const left = items.filter((item) => !item.isGot).length;
   const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
   const count = isScrolling ? items.length : (shown ?? items.length);
+  // Always in the header, so they are in view whatever the tile's height.
+  const actions = (
+    <Group gap="xs" wrap="nowrap">
+      {onAdd ? (
+        <>
+          <Button kind="family" size="xs" visibleFrom="sm" onClick={onAdd}>
+            Add something
+          </Button>
+          <IconButton
+            kind="soft"
+            hiddenFrom="sm"
+            label="Add something"
+            icon={IconPlus}
+            onClick={onAdd}
+          />
+        </>
+      ) : null}
+      {onSend ? (
+        <>
+          <Button kind="quiet" size="xs" visibleFrom="sm" onClick={onSend}>
+            Send to my phone
+          </Button>
+          <IconButton
+            kind="quiet"
+            hiddenFrom="sm"
+            label="Send to my phone"
+            icon={IconSend}
+            onClick={onSend}
+          />
+        </>
+      ) : null}
+    </Group>
+  );
   return (
     <Tile
       label="Groceries"
       hint={left === 0 ? 'All got' : `${left} to get`}
       count={left}
       countLabel="groceries to get"
+      {...(onAdd || onSend ? { actions } : {})}
     >
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing on the list" />
@@ -100,20 +136,6 @@ export function GroceryList({
           ) : null}
         </SimpleGrid>
       )}
-      {onAdd || onSend ? (
-        <Group gap="sm" mt="auto">
-          {onAdd ? (
-            <Button kind="family" size="sm" onClick={onAdd}>
-              Add something
-            </Button>
-          ) : null}
-          {onSend ? (
-            <Button kind="quiet" size="sm" onClick={onSend}>
-              Send to my phone
-            </Button>
-          ) : null}
-        </Group>
-      ) : null}
     </Tile>
   );
 }

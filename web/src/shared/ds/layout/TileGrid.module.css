@@ -148,6 +148,11 @@ height is left inside that range. A board taller than the screen scrolls.
   );
 }
 
+/* A board with a tile that is as tall as its content: its row grows to hold it. */
+.grid[data-fill][data-rows='fit']:has(> [data-grows]) {
+  grid-auto-rows: minmax(var(--tile-unit), min-content);
+}
+
 @media (min-width: 75em) {
   .room[data-rows='fit'] {
     display: flex;
