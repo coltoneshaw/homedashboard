@@ -111,7 +111,8 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                   ['--drawing-height' as string]: '100%',
                 }}
               >
-                <Ring value={goal.percent} label={goal.name} {...(color ? { color } : {})} />
+                {/* The tile is already painted in the kid's colour; the arc stays dark so it shows on it. */}
+                <Ring value={goal.percent} label={goal.name} />
               </Box>
             </Box>
             <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
