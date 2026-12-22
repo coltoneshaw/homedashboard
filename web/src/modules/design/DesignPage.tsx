@@ -36,6 +36,7 @@ import {
   Panel,
   PersonAvatar,
   PersonCard,
+  MoreForParents,
   PinPad,
   presets,
   RewardTile,
@@ -122,7 +123,10 @@ const stockFilters: FilterField[] = [
     kind: 'many',
     key: 'aisle',
     label: 'Aisle',
-    options: ['Fridge', 'Pantry', 'Freezer'].map((each) => ({ value: each, label: each })),
+    options: ['Fridge', 'Pantry', 'Freezer'].map((each) => ({
+      value: each,
+      label: each,
+    })),
   },
   {
     kind: 'pick',
@@ -163,10 +167,26 @@ interface PlantDraft {
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
-  { kind: 'select', key: 'room', label: 'Room', options: ['Kitchen', 'Porch', 'Office'] },
-  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
+  {
+    kind: 'select',
+    key: 'room',
+    label: 'Room',
+    options: ['Kitchen', 'Porch', 'Office'],
+  },
+  {
+    kind: 'number',
+    key: 'dryAfterDays',
+    label: 'Water every so many days',
+    min: 1,
+    max: 30,
+  },
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
-  { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
+  {
+    kind: 'people',
+    key: 'waterers',
+    label: 'Who waters it',
+    people: samplePeople,
+  },
   {
     kind: 'choices',
     key: 'care',
@@ -175,9 +195,17 @@ const plantFields: readonly FormField<PlantDraft>[] = [
     options: [
       { value: 'mist', label: 'Misting' },
       { value: 'feed', label: 'Feed in spring', group: 'Through the year' },
-      { value: 'repot', label: 'Repot every other year', group: 'Through the year' },
+      {
+        value: 'repot',
+        label: 'Repot every other year',
+        group: 'Through the year',
+      },
       { value: 'sun', label: 'Full sun', group: 'Where it sits' },
-      { value: 'shade', label: 'Out of the afternoon sun', group: 'Where it sits' },
+      {
+        value: 'shade',
+        label: 'Out of the afternoon sun',
+        group: 'Where it sits',
+      },
       { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
     ],
   },
@@ -212,7 +240,9 @@ const listGroups = listHeadings.map((heading, group) => ({
       name: `Thing ${String(number)}`,
       people: [listFamily[(group + index) % listFamily.length] ?? listFamily[0]],
       words: listWords[index % listWords.length] ?? '',
-      ...(index === 2 && { badge: { tone: 'attention' as const, label: 'Late' } }),
+      ...(index === 2 && {
+        badge: { tone: 'attention' as const, label: 'Late' },
+      }),
       ...(index === 5 && { badge: { tone: 'good' as const, label: 'Done' } }),
     };
   }),
@@ -265,7 +295,12 @@ const sampleTrendPercent = [
 
 const sampleSteps = [
   { id: 1, label: 'Pick a date with Jo', state: 'done' },
-  { id: 2, label: 'Ask Alex to book the hall', state: 'next', note: 'by Sat 20 Dec' },
+  {
+    id: 2,
+    label: 'Ask Alex to book the hall',
+    state: 'next',
+    note: 'by Sat 20 Dec',
+  },
   { id: 3, label: 'Send the invites', state: 'open' },
   { id: 4, label: 'Order the cake', state: 'open' },
   { id: 5, label: 'Hang the banner', state: 'open' },
@@ -303,7 +338,10 @@ export function DesignPage() {
   const toggle = (id: string, isDone: boolean) => {
     setDone((previous) => ({ ...previous, [id]: isDone }));
   };
-  const todos = sampleTodos.map((todo) => ({ ...todo, isDone: done[todo.id] ?? false }));
+  const todos = sampleTodos.map((todo) => ({
+    ...todo,
+    isDone: done[todo.id] ?? false,
+  }));
 
   return (
     <ThemedMantine surface={preset}>
@@ -330,9 +368,17 @@ export function DesignPage() {
               time="10:05"
               date="Monday, December 14"
               pills={[
-                { id: 'weather', label: '34° · snow after 4', icon: <Icon of={IconSnowflake} /> },
+                {
+                  id: 'weather',
+                  label: '34° · snow after 4',
+                  icon: <Icon of={IconSnowflake} />,
+                },
                 { id: 'away', label: 'Colton away Wed and Thu' },
-                { id: 'ahead', label: 'Start the crock pot by 9', isUrgent: true },
+                {
+                  id: 'ahead',
+                  label: 'Start the crock pot by 9',
+                  isUrgent: true,
+                },
               ]}
             />
           </Specimen>
@@ -848,6 +894,12 @@ export function DesignPage() {
             >
               <PinPad onComplete={() => undefined} />
             </Specimen>
+            <Specimen
+              name="MoreForParents"
+              use="One quiet line at the foot of a list when something was left out for this reader. It says there is more, never how much or what."
+            >
+              <MoreForParents onAsk={() => undefined} />
+            </Specimen>
           </Tile>
           <Tile label="When there is nothing to show">
             <Specimen
@@ -1029,7 +1081,11 @@ export function DesignPage() {
               <DataTable
                 name="design-stock"
                 columns={[
-                  { header: 'What', cell: (item) => item.name, isRowHeader: true },
+                  {
+                    header: 'What',
+                    cell: (item) => item.name,
+                    isRowHeader: true,
+                  },
                   { header: 'How many', cell: (item) => item.count },
                 ]}
                 rows={tableRows}
@@ -1135,7 +1191,11 @@ export function DesignPage() {
                   setIsReading((previous) => !previous);
                 }}
                 onTalk={() => undefined}
-                here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
+                here={{
+                  ...here,
+                  onFace: () => undefined,
+                  onDone: () => undefined,
+                }}
               />
             ))}
           </Stack>
