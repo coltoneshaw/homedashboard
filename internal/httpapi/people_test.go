@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -360,5 +362,50 @@ func TestPillars(t *testing.T) {
 	}
 	if !slices.Equal(keys, []string{"financial", "physical", "relational"}) {
 		t.Fatalf("pillars: %v", keys)
+	}
+}
+
+// updatePerson decides whether a role changed from the row it locks, not
+// from a read made before. Haley, a parent with a PIN session, sends a role
+// of "kid", which differs from the "parent" read before the transaction.
+// While that request waits, another change makes her a kid. With the locked
+// row nothing changes, so her session stays.
+func TestUpdatePersonDecidesFromTheLockedRow(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	ctx := t.Context()
+	haley := ts.Person(t, "Haley")
+	asHaley := ts.AsPerson(t, haley.ID)
+
+	in := wire.PersonInput{Name: haley.Name, Initial: haley.Initial, Color: haley.Color, Role: "kid", SortOrder: haley.SortOrder, Active: true}
+	status := make(chan int, 1)
+	err := ts.DB.InTx(ctx, func(tx store.Tx) error {
+		held, err := ts.DB.PersonGetForUpdateTx(ctx, tx, haley.ID)
+		if err != nil {
+			return err
+		}
+		go func() {
+			status <- apitest.Do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), in).StatusCode
+		}()
+		select {
+		case got := <-status:
+			t.Errorf("the update did not wait for the held row: status %d", got)
+			return nil
+		case <-time.After(300 * time.Millisecond):
+		}
+		_, err = ts.DB.PersonUpdateTx(ctx, tx, haley.ID, store.PersonParams{
+			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: "kid",
+			SortOrder: held.SortOrder, Active: true,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := <-status; got != http.StatusOK {
+		t.Fatalf("update status %d, want 200", got)
+	}
+	if s := getSession(t, asHaley); s.Kind != "pin" {
+		t.Fatalf("the role was already kid, so his session should stay: %+v", s)
 	}
 }
