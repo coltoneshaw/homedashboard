@@ -49,7 +49,7 @@ func (s *Service) race(ctx context.Context, monday dates.Date, family []store.Pe
 		if !r.visible[d.PersonID] {
 			continue
 		}
-		if w := (monday.Sub(d.TickedOn.Monday())) / 7; w >= 0 && w <= pastWeeks {
+		if w := monday.Sub(d.TickedOn.Monday()) / 7; w >= 0 && w <= pastWeeks {
 			r.stars[w][d.PersonID] += d.Stars
 		}
 	}

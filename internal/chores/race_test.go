@@ -60,9 +60,11 @@ func TestThePlaceAndTheWeeksBefore(t *testing.T) {
 		weeks               []week
 	}{
 		{"Fi is second this week", w.fiID, 0, 3, 2, 1, 2, 5, []week{
-			{"2026-11-16", 0, 2}, {"2026-11-23", 0, 0}, {"2026-11-30", 3, 1}, {"2026-12-07", 3, 1}}},
+			{"2026-11-16", 0, 2}, {"2026-11-23", 0, 0}, {"2026-11-30", 3, 1}, {"2026-12-07", 3, 1},
+		}},
 		{"Wren leads this week", w.wrenID, 3, 0, 1, 2, 0, 0, []week{
-			{"2026-11-16", 3, 1}, {"2026-11-23", 0, 0}, {"2026-11-30", 3, 1}, {"2026-12-07", 0, 2}}},
+			{"2026-11-16", 3, 1}, {"2026-11-23", 0, 0}, {"2026-11-30", 3, 1}, {"2026-12-07", 0, 2},
+		}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,11 +132,11 @@ func TestAPersonsStarsGoOnlyToThoseWhoMaySeeThem(t *testing.T) {
 	apitest.WantStatus(t, rule, http.StatusOK)
 
 	tests := []struct {
-		name       string
-		client     *apitest.Client
-		fiSeen     bool
-		more       bool
-		winner     bool
+		name   string
+		client *apitest.Client
+		fiSeen bool
+		more   bool
+		winner bool
 	}{
 		{"a parent sees every kid", w.parent, true, false, true},
 		{"the kid whose stars they are does not", w.fi, false, true, false},
