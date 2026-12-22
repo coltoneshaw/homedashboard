@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
+import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi } from '@/test/renderUi';
+import { stubApi } from '@/test/stubApi';
 import { GoalsPage } from './GoalsPage';
 import { resetGoals } from './goalsStore';
 
@@ -26,12 +28,13 @@ describe('GoalsPage', () => {
   beforeEach(() => {
     resetGoals();
     resetBoards();
+    stubApi(goalsStubs());
   });
 
-  it('opens on the goals the family put on the main page', () => {
+  it('opens on the goals the family put on the main page', async () => {
     renderUi(page, { route: '/goals' });
     expect(screen.getByRole('heading', { name: 'Goals · 2027' })).toBeVisible();
-    expect(screen.getByText('Intentional')).toBeVisible();
+    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Summer camp fund' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Physical health' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Read 20 books' })).not.toBeInTheDocument();
@@ -61,9 +64,9 @@ describe('GoalsPage', () => {
     await user.click(await screen.findByRole('link', { name: "Fi's goals" }));
     expect(screen.getByRole('heading', { name: "Fi's goals · 2027" })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
-    expect(screen.queryByText('Intentional')).not.toBeInTheDocument();
+    expect(screen.queryByText('Our year', { selector: 'h2' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByText('Intentional')).toBeVisible();
+    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
   });
 
   it('rolls the goals under an overarching goal up into it', async () => {
@@ -182,12 +185,12 @@ describe('GoalsPage', () => {
     expect(within(sheet).getByText('By summer')).toBeVisible();
   });
 
-  it('keeps the parents-only goals off the wall and counts them', () => {
+  it('keeps the parents-only goals off the wall and counts them', async () => {
     renderUi(page, { route: '/goals' });
     expect(screen.getByText('1 goal kept for the parents')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Estate plan' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pay down debt' })).toBeVisible();
-    expect(screen.getByText('Intentional')).toBeVisible();
+    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
   });
 
   it('marks time together when it happens', async () => {

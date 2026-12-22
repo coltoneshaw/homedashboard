@@ -43,18 +43,6 @@ export const sampleYear = {
         'Be present, strengthen our marriage, raise confident and independent children, and share experiences.',
     },
   ],
-  rhythm: [
-    { name: 'Weekly reset', detail: 'Sunday · 15 to 20 minutes', next: 'Dec 20' },
-    { name: 'Monthly check-in', detail: 'Money and family', next: 'January' },
-    { name: 'Quarterly review', detail: 'Adjust, celebrate, defer', next: 'March' },
-  ],
-  retreat: { done: 0, sessions: 6, next: 'Annual vision · 45 minutes · not scheduled' },
-  dates: [
-    { when: 'March', what: 'Half marathon' },
-    { when: 'May 15', what: "A friend's wedding" },
-    { when: 'Jun 19 to 26', what: 'Beach week' },
-    { when: 'Oct 1 to 3', what: 'Camping trip' },
-  ],
 } as const;
 
 /**
