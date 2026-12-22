@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
@@ -180,6 +181,37 @@ describe('MoneyPage', () => {
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
     expect(screen.getByText('$300 of $250')).toBeVisible();
+  });
+
+  it('hides every amount a parent is sent when the numbers are hidden', async () => {
+    const plain = moneyBudget();
+    open({
+      ...plain,
+      total: moneyGroup({
+        id: 'money.budget',
+        name: 'The whole budget',
+        percent: 61,
+        amounts: { spentCents: 124_600, limitCents: 160_000 },
+      }),
+      categories: plain.categories.map((category, index) =>
+        index === 0
+          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          : category,
+      ),
+      spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
+      savings: plain.savings.map((month) => ({
+        ...month,
+        savedCents: 500_000,
+        targetCents: 800_000,
+      })),
+    });
+    expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
+    expect(wordsOnScreen()).toMatch(currency);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
+    expect(screen.queryByText('$1,246 of $1,600')).toBeNull();
+    expect(screen.queryByText('$300 of $250')).toBeNull();
+    expect(wordsOnScreen()).not.toMatch(currency);
+    expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });
 
   it('never shows an amount of money when none is sent', async () => {
