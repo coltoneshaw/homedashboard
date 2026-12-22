@@ -54,7 +54,7 @@ func TestSourceStateAnswersWhatWasStored(t *testing.T) {
 	}
 }
 
-func TestTheSkeletonDoesNothingYet(t *testing.T) {
+func TestTheJobsAndTriggersAreNotBuiltYet(t *testing.T) {
 	t.Parallel()
 	svc := New(home.Deps{})
 	if jobs := svc.Jobs(); len(jobs) != 0 {
@@ -65,9 +65,6 @@ func TestTheSkeletonDoesNothingYet(t *testing.T) {
 	}
 	if err := svc.Handle(t.Context(), eventOf("goal.changed")); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := svc.readSource(t.Context(), 1, home.GoalOffer{}); err == nil {
-		t.Fatal("the copy is not built and must say so")
 	}
 }
 
