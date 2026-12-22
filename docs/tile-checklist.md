@@ -2,7 +2,7 @@
 
 Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
 
-`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes listed once, settings that never throw, the gallery preview, and each size drawn while loading, with the server down and with the screen locked). It draws every tile at every size it lists, but it cannot tell whether two sizes are different designs: that needs the size sheet and a picture, and is the reviewer's tick in section 2. Passing it is necessary, not enough: the reviewer still ticks the rest.
+`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes listed once, settings that never throw, the gallery preview, the empty state, and each size drawn while loading, with the server down and with the screen locked). It draws every tile at every size it lists, but it cannot tell whether two sizes are different designs: that needs the size sheet and a picture, and is the reviewer's tick in section 2. Passing it is necessary, not enough: the reviewer still ticks the rest.
 
 A reviewer ticks each line against the tile, not against the module. A line that does not apply is marked "n/a" with the reason in the PR, never left out.
 
@@ -37,7 +37,7 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 
 - [ ] **Loading**: the shared "Loading" notice.
 - [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
-- [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer.
+- [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer. A tile that fetches declares `emptyState` on its `defineWidget`: what the server answers for each route it asks when there is nothing (`emptyState: { 'GET /money/budget': () => ({ ..., categories: [] }) }`, typed from the server). The checklist test draws the tile against it and fails if the tile is blank, crashes, shows "This did not load" or asks for a route it did not declare. The routes every screen asks (session, modules, people) are answered by the test itself.
 - [ ] **Not connected**: a tile that needs an outside system whose key or account is not in shows the `not-connected` notice, says what to connect and where, and goes live when the key arrives without a code change. It is not the error state and not an empty list.
 - [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
 
