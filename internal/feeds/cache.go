@@ -91,8 +91,10 @@ func (c *cache[T]) size() int {
 // fails and every missing key has an older answer, those are returned as
 // stale; otherwise the error is. at is the oldest answer returned. A key
 // fetch leaves out has no answer and is left out of the result.
-func (c *cache[T]) getMany(ctx context.Context, now time.Time, fresh time.Duration, keys []string,
-	fetch func(ctx context.Context, missing []string) (map[string]T, error)) (values map[string]T, at time.Time, stale bool, err error) {
+func (c *cache[T]) getMany(
+	ctx context.Context, now time.Time, fresh time.Duration, keys []string,
+	fetch func(ctx context.Context, missing []string) (map[string]T, error),
+) (values map[string]T, at time.Time, stale bool, err error) {
 	keys = slices.Clone(keys)
 	slices.Sort(keys)
 	keys = slices.Compact(keys)
@@ -100,8 +102,12 @@ func (c *cache[T]) getMany(ctx context.Context, now time.Time, fresh time.Durati
 	// Locked in key order, so two reads of overlapping keys cannot deadlock.
 	for _, s := range slots {
 		s.mu.Lock()
-		defer s.mu.Unlock()
 	}
+	defer func() {
+		for _, s := range slots {
+			s.mu.Unlock()
+		}
+	}()
 	var missing []string
 	for i, s := range slots {
 		if s.ok && now.Sub(s.at) > keepCeiling {
