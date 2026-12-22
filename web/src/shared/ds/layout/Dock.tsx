@@ -21,7 +21,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
-import { DOCK_LAST_STEP, DOCK_STEPS, fitLinks } from './dockFit';
+import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks } from './dockFit';
 
 /**
 One place the dock leads to: a module's screen.
@@ -137,6 +137,29 @@ function widthOf(element: Element | null | undefined): number {
   return element?.getBoundingClientRect().width ?? 0;
 }
 
+/**
+The whole box of a face: its button and whatever hangs off it, such as a count.
+*/
+function boxOf(face: Element): { left: number; right: number } {
+  let { left, right } = face.getBoundingClientRect();
+  // The ring around whoever is here is part of the face's box.
+  const ring = getComputedStyle(face);
+  if (ring.outlineStyle !== 'none') {
+    const reach =
+      (Number(ring.outlineWidth.replace(/px$/, '')) || 0) +
+      (Number(ring.outlineOffset.replace(/px$/, '')) || 0);
+    left -= reach;
+    right += reach;
+  }
+  for (const part of face.querySelectorAll('*')) {
+    const box = part.getBoundingClientRect();
+    if (box.width === 0) continue;
+    left = Math.min(left, box.left);
+    right = Math.max(right, box.right);
+  }
+  return { left, right };
+}
+
 function gapOf(element: Element): number {
   return Number(getComputedStyle(element).columnGap.replace(/px$/, '')) || 0;
 }
@@ -176,6 +199,7 @@ export function Dock({
   const rowReference = useRef<HTMLDivElement>(null);
   const controlsReference = useRef<HTMLDivElement>(null);
   const measureReference = useRef<HTMLDivElement>(null);
+  const facesReference = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
   const [width, setWidth] = useState(0);
@@ -223,7 +247,14 @@ export function Dock({
     // While page links are under Pages, the controls give up their words first;
     // they shrink past that only when not even this page's link fits.
     const isCrowded = next.length < items.length && step < DOCK_STEPS.quietPages;
-    if ((isCrowded || room < needs) && step < DOCK_LAST_STEP) {
+    // Faces that touch are as crowded as links that do not fit: the dock folds on until they clear each other, or are under Who.
+    const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
+      .map((face) => boxOf(face))
+      .filter((box) => box.right > box.left);
+    // Getting to the other screens matters more than the faces: the dock folds on, the faces under Who last, until every page link is in the row. So it never shows fewer links at a wider width than at a narrower one.
+    const isStarved = next.length < items.length;
+    const isTouching = step < DOCK_STEPS.facesInWho && areFacesTouching(faceBoxes, 0);
+    if (step < DOCK_LAST_STEP && (isTouching || isStarved || isCrowded || room < needs)) {
       setStep(step + 1);
       return;
     }
@@ -239,8 +270,8 @@ export function Dock({
   const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
   // Past the last room for four faces and their counts: whoever is here stays, the rest are under Who.
   const areFacesFolded = hasFolded(DOCK_STEPS.facesInWho);
-  let facesGap: 'xs' | 'sm' | 'md' = 'sm';
-  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'xs';
+  let facesGap: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'xl';
+  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'lg';
   if (areFacesFolded) facesGap = 'md';
   const othersLeft = people.reduce(
     (total, person) => total + (person.id === forId ? 0 : person.left),
@@ -409,7 +440,12 @@ export function Dock({
               {words}
             </Text>
           )}
-          <Group gap={facesGap} wrap="nowrap" className={pick(classes, 'faces')}>
+          <Group
+            ref={facesReference}
+            gap={facesGap}
+            wrap="nowrap"
+            className={pick(classes, 'faces')}
+          >
             {(areFacesFolded ? people.filter((person) => person.id === forId) : people).map(
               (person) => faceButton(person, faceSize),
             )}
@@ -417,7 +453,12 @@ export function Dock({
               <Popover position="top-end" shadow="md" withinPortal>
                 <Popover.Target>
                   <Indicator color="coral" size="lg" label={othersLeft} disabled={othersLeft <= 0}>
-                    <IconButton size="input-lg" kind="quiet" label="Who" icon={IconUser} />
+                    <IconButton
+                      size="input-lg"
+                      kind="quiet"
+                      label={`Who${othersLeft > 0 ? `, ${String(othersLeft)} to look at` : ''}`}
+                      icon={IconUser}
+                    />
                   </Indicator>
                 </Popover.Target>
                 <Popover.Dropdown>

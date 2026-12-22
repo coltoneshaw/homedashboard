@@ -1,6 +1,7 @@
 import { Box, Group } from '@mantine/core';
 import type { ChoreItem } from '@/lib/wire';
-import { Badge, TickRow } from '@/shared/ds';
+import { Badge, pick, TickRow } from '@/shared/ds';
+import classes from './JobRow.module.css';
 
 interface JobRowProperties {
   job: ChoreItem;
@@ -13,6 +14,14 @@ interface JobRowProperties {
   */
   color?: string;
   size?: 'md' | 'lg';
+  /**
+  A quiet line under the title: "This month, any day". A late job says "Late" instead.
+  */
+  detail?: string;
+  /**
+  Leaves the week's squares out, for a tile with no room for them.
+  */
+  isPlain?: boolean;
 }
 
 /**
@@ -44,7 +53,14 @@ function WeekSquares({ days }: { days: readonly boolean[] }) {
 /**
 One job: its tick, its title, a daily job's week as squares, and its stars, yellow while the job is open.
 */
-export function JobRow({ job, onTick, color, size = 'md' }: JobRowProperties) {
+export function JobRow({
+  job,
+  onTick,
+  color,
+  size = 'md',
+  detail,
+  isPlain = false,
+}: JobRowProperties) {
   const isLate = job.due === 'late' && !job.isDone;
   return (
     <TickRow
@@ -53,10 +69,15 @@ export function JobRow({ job, onTick, color, size = 'md' }: JobRowProperties) {
       onChange={onTick}
       size={size}
       {...(color ? { color } : {})}
-      {...(isLate ? { detail: 'Late', isDetailUrgent: true } : {})}
+      {...(isLate && { detail: 'Late', isDetailUrgent: true })}
+      {...(!isLate && detail !== undefined && { detail })}
       aside={
         <Group gap="sm" wrap="nowrap">
-          {job.weekDone ? <WeekSquares days={job.weekDone} /> : null}
+          {!isPlain && job.weekDone ? (
+            <Box className={pick(classes, 'squares')}>
+              <WeekSquares days={job.weekDone} />
+            </Box>
+          ) : null}
           <Badge tone={job.isDone ? 'plain' : 'family'} size={size === 'lg' ? 'lg' : 'md'}>
             {`${job.stars} ★`}
           </Badge>

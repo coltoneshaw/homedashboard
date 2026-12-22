@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { ChoreTickResult } from '@/lib/wire';
 import { useChange } from '@/lib/useChange';
 import { useAskWho } from '@/shared/board';
@@ -32,10 +33,19 @@ Ticks a job for whoever is here. When nobody is, it asks "Who is it?" with faces
 export function useTickChore(onDone?: (result: ChoreTickResult) => void) {
   const tick = useChoreTick();
   const who = useAskWho('tick a job');
+  // A second tap before the first is answered is not sent: pending state reaches the screen a beat late.
+  const sending = useRef(false);
   return {
     tick: (tap: ChoreTap) => {
       who.ask(() => {
-        tick.mutate(tap, { onSuccess: (result) => onDone?.(result) });
+        if (sending.current) return;
+        sending.current = true;
+        tick.mutate(tap, {
+          onSuccess: (result) => onDone?.(result),
+          onSettled: () => {
+            sending.current = false;
+          },
+        });
       });
     },
     dialog: who.dialog,
