@@ -801,6 +801,19 @@ export interface GoalDetail extends Goal {
   steps: GoalStep[];
   people: GoalPerson[];
   /**
+   * Revisions are its dated changes, in the order they take effect.
+   */
+  revisions: GoalRevision[];
+  /**
+   * Skips are the windows a parent skipped, oldest first.
+   */
+  skips: GoalSkip[];
+  /**
+   * SeenBy is who sees it, worked out for the bare wall and for each kid;
+   * sent only to a reader who may manage the goal.
+   */
+  seenBy?: GoalSeenBy;
+  /**
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
    */
@@ -1016,6 +1029,14 @@ export interface GoalEntry {
    */
   isVoided: boolean;
   /**
+   * IsEdited is true for an entry that has a record of changes.
+   */
+  isEdited: boolean;
+  /**
+   * CanChange is true when the reader may edit or remove it now.
+   */
+  canChange: boolean;
+  /**
    * EnteredByID is set only when the entry is for one parent and the other
    * parent entered it. Who entered an entry is otherwise not sent.
    */
@@ -1037,6 +1058,413 @@ export interface GoalEntryList {
    * for this reader; always false on one goal's list.
    */
   isMoreForParents: boolean;
+}
+
+//////////
+// source: goals_write.go
+
+/**
+ * GoalSeenBy is who sees a goal or a container the day it is made.
+ */
+export interface GoalSeenBy {
+  /**
+   * Audience is everyone (the bare wall too), parents, or the people named.
+   */
+  audience: 'everyone' | 'parents' | 'people';
+  /**
+   * PersonIDs are the people named; only for people.
+   */
+  personIds?: number /* int64 */[];
+}
+/**
+ * GoalPersonInput puts a person on a goal.
+ */
+export interface GoalPersonInput {
+  personId: number /* int64 */;
+  role: 'owner' | 'support';
+  /**
+   * Note is a line about their part, at most 120 characters.
+   */
+  note?: string;
+}
+/**
+ * GoalTargetInput is the numbers of one track: a person's, or the goal's one
+ * shared or household number when PersonID is left out.
+ */
+export interface GoalTargetInput {
+  personId?: number /* int64 */;
+  /**
+   * StartMilli is where a reading starts; a measure only.
+   */
+  startMilli?: number /* int64 */;
+  /**
+   * TargetMilli is the number to reach; left out for a goal with none.
+   */
+  targetMilli?: number /* int64 */;
+  /**
+   * FloorMilli is the line a reading must not pass; a measure only.
+   */
+  floorMilli?: number /* int64 */;
+}
+/**
+ * GoalStepInput is one step of a list.
+ */
+export interface GoalStepInput {
+  /**
+   * ID is the step being kept, on a change; left out for a new step.
+   */
+  id?: number /* int64 */;
+  title: string;
+  weekOf?: string;
+  dueOn?: string;
+  /**
+   * IsGate is a step only a parent ticks.
+   */
+  isGate?: boolean;
+}
+/**
+ * GoalInput is a goal as it is made or changed. A change sends the whole
+ * definition again, with a reason and the day it takes effect.
+ */
+export interface GoalInput {
+  /**
+   * ContainerID is where it goes; left out, the family's one container.
+   */
+  containerId?: number /* int64 */;
+  title: string;
+  shortTitle?: string;
+  why?: string;
+  /**
+   * TypeKey is a built-in type: count, habit, measure, checklist, countdown.
+   */
+  typeKey: string;
+  /**
+   * Aggregate is read only where the type leaves it to the parent; a
+   * change of it needs a replacement.
+   */
+  aggregate?: 'latest' | 'best';
+  /**
+   * IsStepsOrdered is read only where the type leaves it to the parent.
+   */
+  isStepsOrdered?: boolean;
+  /**
+   * Unit is read only for the parts the type leaves to the parent.
+   */
+  unit?: GoalUnit;
+  frame: 'by_date' | 'year' | 'repeating' | 'open';
+  startOn: string;
+  dueOn?: string;
+  period?: 'day' | 'week' | 'month' | 'year';
+  weekdays?: number /* int */;
+  rhythm?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  audience: 'people' | 'household';
+  tracking: 'shared' | 'each';
+  people?: GoalPersonInput[];
+  /**
+   * Targets is one entry for each track the goal has.
+   */
+  targets?: GoalTargetInput[];
+  steps?: GoalStepInput[];
+  /**
+   * IsCatchUp defaults to off; it is accepted only for an amount.
+   */
+  isCatchUp?: boolean;
+  /**
+   * Reason is why a goal was changed; read on a change only.
+   */
+  reason?: string;
+  /**
+   * EffectiveOn is the day a change takes effect; read on a change only.
+   */
+  effectiveOn?: string;
+  /**
+   * IsStreakKept keeps the streak through a change that would restart it;
+   * read on a change only.
+   */
+  isStreakKept?: boolean;
+  /**
+   * IsSeenByMoreAccepted says yes to a move that shows the goal to more
+   * people; read on a change only.
+   */
+  isSeenByMoreAccepted?: boolean;
+  /**
+   * UnownedEntries is what becomes of entries that belong to nobody once a
+   * shared number turns into one each: give them to a person or leave them
+   * where they are. Read only on that change.
+   */
+  unownedEntries?: 'give' | 'leave';
+  /**
+   * UnownedToPersonID is who they go to; required with give, refused
+   * otherwise, and a current owner.
+   */
+  unownedToPersonId?: number /* int64 */;
+  /**
+   * SeenBy is who sees it, written in the creating transaction; read on a
+   * create only. Left out, the same as its container.
+   */
+  seenBy?: GoalSeenBy;
+}
+/**
+ * GoalEntryInput is one log, or the change of one.
+ */
+export interface GoalEntryInput {
+  /**
+   * TrackID is the number it is on; left out for the goal's one live
+   * track, or the person's on an each goal.
+   */
+  trackId?: number /* int64 */;
+  /**
+   * StepID is the step it ticks; for a list only.
+   */
+  stepId?: number /* int64 */;
+  /**
+   * ValueMilli is the amount or reading; a tick and a step are 1000
+   * whatever is sent.
+   */
+  valueMilli: number /* int64 */;
+  /**
+   * On is the day; left out, today.
+   */
+  on?: string;
+  /**
+   * PersonID is whose it is, when someone logs for another.
+   */
+  personId?: number /* int64 */;
+  note?: string;
+  /**
+   * Detail is what the goal's type keeps beside the value, at most 1 KiB.
+   */
+  detail?: unknown;
+  /**
+   * Via is how it was logged: by hand, or at the weekly reset.
+   */
+  via?: 'hand' | 'reset';
+}
+/**
+ * GoalOutcomeInput is how a goal is closed.
+ */
+export interface GoalOutcomeInput {
+  outcome: 'reached' | 'missed' | 'dropped';
+}
+/**
+ * GoalContainerInput is a container as it is made or changed.
+ */
+export interface GoalContainerInput {
+  name: string;
+  note?: string;
+  startOn?: string;
+  endOn?: string;
+  parentId?: number /* int64 */;
+  sortOrder?: number /* int */;
+  /**
+   * IsSeenByMoreAccepted says yes to a move that shows the container to
+   * more people.
+   */
+  isSeenByMoreAccepted?: boolean;
+  /**
+   * Goals are made with the container, at most 20; on create only.
+   */
+  goals?: GoalInput[];
+  /**
+   * SeenBy is who sees it, written in the creating transaction; on create
+   * only.
+   */
+  seenBy?: GoalSeenBy;
+}
+/**
+ * GoalPutAwayChoice is what becomes of one open goal inside a container
+ * being put away: it is closed with an outcome, or moved to another
+ * container.
+ */
+export interface GoalPutAwayChoice {
+  goalId: number /* int64 */;
+  outcome?: 'reached' | 'missed' | 'dropped';
+  containerId?: number /* int64 */;
+}
+/**
+ * GoalContainerPutAwayInput puts a container away.
+ */
+export interface GoalContainerPutAwayInput {
+  /**
+   * Goals is a choice for every open goal inside. This phase accepts it
+   * only empty.
+   */
+  goals: GoalPutAwayChoice[];
+}
+/**
+ * GoalSkipInput skips one window of one goal.
+ */
+export interface GoalSkipInput {
+  goalId: number /* int64 */;
+  /**
+   * PersonID is one owner of an each goal; left out, everyone on it.
+   */
+  personId?: number /* int64 */;
+  /**
+   * On is a day inside the window to skip; the server works out the window.
+   */
+  on: string;
+  reason?: string;
+}
+/**
+ * GoalAwayInput sets time away.
+ */
+export interface GoalAwayInput {
+  /**
+   * PersonID is who is away; left out, the household.
+   */
+  personId?: number /* int64 */;
+  fromOn: string;
+  toOn: string;
+  reason?: string;
+}
+/**
+ * GoalSkip is one window of one goal that is not time, or a gap Goals paused
+ * for a module that cannot answer for it.
+ */
+export interface GoalSkip {
+  id: number /* int64 */;
+  goalId: number /* int64 */;
+  /**
+   * PersonID is whose; left out, everyone on the goal.
+   */
+  personId?: number /* int64 */;
+  fromOn: string;
+  toOn: string;
+  kind: 'skip' | 'paused';
+  reason: string;
+  /**
+   * CreatedByID is who made it; left out for a pause Goals made.
+   */
+  createdById?: number /* int64 */;
+  createdAt: string;
+}
+/**
+ * GoalSkipList is the skips of a goal, oldest first.
+ */
+export interface GoalSkipList {
+  skips: GoalSkip[];
+}
+/**
+ * GoalAway is a run of days a person, or the household, is away.
+ */
+export interface GoalAway {
+  id: number /* int64 */;
+  /**
+   * PersonID is who is away; left out, the household.
+   */
+  personId?: number /* int64 */;
+  fromOn: string;
+  toOn: string;
+  reason: string;
+  createdById?: number /* int64 */;
+  createdAt: string;
+}
+/**
+ * GoalAwayList is every run of time away, oldest first.
+ */
+export interface GoalAwayList {
+  away: GoalAway[];
+}
+/**
+ * GoalRevision is one dated change to a goal: what a field said before the
+ * day and what it says from it. Only the pair for its field is sent. A move
+ * between containers, a change of type and a change of tracking are history
+ * the screen does not draw and are not sent.
+ */
+export interface GoalRevision {
+  id: number /* int64 */;
+  /**
+   * TrackID is the number that changed; left out for the goal's own fields.
+   */
+  trackId?: number /* int64 */;
+  field: 'target_milli' | 'start_milli' | 'floor_milli' | 'start_on' | 'due_on' | 'period' | 'weekdays' | 'frame' | 'rhythm' | 'is_catch_up';
+  /**
+   * EffectiveOn is the day it took effect.
+   */
+  effectiveOn: string;
+  reason: string;
+  /**
+   * ByID is who changed it; left out when that person is gone.
+   */
+  byId?: number /* int64 */;
+  at: string;
+  oldMilli?: number /* int64 */;
+  newMilli?: number /* int64 */;
+  oldMask?: number /* int */;
+  newMask?: number /* int */;
+  oldDate?: string;
+  newDate?: string;
+  /**
+   * OldText and NewText are a period, frame or rhythm, or on and off for
+   * the catch-up switch.
+   */
+  oldText?: string;
+  newText?: string;
+}
+/**
+ * GoalEntryEdit is one recorded change to a hand entry: who, when, and for a
+ * changed entry what it said before and after.
+ */
+export interface GoalEntryEdit {
+  at: string;
+  /**
+   * ByID is who made the change; left out for a supersede and for a
+   * restore, which only a job writes.
+   */
+  byId?: number /* int64 */;
+  kind: 'changed' | 'removed' | 'restored' | 'superseded';
+  /**
+   * The four pairs are set for changed and left out for the other kinds.
+   */
+  oldOn?: string;
+  newOn?: string;
+  oldValueMilli?: number /* int64 */;
+  newValueMilli?: number /* int64 */;
+  oldNote?: string;
+  newNote?: string;
+  oldDetail?: unknown;
+  newDetail?: unknown;
+}
+/**
+ * GoalEntryEditList is an entry's record, oldest first.
+ */
+export interface GoalEntryEditList {
+  edits: GoalEntryEdit[];
+}
+/**
+ * GoalPaceChoice is one rhythm the form offers for keeping pace.
+ */
+export interface GoalPaceChoice {
+  rhythm: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  /**
+   * ShareMilli is what would come due in each of its windows.
+   */
+  shareMilli: number /* int64 */;
+  /**
+   * Sentence is the share in words: "2 books each month".
+   */
+  sentence: string;
+}
+/**
+ * GoalPaceOffer is what the form's "Keep pace by" shows for a goal as it is
+ * being stated.
+ */
+export interface GoalPaceOffer {
+  /**
+   * IsAsked is true when the form puts the question at all.
+   */
+  isAsked: boolean;
+  rhythms: GoalPaceChoice[];
+  /**
+   * Chosen is the rhythm the form starts on; left out when there is none.
+   */
+  chosen?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  /**
+   * CanCatchUp is true when the goal as stated may show the catch-up
+   * switch: its type allows it and an amount adds up in a week or a month.
+   */
+  canCatchUp: boolean;
 }
 
 //////////

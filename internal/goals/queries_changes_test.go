@@ -34,13 +34,17 @@ func TestTheChangeTablesReadBackWhatWasWritten(t *testing.T) {
 	// Revisions: a number, a weekday mask going to "any day", an end date going away, a move.
 	track := count.Tracks[0].ID
 	revs := []revisionRow{
-		{GoalID: count.Goal.ID, TrackID: &track, Field: "target_milli", OldMilli: whole(12), NewMilli: whole(15),
-			EffectiveOn: dates.New(2027, 6, 1), Reason: "Aim higher", ChangedByID: &fam.alex.ID},
+		{
+			GoalID: count.Goal.ID, TrackID: &track, Field: "target_milli", OldMilli: whole(12), NewMilli: whole(15),
+			EffectiveOn: dates.New(2027, 6, 1), Reason: "Aim higher", ChangedByID: &fam.alex.ID,
+		},
 		{GoalID: count.Goal.ID, Field: "weekdays", OldMask: 5, EffectiveOn: dates.New(2027, 3, 1), Reason: "Any day now"},
 		{GoalID: count.Goal.ID, Field: "due_on", OldDate: dates.New(2027, 12, 31), EffectiveOn: dates.New(2027, 3, 1), Reason: "No end"},
 		{GoalID: count.Goal.ID, Field: "period", NewText: "week", EffectiveOn: dates.New(2027, 3, 1), Reason: "Weekly"},
-		{GoalID: count.Goal.ID, Field: "container_id", OldContainerID: &count.Goal.ContainerID,
-			NewContainerID: &other.Goal.ContainerID, EffectiveOn: dates.New(2027, 4, 1), Reason: "Moved"},
+		{
+			GoalID: count.Goal.ID, Field: "container_id", OldContainerID: &count.Goal.ContainerID,
+			NewContainerID: &other.Goal.ContainerID, EffectiveOn: dates.New(2027, 4, 1), Reason: "Moved",
+		},
 		{GoalID: other.Goal.ID, Field: "is_catch_up", OldText: "off", NewText: "on", EffectiveOn: dates.New(2027, 2, 1), Reason: "Catch up"},
 	}
 	for i, r := range revs {
@@ -60,7 +64,7 @@ func TestTheChangeTablesReadBackWhatWasWritten(t *testing.T) {
 	}
 	// By goal, then the day they take effect, then the order they were written.
 	order := []int64{revs[1].ID, revs[2].ID, revs[3].ID, revs[4].ID, revs[0].ID, revs[5].ID}
-	var ids []int64
+	ids := make([]int64, 0, len(got))
 	for _, r := range got {
 		ids = append(ids, r.ID)
 	}
@@ -89,8 +93,10 @@ func TestTheChangeTablesReadBackWhatWasWritten(t *testing.T) {
 	if err != nil || paused.Kind != "paused" {
 		t.Fatalf("a pause: %+v, %v", paused, err)
 	}
-	away, err := createAway(ctx, db, skipRow{PersonID: &fam.wren.ID, FromOn: fixtureDay.AddDays(7), ToOn: fixtureDay.AddDays(13),
-		GoalID: &count.Goal.ID, Kind: "skip", CreatedByID: &fam.alex.ID}, at)
+	away, err := createAway(ctx, db, skipRow{
+		PersonID: &fam.wren.ID, FromOn: fixtureDay.AddDays(7), ToOn: fixtureDay.AddDays(13),
+		GoalID: &count.Goal.ID, Kind: "skip", CreatedByID: &fam.alex.ID,
+	}, at)
 	if err != nil || away.Kind != "away" || away.GoalID != nil || *away.PersonID != fam.wren.ID {
 		t.Fatalf("time away is for no goal, whatever it was handed: %+v, %v", away, err)
 	}

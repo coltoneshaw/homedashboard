@@ -314,6 +314,13 @@ type GoalDetail struct {
 	Why    string       `json:"why"`
 	Steps  []GoalStep   `json:"steps"`
 	People []GoalPerson `json:"people"`
+	// Revisions are its dated changes, in the order they take effect.
+	Revisions []GoalRevision `json:"revisions"`
+	// Skips are the windows a parent skipped, oldest first.
+	Skips []GoalSkip `json:"skips"`
+	// SeenBy is who sees it, worked out for the bare wall and for each kid;
+	// sent only to a reader who may manage the goal.
+	SeenBy *GoalSeenBy `json:"seenBy,omitempty"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
 	Before *GoalNeighbour `json:"before,omitempty"`

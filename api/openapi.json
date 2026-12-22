@@ -1402,6 +1402,15 @@
             ],
             "type": "string"
           },
+          "revisions": {
+            "items": {
+              "$ref": "#/components/schemas/GoalRevision"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "rhythm": {
             "enum": [
               "each",
@@ -1413,6 +1422,9 @@
               "whole"
             ],
             "type": "string"
+          },
+          "seenBy": {
+            "$ref": "#/components/schemas/GoalSeenBy"
           },
           "seriesId": {
             "format": "int64",
@@ -1429,6 +1441,15 @@
           },
           "shortTitle": {
             "type": "string"
+          },
+          "skips": {
+            "items": {
+              "$ref": "#/components/schemas/GoalSkip"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "startOn": {
             "format": "date",
@@ -1500,6 +1521,8 @@
           "why",
           "steps",
           "people",
+          "revisions",
+          "skips",
           "id",
           "seriesId",
           "containerId",
@@ -1527,6 +1550,9 @@
       "GoalEntry": {
         "additionalProperties": false,
         "properties": {
+          "canChange": {
+            "type": "boolean"
+          },
           "detail": {},
           "enteredById": {
             "format": "int64",
@@ -1542,6 +1568,9 @@
           "id": {
             "format": "int64",
             "type": "integer"
+          },
+          "isEdited": {
+            "type": "boolean"
           },
           "isVoided": {
             "type": "boolean"
@@ -1586,7 +1615,9 @@
           "note",
           "detail",
           "origin",
-          "isVoided"
+          "isVoided",
+          "isEdited",
+          "canChange"
         ],
         "type": "object"
       },
@@ -1851,6 +1882,91 @@
         ],
         "type": "object"
       },
+      "GoalRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "byId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "effectiveOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "field": {
+            "enum": [
+              "target_milli",
+              "start_milli",
+              "floor_milli",
+              "start_on",
+              "due_on",
+              "period",
+              "weekdays",
+              "frame",
+              "rhythm",
+              "is_catch_up"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "newMask": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "newMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newText": {
+            "type": "string"
+          },
+          "oldDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "oldMask": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "oldMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "oldText": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "field",
+          "effectiveOn",
+          "reason",
+          "at"
+        ],
+        "type": "object"
+      },
       "GoalRollup": {
         "additionalProperties": false,
         "properties": {
@@ -1986,6 +2102,87 @@
           "isMet",
           "label",
           "labelInWords"
+        ],
+        "type": "object"
+      },
+      "GoalSeenBy": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "parents",
+              "people"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience"
+        ],
+        "type": "object"
+      },
+      "GoalSkip": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "fromOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "goalId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "skip",
+              "paused"
+            ],
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "toOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "goalId",
+          "fromOn",
+          "toOn",
+          "kind",
+          "reason",
+          "createdAt"
         ],
         "type": "object"
       },

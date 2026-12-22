@@ -114,7 +114,7 @@ func carriedTo(g goalRow, personID *int64, before map[int64]*scoredGoal, today d
 	if n := len(t.entries); n > 0 {
 		out.lastOn = t.entries[n-1].OnDate
 	}
-	for _, st := range score.Within(prev.def, t.trk, prev.kSteps, t.kEntries, nil, nil,
+	for _, st := range score.Within(prev.def, t.trk, prev.kSteps, t.kEntries, t.revs, t.skips,
 		prev.row.StartOn, lastDayOf(prev.def, today)) {
 		out.marks = append(out.marks, st.Marks...)
 	}

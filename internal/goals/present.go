@@ -151,6 +151,7 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 	out := wire.GoalDetail{
 		Goal: presentGoal(v, g, o), Why: g.row.Why,
 		Steps: make([]wire.GoalStep, 0, len(g.steps)), People: make([]wire.GoalPerson, 0, len(g.people)),
+		Revisions: presentRevisions(g.revRows), Skips: presentSkips(g.skipRows),
 	}
 	ticked := map[int64]bool{}
 	for _, t := range g.tracks {
@@ -178,6 +179,55 @@ func presentDetail(v *view, g *scoredGoal, o presentOpts) wire.GoalDetail {
 		case g.place.After != 0 && l.ID == g.place.After:
 			out.After = &wire.GoalNeighbour{ID: l.ID, Title: l.Title, Kind: l.ContinuesKind}
 		}
+	}
+	return out
+}
+
+// presentRevisions is a goal's dated changes for the screen. A move between
+// containers, a change of type and a change of tracking are history only: the
+// first would name a container the reader may not see.
+func presentRevisions(rows []revisionRow) []wire.GoalRevision {
+	out := make([]wire.GoalRevision, 0, len(rows))
+	for i := range rows {
+		r := &rows[i]
+		if !score.Field(r.Field).Valid() {
+			continue
+		}
+		w := wire.GoalRevision{
+			ID: r.ID, TrackID: r.TrackID, Field: r.Field, EffectiveOn: kit.Date(r.EffectiveOn), Reason: r.Reason,
+			ByID: r.ChangedByID, At: r.CreatedAt.UTC().Format(time.RFC3339),
+			OldDate: optDate(r.OldDate), NewDate: optDate(r.NewDate),
+			OldText: orNull(r.OldText), NewText: orNull(r.NewText),
+		}
+		if r.OldMilli != nil {
+			w.OldMilli = kit.Ptr(r.OldMilli.Reveal())
+		}
+		if r.NewMilli != nil {
+			w.NewMilli = kit.Ptr(r.NewMilli.Reveal())
+		}
+		if r.OldMask != 0 {
+			w.OldMask = kit.Ptr(r.OldMask)
+		}
+		if r.NewMask != 0 {
+			w.NewMask = kit.Ptr(r.NewMask)
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// presentSkips is a goal's skips and pauses for the screen.
+func presentSkips(rows []skipRow) []wire.GoalSkip {
+	out := make([]wire.GoalSkip, 0, len(rows))
+	for i := range rows {
+		s := &rows[i]
+		if s.GoalID == nil {
+			continue
+		}
+		out = append(out, wire.GoalSkip{
+			ID: s.ID, GoalID: *s.GoalID, PersonID: s.PersonID, FromOn: kit.Date(s.FromOn), ToOn: kit.Date(s.ToOn),
+			Kind: s.Kind, Reason: s.Reason, CreatedByID: s.CreatedByID, CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339),
+		})
 	}
 	return out
 }
@@ -542,7 +592,7 @@ func longRecord(g *scoredGoal, t *scoredTrack, n int) []score.Mark {
 		return nil
 	}
 	var marks []score.Mark
-	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, g.row.StartOn, last) {
+	for _, st := range score.Within(g.def, t.trk, g.kSteps, t.kEntries, t.revs, t.skips, g.row.StartOn, last) {
 		marks = append(marks, st.Marks...)
 	}
 	if len(marks) > n {
@@ -742,7 +792,7 @@ func pointsOf(g *scoredGoal, t *scoredTrack, from, to dates.Date, withDue bool) 
 				p.Fraction = fraction(pointPerMille(g, t, value))
 			}
 			if withDue {
-				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, day).Due
+				due := score.Score(g.def, t.trk, g.kSteps, t.kEntries, t.revs, t.skips, day).Due
 				p.DueMilli = kit.Ptr(due.Reveal())
 			}
 			out = append(out, p)
@@ -824,10 +874,11 @@ func thin(points []wire.GoalPoint) []wire.GoalPoint {
 // who entered an entry is sent only when it is for one parent and the other
 // entered it. withGoal adds the goal's id and title, for a list across
 // goals.
-func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) wire.GoalEntry {
+func presentEntry(e entryRow, g goalRow, roles map[int64]string, isEdited, withGoal bool) wire.GoalEntry {
 	out := wire.GoalEntry{
 		ID: e.ID, TrackID: e.TrackID, StepID: e.StepID, On: kit.Date(e.OnDate), ValueMilli: e.ValueMilli.Reveal(),
 		PersonID: e.PersonID, Note: e.Note, Detail: e.Detail, Origin: e.Origin, IsVoided: e.VoidedAt != nil,
+		IsEdited: isEdited,
 	}
 	if len(out.Detail) == 0 {
 		out.Detail = []byte(`{}`)
