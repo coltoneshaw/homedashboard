@@ -88,7 +88,7 @@ At most seven agents work at once: one in boards, one in numbers, three in parts
 Rules every step of this phase follows, beyond [README.md](README.md) section 6. They are `CLAUDE.md`'s, named here where a step is likely to trip:
 
 - **Layering is lint-enforced**: `lib` < `shared/ds` < `shared/board` < `modules` < `app`. A design-system part never imports from `shared/board`; when the shell must tell a design-system part something, the context lives in `shared/ds` and the shell provides it (`TileFrameContext` is the pattern).
-- **Bases, not Mantine**: `Button`, `IconButton`, `Badge`, `Text`, `Title`, `Dialog`, `Form`, `Panel` come from `@/shared/ds`, inside the design system too. Layout stays Mantine. An icon is `<Icon of={...} />` or the `icon` of an `IconButton`. A part takes `tone` or `kind`, never a colour.
+- **Bases, not Mantine**: `Button`, `IconButton`, `Badge`, `Text`, `Title`, `Dialog`, `Form`, `Panel` come from `@/shared/ds`, inside the design system too. Layout stays Mantine. An icon is `<Icon of={...} />` or the `icon` of an `IconButton`. A part takes `tone` or `kind`, never a color.
 - **The React Compiler is on**: no `useMemo` or `useCallback` for speed.
 - **Data**: `useQuery` only inside a named hook in a `.ts` file; HTTP only through `api()`. The session hooks in `shared/board/useSession.ts` use `useMutation` directly because `start-pin-session` is `kit.Quiet`; a new session hook follows that file, and nothing else in this phase calls `invalidateQueries`.
 - **No clock in a part**: a component takes now from `useNow()`. Timers (`setTimeout`) are allowed in `shared/board`; a test that advances them uses fake timers and says so in a comment.
@@ -504,7 +504,7 @@ interface ScrollListProperties {
 - A fade at the bottom edge shows while there is more below, and goes at the end.
 - While the tile is being arranged (`TileFrameContext`'s `arranging` is set) the contents are `inert`, so a finger on the list moves nothing and the tile is dragged only by its grip.
 - The scrolling region is focusable and has `role="region"` with the label, so a keyboard can scroll it; every row's control is reachable by Tab.
-- It takes tones and people, never a colour. A group with no rows is not drawn.
+- It takes tones and people, never a color. A group with no rows is not drawn.
 - Specimen on `/design`: forty rows under five headings in a box the size of a `2x3` tile, with Alex, Jo, Finn and Wren as the faces.
 
 **Tests** (`ScrollList.test.tsx`, `renderUi`)

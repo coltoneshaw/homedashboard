@@ -557,7 +557,7 @@ A reviewer refuses a change to `internal/goals`, `internal/goals/score`, `intern
 |---|---|---|
 | 1 | A Go file imports another module's package (`internal/money`, `internal/chores`, ...) or a web file imports `@/modules/<other>` | The seam is `internal/home` and the registry. |
 | 2 | A module's id, an offer's key or an outside system's name appears as a literal: `"money"`, `"money.balance"`, `"budget"`, `"ynab"`, `"strava"` | Keys arrive as data. Tests of Goals use the fake offer in `internal/example`. |
-| 3 | Code branches on a type key or on `Module` (`if t.Key == ...`, `switch module`) | Behaviour differs only by an offer's declared fields: `Hand`, `CatchUp`, `Audience`, `Counting`, `Unit`. |
+| 3 | Code branches on a type key or on `Module` (`if t.Key == ...`, `switch module`) | Behavior differs only by an offer's declared fields: `Hand`, `CatchUp`, `Audience`, `Counting`, `Unit`. |
 | 4 | Code branches on `Unit.Kind == "money"` to decide who sees a goal, whether it can be logged, or how it is scored | There is no type-based rule. Formatting a value by unit kind is allowed. |
 | 5 | A query names a table that is not `goal_*`, or reads a platform table by a join | A module's SQL is in its own package; platform data is read through the store. |
 | 6 | Goals reads into a reading's `Ref` or a picked value: splits it, matches a prefix, builds one | Both are the module's and opaque. |

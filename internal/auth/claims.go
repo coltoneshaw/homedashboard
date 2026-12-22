@@ -55,9 +55,9 @@ var (
 	ErrClaimNeedsPerson = errors.New("auth: a claim needs a parent who is a person")
 )
 
-// ClaimLimit is a refusal that says when to try again: too many codes asked
+// ClaimLimitError is a refusal that says when to try again: too many codes asked
 // for, or too many wrong ones typed.
-type ClaimLimit struct {
+type ClaimLimitError struct {
 	RetryAfter time.Duration
 	// Asking is true for too many codes asked for, false for a parent's wrong
 	// codes.
@@ -65,7 +65,7 @@ type ClaimLimit struct {
 }
 
 // Error is the sentence for the screen.
-func (e *ClaimLimit) Error() string {
+func (e *ClaimLimitError) Error() string {
 	if e.Asking {
 		return "Too many codes. Try again in a few minutes."
 	}
@@ -116,7 +116,7 @@ type Claim struct {
 
 // ClaimStart gives a browser with no device a code and a secret. The
 // unclaimed claim it already held (secret) is replaced, so a reload does not
-// use up its address's allowance. A *ClaimLimit when the address or the house
+// use up its address's allowance. A *ClaimLimitError when the address or the house
 // holds too many live codes.
 func (s *Service) ClaimStart(ctx context.Context, address netip.Addr, askedWith, heldSecret string) (Claim, error) {
 	secret, err := newToken(claimSecretPref)
@@ -151,7 +151,7 @@ func (s *Service) ClaimStart(ctx context.Context, address netip.Addr, askedWith,
 			return Claim{}, fmt.Errorf("auth: start claim: %w", err)
 		}
 		if full != nil {
-			return Claim{}, &ClaimLimit{RetryAfter: max(full.RetryAt.Sub(s.clk.Now()), time.Second), Asking: true}
+			return Claim{}, &ClaimLimitError{RetryAfter: max(full.RetryAt.Sub(s.clk.Now()), time.Second), Asking: true}
 		}
 		return Claim{Code: FormatClaimCode(code), Secret: secret, ExpiresAt: row.ExpiresAt}, nil
 	}
@@ -217,7 +217,7 @@ type ClaimPreview struct {
 }
 
 // ClaimCheck shows what a code names, without spending it. A wrong code
-// counts against the parent; ErrClaimNotFound for every kind, a *ClaimLimit
+// counts against the parent; ErrClaimNotFound for every kind, a *ClaimLimitError
 // once there have been too many.
 func (s *Service) ClaimCheck(ctx context.Context, parentID int64, from netip.Addr, code string) (ClaimPreview, error) {
 	var out ClaimPreview
@@ -275,7 +275,7 @@ func (s *Service) ClaimDevice(ctx context.Context, parentID int64, from netip.Ad
 func (s *Service) claimAttempt(
 	ctx context.Context, parentID int64, code string, lock bool, use func(tx store.Tx, c store.DeviceClaim) error,
 ) error {
-	var limit *ClaimLimit
+	var limit *ClaimLimitError
 	wrong := false
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
 		th, err := s.db.ClaimThrottleLockTx(ctx, tx, parentID, ClaimWindow)
@@ -283,7 +283,7 @@ func (s *Service) claimAttempt(
 			return err
 		}
 		if th.Failures >= ClaimTries {
-			limit = &ClaimLimit{RetryAfter: max(th.WindowStart.Add(ClaimWindow).Sub(s.clk.Now()), time.Second)}
+			limit = &ClaimLimitError{RetryAfter: max(th.WindowStart.Add(ClaimWindow).Sub(s.clk.Now()), time.Second)}
 			return nil
 		}
 		c, err := s.db.DeviceClaimOpenByCodeTx(ctx, tx, HashToken(NormalizeClaimCode(code)), lock)

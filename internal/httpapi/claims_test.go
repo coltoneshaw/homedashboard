@@ -184,11 +184,10 @@ func TestClaimLastMinutesAreHeldOpen(t *testing.T) {
 	t.Parallel()
 	ts := claimServer(t)
 	screen := browser(ts, "203.0.113.7")
-	alex := parent(t, ts, "Alex", "203.0.113.7")
 	got := mustAsk(t, screen)
 
 	ts.Clock.Advance(auth.ClaimCodeLife - 30*time.Second)
-	alex = parent(t, ts, "Alex", "203.0.113.7")
+	alex := parent(t, ts, "Alex", "203.0.113.7")
 	apitest.WantStatus(t, claim(t, alex, got.Code, "Hall"), http.StatusCreated)
 	s := poll(t, screen)
 	if s.State != "claimed" || s.ExpiresAt == nil || !s.ExpiresAt.Equal(ts.Clock.Now().Add(auth.ClaimFinishLife)) {

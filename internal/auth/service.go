@@ -40,10 +40,10 @@ type Config struct {
 	// CookieSecure marks cookies Secure; set it when the app is served over
 	// HTTPS.
 	CookieSecure bool
-	// PublicURL is the address people reach the app at, used in enrol links.
+	// PublicURL is the address people reach the app at, used in enroll links.
 	PublicURL string
 
-	// SSOEnabled turns on the sign-in proxy's headers. They are honoured only
+	// SSOEnabled turns on the sign-in proxy's headers. They are honored only
 	// from TrustedProxies and only with the proxy secret: the wall and the
 	// phones come through the same proxy, so the address alone proves
 	// nothing.
@@ -101,7 +101,7 @@ func (s *Service) PinIdleTimeout() time.Duration { return s.cfg.PinIdleTimeout }
 // PublicURL is the address people reach the app at, without a trailing slash.
 func (s *Service) PublicURL() string { return strings.TrimRight(s.cfg.PublicURL, "/") }
 
-// EnrollURL is the link that enrols a browser as a device. The enrol code
+// EnrollURL is the link that enrolls a browser as a device. The enroll code
 // rides in the fragment, which browsers never send to a server or write to its
 // logs. It works once, for an hour (EnrolCodeLife).
 func (s *Service) EnrollURL(code string) string { return s.PublicURL() + "/enroll#" + code }
@@ -174,7 +174,7 @@ func (s *Service) resolveService(ctx context.Context, token string) (Identity, e
 	return Identity{Principal: Principal{Kind: KindService, Scope: t.Scope}}, nil
 }
 
-// resolveSSO honours the proxy's headers only when all three hold: SSO is on,
+// resolveSSO honors the proxy's headers only when all three hold: SSO is on,
 // the peer is a trusted proxy, and the request carries the proxy secret. The
 // proxy adds that secret only on the route that has passed forward-auth.
 func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, error) {

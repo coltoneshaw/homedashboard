@@ -28,7 +28,7 @@ type Date struct {
 
 const isoDate = "2006-01-02"
 
-// New builds a date, normalising overflow the way time.Date does (month 13 is
+// New builds a date, normalizing overflow the way time.Date does (month 13 is
 // next January, day 0 is the last day of the month before).
 func New(year int, month time.Month, day int) Date {
 	return Of(time.Date(year, month, day, 0, 0, 0, 0, time.UTC))

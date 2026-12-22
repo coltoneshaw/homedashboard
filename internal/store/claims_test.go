@@ -15,11 +15,16 @@ import (
 func hash(s string) string { return strings.Repeat(s, 64)[:64] }
 
 func init() {
-	// 00041_device_claims.sql: a claim, and a parent's count of wrong codes.
-	registerRoundTrip("41_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00042_device_claims.sql: a claim, and a parent's count of wrong codes.
+	registerRoundTrip("42_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
-		alex := foundationPerson(t, db, "Claimant", "parent", 41)
-		err := db.InTx(ctx, func(tx store.Tx) error {
+		alex, err := db.PersonCreate(ctx, store.PersonParams{
+			Name: "Claimant", Initial: "C", Color: "#9ec9ff", Role: "parent", SortOrder: 41, Active: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = db.InTx(ctx, func(tx store.Tx) error {
 			_, _, err := db.DeviceClaimAddTx(ctx, tx, store.DeviceClaimParams{
 				CodeHash: hash("a"), SecretHash: hash("b"), AskedFrom: netip.MustParseAddr("203.0.113.1"),
 				AskedWith: "Chrome on Android", ExpiresAt: db.Now().Add(time.Hour),

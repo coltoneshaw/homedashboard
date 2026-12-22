@@ -202,6 +202,15 @@ func (s *Service) void(ctx context.Context, id int64) (wire.GoalEntry, error) {
 	if !allowed {
 		return wire.GoalEntry{}, home.ErrForbidden
 	}
+	// A closed goal, or one that takes nothing by hand, keeps its entries as
+	// they are: nobody could log one back. A parent may still take one out.
+	if !canLogByHand(g.row, g.typ) && !canManage(v.who) {
+		return wire.GoalEntry{}, kit.Refuse("This goal takes no entries by hand now.")
+	}
+	if e.StepID != nil && !canManage(v.who) &&
+		slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == *e.StepID && st.IsGate }) {
+		return wire.GoalEntry{}, home.ErrForbidden
+	}
 	if e.PersonID != nil {
 		if err := kit.ActFor(ctx, *e.PersonID); err != nil {
 			return wire.GoalEntry{}, err

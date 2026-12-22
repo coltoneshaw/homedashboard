@@ -132,7 +132,7 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 func TestSecureCookies(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t, func(cfg *auth.Config) { cfg.CookieSecure = true })
-	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"}) // an enrol code
+	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"}) // an enroll code
 	if err != nil {
 		t.Fatal(err)
 	}

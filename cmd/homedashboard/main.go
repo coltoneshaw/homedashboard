@@ -8,7 +8,7 @@
 // and, on the host, straight against the database:
 //
 //	homedashboard seed [--reset] [--theme everyday]         fill an empty database with the sample family
-//	homedashboard device add <name> [--kind wall|browser]   add a screen and print its enrol link
+//	homedashboard device add <name> [--kind wall|browser]   add a screen and print its enroll link
 //	homedashboard parent add <name> [--pin 1234]            add a parent (asks for the PIN when not given)
 //	homedashboard pin reset <name> [--pin 1234]             give someone a new PIN
 //

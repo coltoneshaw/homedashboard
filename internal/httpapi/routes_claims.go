@@ -73,9 +73,9 @@ func clientAddr(ctx context.Context) netip.Addr {
 	return addr.Unmap()
 }
 
-// limited turns a *auth.ClaimLimit into a 429 with Retry-After.
+// limited turns a *auth.ClaimLimitError into a 429 with Retry-After.
 func limited(err error) error {
-	limit, ok := errors.AsType[*auth.ClaimLimit](err)
+	limit, ok := errors.AsType[*auth.ClaimLimitError](err)
 	if !ok {
 		return nil
 	}

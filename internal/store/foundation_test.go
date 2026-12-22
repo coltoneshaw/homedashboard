@@ -101,7 +101,7 @@ func TestFoundationSchemaRefusesBadRows(t *testing.T) {
 			`INSERT INTO people (name, initial, color, role) VALUES ('Round Trip Kid', 'K', '#112233', 'kid')`, nil,
 		},
 		{
-			"an upper-case colour",
+			"an upper-case color",
 			`INSERT INTO people (name, initial, color, role) VALUES ('Shouty', 'S', '#AABBCC', 'kid')`, nil,
 		},
 		{

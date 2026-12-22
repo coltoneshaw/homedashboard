@@ -18,16 +18,16 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// registerSession wires who-am-I, device enrolment and the PIN session.
+// registerSession wires who-am-I, device enrollment and the PIN session.
 func (s *Server) registerSession(api huma.API) {
 	huma.Register(api, kit.Op("get-session", http.MethodGet, "/session", "Who is asking, and what the shell needs to draw",
 		"Session", auth.CapPublic,
 		kit.Describe("Also renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.")),
 		s.getSession)
 
-	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enrol this browser as a device",
+	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enroll this browser as a device",
 		"Session", auth.CapPublic,
-		kit.Describe("Redeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		kit.Describe("Redeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.enrollDevice)
 
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in with a PIN",

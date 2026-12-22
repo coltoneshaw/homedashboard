@@ -321,7 +321,7 @@ The end-to-end form of 08's first test (a parents-only thing absent from a devic
 
 2. **`create-goal-entry`**, `POST /goals/{id}/entries`, `auth.CapWall`, `kit.Tells("goal.logged", "goals", "todos")`, body `GoalEntryInput`, answers `GoalEntry`.
 
-   | Step | Behaviour |
+   | Step | Behavior |
    |---|---|
    | Find | `findGoal`; 404 when missing or unseen |
    | Track | `trackId` when sent, and it must be a live track of this goal (404 otherwise). Left out: the goal's one live track when it has one; on an `each` goal, the track of the person named, or of whoever is signed in; otherwise 422 |
@@ -544,7 +544,7 @@ The riskiest write of the phase: the one place an entry's track changes, and the
 
 **Builds.** `func (s *Service) changeTracking(ctx context.Context, tx store.Tx, g goalRow, in wire.GoalInput, at time.Time) error`, called by `update-goal` inside its transaction when `tracking` differs from the stored goal. It re-reads the goal's whole life, because a number cannot be shared for half a window; `effectiveOn` is not read for it.
 
-| Case | Behaviour |
+| Case | Behavior |
 |---|---|
 | Allowed on | A `total` or `steps` goal with named owners. A `level` goal is a replacement (P5.5, item 1). A household goal becomes named people first: 422. No goal has a live source in this phase; phase 7 adds that refusal |
 | One each to shared | One shared track is made, or the ended one reopened (`reopenTrack`). Every live entry moves to it (`moveEntriesToTrack`) and keeps its `person_id`. The per-person tracks are ended (`endTrack`). Where two people's ticks fall on one day, or on one step, the earliest by `created_at` then `id` moves and the others stay on their ended tracks, kept and not counted. The shared target is the sum of the old targets for an amount; for a goal that counts days it must be sent, or 422 |
@@ -603,7 +603,7 @@ The count in the 422 is a count of entries, never a value, a title or a name.
    - The control asks for no PIN of its own. A PIN appears only when the shell's `PersonGate` asks for one, or when the platform answers 423 and `lib/api.ts` asks for a parent's.
    - A control is absent, not disabled, when `goal.can.canLogByHand` is false.
 
-3. **The four controls**, each a design-system `Button` or `IconButton` with a `kind`, never a colour: a tick (habit; counting days), an amount with the type's quick-adds from `list-goal-types` (count), a reading (measure), a step tick (checklist). Amounts are typed and shown through `lib/quantity.ts` and `Figure`, with no more decimals than `goal.unit.decimals`. After a log the control shows what was logged with "Undo" for a few seconds, in the control itself; Undo is `useRemoveEntry`. It is not a notice, because every enrolled screen reads every notice.
+3. **The four controls**, each a design-system `Button` or `IconButton` with a `kind`, never a color: a tick (habit; counting days), an amount with the type's quick-adds from `list-goal-types` (count), a reading (measure), a step tick (checklist). Amounts are typed and shown through `lib/quantity.ts` and `Figure`, with no more decimals than `goal.unit.decimals`. After a log the control shows what was logged with "Undo" for a few seconds, in the control itself; Undo is `useRemoveEntry`. It is not a notice, because every enrolled screen reads every notice.
 
 4. **Where the controls go.**
 
@@ -682,7 +682,7 @@ The count in the 422 is a count of entries, never a value, a title or a name.
 **Done.**
 
 - `grep -rn "typeKey ===\|case 'habit'\|case 'count'" web/src/modules/goals/form` finds nothing.
-- The forms use only `@/shared/ds` bases (lint-enforced); no colour, weight or variant is named.
+- The forms use only `@/shared/ds` bases (lint-enforced); no color, weight or variant is named.
 - `make check` is green.
 
 ### P5.8 Goal settings
@@ -866,7 +866,7 @@ The phase is merged whole or not at all ([README.md](README.md), section 8), by 
 | How a test says who is here | `renderModule`'s `who` on main is `parent`, `wall` or `nobody`. P1.14 extends it; this document says "Finn", "Alex", "Alex for Finn" and defers the syntax to `docs/testing.md` after P1.14 |
 | How a Go test locks a device or starts a face session | `moduletest` on main has `AsDevice`, `AsPerson`, `AsParent`, `AsService`, `Anonymous`. P1.12 is assumed to leave a way to call `start-face-session` as a device and to switch kid lock on |
 | How `store.Tx` gets the clock's time | Not read. P5.2 settles it |
-| Whether a refusal can carry a machine-readable reason | `kit.Refuse` on main carries one sentence. The move warning is therefore recognised by the screen as "a 409 on a request that moved something without the flag" (P5.8). If the platform gains a reason code, use it |
+| Whether a refusal can carry a machine-readable reason | `kit.Refuse` on main carries one sentence. The move warning is therefore recognized by the screen as "a 409 on a request that moved something without the flag" (P5.8). If the platform gains a reason code, use it |
 | `docs/sql.md` and more than one query file per package | Not settled ([07](../architecture/07-backend-and-api.md), open point 6). This phase keeps one `queries.go` owned by P5.1, which makes P5.1 large |
 
 **Contradictions between the sources, and what this document does.**
