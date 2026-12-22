@@ -18,12 +18,17 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ChoreJob,
+  ChoreJobInput,
+  ChoreJobOrder,
+  ChoreJobs,
   ConnectionStateList,
   Device,
   DeviceCreated,
   DeviceInput,
   DeviceList,
   EnrollDevice,
+  GoalChange,
   GoalContainer,
   GoalContainerDetail,
   GoalContainerInput,
@@ -34,6 +39,8 @@ import type {
   GoalEntryList,
   GoalEntryLog,
   GoalList,
+  GoalNew,
+  GoalStepSet,
   GoalTypeList,
   Health,
   Integration,
@@ -103,6 +110,11 @@ export interface Routes {
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
   'GET /calendar/sounds': { response: Sounds };
   'PUT /calendar/sounds': { body: SoundsInput; response: Sounds };
+  'GET /chores/jobs': { response: ChoreJobs };
+  'POST /chores/jobs': { body: ChoreJobInput; response: ChoreJob };
+  'PUT /chores/jobs/order': { body: ChoreJobOrder; response: ChoreJobs };
+  'DELETE /chores/jobs/{id}': { path: { id: number }; response: void };
+  'PUT /chores/jobs/{id}': { path: { id: number }; body: ChoreJobInput; response: ChoreJob };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
@@ -120,9 +132,12 @@ export interface Routes {
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'POST /goals': { body: GoalNew; response: GoalDetail };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
+  'PATCH /goals/{id}': { path: { id: number }; body: GoalChange; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryLog; response: GoalEntry };
+  'PUT /goals/{id}/steps/{stepId}': { path: { id: number; stepId: number }; body: GoalStepSet; response: GoalDetail };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
   'GET /integrations/states': { response: ConnectionStateList };
@@ -203,6 +218,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /calendar/events/{id}': ['calendar'],
   'PUT /calendar/feeds/{id}': ['calendar'],
   'PUT /calendar/sounds': ['calendar'],
+  'POST /chores/jobs': ['chores'],
+  'PUT /chores/jobs/order': ['chores'],
+  'DELETE /chores/jobs/{id}': ['chores'],
+  'PUT /chores/jobs/{id}': ['chores'],
   'POST /devices': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
@@ -212,7 +231,10 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /goal-containers/{id}/put-away': ['goals'],
   'PUT /goal-containers/{id}/put-away': ['goals'],
   'DELETE /goal-entries/{id}': ['goals'],
+  'POST /goals': ['goals'],
+  'PATCH /goals/{id}': ['goals'],
   'POST /goals/{id}/entries': ['goals'],
+  'PUT /goals/{id}/steps/{stepId}': ['goals'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],

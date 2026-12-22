@@ -25,7 +25,7 @@ type CLI struct {
 	Log *slog.Logger
 	// In is read for a PIN when --pin is not given.
 	In io.Reader
-	// Out receives the answer: an enrol link, a confirmation.
+	// Out receives the answer: an enroll link, a confirmation.
 	Out io.Writer
 }
 
@@ -178,7 +178,7 @@ func (c CLI) seed(ctx context.Context, a *App, flags map[string]string) error {
 	}
 	var out strings.Builder
 	out.WriteString("Seeded the sample family.\n\n")
-	fmt.Fprintf(&out, "Open this on the wall to enrol it as %q:\n  %s\n\n", seed.WallDeviceName, result.EnrollURL)
+	fmt.Fprintf(&out, "Open this on the wall to enroll it as %q:\n  %s\n\n", seed.WallDeviceName, result.EnrollURL)
 	out.WriteString("Sample PINs, to change in Admin:\n")
 	for _, p := range result.PINs {
 		fmt.Fprintf(&out, "  %s  %s\n", p.Name, p.PIN)
@@ -217,7 +217,7 @@ func (c CLI) deviceAdd(ctx context.Context, a *App, name string, flags map[strin
 	if err != nil {
 		return err
 	}
-	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this on it to enrol it. The link works once and lapses in an hour; ask for a new one if it does not:\n  %s\n",
+	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this on it to enroll it. The link works once and lapses in an hour; ask for a new one if it does not:\n  %s\n",
 		device.Kind, device.Name, a.Auth.EnrollURL(code)))
 }
 
@@ -239,7 +239,7 @@ func (c CLI) parentAdd(ctx context.Context, a *App, name string, flags map[strin
 	if err != nil {
 		return err
 	}
-	return c.print(fmt.Sprintf("Added %s as a parent. The initial and colour can be changed in Admin.\n", person.Name))
+	return c.print(fmt.Sprintf("Added %s as a parent. The initial and color can be changed in Admin.\n", person.Name))
 }
 
 func (c CLI) pinReset(ctx context.Context, a *App, name string, flags map[string]string) error {

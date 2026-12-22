@@ -53,6 +53,7 @@ func (s *Service) Routes(api huma.API) {
 	s.registerContainerReads(api)
 	s.registerEntryWrites(api)
 	s.registerContainerWrites(api)
+	s.registerGoalWrites(api)
 }
 
 // view is what one request reads the goals through: who is asking, the

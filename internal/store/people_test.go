@@ -12,8 +12,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
-// colourOf is a colour of a test person's own, from their name: no two
-// people share a colour.
+// colourOf is a color of a test person's own, from their name: no two
+// people share a color.
 func colourOf(name string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
@@ -125,16 +125,16 @@ func TestPeopleErrors(t *testing.T) {
 	alex := foundationPerson(t, db, "Alex", "parent", 1)
 	jo := foundationPerson(t, db, "Jo", "parent", 2)
 
-	// A colour is one person's: a new person cannot take it, and nobody can change to it.
+	// A color is one person's: a new person cannot take it, and nobody can change to it.
 	if _, err := db.PersonCreate(ctx, store.PersonParams{
 		Name: "Fi", Initial: "F", Color: alex.Color, Role: "kid", Active: true,
 	}); !errors.Is(err, store.ErrConflict) {
-		t.Fatalf("a taken colour: %v", err)
+		t.Fatalf("a taken color: %v", err)
 	}
 	if _, err := db.PersonUpdate(ctx, jo.ID, store.PersonParams{
 		Name: "Jo", Initial: "J", Color: alex.Color, Role: "parent", Active: true,
 	}); !errors.Is(err, store.ErrConflict) {
-		t.Fatalf("changing to a taken colour: %v", err)
+		t.Fatalf("changing to a taken color: %v", err)
 	}
 
 	if _, err := db.PersonCreate(ctx, store.PersonParams{
@@ -177,7 +177,7 @@ func TestPeopleErrors(t *testing.T) {
 	// the four named errors: it means a handler let something through.
 	_, err := db.PersonCreate(ctx, store.PersonParams{Name: "Loud", Initial: "L", Color: "#AABBCC", Role: "kid", Active: true})
 	if err == nil || errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("an upper-case colour should fail its CHECK, got %v", err)
+		t.Fatalf("an upper-case color should fail its CHECK, got %v", err)
 	}
 }
 

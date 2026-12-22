@@ -586,6 +586,173 @@
         ],
         "type": "object"
       },
+      "ChoreJob": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "once"
+            ],
+            "type": "string"
+          },
+          "dayPart": {
+            "enum": [
+              "morning",
+              "anytime",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "dueWeekday": {
+            "format": "int64",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sortOrder",
+          "title",
+          "cadence",
+          "stars",
+          "dayPart"
+        ],
+        "type": "object"
+      },
+      "ChoreJobInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "once"
+            ],
+            "type": "string"
+          },
+          "dayPart": {
+            "enum": [
+              "morning",
+              "anytime",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "dueWeekday": {
+            "format": "int64",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "cadence",
+          "stars",
+          "dayPart"
+        ],
+        "type": "object"
+      },
+      "ChoreJobOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "ChoreJobs": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreJob"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "jobs"
+        ],
+        "type": "object"
+      },
       "ConnectionState": {
         "additionalProperties": false,
         "properties": {
@@ -1221,6 +1388,69 @@
           "state",
           "label"
         ],
+        "type": "object"
+      },
+      "GoalChange": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "why": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "GoalContainer": {
@@ -2015,6 +2245,162 @@
         ],
         "type": "object"
       },
+      "GoalNew": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "people",
+              "household"
+            ],
+            "type": "string"
+          },
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "decimals": {
+            "format": "int64",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "frame": {
+            "enum": [
+              "by_date",
+              "year",
+              "repeating",
+              "open"
+            ],
+            "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "startMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GoalStepNew"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "supportIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "shared",
+              "each"
+            ],
+            "type": "string"
+          },
+          "typeKey": {
+            "maxLength": 63,
+            "minLength": 2,
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "count",
+              "distance",
+              "weight",
+              "duration",
+              "money",
+              "percent"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "containerId",
+          "title",
+          "typeKey",
+          "frame",
+          "startOn",
+          "audience",
+          "tracking",
+          "ownerIds"
+        ],
+        "type": "object"
+      },
       "GoalPace": {
         "additionalProperties": false,
         "properties": {
@@ -2304,6 +2690,44 @@
           "title",
           "sortOrder",
           "isGate",
+          "isDone"
+        ],
+        "type": "object"
+      },
+      "GoalStepNew": {
+        "additionalProperties": false,
+        "properties": {
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "isGate": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "weekOf": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "isGate"
+        ],
+        "type": "object"
+      },
+      "GoalStepSet": {
+        "additionalProperties": false,
+        "properties": {
+          "isDone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
           "isDone"
         ],
         "type": "object"
@@ -5904,7 +6328,7 @@
         "type": "http"
       },
       "sso": {
-        "description": "Set by the sign-in proxy, and honoured only from it.",
+        "description": "Set by the sign-in proxy, and honored only from it.",
         "in": "header",
         "name": "X-authentik-username",
         "type": "apiKey"
@@ -6637,6 +7061,289 @@
         ]
       }
     },
+    "/chores/jobs": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "list-chore-jobs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreJobs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The chore jobs, in order",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "add-chore-job",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreJobInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreJob"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a chore job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
+    "/chores/jobs/order": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery active job's id once, else 422.",
+        "operationId": "order-chore-jobs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreJobOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreJobs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put the chore jobs in order",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
+    "/chores/jobs/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nArchives the job: its ticks and stars stay.",
+        "operationId": "remove-chore-job",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a chore job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "change-chore-job",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreJobInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreJob"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a chore job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
     "/devices": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
@@ -6680,7 +7387,7 @@
         ]
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe enrol link is shown once. It works once, for an hour.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe enroll link is shown once. It works once, for an hour.",
         "operationId": "create-device",
         "requestBody": {
           "content": {
@@ -7893,6 +8600,62 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nMakes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a list, its steps. Only a parent makes a goal.",
+        "operationId": "create-goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.goal.created",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goals/{id}": {
@@ -7951,6 +8714,76 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "patch": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nChanges what is sent and leaves the rest. State closed with an outcome closes the goal today; state active opens a closed one again. Only a parent changes a goal.",
+        "operationId": "change-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change or close a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goals/{id}/entries": {
@@ -8113,6 +8946,90 @@
           "Goals"
         ],
         "x-event": "goals.entry.logged",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
+      }
+    },
+    "/goals/{id}/steps/{stepId}": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nTicking logs the step for today; putting it back voids the tick. Who may is the same as for logging an entry.",
+        "operationId": "set-goal-step",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The step's id.",
+            "in": "path",
+            "name": "stepId",
+            "required": true,
+            "schema": {
+              "description": "The step's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalStepSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tick a step or put it back",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.step.set",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -10600,7 +11517,7 @@
     },
     "/session/device": {
       "post": {
-        "description": "Open to anyone.\n\nRedeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
+        "description": "Open to anyone.\n\nRedeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
         "operationId": "enroll-device",
         "requestBody": {
           "content": {
@@ -10634,7 +11551,7 @@
             "description": "Error"
           }
         },
-        "summary": "Enrol this browser as a device",
+        "summary": "Enroll this browser as a device",
         "tags": [
           "Session"
         ]

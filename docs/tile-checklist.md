@@ -10,7 +10,7 @@ A reviewer ticks each line against the tile, not against the module. A line that
 
 - [ ] One `defineWidget`, listed in the module's `widgets`, with `make catalogue` run and `docs/catalogue.json` committed.
 - [ ] The id starts with the module's id. No import from another module.
-- [ ] The tile is one `WidgetTile`. It names no colour, theme or pixel size; it uses `owner` and `emphasis`.
+- [ ] The tile is one `WidgetTile`. It names no color, theme or pixel size; it uses `owner` and `emphasis`.
 - [ ] Data comes from a hook over a server endpoint. No `sampleStore`, no made-up content in the browser.
 - [ ] No money amounts or payees on a wall tile for anyone but a parent (design rule). Shares, bars, counts and words are what the family view draws; an amount is drawn only when the server sent it, which is only to a parent behind the PIN, and goes when the PIN does. A payee is never shown.
 
@@ -69,12 +69,12 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 - [ ] Checked at wall (2560 x 1440), laptop (1440 x 900) and phone size against the approved design, with the three screenshots in the PR.
 - [ ] On a phone tiles stack and draw as they are: text wraps, touch targets are at least the design system's size, nothing needs hover.
 - [ ] Readable from across the room on the wall: figures and the one thing that matters are large; coral only for "needs attention".
-- [ ] Both colour schemes and at least one theme preset look right.
+- [ ] Both color schemes and at least one theme preset look right.
 
 ## 8. Accessible
 
 - [ ] Bars, lists and marks have an accessible label that says the same as the picture (`PaceBar label`, `role="list"`).
-- [ ] State is never colour alone: "Over" is a word as well as coral.
+- [ ] State is never color alone: "Over" is a word as well as coral.
 - [ ] Every control has a name that says what it does and to which tile.
 
 ## 9. Tests
