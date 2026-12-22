@@ -3319,6 +3319,28 @@
         ],
         "type": "object"
       },
+      "MoneyAmounts": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "MoneyBudget": {
         "additionalProperties": false,
         "properties": {
@@ -3409,6 +3431,9 @@
       "MoneyCategory": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneyAmounts"
+          },
           "group": {
             "type": "string"
           },
@@ -3627,6 +3652,10 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -3639,6 +3668,9 @@
       "MoneyGroup": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneySpend"
+          },
           "id": {
             "type": "string"
           },
@@ -3739,11 +3771,37 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "month",
           "ofHighest"
+        ],
+        "type": "object"
+      },
+      "MoneySpend": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spentCents",
+          "limitCents"
         ],
         "type": "object"
       },
@@ -8599,7 +8657,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Never an amount. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {

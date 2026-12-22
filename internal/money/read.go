@@ -19,8 +19,10 @@ import (
 )
 
 // What the Money screens read. Everything here is a share of something
-// (percent of a limit used, percent of the way to a target) and never an
-// amount, and every answer is first cut down to what its reader may see.
+// (percent of a limit used, percent of the way to a target), and only a
+// parent is also sent the amounts behind it (auth.Principal.Parent: the PIN
+// at the wall, the proxy, or an admin token). Every answer is first cut down
+// to what its reader may see.
 
 // The kinds of category a screen is sent.
 const (
@@ -37,7 +39,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-money-budget", http.MethodGet, "/money/budget",
 		"This month's budget, as shares", "Money", auth.CapWall,
 		kit.Describe("Each category as how much of its limit is used, or how far along its target is, with the "+
-			"same for each month of the year that is kept. Never an amount. A reader is sent only the categories a "+
+			"same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a "+
 			"parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen "+
 			"with nobody signed in only what is for everyone.")), s.getBudget)
 	huma.Register(api, kit.Op("get-money-coming", http.MethodGet, "/money/coming",
@@ -82,6 +84,9 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	if err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
+	// Only a parent is sent amounts. For anyone else they are never put
+	// into the answer, so they are not in its JSON to be found.
+	amounts := auth.From(ctx).Parent()
 	rows, err := listShownCategories(ctx, s.deps.DB, this.AddMonths(-monthsKept))
 	if err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
@@ -117,19 +122,23 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			continue
 		}
 		shown[c.Ref] = true
-		out.Categories = append(out.Categories, wire.MoneyCategory{
+		category := wire.MoneyCategory{
 			ID: categoryThing(c.Ref), Name: c.Name, Group: c.Group, Kind: c.kind(), Percent: percent, Months: year[c.Ref],
-		})
+		}
+		if amounts {
+			category.Amounts = c.amounts()
+		}
+		out.Categories = append(out.Categories, category)
 		if c.kind() == kindLimit {
 			seen[c.Ref] = true
 		}
 	}
-	out.Groups, out.Total = together(rows, seen, this)
+	out.Groups, out.Total = together(rows, seen, this, amounts)
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
-	out.Savings = savingsOverTime(rows, shown, this)
+	out.Savings = savingsOverTime(rows, shown, this, amounts)
 	out.Went = wentShares(rows, seen, this)
-	if out.Spending, err = s.dailySpending(ctx, this, local.Today, seen); err != nil {
+	if out.Spending, err = s.dailySpending(ctx, this, local.Today, seen, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
 	return out, nil
@@ -182,7 +191,7 @@ func used(spent, balance int64) (int, bool) {
 // group and all at once, for this month and each month kept before it.
 // Only those limits are added: a group a reader sees one category of is
 // that category, and nothing of the rest of the group reaches them.
-func together(rows []category, seen map[string]bool, this dates.Date) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
+func together(rows []category, seen map[string]bool, this dates.Date, amounts bool) (groups []wire.MoneyGroup, total *wire.MoneyGroup) {
 	type tally struct {
 		name   string
 		months map[dates.Date]*sum
@@ -221,6 +230,9 @@ func together(rows []category, seen map[string]bool, this dates.Date) (groups []
 			return wire.MoneyGroup{}, false
 		}
 		g := wire.MoneyGroup{ID: id, Name: t.name, Percent: percent, Months: []wire.MoneyMonth{}}
+		if amounts {
+			g.Amounts = &wire.MoneySpend{SpentCents: cents(max(now.spent, 0)), LimitCents: cents(max(max(now.spent, 0)+now.left, 0))}
+		}
 		months := slices.SortedFunc(maps.Keys(t.months), dates.Date.Compare)
 		for _, m := range months {
 			if p, ok := used(t.months[m].spent, t.months[m].left); ok {
@@ -261,6 +273,32 @@ func (c *category) kind() string {
 		return kindPot
 	default:
 		return kindLimit
+	}
+}
+
+// cents is an amount the budget app keeps in thousandths, in whole cents.
+func cents(milli int64) int64 {
+	if milli < 0 {
+		return -((-milli + 5) / 10)
+	}
+	return (milli + 5) / 10
+}
+
+// amounts is the category in money, for a parent: what a limit has spent
+// and had to spend (the two its share is worked out from), or what a pot
+// holds and aims for.
+func (c *category) amounts() *wire.MoneyAmounts {
+	if c.kind() == kindPot {
+		a := &wire.MoneyAmounts{SavedCents: kit.Ptr(cents(c.BalanceMilli))}
+		if c.TargetMilli > 0 {
+			a.TargetCents = kit.Ptr(cents(c.TargetMilli))
+		}
+		return a
+	}
+	spent := max(c.SpentMilli, 0)
+	return &wire.MoneyAmounts{
+		SpentCents: kit.Ptr(cents(spent)),
+		LimitCents: kit.Ptr(cents(max(spent+c.BalanceMilli, 0))),
 	}
 }
 

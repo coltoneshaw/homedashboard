@@ -12,12 +12,12 @@ import (
 
 // The shapes of the month a wall tile draws: spending day by day, savings
 // over time, and where the month's money went. Each is a share of something
-// (the busiest day, the highest month, the month's spending) and never an
-// amount, and each is over the categories its reader may see and no others.
+// (the busiest day, the highest month, the month's spending), with the
+// amounts beside it for a parent alone, and each is over the categories its reader may see and no others.
 
 // dailySpending is each day of the month up to today as a share of the
 // busiest day. spent are the limits the reader sees, by the budget's id.
-func (s *Service) dailySpending(ctx context.Context, this, today dates.Date, spent map[string]bool) ([]wire.MoneyDay, error) {
+func (s *Service) dailySpending(ctx context.Context, this, today dates.Date, spent map[string]bool, amounts bool) ([]wire.MoneyDay, error) {
 	rows, err := listSpent(ctx, s.deps.DB, this, this.AddMonths(1))
 	if err != nil {
 		return nil, err
@@ -39,6 +39,9 @@ func (s *Service) dailySpending(ctx context.Context, this, today dates.Date, spe
 			d.Percent = int(max((perDay[day]*100+busiest/2)/busiest, 1))
 			d.Level = int(min((perDay[day]*4+busiest-1)/busiest, 4))
 		}
+		if amounts {
+			d.SpentCents = kit.Ptr(cents(max(perDay[day], 0)))
+		}
 		out = append(out, d)
 	}
 	return out, nil
@@ -46,7 +49,7 @@ func (s *Service) dailySpending(ctx context.Context, this, today dates.Date, spe
 
 // savingsOverTime adds the pots the reader sees at the end of each month
 // kept, as a share of the highest of those months and of their targets.
-func savingsOverTime(rows []category, shown map[string]bool, this dates.Date) []wire.MoneySavings {
+func savingsOverTime(rows []category, shown map[string]bool, this dates.Date, amounts bool) []wire.MoneySavings {
 	type tally struct{ held, target int64 }
 	months := map[dates.Date]*tally{}
 	for i := range rows {
@@ -76,6 +79,12 @@ func savingsOverTime(rows []category, shown map[string]bool, this dates.Date) []
 		if t.target > 0 {
 			of := int(min((t.held*100+t.target/2)/t.target, 100))
 			p.OfTarget = &of
+		}
+		if amounts {
+			p.SavedCents = kit.Ptr(cents(t.held))
+			if t.target > 0 {
+				p.TargetCents = kit.Ptr(cents(t.target))
+			}
 		}
 		out = append(out, p)
 	}
