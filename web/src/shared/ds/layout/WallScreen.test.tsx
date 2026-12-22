@@ -33,6 +33,10 @@ describe('WallScreen dock', () => {
   it.each([
     ['held to the visible window', /\.band\s*{[^}]*position:\s*fixed;[^}]*bottom:\s*0/],
     ['clear of the home bar', /env\(safe-area-inset-bottom/],
+    [
+      'faded in above the dock, with no hard edge',
+      /\.band::before\s*{[^}]*linear-gradient\([^}]*transparent\)/,
+    ],
     ['opaque in the page color', /\.band\s*{[^}]*background:\s*var\(--mantine-color-body\)/],
     ['as tall as the visible window', /min-height:\s*100dvh/],
   ])('the band is %s', (_name, rule) => {

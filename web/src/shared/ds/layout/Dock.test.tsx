@@ -352,3 +352,52 @@ describe('Dock', () => {
     }
   });
 });
+
+// Faces 48 wide with a count hanging 8 past; what they are given grows a little with each fold.
+function stubFaces(row: number, faceWidth: number) {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const step = Number(this.closest<HTMLElement>('[data-step]')?.dataset['step'] ?? 0);
+    const faceButton = this.closest('button[data-size]');
+    const faces = faceButton?.parentElement;
+    if (faceButton && faces) {
+      const index = [...faces.children].indexOf(faceButton);
+      const pitch = row / 8 + step * 3;
+      const left = index * pitch;
+      return DOMRect.fromRect({
+        x: left,
+        width: faceWidth + (this === faceButton ? 0 : 8),
+        height: 48,
+      });
+    }
+    return DOMRect.fromRect({ width: 0, height: 0 });
+  });
+}
+
+describe('Dock faces', () => {
+  it.each([
+    ['signed out', {}, 320],
+    ['signed out', {}, 360],
+    ['signed out', {}, 390],
+    ['signed out', {}, 430],
+    ['a kid', { personId: 13 }, 320],
+    ['a kid', { personId: 13 }, 360],
+    ['a kid', { personId: 13 }, 390],
+    ['a kid', { personId: 13 }, 430],
+  ])('%s at %i: faces that cannot clear each other go under Who', (_who, here, row) => {
+    const stub = stubFaces(row, 80);
+    renderDock({ here });
+    expect(screen.getByRole('button', { name: 'Who' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
+    stub.mockRestore();
+  });
+
+  it('keeps all four faces when they clear each other', () => {
+    const stub = stubFaces(430, 40);
+    renderDock();
+    expect(screen.queryByRole('button', { name: 'Who' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Wren' })).toBeInTheDocument();
+    stub.mockRestore();
+  });
+});

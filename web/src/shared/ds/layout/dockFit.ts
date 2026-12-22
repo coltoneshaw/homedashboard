@@ -54,3 +54,19 @@ export function fitLinks(
   while (withActive.length > 1 && used(withActive) > room) withActive.splice(-2, 1);
   return used(withActive) > room ? [] : withActive;
 }
+
+/**
+Whether any two faces in a row touch or overlap, each given as the left and
+right of its whole box (a count's badge hangs past the face, so it is part of
+the box). `clear` is the room that must be left between neighbors.
+*/
+export function areFacesTouching(
+  boxes: readonly { left: number; right: number }[],
+  clear: number,
+): boolean {
+  const sorted = boxes.toSorted((a, b) => a.left - b.left);
+  return sorted.some((box, index) => {
+    const next = sorted[index + 1];
+    return next !== undefined && box.right + clear > next.left;
+  });
+}

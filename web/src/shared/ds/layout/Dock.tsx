@@ -21,7 +21,7 @@ import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
-import { DOCK_LAST_STEP, DOCK_STEPS, fitLinks } from './dockFit';
+import { DOCK_LAST_STEP, DOCK_STEPS, areFacesTouching, fitLinks } from './dockFit';
 
 /**
 One place the dock leads to: a module's screen.
@@ -137,6 +137,20 @@ function widthOf(element: Element | null | undefined): number {
   return element?.getBoundingClientRect().width ?? 0;
 }
 
+/**
+The whole box of a face: its button and whatever hangs off it, such as a count.
+*/
+function boxOf(face: Element): { left: number; right: number } {
+  let { left, right } = face.getBoundingClientRect();
+  for (const part of face.querySelectorAll('*')) {
+    const box = part.getBoundingClientRect();
+    if (box.width === 0) continue;
+    left = Math.min(left, box.left);
+    right = Math.max(right, box.right);
+  }
+  return { left, right };
+}
+
 function gapOf(element: Element): number {
   return Number(getComputedStyle(element).columnGap.replace(/px$/, '')) || 0;
 }
@@ -176,6 +190,7 @@ export function Dock({
   const rowReference = useRef<HTMLDivElement>(null);
   const controlsReference = useRef<HTMLDivElement>(null);
   const measureReference = useRef<HTMLDivElement>(null);
+  const facesReference = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState(0);
   const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
   const [width, setWidth] = useState(0);
@@ -223,7 +238,12 @@ export function Dock({
     // While page links are under Pages, the controls give up their words first;
     // they shrink past that only when not even this page's link fits.
     const isCrowded = next.length < items.length && step < DOCK_STEPS.quietPages;
-    if ((isCrowded || room < needs) && step < DOCK_LAST_STEP) {
+    // Faces that touch are as crowded as links that do not fit: the dock folds on until they clear each other, or are under Who.
+    const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
+      .map((face) => boxOf(face))
+      .filter((box) => box.right > box.left);
+    const isTouching = step < DOCK_STEPS.facesInWho && areFacesTouching(faceBoxes, 2);
+    if (step < DOCK_LAST_STEP && (isTouching || isCrowded || room < needs)) {
       setStep(step + 1);
       return;
     }
@@ -409,7 +429,12 @@ export function Dock({
               {words}
             </Text>
           )}
-          <Group gap={facesGap} wrap="nowrap" className={pick(classes, 'faces')}>
+          <Group
+            ref={facesReference}
+            gap={facesGap}
+            wrap="nowrap"
+            className={pick(classes, 'faces')}
+          >
             {(areFacesFolded ? people.filter((person) => person.id === forId) : people).map(
               (person) => faceButton(person, faceSize),
             )}
