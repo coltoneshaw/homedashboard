@@ -29,7 +29,7 @@ export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { ParentOnly } from './ParentOnly';
-export { useSession } from './useSession';
+export { useEnrollDevice, useSession } from './useSession';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';
 export type { Placement, WidgetProperties } from './widget';
