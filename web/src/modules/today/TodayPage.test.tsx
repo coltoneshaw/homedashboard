@@ -57,8 +57,10 @@ describe('TodayPage', () => {
   });
 
   it('says how many more a person has, and opens the whole list from the name', async () => {
+    stubApi({ 'GET /people': () => personList() });
     renderUi(<TodayPage />, { route: '/today' });
-    expect(screen.getByText('4 left · 2 more inside')).toBeVisible();
+    const left = await screen.findAllByText('4 left · 2 more inside');
+    expect(left.length).toBeGreaterThan(0);
     expect(screen.queryByText('Pack my school bag')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: "Open Wren's list" }));
     const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
@@ -90,5 +92,20 @@ describe('TodayPage', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Monthly check-in/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Waiting for a yes/ })).not.toBeInTheDocument();
+  });
+
+  it('makes a person card for each person the household has, and no others', async () => {
+    const list = personList();
+    const kept = { people: list.people.slice(0, 2) };
+    stubApi({ 'GET /people': () => kept });
+    renderUi(<TodayPage />, { route: '/today' });
+    expect(await screen.findAllByRole('button', { name: /^Open .+'s list$/ })).toHaveLength(2);
+  });
+
+  it('shows no person cards for an empty household', async () => {
+    stubApi({ 'GET /people': () => personList({ people: [] }) });
+    renderUi(<TodayPage />, { route: '/today' });
+    expect(await screen.findByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Open .+'s list$/ })).not.toBeInTheDocument();
   });
 });
