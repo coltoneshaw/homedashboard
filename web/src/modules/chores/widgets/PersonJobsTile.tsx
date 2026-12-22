@@ -51,29 +51,33 @@ function Head({ name, color, person }: Pick<PersonJobsProperties, 'name' | 'colo
 }
 
 /**
-The 1x1 view: how many of the jobs due so far are done, and what is still to do.
+The 1x1 view: how many of the jobs due so far are done, and what is still to do, as many as fit.
 */
 function Glance({ person }: { person: ChorePerson }) {
   const open = person.jobs.filter((job) => !job.isDone);
   const percent = person.dueSoFar === 0 ? 0 : (person.doneSoFar / person.dueSoFar) * 100;
+  const { ref, shown } = useFitting<HTMLDivElement>(1, open.map((job) => job.id).join('|'));
+  const count = shown ?? open.length;
+  const more = open.length - count;
   return (
     <>
-      <Stack gap="xs" flex={1} justify="center">
+      <Stack gap="xs" justify="center">
         <Group gap="xs" align="baseline" wrap="wrap">
           <Title order={1}>{`${person.doneSoFar} of ${person.dueSoFar}`}</Title>
           <Text kind="strong">done</Text>
         </Group>
         <Progress value={percent} aria-label="Jobs done so far" />
       </Stack>
-      <Stack gap={0}>
-        <Text size="sm" tone="quiet">
-          {open.length === 0 ? 'All done' : 'Still to do'}
-        </Text>
-        {open.map((job) => (
+      <Text size="sm" tone="quiet">
+        {open.length === 0 ? 'All done' : 'Still to do'}
+      </Text>
+      <Stack ref={ref} gap={0} flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
+        {open.slice(0, count).map((job) => (
           <Text key={job.id} kind="strong">
             {job.title}
           </Text>
         ))}
+        {more > 0 ? <MoreLine count={more} /> : null}
       </Stack>
     </>
   );
@@ -133,9 +137,11 @@ function Summary({ person }: { person: ChorePerson }) {
   );
 }
 
-function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProperties) {
-  const { cols, rows } = tileSpan(size);
-  const isGlance = cols === 1;
+function JobList({
+  person,
+  rows,
+  onTick,
+}: Pick<PersonJobsProperties, 'person' | 'onTick'> & { rows: number }) {
   // As many jobs as the tile has room for, then how many were left out.
   const { ref, shown: fitted } = useFitting<HTMLDivElement>(
     1,
@@ -143,6 +149,27 @@ function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProp
   );
   const count = fitted ?? person.jobs.length;
   const more = person.jobs.length - count;
+  return (
+    <Stack ref={ref} gap="xs" flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
+      {person.jobs.slice(0, count).map((job) => (
+        <JobRow
+          key={job.id}
+          job={job}
+          size={rows > 1 ? 'lg' : 'md'}
+          onTick={(isDone) => {
+            onTick(job.id, isDone);
+          }}
+        />
+      ))}
+      {more > 0 ? <MoreLine count={more} /> : null}
+      {person.jobs.length === 0 ? <Text tone="quiet">No jobs this week</Text> : null}
+    </Stack>
+  );
+}
+
+function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProperties) {
+  const { cols, rows } = tileSpan(size);
+  const isGlance = cols === 1;
   return (
     <Tile color={color} name={`${name}'s jobs`}>
       <Head name={name} color={color} person={person} />
@@ -154,20 +181,7 @@ function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProp
       {isGlance ? (
         <Glance person={person} />
       ) : (
-        <Stack ref={ref} gap="xs" flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
-          {person.jobs.slice(0, count).map((job) => (
-            <JobRow
-              key={job.id}
-              job={job}
-              size={rows > 1 ? 'lg' : 'md'}
-              onTick={(isDone) => {
-                onTick(job.id, isDone);
-              }}
-            />
-          ))}
-          {more > 0 ? <MoreLine count={more} /> : null}
-          {person.jobs.length === 0 ? <Text tone="quiet">No jobs this week</Text> : null}
-        </Stack>
+        <JobList person={person} rows={rows} onTick={onTick} />
       )}
       {rows > 1 && cols > 1 ? <Summary person={person} /> : null}
     </Tile>
@@ -197,7 +211,7 @@ function Ticking(properties: Omit<PersonJobsProperties, 'onTick' | 'error'>) {
 }
 
 /**
-One person's jobs on a board, in their colour: at 1x1 how many are done and what is left, at 2x1 each job with its tick and stars, at 2x2 the week against last week.
+One person's jobs on a board, in their color: at 1x1 how many are done and what is left, at 2x1 each job with its tick and stars, at 2x2 the week against last week.
 */
 export function PersonJobsTile({ settings, size }: WidgetProperties<{ personId: number }>) {
   const { people } = useFamily();

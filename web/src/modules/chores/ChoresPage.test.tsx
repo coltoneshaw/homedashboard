@@ -1,10 +1,18 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
+import { session } from '@/test/wireFixtures';
+import type { ChoresBoard } from '@/lib/wire';
 import { choresModule } from './module';
+
+function shedBox(): HTMLElement {
+  const [box] = screen.getAllByRole('checkbox', { name: /Tidy the shed/ });
+  if (!box) throw new Error('no shed job on screen');
+  return box;
+}
 
 function binsBox(): HTMLElement {
   const [box] = screen.getAllByRole('checkbox', { name: /Take out the bins/ });
@@ -48,25 +56,82 @@ describe('the person tile on the Chores page', () => {
     },
   );
 
-  it('ticks a job as whoever is signed in', async () => {
+  it.each([
+    { who: 'kid', pick: false, hasPersonId: false },
+    { who: 'parent', pick: false, hasPersonId: false },
+    { who: 'wall', pick: true, hasPersonId: false },
+  ] as const)(
+    'ticks a job of Fi\'s as $who, asking "Who is it?" only when nobody is here',
+    async ({ who, pick }) => {
+      const stubs = choresStubs();
+      const sent: string[] = [];
+      let body: unknown;
+      renderModule(choresModule, {
+        at: '/chores',
+        who,
+        personId: who === 'kid' ? 3 : undefined,
+        api: {
+          ...stubs,
+          'POST /session/face': () => {
+            sent.push('face');
+            return session({ kind: 'pin', personId: 3, role: 'kid' });
+          },
+          'PUT /chores/jobs/{id}/done': (request) => {
+            sent.push(`tick ${request.path['id'] ?? ''}`);
+            body = request.body;
+            return stubs['PUT /chores/jobs/{id}/done']?.(request) as never;
+          },
+        },
+      });
+      await screen.findByRole('heading', { name: 'Fi' });
+      await userEvent.click(shedBox());
+      if (pick) {
+        expect(await screen.findByText('Who is it?')).toBeVisible();
+        expect(sent).toEqual([]);
+        await userEvent.click(
+          within(screen.getByRole('dialog', { name: 'Who is it?' })).getByRole('button', {
+            name: /Fi/,
+          }),
+        );
+      }
+      await waitFor(() => {
+        expect(sent.at(-1)).toBe('tick 12');
+      });
+      expect(sent).toEqual(pick ? ['face', 'tick 12'] : ['tick 12']);
+      expect(body).not.toHaveProperty('personId');
+    },
+  );
+
+  it('unticks a job that is done', async () => {
     const stubs = choresStubs();
-    let ticked: number | undefined;
+    let unticked: string | undefined;
     renderModule(choresModule, {
       at: '/chores',
-      who: 'kid',
-      personId: 3,
+      who: 'parent',
       api: {
         ...stubs,
-        'PUT /chores/jobs/{id}/done': (request) => {
-          ticked = Number(request.path['id']);
-          return stubs['PUT /chores/jobs/{id}/done']?.(request) as never;
+        'GET /chores': (request) => {
+          const board = stubs['GET /chores']?.(request) as ChoresBoard;
+          return {
+            ...board,
+            people: board.people.map((each) => ({
+              ...each,
+              jobs: each.jobs.map((job) => (job.id === 12 ? { ...job, isDone: true } : job)),
+            })),
+          };
+        },
+        'DELETE /chores/jobs/{id}/done': (request) => {
+          unticked = request.path['id'];
+          return stubs['DELETE /chores/jobs/{id}/done']?.(request) as never;
         },
       },
     });
     await screen.findByRole('heading', { name: 'Fi' });
-    await userEvent.click(binsBox());
+    const box = shedBox();
+    expect(box).toBeChecked();
+    await userEvent.click(box);
     await waitFor(() => {
-      expect(ticked).toBe(11);
+      expect(unticked).toBe('12');
     });
   });
 
