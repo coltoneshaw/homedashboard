@@ -54,7 +54,7 @@ const everything = [
     caller: 'money.sync',
     subject: 'budget',
     message: 'Read Budget',
-    actor: logActor({ kind: 'person', name: 'Haley', personId: 2 }),
+    actor: logActor({ kind: 'person', name: 'Jo', personId: 2 }),
   }),
   logEntry({
     id: 1,
@@ -140,7 +140,7 @@ describe('LogsAdmin', () => {
       '192.168.1.20',
     ]);
     expect(cells(worked).slice(1, 5)).toEqual(['info', ' ', '', 'money.sync']);
-    expect(worked).toHaveTextContent('Haley');
+    expect(worked).toHaveTextContent('Jo');
   });
 
   it('opens a line beside the list: its attributes, its calls and the record as JSON', async () => {

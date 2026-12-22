@@ -11,7 +11,10 @@ import { useNotices } from './useNotices';
 import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import { ScheduleDialog } from './ScheduleDialog';
+import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
+import { TilePreview } from './TilePreview';
 import { useSession } from './useSession';
 import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
@@ -85,7 +88,10 @@ function Slot({
     // While arranging, a tile with times says them, and one that is off stays on the page.
     ...(frame.isArranging &&
       schedule && {
-        when: { words: scheduleWords(schedule), isOff: !isOn(schedule, today, minutes) },
+        when: {
+          words: scheduleWords(schedule),
+          isOff: !isOn(schedule, today, minutes),
+        },
       }),
     ...(noticed > 0 && { noticed }),
     ...(frame.isArranging && {
@@ -168,7 +174,11 @@ export function Board({
         runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
       };
     });
-  const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
+  const [editing, setEditing] = useState<{
+    id: string;
+    box?: TileBox;
+    isOnlyTimes?: boolean;
+  }>();
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -190,11 +200,21 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
-      ...(widget.renderSettings && {
-        onEdit: (from) => {
-          setEditing({ id: placement.id, ...(from && { box: from }) });
-        },
-      }),
+      ...(widget.renderSettings
+        ? {
+            onEdit: (from?: TileBox) => {
+              setEditing({ id: placement.id, ...(from && { box: from }) });
+            },
+          }
+        : {
+            onSchedule: (from?: TileBox) => {
+              setEditing({
+                id: placement.id,
+                isOnlyTimes: true,
+                ...(from && { box: from }),
+              });
+            },
+          }),
       onGrab: grabOf(placement.id),
       ...(!layout.isFollowing && {
         onRemove: () => {
@@ -218,7 +238,11 @@ export function Board({
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : { columns, wallColumns: 6, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+          : {
+              columns,
+              wallColumns: 6,
+              rows: rows === 'fit' ? 'fit' : 'fixed',
+            })}
       >
         {shown.map((placement) => {
           const index = items.indexOf(placement);
@@ -237,17 +261,49 @@ export function Board({
         })}
       </TileGrid>
       {isArranging && edited && editedWidget ? (
-        <TileEditor
-          widget={editedWidget}
-          frame={frameOf(edited, editedAt, editedWidget)}
-          {...(editing?.box && { box: editing.box })}
-          onSave={(settings) => {
-            layout.configure(edited.id, settings);
-          }}
-          onClose={() => {
-            setEditing(undefined);
-          }}
-        />
+        <TileNames items={items} widgets={registry.widget}>
+          {(tiles) =>
+            editing?.isOnlyTimes ? (
+              <ScheduleDialog
+                subject={tiles.find((tile) => tile.id === edited.id)?.name ?? editedWidget.name}
+                kind="tile"
+                {...(edited.schedule && { schedule: edited.schedule })}
+                selfId={edited.id}
+                tiles={tiles}
+                onSave={(next) => {
+                  layout.setTileSchedule(edited.id, next);
+                  setEditing(undefined);
+                }}
+                onClose={() => {
+                  setEditing(undefined);
+                }}
+              >
+                <TilePreview
+                  widget={editedWidget}
+                  placement={edited}
+                  personId={personId}
+                  {...(editing.box && { box: editing.box })}
+                />
+              </ScheduleDialog>
+            ) : (
+              <TileEditor
+                widget={editedWidget}
+                frame={frameOf(edited, editedAt, editedWidget)}
+                {...(editing?.box && { box: editing.box })}
+                tiles={tiles}
+                onSave={(settings) => {
+                  layout.configure(edited.id, settings);
+                }}
+                onSchedule={(next) => {
+                  layout.setTileSchedule(edited.id, next);
+                }}
+                onClose={() => {
+                  setEditing(undefined);
+                }}
+              />
+            )
+          }
+        </TileNames>
       ) : null}
     </>
   );

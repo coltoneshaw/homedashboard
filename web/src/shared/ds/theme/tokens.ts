@@ -252,7 +252,7 @@ The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capp
 /**
 The thickest a progress bar, its track or a segment is drawn, and the tallest a
 "today" mark is. Real px, not rem: the wall raises the root font size, so a rem cap
-would grow there. Colton, 22 December: the bars were far too heavy.
+would grow there. Alex, 22 December: the bars were far too heavy.
 */
 export const barMaxPx = 6;
 export const todayMarkMaxPx = 12;

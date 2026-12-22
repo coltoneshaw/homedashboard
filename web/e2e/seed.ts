@@ -13,45 +13,61 @@ export default async function seed() {
   const binary = process.env['E2E_BIN'];
   if (!binary || process.env['E2E_BASE_URL']) return;
   const printed = execFileSync(binary, ['seed'], {
-    env: { ...process.env, DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '' },
+    env: {
+      ...process.env,
+      DATABASE_URL: process.env['E2E_DATABASE_URL'] ?? '',
+    },
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const token = /hdd_[\w-]+/.exec(printed)?.[0];
   if (!token) throw new Error('the seed did not print a device token');
   process.env['E2E_DEVICE_TOKEN'] = token;
-  await renameFamily(token);
+  await deactivateExtras(token);
 }
 
 /**
-The binary's seed is the household's sample family, and no spec or
-screenshot carries those names. Once the server is up, a parent's session
-renames the first people, in household order, to the house personas, and
-sets any person left over inactive.
+The binary's seed already uses the house personas (Alex, Jo, Fi and Wren). The
+browser tests run with three, so once the server is up a parent's session sets
+every person after the first `family.length` inactive. Wren stays inactive.
 */
-async function renameFamily(token: string) {
+async function deactivateExtras(token: string) {
   const baseURL =
     process.env['E2E_BASE_URL'] ?? `http://${process.env['E2E_ADDR'] ?? '127.0.0.1:8180'}`;
   const api = await request.newContext({ baseURL });
   try {
-    const enrolled = await api.post('/api/v1/session/device', { data: { token } });
+    const enrolled = await api.post('/api/v1/session/device', {
+      data: { token },
+    });
     if (!enrolled.ok()) throw new Error('the seed device did not enrol');
-    const signedIn = await api.post('/api/v1/session/pin', { data: { pin: pins.parent } });
+    const signedIn = await api.post('/api/v1/session/pin', {
+      data: { pin: pins.parent },
+    });
     if (!signedIn.ok()) throw new Error("the seed parent's PIN did not sign in");
     const listed = await api.get('/api/v1/people');
-    const people = ((await listed.json()) as { people: { id: number; sortOrder: number }[] })
-      .people;
+    const people = (
+      (await listed.json()) as {
+        people: {
+          id: number;
+          name: string;
+          initial: string;
+          color: string;
+          role: string;
+          sortOrder: number;
+        }[];
+      }
+    ).people;
     people.sort((a, b) => a.sortOrder - b.sortOrder);
     if (people.length < family.length) {
       throw new Error(`expected at least ${family.length} seeded people, got ${people.length}`);
     }
     for (const [index, person] of people.entries()) {
-      const wanted = family[index];
-      const sample = { name: 'Sample', initial: 'S', color: '#cbb8ff', role: 'kid' };
-      const done = await api.put(`/api/v1/people/${person.id}`, {
-        data: { ...(wanted ?? sample), sortOrder: person.sortOrder, active: wanted !== undefined },
+      if (index < family.length) continue;
+      const { id, name, initial, color, role, sortOrder } = person;
+      const done = await api.put(`/api/v1/people/${id}`, {
+        data: { name, initial, color, role, sortOrder, active: false },
       });
-      if (!done.ok()) throw new Error(`renaming person ${index + 1} failed: ${done.status()}`);
+      if (!done.ok()) throw new Error(`deactivating person ${index + 1} failed: ${done.status()}`);
     }
   } finally {
     await api.dispose();

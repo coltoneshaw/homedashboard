@@ -15,7 +15,7 @@ func TestThemes(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	wall := ts.AsDevice(t)
-	kid := ts.AsPerson(t, ts.Person(t, "Philip").ID)
+	kid := ts.AsPerson(t, ts.Person(t, "Fi").ID)
 	// A parent's PIN session does not outlive the days this test moves the
 	// clock by, so each use signs in again.
 	parent := func() *apitest.Client { return ts.AsParent(t) }

@@ -24,9 +24,9 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 	feedIDs := map[string]int64{}
 	eventIDs := map[string]int64{}
 	err := env.DB.InTx(t.Context(), func(tx store.Tx) error {
-		for _, name := range []string{"Family", "Colton", "Health"} {
+		for _, name := range []string{"Family", "Alex", "Health"} {
 			shows := "everything"
-			if name == "Colton" {
+			if name == "Alex" {
 				shows = "busy"
 			}
 			f, err := store.QueryOne(t.Context(), tx, "feed", func(r store.Row) (int64, error) {
@@ -40,10 +40,10 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 			feedIDs[name] = f
 			title, place := "Soccer practice", "Rec centre"
 			switch name {
-			case "Colton":
+			case "Alex":
 				title = "Dentist"
 			case "Health":
-				title, place = "Haley's check-up", "Children's clinic"
+				title, place = "Jo's check-up", "Children's clinic"
 			}
 			id, err := store.QueryOne(t.Context(), tx, "event", func(r store.Row) (int64, error) {
 				var id int64
@@ -51,7 +51,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 			}, `INSERT INTO calendar_events (feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at,
 					location, notes, link, guests)
 				VALUES ($1, 'e', 'e', $2, $3::timestamptz, $3::timestamptz + interval '1 hour', FALSE, $3::timestamptz, $3::timestamptz, $4, 'Bring the forms', 'https://cal.example/e',
-					'[{"name":"Haley","response":"yes"}]') RETURNING id`, f, title, at, place)
+					'[{"name":"Jo","response":"yes"}]') RETURNING id`, f, title, at, place)
 			eventIDs[name] = id
 			if err != nil {
 				return err
@@ -69,7 +69,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 		return apitest.Decode[wire.CalendarFeed](t, resp)
 	}
 	// The calendar that is busy stays so; set the others as they start.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", feedIDs["Colton"]),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", feedIDs["Alex"]),
 		wire.CalendarFeedInput{Shows: "busy"}), http.StatusOK)
 	list := func() map[string]wire.CalendarEvent {
 		resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/calendar/events?from=2026-12-15&to=2026-12-15", nil)
@@ -88,8 +88,8 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 
 	// Not health yet: the place comes with the list; busy has none.
 	got := list()
-	if got["Soccer practice"].Location != "Rec centre" || got["Haley's check-up"].Location != "Children's clinic" ||
-		got["Busy"].Location != "" || !got["Busy"].IsMasked || got["Haley's check-up"].IsHealth {
+	if got["Soccer practice"].Location != "Rec centre" || got["Jo's check-up"].Location != "Children's clinic" ||
+		got["Busy"].Location != "" || !got["Busy"].IsMasked || got["Jo's check-up"].IsHealth {
 		t.Fatalf("before the mark: %+v", got)
 	}
 
@@ -108,7 +108,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 	// The list: "Appointment", no place, and the flag.
 	got = list()
 	appt, ok := got["Appointment"]
-	if _, leaked := got["Haley's check-up"]; leaked || !ok || !appt.IsHealth || appt.Location != "" || appt.IsEditable {
+	if _, leaked := got["Jo's check-up"]; leaked || !ok || !appt.IsHealth || appt.Location != "" || appt.IsEditable {
 		t.Fatalf("the list with the mark: %+v", got)
 	}
 	if got["Soccer practice"].Location != "Rec centre" || got["Soccer practice"].IsHealth {
@@ -124,13 +124,13 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 	if d := detail(eventIDs["Family"]); d.Event.Location != "Rec centre" || d.Location != "Rec centre" || d.Notes == "" || len(d.Guests) != 1 {
 		t.Fatalf("an ordinary event's detail: %+v", d)
 	}
-	if d := detail(eventIDs["Colton"]); d.Event.Location != "" || d.Location != "" || d.Notes != "" || !d.Event.IsMasked {
+	if d := detail(eventIDs["Alex"]); d.Event.Location != "" || d.Location != "" || d.Notes != "" || !d.Event.IsMasked {
 		t.Fatalf("a busy event's detail: %+v", d)
 	}
 
 	// Taking the mark off gives the words back.
 	setHealth("Health", false, http.StatusOK)
-	if got := list(); got["Haley's check-up"].Location != "Children's clinic" || got["Haley's check-up"].IsHealth {
+	if got := list(); got["Jo's check-up"].Location != "Children's clinic" || got["Jo's check-up"].IsHealth {
 		t.Fatalf("after clearing the mark: %+v", got)
 	}
 }
@@ -142,7 +142,7 @@ func TestHealthCalendarIsNotNamedInTheLogOrWrittenTo(t *testing.T) {
 	fake := &fakeGoogle{
 		status: http.StatusOK, revoked: map[string]bool{}, access: map[string]string{},
 		calendars: map[string]string{
-			"colton": `{"items":[{"id":"family@group.example.test","summary":"Family","accessRole":"writer"}]}`,
+			"alex": `{"items":[{"id":"family@group.example.test","summary":"Family","accessRole":"writer"}]}`,
 		},
 		events:  map[string]string{"family@group.example.test": soccer},
 		changes: map[string]string{},
@@ -155,7 +155,7 @@ func TestHealthCalendarIsNotNamedInTheLogOrWrittenTo(t *testing.T) {
 		apitest.WithSecrets(map[string]map[string]string{
 			calendar.Google: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
 		}))
-	apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-colton")
+	apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-alex")
 	var family wire.CalendarFeed
 	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
 		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {

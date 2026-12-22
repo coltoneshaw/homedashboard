@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -32,7 +32,12 @@ const pet = defineWidget({
   name: 'A pet',
   sizes: ['1x1'],
   parse: (raw) => ({ name: typeof raw === 'string' ? raw : 'nobody' }),
-  useChoices: () => pets.map((name) => ({ id: `sample.pet:${name}`, label: name, settings: name })),
+  useChoices: () =>
+    pets.map((name) => ({
+      id: `sample.pet:${name}`,
+      label: name,
+      settings: name,
+    })),
   Component: ({ settings }) => (
     <WidgetTile label={settings.name}>
       <Text>{`Feed ${settings.name}`}</Text>
@@ -40,18 +45,30 @@ const pet = defineWidget({
   ),
 });
 
-const sample = defineModule({ id: 'sample', name: 'Sample', widgets: [clock, pet] });
+const sample = defineModule({
+  id: 'sample',
+  name: 'Sample',
+  widgets: [clock, pet],
+});
 
 const defaults: readonly Placement[] = [
   { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
   { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
-  { id: 'sample.pet:Gone', widget: 'sample.pet', size: '1x1', settings: 'Gone' },
+  {
+    id: 'sample.pet:Gone',
+    widget: 'sample.pet',
+    size: '1x1',
+    settings: 'Gone',
+  },
   { id: 'other.thing', widget: 'other.thing', size: '1x1' },
 ];
 
 function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
   const [isArranging, setIsArranging] = useState(false);
-  const layout = useBoardLayout('sample', { defaults, ...(follows && { follows }) });
+  const layout = useBoardLayout('sample', {
+    defaults,
+    ...(follows && { follows }),
+  });
   return (
     <RegistryProvider modules={[sample]}>
       <ArrangeButton isArranging={isArranging} onChange={setIsArranging} layout={layout} />
@@ -107,8 +124,18 @@ describe('Board', () => {
 
   it('keeps exactly the tiles a following board is told to show', async () => {
     const follows: readonly Placement[] = [
-      { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
-      { id: 'sample.pet:Rex', widget: 'sample.pet', size: '1x1', settings: 'Rex' },
+      {
+        id: 'sample.pet:Tom',
+        widget: 'sample.pet',
+        size: '1x1',
+        settings: 'Tom',
+      },
+      {
+        id: 'sample.pet:Rex',
+        widget: 'sample.pet',
+        size: '1x1',
+        settings: 'Rex',
+      },
     ];
     renderUi(<SampleBoard follows={follows} />);
     // Rex was already in the stored layout, so he keeps his place; Tom joins after.
@@ -129,7 +156,12 @@ describe('Board', () => {
       canArrange: true,
       grid: { across: 7, down: 3 },
       items: [
-        { id: 'sample.pet:Tom', widget: 'sample.pet', size: '1x1', settings: 'Tom' },
+        {
+          id: 'sample.pet:Tom',
+          widget: 'sample.pet',
+          size: '1x1',
+          settings: 'Tom',
+        },
         { id: 'sample.clock', widget: 'sample.clock', size: '2x1' },
         { id: 'sample.old', widget: 'sample.clock', size: '9x9' },
       ],
@@ -138,7 +170,10 @@ describe('Board', () => {
       'GET /boards/{key}': () => arranged,
       'PUT /boards/{key}': () => {
         saved.push('put');
-        arranged = { ...arranged, items: arranged.items.slice(0, 2).toReversed() };
+        arranged = {
+          ...arranged,
+          items: arranged.items.slice(0, 2).toReversed(),
+        };
         return arranged;
       },
     });
@@ -150,7 +185,9 @@ describe('Board', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     // The grid it was put on comes back with it.
     expect(
-      screen.getByRole('button', { name: 'Size of the grid: 7 across, 3 down' }),
+      screen.getByRole('button', {
+        name: 'Size of the grid: 7 across, 3 down',
+      }),
     ).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Move Clock earlier' }));
     expect(labels()).toEqual(['Clock at 2x1', 'Feed Tom']);
@@ -158,6 +195,107 @@ describe('Board', () => {
       expect(saved).toHaveLength(1);
     });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves the times of a tile and of the whole view', async () => {
+    const saved: unknown[] = [];
+    stubApi({
+      'GET /boards/{key}': () => ({
+        key: 'sample',
+        isArranged: true,
+        canArrange: true,
+        items: [
+          { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
+          {
+            id: 'sample.pet:Tom',
+            widget: 'sample.pet',
+            size: '1x1',
+            settings: 'Tom',
+          },
+        ],
+      }),
+      'PUT /boards/{key}': ({ body }) => {
+        saved.push(body);
+        return {
+          key: 'sample',
+          isArranged: true,
+          canArrange: true,
+          items: body.items,
+        };
+      },
+    });
+    renderUi(<SampleBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Mon 6:00' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Mon 6:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(1);
+    });
+    expect(saved[0]).toMatchObject({
+      items: [
+        {
+          id: 'sample.clock',
+          schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' },
+        },
+        {},
+      ],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'When this view shows: always' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Tue 7:00' }));
+    fireEvent.pointerUp(screen.getByRole('button', { name: 'Tue 7:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(2);
+    });
+    expect(saved[1]).toMatchObject({
+      schedule: { hours: [0, 128, 0, 0, 0, 0, 0] },
+    });
+  });
+
+  it('names each tile by what it shows in the picker and the list of what is scheduled', async () => {
+    const timed = { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' };
+    stubApi({
+      'GET /boards/{key}': () => ({
+        key: 'sample',
+        isArranged: true,
+        canArrange: true,
+        items: [
+          { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
+          {
+            id: 'sample.pet:Tom',
+            widget: 'sample.pet',
+            size: '1x1',
+            settings: 'Tom',
+            schedule: timed,
+          },
+          {
+            id: 'sample.pet:Rex',
+            widget: 'sample.pet',
+            size: '1x1',
+            settings: 'Rex',
+          },
+        ],
+      }),
+    });
+    renderUi(<SampleBoard />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await userEvent.click(screen.getByRole('button', { name: 'When Clock shows' }));
+    // The tile with times is named for the pet, not for the widget that draws every pet.
+    expect(await screen.findAllByText('Tom')).not.toHaveLength(0);
+    await userEvent.click(screen.getByRole('button', { name: 'Only at set times' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Another tile shows' }));
+    const picker = screen.getByRole('group', {
+      name: 'Which tile shows in its place',
+    });
+    expect(within(picker).getByRole('button', { name: 'Rex' })).toBeInTheDocument();
+    expect(within(picker).getByRole('button', { name: 'Tom' })).toBeInTheDocument();
+    expect(within(picker).queryByRole('button', { name: 'A pet' })).not.toBeInTheDocument();
   });
 
   it('keeps a change on this screen and says so when it cannot be saved', async () => {
@@ -180,7 +318,12 @@ describe('Board', () => {
   it('offers arranging only to someone the server says may arrange the board', async () => {
     let canArrange = false;
     stubApi({
-      'GET /boards/{key}': () => ({ key: 'sample', isArranged: false, items: [], canArrange }),
+      'GET /boards/{key}': () => ({
+        key: 'sample',
+        isArranged: false,
+        items: [],
+        canArrange,
+      }),
     });
     const first = renderUi(<SampleBoard />);
     // The tiles are there for everyone; the way to move them is not.
