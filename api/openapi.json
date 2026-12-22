@@ -691,6 +691,10 @@
             "format": "date",
             "type": "string"
           },
+          "handedFrom": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -981,6 +985,128 @@
           "item",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "ChoreTrip": {
+        "additionalProperties": false,
+        "properties": {
+          "createdBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "firstDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTripJob"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lastDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "firstDay",
+          "lastDay",
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "ChoreTripInput": {
+        "additionalProperties": false,
+        "properties": {
+          "firstDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTripJob"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "lastDay": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstDay",
+          "lastDay",
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "ChoreTripJob": {
+        "additionalProperties": false,
+        "properties": {
+          "jobId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "standInId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "type": "object"
+      },
+      "ChoreTrips": {
+        "additionalProperties": false,
+        "properties": {
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTrip"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "trips"
         ],
         "type": "object"
       },
@@ -7851,6 +7977,250 @@
           "chores",
           "todos",
           "stars"
+        ]
+      }
+    },
+    "/chores/trips": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTrips that end on or after the day asked for (today when left out), earliest first.",
+        "operationId": "list-chore-trips",
+        "parameters": [
+          {
+            "description": "Trips that end on or after this day. Today when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "Trips that end on or after this day. Today when left out.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTrips"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The chore trips",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nExcuses or hands over the traveler's jobs for the days. 409 when they already have a trip in those days, 422 for a job that is not theirs or a stand-in who is the traveler.",
+        "operationId": "add-chore-trip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreTripInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTrip"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a trip",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "calendar"
+        ]
+      }
+    },
+    "/chores/trips/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "remove-chore-trip",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a trip",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "calendar"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "change-chore-trip",
+        "parameters": [
+          {
+            "description": "The id of the trip.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the trip.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreTripInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTrip"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a trip",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "calendar"
         ]
       }
     },
