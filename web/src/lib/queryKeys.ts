@@ -41,4 +41,5 @@ export const qk = {
   modules: keysFor('modules'),
   notices: keysFor('notices'),
   visibility: keysFor('visibility'),
+  stars: keysFor('stars'),
 };

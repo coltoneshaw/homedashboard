@@ -127,6 +127,9 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
 			runtime.Reroute(address, cfg.MockYNABURL)
 		}
+		if cfg.MockPublicURL != "" {
+			runtime.RerouteBrowser("https://app.ynab.com", cfg.MockPublicURL)
+		}
 		cfg.Secrets = cfg.Secrets.With(ynabKey, map[string]string{"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret})
 		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
 	}
@@ -136,6 +139,9 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		runtime.Reroute("https://accounts.google.com", cfg.MockGoogleURL)
 		runtime.Reroute("https://oauth2.googleapis.com", cfg.MockGoogleURL)
 		runtime.Reroute("https://www.googleapis.com/calendar", cfg.MockGoogleURL+"/calendar")
+		if cfg.MockPublicURL != "" {
+			runtime.RerouteBrowser("https://accounts.google.com", cfg.MockPublicURL)
+		}
 		cfg.Secrets = cfg.Secrets.With(googleKey, map[string]string{"CLIENT_ID": mockgoogle.ClientID, "CLIENT_SECRET": mockgoogle.ClientSecret})
 		log.Warn("Google Calendar is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockGoogleURL)
 	}
@@ -177,8 +183,14 @@ func (a *App) Handler() http.Handler {
 
 // EnsureSchema applies pending migrations when the configuration says to, and
 // otherwise refuses to go on with a stale schema: by name, rather than in
-// whatever query first touches a missing column.
+// whatever query first touches a missing column. It also refuses a schema
+// newer than this build knows.
 func (a *App) EnsureSchema(ctx context.Context) error {
+	// A schema newer than this build refuses in both modes: a rolled-back
+	// image must not run on tables it does not understand.
+	if err := a.DB.CheckSchemaNotAhead(ctx); err != nil {
+		return err
+	}
 	if a.Config.MigrateOnStart {
 		_, err := a.DB.Migrate(ctx, a.Log)
 		return err

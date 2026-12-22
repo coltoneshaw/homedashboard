@@ -240,3 +240,44 @@ func TestStarRules(t *testing.T) {
 		t.Fatal("a spin cost that is not a multiple of five should fail its CHECK")
 	}
 }
+
+func TestStarsSpentBetween(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
+	ctx := t.Context()
+	monday := time.Date(2026, time.December, 14, 6, 0, 0, 0, time.UTC)
+	apply := func(e store.StarEntry) store.StarEntry {
+		t.Helper()
+		out, err := foundationApply(ctx, db, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	apply(store.StarEntry{Kind: "adjust", Amount: 100, Note: "Funds", CreatedAt: monday.AddDate(0, 0, -14)})
+	apply(store.StarEntry{Kind: "spend", Amount: -9, CreatedAt: monday.Add(-time.Hour)}) // last week
+	apply(store.StarEntry{Kind: "spend", Amount: -10, CreatedAt: monday})
+	apply(store.StarEntry{Kind: "spin", Amount: -20, CreatedAt: monday.Add(time.Hour)})
+	apply(store.StarEntry{Kind: "earn", Amount: 4, CreatedAt: monday.Add(2 * time.Hour)})
+	week := func(from time.Time) int {
+		t.Helper()
+		n, err := db.StarsSpentBetween(ctx, from, from.AddDate(0, 0, 7))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := week(monday); n != 30 {
+		t.Fatalf("spent this week = %d, want 30", n)
+	}
+	apply(store.StarEntry{Kind: "refund", Amount: 10, CreatedAt: monday.Add(3 * time.Hour)})
+	if n := week(monday); n != 20 {
+		t.Fatalf("spent after a refund = %d, want 20", n)
+	}
+	if n := week(monday.AddDate(0, 0, -7)); n != 9 {
+		t.Fatalf("spent last week = %d, want 9", n)
+	}
+	if n := week(monday.AddDate(1, 0, 0)); n != 0 {
+		t.Fatalf("spent in an empty week = %d, want 0", n)
+	}
+}

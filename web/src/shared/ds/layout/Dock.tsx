@@ -8,7 +8,7 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { IconMicrophone, IconUsers, IconVolume } from '@tabler/icons-react';
+import { IconMicrophone, IconUser, IconUsers, IconVolume } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -236,9 +236,37 @@ export function Dock({
   const tucked = items.filter((_, index) => !shown.includes(index));
   const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
   const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
-  let faceSize: 'lg' | 'md' | 'sm' = 'lg';
-  if (hasFolded(DOCK_STEPS.smallerFaces)) faceSize = 'md';
-  if (hasFolded(DOCK_STEPS.smallestFaces)) faceSize = 'sm';
+  const faceSize: 'lg' | 'md' = hasFolded(DOCK_STEPS.smallerFaces) ? 'md' : 'lg';
+  // Past the last room for four faces and their counts: whoever is here stays, the rest are under Who.
+  const areFacesFolded = hasFolded(DOCK_STEPS.facesInWho);
+  let facesGap: 'xs' | 'sm' | 'md' = 'sm';
+  if (hasFolded(DOCK_STEPS.smallerFaces)) facesGap = 'xs';
+  if (areFacesFolded) facesGap = 'md';
+  const othersLeft = people.reduce(
+    (total, person) => total + (person.id === forId ? 0 : person.left),
+    0,
+  );
+
+  const faceButton = (person: DockPerson, size: 'lg' | 'md') => {
+    const isFor = person.id === forId;
+    const isBehind = forName !== undefined && person.id === here?.personId;
+    return (
+      <UnstyledButton
+        key={person.id}
+        aria-label={person.name}
+        aria-pressed={isFor}
+        data-behind={isBehind || undefined}
+        data-size={size}
+        data-folded={areFacesFolded || undefined}
+        className={pick(classes, 'face')}
+        onClick={() => {
+          here?.onFace(person.id);
+        }}
+      >
+        <PersonAvatar name={person.name} color={person.color} size={size} left={person.left} />
+      </UnstyledButton>
+    );
+  };
 
   const talk = hasFolded(DOCK_STEPS.quietVoice) ? (
     <IconButton
@@ -341,7 +369,6 @@ export function Dock({
       component="nav"
       aria-label="Screens"
       p="sm"
-      shadow="md"
       radius="xl"
       className={pick(classes, 'dock')}
     >
@@ -382,35 +409,24 @@ export function Dock({
               {words}
             </Text>
           )}
-          <Group
-            gap={hasFolded(DOCK_STEPS.smallerFaces) ? 'xs' : 'sm'}
-            wrap="nowrap"
-            className={pick(classes, 'faces')}
-          >
-            {people.map((person) => {
-              const isFor = person.id === forId;
-              const isBehind = forName !== undefined && person.id === here?.personId;
-              return (
-                <UnstyledButton
-                  key={person.id}
-                  aria-label={person.name}
-                  aria-pressed={isFor}
-                  data-behind={isBehind || undefined}
-                  data-size={faceSize}
-                  className={pick(classes, 'face')}
-                  onClick={() => {
-                    here?.onFace(person.id);
-                  }}
-                >
-                  <PersonAvatar
-                    name={person.name}
-                    color={person.color}
-                    size={faceSize}
-                    left={person.left}
-                  />
-                </UnstyledButton>
-              );
-            })}
+          <Group gap={facesGap} wrap="nowrap" className={pick(classes, 'faces')}>
+            {(areFacesFolded ? people.filter((person) => person.id === forId) : people).map(
+              (person) => faceButton(person, faceSize),
+            )}
+            {areFacesFolded ? (
+              <Popover position="top-end" shadow="md" withinPortal>
+                <Popover.Target>
+                  <Indicator color="coral" size="lg" label={othersLeft} disabled={othersLeft <= 0}>
+                    <IconButton size="input-lg" kind="quiet" label="Who" icon={IconUser} />
+                  </Indicator>
+                </Popover.Target>
+                <Popover.Dropdown>
+                  <Group gap="md" wrap="nowrap" className={pick(classes, 'faces')}>
+                    {people.map((person) => faceButton(person, 'lg'))}
+                  </Group>
+                </Popover.Dropdown>
+              </Popover>
+            ) : null}
           </Group>
           <Popover position="top-end" shadow="md" withinPortal>
             <Popover.Target>

@@ -91,7 +91,7 @@ export function wireOf(goal: Goal): {
 /**
 The name a drawing has on the wire: the sample "marks" are "days".
 */
-export function wireDisplay(display: string): string {
+function wireDisplay(display: string): string {
   return display === 'marks' ? 'days' : display;
 }
 

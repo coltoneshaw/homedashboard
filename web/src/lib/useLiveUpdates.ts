@@ -20,12 +20,14 @@ held under it is fetched again with this screen's own permissions.
 
 The browser reconnects a dropped stream by itself. Whatever happened while
 it was down was missed, so every `hello` after the first refetches the lot.
-A screen that is not let in gets a refusal, and the browser stops asking.
+A screen that is not let in gets a refusal, and the browser stops asking:
+so it is not opened for a browser nobody has enrolled, and is opened when that
+browser is, after a claim finishes.
 */
-export function useLiveUpdates() {
+export function useLiveUpdates(isEnrolled = true) {
   const client = useQueryClient();
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
+    if (!isEnrolled || typeof EventSource === 'undefined') return;
     const stream = new EventSource(`${API_PREFIX}/events`);
     let hasConnected = false;
     const onHello = () => {
@@ -44,5 +46,5 @@ export function useLiveUpdates() {
       stream.removeEventListener('change', onChange);
       stream.close();
     };
-  }, [client]);
+  }, [client, isEnrolled]);
 }

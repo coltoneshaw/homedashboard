@@ -47,7 +47,7 @@ func (s *Service) Routes(api huma.API) {
 		kit.Tells(eventRulesChanged, "stars", ID)), s.changeRules)
 	huma.Register(api, kit.Op("adjust-stars", http.MethodPost, "/stars/adjust", "Add or take out stars by hand",
 		"Stars", auth.CapParent, kit.Status(http.StatusCreated),
-		kit.Describe("Answers 409 when taking out more than the bank holds."), kit.Tells(eventStarsAdjusted, "stars")), s.adjust)
+		kit.Describe("Answers 409 when taking out more than the bank holds."), kit.Tells(eventStarsAdjusted, "stars", ID)), s.adjust)
 	huma.Register(api, kit.Op("list-star-ledger", http.MethodGet, "/stars/ledger", "The star ledger, newest first",
 		"Stars", auth.CapParent), s.ledger)
 }

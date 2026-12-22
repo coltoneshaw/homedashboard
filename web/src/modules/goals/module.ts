@@ -4,6 +4,9 @@ import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
 import {
   datesWidget,
+  activityWidget,
+  allWidget,
+  dueWidget,
   goalSheet,
   goalWidget,
   keptWidget,
@@ -41,6 +44,9 @@ export const goalsModule = defineModule({
     noteWidget,
     streaksWidget,
     datesWidget,
+    allWidget,
+    dueWidget,
+    activityWidget,
   ],
   sheets: [goalSheet],
   admin: [

@@ -7,9 +7,11 @@ import {
   longDay,
   minutesIn,
   shortDay,
+  stampWords,
   weekdayName,
   weekdayOf,
   weekOf,
+  whenWords,
 } from './dates';
 
 describe('dates', () => {
@@ -56,5 +58,19 @@ describe('dates', () => {
     expect(weekdayName('2026-12-18')).toBe('Friday');
     expect(daySpan('2026-12-14', '2026-12-20')).toBe('December 14 to 20');
     expect(daySpan('2026-12-28', '2027-01-03')).toBe('December 28 to January 3');
+  });
+});
+
+describe('a zone the browser does not know', () => {
+  it.each([
+    { case: 'an empty zone', zone: '' },
+    { case: 'a zone that does not exist', zone: 'Mars/Olympus' },
+  ])('writes in UTC and never throws, given $case', ({ zone }) => {
+    const moment = new Date('2026-12-14T16:05:00Z');
+    expect(dayIn(moment, zone)).toBe('2026-12-14');
+    expect(minutesIn(moment, zone)).toBe(16 * 60 + 5);
+    expect(clockIn(moment, zone).period).toBe('pm');
+    expect(() => whenWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
+    expect(() => stampWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
   });
 });

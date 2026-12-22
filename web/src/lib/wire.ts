@@ -2899,6 +2899,11 @@ export interface RewardShop {
    * LastRedemption is the newest choice, given back or not.
    */
   lastRedemption?: Redemption;
+  /**
+   * SpinLastGot is when the wheel was last spun and who chose, absent when
+   * it never was. A spin given back does not count.
+   */
+  spinLastGot?: RewardGot;
 }
 /**
  * RewardChoice is the request body for buying a reward or spinning the
@@ -3278,6 +3283,11 @@ export interface StarBank {
    */
   starsToSpin: number /* int */;
   addedThisWeek: number /* int */;
+  /**
+   * SpentThisWeek is what left the bank this week through spend and spin,
+   * less what was given back, never below zero.
+   */
+  spentThisWeek: number /* int */;
   /**
    * Lights are the most recent stars, at most twenty.
    */

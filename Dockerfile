@@ -43,6 +43,18 @@ RUN --mount=type=cache,target=/go/pkg/mod \
        -ldflags "-s -w -X main.version=${VERSION}" \
        -o /out/ ./cmd/...
 
+# The stand-ins for YNAB and Google Calendar (cmd/mock), made-up data only,
+# for a staging build (deploy/compose.staging.yml). A target of its own, built
+# only when asked for (`--target mock`), so the release image carries no
+# development tool. It has to stay above the last stage: a build with no
+# --target makes the last one.
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS mock
+COPY --from=build /out/mock /usr/local/bin/mock
+USER nonroot:nonroot
+EXPOSE 8501
+ENTRYPOINT ["/usr/local/bin/mock"]
+CMD ["all", "-addr", "0.0.0.0:8501"]
+
 # distroless/static: no shell, no package manager, CA certs and tzdata only,
 # and runs as uid 65532. The binary health-checks itself (`homedashboard
 # healthcheck`) because there is no curl or wget to do it.

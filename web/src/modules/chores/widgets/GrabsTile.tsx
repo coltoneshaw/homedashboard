@@ -1,12 +1,8 @@
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Sheet } from '@/shared/ds';
-import { GrabsList } from './GrabsList';
-
-/**
-The id the up-for-grabs tile and its sheet go by.
-*/
-const GRABS = 'chores.grabs';
+import { GrabsList } from '../GrabsList';
+import { GRABS } from './ids';
 
 /**
 The jobs nobody owns on a board. It opens the list full screen.

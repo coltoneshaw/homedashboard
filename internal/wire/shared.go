@@ -47,6 +47,9 @@ type StarBank struct {
 	// there are enough.
 	StarsToSpin   int `json:"starsToSpin"`
 	AddedThisWeek int `json:"addedThisWeek"`
+	// SpentThisWeek is what left the bank this week through spend and spin,
+	// less what was given back, never below zero.
+	SpentThisWeek int `json:"spentThisWeek"`
 	// Lights are the most recent stars, at most twenty.
 	Lights []StarLight `json:"lights"`
 }

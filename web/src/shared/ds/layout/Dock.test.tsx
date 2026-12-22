@@ -236,7 +236,7 @@ describe('Dock', () => {
 
   it.each(rows)(
     'folds for $who at step $step ($row wide)',
-    async ({ here, words, isHere, row, inDock, voice, myPage, pages, linksQuiet }) => {
+    async ({ step, here, words, isHere, row, inDock, voice, myPage, pages, linksQuiet }) => {
       const spy = stubWidths(row);
       try {
         const onFace = vi.fn();
@@ -283,8 +283,25 @@ describe('Dock', () => {
         }
 
         // Who is here, Done and My page: the same at every width, in the dock or under Pages.
-        for (const person of family)
-          expect(within(dock).getByRole('button', { name: person.name })).toBeInTheDocument();
+        // From step 6 only whoever is here keeps a face in the row; the rest are under Who.
+        const isFolded = step >= 6;
+        const hereIn = words.split(' for ').at(-1);
+        const inRow = new Set(
+          family.filter((person) => !isFolded || (isHere && person.name === hereIn)),
+        );
+        for (const person of family) {
+          const face = within(dock).queryByRole('button', { name: person.name });
+          if (inRow.has(person)) expect(face).toBeInTheDocument();
+          else expect(face).not.toBeInTheDocument();
+        }
+        const who = within(dock).queryByRole('button', { name: 'Who' });
+        if (isFolded) {
+          expect(who).toBeInTheDocument();
+          await userEvent.click(within(dock).getByRole('button', { name: 'Who' }));
+          for (const person of family)
+            expect(await screen.findAllByRole('button', { name: person.name })).not.toHaveLength(0);
+          await userEvent.keyboard('{Escape}');
+        } else expect(who).not.toBeInTheDocument();
         const done = within(dock).queryByRole('button', { name: 'Done' });
         if (isHere) expect(done).toBeInTheDocument();
         else expect(done).not.toBeInTheDocument();

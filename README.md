@@ -253,7 +253,7 @@ make run MOCK_YNAB=yes MOCK_GOOGLE=yes     # in another shell: the server, rerou
 
 `MOCK_YNAB=yes` and `MOCK_GOOGLE=yes` set `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` for the server (`dev` and `dev-backend` take them too). Each is off unless set, and either can be used alone: `make mock-ynab` and `make mock-google` serve one. Then sign in as a parent and connect under Admin, Integrations: the stand-in's own sign-in page sends the browser straight back, and for Google asks whether you are Alex or Jo. A server with a variable set uses fixed made-up client ids and secrets, never the environment's, and refuses to start over a database that holds a real connection to that system. A connection made against a stand-in is never sent to the real system. `docs/integrations.md` has the rest.
 
-The real accounts, with the real ids and secrets, live only on the try-out build. A development database never holds one.
+The real accounts, with the real ids and secrets, live only on the deployed build. The staging build runs on these stand-ins and never holds a real account. A development database never holds one.
 
 ## Deploying
 
@@ -270,7 +270,11 @@ Or read the setup code from the boot log (`docker compose -f deploy/compose.yml 
 
 The image is distroless and has no shell, so everything it needs to do is a subcommand of the binary. The deployment is one replica: live updates are fanned out in process.
 
+**Rolling back.** The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. This holds with `MIGRATE_ON_START` on or off. Run the newer image again, or run its `homedashboard-migrate down` until the schema matches the older image (each run undoes one migration), then start the older image. A database older than the image is handled as before: it migrates when `MIGRATE_ON_START=true` and otherwise refuses by name.
+
 Connection secrets reach the app through an env file on the host, not through the compose file, so the list of connections can change without editing it. Put `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` variable in `deploy/app.env` (copy `deploy/app.env.example`), or point `APP_ENV_FILE` at another path (relative to `deploy/`). The file is optional: without it the app starts and every connection shows "Needs setting up". It holds secrets, so make it readable only by the deploying user (`chmod 600 deploy/app.env`); it is git-ignored. Make the seal key with `openssl rand -base64 32`.
+
+Deploy a published release, not a branch. Take the image by tag and digest from the release notes (`ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`). For a cluster, see "Deploying on Kubernetes" below; `docs/upgrading.md` lists any step a release needs.
 
 Set `PUBLIC_URL` to the address people type. Enroll links are built from it, and a write from any other origin is refused (that, with `SameSite` cookies, is the CSRF defense).
 
@@ -297,11 +301,44 @@ A signed-in user is matched to a person by the "Sign-in name" set in Admin, unde
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
 
+### A staging build on the stand-ins
+
+`deploy/compose.staging.yml` is an overlay that runs the app beside the stand-in YNAB and Google Calendar (`cmd/mock`, made-up data), so a build can be tried with no account and no client id or secret:
+
+```bash
+POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com MOCK_PUBLIC_URL=https://staging-mock.example.com \
+  docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
+```
+
+The stand-ins are the `mock` target of the same Dockerfile, a second small image built only when asked for, so the release image carries no development tool. The overlay runs it as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 (`MOCK_PORT` changes it).
+
+A parent's browser is sent to the stand-in's own sign-in page, and it cannot reach `mock` on the compose network. `MOCK_PUBLIC_URL` is the address the browser uses instead; the app still calls the stand-ins at their own address. It defaults to `http://localhost:8501`, which is right for a browser on the same machine. For another machine, or behind a proxy, set it to the address that reaches port 8501.
+
+A build with the stand-ins set ignores `INTEGRATION_<KEY>_*` and refuses to start over a database that holds a real YNAB or Google connection (see "Running with the mocks"). Disconnect them in Admin, Integrations first, or give staging a database of its own. The stand-ins forget their tokens when they restart, so connect again after one.
+
 ## Deploying on Kubernetes
 
 `deploy/k8s` is a kustomize base and an example overlay. Copy `overlays/example` into your cluster repo, replace its placeholders (host, image digest, storage class, the ingress controller's namespace) and apply it. `make k8s-check` builds both and checks them against the Kubernetes and CRD schemas; the Kubernetes version it checks against is `K8S_VERSION` in the Makefile. It needs the CloudNativePG operator and Traefik CRDs in the cluster.
 
-The shape is one pod with the `Recreate` strategy. Live updates, timer jobs and the OAuth refresh lock live in the process, so a second pod would break them. A deploy is a few seconds down, and walls reconnect on their own. A node failure reschedules the pod in about a minute. The image is amd64 only.
+The shape is one pod with the `Recreate` strategy. Live updates, timer jobs and the OAuth refresh lock live in the process, so a second pod would break them. A deploy is a few seconds down, and walls reconnect on their own. A node failure reschedules the pod in about a minute. The image is amd64 only: `release.yml` builds amd64 and arm64 today, and the plan is to drop arm64.
+
+### The image and upgrades
+
+Name the image in the cluster repo by tag and digest, both from the release notes: `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`. The digest is the authority. Never deploy a branch build, `latest` or a bare tag. The package is public, so no pull secret is needed. Nothing here touches the cluster: a bot in the cluster repo proposes the bump when a release is published, and a person merges it after reading the notes and `docs/upgrading.md`. `docs/ship.md` section 4 has the path and the rollback.
+
+### Cutover from the try-out
+
+The real build takes the https name the try-out has today, for example `dashboard.example.com`, so the OAuth redirect addresses registered for it stay valid (they follow `PUBLIC_URL`). The cluster starts fresh: no data moves, and the first boot uses the setup code. In order:
+
+1. The cluster side is ready and healthy, but the name still points at the try-out.
+2. On the try-out, in Admin, Integrations, Disconnect YNAB and Google if they are connected. Only one build may hold YNAB's token, which changes on every refresh.
+3. The try-out gets another name, loses the real client secrets and restarts on the stand-ins. It stays as staging. Its screens enroll again on the new name.
+4. Point the name at the cluster's LAN entry point.
+5. First boot in the cluster: read the setup code with `kubectl logs`, enter it on the first screen and set the first parent's name and PIN. Do this before anything else can reach the name.
+6. Connect YNAB and Google in Admin. Enroll each screen with a claim code. Take a backup and check it lands.
+7. Remove nothing registered with YNAB and Google.
+
+The real accounts live only on the deployed build. Staging runs the stand-ins (`MOCK_YNAB_URL`, `MOCK_GOOGLE_URL`) with no real client secret in its environment.
 
 The app is for the LAN entry point, and for phones away from home over a tailnet. It is not for the public internet. Each screen is still an enrolled browser with a PIN on top.
 
@@ -327,7 +364,7 @@ Both are optional to the pod: without them the app starts and every connection s
 
 ### Database
 
-CloudNativePG makes `homedashboard-db` (Postgres 19) and its `homedashboard-db-app` Secret. Backups are yours: an object store through the Barman Cloud plugin, WAL archiving, retention and a restore test, added in your overlay. Nothing here backs up the database.
+CloudNativePG makes `homedashboard-db` (Postgres 19) and its `homedashboard-db-app` Secret. Backups are yours: an object store through the Barman Cloud plugin, WAL archiving, retention and a restore test, added in your overlay. Nothing here backs up the database. Restore from a runbook in your cluster repo, tested into a scratch cluster after the first deploy and then each quarter.
 
 ### Rollout
 

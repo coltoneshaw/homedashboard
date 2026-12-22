@@ -70,6 +70,12 @@ type Config struct {
 	// MockGoogleURL is MOCK_GOOGLE_URL: where the stand-in Google Calendar
 	// (cmd/mock) is, with the same rules as MockYNABURL.
 	MockGoogleURL string
+	// MockPublicURL is MOCK_PUBLIC_URL: the address a browser reaches the
+	// stand-ins at, when it is not the one the app calls (the app reaches
+	// them on a container network, the browser through a published port or
+	// a proxy). Empty means the browser is sent to MockYNABURL and
+	// MockGoogleURL themselves. It changes nothing unless one of them is set.
+	MockPublicURL string
 	// CookieSecure marks the session cookies Secure. Set it when the app is
 	// served over HTTPS.
 	CookieSecure bool
@@ -169,6 +175,9 @@ func FromEnv() (Config, error) {
 		return Config{}, err
 	}
 	if cfg.MockGoogleURL, err = parseMockURL("MOCK_GOOGLE_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockPublicURL, err = parseMockURL("MOCK_PUBLIC_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START"); err != nil {

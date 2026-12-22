@@ -1,5 +1,3 @@
-import type { GoalProgress } from './goalProgress';
-
 /**
 The types of goal the family can set. One table: the form, the opened goal
 and the settings all read it, so a new type is one new row here plus how it
@@ -75,13 +73,6 @@ export const goalTypes = [
 The name of a type of goal.
 */
 export type GoalTypeId = (typeof goalTypes)[number]['id'];
-
-/**
-The type a goal is, from how it is counted.
-*/
-export function goalTypeOf(progress: GoalProgress): GoalTypeId {
-  return progress.kind === 'number' && progress.isPercentOnly ? 'money' : progress.kind;
-}
 
 /**
 Something else on the dashboard a goal can follow, so nobody keeps the goal

@@ -1,3 +1,6 @@
+export { activityWidget } from './activityWidget';
+export { allWidget } from './allWidget';
+export { dueWidget } from './dueWidget';
 export { goalSheet } from './goalSheet';
 export { goalWidget } from './goalWidget';
 export { keptWidget } from './keptWidget';
