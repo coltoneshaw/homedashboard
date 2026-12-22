@@ -51,7 +51,7 @@ export function EventDetails({ id, onClose }: EventDetailsProperties) {
         {(detail) => (
           <Stack gap="sm">
             <Text kind="strong">{when(detail.event, now.timezone)}</Text>
-            {isMerged(detail.event) ? (
+            {isMerged(detail.event) && !detail.event.isMasked ? (
               <Stack gap="xs">
                 <Group gap="xs" wrap="nowrap">
                   {family.people

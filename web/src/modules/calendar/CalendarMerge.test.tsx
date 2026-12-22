@@ -134,6 +134,35 @@ describe('an event with no calendar', () => {
   });
 });
 
+describe('a merged event with a busy-only copy', () => {
+  it('opens a sheet with no calendar list', async () => {
+    const busy = calendarEvent({
+      id: 'feed-5',
+      entryId: 5,
+      title: 'Busy',
+      isMasked: true,
+      personIds: [1, 2],
+      sources: [
+        { feedId: 1, feedName: 'Busy', personId: 1 },
+        { feedId: 2, feedName: 'Work', personId: 2 },
+      ],
+    });
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [busy] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: busy }),
+      },
+    });
+    const [open] = await screen.findAllByRole('button', { name: /Busy/ });
+    if (open === undefined) throw new Error('no event button');
+    await userEvent.click(open);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Busy' }));
+    expect(sheet.queryByText(/calendars:/)).toBeNull();
+    expect(sheet.queryByText(/Shown once/)).toBeNull();
+  });
+});
+
 describe('the rolling month', () => {
   it('stays the calendar month unless a parent chooses rolling', async () => {
     const asked: string[] = [];
