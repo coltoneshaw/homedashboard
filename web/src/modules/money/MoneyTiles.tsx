@@ -33,7 +33,7 @@ export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
       goneTitle="That category has gone"
       goneDetail="While arranging, pick another of the budget's limits."
     >
-      {(metric) => <YearMarks name={metric.name} months={metric.history ?? []} />}
+      {(metric) => <YearMarks name={metric.name} months={metric.reading.history ?? []} />}
     </WidgetTile>
   );
 }

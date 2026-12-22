@@ -27,9 +27,10 @@ interface FollowField<Settings> {
   label: string;
   description?: string;
   /**
-  Offer only numbers of these types. Left out, every number there is.
+  Offer only numbers of these kinds, in the publishing module's words
+  ('limit'). Left out, every number there is.
   */
-  types?: readonly Metric['type'][];
+  kinds?: readonly Metric['kind'][];
 }
 
 /**
@@ -53,7 +54,7 @@ two only a board can fill in, because it knows the family and what every
 module publishes.
 */
 export type SettingField<Settings> =
-  | Exclude<FormField<Settings>, { kind: 'people' }>
+  | Exclude<FormField<Settings>, { kind: 'people' | 'choices' }>
   | FollowField<Settings>
   | FamilyField<Settings>;
 
@@ -112,8 +113,8 @@ function useFormFields<Settings>(
   const asked: FormField<Settings>[] = [];
   for (const field of fields) {
     if (field.kind === 'follow') {
-      const { types, ...rest } = field;
-      const offered = metrics.filter((metric) => !types || types.includes(metric.type));
+      const { kinds, ...rest } = field;
+      const offered = metrics.filter((metric) => !kinds || kinds.includes(metric.kind));
       // With nothing on this board to link to, the question is not asked.
       if (offered.length > 0)
         asked.push({
@@ -123,7 +124,7 @@ function useFormFields<Settings>(
             { value: '', label: 'Nothing: typed in below' },
             ...offered.map((metric) => ({
               value: metric.id,
-              label: `${metric.place}: ${metric.name}`,
+              label: `${metric.group}: ${metric.name}`,
             })),
           ],
         });

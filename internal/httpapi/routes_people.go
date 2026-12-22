@@ -191,18 +191,35 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	if err != nil {
 		return nil, err
 	}
-	current, err := s.db.PersonGet(ctx, in.ID)
+	// A role or a sign-in name is a way to become someone, like a PIN. A
+	// session takes its role from the person's row on every request, and
+	// a face only checks the role when the session opens. So a new role or
+	// sign-in name ends their PIN and face sessions, as a new PIN does. The
+	// decision is made from the locked row, so a concurrent update cannot
+	// leave it on stale data. Both writes commit together: if ending the
+	// sessions fails, the change is not saved, and the same request can be
+	// tried again.
+	var person store.Person
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
+		current, err := s.db.PersonGetForUpdateTx(ctx, tx, in.ID)
+		if err != nil {
+			return err
+		}
+		changesIdentity := params.Role != current.Role || !sameSubject(params.SSOSubject, current.SSOSubject)
+		if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), current) {
+			return onlyThem(current)
+		}
+		person, err = s.db.PersonUpdateTx(ctx, tx, in.ID, params)
+		if err != nil {
+			return colourTaken(err)
+		}
+		if changesIdentity {
+			return s.db.PinSessionEndForPersonTx(ctx, tx, person.ID)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
-	}
-	// A role or a sign-in name is a way to become someone, like a PIN.
-	changesIdentity := params.Role != current.Role || !sameSubject(params.SSOSubject, current.SSOSubject)
-	if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), current) {
-		return nil, onlyThem(current)
-	}
-	person, err := s.db.PersonUpdate(ctx, in.ID, params)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, colourTaken(err))
 	}
 	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil

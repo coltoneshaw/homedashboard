@@ -2,15 +2,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useChange } from '@/lib/useChange';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { BoardInput } from '@/lib/wire';
+import type { Board, BoardInput } from '@/lib/wire';
 
 /**
 How the family arranged a board, as the server keeps it for every screen.
+With `isWanted` false nothing is asked: a board that starts from no
+template reads none.
 */
-export function useSavedBoard(key: string) {
+export function useSavedBoard(key: string, { isWanted = true }: { isWanted?: boolean } = {}) {
   return useQuery({
     queryKey: qk.dashboard.detail(key),
     queryFn: () => api('GET /boards/{key}', { path: { key } }),
+    enabled: isWanted,
     // A screen with no server behind it (a draft, a test) shows its own layout at once.
     retry: false,
     staleTime: 30_000,
@@ -25,6 +28,37 @@ export function useSaveBoard(key: string) {
   return useChange('PUT /boards/{key}', (input: BoardInput) => ({ path: { key }, body: input }), {
     after: (saved) => {
       client.setQueryData(qk.dashboard.detail(key), saved);
+    },
+  });
+}
+
+/**
+Saves an arrangement under another board's key: this board's layout made
+the starting layout of every board that starts from that one.
+*/
+export function useSaveBoardAs() {
+  const client = useQueryClient();
+  return useChange(
+    'PUT /boards/{key}',
+    ({ key, input }: { key: string; input: BoardInput }) => ({ path: { key }, body: input }),
+    {
+      after: (saved, { key }) => {
+        client.setQueryData(qk.dashboard.detail(key), saved);
+      },
+    },
+  );
+}
+
+/**
+Forgets how a board was arranged, so it shows its starting layout again.
+*/
+export function useResetBoard(key: string) {
+  const client = useQueryClient();
+  return useChange('DELETE /boards/{key}', () => ({ path: { key } }), {
+    after: () => {
+      client.setQueryData(qk.dashboard.detail(key), (held: Board | undefined) =>
+        held ? { key: held.key, canArrange: held.canArrange, isArranged: false, items: [] } : held,
+      );
     },
   });
 }
