@@ -106,7 +106,19 @@ func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDet
 	made.Goal.CreatedByID = &actor
 	var row madeGoal
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		var err error
+		// Held against a put away of the container or any above it.
+		path := v.tree.Path(made.Goal.ContainerID)
+		ids := make([]int64, len(path))
+		for i := range path {
+			ids[i] = path[i].ID
+		}
+		away, err := lockContainerRead(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		if away {
+			return kit.Refuse("That container is put away. Bring it back first.")
+		}
 		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
 		return err
 	})
@@ -223,8 +235,8 @@ func fitFrame(g *goalRow, in wire.GoalNew, d types.Description) error {
 		if g.DueOn.IsZero() {
 			g.DueOn = dates.New(g.StartOn.Year, 12, 31)
 		}
-		if g.DueOn.Month != 12 || g.DueOn.Day != 31 {
-			return kit.Invalid("A goal for a year ends on 31 December.")
+		if g.DueOn.Month != 12 || g.DueOn.Day != 31 || g.DueOn.Year != g.StartOn.Year {
+			return kit.Invalid("A goal for a year ends on 31 December of the year it starts.")
 		}
 	case "by_date":
 		if g.DueOn.IsZero() {
@@ -397,25 +409,31 @@ func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) 
 	if !canManage(v.who) {
 		return wire.GoalDetail{}, home.ErrForbidden
 	}
-	row := g.row
-	changeWords(&row, in)
-	if in.ContainerID != nil {
-		if _, ok := v.tree.Get(*in.ContainerID); !ok {
-			return wire.GoalDetail{}, kit.Invalid("The container to put this in does not exist.")
-		}
-		row.ContainerID = *in.ContainerID
-	}
-	if err := changePace(&row, in); err != nil {
-		return wire.GoalDetail{}, err
-	}
-	if err := changeLife(&row, in, v.today); err != nil {
-		return wire.GoalDetail{}, err
-	}
 	tracks, err := changeTargets(g, in)
 	if err != nil {
 		return wire.GoalDetail{}, err
 	}
+	// The row is read again inside the transaction and held, so two parents
+	// saving at once each change what the other left, and every column is
+	// written back from what is there now.
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		row, err := lockGoal(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		changeWords(&row, in)
+		if in.ContainerID != nil {
+			if _, ok := v.tree.Get(*in.ContainerID); !ok {
+				return kit.Invalid("The container to put this in does not exist.")
+			}
+			row.ContainerID = *in.ContainerID
+		}
+		if err := changePace(&row, in); err != nil {
+			return err
+		}
+		if err := changeLife(&row, in, v.today); err != nil {
+			return err
+		}
 		now := s.deps.Clock.Now()
 		if _, err := updateGoal(ctx, tx, row, now); err != nil {
 			return err
@@ -466,8 +484,8 @@ func changePace(row *goalRow, in wire.GoalChange) error {
 		switch {
 		case row.Frame == "open" || row.Frame == "repeating":
 			return kit.Invalid("A goal with no end day is not given one.")
-		case row.Frame == "year" && (due.Month != 12 || due.Day != 31):
-			return kit.Invalid("A goal for a year ends on 31 December.")
+		case row.Frame == "year" && (due.Month != 12 || due.Day != 31 || due.Year != row.StartOn.Year):
+			return kit.Invalid("A goal for a year ends on 31 December of the year it starts.")
 		case due.Before(row.StartOn):
 			return kit.Invalid("It cannot be due before it starts.")
 		}
@@ -548,6 +566,9 @@ func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) 
 	if g.row.Shape != shapeSteps || len(g.tracks) == 0 {
 		return wire.GoalDetail{}, kit.Invalid("Only a list has steps.")
 	}
+	// A tick goes on the number of the person who ticks it. A parent who is
+	// not an owner of an each-tracked list has none, so it goes on the first
+	// owner's number.
 	track := g.tracks[0].row
 	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool {
 		return t.row.PersonID != nil && *t.row.PersonID == v.who.PersonID

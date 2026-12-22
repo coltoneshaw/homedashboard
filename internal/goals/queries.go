@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -532,4 +533,31 @@ func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at ti
 	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `
 		UPDATE goal_tracks SET target_milli = $2, floor_milli = $3, updated_at = $4 WHERE id = $1`,
 		tr.ID, tr.TargetMilli, tr.FloorMilli, at)
+}
+
+// lockGoal reads a goal and holds it until the transaction ends, so two
+// changes to it follow one another. store.ErrNotFound when there is none.
+func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal %d", id), scanGoal,
+		`SELECT `+goalColumns+` FROM goals WHERE id = $1 FOR UPDATE`, id)
+}
+
+// lockContainerRead holds the containers against a put away until the
+// transaction ends, and says whether any of them is put away now. Putting
+// one away takes the same locks the other way, so a goal is never made in a
+// container as it is put away.
+func lockContainerRead(ctx context.Context, q store.Querier, ids []int64) (bool, error) {
+	away, err := store.QueryAll(ctx, q, "lock goal containers", func(r store.Row) (bool, error) {
+		var a bool
+		err := r.Scan(&a)
+		return a, err
+	}, `SELECT put_away_on IS NOT NULL AS is_away FROM goal_containers WHERE id = ANY($1) ORDER BY id FOR SHARE`, ids)
+	return slices.Contains(away, true), err
+}
+
+// lockContainerWrite holds one container against any goal made inside it,
+// and answers it as it stands. store.ErrNotFound when there is none.
+func lockContainerWrite(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal container %d", id), scanContainer,
+		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1 FOR UPDATE`, id)
 }
