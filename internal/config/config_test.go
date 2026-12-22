@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
 		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
-		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -219,5 +219,41 @@ func TestMockURLs(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestFromEnvShutdownTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		want        time.Duration
+		bad         bool
+	}{
+		{"default", "", 15 * time.Second, false},
+		{"set", "40s", 40 * time.Second, false},
+		{"the least", "1s", time.Second, false},
+		{"the most", "5m", 5 * time.Minute, false},
+		{"under the least", "500ms", 0, true},
+		{"over the most", "6m", 0, true},
+		{"zero", "0s", 0, true},
+		{"negative", "-5s", 0, true},
+		{"not a duration", "soon", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("SHUTDOWN_TIMEOUT", tc.value)
+			cfg, err := FromEnv()
+			if tc.bad {
+				if err == nil {
+					t.Fatalf("want an error for SHUTDOWN_TIMEOUT=%q", tc.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.ShutdownTimeout != tc.want {
+				t.Errorf("ShutdownTimeout = %s, want %s", cfg.ShutdownTimeout, tc.want)
+			}
+		})
 	}
 }

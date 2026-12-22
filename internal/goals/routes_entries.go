@@ -27,12 +27,12 @@ func (s *Service) registerEntryWrites(api huma.API) {
 		"Log an entry on a goal", tag, auth.CapWall,
 		kit.Describe("Writes one dated fact on one of the goal's numbers. Only someone the number is for may log "+
 			"it, or a parent for anyone; a screen with nobody signed in logs nothing."),
-		kit.Tells("goals.entry.logged", moduleID)), s.logGoalEntry)
+		kit.Tells("goals.entry.logged", moduleID, "todos")), s.logGoalEntry)
 	huma.Register(api, kit.Op("void-goal-entry", http.MethodDelete, "/goal-entries/{id}",
 		"Void an entry", tag, auth.CapWall,
 		kit.Describe("Takes an entry back: it stays listed, marked, and is not counted. Voiding one already "+
 			"voided answers it as it is."),
-		kit.Tells("goals.entry.voided", moduleID)), s.voidGoalEntry)
+		kit.Tells("goals.entry.voided", moduleID, "todos")), s.voidGoalEntry)
 }
 
 type logEntryInput struct {
@@ -45,14 +45,21 @@ type entryOutput struct {
 }
 
 func (s *Service) logGoalEntry(ctx context.Context, in *logEntryInput) (*entryOutput, error) {
-	out, err := s.logEntry(ctx, in.ID, in.Body)
+	out, err := s.logEntry(ctx, in.ID, in.Body, originHand)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	return &entryOutput{Body: out}, nil
 }
 
-func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryLog) (wire.GoalEntry, error) {
+// The origins of an entry: typed in, ticked from the to-do list.
+const (
+	originHand = "hand"
+	originTodo = "todo"
+)
+
+// logEntry writes one entry for the person signed in, by the rules of can.go.
+func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryLog, origin string) (wire.GoalEntry, error) {
 	v, err := s.open(ctx)
 	if err != nil {
 		return wire.GoalEntry{}, err
@@ -104,7 +111,7 @@ func (s *Service) logEntry(ctx context.Context, goalID int64, in wire.GoalEntryL
 
 	made, err := insertEntry(ctx, s.deps.DB, entryRow{
 		GoalID: g.row.ID, TrackID: track.ID, StepID: in.StepID, OnDate: day, ValueMilli: quantity.Quantity(in.ValueMilli),
-		PersonID: person, RecordedByID: &actor, Origin: "hand", Note: in.Note,
+		PersonID: person, RecordedByID: &actor, Origin: origin, Note: in.Note,
 	}, s.deps.Clock.Now())
 	if err != nil {
 		err = kit.When(err, store.ErrConflict, "That step is already ticked.")

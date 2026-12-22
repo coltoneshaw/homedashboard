@@ -431,6 +431,7 @@ func TestEnsureSchema(t *testing.T) {
 func TestRunServesAndShutsDown(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	a.DrainDelay = 50 * time.Millisecond
 	_, code, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
 	if err != nil {
 		t.Fatal(err)
@@ -477,6 +478,10 @@ func TestRunServesAndShutsDown(t *testing.T) {
 		t.Fatalf("the stream's first bytes: %q %v", buf[:n], err)
 	}
 
+	if got := events.Header.Get("X-Accel-Buffering"); got != "no" {
+		t.Errorf("X-Accel-Buffering on /events = %q, want no", got)
+	}
+
 	// The day job ran at start: its state is there.
 	deadline := clock.System().Now().Add(5 * time.Second)
 	for {
@@ -500,6 +505,72 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	}
 	if _, err := http.Get(base + "/healthz"); err == nil {
 		t.Fatal("the server is still listening after Run returned")
+	}
+}
+
+// On a stop, readiness answers 503 and the listener stays open for the drain,
+// liveness stays 200, and only then does the listener close. It waits in real
+// time: the drain is a real wait, kept short here.
+func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	a.DrainDelay = 400 * time.Millisecond
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx, ln, "test") }()
+	base := "http://" + ln.Addr().String()
+
+	status := func(path string) (int, error) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, http.NoBody)
+		if err != nil {
+			return 0, err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, err
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode, nil
+	}
+	if code, err := status("/api/v1/health"); err != nil || code != http.StatusOK {
+		t.Fatalf("health before the stop: %d %v", code, err)
+	}
+
+	stop()
+	// Readiness flips; the listener is still up.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		code, err := status("/api/v1/health")
+		if err != nil {
+			t.Fatalf("the listener closed before readiness answered 503: %v", err)
+		}
+		if code == http.StatusServiceUnavailable {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("readiness never answered 503 after the stop")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if code, err := status("/healthz"); err != nil || code != http.StatusOK {
+		t.Fatalf("liveness during the drain: %d %v", code, err)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run returned %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the drain")
+	}
+	if _, err := status("/healthz"); err == nil {
+		t.Fatal("the listener is still open after Run returned")
 	}
 }
 

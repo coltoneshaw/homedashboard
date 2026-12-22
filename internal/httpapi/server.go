@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -82,7 +83,15 @@ type Server struct {
 	api huma.API
 	// ui overrides the embedded bundle.
 	ui fs.FS
+	// draining is set when the process has been told to stop: readiness
+	// answers 503 so the load balancer stops sending new requests.
+	draining atomic.Bool
 }
+
+// Drain makes the health endpoint answer 503 from now on. The process calls
+// it on SIGTERM, then waits before it closes the listener, so the cluster
+// takes the pod out of rotation before a request can be refused.
+func (s *Server) Drain() { s.draining.Store(true) }
 
 // New builds a Server.
 func New(d Deps) *Server {
@@ -170,6 +179,8 @@ const eventsPath = APIPrefix + "/events"
 func openStreams(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == eventsPath {
+			// Tells nginx-style proxies not to buffer the stream.
+			w.Header().Set("X-Accel-Buffering", "no")
 			rc := http.NewResponseController(w)
 			// Not every writer has deadlines (a test recorder has none);
 			// there is then nothing to lift.

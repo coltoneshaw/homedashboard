@@ -287,7 +287,7 @@ func TestTickAStep(t *testing.T) {
 			}
 		})
 	}
-	if got := published(); len(got) == 0 || got[0] != "goals.step.set: goals" {
+	if got := published(); len(got) == 0 || got[0] != "goals.step.set: goals,todos" {
 		t.Errorf("published %q", got)
 	}
 }

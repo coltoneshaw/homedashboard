@@ -39,7 +39,16 @@ type App struct {
 	Bus     *events.Bus
 	Auth    *auth.Service
 	Modules *modules.Registry
+	// DrainDelay is how long Run answers readiness with 503 before it closes
+	// the listener.
+	DrainDelay time.Duration
+
+	api *httpapi.Server
 }
+
+// DefaultDrainDelay is long enough for a cluster to see the failing
+// readiness probe and stop routing to the pod.
+const DefaultDrainDelay = 5 * time.Second
 
 // New connects to the database and builds every service. It does not migrate
 // and does not listen. Call Close when done.
@@ -148,7 +157,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: DefaultDrainDelay}
 }
 
 // Close releases the database connections.
@@ -156,7 +165,8 @@ func (a *App) Close() { a.DB.Close() }
 
 // Handler returns the complete HTTP handler: the API and the embedded UI.
 func (a *App) Handler() http.Handler {
-	return httpapi.New(httpapi.Deps{Home: a.Modules.Deps(), Modules: a.Modules, Auth: a.Auth}).Handler()
+	a.api = httpapi.New(httpapi.Deps{Home: a.Modules.Deps(), Modules: a.Modules, Auth: a.Auth})
+	return a.api.Handler()
 }
 
 // EnsureSchema applies pending migrations when the configuration says to, and
@@ -203,7 +213,11 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
 	// Requests inherit the process context, so an open event stream ends when
 	// the server is told to stop instead of holding the shutdown open.
-	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+	// It outlives the process context by the drain, so a stream that
+	// reconnects during the drain is not cut off at once.
+	streamCtx, endStreams := context.WithCancel(context.WithoutCancel(ctx))
+	defer endStreams()
+	srv.BaseContext = func(net.Listener) context.Context { return streamCtx }
 
 	if err := a.Modules.Start(ctx); err != nil {
 		return err
@@ -227,7 +241,16 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	case <-ctx.Done():
 	}
 
-	a.Log.Info("shutting down")
+	a.Log.Info("shutting down", "drain", a.DrainDelay)
+	a.api.Drain()
+	// Readiness now says 503; the listener stays open until the cluster has
+	// stopped sending requests here.
+	select {
+	case <-time.After(a.DrainDelay):
+	case err := <-errc:
+		return fmt.Errorf("serve: %w", err)
+	}
+	endStreams()
 	// The process context is already done; shutdown needs one of its own.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.Config.ShutdownTimeout)
 	defer cancel()

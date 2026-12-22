@@ -35,7 +35,7 @@ func (s *Service) registerGoalWrites(api huma.API) {
 		"Tick a step or put it back", tag, auth.CapWall,
 		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
 			"for logging an entry."),
-		kit.Tells("goals.step.set", moduleID)), s.setGoalStepRoute)
+		kit.Tells("goals.step.set", moduleID, "todos")), s.setGoalStepRoute)
 }
 
 type createGoalInput struct {
@@ -588,7 +588,7 @@ func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) 
 	}
 	switch {
 	case done && ticked == 0:
-		_, err = s.logEntry(ctx, goalID, wire.GoalEntryLog{TrackID: track.ID, ValueMilli: tickMilli, StepID: &stepID})
+		_, err = s.logEntry(ctx, goalID, wire.GoalEntryLog{TrackID: track.ID, ValueMilli: tickMilli, StepID: &stepID}, originHand)
 	case !done && ticked != 0:
 		_, err = s.void(ctx, ticked)
 	}
