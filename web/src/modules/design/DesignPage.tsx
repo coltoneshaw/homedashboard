@@ -131,6 +131,8 @@ interface PlantDraft {
   dryAfterDays: number;
   isIndoors: boolean;
   waterers: readonly number[];
+  day: string;
+  at: string;
 }
 
 const plantFields: readonly FormField<PlantDraft>[] = [
@@ -139,6 +141,8 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
   { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
+  { kind: 'date', key: 'day', label: 'Last watered', isRequired: true },
+  { kind: 'time', key: 'at', label: 'Usually at' },
 ];
 const [colton, haley, philip, winston] = samplePeople;
 
@@ -165,6 +169,8 @@ export function DesignPage() {
     dryAfterDays: 3,
     isIndoors: true,
     waterers: [],
+    day: '2026-12-20',
+    at: '',
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
