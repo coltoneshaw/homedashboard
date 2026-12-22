@@ -2,12 +2,17 @@ import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useFamily, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import { Button, GoalForm, GoalSheet, goalStanding, GoalStatus, Text } from '@/shared/ds';
+import { Button, Text } from '@/shared/ds';
 import { displayOf } from './goalDisplay';
 import { GOAL_SHEET } from './goalsBoard';
 import { pillars } from './goalsFixtures';
 import { logLabel, useGoals } from './goalsStore';
 import { GoalTileSettings } from './GoalTileSettings';
+import { GoalForm } from './parts/GoalForm';
+import { goalStanding } from './parts/goalProgress';
+import { GoalSheet } from './parts/GoalSheet';
+import { GoalStatus } from './parts/GoalStatus';
+import { wireDisplay, wireOf } from './sampleWire';
 
 /**
 One goal full screen, opened from its tile on any board: where it stands,
@@ -30,9 +35,14 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
         {...(open
           ? {
               goal: {
-                ...open,
+                goal: wireOf(open).goal,
+                track: wireOf(open).track,
                 owners: family.filter((person) => open.ownerIds.includes(person.id)),
-                display: displayOf(open),
+                display: wireDisplay(displayOf(open)),
+                ...(open.why && { why: open.why }),
+                ...(open.due && { due: open.due }),
+                ...(open.history && { history: open.history }),
+                log: open.log,
                 ...(group !== undefined && { group }),
                 ...(link && { follows: link }),
               },
@@ -56,7 +66,7 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                           </Text>
                         </Stack>
                         <Group gap="xs" wrap="nowrap">
-                          <GoalStatus status={goal.status} />
+                          <GoalStatus track={wireOf(goal).track} />
                           <Button
                             kind="quiet"
                             size="compact-md"

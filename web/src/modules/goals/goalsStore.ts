@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useNow } from '@/shared/board';
-import { goalPercent } from '@/shared/ds';
-import type { GoalLinkOption, GoalProgress, GoalSettingsChange, GoalStatusName } from '@/shared/ds';
+import type { GoalSettingsChange } from './parts/GoalSettings';
+import { goalPercent } from './parts/goalProgress';
+import type { GoalProgress, GoalStatusName } from './parts/goalProgress';
+import type { GoalLinkOption } from './parts/goalTypes';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
 import { goalsOn } from './sampleDays';

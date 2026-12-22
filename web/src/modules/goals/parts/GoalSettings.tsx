@@ -1,6 +1,6 @@
 import { NativeSelect, SegmentedControl, Stack, Switch } from '@mantine/core';
-import { Text } from '../base/Text';
-import type { TileSize } from '../layout/tileSize';
+import { Text } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
 import { displayLabels } from './goalProgress';
 import type { GoalDisplay } from './goalProgress';
 import type { GoalLinkOption } from './goalTypes';

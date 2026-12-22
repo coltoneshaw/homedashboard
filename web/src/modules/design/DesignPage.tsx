@@ -19,7 +19,6 @@ import {
   FacePicker,
   Figure,
   Form,
-  GoalCard,
   Icon,
   IconButton,
   Ladder,
@@ -825,52 +824,6 @@ export function DesignPage() {
               </Specimen>
             </Grid.Col>
           </Grid>
-        </Tile>
-
-        <Tile label="Goals">
-          <Specimen
-            name="GoalCard"
-            use="One goal on the Goals board: pillar, owner, status and its drawing. A family goal sits on yellow. Money goals show a bar, never an amount."
-          >
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="lg">
-              <GoalCard
-                title="Read 20 books"
-                pillar="Learning"
-                owners={[fi]}
-                status="on-track"
-                standing="12 of 20 books"
-              >
-                <Segments total={20} filled={12} label="Read 20 books" color={fi.color} size="sm" />
-              </GoalCard>
-              <GoalCard
-                title="Run a half marathon"
-                pillar="Health"
-                owners={[jo]}
-                status="push"
-                standing="Week 2 of 7 · 4 miles this week"
-              >
-                <Ladder steps={sampleLadder} label="Half marathon training" color={jo.color} />
-              </GoalCard>
-              <GoalCard
-                title="Summer camp fund"
-                pillar="Money"
-                owners={[]}
-                status="behind"
-                standing="42% of the way · on pace would be 48%"
-              >
-                <PaceBar value={42} pace={48} label="Summer camp fund" />
-              </GoalCard>
-              <GoalCard
-                title="Date night every month"
-                pillar="Marriage"
-                owners={[alex, jo]}
-                status="behind"
-                standing="3 of 11 months so far"
-              >
-                <MarkRow marks={sampleYearMarks} label="Date nights this year" />
-              </GoalCard>
-            </SimpleGrid>
-          </Specimen>
         </Tile>
 
         <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">

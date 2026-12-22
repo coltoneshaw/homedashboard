@@ -1,8 +1,6 @@
 import { Group, Stack } from '@mantine/core';
-import { Badge } from '../base/Badge';
-import { Text } from '../base/Text';
-import { pick } from '../internal/pick';
-import type { GoalStatusName } from './GoalStatus';
+import { Badge, pick, Text } from '@/shared/ds';
+import type { GoalStatusName } from './goalProgress';
 import classes from './GroupList.module.css';
 
 /**

@@ -1,5 +1,6 @@
 import { sampleLadder, sampleWeekMarks, sampleYearMarks } from '@/shared/sample/sampleWeek';
-import type { GoalDisplay, GoalProgress, GoalStatusName, TileSize } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
+import type { GoalDisplay, GoalProgress, GoalStatusName } from './parts/goalProgress';
 
 /**
 The family's 2027 plan as the Goals screens start with it. The word, the
