@@ -131,8 +131,8 @@ func TestSecureCookies(t *testing.T) {
 func TestPinSessionThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	colton := ts.Person(t, "Colton")
-	if err := ts.Auth.SetPIN(t.Context(), colton.ID, "1234"); err != nil {
+	alex := ts.Person(t, "Alex")
+	if err := ts.Auth.SetPIN(t.Context(), alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	wall := ts.AsDevice(t)
@@ -162,7 +162,7 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 		t.Fatalf("hd_pin should be a strict session cookie: %+v", cookie)
 	}
 	s := apitest.Decode[wire.Session](t, resp)
-	if s.Kind != "pin" || !s.CanAdmin || s.PersonID == nil || *s.PersonID != colton.ID || *s.Role != "parent" ||
+	if s.Kind != "pin" || !s.CanAdmin || s.PersonID == nil || *s.PersonID != alex.ID || *s.Role != "parent" ||
 		s.DeviceID == nil || *s.DeviceID != wall.DeviceID ||
 		s.PinExpiresAt == nil || !s.PinExpiresAt.Equal(testNow.Add(30*time.Minute)) {
 		t.Fatalf("session after the PIN: %+v", s)
@@ -199,8 +199,8 @@ func TestPinSessionThroughTheAPI(t *testing.T) {
 func TestPinNeedsADeviceUnderIt(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	colton := ts.Person(t, "Colton")
-	if err := ts.Auth.SetPIN(t.Context(), colton.ID, "1234"); err != nil {
+	alex := ts.Person(t, "Alex")
+	if err := ts.Auth.SetPIN(t.Context(), alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	body := wire.StartPinSession{PIN: "1234"}
@@ -214,10 +214,10 @@ func TestPinNeedsADeviceUnderIt(t *testing.T) {
 	}
 	// Someone already signed in may switch person: the kid hands the wall to
 	// a parent.
-	kid := ts.AsPerson(t, ts.Person(t, "Philip").ID)
+	kid := ts.AsPerson(t, ts.Person(t, "Fi").ID)
 	resp = apitest.Do(t, kid, http.MethodPost, "/api/v1/session/pin", body)
 	apitest.WantStatus(t, resp, http.StatusOK)
-	if s := getSession(t, kid); s.PersonID == nil || *s.PersonID != colton.ID || !s.CanAdmin {
+	if s := getSession(t, kid); s.PersonID == nil || *s.PersonID != alex.ID || !s.CanAdmin {
 		t.Fatalf("after switching person: %+v", s)
 	}
 }
@@ -225,8 +225,8 @@ func TestPinNeedsADeviceUnderIt(t *testing.T) {
 func TestPinLockoutThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	colton := ts.Person(t, "Colton")
-	if err := ts.Auth.SetPIN(t.Context(), colton.ID, "1234"); err != nil {
+	alex := ts.Person(t, "Alex")
+	if err := ts.Auth.SetPIN(t.Context(), alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	wall := ts.AsDevice(t)
@@ -420,7 +420,7 @@ func TestFaceSessionRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone, err := ts.DB.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Wren", Initial: "W", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 9, Active: false,
+		Name: "Sky", Initial: "S", Color: "#c5b3ff", Role: auth.RoleKid, SortOrder: 9, Active: false,
 	})
 	if err != nil {
 		t.Fatal(err)

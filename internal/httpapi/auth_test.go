@@ -131,7 +131,7 @@ func fill(path string) string {
 func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	kid := ts.Person(t, "Philip")
+	kid := ts.Person(t, "Fi")
 	// The signed-in callers are made afresh for each operation: one of the
 	// operations is signing out.
 	same := func(c *apitest.Client) func() *apitest.Client { return func() *apitest.Client { return c } }
@@ -341,7 +341,7 @@ func TestSSOThroughTheAPI(t *testing.T) {
 	}
 	signedIn := func(ts *testServer) *apitest.Client {
 		return ts.Anonymous().
-			With("X-authentik-username", "haley").
+			With("X-authentik-username", "jo").
 			With("X-authentik-groups", "family|dashboard-parents")
 	}
 

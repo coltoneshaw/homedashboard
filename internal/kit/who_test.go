@@ -19,21 +19,21 @@ func as(t *testing.T, p auth.Principal) context.Context {
 
 func TestWhoMayActForWhom(t *testing.T) {
 	t.Parallel()
-	const philip, winston = 3, 4
+	const fi, wren = 3, 4
 	callers := map[string]auth.Principal{
 		"the wall":       {Kind: auth.KindDevice, DeviceID: 1},
 		"a parent":       {Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent},
 		"a parent (sso)": {Kind: auth.KindSSO, PersonID: 2, Role: auth.RoleParent},
-		"philip":         {Kind: auth.KindPIN, PersonID: philip, Role: auth.RoleKid},
+		"fi":             {Kind: auth.KindPIN, PersonID: fi, Role: auth.RoleKid},
 		"a write token":  {Kind: auth.KindService, Scope: auth.ScopeWrite},
 	}
 	// Whose thing, then who may change it.
 	want := map[string]map[int64]bool{
-		"the wall":       {philip: true, winston: true, 0: true},
-		"a parent":       {philip: true, winston: true, 0: true},
-		"a parent (sso)": {philip: true, winston: true, 0: true},
-		"philip":         {philip: true, winston: false, 0: true},
-		"a write token":  {philip: true, winston: true, 0: true},
+		"the wall":       {fi: true, wren: true, 0: true},
+		"a parent":       {fi: true, wren: true, 0: true},
+		"a parent (sso)": {fi: true, wren: true, 0: true},
+		"fi":             {fi: true, wren: false, 0: true},
+		"a write token":  {fi: true, wren: true, 0: true},
 	}
 	for name, caller := range callers {
 		for person, may := range want[name] {
@@ -47,22 +47,22 @@ func TestWhoMayActForWhom(t *testing.T) {
 
 func TestOnlyTheOwnerSeesWhatIsPrivate(t *testing.T) {
 	t.Parallel()
-	const colton, haley = 1, 2
+	const alex, jo = 1, 2
 	for name, tc := range map[string]struct {
 		caller auth.Principal
 		may    bool
 	}{
-		"the owner":        {auth.Principal{Kind: auth.KindPIN, PersonID: colton, Role: auth.RoleParent}, true},
-		"the other parent": {auth.Principal{Kind: auth.KindPIN, PersonID: haley, Role: auth.RoleParent}, false},
+		"the owner":        {auth.Principal{Kind: auth.KindPIN, PersonID: alex, Role: auth.RoleParent}, true},
+		"the other parent": {auth.Principal{Kind: auth.KindPIN, PersonID: jo, Role: auth.RoleParent}, false},
 		"the wall":         {auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, false},
 		"an admin token":   {auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, false},
 		"nobody":           {auth.Principal{}, false},
 	} {
-		err := kit.OnlyOwner(as(t, tc.caller), colton)
+		err := kit.OnlyOwner(as(t, tc.caller), alex)
 		if tc.may != (err == nil) || !tc.may && !errors.Is(err, home.ErrForbidden) {
 			t.Errorf("%s: %v, want allowed %v", name, err, tc.may)
 		}
-		if kit.IsOwner(as(t, tc.caller), colton) != tc.may {
+		if kit.IsOwner(as(t, tc.caller), alex) != tc.may {
 			t.Errorf("%s: IsOwner disagrees with OnlyOwner", name)
 		}
 	}

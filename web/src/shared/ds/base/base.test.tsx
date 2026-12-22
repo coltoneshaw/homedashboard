@@ -324,8 +324,8 @@ describe('the bases', () => {
         key: 'who',
         label: 'Who is going',
         people: [
-          { id: 1, name: 'Colton', color: 'blue' },
-          { id: 2, name: 'Haley', color: 'pink' },
+          { id: 1, name: 'Alex', color: 'blue' },
+          { id: 2, name: 'Jo', color: 'pink' },
         ],
       },
     ];
@@ -335,9 +335,9 @@ describe('the bases', () => {
       return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
     }
     renderUi(<Sample />);
-    expect(screen.getByRole('button', { name: 'Colton' })).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(screen.getByRole('button', { name: 'Haley' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Colton' }));
+    expect(screen.getByRole('button', { name: 'Alex' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Jo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Alex' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledWith({ who: [2] });
   });
@@ -463,15 +463,15 @@ describe('the bases', () => {
         opened
         title="Who did it?"
         people={[
-          { id: 3, name: 'Philip', color: '#9be7b8' },
-          { id: 4, name: 'Winston', color: '#cbb8ff' },
+          { id: 3, name: 'Fi', color: '#9be7b8' },
+          { id: 4, name: 'Wren', color: '#cbb8ff' },
         ]}
         onPick={onPick}
         onClose={onClose}
       />,
     );
     expect(await screen.findByRole('dialog', { name: 'Who did it?' })).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: /Winston/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Wren/ }));
     expect(onPick).toHaveBeenCalledWith(4);
     expect(onClose).toHaveBeenCalledOnce();
   });

@@ -245,9 +245,9 @@ describe('wire fixtures', () => {
   });
 
   it('lets a test override just the field it cares about', () => {
-    expect(person({ name: 'Haley', leftCount: 0 })).toMatchObject({
+    expect(person({ name: 'Jo', leftCount: 0 })).toMatchObject({
       id: 1,
-      name: 'Haley',
+      name: 'Jo',
       leftCount: 0,
       role: 'parent',
     });
@@ -288,7 +288,7 @@ describe('wire fixtures', () => {
 
     // People.
     const family = personList().people;
-    expect(family.map((p) => p.name)).toEqual(['Colton', 'Haley', 'Philip', 'Winston']);
+    expect(family.map((p) => p.name)).toEqual(['Alex', 'Jo', 'Fi', 'Wren']);
     expect(family.map((p) => p.sortOrder)).toEqual([1, 2, 3, 4]);
     expect(family.filter((p) => p.hasPin).map((p) => p.role)).toEqual(['parent', 'parent']);
     for (const p of family) expect(p.color).toMatch(HEX);

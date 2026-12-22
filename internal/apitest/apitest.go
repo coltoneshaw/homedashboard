@@ -162,8 +162,8 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	return &Env{URL: srv.URL, DB: db, Clock: clk, Bus: bus, Auth: authSvc, Modules: set, Src: src}
 }
 
-// People returns the sample family (Colton and Haley, parents; Philip and
-// Winston, kids), creating it the first time it is asked for. Nobody has a
+// People returns the sample family (Alex and Jo, parents; Fi and
+// Wren, kids), creating it the first time it is asked for. Nobody has a
 // PIN until a test sets one.
 func (ts *Env) People(t *testing.T) []store.Person {
 	t.Helper()
@@ -240,10 +240,10 @@ func (ts *Env) AsPerson(t *testing.T, personID int64) *Client {
 	return c
 }
 
-// AsParent returns a client with Colton, a parent, signed in by PIN.
+// AsParent returns a client with Alex, a parent, signed in by PIN.
 func (ts *Env) AsParent(t *testing.T) *Client {
 	t.Helper()
-	return ts.AsPerson(t, ts.Person(t, "Colton").ID)
+	return ts.AsPerson(t, ts.Person(t, "Alex").ID)
 }
 
 // AsService returns a client holding a new service token with the scope.

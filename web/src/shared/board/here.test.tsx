@@ -184,6 +184,8 @@ function renderScreen(probe: { personIds?: readonly number[] } = {}) {
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
 
 async function tap(name: string) {
+  // The sample family has Alex too, so wait for the people the server sent.
+  await dock().findByRole('button', { name: 'Finn' });
   await userEvent.click(await dock().findByRole('button', { name }));
 }
 

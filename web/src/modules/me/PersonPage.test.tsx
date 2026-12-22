@@ -14,7 +14,7 @@ const page = (
 describe('PersonPage', () => {
   it('gives a kid the next thing in big type, and switches to someone else', async () => {
     renderUi(page, { route: '/me/3' });
-    expect(screen.getByRole('heading', { name: "Philip's day" })).toBeVisible();
+    expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
     expect(screen.getByText("What's next")).toBeVisible();
     expect(screen.getByRole('heading', { name: 'BJJ' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'at 5:00' })).toBeVisible();
@@ -22,8 +22,8 @@ describe('PersonPage', () => {
     expect(screen.queryByText('Quick to-dos')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('link', { name: 'Switch to Haley' }));
-    expect(screen.getByRole('heading', { name: "Haley's day" })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
+    expect(screen.getByRole('heading', { name: "Jo's day" })).toBeVisible();
   });
 
   it('earns stars when a job is ticked', async () => {
@@ -64,7 +64,7 @@ describe('PersonPage', () => {
     renderUi(page, { route: '/me/99' });
     expect(screen.getByRole('heading', { name: 'Nobody here by that name' })).toBeVisible();
     // The picker's face, by the name under it: the dock's face only says who is here.
-    await userEvent.click(screen.getByRole('heading', { name: 'Winston' }));
-    expect(screen.getByRole('heading', { name: "Winston's day" })).toBeVisible();
+    await userEvent.click(screen.getByRole('heading', { name: 'Wren' }));
+    expect(screen.getByRole('heading', { name: "Wren's day" })).toBeVisible();
   });
 });

@@ -292,7 +292,7 @@ export function calendarEventDetail(
     location: 'Field 3',
     notes: 'Bring water',
     link: 'https://calendar.example.test/event',
-    guests: [{ name: 'Haley', response: 'yes' }],
+    guests: [{ name: 'Jo', response: 'yes' }],
     ...overrides,
   };
 }
@@ -431,13 +431,13 @@ export function settingsInput(overrides: Partial<SettingsInput> = {}): SettingsI
 // ── People and pillars ──────────────────────────────
 
 /**
-Colton, the first of the seed family.
+Alex, the first of the seed family.
 */
 export function person(overrides: Partial<Person> = {}): Person {
   return {
     id: 1,
-    name: 'Colton',
-    initial: 'C',
+    name: 'Alex',
+    initial: 'A',
     color: '#9ec9ff',
     role: 'parent',
     sortOrder: 1,
@@ -454,11 +454,11 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
   return {
     people: [
       person(),
-      person({ id: 2, name: 'Haley', initial: 'H', color: '#ffb3d4', sortOrder: 2, leftCount: 7 }),
+      person({ id: 2, name: 'Jo', initial: 'J', color: '#ffb3d4', sortOrder: 2, leftCount: 7 }),
       person({
         id: 3,
-        name: 'Philip',
-        initial: 'P',
+        name: 'Fi',
+        initial: 'F',
         color: '#9be7b8',
         role: 'kid',
         sortOrder: 3,
@@ -467,7 +467,7 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
       }),
       person({
         id: 4,
-        name: 'Winston',
+        name: 'Wren',
         initial: 'W',
         color: '#cbb8ff',
         role: 'kid',
@@ -483,12 +483,12 @@ export function personList(overrides: Partial<PersonList> = {}): PersonList {
 export function personDetail(overrides: Partial<PersonDetail> = {}): PersonDetail {
   return {
     id: 1,
-    name: 'Colton',
-    initial: 'C',
+    name: 'Alex',
+    initial: 'A',
     color: '#9ec9ff',
     role: 'parent',
-    birthday: '1988-03-09',
-    ssoSubject: 'colton',
+    birthday: '1990-01-01',
+    ssoSubject: 'alex',
     hasPin: true,
     sortOrder: 1,
     active: true,
@@ -504,8 +504,8 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
       // A kid has no sign-in of any kind, so the optional fields are absent.
       {
         id: 3,
-        name: 'Philip',
-        initial: 'P',
+        name: 'Fi',
+        initial: 'F',
         color: '#9be7b8',
         role: 'kid',
         hasPin: false,
@@ -520,7 +520,7 @@ export function personDetailList(overrides: Partial<PersonDetailList> = {}): Per
 
 export function personInput(overrides: Partial<PersonInput> = {}): PersonInput {
   return {
-    name: 'Winston',
+    name: 'Wren',
     initial: 'W',
     color: '#cbb8ff',
     role: 'kid',
@@ -596,7 +596,7 @@ export function deviceList(overrides: Partial<DeviceList> = {}): DeviceList {
       // Never opened yet, with an idle time of its own.
       {
         id: 2,
-        name: "Haley's phone",
+        name: "Jo's phone",
         kind: 'browser',
         idleSeconds: 600,
         layoutMode: 'stack',
@@ -673,7 +673,7 @@ export function apiTokenCreated(overrides: Partial<ApiTokenCreated> = {}): ApiTo
 // ── Todos and stars ─────────────────────────────────
 
 /**
-A weekly chore of Philip's, not done yet, worth one star.
+A weekly chore of Fi's, not done yet, worth one star.
 */
 export function todo(overrides: Partial<Todo> = {}): Todo {
   return {

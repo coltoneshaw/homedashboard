@@ -23,7 +23,7 @@ is a `Figure`, so it hides with the rest of the screen's numbers.
 export function BigNumber({ big, small }: BigNumberProperties) {
   return (
     <Group gap="md" align="center" wrap="nowrap">
-      <Title order={1} className={pick(classes, 'count')}>
+      <Title order={1} phone="bigNumber" className={pick(classes, 'count')}>
         <Figure value={big} />
       </Title>
       <Stack gap={0}>

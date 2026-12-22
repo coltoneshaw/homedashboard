@@ -37,7 +37,7 @@ page is being shown.
 export interface DockFaces {
   href: (id: number) => string;
   /**
-  What a link to someone's page is called: "Philip's goals".
+  What a link to someone's page is called: "Fi's goals".
   */
   label: (name: string) => string;
   /**

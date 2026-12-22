@@ -33,8 +33,8 @@ type fixture struct {
 	svc         *auth.Service
 	db          *store.DB
 	clk         *clock.Manual
-	colton      store.Person
-	philip      store.Person
+	alex        store.Person
+	fi          store.Person
 	device      store.Device
 	deviceToken string
 }
@@ -50,19 +50,19 @@ func newFixture(t *testing.T, at time.Time, opts ...func(*auth.Config)) *fixture
 	f := &fixture{svc: auth.New(db, clk, nil, cfg), db: db, clk: clk}
 
 	var err error
-	f.colton, err = db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
+	f.alex, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.philip, err = db.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: auth.RoleKid, SortOrder: 2, Active: true,
+	f.fi, err = db.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: auth.RoleKid, SortOrder: 2, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.SetPIN(t.Context(), f.colton.ID, "1234"); err != nil {
+	if err := f.svc.SetPIN(t.Context(), f.alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	f.device, f.deviceToken, err = f.svc.DeviceAdd(t.Context(), store.DeviceParams{Name: "Living room wall", Kind: "wall"})
@@ -96,7 +96,7 @@ func (f *fixture) resolve(t *testing.T, r auth.Request) auth.Identity {
 	return id
 }
 
-// signIn starts a PIN session for Colton with the right PIN.
+// signIn starts a PIN session for Alex with the right PIN.
 func (f *fixture) signIn(t *testing.T) string {
 	t.Helper()
 	token, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "1234", false)
@@ -110,15 +110,15 @@ func TestResolveEachCredential(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
-	subject := "colton@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
+	subject := "alex@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	kidSubject := "philip@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.philip.ID, store.PersonParams{
-		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: auth.RoleKid, SSOSubject: &kidSubject, SortOrder: 2, Active: true,
+	kidSubject := "fi@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.fi.ID, store.PersonParams{
+		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: auth.RoleKid, SSOSubject: &kidSubject, SortOrder: 2, Active: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestResolveEachCredential(t *testing.T) {
 		{
 			"a PIN session on its device",
 			auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken},
-			auth.Principal{Kind: auth.KindPIN, DeviceID: f.device.ID, PersonID: f.colton.ID, Role: auth.RoleParent},
+			auth.Principal{Kind: auth.KindPIN, DeviceID: f.device.ID, PersonID: f.alex.ID, Role: auth.RoleParent},
 		},
 		{"a PIN cookie with no device", auth.Request{PinToken: pinToken}, auth.Principal{Kind: auth.KindNone}},
 		{
@@ -173,17 +173,17 @@ func TestResolveEachCredential(t *testing.T) {
 		{
 			"a proxy sign-in linked to a parent",
 			auth.Request{RemoteAddr: proxyAddr, Header: sso(subject, "")},
-			auth.Principal{Kind: auth.KindSSO, PersonID: f.colton.ID, Role: auth.RoleParent},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.alex.ID, Role: auth.RoleParent},
 		},
 		{
 			"a proxy sign-in linked to a kid",
 			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "family")},
-			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleKid},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.fi.ID, Role: auth.RoleKid},
 		},
 		{
 			"a kid in the parent group is a parent",
 			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, "family|parents")},
-			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleParent},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.fi.ID, Role: auth.RoleParent},
 		},
 		{
 			"a proxy sign-in linked to nobody",
@@ -208,7 +208,7 @@ func TestResolveEachCredential(t *testing.T) {
 		{
 			"the proxy beats the cookies",
 			auth.Request{RemoteAddr: proxyAddr, Header: sso(kidSubject, ""), DeviceToken: f.deviceToken, PinToken: pinToken},
-			auth.Principal{Kind: auth.KindSSO, PersonID: f.philip.ID, Role: auth.RoleKid},
+			auth.Principal{Kind: auth.KindSSO, PersonID: f.fi.ID, Role: auth.RoleKid},
 		},
 		{
 			"a scheme that is not Bearer is not a token",
@@ -241,7 +241,7 @@ func TestResolveKeepsTheRowsItFound(t *testing.T) {
 	pinToken := f.signIn(t)
 
 	id := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: pinToken})
-	if id.Device == nil || id.Device.ID != f.device.ID || id.PinSession == nil || id.PinSession.PersonID != f.colton.ID {
+	if id.Device == nil || id.Device.ID != f.device.ID || id.PinSession == nil || id.PinSession.PersonID != f.alex.ID {
 		t.Fatalf("identity lacks its rows: %+v", id)
 	}
 	id = f.resolve(t, auth.Request{DeviceToken: f.deviceToken})
@@ -259,9 +259,9 @@ func TestSSOHeadersAreIgnoredUnlessTheProxyProvesItself(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start, withSSO)
 	ctx := t.Context()
-	subject := "colton@example.test"
-	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
+	subject := "alex@example.test"
+	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SSOSubject: &subject, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +403,7 @@ func TestPinThrottleIsPerDevice(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
 	for range 5 {
@@ -423,7 +423,7 @@ func TestPinThrottleIsPerDevice(t *testing.T) {
 		t.Fatalf("a lock on one device should not reach another: %v", err)
 	}
 	// Setting a PIN is the way out: it forgets the wrong guesses everywhere.
-	if err := f.svc.SetPIN(ctx, f.philip.ID, "1357"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "1357"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := f.svc.StartPIN(ctx, f.device.ID, "1234", false); err != nil {
@@ -435,10 +435,10 @@ func TestThePinSaysWhoItIs(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
-	for pin, want := range map[string]int64{"1234": f.colton.ID, "2468": f.philip.ID} {
+	for pin, want := range map[string]int64{"1234": f.alex.ID, "2468": f.fi.ID} {
 		_, sess, err := f.svc.StartPIN(ctx, f.device.ID, pin, false)
 		if err != nil || sess.PersonID != want {
 			t.Fatalf("PIN %s: person %d, %v; want %d", pin, sess.PersonID, err, want)
@@ -453,16 +453,16 @@ func TestThePinSaysWhoItIs(t *testing.T) {
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
 		t.Fatalf("the count after a child's PIN and one wrong one: %v", err)
 	}
-	if _, sess, err := f.svc.StartPIN(ctx, f.device.ID, "1234", true); err != nil || sess.PersonID != f.colton.ID {
+	if _, sess, err := f.svc.StartPIN(ctx, f.device.ID, "1234", true); err != nil || sess.PersonID != f.alex.ID {
 		t.Fatalf("a parent's PIN where a parent is needed: %v", err)
 	}
 
 	// Two people cannot have the same PIN, or it would say nothing.
-	if err := f.svc.SetPIN(ctx, f.philip.ID, "1234"); !errors.Is(err, auth.ErrPinTaken) {
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "1234"); !errors.Is(err, auth.ErrPinTaken) {
 		t.Fatalf("taking a parent's PIN: %v", err)
 	}
 	// Keeping your own is fine.
-	if err := f.svc.SetPIN(ctx, f.colton.ID, "1234"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.alex.ID, "1234"); err != nil {
 		t.Fatalf("setting the PIN you already have: %v", err)
 	}
 }
@@ -478,8 +478,8 @@ func TestStartPINRefusals(t *testing.T) {
 		t.Fatalf("nobody's PIN: %v", err)
 	}
 	// Someone inactive, even with the right PIN.
-	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
+	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -575,7 +575,7 @@ func TestPinLoginWorksAYearInThePast(t *testing.T) {
 		t.Fatalf("the session is not dated from the fixed clock: %+v", sess)
 	}
 	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: token, Active: true}).Principal
-	if got.Kind != auth.KindPIN || got.PersonID != f.colton.ID {
+	if got.Kind != auth.KindPIN || got.PersonID != f.alex.ID {
 		t.Fatalf("the session does not resolve: %+v", got)
 	}
 	// And it still ends when that clock says so.
@@ -597,7 +597,7 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 	f := newFixture(t, start)
 	ctx := t.Context()
 	first := f.signIn(t)
-	second, sess, err := f.svc.OpenPinSession(ctx, f.device.ID, f.philip.ID)
+	second, sess, err := f.svc.OpenPinSession(ctx, f.device.ID, f.fi.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -605,7 +605,7 @@ func TestOnePersonAtATimeOnADevice(t *testing.T) {
 		t.Fatalf("the first session should have ended: %+v", got)
 	}
 	got := f.resolve(t, auth.Request{DeviceToken: f.deviceToken, PinToken: second}).Principal
-	if got.Kind != auth.KindPIN || got.PersonID != f.philip.ID || got.Role != auth.RoleKid {
+	if got.Kind != auth.KindPIN || got.PersonID != f.fi.ID || got.Role != auth.RoleKid {
 		t.Fatalf("the second session: %+v", got)
 	}
 
@@ -635,7 +635,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 
 	// A new PIN signs the person out.
 	token := f.signIn(t)
-	if err := f.svc.SetPIN(ctx, f.colton.ID, "9999"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.alex.ID, "9999"); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
@@ -650,16 +650,16 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	}
 
 	// Going inactive ends it without anyone ending it.
-	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
+	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: false,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
 		t.Fatalf("an inactive person's session: %+v", got)
 	}
-	if _, err := f.db.PersonUpdate(ctx, f.colton.ID, store.PersonParams{
-		Name: "Colton", Initial: "C", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
+	if _, err := f.db.PersonUpdate(ctx, f.alex.ID, store.PersonParams{
+		Name: "Alex", Initial: "A", Color: "#9ec9ff", Role: auth.RoleParent, SortOrder: 1, Active: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -669,7 +669,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.ClearPIN(ctx, f.colton.ID); err != nil {
+	if err := f.svc.ClearPIN(ctx, f.alex.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.resolve(t, req(token)).Principal; got.Kind != auth.KindDevice {
@@ -680,7 +680,7 @@ func TestSessionsEndWhenTheCredentialsBehindThemChange(t *testing.T) {
 	}
 
 	// Rotating the device's token kills the old token and the session on it.
-	if err := f.svc.SetPIN(ctx, f.colton.ID, "1234"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.alex.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	token = f.signIn(t)
@@ -739,9 +739,9 @@ func TestRevokedServiceTokenStopsWorking(t *testing.T) {
 func TestMayChangeCredentials(t *testing.T) {
 	t.Parallel()
 	pin := "$argon2id$..."
-	colton := auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent}
-	haleyWithPin := store.Person{ID: 2, Role: auth.RoleParent, PinHash: &pin}
-	haleyWithout := store.Person{ID: 2, Role: auth.RoleParent}
+	alex := auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent}
+	joWithPin := store.Person{ID: 2, Role: auth.RoleParent, PinHash: &pin}
+	joWithout := store.Person{ID: 2, Role: auth.RoleParent}
 	kidWithPin := store.Person{ID: 3, Role: auth.RoleKid, PinHash: &pin}
 
 	tests := []struct {
@@ -750,13 +750,13 @@ func TestMayChangeCredentials(t *testing.T) {
 		target store.Person
 		want   bool
 	}{
-		{"another parent who has a PIN", colton, haleyWithPin, false},
-		{"another parent with no PIN yet", colton, haleyWithout, true},
-		{"a kid, PIN or not", colton, kidWithPin, true},
-		{"yourself", colton, store.Person{ID: 1, Role: auth.RoleParent, PinHash: &pin}, true},
-		{"yourself, through the proxy", auth.Principal{Kind: auth.KindSSO, PersonID: 2, Role: auth.RoleParent}, haleyWithPin, true},
-		{"an admin token is not that parent", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, haleyWithPin, false},
-		{"an admin token and a parent with no PIN", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, haleyWithout, true},
+		{"another parent who has a PIN", alex, joWithPin, false},
+		{"another parent with no PIN yet", alex, joWithout, true},
+		{"a kid, PIN or not", alex, kidWithPin, true},
+		{"yourself", alex, store.Person{ID: 1, Role: auth.RoleParent, PinHash: &pin}, true},
+		{"yourself, through the proxy", auth.Principal{Kind: auth.KindSSO, PersonID: 2, Role: auth.RoleParent}, joWithPin, true},
+		{"an admin token is not that parent", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, joWithPin, false},
+		{"an admin token and a parent with no PIN", auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, joWithout, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -948,22 +948,22 @@ func TestParentAddAndPinReset(t *testing.T) {
 	ctx := t.Context()
 
 	// On an empty database.
-	haley, err := svc.ParentAdd(ctx, "  haley ", "4321")
+	jo, err := svc.ParentAdd(ctx, "  jo ", "4321")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if haley.Name != "haley" || haley.Initial != "H" || haley.Role != auth.RoleParent || !haley.HasPin() || !haley.Active {
-		t.Fatalf("new parent: %+v", haley)
+	if jo.Name != "jo" || jo.Initial != "J" || jo.Role != auth.RoleParent || !jo.HasPin() || !jo.Active {
+		t.Fatalf("new parent: %+v", jo)
 	}
-	colton, err := svc.ParentAdd(ctx, "Colton", "1234")
+	alex, err := svc.ParentAdd(ctx, "Alex", "1234")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if colton.Color == haley.Color || colton.SortOrder <= haley.SortOrder {
-		t.Fatalf("a second parent should get the next colour and place: %+v then %+v", haley, colton)
+	if alex.Color == jo.Color || alex.SortOrder <= jo.SortOrder {
+		t.Fatalf("a second parent should get the next colour and place: %+v then %+v", jo, alex)
 	}
 
-	if _, err := svc.ParentAdd(ctx, "Colton", "9753"); !errors.Is(err, store.ErrConflict) {
+	if _, err := svc.ParentAdd(ctx, "Alex", "9753"); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a taken name: %v", err)
 	}
 	// A taken PIN is refused before anyone is made.
@@ -994,7 +994,7 @@ func TestParentAddAndPinReset(t *testing.T) {
 			t.Fatal("a wrong PIN worked")
 		}
 	}
-	if _, err := svc.PinReset(ctx, "Colton", "2468"); err != nil {
+	if _, err := svc.PinReset(ctx, "Alex", "2468"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := svc.StartPIN(ctx, device.ID, "2468", false); err != nil {
@@ -1007,7 +1007,7 @@ func TestParentAddAndPinReset(t *testing.T) {
 	if _, err := svc.PinReset(ctx, "Nobody", "2468"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("resetting nobody's PIN: %v", err)
 	}
-	if _, err := svc.PinReset(ctx, "Colton", "abcd"); !errors.Is(err, auth.ErrInvalidPIN) {
+	if _, err := svc.PinReset(ctx, "Alex", "abcd"); !errors.Is(err, auth.ErrInvalidPIN) {
 		t.Fatalf("resetting to a bad PIN: %v", err)
 	}
 	if err := svc.SetPIN(ctx, 999_999, "1234"); !errors.Is(err, store.ErrNotFound) {
@@ -1031,7 +1031,7 @@ func TestAFaceOpensASessionForAKidWithNoPIN(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	kid := f.philip
+	kid := f.fi
 	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
 
 	parentToken := f.signIn(t)
@@ -1066,7 +1066,7 @@ func TestAFaceIsRefused(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	parentWithPIN, kidWithPIN := f.colton, f.philip
+	parentWithPIN, kidWithPIN := f.alex, f.fi
 	if err := f.svc.SetPIN(ctx, kidWithPIN.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
@@ -1137,7 +1137,7 @@ func TestGivingAKidAPINEndsTheirFaceSession(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	kid := f.philip
+	kid := f.fi
 	req := func(pin string) auth.Request { return auth.Request{DeviceToken: f.deviceToken, PinToken: pin} }
 
 	token, _, err := f.svc.StartFace(ctx, f.device.ID, kid.ID)
@@ -1173,7 +1173,7 @@ func TestAFaceSeesARoleChangeCommittedBeforeTheSessionOpens(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	kid := f.philip
+	kid := f.fi
 
 	errs := make(chan error, 1)
 	err := f.db.InTx(ctx, func(tx store.Tx) error {
