@@ -90,6 +90,43 @@ var destructive = []struct {
 	{"seed -reset", []string{"seed", "SEED_ARGS=-theme x -reset"}},
 }
 
+// recipeLine is a line the dry run must print when the guard lets the target
+// through. make -n only echoes the recipe, so a stray ")" or message text
+// leaking into it (which bash would then fail on) shows up here and nowhere
+// else.
+var recipeLine = map[string]string{
+	"db-recreate":  "dropdb -U homedashboard --if-exists --force ",
+	"migrate-down": "go run ./cmd/homedashboard-migrate down",
+	"seed":         " go run ./cmd/homedashboard seed ",
+}
+
+// assertCleanRecipe fails unless out holds the target's exact recipe command
+// as the start of a line (after any env assignments for seed) with no stray
+// guard text or unbalanced parenthesis.
+func assertCleanRecipe(t *testing.T, name, out string) {
+	t.Helper()
+	key := strings.Fields(name)[0]
+	want := recipeLine[key]
+	found := false
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, want) {
+			found = true
+			if strings.HasPrefix(strings.TrimSpace(line), ")") || strings.Count(line, "(") != strings.Count(line, ")") {
+				t.Fatalf("stray text in recipe line %q:\n%s", line, out)
+			}
+			if key == "migrate-down" && line != want {
+				t.Fatalf("migrate-down line is %q, want exactly %q", line, want)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("recipe line containing %q missing:\n%s", want, out)
+	}
+	if strings.Contains(out, "refuses") || strings.Contains(out, "HOUSEHOLD_OK") {
+		t.Fatalf("guard text leaked into the output:\n%s", out)
+	}
+}
+
 var modes = [][]string{{}, {"-k"}, {"-j4"}, {"-o", "worker-guard"}, {"-o", "dev-db-name-check"}, {"-i"}}
 
 func TestDestructiveTargetsRefuseTheHouseholdDatabase(t *testing.T) {
@@ -122,7 +159,11 @@ func TestDestructiveTargetsRefuseADatabaseURLFromOutside(t *testing.T) {
 					args = append(args, "DATABASE_URL="+url)
 				}
 				out, err := runMake(t, env, args...)
-				if err == nil || !strings.Contains(out, "refuses a DATABASE_URL from outside make") {
+				want := "refuses a DATABASE_URL from outside make, from the " + src + ": migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line"
+				if src == "environment" {
+					want = strings.Replace(want, "from the "+src, "from the environment", 1)
+				}
+				if err == nil || !strings.Contains(out, want) {
 					t.Fatalf("must refuse a DATABASE_URL from outside (err=%v):\n%s", err, out)
 				}
 			})
@@ -138,6 +179,7 @@ func TestWorktreeDatabaseStillWorks(t *testing.T) {
 			if err != nil {
 				t.Fatalf("a worktree's own database must work: %v\n%s", err, out)
 			}
+			assertCleanRecipe(t, d.name, out)
 		})
 	}
 	// Without DEV_DB set, a worktree-named checkout is not the household's.
@@ -161,6 +203,14 @@ func TestHouseholdOptIn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HOUSEHOLD_OK=yes on the command line must allow it: %v\n%s", err, out)
 	}
+	assertCleanRecipe(t, "migrate-down", out)
+	// MAKEFLAGS in the environment makes make treat it as a command-line
+	// variable, so a top-level make refuses it.
+	for _, mf := range []string{"HOUSEHOLD_OK=yes", "-k HOUSEHOLD_OK=yes"} {
+		if out, err := runMake(t, []string{"MAKEFLAGS=" + mf}, "migrate-down", "DEV_DB=homedashboard"); err == nil || !strings.Contains(out, "HOUSEHOLD_OK is in the MAKEFLAGS environment variable") {
+			t.Fatalf("MAKEFLAGS=%q must be refused (err=%v):\n%s", mf, err, out)
+		}
+	}
 	// From the environment it is not accepted.
 	if out, err := runMake(t, []string{"HOUSEHOLD_OK=yes"}, "migrate-down", "DEV_DB=homedashboard"); err == nil {
 		t.Fatalf("HOUSEHOLD_OK from the environment must not count:\n%s", out)
@@ -168,5 +218,17 @@ func TestHouseholdOptIn(t *testing.T) {
 	// With WORKER the household stays refused, opt-in or not.
 	if out, err := runMake(t, nil, "migrate-down", "WORKER=3", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes"); err == nil {
 		t.Fatalf("WORKER must still refuse the household:\n%s", out)
+	}
+}
+
+func TestAllowedRunsWithWorkerPrintTheRecipeOnly(t *testing.T) {
+	for _, d := range destructive {
+		t.Run(d.name, func(t *testing.T) {
+			out, err := runMake(t, nil, append(append([]string{}, d.args...), "WORKER=3")...)
+			if err != nil {
+				t.Fatalf("make failed: %v\n%s", err, out)
+			}
+			assertCleanRecipe(t, d.name, out)
+		})
 	}
 }
