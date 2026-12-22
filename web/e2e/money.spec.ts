@@ -17,9 +17,10 @@ const sizes = [
 test('a wall with nobody signed in is not given the budget', async ({ page }) => {
   const budget = await page.request.get('/api/v1/money/budget');
   expect(budget.ok()).toBe(true);
-  // Every category is the parents' alone until one of them says.
+  // A category is the parents' alone until one of them says. The seed gives
+  // the Emergency fund to everyone, and nothing else.
   const body = (await budget.json()) as MoneyBudget;
-  expect(body.categories).toEqual([]);
+  expect(body.categories.map((c) => c.name)).toEqual(['Emergency fund']);
 });
 
 for (const size of sizes) {
