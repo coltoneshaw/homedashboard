@@ -77,9 +77,14 @@ import type {
   PersonInput,
   PersonList,
   PillarList,
+  Redemption,
+  RedemptionResult,
+  Redemptions,
   Reward,
+  RewardChoice,
   RewardInput,
   RewardOrder,
+  RewardShop,
   Rewards,
   ScreenLock,
   Session,
@@ -191,11 +196,15 @@ export interface Routes {
   'DELETE /people/{id}/pin': { path: { id: number }; response: void };
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
-  'GET /rewards': { response: Rewards };
+  'GET /rewards': { response: RewardShop };
   'POST /rewards': { body: RewardInput; response: Reward };
   'PUT /rewards/order': { body: RewardOrder; response: Rewards };
+  'GET /rewards/redemptions': { query?: { limit?: number }; response: Redemptions };
+  'POST /rewards/redemptions/{id}/refund': { path: { id: number }; response: Redemption };
+  'POST /rewards/spin': { body: RewardChoice; response: RedemptionResult };
   'DELETE /rewards/{id}': { path: { id: number }; response: void };
   'PUT /rewards/{id}': { path: { id: number }; body: RewardInput; response: Reward };
+  'POST /rewards/{id}/buy': { path: { id: number }; body: RewardChoice; response: RedemptionResult };
   'GET /session': { response: Session };
   'POST /session/device': { body: EnrollDevice; response: void };
   'POST /session/face': { body: StartFaceSession; response: Session };
@@ -280,8 +289,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}/pin': ['people'],
   'POST /rewards': ['chores'],
   'PUT /rewards/order': ['chores'],
+  'POST /rewards/redemptions/{id}/refund': ['chores', 'stars'],
+  'POST /rewards/spin': ['chores', 'stars'],
   'DELETE /rewards/{id}': ['chores'],
   'PUT /rewards/{id}': ['chores'],
+  'POST /rewards/{id}/buy': ['chores', 'stars'],
   'PUT /session/lock': ['session'],
   'PUT /settings': ['settings', 'session'],
   'POST /stars/adjust': ['stars'],

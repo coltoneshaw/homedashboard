@@ -13,11 +13,64 @@ type RewardInput struct {
 	IsOnWheel bool `json:"isOnWheel"`
 }
 
-// Reward is a reward as a parent sees it in Admin.
+// Reward is a reward in the shop and in Admin.
 type Reward struct {
 	ID int64 `json:"id"`
 	RewardInput
 	SortOrder int `json:"sortOrder"`
+	// LastGot is when it was last chosen and not given back, absent when it
+	// never was. Only the shop fills it in.
+	LastGot *RewardGot `json:"lastGot,omitempty"`
+}
+
+// RewardGot is the last time a reward was chosen.
+type RewardGot struct {
+	At time.Time `json:"at"`
+	// PersonID is who chose it, absent when nobody was named.
+	PersonID *int64 `json:"personId,omitempty"`
+}
+
+// RewardShop is the answer to opening the shop: what the family can spend,
+// what is on offer and what a spin costs.
+type RewardShop struct {
+	Balance  int      `json:"balance"`
+	SpinCost int      `json:"spinCost"`
+	Rewards  []Reward `json:"rewards"`
+	// LastRedemption is the newest choice, given back or not.
+	LastRedemption *Redemption `json:"lastRedemption,omitempty"`
+}
+
+// RewardChoice is the request body for buying a reward or spinning the
+// wheel. Signed in, the signed-in person is who chose and this is ignored.
+// At the bare wall it names a face, or nobody.
+type RewardChoice struct {
+	PersonID *int64 `json:"personId,omitempty" minimum:"1" doc:"Who chose, from the faces. Leave out to skip."`
+}
+
+// Redemption is one reward chosen with stars, by buying it or by the spin.
+type Redemption struct {
+	ID       int64  `json:"id"`
+	Kind     string `json:"kind" enum:"buy,spin" tstype:"'buy' | 'spin'"`
+	RewardID int64  `json:"rewardId"`
+	// Title is the reward's, as it is now.
+	Title string `json:"title"`
+	// Cost is what was paid then.
+	Cost       int       `json:"cost"`
+	PersonID   *int64    `json:"personId,omitempty"`
+	At         time.Time `json:"at"`
+	IsRefunded bool      `json:"isRefunded"`
+}
+
+// RedemptionResult is the answer to buying or spinning: what was chosen
+// and what is left in the bank.
+type RedemptionResult struct {
+	Redemption  Redemption `json:"redemption"`
+	StarBalance int        `json:"starBalance"`
+}
+
+// Redemptions is the answer to listing what was chosen, newest first.
+type Redemptions struct {
+	Redemptions []Redemption `json:"redemptions"`
 }
 
 // Rewards is the answer to listing rewards: the active ones, in order.
