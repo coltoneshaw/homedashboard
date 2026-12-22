@@ -1,11 +1,9 @@
-import { Box, Group, SegmentedControl, SimpleGrid, Stack, Switch } from '@mantine/core';
+import { Box, Group, Select, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import {
   IconAdjustments,
   IconCarGarage,
   IconBulb,
   IconBulbOff,
-  IconChevronDown,
-  IconChevronUp,
   IconHomeCheck,
   IconHomeExclamation,
   IconDoor,
@@ -16,6 +14,7 @@ import {
   IconPlus,
   IconPower,
   IconSun,
+  IconTrash,
   IconTemperature,
   IconVideoOff,
 } from '@tabler/icons-react';
@@ -66,7 +65,7 @@ The little house: the front door, the garage door and the windows are drawn in
 what they are right now. Door shut and garage shut are solid; one that is not
 is coral and the garage door is rolled up. A window is lit when a light is on.
 */
-function LittleHouse({ checks }: { checks: readonly Check[] }) {
+function LittleHouse({ checks, width = 88 }: { checks: readonly Check[]; width?: number }) {
   const byId = (id: string) => checks.find((check) => check.id === id);
   const isDoorFine = byId('doors')?.isFine ?? true;
   const isGarageFine = byId('garage')?.isFine ?? true;
@@ -80,7 +79,7 @@ function LittleHouse({ checks }: { checks: readonly Check[] }) {
       viewBox="0 0 120 84"
       role="img"
       aria-label="The house"
-      h="100%"
+      w={width}
       maw="100%"
       style={{ aspectRatio: '120 / 84', flexShrink: 0 }}
     >
@@ -145,48 +144,16 @@ function LittleHouse({ checks }: { checks: readonly Check[] }) {
   );
 }
 
-const checkIcons = {
-  doors: IconDoor,
-  garage: IconCarGarage,
-  'left-on': IconBulb,
-} as const;
-const shortWords = {
-  doors: 'Doors',
-  garage: 'Garage',
-  'left-on': 'Lights',
-} as const;
-const shortWrong = {
-  doors: 'Unlocked',
-  garage: 'Open',
-  'left-on': 'On',
-} as const;
-const shortFine = {
-  doors: 'Locked',
-  garage: 'Shut',
-  'left-on': 'Off',
+const statusColors = {
+  good: 'var(--mantine-color-green-3)',
+  heads: 'var(--mantine-color-sun-3)',
+  bad: 'var(--mantine-color-coral-3)',
 } as const;
 
 /**
-One small pill per check: its picture and one word, coral when it is not fine.
-*/
-function Mark({ check }: { check: Check }) {
-  const id = check.id as keyof typeof checkIcons;
-  return (
-    <Panel kind={check.isFine ? 'lane' : 'urgent'} p="xs" radius="xl">
-      <Group gap="xs" wrap="nowrap">
-        <Icon of={checkIcons[id]} size="sm" />
-        <Text kind="strong" size="sm">
-          {shortWords[id]} {(check.isFine ? shortFine : shortWrong)[id].toLowerCase()}
-        </Text>
-      </Group>
-    </Panel>
-  );
-}
-
-/**
-The glance, small: a little house that shows what is wrong on the house itself,
-a verdict, and a pill for each thing it watches. Fine is one calm word. Not
-fine says what, and the house shows where.
+The glance. Its colour is its answer: green when every rule of "fine" holds,
+coral when a rule of "needs you" matches. The words say what, and the little
+house (or the icon Colton picked) says where.
 */
 function Glance({
   checks,
@@ -200,16 +167,15 @@ function Glance({
   const wrong = checks.filter((check) => !check.isFine);
   const isFine = wrong.length === 0;
   const verdict = isFine ? 'All good' : `${wrong.length} need you`;
+  const picture = isMarksOnly ? (
+    <Icon of={isFine ? IconHomeCheck : IconHomeExclamation} size="xl" />
+  ) : (
+    <LittleHouse checks={checks} width={isSmall ? 72 : 88} />
+  );
   if (isSmall) {
     return (
       <Stack gap="xs" align="center" justify="center" flex={1} ta="center" mih={0}>
-        {isMarksOnly ? (
-          <Icon of={isFine ? IconHomeCheck : IconHomeExclamation} size="xl" />
-        ) : (
-          <Box h="60%" w="100%" style={{ display: 'flex', justifyContent: 'center' }}>
-            <LittleHouse checks={checks} />
-          </Box>
-        )}
+        {picture}
         <Text kind="strong" size="lg">
           {verdict}
         </Text>
@@ -217,26 +183,17 @@ function Glance({
     );
   }
   return (
-    <Group gap="lg" wrap="nowrap" flex={1} align="center" mih={0}>
-      {isMarksOnly ? null : (
-        <Box h="100%" style={{ display: 'flex', alignItems: 'center' }}>
-          <LittleHouse checks={checks} />
-        </Box>
-      )}
-      <Stack gap="xs" flex={1}>
+    <Group gap="md" wrap="nowrap" flex={1} align="center" mih={0}>
+      {picture}
+      <Stack gap="xs" flex={1} miw={0}>
         <Title order={2} fz={{ base: 'lg', sm: 'xl' }}>
           {verdict}
         </Title>
-        <Text>
+        <Text size="sm">
           {isFine
             ? 'Doors locked, garage shut, nothing left on.'
             : wrong.map((c) => c.notFine).join('. ')}
         </Text>
-        <Group gap="xs" visibleFrom="sm">
-          {checks.map((check) => (
-            <Mark key={check.id} check={check} />
-          ))}
-        </Group>
       </Stack>
     </Group>
   );
@@ -256,8 +213,7 @@ function GlanceTile({
     <Tile
       label="House"
       size={size}
-      tone={isFine ? 'sun' : 'plain'}
-      isRaised={!isFine}
+      color={isFine ? statusColors.good : statusColors.bad}
       actions={<IconButton label="Make it yours" icon={IconAdjustments} />}
     >
       <Glance checks={checks} isSmall={size === '1x1'} isMarksOnly={isMarksOnly} />
@@ -308,83 +264,73 @@ function ControlRow({
   );
 }
 
-/**
-One room of lights. The row is the whole room: its bulbs show how many are on
-(a lit bulb for each) and the switch turns them all on or off. The arrow opens
-the room to switch each light by its own name.
-*/
 function lightsSummary(on: number, total: number) {
   if (on === 0) return 'All off';
   if (on === total) return 'All on';
-  return `${on} on, ${total - on} off`;
+  return `${on} of ${total} on`;
+}
+
+/**
+One light as a card to tap, the way Home Assistant draws it: the whole card is
+the control. On is filled warm with a lit bulb and how bright; off is soft and
+quiet. Press and hold (or the brightness bar) sets how bright.
+*/
+function LightCard({ name, isOn, level }: { name: string; isOn: boolean; level: number }) {
+  return (
+    <UnstyledButton aria-label={`${name}, ${isOn ? 'on' : 'off'}`} aria-pressed={isOn}>
+      <Panel kind={isOn ? 'accent' : 'lane'} p="sm">
+        <Stack gap="xs">
+          <Icon
+            of={isOn ? IconBulb : IconBulbOff}
+            size="lg"
+            {...(isOn ? {} : { tone: 'quiet' as const })}
+          />
+          <Stack gap={0}>
+            <Text kind="strong" size="sm">
+              {name}
+            </Text>
+            <Text size="xs" {...(isOn ? {} : { tone: 'quiet' as const })}>
+              {isOn ? `On, ${level}%` : 'Off'}
+            </Text>
+          </Stack>
+        </Stack>
+      </Panel>
+    </UnstyledButton>
+  );
 }
 
 function RoomLights({ room }: { room: (typeof sampleRoomLights)[number] }) {
-  const isOpen = room.room === 'Kitchen';
   const onCount = room.lights.filter((light) => light.isOn).length;
   return (
-    <Panel kind="lane" p="sm">
-      <Stack gap="sm">
-        <Group wrap="nowrap" gap="md">
-          <Stack gap={0} flex={1}>
-            <Text kind="strong" size="lg">
-              {room.room}
-            </Text>
-            <Text size="sm" tone="quiet">
-              {lightsSummary(onCount, room.lights.length)}
-            </Text>
-          </Stack>
-          <Group gap="xs" wrap="nowrap">
-            {room.lights.map((light) => (
-              <Icon
-                key={light.name}
-                of={light.isOn ? IconBulb : IconBulbOff}
-                {...(light.isOn ? {} : { tone: 'quiet' as const })}
-              />
-            ))}
-          </Group>
-          <Switch
-            size="lg"
-            color="sun"
-            checked={onCount > 0}
-            readOnly
-            aria-label={`${room.room} lights`}
-          />
-          <IconButton
-            label={isOpen ? 'Hide the lights' : 'Show each light'}
-            icon={isOpen ? IconChevronUp : IconChevronDown}
-          />
+    <Stack gap="xs">
+      <Group justify="space-between" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
+          <Text kind="strong">{room.room}</Text>
+          <Text size="sm" tone="quiet">
+            {lightsSummary(onCount, room.lights.length)}
+          </Text>
         </Group>
-        {isOpen ? (
-          <Stack gap="xs" pl="md">
-            {room.lights.map((light) => (
-              <Group key={light.name} justify="space-between" wrap="nowrap">
-                <Group gap="sm" wrap="nowrap">
-                  <Icon
-                    of={light.isOn ? IconBulb : IconBulbOff}
-                    {...(light.isOn ? {} : { tone: 'quiet' as const })}
-                  />
-                  <Text>{light.name}</Text>
-                </Group>
-                <Switch
-                  size="md"
-                  color="sun"
-                  checked={light.isOn}
-                  readOnly
-                  aria-label={light.name}
-                />
-              </Group>
-            ))}
-          </Stack>
-        ) : null}
-      </Stack>
-    </Panel>
+        <Button kind="quiet" size="sm">
+          {onCount > 0 ? 'Turn off' : 'Turn on'}
+        </Button>
+      </Group>
+      <SimpleGrid cols={3} spacing="xs">
+        {room.lights.map((light, index) => (
+          <LightCard
+            key={light.name}
+            name={light.name}
+            isOn={light.isOn}
+            level={index === 0 ? 100 : 60}
+          />
+        ))}
+      </SimpleGrid>
+    </Stack>
   );
 }
 
 function HousePageBody({ checks }: { checks: readonly Check[] }) {
   return (
-    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fixed">
+    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fit">
       <GlanceTile checks={checks} size="2x1" />
       <Tile label="Doors, garage, heat" hint="A parent's PIN to change" size="2x2">
         <Stack gap="sm">
@@ -429,7 +375,7 @@ function HousePageBody({ checks }: { checks: readonly Check[] }) {
       <Tile
         label="Lights"
         hint="4 on right now"
-        size="2x3"
+        size="2x2"
         actions={<Button kind="quiet">All off</Button>}
       >
         <Stack gap="sm">
@@ -498,71 +444,123 @@ function PinStep({ who, what, isScene = false }: { who: Who; what: string; isSce
   );
 }
 
-const watchOptions = [
-  { id: 'doors', label: 'Doors locked', isOn: true },
-  { id: 'garage', label: 'Garage shut', isOn: true },
-  { id: 'left-on', label: 'Nothing left on', isOn: true },
-  { id: 'windows', label: 'Windows shut', isOn: false },
-  { id: 'heat', label: 'Heat set to a sleeping temperature', isOn: false },
+const iconChoices = [
+  { id: 'house', label: 'Little house', icon: IconHomeCheck },
+  { id: 'lock', label: 'Lock', icon: IconLock },
+  { id: 'door', label: 'Door', icon: IconDoor },
+  { id: 'garage', label: 'Garage', icon: IconCarGarage },
+  { id: 'moon', label: 'Moon', icon: IconMoon },
+  { id: 'sun', label: 'Sun', icon: IconSun },
 ] as const;
 
+const conditions = [
+  'All doors are locked',
+  'Any door is unlocked',
+  'The garage is shut',
+  'The garage is open',
+  'All lights are off',
+  'Any light is on',
+  'After 9 at night',
+];
+
+const ruleColors = [
+  { id: 'good', label: 'Green' },
+  { id: 'heads', label: 'Yellow' },
+  { id: 'bad', label: 'Coral' },
+] as const;
+
+const sampleRules = [
+  { when: 'Any door is unlocked', color: 'bad' },
+  { when: 'The garage is open', color: 'bad' },
+  { when: 'Any light is on', color: 'heads' },
+  { when: 'All doors are locked', color: 'good' },
+] as const;
+
+function RuleRow({ rule }: { rule: (typeof sampleRules)[number] }) {
+  return (
+    <Panel kind="lane" p="sm">
+      <Stack gap="xs">
+        <Group gap="xs" wrap="nowrap">
+          <Text size="sm" tone="quiet">
+            When
+          </Text>
+          <Select
+            flex={1}
+            aria-label="Condition"
+            data={conditions}
+            value={rule.when}
+            allowDeselect={false}
+            readOnly
+          />
+        </Group>
+        <Group gap="xs" wrap="nowrap" justify="space-between">
+          <Group gap="xs" wrap="nowrap">
+            <Text size="sm" tone="quiet">
+              Show
+            </Text>
+            {ruleColors.map((choice) => (
+              <Box
+                key={choice.id}
+                aria-label={choice.label}
+                role="img"
+                w={choice.id === rule.color ? 32 : 22}
+                h={choice.id === rule.color ? 32 : 22}
+                style={{
+                  borderRadius: '50%',
+                  background: statusColors[choice.id],
+                  border:
+                    choice.id === rule.color
+                      ? 'var(--wall-border-width) solid var(--wall-border)'
+                      : '0',
+                }}
+              />
+            ))}
+          </Group>
+          <IconButton label="Remove this rule" icon={IconTrash} />
+        </Group>
+      </Stack>
+    </Panel>
+  );
+}
+
 /**
-The glance made yours: how big, how it looks, and which things it watches.
-The three Colton asked for are on to start with; the rest are there to add.
+The glance made yours: its icon, and the rules that decide its colour. The
+first rule that matches wins, so the top one is the most important.
 */
 function MakeItYours({ checks }: { checks: readonly Check[] }) {
   return (
     <Dialog opened onClose={() => undefined} centered size="lg" title="Make the house tile yours">
-      <Stack gap="lg">
+      <Stack gap="md">
+        <Box style={{ height: 150 }}>
+          <GlanceTile checks={checks} size="2x1" />
+        </Box>
         <Stack gap="xs">
-          <Text tone="quiet" size="sm">
-            How it will look
-          </Text>
-          <Box style={{ aspectRatio: '3 / 1' }}>
-            <GlanceTile checks={checks} size="2x1" />
-          </Box>
+          <Text kind="strong">Its picture</Text>
+          <Group gap="xs">
+            {iconChoices.map((choice) => (
+              <Panel
+                key={choice.id}
+                kind={choice.id === 'house' ? 'accent' : 'lane'}
+                p="xs"
+                radius="md"
+              >
+                <Icon of={choice.icon} size="lg" label={choice.label} />
+              </Panel>
+            ))}
+          </Group>
         </Stack>
-        <Group gap="lg" wrap="nowrap" align="flex-start">
-          <Stack gap="md" flex={1}>
-            <Stack gap="xs">
-              <Text kind="strong">How big</Text>
-              <SegmentedControl
-                fullWidth
-                value="2x1"
-                data={[
-                  { value: '1x1', label: 'Small' },
-                  { value: '2x1', label: 'Wide' },
-                ]}
-              />
-            </Stack>
-            <Stack gap="xs">
-              <Text kind="strong">How it looks</Text>
-              <SegmentedControl
-                fullWidth
-                value="house"
-                data={[
-                  { value: 'house', label: 'Little house' },
-                  { value: 'plain', label: 'Just words' },
-                ]}
-              />
-            </Stack>
-            <Stack gap="xs">
-              <Text kind="strong">What it watches</Text>
-              {watchOptions.map((option) => (
-                <Group key={option.id} justify="space-between" wrap="nowrap">
-                  <Text>{option.label}</Text>
-                  <Switch
-                    size="md"
-                    color="sun"
-                    checked={option.isOn}
-                    readOnly
-                    aria-label={option.label}
-                  />
-                </Group>
-              ))}
-            </Stack>
-          </Stack>
-        </Group>
+        <Stack gap="xs">
+          <Text kind="strong">Its colour</Text>
+          <Text size="sm" tone="quiet">
+            The first rule that fits sets the colour. Top is most important.
+          </Text>
+          {sampleRules.map((rule) => (
+            <RuleRow key={rule.when} rule={rule} />
+          ))}
+          <Button kind="quiet" leftSection={<Icon of={IconPlus} />}>
+            Add a rule
+          </Button>
+        </Stack>
         <Group justify="flex-end">
           <Button kind="quiet">Cancel</Button>
           <Button>Save</Button>
@@ -574,7 +572,7 @@ function MakeItYours({ checks }: { checks: readonly Check[] }) {
 
 function NotConnected() {
   return (
-    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fixed">
+    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fit">
       <Tile tone="group" size="6x2" name="Not connected">
         <Notice
           kind="not-connected"
@@ -598,7 +596,7 @@ The wall as it looks with the glance as a tile among other tiles.
 */
 function GlanceOnWall({ checks }: { checks: readonly Check[] }) {
   return (
-    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fixed">
+    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fit">
       <GlanceTile checks={checks} size="2x1" />
       <GlanceTile checks={checks} size="1x1" />
       <GlanceTile checks={checks} size="1x1" isMarksOnly />
