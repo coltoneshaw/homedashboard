@@ -146,7 +146,7 @@ describe('Dock', () => {
     expect(within(document.body).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
   });
 
-  // The row that settles on each step (see controlsAt), and what a user sees there.
+  // The row that settles on each step (see controlsAt), and what a user sees there. Four page links stay in the row at every step: the controls fold on before a link goes under Pages.
   const steps = [
     {
       step: 0,
@@ -177,8 +177,8 @@ describe('Dock', () => {
     },
     {
       step: 3,
-      row: 900,
-      inDock: ['Today', 'Goals', 'Meals'],
+      row: 1050,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
       voice: 'icons',
       myPage: 'pages',
       pages: 'icon',
@@ -186,8 +186,8 @@ describe('Dock', () => {
     },
     {
       step: 4,
-      row: 650,
-      inDock: ['Goals'],
+      row: 950,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
       voice: 'icons',
       myPage: 'pages',
       pages: 'icon',
@@ -195,8 +195,8 @@ describe('Dock', () => {
     },
     {
       step: 5,
-      row: 550,
-      inDock: ['Goals'],
+      row: 850,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
       voice: 'pages',
       myPage: 'pages',
       pages: 'icon',
@@ -204,8 +204,8 @@ describe('Dock', () => {
     },
     {
       step: 6,
-      row: 450,
-      inDock: ['Goals'],
+      row: 750,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
       voice: 'pages',
       myPage: 'pages',
       pages: 'icon',
@@ -213,8 +213,8 @@ describe('Dock', () => {
     },
     {
       step: 7,
-      row: 350,
-      inDock: ['Goals'],
+      row: 650,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
       voice: 'pages',
       myPage: 'pages',
       pages: 'icon',
@@ -329,7 +329,7 @@ describe('Dock', () => {
   );
 
   it('says how many are under Pages to a reader who cannot see the count', () => {
-    const spy = stubWidths(900);
+    const spy = stubWidths(500);
     try {
       renderUi(
         <Dock
@@ -338,7 +338,9 @@ describe('Dock', () => {
             { to: '/today', label: 'Today', icon: IconSun },
             { to: '/goals', label: 'Goals', icon: IconTarget },
             { to: '/meals', label: 'Meals', icon: IconSun },
-            { to: '/money', label: 'Money', icon: IconTarget, count: 3 },
+            { to: '/money', label: 'Money', icon: IconTarget },
+            { to: '/chores', label: 'Chores', icon: IconSun },
+            { to: '/house', label: 'House', icon: IconTarget, count: 3 },
           ]}
           people={family}
           isReading={false}
@@ -406,44 +408,114 @@ describe('Dock faces', () => {
   });
 });
 
-// Faces 55 wide, one pixel apart, as they are at every step with room: close, but never over each other.
-function stubClosePacked() {
+// The dock as a browser lays it out: `row` wide, page links 100 wide, the controls as `controlsAt` says, and the faces 48 wide with a count hanging 8 past, 12 apart until they get smaller (step 4), then 4 apart, which is closer than the count's overhang.
+function stubDock(row: number, linkWidth = 100) {
   return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: Element,
   ) {
+    const step = Number(this.closest<HTMLElement>('[data-step]')?.dataset['step'] ?? 0);
     const faceButton = this.closest('button[data-size]');
     const faces = faceButton?.parentElement;
     if (faceButton && faces) {
       const index = [...faces.children].indexOf(faceButton);
-      return DOMRect.fromRect({ x: index * 56, width: 55, height: 48 });
+      const pitch = step < 4 ? 60 : 52;
+      return DOMRect.fromRect({
+        x: index * pitch,
+        width: this === faceButton ? 48 : 56,
+        height: 48,
+      });
     }
-    return DOMRect.fromRect({ width: 0, height: 0 });
+    const parent = this.parentElement;
+    let width = 0;
+    if ('step' in (this as HTMLElement).dataset) width = row;
+    else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
+      width = controlsAt[Number(parent.dataset['step'])] ?? 0;
+    else if (parent?.getAttribute('aria-hidden') === 'true') width = linkWidth;
+    return DOMRect.fromRect({ width, height: 40 });
   });
+}
+
+const sevenScreens = [
+  { to: '/today', label: 'Today', icon: IconSun },
+  { to: '/goals', label: 'Goals', icon: IconTarget },
+  { to: '/meals', label: 'Meals', icon: IconSun },
+  { to: '/money', label: 'Money', icon: IconTarget },
+  { to: '/chores', label: 'Chores', icon: IconSun },
+  { to: '/house', label: 'House', icon: IconTarget },
+  { to: '/movies', label: 'Movies', icon: IconSun },
+];
+
+function renderSeven(here: Partial<DockHere> | null, count = sevenScreens.length) {
+  renderUi(
+    <Dock
+      active="/today"
+      items={sevenScreens.slice(0, count)}
+      people={family}
+      isReading={false}
+      onToggleReading={() => undefined}
+      onTalk={() => undefined}
+      {...(here !== null && {
+        here: { onFace: () => undefined, onDone: () => undefined, ...here },
+      })}
+    />,
+  );
+  const dock = screen.getByRole('navigation', { name: 'Screens' });
+  const row = dock.querySelector<HTMLElement>('[data-step]');
+  const links = within(dock)
+    .queryAllByRole('link')
+    .filter((link) => link.textContent !== 'My page');
+  return { dock, step: Number(row?.dataset['step']), links: links.length };
 }
 
 describe('Dock with room', () => {
   const people = [
-    ['signed out', {}],
+    ['signed out', null],
     ['a parent', { personId: 11 }],
     ['a kid', { personId: 13 }],
   ] as const;
+  // Each width settles on the step the controls need (five links, 75 wide each); the faces are 60 apart through step 3, so none touch.
+  const widths = [
+    [1440, 0],
+    [1280, 0],
+    [1100, 2],
+    [1024, 3],
+  ] as const;
   it.each(
-    [1440, 1280, 1100, 1024].flatMap((width) =>
-      people.map(([who, here]) => [who, here, width] as const),
+    widths.flatMap(([width, step]) =>
+      people.map(([who, here]) => [who, here, width, step] as const),
     ),
-  )(
-    '%s at %i: all four faces, the voice buttons and Pages stay, nothing under Who',
-    (_who, here, _width) => {
-      const stub = stubClosePacked();
-      renderDock({ here });
-      expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
-      for (const name of ['Alex', 'Jo', 'Finn', 'Wren']) {
-        expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  )('$0 at $2 wide: the full dock at step $3, nothing under Who', (_who, here, width, step) => {
+    const stub = stubDock(width, 75);
+    const dock = renderSeven(here, 5);
+    expect(dock.step).toBe(step);
+    expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
+    for (const name of ['Alex', 'Jo', 'Finn', 'Wren']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read to me' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pages' })).toBeInTheDocument();
+    stub.mockRestore();
+  });
+
+  it.each(people)(
+    '%s: from 320 to 2560 wide the page links never decrease, and no gap wider than a link is left while one is under Pages',
+    (_who, here) => {
+      let before = 0;
+      for (const width of [
+        320, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1100, 1280, 1440, 1920, 2560,
+      ]) {
+        const stub = stubDock(width);
+        const { step, links } = renderSeven(here);
+        expect(links, `links at ${String(width)}`).toBeGreaterThanOrEqual(before);
+        before = links;
+        // 100 wide each, with the controls beside them: what is left over is the gap.
+        const gap = width - links * 100 - (controlsAt[step] ?? 0);
+        if (links < sevenScreens.length && step < 7)
+          expect(gap, `gap at ${String(width)}`).toBeLessThan(100);
+        stub.mockRestore();
+        cleanup();
       }
-      expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Read to me' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Pages' })).toBeInTheDocument();
-      stub.mockRestore();
     },
   );
 });

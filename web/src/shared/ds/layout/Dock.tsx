@@ -242,8 +242,10 @@ export function Dock({
     const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
       .map((face) => boxOf(face))
       .filter((box) => box.right > box.left);
+    // Getting to the other screens matters more than the faces: the dock folds on, the faces under Who last, until every page link is in the row. So it never shows fewer links at a wider width than at a narrower one.
+    const isStarved = next.length < items.length;
     const isTouching = step < DOCK_STEPS.facesInWho && areFacesTouching(faceBoxes, 0);
-    if (step < DOCK_LAST_STEP && (isTouching || isCrowded || room < needs)) {
+    if (step < DOCK_LAST_STEP && (isTouching || isStarved || isCrowded || room < needs)) {
       setStep(step + 1);
       return;
     }
