@@ -117,6 +117,17 @@ describe('KidMoneyPage', () => {
     expect(await screen.findByText('Added each of the last 3 months')).toBeVisible();
   });
 
+  it('draws one filled cell per day left on the Days left tile', async () => {
+    const kid = { ...moneyKid(), daysLeft: 11 };
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => kid },
+    });
+    const row = await screen.findByRole('img', { name: '11 days left this month: 11 of 11' });
+    expect(row.children).toHaveLength(11);
+    for (const cell of row.children) expect(cell).toHaveAttribute('data-state', 'done');
+  });
+
   it('draws the buys-this-week days as seven pills with the letters beneath', async () => {
     renderModule(moneyModule, {
       at: AT,

@@ -464,3 +464,18 @@ func (ts *Env) Published(t *testing.T) func() []string {
 		}
 	}
 }
+
+// Seeded runs the whole development seed on the world's database, as `make
+// seed` does, and takes the family it wrote as the world's own. Ask for no
+// person before it: the seed makes them.
+func (ts *Env) Seeded(t *testing.T) {
+	t.Helper()
+	if _, err := seed.Run(t.Context(), ts.DB, ts.Clock, ts.Auth, nil, seed.Options{}, ts.Modules.SeedSteps()); err != nil {
+		t.Fatal(err)
+	}
+	family, err := ts.DB.PeopleList(t.Context(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts.family = family
+}

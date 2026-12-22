@@ -35,7 +35,7 @@ test.afterEach(async ({ page }) => {
 });
 
 const sizes = [
-  { name: 'wall', width: 1920, height: 1080 },
+  { name: 'wall', width: 2560, height: 1440 },
   { name: 'laptop', width: 1366, height: 768 },
   { name: 'phone', width: 390, height: 844 },
 ] as const;
@@ -46,7 +46,10 @@ for (const size of sizes) {
   }, info) => {
     const money: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes('/api/') && request.url().includes('/money')) {
+      if (
+        request.url().includes('/api/') &&
+        /\/money\/kid|boards\/money\.kid/.test(request.url())
+      ) {
         money.push(request.url());
       }
     });
@@ -54,6 +57,9 @@ for (const size of sizes) {
     await page.goto(`/money?kid=${await fiId(page)}`);
     await expect(page.getByRole('dialog').getByText("Fi's PIN")).toBeVisible();
     await expect(page.getByText('Fi, tap your PIN to open your money')).toBeVisible();
+    // The page's frame is behind the ask, dimmed, with none of Fi's money on it.
+    await expect(page.getByRole('heading', { name: "Fi's money" })).toBeAttached();
+    await expect(page.getByRole('link', { name: 'Back to everyone' })).toBeAttached();
     await page.screenshot({
       path: info.outputPath(`kid-ask-${size.name}.png`),
     });

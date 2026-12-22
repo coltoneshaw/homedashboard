@@ -342,6 +342,62 @@ describe('the bases', () => {
     expect(onSubmit).toHaveBeenCalledWith({ who: [2] });
   });
 
+  it('asks for a day and a time as plain strings, and refuses them empty when required', async () => {
+    interface Visit {
+      day: string;
+      starts: string;
+    }
+    const fields: readonly FormField<Visit>[] = [
+      { kind: 'date', key: 'day', label: 'Day', isRequired: true },
+      { kind: 'time', key: 'starts', label: 'Starts', isRequired: true },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      const [draft, setDraft] = useState<Visit>({ day: '', starts: '' });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+    renderUi(<Sample />);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Day is needed')).toBeVisible();
+    expect(screen.getByText('Starts is needed')).toBeVisible();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('textbox', { name: /Day/ }), '2026-12-24');
+    await userEvent.tab();
+    const [hours, minutes] = screen.getAllByRole('spinbutton');
+    if (!hours || !minutes) throw new Error('The time has no hour and minute boxes');
+    await userEvent.type(hours, '09');
+    await userEvent.type(minutes, '30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ day: '2026-12-24', starts: '09:30' });
+  });
+
+  it('does not ask a day or time that does not apply', async () => {
+    interface Visit {
+      isAllDay: boolean;
+      starts: string;
+    }
+    const fields: readonly FormField<Visit>[] = [
+      { kind: 'switch', key: 'isAllDay', label: 'All day' },
+      {
+        kind: 'time',
+        key: 'starts',
+        label: 'Starts',
+        isRequired: true,
+        isShown: (visit) => !visit.isAllDay,
+      },
+    ];
+    const onSubmit = vi.fn();
+    function Sample() {
+      const [draft, setDraft] = useState<Visit>({ isAllDay: true, starts: '' });
+      return <Form fields={fields} value={draft} onChange={setDraft} onSubmit={onSubmit} />;
+    }
+    renderUi(<Sample />);
+    expect(screen.queryByText('Starts')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith({ isAllDay: true, starts: '' });
+  });
+
   describe('a many-choice field', () => {
     interface Thing {
       picks: readonly string[];
