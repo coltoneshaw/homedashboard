@@ -200,17 +200,25 @@ func (s *Server) updatePerson(ctx context.Context, in *updatePersonInput) (*pers
 	if changesIdentity && !auth.MayChangeCredentials(auth.From(ctx), current) {
 		return nil, onlyThem(current)
 	}
-	person, err := s.db.PersonUpdate(ctx, in.ID, params)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.log, colourTaken(err))
-	}
 	// A session takes its role from the person's row on every request, and
 	// a face only checks the role when the session opens. So a new role or
-	// sign-in name ends their PIN and face sessions, as a new PIN does.
-	if changesIdentity {
-		if err := s.db.PinSessionEndForPerson(ctx, person.ID); err != nil {
-			return nil, kit.Fail(ctx, s.log, err)
+	// sign-in name ends their PIN and face sessions, as a new PIN does. Both
+	// writes commit together: if ending the sessions fails, the change is
+	// not saved, and the same request can be tried again.
+	var person store.Person
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		person, err = s.db.PersonUpdateTx(ctx, tx, in.ID, params)
+		if err != nil {
+			return colourTaken(err)
 		}
+		if changesIdentity {
+			return s.db.PinSessionEndForPersonTx(ctx, tx, person.ID)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
 	}
 	kit.Says(ctx, personPayload{PersonID: person.ID, Name: person.Name, Role: person.Role})
 	return &personDetailOutput{Body: toWirePersonDetail(&person)}, nil
