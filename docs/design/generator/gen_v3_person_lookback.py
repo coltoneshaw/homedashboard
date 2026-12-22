@@ -1,12 +1,12 @@
 """A person's goals page and the look-back (COL-78, G10 and G12). Run: python3 gen_v3_person_lookback.py
 Writes ../boards/V3Person.html, V3Person-timeaway.html, V3Lookback.html"""
 from gen_v3_common import *
-EX='''.gt{justify-content:space-between}.gt .ti{font-family:Fredoka;font-size:32px;font-weight:600;line-height:1.1}.mini{height:36px;border:3px solid #1d1d27;border-radius:999px;background:#fff;overflow:hidden;position:relative}.mini b{position:absolute;inset:0 auto 0 0;background:var(--p)}
-.panel{position:absolute;right:44px;top:150px;width:760px;bottom:44px;background:#fff;border:3px solid #1d1d27;border-radius:32px;box-shadow:8px 8px 0 #1d1d27;padding:28px;display:flex;flex-direction:column;gap:16px;z-index:5}
+EX='''.gt{justify-content:space-between}.gt .ti{font-family:Fredoka;font-size:32px;font-weight:600;line-height:1.1}.mini{height:36px;border:2px solid #1d1d27;border-radius:999px;background:#fff;overflow:hidden;position:relative}.mini b{position:absolute;inset:0 auto 0 0;background:var(--p)}
+.panel{position:absolute;right:44px;top:150px;width:760px;bottom:44px;background:#fff;border:2px solid #1d1d27;border-radius:32px;box-shadow:5px 5px 0 #1d1d27;padding:28px;display:flex;flex-direction:column;gap:16px;z-index:5}
 .panel h3{margin:0;font-family:Fredoka;font-size:38px}.scrim{position:absolute;inset:0;background:rgba(29,29,39,.25);z-index:4}
-.rng{display:flex;gap:10px;flex-wrap:wrap}.rng .opt{font-size:22px;padding:6px 18px}.lh{font-family:Fredoka;font-size:30px;font-weight:600;padding-top:6px;display:flex;justify-content:space-between;border-bottom:3px solid #1d1d27}
+.rng{display:flex;gap:10px;flex-wrap:wrap}.rng .opt{font-size:22px;padding:6px 18px}.lh{font-family:Fredoka;font-size:30px;font-weight:600;padding-top:6px;display:flex;justify-content:space-between;border-bottom:2px solid #1d1d27}
 .ln{display:grid;grid-template-columns:1.6fr 1fr 1fr 2fr 2fr;gap:16px;align-items:center;padding:12px 0;border-bottom:2px solid #e6e3f2;font-size:22px}.ln b{font-size:24px}.ln small{display:block;color:#4a4a5a;font-size:18px;font-weight:700}
-.ln.h{font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#4a4a5a;border-bottom:3px solid #1d1d27;padding:6px 0}
+.ln.h{font-size:16px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#4a4a5a;border-bottom:2px solid #1d1d27;padding:6px 0}
 @media (max-width:700px){.panel{position:static;width:auto;margin-top:16px}.scrim{display:none}.ln{grid-template-columns:1fr 1fr;font-size:16px}.ln.h{display:none}.ln b{font-size:18px}.gt .ti{font-size:24px}}'''
 def goalt(n,who,title,status,stc,pct,line):
     return tile(n,'c2 gt','%s'%who,'<div class="ti">%s</div><div class="mini" style="--p:%s"><b style="width:%d%%"></b></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="m">%s</span><span class="pill %s">%s</span></div>'%(title,PEOPLE[who],pct,line,stc,status),'')
