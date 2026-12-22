@@ -1,29 +1,26 @@
 import { defineWidget } from '@/shared/board';
-import { GOAL_TILE, goalPlacement, goalSizes } from '../goalsBoard';
-import { useGoals } from '../goalsStore';
+import { useGoalList } from '../api/useGoalList';
+import { GOAL_TILE, goalSizes } from '../goalsBoard';
 import { GoalTile } from '../GoalTile';
 import { GoalPreview } from '../parts/GoalPreview';
 import { noBudget } from './noBudget';
 
-function parseGoal(raw: unknown): { goalId: string } {
-  return {
-    goalId:
-      typeof raw === 'object' && raw !== null && 'goalId' in raw && typeof raw.goalId === 'string'
-        ? raw.goalId
-        : '',
-  };
+function parseGoal(raw: unknown): { seriesId: number } {
+  const id = typeof raw === 'object' && raw !== null && 'seriesId' in raw ? raw.seriesId : 0;
+  return { seriesId: typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : 0 };
 }
 
 /**
-Every goal the wall may show, as something a parent can put on a board.
+Every goal the reader may see that is still going, as something a parent can put on a board. A tile follows the series, so it carries on when a goal repeats.
 */
 function useGoalChoices() {
-  return useGoals()
-    .goals.filter((goal) => goal.isParentsOnly !== true)
-    .map((goal) => {
-      const { id, size, settings } = goalPlacement(goal);
-      return { id, label: goal.title, size, settings };
-    });
+  const { data } = useGoalList({ state: 'active' });
+  return (data?.goals ?? []).map((goal) => ({
+    id: `${GOAL_TILE}:${String(goal.seriesId)}`,
+    label: goal.title,
+    size: goal.shape === 'total' || goal.shape === 'date' ? ('1x1' as const) : ('2x1' as const),
+    settings: { seriesId: goal.seriesId },
+  }));
 }
 
 export const goalWidget = defineWidget({
