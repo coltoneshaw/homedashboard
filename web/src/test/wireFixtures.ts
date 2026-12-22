@@ -6,6 +6,7 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Sounds,
   ApiToken,
   ApiTokenCreated,
   ApiTokenInput,
@@ -72,6 +73,7 @@ import type {
   LiveHello,
   LivePing,
   MoneyBudget,
+  MoneyKid,
   MoneyCategory,
   MoneyCategoryKind,
   MoneyGroup,
@@ -482,7 +484,7 @@ export function personDetail(overrides: Partial<PersonDetail> = {}): PersonDetai
     initial: 'A',
     color: '#9ec9ff',
     role: 'parent',
-    birthday: '1987-05-27',
+    birthday: '1990-01-01',
     ssoSubject: 'alex',
     hasPin: true,
     sortOrder: 1,
@@ -614,7 +616,7 @@ export function deviceInput(overrides: Partial<DeviceInput> = {}): DeviceInput {
 }
 
 export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCreated {
-  const token = enrollDevice().token;
+  const code = enrollDevice().token;
   return {
     // Just made, so never seen.
     device: {
@@ -625,8 +627,7 @@ export function deviceCreated(overrides: Partial<DeviceCreated> = {}): DeviceCre
       colorScheme: 'auto',
       createdAt: NOW,
     },
-    token,
-    enrollUrl: `http://dashboard.test/enroll#${token}`,
+    enrollUrl: `http://dashboard.test/enroll#${code}`,
     ...overrides,
   };
 }
@@ -1160,6 +1161,61 @@ export function moneyCategoryKind(overrides: Partial<MoneyCategoryKind> = {}): M
     byTarget: 'spending',
     target: 'Spent every month',
     chosen: 'target',
+    ...overrides,
+  };
+}
+
+/**
+What the server sends Fi on their Money screen: a goal, spending money and
+one family goal, as shares and words.
+*/
+export function moneyKid(overrides: Partial<MoneyKid> = {}): MoneyKid {
+  return {
+    goal: {
+      name: 'My new bike',
+      percent: 18,
+      pace: 25,
+      words: 'A little behind',
+      doneBy: '2027-07-01',
+      climb: [
+        { month: '2026-07-01', percent: 0 },
+        { month: '2026-08-01', percent: 4 },
+        { month: '2026-09-01', percent: 9 },
+        { month: '2026-10-01', percent: 14 },
+        { month: '2026-11-01', percent: 16 },
+        { month: '2026-12-01', percent: 18 },
+      ],
+      streak: 3,
+      lastSix: [false, false, false, true, true, true],
+    },
+    spending: {
+      left: 12,
+      words: 'Nearly gone',
+      buysThisWeek: 4,
+      buysByDay: [1, 1, 0, 2, 0, 0, 0],
+      keptByMonth: [
+        { month: '2026-10-01', percent: 15 },
+        { month: '2026-11-01', percent: 8 },
+      ],
+    },
+    family: [
+      { id: 'money.category.c-trip', name: 'Family trip', percent: 40, words: 'Getting there' },
+    ],
+    gone: 45,
+    daysLeft: 17,
+    ...overrides,
+  };
+}
+
+export function sounds(overrides: Partial<Sounds> = {}): Sounds {
+  return {
+    muted: false,
+    quietHours: { enabled: true, start: '21:00', end: '07:00' },
+    quietNow: false,
+    calendars: [
+      { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
+      { feedId: 2, name: 'Jo', chime: false, minutesBefore: 5 },
+    ],
     ...overrides,
   };
 }

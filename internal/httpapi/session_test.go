@@ -55,7 +55,7 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	idle := 45
-	device, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
+	device, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
 		Name: "Kitchen tablet", Kind: "browser", IdleSeconds: &idle, LayoutMode: "stack", ColorScheme: "dark",
 	})
 	if err != nil {
@@ -74,15 +74,27 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 	// Too short to be a token at all.
 	apitest.WantStatus(t, apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: "short"}), http.StatusUnprocessableEntity)
 
-	resp = apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: token})
+	resp = apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
 	apitest.WantStatus(t, resp, http.StatusNoContent)
 	cookie := setCookie(resp, auth.DeviceCookieName)
 	if cookie == nil {
 		t.Fatal("enrolling did not set hd_device")
 	}
-	if cookie.Value != token || !cookie.HttpOnly || cookie.Path != "/" || cookie.SameSite != http.SameSiteLaxMode ||
+	token := cookie.Value
+	if token == code || !strings.HasPrefix(token, "hdd_") || !cookie.HttpOnly || cookie.Path != "/" || cookie.SameSite != http.SameSiteLaxMode ||
 		cookie.MaxAge != 400*24*60*60 || cookie.Secure {
 		t.Fatalf("hd_device: %+v", cookie)
+	}
+
+	// The link is used up: a second browser, or the same one again, is refused
+	// with the same sentence, and the first browser keeps working.
+	other := ts.Anonymous()
+	resp = apitest.Do(t, other, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
+	if got := apitest.WantProblem(t, resp, http.StatusUnauthorized); !strings.Contains(got, "does not work any more") {
+		t.Fatalf("second use: detail %q", got)
+	}
+	if setCookie(resp, auth.DeviceCookieName) != nil {
+		t.Fatal("a used code set a cookie")
 	}
 
 	// The browser is now that device, with the device's own settings.
@@ -117,7 +129,7 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 func TestSecureCookies(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t, func(cfg *auth.Config) { cfg.CookieSecure = true })
-	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"}) // an enrol code
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,4 +345,39 @@ func TestPinSessionAbsoluteExpiryThroughTheAPI(t *testing.T) {
 	}
 	ts.Clock.Set(testNow.Add(30 * time.Minute))
 	apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
+}
+
+func TestPinSessionForANamedKid(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	alex := ts.Person(t, "Alex")
+	fi := ts.Person(t, "Fi")
+	other := ts.Person(t, "Wren")
+	for id, pin := range map[int64]string{alex.ID: "1234", fi.ID: "2468"} {
+		if err := ts.Auth.SetPIN(t.Context(), id, pin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wall := ts.AsDevice(t)
+	named := func(id int64, pin string) *http.Response {
+		return apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: pin, PersonID: id})
+	}
+	// No PIN set: a clear refusal, and no try is spent.
+	if got := apitest.WantProblem(t, named(other.ID, "2468"), http.StatusConflict); got == "" {
+		t.Fatal("no words for a person with no PIN")
+	}
+	// A parent's PIN is wrong for the kid, and counts.
+	if got := apitest.WantProblem(t, named(fi.ID, "1234"), http.StatusUnauthorized); got != "Wrong PIN. 4 tries left." {
+		t.Fatalf("detail %q", got)
+	}
+	resp := named(fi.ID, "2468")
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if s := apitest.Decode[wire.Session](t, resp); s.PersonID == nil || *s.PersonID != fi.ID {
+		t.Fatalf("session: %+v", s)
+	}
+	// Five wrong lock the device, and then even their own PIN waits.
+	for range 5 {
+		named(fi.ID, "1234")
+	}
+	apitest.WantStatus(t, named(fi.ID, "2468"), http.StatusTooManyRequests)
 }

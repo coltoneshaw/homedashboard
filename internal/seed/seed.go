@@ -101,10 +101,10 @@ type familyMember struct {
 // family is the sample household, in order. Birthdays and PINs are samples
 // to replace in Admin.
 var family = []familyMember{
-	{"Alex", "A", "#9ec9ff", auth.RoleParent, dates.New(1987, time.May, 27), "1234"},
-	{"Jo", "J", "#ffb3d4", auth.RoleParent, dates.New(1990, time.October, 4), "4321"},
-	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2017, time.January, 23), ""},
-	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2020, time.November, 8), ""},
+	{"Alex", "A", "#9ec9ff", auth.RoleParent, dates.New(1990, time.January, 1), "1234"},
+	{"Jo", "J", "#ffb3d4", auth.RoleParent, dates.New(1990, time.January, 1), "4321"},
+	{"Fi", "F", "#9be7b8", auth.RoleKid, dates.New(2016, time.January, 1), ""},
+	{"Wren", "W", "#cbb8ff", auth.RoleKid, dates.New(2019, time.January, 1), ""},
 }
 
 // Family creates the four sample people (Alex and Jo, parents; Fi
@@ -217,11 +217,11 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 		}
 	}
 
-	_, token, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
+	_, code, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: wall device: %w", err)
 	}
-	result.EnrollURL = authSvc.EnrollURL(token)
+	result.EnrollURL = authSvc.EnrollURL(code)
 
 	if _, err := db.StarsRulesUpdate(ctx, store.StarRules{
 		StarsPerWeeklyJob: 1, StarsPerMonthlyJob: 3, SpinCost: 20,

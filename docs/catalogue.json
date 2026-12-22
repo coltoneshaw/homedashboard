@@ -100,6 +100,51 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "calendar.weather",
+          "name": "Weather",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "place",
+              "label": "Label",
+              "kind": "text"
+            },
+            {
+              "key": "units",
+              "label": "Temperature",
+              "kind": "select"
+            },
+            {
+              "key": "showForecast",
+              "label": "Show the days after today",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "calendar.timer",
+          "name": "Timer",
+          "sizes": [
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [
@@ -110,6 +155,10 @@
         {
           "path": "calendar",
           "label": "Calendar"
+        },
+        {
+          "path": "sounds",
+          "label": "Sounds"
         }
       ],
       "hasAttention": false
@@ -748,6 +797,124 @@
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
+        },
+        {
+          "id": "money.kid.goal",
+          "name": "My saving goal",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.spending",
+          "name": "My spending money",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.streak",
+          "name": "Saving streak",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.climb",
+          "name": "My goal, month by month",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.kept",
+          "name": "Spending money left over",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.family",
+          "name": "Our family goals",
+          "sizes": [
+            "4x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.buys",
+          "name": "Buys this week",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.last",
+          "name": "Make it last",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [],
@@ -842,6 +1009,39 @@
       "name": "Basic tiles",
       "pages": [],
       "widgets": [
+        {
+          "id": "basics.clock",
+          "name": "Clock",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "hours",
+              "label": "Hours",
+              "kind": "select"
+            },
+            {
+              "key": "showDate",
+              "label": "Show the day and date",
+              "kind": "switch"
+            },
+            {
+              "key": "showSeconds",
+              "label": "Show seconds",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
         {
           "id": "basics.note",
           "name": "A note",

@@ -203,7 +203,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | GOL-6 | Health and habit tracking | spec | Decided |
 | GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
 | GOL-8 | A parent can set a big goal with a deadline (e.g. run a marathon by March) and break it into smaller goals assigned to each week | interview | Decided |
-| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint the owner can feed in | interview | Decided |
+| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Alex can feed himself | interview | Decided |
 | GOL-11 | Six kinds of goal, each drawn and scored differently: reach a number, keep a rhythm, follow a plan, stay under, make time, look forward. Defined in `how-we-use-it.md` | interview | Proposed |
 | GOL-15 | Every goal belongs to one of three pillars (financial, physical, relational health) under the year's word and guiding question; an "Our year" screen shows them | 2027 plan | Decided |
 | GOL-16 | Each person has their own goals; the Goals screen shows shared goals, then one column per person | interview | Decided |
@@ -298,7 +298,7 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 1:** YNAB first. Todoist dropped; tasks must be subscription-free and family-friendly. Plan before code. Stack details to follow.
 - **2026-12-14, round 2:** Added admin console, kids' face tiles with personal dashboards, idle photo mode, darkness sensing, mic and built-in AI, local GPU vision, parent task assignment, Home Assistant, weather, PIN-gated finances with visual-only home view, YNAB transaction approval, family goal tracking.
 - **2026-12-14, round 3:** Tap a face for a normal dashboard, PIN only as a step-up for admin and finances. AI fully local. "Seeing stuff" meant speech understanding, so no camera or vision. Photos from Immich.
-- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; the owner's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
+- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Alex's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
 - **2026-12-14, round 5:** Dark room: dim then sleep, driven by Home Assistant light and presence sensors. Home Assistant covers status, quick controls, scenes, cameras and doorbell. Strava is the first fitness source.
 - **2026-12-14, round 6:** Chores count immediately. One shared family reward. Grocery list built in, with export. Weather from Home Assistant. StrongLifts and Crouton to be pulled in. Flights arrive through Google Calendar via Flighty.
 - **2026-12-14, round 7:** Immich already running. Four profiles to start. Both parents' Gmail and calendars. Local AI reuses the existing cluster stack. New: send recipes to phones; control the speaker network. Cluster surveyed and logged in section 5.

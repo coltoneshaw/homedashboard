@@ -42,23 +42,30 @@ export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageB
       gap="lg"
       className={controls ? pick(classes, 'stacked') : undefined}
     >
-      <Group gap="md" wrap="nowrap" className={controls ? pick(classes, 'stacked') : undefined}>
+      <Group
+        gap="md"
+        wrap="nowrap"
+        miw={0}
+        className={controls ? pick(classes, 'stacked') : undefined}
+      >
         {onBack ? (
           <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
         ) : null}
-        <Stack gap={0}>
+        <Stack gap={0} miw={0}>
           {crumbs.length > 0 ? (
             <Breadcrumbs component="nav" aria-label="You are in" separator="›">
               {crumbs.map((crumb) => (
                 <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
-                  <Text size="sm" tone="quiet">
+                  <Text size="sm" tone="quiet" truncate="end">
                     {crumb.label}
                   </Text>
                 </UnstyledButton>
               ))}
             </Breadcrumbs>
           ) : null}
-          <Title order={2}>{title}</Title>
+          <Title order={2} phone="pageTitle" lineClamp={1}>
+            {title}
+          </Title>
         </Stack>
         {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
       </Group>

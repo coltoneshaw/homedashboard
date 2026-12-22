@@ -94,6 +94,13 @@ func (p Principal) Parent() bool {
 	}
 }
 
+// Kid reports whether the principal is a child signed in as themselves, by
+// PIN at the wall or through the proxy on their own phone. A wall device with
+// nobody signed in is not a kid, and neither is a parent.
+func (p Principal) Kid() bool {
+	return (p.Kind == KindPIN || p.Kind == KindSSO) && p.Role == RoleKid
+}
+
 // Is reports whether the principal is that person, signed in by PIN or
 // through the proxy. A device is nobody, and neither is a service token.
 func (p Principal) Is(personID int64) bool {

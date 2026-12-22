@@ -48,7 +48,7 @@ python3 gen10.py       # rewrites ../boards/*.dc.html
 
 `gen10.py` is the top of a chain (`gen.py` up to `gen10.py`); each file layers changes on the one before it.
 
-To screenshot, the boards need the canvas runtime next to them as `support.js` (the artifact's `artifact-type/dc-runtime.js`), served over HTTP. `generator/shoot.mjs` is the Playwright script used; run it from `web/` so it can import `playwright`.
+To screenshot, the boards need a canvas runtime next to them as `support.js`, served over HTTP on port 8765. The artifact's own `dc-runtime.js` is not in the repo and the artifact page cannot be opened signed out, so `generator/support.js` is a small stand-in that covers what the V2 boards use. Rendered through it, main's boards match the screenshots shot with the original runtime apart from sub-pixel text shifts from a newer web font build. `generator/shoot_v2.mjs` shoots all 18 V2 images and sets the state for the spun wheel and each theme; copy it into `web/` so it can import `playwright`. The V3 boards are plain HTML and need no runtime; shoot them with `generator/shoot_v3.mjs`.
 
 ## Checked on 2026-12-14
 

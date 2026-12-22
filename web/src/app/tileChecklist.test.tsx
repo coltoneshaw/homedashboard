@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -12,7 +14,94 @@ The checkable parts of docs/tile-checklist.md, run on every widget every
 module declares. A new tile is picked up by being listed in its module; it
 does not add itself here and cannot opt out. What needs eyes (design,
 wall and phone screenshots) is Keith's and stays in the PR.
+
+The owner's four standing widget rules (22 December), as far as a machine can
+check them: rule 2 (bar, track and segment at most 6 px, today mark at most 12
+px) and rule 4 (no default size above half the wall) are here; rule 1's
+overflow at 390 px is in web/e2e/phoneFit.spec.ts, because jsdom cannot
+measure. Rule 3 and the type sizes in rule 1 are human checks.
 */
+
+/**
+The wall a board starts on is 6 across and 3 down (18 cells); half of it is 9.
+*/
+/**
+The owner's limits, in px (22 December). The tokens that hold them are checked against these
+in shared/ds/progress/Bars.test.ts.
+*/
+const barMaxPx = 6;
+const todayMarkMaxPx = 12;
+
+const wallCells = 6 * 3;
+const halfWall = wallCells / 2;
+
+/**
+Widgets whose default size is above half the wall today. Each has a task with
+Pamela to bring it down; remove the line when that lands. The check is not
+weakened for them: a widget not listed here fails.
+*/
+const largeDefaultSizeTasks: Record<string, string> = {};
+
+function cells(size: string) {
+  const [across = 0, down = 0] = size.split('x').map(Number);
+  return across * down;
+}
+
+/**
+The height a stylesheet gives a selector, in px. Only the tokens a bar may use are
+known; anything else fails, so a new height has to be added here on purpose.
+*/
+const knownPx: Record<string, number> = {
+  'var(--wall-bar-max)': barMaxPx,
+  'var(--wall-bar-sm)': 4,
+  'var(--wall-today-max)': todayMarkMaxPx,
+  'var(--mantine-spacing-xs)': 4,
+};
+
+/**
+Segments set their height through `--segments-height`; every value it is given must be a known cap.
+*/
+function segmentHeights(css: string) {
+  return Array.from(
+    css.matchAll(/--segments-height:\s*([^;]+);/g),
+    (m) => knownPx[m[1]?.trim() ?? ''],
+  );
+}
+
+function read(file: string) {
+  return readFileSync(path.resolve(import.meta.dirname, '..', file), 'utf8');
+}
+
+function heightOf(css: string, selector: string) {
+  const block = new RegExp(String.raw`\.${selector}\s*\{([^}]*)\}`).exec(css)?.[1] ?? '';
+  const declaration = /(?<![-\w])height:\s*([^;]+);/.exec(block)?.[1]?.trim();
+  if (declaration === undefined) return undefined;
+  const raw = /^(\d+)px$/.exec(declaration);
+  return raw ? Number(raw[1]) : knownPx[declaration];
+}
+
+describe('progress weight (rule 2)', () => {
+  it('Segments are never given a height above the cap', () => {
+    const css = read('shared/ds/progress/Segments.module.css');
+    expect(css).toMatch(/\.cell\s*\{[^}]*height:\s*var\(--segments-height\)/);
+    const heights = segmentHeights(css);
+    expect(heights.length).toBeGreaterThan(0);
+    for (const height of heights) {
+      expect(height, 'a height the check does not know').toBeDefined();
+      expect(height).toBeLessThanOrEqual(barMaxPx);
+    }
+  });
+
+  it.each([
+    ['CategoryBars track', read('shared/ds/lists/CategoryBars.module.css'), 'track', barMaxPx],
+    ['ClockTile track', read('modules/basics/ClockTile.module.css'), 'track', barMaxPx],
+    ['PaceBar today mark', read('shared/ds/progress/PaceBar.module.css'), 'pace', todayMarkMaxPx],
+  ])('%s is no taller than its cap', (_name, css, selector, cap) => {
+    const height = heightOf(css, selector);
+    expect(height, 'a height the check does not know').toBeDefined();
+    expect(height).toBeLessThanOrEqual(cap);
+  });
+});
 
 type Widget = NonNullable<Module['widgets']>[number];
 
@@ -116,6 +205,17 @@ describe('tile checklist', () => {
       expect(widget.id.startsWith(`${moduleId}.`)).toBe(true);
       expect(widget.name.trim()).not.toBe('');
       expect(tiles.filter((tile) => tile.widget.id === widget.id)).toHaveLength(1);
+    });
+
+    it('2. its default size is no more than half the wall (rule 4)', () => {
+      const first = widget.sizes[0];
+      if (Object.hasOwn(largeDefaultSizeTasks, widget.id)) {
+        expect(cells(first), `${widget.id} is listed but is no longer large`).toBeGreaterThan(
+          halfWall,
+        );
+        return;
+      }
+      expect(cells(first), `${widget.id} starts at ${first}`).toBeLessThanOrEqual(halfWall);
     });
 
     it('2. lists at least one size, each once', () => {

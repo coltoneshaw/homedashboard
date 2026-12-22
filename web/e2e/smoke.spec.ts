@@ -8,7 +8,7 @@ import { test as wall } from './wall';
 // when one belongs here instead.
 
 test('the app loads and reports healthy', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/status');
   await expect(page.getByText('API ok')).toBeVisible();
 });
 

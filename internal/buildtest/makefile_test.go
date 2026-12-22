@@ -204,16 +204,116 @@ func TestHouseholdOptIn(t *testing.T) {
 	// MAKEFLAGS or GNUMAKEFLAGS in the environment makes make treat it as a
 	// command-line variable, so it is refused, and setting MAKELEVEL does not
 	// get round that.
+	// Nor does any other way the environment can set make up: a variable
+	// assignment of any name, anything after --, an --eval, or MAKEFILES.
 	for _, env := range [][]string{
 		{"MAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKEFLAGS=-k HOUSEHOLD_OK=yes"},
 		{"GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKELEVEL=1", "MAKEFLAGS=HOUSEHOLD_OK=yes"},
 		{"MAKELEVEL=1", "GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
+		{"MAKEFLAGS=SOMETHING=else"},
+		{"GNUMAKEFLAGS=-j4 SOMETHING=else"},
+		{"MAKEFLAGS=-k -- SOMETHING"},
+		{"GNUMAKEFLAGS=--"},
+		{"MAKEFLAGS=--eval=x:=1"},
+		{"MAKEFLAGS=-k --eval x:=1"},
+		{"MAKEFLAGS=-E x:=1"},
+		{"MAKEFILES=/dev/null"},
+		{"MAKEFLAGS=e"},
+		{"MAKEFLAGS=-e"},
+		{"MAKEFLAGS=-ke"},
+		{"MAKEFLAGS=--environment-overrides"},
+		{"GNUMAKEFLAGS=--en"},
+		{`MAKEFLAGS=-k --ev\al x:=1`},
+		{`MAKEFLAGS=-k a\ b`},
 	} {
 		for _, d := range destructive {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
-			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "HOUSEHOLD_OK is in the MAKEFLAGS or GNUMAKEFLAGS environment variable") {
+			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "The environment sets make up to skip this check") {
+				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
+			}
+		}
+	}
+	// A bare --eval, and -j4e (which newer make rejects as a bad -j argument),
+	// are stopped by make itself before the makefile is read, so they never
+	// reach the guard; they must still fail.
+	for _, env := range [][]string{{"GNUMAKEFLAGS=--eval"}, {"GNUMAKEFLAGS=-j4e"}} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, env, args...); err == nil {
+				t.Fatalf("%s with %q must fail:\n%s", d.name, env, out)
+			}
+		}
+	}
+	// Ordinary flags in the environment keep working, and an empty MAKEFILES
+	// is not a makefile.
+	for _, env := range [][]string{{"MAKEFLAGS=-k"}, {"GNUMAKEFLAGS=-j4"}, {"MAKEFLAGS=-k -j4"}, {"MAKEFILES="}} {
+		out, err := runMake(t, env, "migrate-down", "DEV_DB=homedashboard", "HOUSEHOLD_OK=yes")
+		if err != nil {
+			t.Fatalf("%q must not stop the opt-in: %v\n%s", env, err, out)
+		}
+	}
+	// With environment overrides on, an environment variable named after the
+	// guard's own must have no effect: the guard is refused or still holds.
+	for _, name := range []string{"household-check", "household-in-env", "household-env-pattern", "seed-check", "worker-check", "is-ident", "exact", "spread", "drop-chars", "HOUSEHOLD_DB", "DIGITS"} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, []string{"MAKEFLAGS=e", name + "="}, args...); err == nil {
+				t.Fatalf("%s with -e and %s in the environment must be refused:\n%s", d.name, name, out)
+			}
+		}
+	}
+	// An eval or a MAKEFILES file whose text redefines the guard is refused,
+	// and even if it were read, override keeps the guard's own definitions.
+	mk := filepath.Join(t.TempDir(), "evil.mk")
+	if err := os.WriteFile(mk, []byte("household-check=\nhousehold-in-env=\nseed-check=\nworker-check=\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, env := range [][]string{
+		{"MAKEFILES=" + mk},
+		{"MAKEFLAGS=--eval=household-check="},
+		{"GNUMAKEFLAGS=--eval=household-in-env="},
+	} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, env, args...); err == nil {
+				t.Fatalf("%s with %q must be refused:\n%s", d.name, env, out)
+			}
+		}
+	}
+	for _, d := range destructive {
+		args := append(append([]string{}, d.args...), "DEV_DB=homedashboard", "household-check=", "household-in-env=", "seed-check=")
+		if out, err := runMake(t, nil, args...); err == nil {
+			t.Fatalf("%s must not let the command line redefine the guard:\n%s", d.name, out)
+		}
+	}
+	// The environment must not be able to make the /proc check report nothing:
+	// variables that bash or make read when they start a shell, with an
+	// assignment in MAKEFLAGS that would otherwise be refused.
+	quiet := t.TempDir()
+	if err := os.WriteFile(filepath.Join(quiet, "rc"), []byte("grep() { return 1; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(quiet, "grep"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, quietEnv := range [][]string{
+		{"BASH_ENV=" + filepath.Join(quiet, "rc")},
+		{"SHELLOPTS=noexec"},
+		{"BASH_FUNC_grep%%=() { return 1; }"},
+		{".SHELLFLAGS=-n -c"},
+		{"PATH=" + quiet + ":" + os.Getenv("PATH")},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=yes \xff"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k \xff HOUSEHOLD_OK=yes"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=y\xffes"},
+		{"LANG=C.UTF-8", "LC_CTYPE=C.UTF-8", "MAKEFLAGS=-k HOUSEHOLD_OK=yes \xc3("},
+		{"LANG=en_US.UTF-8", "LC_CTYPE=en_US.UTF-8", "MAKEFLAGS=-k \xc3( HOUSEHOLD_OK=yes"},
+	} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			env := append([]string{"MAKEFLAGS=HOUSEHOLD_OK=yes"}, quietEnv...)
+			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "The environment sets make up to skip this check") {
 				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
 			}
 		}

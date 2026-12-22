@@ -134,3 +134,54 @@ func (db *DB) DeviceTouch(ctx context.Context, id int64) error {
 	return Exec(ctx, db, fmt.Sprintf("touch device %d", id),
 		`UPDATE devices SET last_seen_at = $2 WHERE id = $1`, id, db.Now())
 }
+
+// DeviceEnrolCodeAdd stores the hash of a new enrol code for a live device.
+// Codes it had before stop working: the newest link is the only one.
+func (db *DB) DeviceEnrolCodeAdd(ctx context.Context, deviceID int64, codeHash string, expiresAt time.Time) error {
+	return db.InTx(ctx, func(tx Tx) error {
+		now := db.Now()
+		if err := ExecOne(ctx, tx, fmt.Sprintf("find device %d", deviceID),
+			`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE`, deviceID); err != nil {
+			return err
+		}
+		if err := Exec(ctx, tx, "retire old enrol codes",
+			`UPDATE device_enrol_codes SET used_at = $2 WHERE device_id = $1 AND used_at IS NULL`, deviceID, now); err != nil {
+			return err
+		}
+		return Exec(ctx, tx, "add enrol code",
+			`INSERT INTO device_enrol_codes (device_id, code_hash, expires_at, created_at) VALUES ($1, $2, $3, $4)`,
+			deviceID, codeHash, expiresAt, now)
+	})
+}
+
+// DeviceEnrolRedeem uses up an enrol code and gives its device a new token,
+// ending any PIN session on it, all in one transaction. ErrNotFound when the
+// code is unknown, used, expired or its device is revoked: the caller cannot
+// tell which. Of two redeems of one code at once, exactly one succeeds.
+func (db *DB) DeviceEnrolRedeem(ctx context.Context, codeHash, newTokenHash string) (Device, error) {
+	var d Device
+	err := db.InTx(ctx, func(tx Tx) error {
+		now := db.Now()
+		id, err := QueryOne(ctx, tx, "redeem enrol code", func(r Row) (int64, error) {
+			var id int64
+			err := r.Scan(&id)
+			return id, err
+		}, `
+			UPDATE device_enrol_codes c SET used_at = $2
+			FROM devices d
+			WHERE c.code_hash = $1 AND c.used_at IS NULL AND c.expires_at > $2
+			  AND d.id = c.device_id AND d.revoked_at IS NULL
+			RETURNING c.device_id`, codeHash, now)
+		if err != nil {
+			return err
+		}
+		d, err = QueryOne(ctx, tx, "set token on enrol", scanDevice, `
+			UPDATE devices SET token_hash = $2 WHERE id = $1 AND revoked_at IS NULL
+			RETURNING `+deviceColumns, id, newTokenHash)
+		if err != nil {
+			return err
+		}
+		return db.PinSessionEndForDeviceTx(ctx, tx, id)
+	})
+	return d, err
+}

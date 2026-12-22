@@ -200,26 +200,26 @@ func TestWhosePINRules(t *testing.T) {
 	ts := newTestServer(t)
 	ctx := t.Context()
 	alex, jo, fi := ts.Person(t, "Alex"), ts.Person(t, "Jo"), ts.Person(t, "Fi")
-	asColton := ts.AsPerson(t, alex.ID)
+	asAlex := ts.AsPerson(t, alex.ID)
 	admin := ts.AsService(t, auth.ScopeAdmin)
 
 	pinPath := func(id int64) string { return "/api/v1/people/" + itoa(id) + "/pin" }
-	haleyInput := func() wire.PersonInput {
+	joInput := func() wire.PersonInput {
 		return wire.PersonInput{Name: "Jo", Initial: "J", Color: "#ffb3d4", Role: "parent", SortOrder: 2, Active: true}
 	}
 
 	// Jo has no PIN yet: any parent can set her up, including her role
 	// and sign-in name.
-	in := haleyInput()
+	in := joInput()
 	in.SSOSubject = kit.Ptr("jo")
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "4321"}), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, jo.ID); !stored.HasPin() {
 		t.Fatal("the PIN was not stored")
 	}
 
 	// Now she has one, and it is hers alone.
-	const onlyHaley = "Only Jo can change this."
+	const onlyJo = "Only Jo can change this."
 	refusals := []struct {
 		name   string
 		client *apitest.Client
@@ -227,24 +227,24 @@ func TestWhosePINRules(t *testing.T) {
 		path   string
 		body   any
 	}{
-		{"another parent sets her PIN", asColton, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}},
-		{"another parent clears her PIN", asColton, http.MethodDelete, pinPath(jo.ID), nil},
-		{"another parent makes her a kid", asColton, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
-			in := haleyInput()
+		{"another parent sets her PIN", asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}},
+		{"another parent clears her PIN", asAlex, http.MethodDelete, pinPath(jo.ID), nil},
+		{"another parent makes her a kid", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
+			in := joInput()
 			in.SSOSubject = kit.Ptr("jo")
 			in.Role = "kid"
 			return in
 		}()},
-		{"another parent takes her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
-			in := haleyInput()
+		{"another parent takes her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
+			in := joInput()
 			in.SSOSubject = kit.Ptr("alex")
 			return in
 		}()},
-		{"another parent clears her sign-in name", asColton, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), haleyInput()},
+		{"another parent clears her sign-in name", asAlex, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), joInput()},
 		{"an admin token sets her PIN", admin, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "0000"}},
 		{"an admin token clears her PIN", admin, http.MethodDelete, pinPath(jo.ID), nil},
 		{"an admin token changes her role", admin, http.MethodPut, "/api/v1/people/" + itoa(jo.ID), func() wire.PersonInput {
-			in := haleyInput()
+			in := joInput()
 			in.SSOSubject = kit.Ptr("jo")
 			in.Role = "kid"
 			return in
@@ -256,7 +256,7 @@ func TestWhosePINRules(t *testing.T) {
 			t.Errorf("%s: status %d, want 403", r.name, resp.StatusCode)
 			continue
 		}
-		if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != onlyHaley {
+		if got := apitest.Decode[apitest.Problem](t, resp).Detail; got != onlyJo {
 			t.Errorf("%s: detail %q", r.name, got)
 		}
 	}
@@ -266,32 +266,32 @@ func TestWhosePINRules(t *testing.T) {
 	}
 
 	// The rest of her is still any parent's to edit: her colour, her place.
-	in = haleyInput()
+	in = joInput()
 	in.SSOSubject = kit.Ptr("jo")
 	in.Color = "#abcdef"
 	in.SortOrder = 5
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in), http.StatusOK)
 
 	// She can do all of it herself.
-	asHaley := ts.AsPerson(t, jo.ID)
-	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), haleyInput()), http.StatusOK)
-	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
+	asJo := ts.AsPerson(t, jo.ID)
+	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), joInput()), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
 	// A new PIN signs her out everywhere, this screen included.
-	if s := getSession(t, asHaley); s.Kind != "device" {
+	if s := getSession(t, asJo); s.Kind != "device" {
 		t.Fatalf("after changing her PIN she should be signed out: %+v", s)
 	}
-	asHaley = ts.AsPerson(t, jo.ID)
-	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodDelete, pinPath(jo.ID), nil), http.StatusNoContent)
+	asJo = ts.AsPerson(t, jo.ID)
+	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodDelete, pinPath(jo.ID), nil), http.StatusNoContent)
 	if stored, _ := ts.DB.PersonGet(ctx, jo.ID); stored.HasPin() {
 		t.Fatal("her PIN was not cleared")
 	}
 	// With no PIN she is once more any parent's to set up.
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "1111"}), http.StatusNoContent)
 
 	// A kid is any parent's to set up, PIN or no PIN, and a PIN makes them
 	// themselves and nothing more.
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "2468"}), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
 	apitest.WantStatus(t, apitest.Do(t, admin, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "1357"}), http.StatusNoContent)
 	wall := ts.AsDevice(t)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "1357"}), http.StatusOK)
@@ -299,13 +299,13 @@ func TestWhosePINRules(t *testing.T) {
 		t.Fatalf("a kid with a PIN: %+v", s)
 	}
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "0000"}), http.StatusForbidden)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodDelete, pinPath(fi.ID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodDelete, pinPath(fi.ID), nil), http.StatusNoContent)
 
 	// Validation and unknown people.
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
-	apitest.WantStatus(t, apitest.Do(t, asColton, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(fi.ID), wire.SetPin{PIN: "12345678901"}), http.StatusUnprocessableEntity)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodPut, pinPath(999_999), wire.SetPin{PIN: "1234"}), http.StatusNotFound)
+	apitest.WantStatus(t, apitest.Do(t, asAlex, http.MethodDelete, pinPath(999_999), nil), http.StatusNotFound)
 }
 
 // leftSource is a to-do source with a fixed list, for the left counts.

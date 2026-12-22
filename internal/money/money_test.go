@@ -652,13 +652,13 @@ func connectedBudget(t *testing.T) *apitest.Env {
 func TestTheBudgetIsNotConnectedForAChild(t *testing.T) {
 	t.Parallel()
 	env := connectedBudget(t)
-	fi, err := env.DB.PersonCreate(t.Context(), store.PersonParams{
-		Name: "Sam", Initial: "S", Color: "#12b886", Role: "kid", SortOrder: 9, Active: true,
+	kai, err := env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Kai", Initial: "K", Color: "#12b886", Role: "kid", SortOrder: 9, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", map[string]any{"personId": fi.ID})
+	resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", map[string]any{"personId": kai.ID})
 	apitest.WantStatus(t, resp, http.StatusConflict)
 	if n := authorizations(t, env); n != 0 {
 		t.Fatalf("%d authorizations were kept for a child", n)

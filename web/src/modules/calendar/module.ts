@@ -1,8 +1,16 @@
 import { IconCalendar } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { CalendarPage } from './CalendarPage';
-import { calendarSheet, dayWidget, monthWidget, weekWidget } from './widgets';
+import {
+  calendarSheet,
+  dayWidget,
+  monthWidget,
+  timerWidget,
+  weatherWidget,
+  weekWidget,
+} from './widgets';
 import { CalendarAdmin } from './CalendarAdmin';
+import { SoundsAdmin } from './SoundsAdmin';
 
 /**
 Today, the week ahead and the month.
@@ -12,7 +20,7 @@ export const calendarModule = defineModule({
   name: 'Calendar',
   nav: { to: '/calendar', label: 'Calendar', icon: IconCalendar },
   routes: [{ path: '/calendar', Component: CalendarPage }],
-  widgets: [dayWidget, weekWidget, monthWidget],
+  widgets: [dayWidget, weekWidget, monthWidget, weatherWidget, timerWidget],
   sheets: [calendarSheet],
   admin: [
     {
@@ -20,6 +28,12 @@ export const calendarModule = defineModule({
       label: 'Calendar',
       about: 'Which calendars feed the wall and what they show.',
       Component: CalendarAdmin,
+    },
+    {
+      path: 'sounds',
+      label: 'Sounds',
+      about: 'Chimes before events, mute and quiet hours.',
+      Component: SoundsAdmin,
     },
   ],
 });

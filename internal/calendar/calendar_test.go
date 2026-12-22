@@ -334,7 +334,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	}
 
 	env := moduletest.New(t, options[0], options[1], secrets)
-	coltonID, haleyID := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+	alexID, joID := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
 	feeds := func(t *testing.T) map[string]wire.CalendarFeed {
 		t.Helper()
 		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)
@@ -382,8 +382,8 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	}
 	found := feeds(t)
 	if len(found) != 2 || found["Alex"].Shows != "hidden" || found["Family"].Shows != "hidden" ||
-		found["Alex"].PersonID == nil || *found["Alex"].PersonID != coltonID || found["Family"].PersonID != nil ||
-		*found["Family"].ReadAsPersonID != coltonID {
+		found["Alex"].PersonID == nil || *found["Alex"].PersonID != alexID || found["Family"].PersonID != nil ||
+		*found["Family"].ReadAsPersonID != alexID {
 		t.Fatalf("feeds after Alex connected: %+v", found)
 	}
 	if got := week(t); len(got) != 0 {
@@ -405,7 +405,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	if got := published(); !slices.Contains(got, "calendar.feed_changed: calendar") || !slices.Contains(got, "integration.synced: calendar") {
 		t.Fatalf("published after showing a calendar: %v", got)
 	}
-	shownAs := set(t, found["Alex"].ID, wire.CalendarFeedInput{Shows: "busy", PersonID: &coltonID})
+	shownAs := set(t, found["Alex"].ID, wire.CalendarFeedInput{Shows: "busy", PersonID: &alexID})
 	apitest.WantStatus(t, shownAs, http.StatusOK)
 	if got := apitest.Decode[wire.CalendarFeed](t, shownAs); got.Shows != "busy" || got.SyncedAt == nil {
 		t.Fatalf("after showing Alex's as busy: %+v", got)
@@ -431,7 +431,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 		practice.IsMasked || len(practice.PersonIDs) != 0 || practice.Kind != "event" || practice.TimeLabel == "" {
 		t.Fatalf("the practice: %+v", practice)
 	}
-	if !busy.IsMasked || busy.IsFamily || !slices.Equal(busy.PersonIDs, []int64{coltonID}) ||
+	if !busy.IsMasked || busy.IsFamily || !slices.Equal(busy.PersonIDs, []int64{alexID}) ||
 		!busy.Start.Equal(time.Date(2026, 12, 16, 15, 30, 0, 0, time.UTC)) {
 		t.Fatalf("the busy time: %+v", busy)
 	}
@@ -456,11 +456,11 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 		apitest.WantStatus(t, resp, http.StatusOK)
 		return apitest.Decode[wire.CalendarEventList](t, resp).Events
 	}
-	philipID := env.Person(t, "Fi").ID
+	fiID := env.Person(t, "Fi").ID
 	// Given to one child, it leaves the wall and every other child: its
 	// events are not sent, and one asked for by id is not there.
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/visibility/"+family,
-		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philipID}}), http.StatusOK)
+		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fiID}}), http.StatusOK)
 	atWall := weekAs(env.AsDevice(t))
 	if len(atWall) >= len(events) {
 		t.Fatalf("the wall still has a calendar that is one child's: %v", titles(atWall))
@@ -471,9 +471,9 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 		}
 		path := fmt.Sprintf("/api/v1/calendar/events/%d", e.EntryID)
 		apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodGet, path, nil), http.StatusNotFound)
-		apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, philipID), http.MethodGet, path, nil), http.StatusOK)
+		apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, fiID), http.MethodGet, path, nil), http.StatusOK)
 	}
-	if got := weekAs(env.AsPerson(t, philipID)); len(got) != len(events) {
+	if got := weekAs(env.AsPerson(t, fiID)); len(got) != len(events) {
 		t.Fatalf("the child it was given to: %v", titles(got))
 	}
 	if got := weekAs(env.AsPerson(t, env.Person(t, "Wren").ID)); len(got) != len(atWall) {
@@ -489,7 +489,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	if got := weekAs(env.AsDevice(t)); len(got) != 0 {
 		t.Fatalf("the wall, with every calendar the parents': %v", titles(got))
 	}
-	if got := weekAs(env.AsPerson(t, philipID)); len(got) != len(events)-len(atWall) {
+	if got := weekAs(env.AsPerson(t, fiID)); len(got) != len(events)-len(atWall) {
 		t.Fatalf("the child, with only the one calendar: %v", titles(got))
 	}
 	for _, thing := range []string{family, "calendar.feeds"} {
@@ -502,10 +502,10 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 
 	// Jo connects her own account. Her calendar is added; the family
 	// calendar they share is still one feed, read through Alex's.
-	apitest.Authorize(t, env.AsPerson(t, haleyID), calendar.Google, "code-jo")
+	apitest.Authorize(t, env.AsPerson(t, joID), calendar.Google, "code-jo")
 	found = feeds(t)
-	if len(found) != 3 || *found["Jo"].PersonID != haleyID || *found["Jo"].ReadAsPersonID != haleyID ||
-		*found["Family"].ReadAsPersonID != coltonID || found["Family"].Shows != "everything" {
+	if len(found) != 3 || *found["Jo"].PersonID != joID || *found["Jo"].ReadAsPersonID != joID ||
+		*found["Family"].ReadAsPersonID != alexID || found["Family"].Shows != "everything" {
 		t.Fatalf("feeds after Jo connected: %+v", found)
 	}
 	if got := find(t, env); got.State != "connected" || len(got.Accounts) != 2 {
@@ -603,8 +603,8 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	for _, account := range revoked.Accounts {
 		states[account.PersonID] = account
 	}
-	if revoked.Failure != "It needs connecting again." || states[coltonID].State != "connected" ||
-		states[haleyID].State != "failing" || states[haleyID].Failure != "It needs connecting again." {
+	if revoked.Failure != "It needs connecting again." || states[alexID].State != "connected" ||
+		states[joID].State != "failing" || states[joID].Failure != "It needs connecting again." {
 		t.Fatalf("after Jo took her permission back: %+v", revoked)
 	}
 
@@ -645,7 +645,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 
 	// She connects again, and it is whole.
 	fake.set(func(f *fakeGoogle) { f.revoked["jo"] = false })
-	apitest.Authorize(t, env.AsPerson(t, haleyID), calendar.Google, "code-jo")
+	apitest.Authorize(t, env.AsPerson(t, joID), calendar.Google, "code-jo")
 	if got := find(t, env); got.State != "connected" || len(notices()) != 0 {
 		t.Fatalf("after Jo connected again: %+v", got)
 	}
@@ -653,7 +653,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	// Alex disconnects. The calendar they share stays on the wall as it
 	// was set, and Jo's next sync takes it over.
 	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodDelete,
-		fmt.Sprintf("/api/v1/integrations/google_calendar/accounts/%d", coltonID), nil), http.StatusOK)
+		fmt.Sprintf("/api/v1/integrations/google_calendar/accounts/%d", alexID), nil), http.StatusOK)
 	if found = feeds(t); found["Family"].ReadAsPersonID != nil || found["Family"].Shows != "everything" {
 		t.Fatalf("the family feed after Alex disconnected: %+v", found["Family"])
 	}
@@ -661,7 +661,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 	if err := tick(t, env); err != nil {
 		t.Fatal(err)
 	}
-	if found = feeds(t); found["Family"].ReadAsPersonID == nil || *found["Family"].ReadAsPersonID != haleyID ||
+	if found = feeds(t); found["Family"].ReadAsPersonID == nil || *found["Family"].ReadAsPersonID != joID ||
 		found["Family"].Shows != "everything" {
 		t.Fatalf("the family feed after Jo's sync: %+v", found["Family"])
 	}

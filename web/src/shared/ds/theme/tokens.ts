@@ -196,6 +196,19 @@ Heading sizes in px at the phone scale. h1 is the clock and the big numbers.
 */
 export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as const;
 
+/**
+Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
+text parts draw these instead of the sizes above. Moving a role is one edit, here.
+The owner, 22 December: phone text was too big.
+*/
+export const phoneTypePx = {
+  pageTitle: 24,
+  itemName: 16,
+  bigNumber: 22,
+  body: 14,
+  label: 11,
+} as const;
+
 export const spacingPx = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
 
 export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
@@ -262,3 +275,26 @@ The outline of a bar or segment: thin, so the fill still shows inside 6px.
 export const barLinePx = 1;
 
 export const rootFontSize = 'clamp(16px, 0.9vw, 36px)';
+
+/**
+A size that is full on the wall (2560 wide) and shrinks with the screen, to
+`floor` of itself on a phone. For the few things that must stay big on the
+wall and still fit a phone: a countdown, a headline on a card.
+*/
+export const fitToScreen = (size: number, floor = 0.35) =>
+  `clamp(${Math.round(size * floor)}px, ${(size / 25.6).toFixed(2)}vw, ${size}px)`;
+
+/**
+The sound cards and timers, sized for the wall.
+*/
+export const soundSize = { ring: 200, time: 72, headline: 88, notice: 72, preset: 120 } as const;
+
+/**
+The loud borders: a callout's edge, and the thin frame an alarm pulses in.
+*/
+export const soundBorder = { callout: '6px', frame: 'min(8px, 1vw)' } as const;
+
+/**
+How wide a card's text and buttons want to be before they wrap under the ring.
+*/
+export const soundBasis = { text: '1 1 200px', action: '1 1 160px' } as const;

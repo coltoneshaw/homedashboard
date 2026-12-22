@@ -36,7 +36,7 @@ func TestPeopleLifecycle(t *testing.T) {
 	db := storetest.Open(t)
 	ctx := t.Context()
 
-	birthday := dates.New(2017, time.January, 23)
+	birthday := dates.New(2016, time.January, 1)
 	subject := "fi@example.test"
 	fi, err := db.PersonCreate(ctx, store.PersonParams{
 		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: "kid",

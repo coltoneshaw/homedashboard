@@ -1,5 +1,5 @@
 import { defineSheet, defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { DAY, FULL, MONTH, WEEK } from './calendarBoardIds';
+import { DAY, FULL, MONTH, TIMER, WEEK } from './calendarBoardIds';
 import {
   CalendarSheet,
   DayPreview,
@@ -9,7 +9,10 @@ import {
   WeekPreview,
   WeekTile,
 } from './CalendarTiles';
+import { TimerPreview, TimerTile } from './TimerTile';
 import type { DaySettings } from './CalendarTiles';
+import { WeatherPreview, WeatherTile } from './WeatherTile';
+import type { WeatherSettings } from './WeatherTile';
 
 const noEvents = { 'GET /calendar/events': () => ({ events: [] }) };
 
@@ -53,4 +56,59 @@ export const monthWidget = defineWidget({
   Component: MonthTile,
 });
 
+export const weatherWidget = defineWidget({
+  id: 'calendar.weather',
+  name: 'Weather',
+  sizes: ['2x1', '1x1', '1x2', '2x2', '3x2', '4x1'],
+  ...fieldSettings<WeatherSettings>({
+    defaults: { place: '', units: 'F', showForecast: true },
+    fields: [
+      {
+        kind: 'text',
+        key: 'place',
+        label: 'Label',
+        description: 'A name shown on the tile. The forecast is for the place set in Admin.',
+      },
+      {
+        kind: 'select',
+        key: 'units',
+        label: 'Temperature',
+        options: [
+          { value: 'F', label: 'Fahrenheit' },
+          { value: 'C', label: 'Celsius' },
+        ],
+      },
+      { kind: 'switch', key: 'showForecast', label: 'Show the days after today' },
+    ],
+  }),
+  emptyState: {
+    'GET /weather': () => ({
+      connected: false,
+      observedAt: '',
+      tempF: 0,
+      feelsF: 0,
+      sky: 'sun',
+      summary: '',
+      highF: 0,
+      lowF: 0,
+      windMph: 0,
+      humidityPct: 0,
+      rainPct: 0,
+      hours: [],
+      days: [],
+    }),
+  },
+  Preview: WeatherPreview,
+  Component: WeatherTile,
+});
+
 export const calendarSheet = defineSheet({ id: FULL, Component: CalendarSheet });
+
+export const timerWidget = defineWidget({
+  id: TIMER,
+  name: 'Timer',
+  sizes: ['3x2'],
+  parse: noSettings,
+  Preview: TimerPreview,
+  Component: TimerTile,
+});

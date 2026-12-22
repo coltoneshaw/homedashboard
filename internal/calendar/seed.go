@@ -36,7 +36,15 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		feeds[who] = f.ID
 	}
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
+	today := func(hour int) time.Time { return env.At(env.Today, hour, 0) }
+	// Today's own: relative to the clock's day, not the week, so Today's leave
+	// times and tomorrow's plan answer something whatever day it is seeded.
+	near := func(offset, hour int) time.Time { return env.At(env.Today.AddDays(offset), hour, 0) }
 	samples := []event{
+		{FeedID: feeds["Jo"], Ref: "school-run", Title: "School run", StartsAt: near(0, 8), EndsAt: near(0, 9), Location: "Maple Street School"},
+		{FeedID: feeds["Alex"], Ref: "standup", Title: "Team stand-up", StartsAt: near(0, 9), EndsAt: near(0, 10)},
+		{FeedID: feeds["Alex"], Ref: "tomorrow-eye-test", Title: "Eye test", StartsAt: near(1, 9), EndsAt: near(1, 10), Location: "Clear Optics"},
+		{FeedID: feeds["Jo"], Ref: "tomorrow-swim", Title: "Swim class", StartsAt: near(1, 16), EndsAt: near(1, 17), Location: "Rec centre"},
 		{FeedID: feeds["Alex"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10), Location: "Smile Dental"},
 		{FeedID: feeds["Jo"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21), Location: "Luigi's"},
 		// The same event on both calendars, written a little differently.
@@ -45,6 +53,11 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		{FeedID: feeds["Jo"], Ref: "piano", Title: "Piano lesson", StartsAt: day(4, 16), EndsAt: day(4, 17), Location: "Music school"},
 		{FeedID: feeds["Alex"], Ref: "council", Title: "Council meeting", StartsAt: day(5, 18), EndsAt: day(5, 20), Location: "Town hall"},
 		{FeedID: feeds["Alex"], Ref: "conference", Title: "Conference", StartsAt: day(8, 0), EndsAt: day(10, 0), AllDay: true, Location: "Denver"},
+		// Today: the same event on both calendars (the Day tile's merged block), and
+		// one more of the same name at another time, which stays a separate event.
+		{FeedID: feeds["Alex"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
+		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Fi", StartsAt: today(17), EndsAt: today(18), Location: "Rec centre"},
 		// A health calendar: it goes out as "Appointment", with no place.
 		{FeedID: feeds["Jo health"], Ref: "checkup", Title: "Jo's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
 	}

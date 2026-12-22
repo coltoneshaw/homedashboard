@@ -40,6 +40,7 @@ export function GoalsPage() {
 
   return (
     <Page
+      isSample
       title={person ? `${person.name}'s goals · ${sampleYear.year}` : `Goals · ${sampleYear.year}`}
       {...(person ? { parent: '/goals' } : {})}
       faces={{
