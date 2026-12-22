@@ -6,8 +6,8 @@ import "time"
 type CalendarEvent struct {
 	// ID names the event among the ones in the same answer.
 	ID string `json:"id"`
-	// Title is what it is, or "Busy" for an event of a calendar that only
-	// shows its times.
+	// Title is what it is, "Busy" for an event of a calendar that only
+	// shows its times, or "Appointment" for a health one.
 	Title string    `json:"title"`
 	Start time.Time `json:"start"`
 	End   time.Time `json:"end"`
@@ -18,6 +18,13 @@ type CalendarEvent struct {
 	IsFamily bool `json:"isFamily"`
 	// IsMasked is true when the words were left out.
 	IsMasked bool `json:"isMasked"`
+	// IsHealth is true for an event of a calendar a parent marked as health.
+	// It is sent as "Appointment" with no place; the sheet shows "Private
+	// details hidden".
+	IsHealth bool `json:"isHealth"`
+	// Location is where it is. Empty when there is none, when the words were
+	// left out, and for a health event.
+	Location string `json:"location"`
 	// PersonIDs are whose it is; empty for everyone's.
 	PersonIDs []int64 `json:"personIds"`
 	// Kind is event, travel, special_date or goal.
@@ -56,7 +63,7 @@ type CalendarEventDetail struct {
 	Event CalendarEvent `json:"event"`
 	// Location is where it is, Notes what its calendar says about it, as
 	// words alone, and Link its page in that calendar. All empty when the
-	// words were left out.
+	// words were left out, and for a health event.
 	Location string `json:"location"`
 	Notes    string `json:"notes"`
 	Link     string `json:"link"`
@@ -130,6 +137,9 @@ type CalendarFeed struct {
 	// Shows is everything, busy (its times without its words) or hidden
 	// (kept off the wall, and not read).
 	Shows string `json:"shows" enum:"everything,busy,hidden" tstype:"'everything' | 'busy' | 'hidden'"`
+	// IsHealth is true when every event of it goes out as "Appointment" with
+	// no place, notes, link or guests.
+	IsHealth bool `json:"isHealth"`
 	// ReadAsPersonID is the parent whose connection it is read through.
 	// Left out when that parent has disconnected.
 	ReadAsPersonID *int64 `json:"readAsPersonId,omitempty"`
@@ -149,4 +159,6 @@ type CalendarFeedInput struct {
 	// PersonID is whose it is on the wall. Left out, everyone's.
 	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
 	Shows    string `json:"shows" enum:"everything,busy,hidden" tstype:"'everything' | 'busy' | 'hidden'"`
+	// IsHealth marks the calendar as health. Left out, it stays as it is.
+	IsHealth *bool `json:"isHealth,omitempty"`
 }
