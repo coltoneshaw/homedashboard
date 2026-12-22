@@ -1,4 +1,4 @@
-/* One row at every width. The screens scroll along it when they do not all fit. */
+/* The screens scroll along their row when they do not all fit. */
 .bar {
   min-width: 0;
 }
@@ -34,8 +34,22 @@ reach (data-more): that is the cue that it scrolls. At the end it stops.
 }
 
 @media (max-width: 48em) {
-  /* A smaller face and no gap to spare, so the faces take little of the one row. */
+  /*
+  On a phone the dock is two rows: the screens across the full width (they
+  scroll along it), the faces under them. Side by side the faces covered
+  every screen after the third.
+  */
+  .bar {
+    flex-wrap: wrap !important;
+  }
+
+  .items {
+    flex: 1 1 100%;
+  }
+
   .faces {
+    flex: 1 1 100%;
+    justify-content: space-between;
     gap: var(--mantine-spacing-xs);
   }
 

@@ -32,7 +32,7 @@ const findOverflow = `(() => {
 const pageIsWider = `document.documentElement.scrollWidth > document.documentElement.clientWidth`;
 
 for (const target of pages) {
-  test(`${target.name} at 390 px: no text is cut off and the dock is one row`, async ({
+  test(`${target.name} at 390 px: no text is cut off and the dock keeps its faces off the screens`, async ({
     page,
     asParent,
   }, info) => {
@@ -50,8 +50,12 @@ for (const target of pages) {
     const box = await dock.boundingBox();
     const link = await dock.getByRole('link').first().boundingBox();
     if (!box || !link) throw new Error('the dock is not on the page');
-    // One row: no taller than a screen link and its padding twice over.
-    expect(box.height).toBeLessThan(link.height * 2);
+    // Two rows at most: the screens, and the faces under them.
+    expect(box.height).toBeLessThan(link.height * 3);
+    // The faces sit under the screens and cover none of them.
+    const face = await dock.getByRole('button').first().boundingBox();
+    if (!face) throw new Error('the dock has no face');
+    expect(face.y).toBeGreaterThanOrEqual(link.y + link.height);
     // In view without scrolling the page.
     expect(box.y + box.height).toBeLessThanOrEqual(844 + 1);
     expect(await page.evaluate<boolean>(pageIsWider)).toBe(false);
