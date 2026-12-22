@@ -59,6 +59,13 @@ Counts only. Never write a real category, payee, account name or amount into a f
 - `make db-up db-create migrate`, then `make dev`, or `make preview` for another device.
 - Read `CLAUDE.md`, `docs/money/README.md` and `docs/visibility.md` first.
 
+## Deploy note
+
+- The integration key changed from `budget` to `ynab`. Migration 00031 deletes any YNAB connection made under the old key (its sealed token and its settings), because nothing declares `budget` any more and Admin could not show or disconnect it.
+- After deploying, a parent must reconnect YNAB in Admin.
+- A parent should also revoke the old authorization in YNAB's own settings (Account settings, authorized applications), since deleting our copy of the token does not revoke it at YNAB.
+- A database that never had `budget` is unaffected.
+
 ## Gotchas
 
 - Node: `export PATH="$HOME/.local/node-v26/bin:$PATH"`; yarn through corepack only.
