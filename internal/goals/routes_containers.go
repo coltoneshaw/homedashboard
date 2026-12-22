@@ -328,18 +328,18 @@ func (s *Service) putAwayContainer(ctx context.Context, in *putAwayInput) (*cont
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if len(in.Body.Goals) > 0 {
-		// This phase puts away only what holds nothing open; the per-goal
-		// lines are phase 6's.
-		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid(sentenceStillRunning))
-	}
 	at := s.deps.Clock.Now()
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
-		if err := putAwayRule(ctx, tx, v.tree, c.ID); err != nil {
+		// The row first, so two puts away of one container take turns.
+		locked, err := lockContainer(ctx, tx, c.ID)
+		if err != nil {
+			return fmt.Errorf("goals: put away %d: %w", c.ID, err)
+		}
+		plan, err := s.planPutAway(ctx, tx, v, locked, in.Body.Goals)
+		if err != nil {
 			return err
 		}
-		_, err := setContainerPutAway(ctx, tx, c.ID, v.today, at)
-		return err
+		return s.putAway(ctx, tx, v, locked, plan, at)
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)

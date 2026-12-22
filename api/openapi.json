@@ -2585,6 +2585,73 @@
         ],
         "type": "object"
       },
+      "GoalPutAwayGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "container": {
+            "$ref": "#/components/schemas/GoalContainer"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPutAwayRow"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "goals"
+        ],
+        "type": "object"
+      },
+      "GoalPutAwayList": {
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPutAwayGroup"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "groups",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalPutAwayRow": {
+        "additionalProperties": false,
+        "properties": {
+          "canRepeat": {
+            "type": "boolean"
+          },
+          "endedLabel": {
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "keptIn": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "endedLabel",
+          "keptIn",
+          "canRepeat"
+        ],
+        "type": "object"
+      },
       "GoalRecord": {
         "additionalProperties": false,
         "properties": {
@@ -2606,6 +2673,55 @@
         },
         "required": [
           "marks"
+        ],
+        "type": "object"
+      },
+      "GoalRepeatInput": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "isSeenByMoreAccepted": {
+            "type": "boolean"
+          },
+          "isStreakKept": {
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/GoalRepeatTarget"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "GoalRepeatTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "targetMilli"
         ],
         "type": "object"
       },
@@ -7601,6 +7717,50 @@
         "x-module": "goals"
       }
     },
+    "/goal-put-away": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery put-away container the reader may see, newest first, with the goals that were in it on the day it was put away, scored as of that day; then one last group of closed goals whose container is still live. Archived goals are not in it.",
+        "operationId": "list-goal-put-away",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalPutAwayList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The Put away list",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
     "/goal-resets/{monday}": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA plain read: nothing starts a reset and no row is written. The path value is any day; the answer is for the latest Monday-to-Sunday week that ends on or before it, and its monday says which.",
@@ -8810,6 +8970,80 @@
           }
         ],
         "summary": "Close a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
+      }
+    },
+    "/goals/{id}/repeat": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMakes the next goal of the series: the same goal over the same length again, from the day after this one ends. The old goal is closed with its real outcome by its own call.",
+        "operationId": "create-goal-repeat",
+        "parameters": [
+          {
+            "description": "The goal to do again.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal to do again.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalRepeatInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Do a goal again",
         "tags": [
           "Goals"
         ],

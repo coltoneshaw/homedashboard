@@ -1151,6 +1151,110 @@ export interface GoalLookback {
 }
 
 //////////
+// source: goals_putaway.go
+
+/**
+ * GoalPutAwayChoice is what becomes of one open goal inside a container
+ * being put away: it is closed with an outcome, or kept going in another
+ * container. A line carries one of the two.
+ */
+export interface GoalPutAwayChoice {
+  goalId: number /* int64 */;
+  outcome?: 'reached' | 'missed' | 'dropped';
+  containerId?: number /* int64 */;
+}
+/**
+ * GoalContainerPutAwayInput puts a container away.
+ */
+export interface GoalContainerPutAwayInput {
+  /**
+   * Goals is a line for every open goal inside, at any depth.
+   */
+  goals: GoalPutAwayChoice[];
+}
+/**
+ * GoalPutAwayRow is one goal in the Put away list.
+ */
+export interface GoalPutAwayRow {
+  goal: Goal;
+  /**
+   * EndedLabel is how it ended, in the server's words: "Reached in
+   * October", "Ended in December · 9 of 12", "Put away with Summer 2026".
+   */
+  endedLabel: string;
+  /**
+   * KeptIn is "Still going in Outdoors" on the row of a goal kept going
+   * when its container was put away. Empty when the reader may not see
+   * where.
+   */
+  keptIn: string;
+  /**
+   * CanRepeat is true when it has an end date and no live goal after it.
+   */
+  canRepeat: boolean;
+}
+/**
+ * GoalPutAwayGroup is the goals of one put-away container, or, with no
+ * container, the closed goals whose container is still live.
+ */
+export interface GoalPutAwayGroup {
+  /**
+   * Container is left out for the last group.
+   */
+  container?: GoalContainer;
+  goals: GoalPutAwayRow[];
+}
+/**
+ * GoalPutAwayList is the answer of GET /goal-put-away.
+ */
+export interface GoalPutAwayList {
+  groups: GoalPutAwayGroup[];
+  /**
+   * IsMoreForParents is true when something was left out for this reader.
+   */
+  isMoreForParents: boolean;
+}
+/**
+ * GoalRepeatTarget is a target for one owner of a goal being done again.
+ */
+export interface GoalRepeatTarget {
+  /**
+   * PersonID is whose; left out for the shared or household number.
+   */
+  personId?: number /* int64 */;
+  targetMilli: number /* int64 */;
+}
+/**
+ * GoalRepeatInput is what a parent says to do a goal again.
+ */
+export interface GoalRepeatInput {
+  /**
+   * DueOn is the new end day; left out, the old length again.
+   */
+  dueOn?: string;
+  /**
+   * ContainerID is where it goes; left out, the old goal's. Required when
+   * that one is put away.
+   */
+  containerId?: number /* int64 */;
+  /**
+   * IsSeenByMoreAccepted says yes to a container that shows the goal to
+   * more people than saw the old one.
+   */
+  isSeenByMoreAccepted?: boolean;
+  /**
+   * Targets replace a track's target, matched by person.
+   */
+  targets?: GoalRepeatTarget[];
+  /**
+   * IsStreakKept says whether the run of weeks goes on. Left out, it is the
+   * household setting when no target differs from the old one, and false
+   * when one does.
+   */
+  isStreakKept?: boolean;
+}
+
+//////////
 // source: goals_reset.go
 
 /**
@@ -1424,26 +1528,6 @@ export interface GoalContainerInput {
    * only.
    */
   seenBy?: GoalSeenBy;
-}
-/**
- * GoalPutAwayChoice is what becomes of one open goal inside a container
- * being put away: it is closed with an outcome, or moved to another
- * container.
- */
-export interface GoalPutAwayChoice {
-  goalId: number /* int64 */;
-  outcome?: 'reached' | 'missed' | 'dropped';
-  containerId?: number /* int64 */;
-}
-/**
- * GoalContainerPutAwayInput puts a container away.
- */
-export interface GoalContainerPutAwayInput {
-  /**
-   * Goals is a choice for every open goal inside. This phase accepts it
-   * only empty.
-   */
-  goals: GoalPutAwayChoice[];
 }
 /**
  * GoalSkipInput skips one window of one goal.

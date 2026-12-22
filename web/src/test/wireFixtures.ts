@@ -71,6 +71,11 @@ import type {
   GoalLookbackLine,
   GoalLookbackRange,
   GoalLookbackTrack,
+  GoalPutAwayGroup,
+  GoalPutAwayList,
+  GoalPutAwayRow,
+  GoalRepeatInput,
+  GoalRepeatTarget,
   GoalReset,
   GoalResetCheckin,
   GoalResetInput,
@@ -1306,6 +1311,32 @@ export function goalLookback(overrides: Partial<GoalLookback> = {}): GoalLookbac
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalPutAwayRow(overrides: Partial<GoalPutAwayRow> = {}): GoalPutAwayRow {
+  return {
+    goal: goal(),
+    endedLabel: 'Put away with Summer 2026',
+    keptIn: '',
+    canRepeat: true,
+    ...overrides,
+  };
+}
+
+export function goalPutAwayGroup(overrides: Partial<GoalPutAwayGroup> = {}): GoalPutAwayGroup {
+  return { container: goalContainer(), goals: [goalPutAwayRow()], ...overrides };
+}
+
+export function goalPutAwayList(overrides: Partial<GoalPutAwayList> = {}): GoalPutAwayList {
+  return { groups: [goalPutAwayGroup()], isMoreForParents: false, ...overrides };
+}
+
+export function goalRepeatTarget(overrides: Partial<GoalRepeatTarget> = {}): GoalRepeatTarget {
+  return { personId: 1, targetMilli: 52_000, ...overrides };
+}
+
+export function goalRepeatInput(overrides: Partial<GoalRepeatInput> = {}): GoalRepeatInput {
+  return { dueOn: '2027-12-31', targets: [goalRepeatTarget()], ...overrides };
 }
 
 // ── Money ───────────────────────────────────────────
