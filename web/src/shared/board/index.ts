@@ -27,6 +27,7 @@ export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
+export { useModuleSettings, useSaveModuleSettings } from './useModuleSettings';
 export { ParentOnly } from './ParentOnly';
 export { useSession } from './useSession';
 export { useThemes } from './useThemes';

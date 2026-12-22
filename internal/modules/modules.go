@@ -16,8 +16,8 @@
 //     off, at boot, at shutdown and when a parent flips the switch.
 //   - events.Sink: it hears every event before the screens do.
 //   - the interfaces in internal/home (TodoSource, DateContributor,
-//     GoalSource, ...): what it offers the screens that show several modules
-//     at once.
+//     ChoreSource, ...): what it offers the screens that show several
+//     modules at once.
 //
 // So a new module is one entry in New, and a new ability of an existing one
 // is a method on its service. The frontend keeps the other half (pages,
@@ -318,9 +318,6 @@ func (r *Registry) connect() {
 			}
 			if v, ok := svc.(home.DinnerSource); ok {
 				src.Dinners = v
-			}
-			if v, ok := svc.(home.GoalSource); ok {
-				src.Goals = v
 			}
 			if v, ok := svc.(home.ChoreSource); ok {
 				src.Chores = v

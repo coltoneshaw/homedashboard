@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import type { Schedule } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
 
 /**
@@ -17,6 +18,10 @@ export interface Placement {
   Whatever the widget keeps for this tile. Read back through the widget's `parse`.
   */
   settings?: unknown;
+  /**
+  When the tile shows. Left out, always.
+  */
+  schedule?: Schedule;
 }
 
 /**

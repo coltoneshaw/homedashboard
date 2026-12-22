@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync/atomic"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -26,12 +27,18 @@ import (
 //     for everyone: it is the screen the whole family, and a visitor, reads.
 //
 // A list leaves out what the viewer may not see, and one thing asked for by
-// id answers as if it were not there (store.ErrNotFound): a viewer learns
-// nothing about what they were not shown.
+// id answers as if it were not there (store.ErrNotFound). What a viewer may
+// be told is one thing, Kept: that something was left out for the parents,
+// with no count and no names.
 type Sight struct {
 	all      bool
 	personID int64
 	rules    map[string]store.VisibilityRule
+	// kept is set once any Can answers no. It is a pointer so that every
+	// copy of the Sight (it is passed by value) records into the same one,
+	// and atomic because one request may ask from more than one goroutine.
+	// It is nil for a parent, who is never refused.
+	kept *atomic.Bool
 }
 
 // Sees reads what the caller of this request may see.
@@ -49,7 +56,7 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 	if err != nil {
 		return Sight{}, fmt.Errorf("kit: sees: %w", err)
 	}
-	s := Sight{rules: make(map[string]store.VisibilityRule, len(rules))}
+	s := Sight{rules: make(map[string]store.VisibilityRule, len(rules)), kept: new(atomic.Bool)}
 	if (viewer.Kind == auth.KindPIN || viewer.Kind == auth.KindSSO) && viewer.Role == auth.RoleKid {
 		s.personID = viewer.PersonID
 	}
@@ -75,10 +82,27 @@ func (s Sight) Can(open bool, chain ...string) bool {
 		case store.AudienceEveryone:
 			return true
 		case store.AudiencePeople:
-			return s.personID != 0 && slices.Contains(rule.PersonIDs, s.personID)
+			return s.answer(s.personID != 0 && slices.Contains(rule.PersonIDs, s.personID))
 		default:
-			return false
+			return s.answer(false)
 		}
 	}
-	return open
+	return s.answer(open)
+}
+
+// Kept says whether this viewer has been refused anything so far: true once
+// any Can has answered no. It is always false for a parent. It says nothing
+// about what was kept back or how much. A list read asks Can only about what
+// the request is about, then reads Kept, so it means "something this
+// request asked for was left out".
+func (s Sight) Kept() bool {
+	return s.kept != nil && s.kept.Load()
+}
+
+// answer answers may, and records it when it is a no.
+func (s Sight) answer(may bool) bool {
+	if !may && s.kept != nil {
+		s.kept.Store(true)
+	}
+	return may
 }
