@@ -857,6 +857,9 @@
           "shortTitle": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
+          },
           "startOn": {
             "format": "date",
             "type": "string"
@@ -1557,6 +1560,18 @@
             ],
             "type": "string"
           },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
+          },
           "revisions": {
             "items": {
               "$ref": "#/components/schemas/GoalRevision"
@@ -1605,6 +1620,9 @@
               "array",
               "null"
             ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/GoalSourceState"
           },
           "startOn": {
             "format": "date",
@@ -1727,6 +1745,12 @@
           "isEdited": {
             "type": "boolean"
           },
+          "isPossibleDuplicate": {
+            "type": "boolean"
+          },
+          "isSuperseded": {
+            "type": "boolean"
+          },
           "isVoided": {
             "type": "boolean"
           },
@@ -1741,7 +1765,8 @@
             "enum": [
               "hand",
               "todo",
-              "reset"
+              "reset",
+              "source"
             ],
             "type": "string"
           },
@@ -1771,6 +1796,8 @@
           "detail",
           "origin",
           "isVoided",
+          "isSuperseded",
+          "isPossibleDuplicate",
           "isEdited",
           "canChange"
         ],
@@ -2018,6 +2045,18 @@
               "year"
             ],
             "type": "string"
+          },
+          "picked": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "type": "object"
           },
           "reason": {
             "maxLength": 300,
@@ -3207,6 +3246,66 @@
         ],
         "type": "object"
       },
+      "GoalSourceState": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
+          "lastReadAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "offerKey": {
+            "type": "string"
+          },
+          "openLabel": {
+            "type": "string"
+          },
+          "openUrl": {
+            "type": "string"
+          },
+          "pausedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "pausedReason": {
+            "enum": [
+              "module_off",
+              "gone"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "partial",
+              "missing",
+              "not_connected",
+              "paused"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "offerKey",
+          "module",
+          "state",
+          "detail",
+          "hand"
+        ],
+        "type": "object"
+      },
       "GoalStep": {
         "additionalProperties": false,
         "properties": {
@@ -3471,6 +3570,12 @@
             ],
             "type": "string"
           },
+          "audience": {
+            "enum": [
+              "parents"
+            ],
+            "type": "string"
+          },
           "blurb": {
             "type": "string"
           },
@@ -3493,6 +3598,15 @@
               "null"
             ]
           },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTypeField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "frames": {
             "items": {
               "type": "string"
@@ -3502,10 +3616,23 @@
               "null"
             ]
           },
+          "hand": {
+            "enum": [
+              "none",
+              "beside"
+            ],
+            "type": "string"
+          },
           "key": {
             "type": "string"
           },
           "label": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "openLabel": {
             "type": "string"
           },
           "periods": {
@@ -3561,6 +3688,39 @@
           "quickAddsMilli",
           "drawings",
           "canCatchUp"
+        ],
+        "type": "object"
+      },
+      "GoalTypeField": {
+        "additionalProperties": false,
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one",
+              "many",
+              "switch"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "help",
+          "kind",
+          "isRequired"
         ],
         "type": "object"
       },

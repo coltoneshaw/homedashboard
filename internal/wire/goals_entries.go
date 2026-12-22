@@ -16,12 +16,18 @@ type GoalEntry struct {
 	Note     string `json:"note"`
 	// Detail is what the goal's type keeps beside the value: reps, minutes.
 	Detail json.RawMessage `json:"detail"`
-	// Origin is where it was logged: by hand, from the to-do list, or at the
-	// weekly reset.
-	Origin string `json:"origin" enum:"hand,todo,reset" tstype:"'hand' | 'todo' | 'reset'"`
+	// Origin is where it was logged: by hand, from the to-do list, at the
+	// weekly reset, or copied from a module's readings (source).
+	Origin string `json:"origin" enum:"hand,todo,reset,source" tstype:"'hand' | 'todo' | 'reset' | 'source'"`
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// IsSuperseded is true for a hand entry that was voided because a fed
+	// entry took its place; it is listed, and not counted.
+	IsSuperseded bool `json:"isSuperseded"`
+	// IsPossibleDuplicate is true for a live hand entry on a day a live fed
+	// entry sits on the same number, so a parent may remove one.
+	IsPossibleDuplicate bool `json:"isPossibleDuplicate"`
 	// IsEdited is true for an entry that has a record of changes.
 	IsEdited bool `json:"isEdited"`
 	// CanChange is true when the reader may edit or remove it now.

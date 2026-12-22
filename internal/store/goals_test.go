@@ -2,9 +2,11 @@ package store_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
 func init() {
@@ -93,4 +95,82 @@ func init() {
 			SELECT c.id, tr.id, 'on_track', 50, $1
 			FROM goal_checkins c JOIN goal_tracks tr ON tr.goal_id = c.goal_id`, at)
 	})
+}
+
+func init() {
+	// 00032_goal_sources.sql: a live source on the goal the 00029 seeder
+	// made, a fed entry from it, and a hand entry voided with
+	// superseded_by_id pointing at the fed entry. The Down's UPDATE then runs
+	// against the row its own first CHECK would refuse.
+	registerRoundTrip("32_goal_sources", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_sources (goal_id, offer_key, module, picked, reads_from, state, state_detail, created_at, updated_at)
+			SELECT g.id, 'example.waterings', 'example', '{"plant":["fern"]}', '2026-12-01', 'ok', 'Read 2 days', $1, $1
+			FROM goals g WHERE g.title = 'Round trip list'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, person_id, origin, voided_at, created_at, updated_at)
+			SELECT tr.goal_id, tr.id, '2026-12-15', 1000, tr.person_id, 'hand', $1, $1, $1
+			FROM goal_tracks tr`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, person_id, origin, source_id, source_ref,
+				created_at, updated_at)
+			SELECT tr.goal_id, tr.id, '2026-12-15', 1000, tr.person_id, 'source', s.id, 'ref-1', $1, $1
+			FROM goal_tracks tr JOIN goal_sources s ON s.goal_id = tr.goal_id`, at)
+		foundationExec(ctx, t, db, `
+			UPDATE goal_entries h SET superseded_by_id = f.id
+			FROM goal_entries f
+			WHERE h.origin = 'hand' AND h.voided_at IS NOT NULL AND f.origin = 'source' AND f.track_id = h.track_id`)
+	})
+}
+
+// TestGoalSourcesGoesUpOverHandEntries runs 00032 on a database that already
+// holds hand entries of every origin, and holds them unchanged after it.
+func TestGoalSourcesGoesUpOverHandEntries(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenUnmigrated(t)
+	ctx := t.Context()
+	if _, err := db.Migrate(ctx, nil); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	names := make([]string, 0, len(roundTripSeeders))
+	for name := range roundTripSeeders {
+		if name < "32_" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		roundTripSeeders[name](ctx, t, db)
+	}
+	if err := db.MigrateDownTo(ctx, nil, 31); err != nil {
+		t.Fatalf("down to 31: %v", err)
+	}
+	for _, origin := range []string{"hand", "todo", "reset"} {
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, person_id, origin, created_at, updated_at)
+			SELECT tr.goal_id, tr.id, '2026-12-16', 2000, tr.person_id, $2, $1, $1 FROM goal_tracks tr`, foundationAt, origin)
+	}
+	const snapshot = `
+		SELECT id::text, goal_id::text, track_id::text, on_date::text, value_milli::text, origin, note, detail::text,
+			coalesce(voided_at::text, '')
+		FROM goal_entries ORDER BY id`
+	before, err := db.RowsForTest(ctx, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before) < 3 {
+		t.Fatalf("want entries of every origin before the Up, got %d rows", len(before))
+	}
+	if _, err := db.Migrate(ctx, nil); err != nil {
+		t.Fatalf("up over hand entries: %v", err)
+	}
+	after, err := db.RowsForTest(ctx, snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.EqualFunc(before, after, slices.Equal[[]string]) {
+		t.Errorf("entries changed by 00032:\nbefore %v\nafter  %v", before, after)
+	}
 }

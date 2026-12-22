@@ -45,6 +45,13 @@ import type {
   GoalContainerList,
   GoalContainerDetail,
   GoalEntry,
+  GoalSourceState,
+  GoalTypeField,
+  GoalChoice,
+  GoalChoiceList,
+  GoalSourceInput,
+  GoalSourceCheckInput,
+  GoalSourceCheck,
   GoalEntryList,
   GoalSeenBy,
   GoalPersonInput,
@@ -1016,6 +1023,50 @@ export function goalType(overrides: Partial<GoalType> = {}): GoalType {
   };
 }
 
+export function goalTypeField(overrides: Partial<GoalTypeField> = {}): GoalTypeField {
+  return {
+    key: 'plants',
+    label: 'Which plants',
+    help: 'Pick the plants that count.',
+    kind: 'many',
+    isRequired: true,
+    ...overrides,
+  };
+}
+
+export function goalSourceState(overrides: Partial<GoalSourceState> = {}): GoalSourceState {
+  return {
+    offerKey: 'example.waterings',
+    module: 'example',
+    state: 'ok',
+    detail: '',
+    hand: 'beside',
+    ...overrides,
+  };
+}
+
+export function goalChoice(overrides: Partial<GoalChoice> = {}): GoalChoice {
+  return { value: 'fern', label: 'Fern', group: '', thing: '', ...overrides };
+}
+
+export function goalChoiceList(overrides: Partial<GoalChoiceList> = {}): GoalChoiceList {
+  return { choices: [goalChoice()], ...overrides };
+}
+
+export function goalSourceInput(overrides: Partial<GoalSourceInput> = {}): GoalSourceInput {
+  return { picked: { plants: ['fern'] }, ...overrides };
+}
+
+export function goalSourceCheckInput(
+  overrides: Partial<GoalSourceCheckInput> = {},
+): GoalSourceCheckInput {
+  return { picked: { plants: ['fern'] }, ...overrides };
+}
+
+export function goalSourceCheck(overrides: Partial<GoalSourceCheck> = {}): GoalSourceCheck {
+  return { state: 'ok', detail: '', ...overrides };
+}
+
 export function goalTypeList(overrides: Partial<GoalTypeList> = {}): GoalTypeList {
   return { types: [goalType()], ...overrides };
 }
@@ -1070,6 +1121,8 @@ export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
     origin: 'hand',
     isVoided: false,
     isEdited: false,
+    isSuperseded: false,
+    isPossibleDuplicate: false,
     canChange: true,
     ...overrides,
   };

@@ -79,7 +79,7 @@ func TestGoalsNamesNoModule(t *testing.T) {
 		t.Fatal("no other module is listed: the test would hold nothing")
 	}
 
-	for _, dir := range []string{".", "score", "types"} {
+	for _, dir := range []string{".", "score", "types", filepath.Join("..", "year")} {
 		for path, f := range sourceFiles(t, dir) {
 			ast.Inspect(f, func(n ast.Node) bool {
 				// The topics a write tells are the platform's words, and one
