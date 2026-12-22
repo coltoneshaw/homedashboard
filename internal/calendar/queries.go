@@ -30,6 +30,8 @@ type feed struct {
 	// Shows is everything, busy or hidden.
 	Shows    string
 	CanWrite bool
+	// IsHealth is set by a parent: every event goes out as "Appointment".
+	IsHealth bool
 	// PulledAt is when its events were last read; FilledAt when the whole
 	// window last was.
 	PulledAt, FilledAt *time.Time
@@ -39,12 +41,12 @@ type feed struct {
 }
 
 const feedColumns = `id, outside_ref, account_id, name, person_id, shows, can_write, pulled_at, filled_at, sort_order,
-	created_at, updated_at`
+	created_at, updated_at, is_health`
 
 func scanFeed(row store.Row) (feed, error) {
 	var f feed
 	err := row.Scan(&f.ID, &f.Ref, &f.AccountID, &f.Name, &f.PersonID, &f.Shows, &f.CanWrite, &f.PulledAt, &f.FilledAt,
-		&f.SortOrder, &f.CreatedAt, &f.UpdatedAt)
+		&f.SortOrder, &f.CreatedAt, &f.UpdatedAt, &f.IsHealth)
 	return f, err
 }
 
@@ -75,11 +77,12 @@ func updateFeedSeen(ctx context.Context, q store.Querier, id, accountID int64, n
 
 // updateFeed sets whose a feed is and what it shows. Its events are read
 // whole on the next sync, since what is kept depends on what it shows.
-func updateFeed(ctx context.Context, q store.Querier, id int64, personID *int64, shows string, at time.Time) (feed, error) {
+func updateFeed(ctx context.Context, q store.Querier, id int64, personID *int64, shows string, isHealth *bool, at time.Time) (feed, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("update calendar feed %d", id), scanFeed, `
-		UPDATE calendar_feeds SET person_id = $2, shows = $3, pulled_at = NULL, filled_at = NULL, updated_at = $4
+		UPDATE calendar_feeds SET person_id = $2, shows = $3, is_health = COALESCE($5, is_health),
+		    pulled_at = NULL, filled_at = NULL, updated_at = $4
 		WHERE id = $1
-		RETURNING `+feedColumns, id, personID, shows, at)
+		RETURNING `+feedColumns, id, personID, shows, at, isHealth)
 }
 
 // markFeedPulled notes that a feed's events were read as of an instant, and
@@ -120,6 +123,7 @@ type event struct {
 	Shows    string
 	CanWrite bool
 	FeedName string
+	IsHealth bool
 }
 
 // guest is someone invited to an event, and what they answered: yes, no,
@@ -131,13 +135,13 @@ type guest struct {
 
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests, f.name`
+	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests, f.name, f.is_health`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
 	var guests []byte
 	if err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay,
-		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName); err != nil {
+		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName, &e.IsHealth); err != nil {
 		return e, err
 	}
 	if json.Unmarshal(guests, &e.Guests) != nil {

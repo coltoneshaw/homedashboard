@@ -227,6 +227,9 @@
           "isFamily": {
             "type": "boolean"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "isMasked": {
             "type": "boolean"
           },
@@ -240,6 +243,9 @@
               "special_date",
               "goal"
             ],
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "personIds": {
@@ -280,6 +286,8 @@
           "isAllDay",
           "isFamily",
           "isMasked",
+          "isHealth",
+          "location",
           "personIds",
           "kind",
           "timeLabel",
@@ -446,6 +454,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -475,6 +486,7 @@
           "name",
           "canWrite",
           "shows",
+          "isHealth",
           "eventCount"
         ],
         "type": "object"
@@ -482,6 +494,9 @@
       "CalendarFeedInput": {
         "additionalProperties": false,
         "properties": {
+          "isHealth": {
+            "type": "boolean"
+          },
           "personId": {
             "format": "int64",
             "minimum": 1,
@@ -538,6 +553,52 @@
         "required": [
           "name",
           "response"
+        ],
+        "type": "object"
+      },
+      "ConnectionState": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "needs_setup",
+              "needs_connecting",
+              "ready",
+              "connected",
+              "failing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ConnectionStateList": {
+        "additionalProperties": false,
+        "properties": {
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionState"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "states"
         ],
         "type": "object"
       },
@@ -4305,6 +4366,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "latitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "placeSet": {
+            "type": "boolean"
+          },
           "resetWeekday": {
             "format": "int64",
             "type": "integer"
@@ -4317,13 +4395,19 @@
           "timezone",
           "resetWeekday",
           "dinnerTime",
-          "idleSeconds"
+          "idleSeconds",
+          "placeSet",
+          "latitude",
+          "longitude"
         ],
         "type": "object"
       },
       "SettingsInput": {
         "additionalProperties": false,
         "properties": {
+          "clearPlace": {
+            "type": "boolean"
+          },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
@@ -4333,6 +4417,24 @@
             "maximum": 3600,
             "minimum": 15,
             "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "resetWeekday": {
             "format": "int64",
@@ -4625,6 +4727,35 @@
           "connected",
           "quotes",
           "stale"
+        ],
+        "type": "object"
+      },
+      "Sun": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "polar": {
+            "enum": [
+              "day",
+              "night"
+            ],
+            "type": "string"
+          },
+          "sunrise": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sunset": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "sunrise",
+          "sunset"
         ],
         "type": "object"
       },
@@ -7004,6 +7135,49 @@
         ]
       }
     },
+    "/integrations/states": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe same state as the list Admin reads (the same code builds it), cut to the key, the name and the state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the widgets of a system that is planned, needs_setup or needs_connecting.",
+        "operationId": "list-connection-states",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStateList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Whether each outside system is on, for the wall",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/integrations/{key}": {
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are not set here: they are environment variables named INTEGRATION_<KEY>_<NAME>, and the list says which are missing.",
@@ -7180,7 +7354,14 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -7212,9 +7393,18 @@
     },
     "/integrations/{key}/authorize/callback": {
       "get": {
-        "description": "Open to anyone.\n\nNot called by the app. The state it carries is what proves who was sent; it is good once, for ten minutes. Answers by sending the browser to Admin.",
+        "description": "Open to anyone.\n\nNot called by the app. The state it carries and the cookie the browser was given when it began together prove who was sent; both must match, and the state is good once, for ten minutes. Answers by sending the browser to Admin.",
         "operationId": "finish-authorizing-integration",
         "parameters": [
+          {
+            "description": "What the browser that began was given.",
+            "in": "cookie",
+            "name": "hd_oauth",
+            "schema": {
+              "description": "What the browser that began was given.",
+              "type": "string"
+            }
+          },
           {
             "description": "The integration's key.",
             "in": "path",
@@ -7265,6 +7455,11 @@
             "description": "See Other",
             "headers": {
               "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
                 "schema": {
                   "type": "string"
                 }
@@ -9697,6 +9892,50 @@
           "Stocks"
         ],
         "x-module": "basics"
+      }
+    },
+    "/sun": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty.",
+        "operationId": "get-sun",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Sunrise and sunset today",
+        "tags": [
+          "Weather"
+        ],
+        "x-module": "calendar"
       }
     },
     "/themes": {

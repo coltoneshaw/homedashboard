@@ -60,6 +60,8 @@ import type {
   IntegrationHeld,
   IntegrationHeldList,
   IntegrationInput,
+  ConnectionState,
+  ConnectionStateList,
   IntegrationList,
   LogEntry,
   LogActor,
@@ -269,6 +271,8 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     isAllDay: false,
     isFamily: true,
     isMasked: false,
+    isHealth: false,
+    location: '',
     personIds: [],
     sources: [{ feedId: 1, feedName: 'Family' }],
     kind: 'event',
@@ -299,6 +303,7 @@ export function calendarFeed(overrides: Partial<CalendarFeed> = {}): CalendarFee
     eventCount: 0,
     name: 'Family',
     shows: 'everything',
+    isHealth: false,
     readAsPersonId: 1,
     syncedAt: NOW,
     ...overrides,
@@ -345,6 +350,16 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     accounts: [],
     ...overrides,
   };
+}
+
+export function connectionState(overrides: Partial<ConnectionState> = {}): ConnectionState {
+  return { key: 'ynab', name: 'YNAB', state: 'connected', ...overrides };
+}
+
+export function connectionStateList(
+  overrides: Partial<ConnectionStateList> = {},
+): ConnectionStateList {
+  return { states: [connectionState()], ...overrides };
 }
 
 export function integrationList(overrides: Partial<IntegrationList> = {}): IntegrationList {
@@ -399,6 +414,7 @@ export function settings(overrides: Partial<Settings> = {}): Settings {
     resetWeekday: 7,
     dinnerTime: '18:00',
     idleSeconds: 90,
+    placeSet: false,
     ...overrides,
   };
 }

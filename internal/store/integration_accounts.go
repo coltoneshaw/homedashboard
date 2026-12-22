@@ -107,25 +107,27 @@ func (db *DB) IntegrationAccountsDeleteOthers(ctx context.Context, key string, p
 
 // IntegrationAuthorizationBegin notes that a person has been sent to an
 // outside system to give their permission. stateHash is the hash of the
-// value that will come back with them. Questions that have lapsed are
+// value that will come back with them, and browserHash the hash of the one
+// kept in their browser. Questions that have lapsed are
 // thrown away as it goes.
-func (db *DB) IntegrationAuthorizationBegin(ctx context.Context, key string, personID int64, stateHash string, until time.Time) error {
+func (db *DB) IntegrationAuthorizationBegin(ctx context.Context, key string, personID int64, stateHash, browserHash string, until time.Time) error {
 	now := db.Now()
 	if err := Exec(ctx, db, "forget lapsed integration authorizations",
 		`DELETE FROM integration_authorizations WHERE valid_until <= $1`, now); err != nil {
 		return err
 	}
 	return Exec(ctx, db, "begin authorization of integration "+key, `
-		INSERT INTO integration_authorizations (integration_key, person_id, state_hash, valid_until, created_at)
-		VALUES ($1, $2, $3, $4, $5)`, key, personID, stateHash, until, now)
+		INSERT INTO integration_authorizations (integration_key, person_id, state_hash, browser_hash, valid_until, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6)`, key, personID, stateHash, browserHash, until, now)
 }
 
 // IntegrationAuthorizationTake answers who a returning state belongs to,
 // once: the question is thrown away as it is read. ErrNotFound when nobody
-// was sent with it, it was for another system, or it has lapsed.
-func (db *DB) IntegrationAuthorizationTake(ctx context.Context, key, stateHash string) (personID int64, err error) {
+// was sent with it, it was for another system, it has lapsed, or the browser
+// value does not match the one kept (a missing one never does).
+func (db *DB) IntegrationAuthorizationTake(ctx context.Context, key, stateHash, browserHash string) (personID int64, err error) {
 	return QueryOne(ctx, db, "take authorization of integration "+key, Value[int64], `
 		DELETE FROM integration_authorizations
-		WHERE state_hash = $1 AND integration_key = $2 AND valid_until > $3
-		RETURNING person_id`, stateHash, key, db.Now())
+		WHERE state_hash = $1 AND integration_key = $2 AND valid_until > $3 AND browser_hash = $4
+		RETURNING person_id`, stateHash, key, db.Now(), browserHash)
 }

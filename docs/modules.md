@@ -59,7 +59,7 @@ A widget supplies content and declarations. The container does everything else, 
 | Identity | A label and an optional hint | Draws the label row |
 | Size | The shapes it supports | Assigns one, tells the widget which, scales the contents |
 | Colour | Who owns it (a person, the family, nobody) and its emphasis (lead, normal, quiet) | Picks the tone from the theme. A widget never names a colour |
-| State | Its query | Loading, empty, error, not connected and locked-behind-PIN all draw the same `Notice` |
+| State | Its query | Loading, empty, error and locked-behind-PIN all draw the same `Notice`. A connection that is off is not a tile state: see section 7 |
 | Notification | Which notification types are its own | The coral dot, with count and level |
 | Open | A sheet or a route | The expand button |
 | Actions | A list: label, icon, what it runs, whether it needs a parent | Buttons or a menu; asks for the PIN when needed |
@@ -104,6 +104,7 @@ export const dinnerTonight = defineWidget({
 - Scope is the household or a person. Each person has their own layout, seeded from a kid or an adult template.
 - Who may arrange is the server's rule (`canArrange` in `internal/httpapi/routes_boards.go`): a parent, any board; a person, their own page (`me.<id>`) unless a parent has locked it; nobody else, and not a wall nobody is signed in at. Saving publishes on the existing event bus, so every open screen redraws.
 - A placed widget whose module is switched off, or no longer exists, is skipped on the wall and shown as removable in Arrange mode.
+- A widget can declare the outside systems it reads (`needs`, the keys of `home.Integration`). While every one is off or not set up (state `planned`, `needs_setup` or `needs_connecting`) it is left out of the gallery and skipped on the wall by the same path, and its `board_items` row is kept, so it returns in the same place when a connection turns on. `ready`, `connected` and `failing` count as on: a failing one keeps its widgets and the tile shows the error notice. The wall reads the state from `GET /integrations/states`, which is the list Admin reads (`GET /integrations`, parents only) cut to key, name and state so any reader may have it; the registry refetches it on the `integrations` topic, so there is no reload. A page on which every widget is hidden shows one `Notice` saying what to connect, with "Open Connections" for a parent only; a kid or a locked wall is only told a parent can connect it.
 - A guided flow such as the Sunday reset is a locked board: it has a layout, but no Arrange mode.
 
 ## 8. Notifications
