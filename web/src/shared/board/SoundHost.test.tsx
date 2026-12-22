@@ -72,7 +72,7 @@ describe('SoundHost', () => {
       await screen.findByRole('status', { name: 'Coming up: Piano with Winston' }),
     ).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
-    expect(screen.getByText('Sound off until touched')).toBeVisible();
+    expect(screen.getByText('Sound off')).toBeVisible();
     expect(played.count).toBe(0);
   });
 

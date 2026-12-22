@@ -51,7 +51,7 @@ export function SoundChip() {
   if (!isUnlocked) {
     return (
       <Badge tone="attention" size="lg" leftSection={<Icon of={IconVolumeOff} size="xs" />}>
-        Sound off until touched
+        Sound off
       </Badge>
     );
   }
