@@ -164,6 +164,12 @@ interface WidgetSpec<Settings> {
   */
   needs?: readonly string[];
   /**
+  Connections whose seeded sample rows this tile draws without needing them:
+  while one is off and holds only sample rows, the page says it is sample.
+  A widget with `needs` is marked the same way without listing them again.
+  */
+  sampleOf?: readonly string[];
+  /**
   The panel a parent changes this tile's settings in, while arranging,
   shown beside the tile itself. It is
   given the settings as `parse` read them and calls `onChange` with the new
@@ -240,6 +246,7 @@ export interface Widget {
   The integration keys it reads; with none on it is left out. Empty for most.
   */
   needs: readonly string[];
+  sampleOf: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
@@ -278,6 +285,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     needsModules: spec.needsModules ?? [],
     isSample: spec.isSample ?? false,
     needs: spec.needs ?? [],
+    sampleOf: spec.sampleOf ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>

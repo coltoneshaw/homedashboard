@@ -48,6 +48,10 @@ describe('KidMoneyGate', () => {
     expect(await screen.findByText(/, tap your PIN to open your money/)).toBeVisible();
     expect(board).not.toHaveBeenCalled();
     expect(kidMoney).not.toHaveBeenCalled();
+    // The page's frame is behind the ask, with none of the kid's tiles in it.
+    expect(screen.getByRole('heading', { name: "Fi's money" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to everyone' })).toBeInTheDocument();
+    expect(screen.queryByText('A little behind')).toBeNull();
     await tap('1234');
     // The right PIN makes the session the kid's; the page shows their tiles
     // and the gate stays mounted, so leaving can still end the PIN.

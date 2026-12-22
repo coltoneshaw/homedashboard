@@ -26,7 +26,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	for _, who := range []string{"Alex", "Jo", "Jo health"} {
 		person := env.P(strings.TrimSuffix(who, " health"))
 		health := who != strings.TrimSuffix(who, " health")
-		f, err := createFeed(ctx, env.DB, &feed{Ref: "sample-" + who, Name: who}, now)
+		f, err := createFeed(ctx, env.DB, &feed{Ref: samplePrefix + who, Name: who}, now)
 		if err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
@@ -35,6 +35,8 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		}
 		feeds[who] = f.ID
 	}
+	// Nobody is connected by the seed: a seeded build says its calendar is
+	// sample until a parent connects a real one.
 	// A calendar a parent has not shown: it starts hidden, so what it holds is never on the
 	// wall. Today's tests rely on it to show that a hidden event is left out.
 	hiddenFeed, err := createFeed(ctx, env.DB, &feed{Ref: "sample-Fi school", Name: "Fi school"}, now)

@@ -93,6 +93,10 @@ A module that needs it read right now (a parent just changed what a sync reads) 
 
 The work must be safe to run again and should change only what differs, so `Changed` means something. What a screen is told about a failure is one of four fixed sentences ("It did not answer.", "It needs connecting again."). The error itself, which may name an address, stays in the log.
 
+### Sample rows from a seed
+
+A module whose seed writes rows for an outside system sets `Sample` on its integration: a function that says whether the module holds only seeded rows. While the connection is off and `Sample` says yes, `GET /integrations/states` sets `sample: true` for it, the wall keeps the widgets that connection would hide, and each page that shows them says it is sample (`SampleNote`). A widget that reads the rows without `needs` lists the connection in `sampleOf`. The module's sync deletes the seeded rows before it writes the first real ones, so sample and real never mix. A build that was never seeded has no `Sample` rows and hides as before.
+
 ## 5. What Admin shows
 
 `GET /integrations` (parents only) lists every integration of a module that is switched on, then what is planned. Each has a `state`:

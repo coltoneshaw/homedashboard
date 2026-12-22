@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                      |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                            |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                               |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                 |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                               |
-| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                            |
-| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                     |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                  |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                              |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                     |
+| Folder      | What is in it                                                                                                                                                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                                      |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                                         |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                                                                           |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`                                                                                                                                                                                                                                         |
+| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                                                                                                                                                                      |
+| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                                                                               |
+| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                                                                                            |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                                        |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                                                                                               |
 
 ## Rules
 
@@ -181,9 +181,9 @@ screen follows.
 ## Adding a field kind
 
 `Form` draws one input per field, and a field's `kind` picks the input. The
-kinds are text, textarea, secret, color, select, number, switch, people and
-choices. A
-new one (a date, a time of day, one person) is four edits in
+kinds are text, textarea, secret, color, date, time, select, number, switch,
+people and choices. A date is `YYYY-MM-DD` and a time `HH:MM`, both plain
+strings. A new one (one person, say) is four edits in
 `base/Form.tsx`, and every form on the wall and in Admin then has it:
 
 1. **A field type**: an interface with its `kind`, the `key` typed to the
@@ -200,9 +200,7 @@ new one (a date, a time of day, one person) is four edits in
 4. **Show it** in the Form specimen on `/design` and add a case to
    `base/base.test.tsx`.
 
-Not built yet, and where each goes when a module needs it: a **date** and a
-**time of day** (the day as the API's string, written with `lib/dates`), a
-**person** (an id). A field asked only when another has a value has
+Not built yet, and where it goes when a module needs it: a **person** (an id). A field asked only when another has a value has
 `isShown: (values) => boolean`, on every kind; a field not asked is not
 checked. A form too particular for fields (the PIN pad)
 is a part of its own, not a `Form`.

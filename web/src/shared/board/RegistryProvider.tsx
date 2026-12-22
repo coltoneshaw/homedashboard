@@ -27,6 +27,13 @@ function asSaid(module: Module, said: readonly Said[]): readonly Module[] {
 }
 
 /**
+A connection that is off but holds the seeded rows: its widgets show them, marked as sample.
+*/
+function isSampleOnly(each: ConnectionState | undefined): boolean {
+  return each?.sample === true && !isConnectionOn(each.state);
+}
+
+/**
 Leaves out the widgets whose every connection is off or was never set up,
 the way a module that is switched off is left out, and notes what each was
 waiting for. A connection that is only planned is not named, as Admin cannot set it up yet. A connection the server does not name is off. A widget that
@@ -35,14 +42,25 @@ needs none is never touched.
 function whileConnected(
   modules: readonly Module[],
   states: readonly ConnectionState[],
-): { modules: readonly Module[]; waiting: Map<string, readonly string[]> } {
+): {
+  modules: readonly Module[];
+  waiting: Map<string, readonly string[]>;
+  samples: Set<string>;
+} {
   const waiting = new Map<string, readonly string[]>();
+  const samples = new Set<string>();
   const kept = modules.map((module) => {
-    if (!module.widgets?.some((widget) => widget.needs.length > 0)) return module;
+    if (!module.widgets?.some((widget) => widget.needs.length > 0 || widget.sampleOf.length > 0)) {
+      return module;
+    }
     const widgets = module.widgets.filter((widget) => {
-      if (widget.needs.length === 0) return true;
       const named = widget.needs.map((key) => states.find((each) => each.key === key));
-      if (named.some((each) => isConnectionOn(each?.state))) return true;
+      const isSampled = [...widget.needs, ...widget.sampleOf].some((key) =>
+        isSampleOnly(states.find((each) => each.key === key)),
+      );
+      const isOn = widget.needs.length === 0 || named.some((each) => isConnectionOn(each?.state));
+      if (isSampled && (isOn || named.some((each) => isSampleOnly(each)))) samples.add(widget.id);
+      if (isOn || named.some((each) => isSampleOnly(each))) return true;
       waiting.set(
         widget.id,
         widget.needs
@@ -53,7 +71,7 @@ function whileConnected(
     });
     return { ...module, widgets };
   });
-  return { modules: kept, waiting };
+  return { modules: kept, waiting, samples };
 }
 
 /**
@@ -73,8 +91,14 @@ export function RegistryProvider({
   const said = useModulesSaid();
   const connections = useConnectionsSaid();
   const on = said ? modules.flatMap((module) => asSaid(module, said)) : modules;
-  const { modules: shown, waiting } = connections
+  const {
+    modules: shown,
+    waiting,
+    samples,
+  } = connections
     ? whileConnected(on, connections)
-    : { modules: on, waiting: undefined };
-  return <RegistryContext value={createRegistry(shown, waiting)}>{children}</RegistryContext>;
+    : { modules: on, waiting: undefined, samples: undefined };
+  return (
+    <RegistryContext value={createRegistry(shown, waiting, samples)}>{children}</RegistryContext>
+  );
 }
