@@ -172,7 +172,8 @@
       "name": "Chores",
       "dock": "/chores",
       "pages": [
-        "/chores"
+        "/chores",
+        "/chores/travel"
       ],
       "widgets": [
         {

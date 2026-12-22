@@ -22,6 +22,7 @@ import type {
   ChoreJobInput,
   ChoreJobOrder,
   ChoreJobs,
+  ChorePlan,
   ChoreTickInput,
   ChoreTickResult,
   ChoreTicks,
@@ -146,6 +147,7 @@ export interface Routes {
   'PUT /chores/jobs/{id}': { path: { id: number }; body: ChoreJobInput; response: ChoreJob };
   'DELETE /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; response: ChoreTickResult };
   'PUT /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; body: ChoreTickInput; response: ChoreTickResult };
+  'GET /chores/plan': { query?: { from?: string; to?: string }; response: ChorePlan };
   'GET /chores/ticks': { query?: { from?: string; to?: string }; response: ChoreTicks };
   'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /chores/trips': { query?: { from?: string }; response: ChoreTrips };

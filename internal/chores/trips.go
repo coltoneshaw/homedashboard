@@ -35,6 +35,8 @@ type duty struct {
 	// from is the owner, when a trip handed the job to who.
 	from    int64
 	excused bool
+	// trip is the trip that excused or handed the job, zero when none did.
+	trip int64
 }
 
 // away is the trips that touch some days.
@@ -63,7 +65,7 @@ func (a away) dutyOf(j *job, day dates.Date) duty {
 	}
 	for i := range a {
 		if a[i].covers(day) && a[i].PersonID == nil {
-			d.excused = true
+			d.excused, d.trip = true, a[i].ID
 			return d
 		}
 	}
@@ -80,10 +82,10 @@ func (a away) dutyOf(j *job, day dates.Date) duty {
 			continue
 		}
 		if t.Jobs[k].StandInID == nil || a.isAway(*t.Jobs[k].StandInID, day) {
-			d.excused = true
+			d.excused, d.trip = true, t.ID
 			return d
 		}
-		d.from, d.who = d.who, *t.Jobs[k].StandInID
+		d.from, d.who, d.trip = d.who, *t.Jobs[k].StandInID, t.ID
 	}
 	return d
 }
