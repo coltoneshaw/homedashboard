@@ -143,33 +143,39 @@ func window(date dates.Date) (from, to dates.Date) {
 // count is a person's jobs in a week.
 type count struct{ done, due int }
 
-// weekCounts counts each owner's daily and weekly jobs for the week of
+// weekCounts counts each person's daily and weekly jobs for the week of
 // monday, up to and including through: a daily job counts once a day, a
-// weekly job once. A monthly job is not part of the week's number.
-func weekCounts(jobs []job, ticks []tick, monday, through dates.Date) map[int64]*count {
+// weekly job once. A day a job is excused does not count, and one handed over
+// counts for the stand-in; a weekly job is judged on through. A monthly job
+// is not part of the week's number.
+func weekCounts(jobs []job, ticks []tick, trips away, monday, through dates.Date) map[int64]*count {
 	out := map[int64]*count{}
 	for i := range jobs {
 		j := &jobs[i]
 		if j.PersonID == nil || j.Cadence != "daily" && j.Cadence != "weekly" {
 			continue
 		}
-		c := out[*j.PersonID]
-		if c == nil {
-			c = &count{}
-			out[*j.PersonID] = c
-		}
-		if j.Cadence == "weekly" {
-			c.due++
-			if currentTick(j, monday, ticks) != nil {
-				c.done++
+		tally := func(day dates.Date) {
+			d := trips.dutyOf(j, day)
+			if d.excused {
+				return
 			}
-			continue
-		}
-		for day := monday; !day.After(through); day = day.AddDays(1) {
+			c := out[d.who]
+			if c == nil {
+				c = &count{}
+				out[d.who] = c
+			}
 			c.due++
 			if currentTick(j, day, ticks) != nil {
 				c.done++
 			}
+		}
+		if j.Cadence == "weekly" {
+			tally(through)
+			continue
+		}
+		for day := monday; !day.After(through); day = day.AddDays(1) {
+			tally(day)
 		}
 	}
 	return out
