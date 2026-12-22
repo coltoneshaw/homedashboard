@@ -69,7 +69,7 @@ jobs:
 
           log() { echo "queue: $*"; }
 
-          # green | red:<name> | pending, for the three required checks on a sha.
+          # green | red:<name> | pending, for the four required checks on a sha.
           gate() {
             local sha=$1 runs name c state=green
             runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --paginate --jq '.check_runs[] | {name, status, conclusion, id}' | jq -s '.') || { echo pending; return; }
