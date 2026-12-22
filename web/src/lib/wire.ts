@@ -225,6 +225,21 @@ export interface CalendarEventDetail {
    * Guests are who is invited.
    */
   guests: CalendarGuest[];
+  /**
+   * Repeats is how the event repeats, for an occurrence of one that does:
+   * daily, weekly, monthly or yearly, read from the repeating event in
+   * Google. Left out for an event that does not repeat, and for one whose
+   * rule the form cannot show (on certain days, every other week, until a
+   * date, or one Google could not be asked for just now). The web shows
+   * such an event as repeating, read only, and sends no repeats when it
+   * is changed.
+   */
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /**
+   * RepeatCount is how many times it happens in all, when Repeats is set
+   * and it stops after that many. Left out when it goes on or Repeats is left out.
+   */
+  repeatCount?: number /* int */;
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -255,13 +270,19 @@ export interface CalendarEventInput {
   end: string /* RFC3339 */;
   isAllDay: boolean;
   /**
-   * Repeats makes a new event repeat from its start. Left out, it
-   * happens once. Only when adding.
+   * Repeats says how it repeats. Adding: left out (or "never"), it
+   * happens once. Changing: left out, how it repeats stays as it is;
+   * "never" stops a repeating event repeating (it becomes one event, the
+   * first of them); daily, weekly, monthly or yearly sets the rule, and
+   * starts an event that happens once repeating from its start. A rule
+   * is changed for every occurrence, so on a repeating event it needs
+   * series=true; given for one occurrence on its own it is refused.
    */
-  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
   /**
-   * RepeatCount is how many times it happens in all. Left out, it goes
-   * on.
+   * RepeatCount is how many times it happens in all, with a Repeats of
+   * daily, weekly, monthly or yearly. Left out, it goes on. Ignored
+   * without one.
    */
   repeatCount?: number /* int */;
   /**
