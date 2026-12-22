@@ -1,0 +1,130 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import { session } from '@/test/wireFixtures';
+import type { DeviceClaim, DeviceClaimState } from '@/lib/wire';
+import { ClaimScreen } from './ClaimScreen';
+
+const FAR = '2099-01-01T00:00:00Z';
+const PAST = '2000-01-01T00:00:00Z';
+
+const claim = (over: Partial<DeviceClaim> = {}): DeviceClaim => ({
+  code: 'K7QM-3XPD',
+  expiresAt: FAR,
+  pollSeconds: 1,
+  ...over,
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('the screen of a browser that is not enrolled', () => {
+  it.each([
+    {
+      case: 'a code to type in Admin',
+      start: () => claim(),
+      shows: ['Add this screen', 'Type it in Admin, Devices, Add a device', 'First time?'],
+      hidden: ['Code ran out'],
+    },
+    {
+      case: 'a code already past its time',
+      start: () => claim({ expiresAt: PAST }),
+      shows: ['Code ran out', 'New code'],
+      hidden: ['Add this screen'],
+    },
+    {
+      case: 'too many codes, with the wait from Retry-After',
+      start: () =>
+        Response.json(
+          { detail: 'Too many codes.' },
+          { status: 429, headers: { 'Retry-After': '240' } },
+        ),
+      shows: ['Too many codes', 'Try again in 4 min'],
+      hidden: ['Add this screen'],
+    },
+  ])('shows $case', async ({ start, shows, hidden }) => {
+    stubApi({
+      'POST /session/claim': start,
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    for (const text of shows) expect(await screen.findByText(text)).toBeVisible();
+    for (const text of hidden) expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+
+  it('reads the code as two groups and counts the minutes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-12-22T18:01:00Z'));
+    stubApi({
+      'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    expect(await screen.findByRole('group', { name: 'Code K7QM 3XPD' })).toBeVisible();
+    expect(screen.getByText('9 min left')).toBeVisible();
+  });
+
+  it('asks for one code on opening and a new one only on New code', async () => {
+    let asked = 0;
+    stubApi({
+      'POST /session/claim': () => {
+        asked += 1;
+        return claim({
+          expiresAt: asked === 1 ? PAST : FAR,
+          code: asked === 1 ? 'AAAA-BBBB' : 'CCCC-DDDD',
+        });
+      },
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'New code' }));
+    expect(await screen.findByRole('group', { name: 'Code CCCC DDDD' })).toBeVisible();
+    expect(asked).toBe(2);
+  });
+
+  it.each([{ case: 'the code is gone', state: { state: 'gone' } satisfies DeviceClaimState }])(
+    'says the code ran out when $case',
+    async ({ state }) => {
+      stubApi({
+        'POST /session/claim': () => claim(),
+        'GET /session/claim': () => state,
+      });
+      renderUi(<ClaimScreen />, { surface: 'admin' });
+      expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
+    },
+  );
+
+  it('finishes the claim when a parent has typed the code', async () => {
+    let finished = 0;
+    stubApi({
+      'POST /session/claim': () => claim(),
+      'GET /session/claim': () => ({ state: 'claimed', expiresAt: FAR }),
+      'POST /session/claim/finish': () => {
+        finished += 1;
+        return undefined;
+      },
+      'GET /session': () => session({ kind: 'device' }),
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    expect(await screen.findByText('Added', {}, { timeout: 4000 })).toBeVisible();
+    await waitFor(() => {
+      expect(finished).toBe(1);
+    });
+  });
+
+  it('says Coming soon for First time?, then goes back', async () => {
+    stubApi({ 'POST /session/claim': () => claim() });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('link', { name: 'First time?' }));
+    expect(screen.getByText('Coming soon')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Add this screen')).toBeVisible();
+  });
+
+  it('says why there is no code when the server fails', async () => {
+    stubApi({ 'POST /session/claim': () => refuse(500, 'Something went wrong.') });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    expect(await screen.findByText('No code')).toBeVisible();
+  });
+});
