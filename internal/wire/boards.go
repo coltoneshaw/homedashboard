@@ -1,6 +1,9 @@
 package wire
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // BoardItem is one tile on a board: which widget draws it, its shape, and
 // whatever that widget keeps for it.
@@ -46,4 +49,38 @@ type BoardInput struct {
 	Items []BoardItem `json:"items" maxItems:"100"`
 	// Grid is the board's grid of squares. Left out, the board has none.
 	Grid *BoardGrid `json:"grid,omitempty"`
+}
+
+// MadeBoard is a board a parent made, as the dock and Admin list it.
+type MadeBoard struct {
+	// Key is the board's address, /boards/{key}. The server picks it from the
+	// name when the board is made and it never changes after a rename.
+	Key string `json:"key"`
+	// Name is what the dock and the page title show.
+	Name string `json:"name"`
+	// MadeBy is the id of the parent who made it; left out when that person
+	// has since left the family or a token made it.
+	MadeBy int64 `json:"madeBy,omitempty"`
+	// MadeAt is when it was made.
+	MadeAt time.Time `json:"madeAt"`
+}
+
+// MadeBoardList is the response of GET /api/v1/made-boards: the boards a
+// parent made that whoever asked may see, in the order they were made.
+type MadeBoardList struct {
+	Boards []MadeBoard `json:"boards"`
+}
+
+// MadeBoardInput is the body of POST /api/v1/made-boards.
+type MadeBoardInput struct {
+	// Name is trimmed, and is 1 to 40 characters.
+	Name string `json:"name" maxLength:"200"`
+	// Everyone shows the new board to the whole family. Left false, it is
+	// for the parents alone until a parent says otherwise in Admin.
+	Everyone bool `json:"everyone"`
+}
+
+// MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+type MadeBoardRename struct {
+	Name string `json:"name" maxLength:"200"`
 }

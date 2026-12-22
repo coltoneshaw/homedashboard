@@ -1,6 +1,9 @@
 package store
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // The values of VisibilityRule.Audience.
 const (
@@ -40,28 +43,36 @@ func (db *DB) VisibilityList(ctx context.Context) ([]VisibilityRule, error) {
 // people named are kept only for AudiencePeople. ErrReferenced when one of
 // them does not exist.
 func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule) error {
-	return db.InTx(ctx, func(tx Tx) error {
-		err := Exec(ctx, tx, "put visibility rule", `
-			INSERT INTO visibility_rules (thing, audience, updated_at) VALUES ($1, $2, $3)
-			ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = EXCLUDED.updated_at`,
-			rule.Thing, rule.Audience, db.Now())
+	return db.InTx(ctx, func(tx Tx) error { return putRule(ctx, tx, db.Now(), rule) })
+}
+
+// putRule is VisibilityPut inside a transaction someone else holds.
+func putRule(ctx context.Context, tx Tx, now time.Time, rule VisibilityRule) error {
+	err := Exec(ctx, tx, "put visibility rule", `
+		INSERT INTO visibility_rules (thing, audience, updated_at) VALUES ($1, $2, $3)
+		ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = EXCLUDED.updated_at`,
+		rule.Thing, rule.Audience, now)
+	if err != nil {
+		return err
+	}
+	err = Exec(ctx, tx, "clear visibility people", `DELETE FROM visibility_people WHERE thing_key = $1`, rule.Thing)
+	if err != nil || rule.Audience != AudiencePeople {
+		return err
+	}
+	for _, id := range rule.PersonIDs {
+		err := Exec(ctx, tx, "put visibility person", `
+			INSERT INTO visibility_people (thing_key, person_id) VALUES ($1, $2)
+			ON CONFLICT (thing_key, person_id) DO NOTHING`, rule.Thing, id)
 		if err != nil {
 			return err
 		}
-		err = Exec(ctx, tx, "clear visibility people", `DELETE FROM visibility_people WHERE thing_key = $1`, rule.Thing)
-		if err != nil || rule.Audience != AudiencePeople {
-			return err
-		}
-		for _, id := range rule.PersonIDs {
-			err := Exec(ctx, tx, "put visibility person", `
-				INSERT INTO visibility_people (thing_key, person_id) VALUES ($1, $2)
-				ON CONFLICT (thing_key, person_id) DO NOTHING`, rule.Thing, id)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
+}
+
+// dropRule forgets a thing's rule inside a transaction; no rule is fine.
+func dropRule(ctx context.Context, tx Tx, thing string) error {
+	return Exec(ctx, tx, "drop visibility rule", `DELETE FROM visibility_rules WHERE thing = $1`, thing)
 }
 
 // VisibilityDelete forgets the rule for a thing, so it is seen by whoever its
