@@ -52,7 +52,7 @@ describe('ThemesAdmin', () => {
     renderUi(<ThemesAdmin />, { surface: 'admin' });
     expect(await screen.findByText('The wall is showing Everyday')).toBeVisible();
     expect(screen.getByText('No other theme is running today.')).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Christmas colours' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Christmas colors' })).toBeVisible();
     expect(row('Everyday').getByText('Showing now')).toBeVisible();
     expect(row('Everyday').getByText('Whenever nothing else is showing')).toBeVisible();
     expect(row('Christmas').getByText('Only when picked')).toBeVisible();
