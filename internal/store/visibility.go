@@ -50,7 +50,7 @@ func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule) error {
 func VisibilityPutTx(ctx context.Context, tx Tx, rule VisibilityRule) error {
 	err := Exec(ctx, tx, "put visibility rule", `
 		INSERT INTO visibility_rules (thing, audience) VALUES ($1, $2)
-		ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = now()`,
+		ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = DEFAULT`,
 		rule.Thing, rule.Audience)
 	if err != nil {
 		return err

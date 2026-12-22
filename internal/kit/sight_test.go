@@ -113,9 +113,9 @@ func TestAZeroSightDoesNotPanic(t *testing.T) {
 	}
 }
 
-func newKid(t *testing.T, db *store.DB, name string) auth.Principal {
+func newKid(t *testing.T, db *store.DB, name, colour string) auth.Principal {
 	t.Helper()
-	p, err := db.PersonCreate(t.Context(), store.PersonParams{Name: name, Initial: name[:1], Color: "#7b5cd6", Role: "kid"})
+	p, err := db.PersonCreate(t.Context(), store.PersonParams{Name: name, Initial: name[:1], Color: colour, Role: "kid"})
 	if err != nil {
 		t.Fatalf("create %s: %v", name, err)
 	}
@@ -134,7 +134,7 @@ func sightOf(t *testing.T, db *store.DB, viewer auth.Principal) kit.Sight {
 func TestShowWritesTheRuleWithTheThing(t *testing.T) {
 	t.Parallel()
 	db := storetest.Open(t)
-	finn, wren := newKid(t, db, "Finn"), newKid(t, db, "Wren")
+	finn, wren := newKid(t, db, "Finn", "#7b5cd6"), newKid(t, db, "Wren", "#d6805c")
 	parent := auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleParent}
 
 	err := db.InTx(t.Context(), func(tx store.Tx) error {
