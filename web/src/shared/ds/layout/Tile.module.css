@@ -19,17 +19,6 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
   overflow: hidden;
 }
 
-/* A board's mark sits on the tile's top edge near the right, like the count dot on the corner. */
-.mark {
-  position: absolute;
-  top: 0;
-  right: var(--mantine-spacing-xl);
-  z-index: 2;
-  line-height: 0;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
 /* While a board is being arranged a tile is something to pick up, not to read. */
 .tile[data-arranging] {
   cursor: grab;

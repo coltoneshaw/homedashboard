@@ -105,3 +105,16 @@ func TestMigrationsRollAllTheWayDown(t *testing.T) {
 		}
 	}
 }
+
+// An older schema is pending, not ahead: the guard leaves it to HasPending.
+func TestCheckSchemaNotAhead(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.OpenUnmigrated(t)
+	if err := db.CheckSchemaNotAhead(ctx); err != nil {
+		t.Fatalf("unmigrated: %v", err)
+	}
+	if pending, err := db.HasPending(ctx); err != nil || !pending {
+		t.Fatalf("unmigrated is still pending: %v %v", pending, err)
+	}
+}

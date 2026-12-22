@@ -1,5 +1,5 @@
 import { IconSun, IconTarget } from '@tabler/icons-react';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
@@ -37,6 +37,27 @@ function renderDock({
     />,
   );
   return { onToggleReading, onTalk, onFace, onDone };
+}
+
+// What the controls beside the links take at each fold step: the wider the
+// dock's controls, the less room the links have.
+const controlsAt = [900, 800, 700, 600, 500, 400, 300, 200];
+
+// A dock `row` wide. Every page link is 100 wide and the controls take what
+// `controlsAt` says for the step the dock is on, so each row settles on a
+// known step.
+function stubWidths(row: number) {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const parent = this.parentElement;
+    let width = 0;
+    if ('step' in (this as HTMLElement).dataset) width = row;
+    else if (parent !== null && 'step' in parent.dataset && this === parent.lastElementChild)
+      width = controlsAt[Number(parent.dataset['step'])] ?? 0;
+    else if (parent?.getAttribute('aria-hidden') === 'true') width = 100;
+    return DOMRect.fromRect({ width, height: 40 });
+  });
 }
 
 describe('Dock', () => {
@@ -125,24 +146,209 @@ describe('Dock', () => {
     expect(within(document.body).queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
   });
 
-  it('fades the right edge only while there is more to scroll to', () => {
-    const sizes = { scrollWidth: 600, clientWidth: 300 };
-    const spies = (['scrollWidth', 'clientWidth'] as const).map((key) =>
-      vi.spyOn(HTMLElement.prototype, key, 'get').mockImplementation(() => sizes[key]),
-    );
+  // The row that settles on each step (see controlsAt), and what a user sees there.
+  const steps = [
+    {
+      step: 0,
+      row: 1400,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
+      voice: 'words',
+      myPage: 'dock',
+      pages: 'word',
+      linksQuiet: false,
+    },
+    {
+      step: 1,
+      row: 1250,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
+      voice: 'icons',
+      myPage: 'dock',
+      pages: 'word',
+      linksQuiet: false,
+    },
+    {
+      step: 2,
+      row: 1150,
+      inDock: ['Today', 'Goals', 'Meals', 'Money'],
+      voice: 'icons',
+      myPage: 'pages',
+      pages: 'word',
+      linksQuiet: false,
+    },
+    {
+      step: 3,
+      row: 900,
+      inDock: ['Today', 'Goals', 'Meals'],
+      voice: 'icons',
+      myPage: 'pages',
+      pages: 'icon',
+      linksQuiet: false,
+    },
+    {
+      step: 4,
+      row: 650,
+      inDock: ['Goals'],
+      voice: 'icons',
+      myPage: 'pages',
+      pages: 'icon',
+      linksQuiet: false,
+    },
+    {
+      step: 5,
+      row: 550,
+      inDock: ['Goals'],
+      voice: 'pages',
+      myPage: 'pages',
+      pages: 'icon',
+      linksQuiet: false,
+    },
+    {
+      step: 6,
+      row: 450,
+      inDock: ['Goals'],
+      voice: 'pages',
+      myPage: 'pages',
+      pages: 'icon',
+      linksQuiet: false,
+    },
+    {
+      step: 7,
+      row: 350,
+      inDock: ['Goals'],
+      voice: 'pages',
+      myPage: 'pages',
+      pages: 'icon',
+      linksQuiet: true,
+    },
+  ] as const;
+  const whos = [
+    { who: 'a parent', here: { personId: 11 }, words: 'Alex', isHere: true },
+    {
+      who: 'a parent arranging the wall for a kid',
+      here: { personId: 11, actingForId: 13 },
+      words: 'Alex for Finn',
+      isHere: true,
+    },
+    { who: 'a kid', here: { personId: 13 }, words: 'Finn', isHere: true },
+    { who: 'nobody', here: null, words: 'Tap your face', isHere: false },
+  ] as const;
+  const rows = whos.flatMap((who) => steps.map((step) => ({ ...who, ...step })));
+
+  it.each(rows)(
+    'folds for $who at step $step ($row wide)',
+    async ({ step, here, words, isHere, row, inDock, voice, myPage, pages, linksQuiet }) => {
+      const spy = stubWidths(row);
+      try {
+        const onFace = vi.fn();
+        renderUi(
+          <Dock
+            active="/goals"
+            items={[
+              { to: '/today', label: 'Today', icon: IconSun },
+              { to: '/goals', label: 'Goals', icon: IconTarget },
+              { to: '/meals', label: 'Meals', icon: IconSun },
+              { to: '/money', label: 'Money', icon: IconTarget },
+            ]}
+            people={family}
+            isReading={false}
+            onToggleReading={() => undefined}
+            onTalk={() => undefined}
+            {...(here !== null && { here: { ...here, onFace, onDone: () => undefined } })}
+          />,
+        );
+        const dock = screen.getByRole('navigation', { name: 'Screens' });
+        const links = within(dock)
+          .queryAllByRole('link')
+          .filter((link) => link.textContent !== 'My page')
+          .map((link) => link.textContent);
+        expect(links).toEqual(inDock);
+
+        // The words beside the faces go with the first fold.
+        if (voice === 'words') expect(within(dock).getByText(words)).toBeInTheDocument();
+        else expect(within(dock).queryByText(words)).not.toBeInTheDocument();
+
+        // Talk to me: in the dock until it moves under Pages.
+        const talk = within(dock).queryByRole('button', { name: 'Talk to me' });
+        if (voice === 'pages') expect(talk).not.toBeInTheDocument();
+        else expect(talk).toBeInTheDocument();
+        expect(within(dock).queryByText('Pages')).toBe(
+          pages === 'word' ? within(dock).getByText('Pages') : null,
+        );
+        expect(within(dock).getByRole('button', { name: 'Pages' })).toBeInTheDocument();
+
+        // The link words are still read aloud once they are hidden.
+        for (const link of within(dock).queryAllByRole('link')) {
+          const word = within(link).queryByText(link.textContent);
+          expect(word?.closest('.mantine-VisuallyHidden-root') !== null).toBe(linksQuiet);
+        }
+
+        // Who is here, Done and My page: the same at every width, in the dock or under Pages.
+        // From step 6 only whoever is here keeps a face in the row; the rest are under Who.
+        const isFolded = step >= 6;
+        const hereIn = words.split(' for ').at(-1);
+        const inRow = new Set(
+          family.filter((person) => !isFolded || (isHere && person.name === hereIn)),
+        );
+        for (const person of family) {
+          const face = within(dock).queryByRole('button', { name: person.name });
+          if (inRow.has(person)) expect(face).toBeInTheDocument();
+          else expect(face).not.toBeInTheDocument();
+        }
+        const who = within(dock).queryByRole('button', { name: 'Who' });
+        if (isFolded) {
+          expect(who).toBeInTheDocument();
+          await userEvent.click(within(dock).getByRole('button', { name: 'Who' }));
+          for (const person of family)
+            expect(await screen.findAllByRole('button', { name: person.name })).not.toHaveLength(0);
+          await userEvent.keyboard('{Escape}');
+        } else expect(who).not.toBeInTheDocument();
+        const done = within(dock).queryByRole('button', { name: 'Done' });
+        if (isHere) expect(done).toBeInTheDocument();
+        else expect(done).not.toBeInTheDocument();
+        const myPageLink = within(dock).queryByRole('link', { name: 'My page' });
+        if (isHere && myPage === 'dock') expect(myPageLink).toBeInTheDocument();
+        else expect(myPageLink).not.toBeInTheDocument();
+
+        await userEvent.click(within(dock).getByRole('button', { name: 'Pages' }));
+        await screen.findByRole('link', { name: "Alex's day" });
+        const body = within(document.body);
+        for (const name of ['Today', 'Goals', 'Meals', 'Money'])
+          if (!inDock.includes(name as never))
+            expect(body.getByRole('link', { name })).toBeVisible();
+        if (voice === 'pages') {
+          expect(body.getByRole('button', { name: 'Talk to me' })).toBeVisible();
+          expect(body.getByRole('button', { name: 'Read to me' })).toBeVisible();
+        }
+        const pageLink = body.queryByRole('link', { name: 'My page' });
+        if (isHere && myPage === 'pages') expect(pageLink).toBeVisible();
+        else if (myPage === 'pages' || !isHere) expect(pageLink).not.toBeInTheDocument();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+
+  it('says how many are under Pages to a reader who cannot see the count', () => {
+    const spy = stubWidths(900);
     try {
-      renderDock();
-      const row = screen.getByRole('navigation').querySelector('[data-more]');
-      if (!row) throw new Error('no dock row');
-      expect(row).toHaveAttribute('data-more', 'true');
-      row.scrollLeft = 300;
-      fireEvent.scroll(row);
-      expect(row).toHaveAttribute('data-more', 'false');
-      row.scrollLeft = 100;
-      fireEvent.scroll(row);
-      expect(row).toHaveAttribute('data-more', 'true');
+      renderUi(
+        <Dock
+          active="/goals"
+          items={[
+            { to: '/today', label: 'Today', icon: IconSun },
+            { to: '/goals', label: 'Goals', icon: IconTarget },
+            { to: '/meals', label: 'Meals', icon: IconSun },
+            { to: '/money', label: 'Money', icon: IconTarget, count: 3 },
+          ]}
+          people={family}
+          isReading={false}
+          onToggleReading={() => undefined}
+          onTalk={() => undefined}
+        />,
+      );
+      expect(screen.getByRole('button', { name: 'Pages, 3 to look at' })).toBeInTheDocument();
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      spy.mockRestore();
     }
   });
 });

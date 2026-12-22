@@ -1,0 +1,61 @@
+/* One square per number, in a row that wraps rather than runs out of the tile. */
+.squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mantine-spacing-xs);
+}
+
+.square {
+  width: var(--mantine-spacing-md);
+  height: var(--mantine-spacing-md);
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-xs);
+  background: var(--wall-ink, var(--mantine-color-text));
+
+  &[data-tone='good'] {
+    background: var(--mantine-color-green-filled);
+  }
+
+  &[data-tone='quiet'] {
+    background: transparent;
+  }
+
+  &[data-tone='attention'] {
+    background: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  }
+}
+
+.dot {
+  width: var(--mantine-spacing-sm);
+  height: var(--mantine-spacing-sm);
+  flex: none;
+  border-radius: 50%;
+  background: var(--wall-ink, var(--mantine-color-text));
+
+  &[data-tone='attention'] {
+    background: var(--mantine-color-coral-filled, var(--mantine-color-orange-filled));
+  }
+}
+
+/* The number and the list sit side by side when the tile is wide, one over the other when it is not. */
+.split {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, calc(var(--mantine-spacing-xl) * 8)), 1fr)
+  );
+  gap: var(--mantine-spacing-md);
+  flex: 1;
+  min-height: 0;
+}
+
+.ruled > * + * {
+  border-top: var(--wall-border-width) solid var(--wall-border);
+  padding-top: var(--mantine-spacing-xs);
+}
+
+/* A person's name column, the same width on every row. */
+.who {
+  flex: none;
+  width: calc(var(--mantine-spacing-xl) * 6);
+}

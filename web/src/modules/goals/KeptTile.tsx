@@ -1,35 +1,31 @@
-import { IconLock } from '@tabler/icons-react';
-import { useNavigate } from 'react-router';
-import { Button, countOf, Text, Icon } from '@/shared/ds';
-import { useFrame, WidgetTile } from '@/shared/board';
-import { useGoals } from './goalsStore';
+import { MoreForParentsLine, useFrame, WidgetTile } from '@/shared/board';
+import { MoreForParents } from '@/shared/ds';
+import { useGoalList } from './api/useGoalList';
 
 /**
-How many goals are kept behind the parent PIN: counted on the wall, never
-drawn there. On one person's board it counts theirs. With none, there is no tile.
+What is kept behind the parent PIN, said as the platform says it: one line,
+drawn only when the server left something out for this reader. It names no
+goal and counts none. With nothing left out there is no tile; loading and a failed read are drawn
+as they are on every tile.
 */
 export function KeptTile() {
-  const navigate = useNavigate();
-  const { goals } = useGoals();
   const personId = useFrame()?.personId;
-  const kept = goals.filter(
-    (goal) =>
-      goal.isParentsOnly === true && (personId === undefined || goal.ownerIds.includes(personId)),
-  ).length;
-  if (kept === 0) return null;
+  const list = useGoalList({ state: 'active', ...(personId !== undefined && { personId }) });
+  if (list.data && !list.data.isMoreForParents) return null;
   return (
-    <WidgetTile label="Behind the parent PIN" emphasis="quiet">
-      <Text kind="strong">{`${countOf(kept, 'goal')} kept for the parents`}</Text>
-      <Button
-        kind="quiet"
-        mt="auto"
-        leftSection={<Icon of={IconLock} />}
-        onClick={() => {
-          void navigate('/money');
-        }}
-      >
-        Open Money
-      </Button>
+    <WidgetTile label="Kept goals" emphasis="quiet" query={list}>
+      {() => <MoreForParentsLine isMore form="tile" />}
+    </WidgetTile>
+  );
+}
+
+/**
+The gallery's drawing of the tile.
+*/
+export function KeptPreview() {
+  return (
+    <WidgetTile label="Kept goals" emphasis="quiet">
+      <MoreForParents form="tile" onAsk={() => undefined} />
     </WidgetTile>
   );
 }

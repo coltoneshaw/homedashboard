@@ -1,4 +1,5 @@
 import { Box, Stack } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { everyday } from '../theme/presets';
@@ -70,6 +71,7 @@ export function WallScreen({
   children,
 }: WallScreenProperties) {
   const [isReading, setIsReading] = useState(false);
+  const { ref: bandReference, height: bandHeight } = useElementSize<HTMLDivElement>();
   return (
     <ThemedMantine surface={preset}>
       <Stack
@@ -77,20 +79,12 @@ export function WallScreen({
         pt="lg"
         pb={0}
         gap="md"
-        mih="100vh"
         className={pick(classes, 'screen')}
       >
         <HeaderTools value={tools}>{header}</HeaderTools>
         {children}
-        <Box
-          pos="sticky"
-          style={{ zIndex: 'var(--mantine-z-index-app)' }}
-          bottom={0}
-          pt="xs"
-          pb="md"
-          mt="auto"
-          bg="var(--mantine-color-body)"
-        >
+        <Box aria-hidden className={pick(classes, 'room')} h={bandHeight} />
+        <Box ref={bandReference} className={pick(classes, 'band')}>
           <Dock
             active={active}
             items={nav}

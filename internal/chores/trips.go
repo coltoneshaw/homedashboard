@@ -232,6 +232,10 @@ func (s *Service) tripFrom(ctx context.Context, in wire.ChoreTripInput) (trip, e
 	if err != nil {
 		return trip{}, fmt.Errorf("chores: %w", err)
 	}
+	active, err := s.deps.DB.PeopleList(ctx, true)
+	if err != nil {
+		return trip{}, fmt.Errorf("chores: %w", err)
+	}
 	seen := map[int64]bool{}
 	for _, tj := range in.Jobs {
 		k := slices.IndexFunc(own, func(j job) bool { return j.ID == tj.JobID })
@@ -245,9 +249,20 @@ func (s *Service) tripFrom(ctx context.Context, in wire.ChoreTripInput) (trip, e
 		if tj.StandInID != nil && *tj.StandInID == *in.PersonID {
 			return trip{}, kit.Invalid("The traveler cannot stand in for themselves.")
 		}
+		if tj.StandInID != nil && !slices.ContainsFunc(active, func(p store.Person) bool { return p.ID == *tj.StandInID }) &&
+			s.personExists(ctx, *tj.StandInID) {
+			return trip{}, kit.Invalid("A stand-in has to be someone who is active.")
+		}
 		t.Jobs = append(t.Jobs, tripJob{JobID: tj.JobID, StandInID: tj.StandInID})
 	}
 	return t, nil
+}
+
+// personExists says whether a person is in the household at all, active or
+// not, so a stranger still fails on the foreign key.
+func (s *Service) personExists(ctx context.Context, id int64) bool {
+	_, err := s.deps.DB.PersonGet(ctx, id)
+	return err == nil
 }
 
 // tripFault gives the store's errors the sentences a parent reads.

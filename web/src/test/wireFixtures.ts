@@ -93,8 +93,38 @@ import type {
   Settings,
   SettingsInput,
   StarBank,
+  ChoreJob,
+  ChoreJobs,
+  ChoreTrip,
+  ChoreTripJob,
+  ChoreTrips,
+  Reward,
+  RewardShop,
+  StarAdjust,
+  StarEntry,
+  StarLedger,
+  StarRules,
+  ChoreDay,
+  ChoreFamily,
+  ChoreItem,
+  ChorePerson,
+  ChoreTick,
+  ChoreTickInput,
+  ChoreTickResult,
+  ChoreTicks,
+  ChoreWeek,
+  ChoreWinner,
+  ChoresBoard,
+  Redemption,
+  RedemptionResult,
+  Redemptions,
+  RewardChoice,
+  RewardGot,
   StarLight,
   ScreenLock,
+  SetupCheck,
+  SetupCheckInput,
+  SetupInput,
   StartFaceSession,
   StartPinSession,
   Todo,
@@ -408,6 +438,25 @@ export function enrollDevice(overrides: Partial<EnrollDevice> = {}): EnrollDevic
 
 export function screenLock(overrides: Partial<ScreenLock> = {}): ScreenLock {
   return { isLocked: true, ...overrides };
+}
+
+export function setupCheck(overrides: Partial<SetupCheck> = {}): SetupCheck {
+  return { firstParent: 'new', ...overrides };
+}
+
+export function setupCheckInput(overrides: Partial<SetupCheckInput> = {}): SetupCheckInput {
+  return { setupCode: 'K7QM-3XPD-HR4T', ...overrides };
+}
+
+export function setupInput(overrides: Partial<SetupInput> = {}): SetupInput {
+  return {
+    setupCode: 'K7QM-3XPD-HR4T',
+    name: 'Sam',
+    pin: '2468',
+    deviceName: 'Living room wall',
+    kind: 'wall',
+    ...overrides,
+  };
 }
 
 export function startFaceSession(overrides: Partial<StartFaceSession> = {}): StartFaceSession {
@@ -739,6 +788,7 @@ export function starBank(overrides: Partial<StarBank> = {}): StarBank {
     spinCost: 20,
     starsToSpin: 8,
     addedThisWeek: 4,
+    spentThisWeek: 0,
     lights: [
       ...carriedOver,
       starLight({ personId: 1 }),
@@ -748,6 +798,198 @@ export function starBank(overrides: Partial<StarBank> = {}): StarBank {
     ],
     ...overrides,
   };
+}
+
+// ── Chores, stars and rewards ───────────────────────
+
+export function choreItem(overrides: Partial<ChoreItem> = {}): ChoreItem {
+  return {
+    id: 1,
+    title: 'Feed the cat',
+    note: '',
+    cadence: 'daily',
+    stars: 1,
+    dayPart: 'morning',
+    sortOrder: 1,
+    due: 'today',
+    isDone: false,
+    ...overrides,
+  };
+}
+
+export function choreJob(overrides: Partial<ChoreJob> = {}): ChoreJob {
+  return {
+    id: 10,
+    title: 'Feed the cat',
+    cadence: 'daily',
+    stars: 1,
+    dayPart: 'morning',
+    sortOrder: 1,
+    ...overrides,
+  };
+}
+
+export function choreJobs(overrides: Partial<ChoreJobs> = {}): ChoreJobs {
+  return { jobs: [choreJob()], ...overrides };
+}
+
+export function choreTripJob(overrides: Partial<ChoreTripJob> = {}): ChoreTripJob {
+  return { jobId: 10, standInId: 3, ...overrides };
+}
+
+export function choreTrip(overrides: Partial<ChoreTrip> = {}): ChoreTrip {
+  return {
+    id: 1,
+    firstDay: '2026-12-22',
+    lastDay: '2026-12-26',
+    jobs: [choreTripJob()],
+    ...overrides,
+  };
+}
+
+export function choreTrips(overrides: Partial<ChoreTrips> = {}): ChoreTrips {
+  return { trips: [choreTrip()], ...overrides };
+}
+
+export function reward(overrides: Partial<Reward> = {}): Reward {
+  return { id: 1, title: 'Pick the film', cost: 10, isOnWheel: false, sortOrder: 1, ...overrides };
+}
+
+export function rewardShop(overrides: Partial<RewardShop> = {}): RewardShop {
+  return { balance: 12, spinCost: 20, rewards: [reward()], ...overrides };
+}
+
+export function choreWeek(overrides: Partial<ChoreWeek> = {}): ChoreWeek {
+  return { weekStart: '2026-12-07', stars: 6, place: 1, ...overrides };
+}
+
+export function chorePerson(overrides: Partial<ChorePerson> = {}): ChorePerson {
+  return {
+    personId: 1,
+    starsThisWeek: 0,
+    starsLastWeek: 0,
+    place: 1,
+    placeLastWeek: 1,
+    weeks: [],
+    doneSoFar: 0,
+    dueSoFar: 0,
+    leftThisWeek: 0,
+    leftStars: 0,
+    jobs: [],
+    ...overrides,
+  };
+}
+
+export function choreWinner(overrides: Partial<ChoreWinner> = {}): ChoreWinner {
+  return { personId: 1, stars: 9, ...overrides };
+}
+
+export function choreFamily(overrides: Partial<ChoreFamily> = {}): ChoreFamily {
+  return { doneSoFar: 0, dueSoFar: 0, starsThisWeek: 0, starsLastWeek: 0, ...overrides };
+}
+
+export function choreDay(overrides: Partial<ChoreDay> = {}): ChoreDay {
+  return { date: '2026-12-14', done: [], ...overrides };
+}
+
+export function choresBoard(overrides: Partial<ChoresBoard> = {}): ChoresBoard {
+  return {
+    date: '2026-12-14',
+    weekStart: '2026-12-14',
+    weekEnd: '2026-12-20',
+    monthStart: '2026-12-01',
+    family: choreFamily(),
+    people: [],
+    grabs: [],
+    days: [],
+    isMoreForParents: false,
+    ...overrides,
+  };
+}
+
+export function choreTickInput(overrides: Partial<ChoreTickInput> = {}): ChoreTickInput {
+  return { ...overrides };
+}
+
+export function choreTickResult(overrides: Partial<ChoreTickResult> = {}): ChoreTickResult {
+  return {
+    item: choreItem({ isDone: true, doneOn: '2026-12-14' }),
+    starsAdded: 1,
+    starBalance: 13,
+    ...overrides,
+  };
+}
+
+export function choreTick(overrides: Partial<ChoreTick> = {}): ChoreTick {
+  return {
+    id: 1,
+    jobId: 1,
+    title: 'Feed the cat',
+    cadence: 'daily',
+    personId: 1,
+    tickedOn: '2026-12-14',
+    periodStart: '2026-12-14',
+    stars: 1,
+    ...overrides,
+  };
+}
+
+export function choreTicks(overrides: Partial<ChoreTicks> = {}): ChoreTicks {
+  return { ticks: [choreTick()], ...overrides };
+}
+
+export function rewardGot(overrides: Partial<RewardGot> = {}): RewardGot {
+  return { at: '2026-12-13T10:00:00Z', ...overrides };
+}
+
+export function rewardChoice(overrides: Partial<RewardChoice> = {}): RewardChoice {
+  return { ...overrides };
+}
+
+export function redemption(overrides: Partial<Redemption> = {}): Redemption {
+  return {
+    id: 1,
+    kind: 'buy',
+    rewardId: 1,
+    title: 'Pick the film',
+    cost: 10,
+    at: '2026-12-13T10:00:00Z',
+    isRefunded: false,
+    ...overrides,
+  };
+}
+
+export function redemptionResult(overrides: Partial<RedemptionResult> = {}): RedemptionResult {
+  return { redemption: redemption(), starBalance: 2, ...overrides };
+}
+
+export function redemptionList(overrides: Partial<Redemptions> = {}): Redemptions {
+  return { redemptions: [redemption()], ...overrides };
+}
+
+export function starRules(overrides: Partial<StarRules> = {}): StarRules {
+  return { starsPerWeeklyJob: 2, starsPerMonthlyJob: 4, spinCost: 20, ...overrides };
+}
+
+export function starAdjust(overrides: Partial<StarAdjust> = {}): StarAdjust {
+  return { amount: 1, note: 'Helped with the move', ...overrides };
+}
+
+export function starEntry(overrides: Partial<StarEntry> = {}): StarEntry {
+  return {
+    id: 1,
+    kind: 'earn',
+    amount: 1,
+    personId: 1,
+    source: 'Feed the cat',
+    note: '',
+    at: '2026-12-14T08:00:00Z',
+    ...overrides,
+  };
+}
+
+export function starLedger(overrides: Partial<StarLedger> = {}): StarLedger {
+  return { entries: [starEntry()], ...overrides };
 }
 
 // ── Goals, as the Goals screens read them ───────────

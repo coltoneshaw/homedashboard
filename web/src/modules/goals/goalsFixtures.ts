@@ -10,41 +10,6 @@ agrees them. Progress numbers are sample values. All of it is replaced by
 the Goals endpoints.
 */
 
-export const pillars = ['Financial', 'Physical', 'Relational'] as const;
-
-/**
-The year the goals hang from: its word, what it means and how the family decides.
-*/
-export const sampleYear = {
-  year: '2027',
-  word: 'Intentional',
-  name: 'The year of intentional living',
-  statement:
-    'In 2027, we choose to live with purpose. We will be deliberate with our money, our health, our time and our relationships. We will focus on consistent progress, not perfection.',
-  question: 'Does this choice move us toward the kind of family we want to be?',
-  decide: [
-    'Count the money, time and energy cost.',
-    'Everyone gets a voice. Nobody is handed a goal.',
-    'Leave room for rest, fun and the unexpected.',
-  ],
-  pillars: [
-    {
-      name: 'Financial',
-      meaning:
-        'Build security, reduce debt, grow savings, protect our family, and spend in line with our values.',
-    },
-    {
-      name: 'Physical',
-      meaning: 'Move regularly, eat well, recover, and make outdoor activity part of family life.',
-    },
-    {
-      name: 'Relational',
-      meaning:
-        'Be present, strengthen our marriage, raise confident and independent children, and share experiences.',
-    },
-  ],
-} as const;
-
 /**
 A goal as the Goals screen keeps it.
 */

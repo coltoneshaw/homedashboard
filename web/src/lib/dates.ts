@@ -14,6 +14,28 @@ function utc(day: Day): Date {
   return new Date(`${day}T00:00:00Z`);
 }
 
+/**
+Whether a name is a time zone this browser knows. The server's answer for a
+browser it does not know is an empty zone, and a formatter built with one
+throws: nothing here may.
+*/
+export function isZone(name: string): boolean {
+  if (name === '') return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+The zone to write in: the one given, or UTC while there is none yet.
+*/
+function zoneOr(name: string): string {
+  return isZone(name) ? name : 'UTC';
+}
+
 function write(day: Day, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(LOCALE, { ...options, timeZone: 'UTC' }).format(utc(day));
 }
@@ -24,7 +46,7 @@ The day it is at a moment, in a zone.
 export function dayIn(moment: Date, timeZone: string): Day {
   // en-CA writes a date as 2026-12-14.
   return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
+    timeZone: zoneOr(timeZone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -48,7 +70,7 @@ comes apart from the time so a screen can set it smaller.
 */
 export function clockIn(moment: Date, timeZone: string): Clock {
   const parts = new Intl.DateTimeFormat(LOCALE, {
-    timeZone,
+    timeZone: zoneOr(timeZone),
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
@@ -66,7 +88,7 @@ measured in.
 */
 export function minutesIn(moment: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
+    timeZone: zoneOr(timeZone),
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
@@ -188,7 +210,7 @@ An instant the API sent, in words, in a zone: "Dec 14, 10:05 AM".
 */
 export function whenWords(instant: string, timeZone: string): string {
   return new Intl.DateTimeFormat(LOCALE, {
-    timeZone,
+    timeZone: zoneOr(timeZone),
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -202,7 +224,7 @@ An instant the API sent, to the millisecond, in a zone, as a log shows it:
 */
 export function stampWords(instant: string, timeZone: string): string {
   const parts = new Intl.DateTimeFormat(LOCALE, {
-    timeZone,
+    timeZone: zoneOr(timeZone),
     month: 'short',
     day: '2-digit',
     hour: '2-digit',

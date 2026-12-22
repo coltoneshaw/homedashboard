@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -71,11 +72,18 @@ func TestATripIsRefusedOrAccepted(t *testing.T) {
 	fiJob := w.owned(t, w.fiID, "daily", 1)
 	wrenJob := w.owned(t, w.wrenID, "daily", 1)
 	family := wire.ChoreTripInput{FirstDay: "2026-12-20", LastDay: "2026-12-21", Jobs: []wire.ChoreTripJob{excuse(fiJob)}}
+	gone, err := w.env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Gone", Initial: "G", Color: "#aabbcc", Role: "kid", SortOrder: 90, Active: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name   string
 		in     wire.ChoreTripInput
 		status int
 	}{
+		{"a stand-in who is inactive", away(w.fiID, "2027-01-05", "2027-01-06", handTo(fiJob, gone.ID)), http.StatusUnprocessableEntity},
 		{"the days in order", away(w.fiID, "2026-12-16", "2026-12-18", excuse(fiJob)), http.StatusCreated},
 		{"no jobs at all", away(w.fiID, "2026-12-30", "2026-12-31"), http.StatusCreated},
 		{"a family trip names no jobs", family, http.StatusUnprocessableEntity},
@@ -285,7 +293,7 @@ func TestAHandedJobEarnsInTheStandInsName(t *testing.T) {
 	board = w.board(t, w.wren, "")
 	for _, p := range board.People {
 		want := map[int64][2]int{w.wrenID: {1, 1}}[p.PersonID]
-		if [2]int{p.DoneSoFar, p.DueSoFar} != want || (p.PersonID == w.wrenID) != (p.StarsThisWeek == 2) {
+		if [2]int{p.DoneSoFar, p.DueSoFar} != want || (p.PersonID == w.wrenID) != (p.StarsThisWeek != nil && *p.StarsThisWeek == 2) {
 			t.Fatalf("person %d = %+v", p.PersonID, p)
 		}
 	}
@@ -430,5 +438,67 @@ func TestListingTripsStartsFromADay(t *testing.T) {
 	}
 	if got := list("?from=2026-12-02"); len(got) != 2 {
 		t.Fatalf("from the 2nd = %+v", got)
+	}
+}
+
+func TestRemovingATripAfterTheStandInTicked(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	dogs := w.owned(t, w.fiID, "daily", 2)
+	made := w.trip(t, away(w.fiID, "2026-12-14", "2026-12-15", handTo(dogs, w.wrenID)), http.StatusCreated)
+	tick(t, w.wren, dogs, "", nil, http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, w.parent, http.MethodDelete, tripsPath+"/"+strconv.FormatInt(made.ID, 10), nil), http.StatusNoContent)
+
+	earned, err := w.env.DB.StarsRecentEarns(t.Context(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(earned) != 1 || earned[0].PersonID == nil || *earned[0].PersonID != w.wrenID {
+		t.Fatalf("the stars stay with Wren: %+v", earned)
+	}
+	// The job is Fi's again, and the tick is done: Fi cannot tick it twice.
+	tests := []struct {
+		name   string
+		client *apitest.Client
+		method string
+		want   int
+	}{
+		{"the owner ticks again", w.fi, http.MethodPut, http.StatusConflict},
+		{"the owner un-ticks", w.fi, http.MethodDelete, http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := apitest.Do(t, tt.client, tt.method, donePath(dogs, ""), nil)
+			if tt.want == http.StatusConflict {
+				// Ticking an already done job answers as it is, with no new stars.
+				apitest.WantStatus(t, resp, http.StatusOK)
+				if got := apitest.Decode[wire.ChoreTickResult](t, resp); got.StarsAdded != 0 {
+					t.Fatalf("a second tick paid again: %+v", got)
+				}
+				return
+			}
+			apitest.WantStatus(t, resp, tt.want)
+		})
+	}
+	if again, err := w.env.DB.StarsRecentEarns(t.Context(), 10); err != nil || len(again) != 1 {
+		t.Fatalf("earns after: %+v %v", again, err)
+	}
+	untick(t, w.wren, dogs, "", http.StatusOK)
+}
+
+func TestAWeeklyJobTheStandInTickedCountsForThem(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	vacuum := w.owned(t, w.fiID, "weekly", 3)
+	w.trip(t, away(w.fiID, "2026-12-14", "2026-12-15", handTo(vacuum, w.wrenID)), http.StatusCreated)
+	tick(t, w.wren, vacuum, "", nil, http.StatusOK)
+
+	// Thursday: the trip ended on Tuesday, the job is Fi's again.
+	w.advance(t, 3*day)
+	for _, p := range w.board(t, w.parent, "").People {
+		want := map[int64][2]int{w.wrenID: {1, 1}}[p.PersonID]
+		if [2]int{p.DoneSoFar, p.DueSoFar} != want {
+			t.Fatalf("person %d done/due = %d/%d, want %v", p.PersonID, p.DoneSoFar, p.DueSoFar, want)
+		}
 	}
 }

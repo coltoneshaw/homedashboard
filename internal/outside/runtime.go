@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,6 +28,11 @@ var ErrSealKey = errors.New("outside: " + SealKeyEnv + " must be 32 bytes in bas
 type Runtime struct {
 	client *Client
 	seal   cipher.AEAD
+	// browser holds the addresses a browser is sent to where they differ
+	// from the ones the app calls (RerouteBrowser). It has no lock: it is
+	// written only while the app is assembled, before anything serves, and
+	// only read after.
+	browser map[string]string
 
 	mu      sync.Mutex
 	access  map[int64]held
@@ -80,12 +86,29 @@ func (r *Runtime) Reroute(from, to string) {
 	r.client.routes[from] = to
 }
 
+// RerouteBrowser gives the browser a different address from the one the app
+// calls: Routed answers with to for an address starting with from, where
+// Reroute alone would send the browser to the app's own, in-network address.
+// It is for a stand-in the browser reaches by another name (MOCK_PUBLIC_URL).
+// Calls the app makes are not affected.
+func (r *Runtime) RerouteBrowser(from, to string) {
+	if r.browser == nil {
+		r.browser = map[string]string{}
+	}
+	r.browser[from] = to
+}
+
 // Routed is where an address really leads: its own, unless Reroute has sent
 // the start of it elsewhere. A browser is sent to the result, so it has to be
 // an address the browser can reach.
 func (r *Runtime) Routed(address string) string {
 	if r == nil {
 		return address
+	}
+	for from, to := range r.browser {
+		if rest, ok := strings.CutPrefix(address, from); ok {
+			return to + rest
+		}
 	}
 	return r.client.routed(address)
 }

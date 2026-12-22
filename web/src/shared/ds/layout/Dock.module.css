@@ -1,47 +1,62 @@
-/* One row at every width. The screens scroll along it when they do not all fit. */
+/*
+One row at every width, never wider than its box. The dock folds itself to
+fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
+*/
+/*
+A floating bar, not a boxed tile: a thinner line and a small, softer shadow than a
+tile's, small enough to sit well inside the band's room below it.
+*/
+.dock.dock {
+  border-width: calc(var(--wall-border-width) / 2);
+  box-shadow: calc(var(--mantine-spacing-xs) / 2) calc(var(--mantine-spacing-xs) / 2) 0
+    color-mix(in srgb, var(--wall-shadow) 45%, transparent);
+}
+
+.dock {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .bar {
   min-width: 0;
 }
 
-/*
-The screens take the room the faces leave and scroll sideways inside it. The
-bar has no scrollbar, so the right edge fades out while there is more to
-reach (data-more): that is the cue that it scrolls. At the end it stops.
-*/
+/* The page links take the room the controls leave. A link that does not fit is not drawn here at all. */
 .items {
   flex: 1 1 0;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
+  overflow: hidden;
 }
 
-.items::-webkit-scrollbar {
-  display: none;
-}
-
-.label {
+.label,
+.words {
   white-space: nowrap;
 }
 
-.faces {
+.controls,
+.faces,
+.words {
   flex: none;
 }
 
-/* At any width, the right edge fades while there are more screens to reach. */
-.items[data-more='true'] {
-  mask-image: linear-gradient(to right, black calc(100% - var(--mantine-spacing-lg)), transparent);
+/* Room for the ring around whoever is here, so it never touches the name or Pages. */
+.faces {
+  padding-inline: var(--mantine-spacing-xs);
 }
 
-@media (max-width: 48em) {
-  /* A smaller face and no gap to spare, so the faces take little of the one row. */
-  .faces {
-    gap: var(--mantine-spacing-xs);
-  }
-
-  .faces :global(.mantine-Avatar-root) {
-    --avatar-size: var(--avatar-size-sm) !important;
-  }
+/* The links' widths are read from here. It takes no room, is never seen and never makes the page wider. */
+.measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .item {
@@ -65,10 +80,23 @@ reach (data-more): that is the cue that it scrolls. At the end it stops.
 .face {
   border-radius: var(--mantine-radius-xl);
 
+  /* The ring is thinner as the face gets smaller; the gap to the face stays. */
+  --ring: calc(var(--wall-border-width) * 2);
+
+  &[data-size='md'] {
+    --ring: calc(var(--wall-border-width) * 1.5);
+  }
+
   /* Whoever is here: the person a write names. */
   &[aria-pressed='true'] {
-    outline: calc(var(--wall-border-width) * 2) solid var(--mantine-color-text);
+    outline: var(--ring) solid var(--mantine-color-text);
     outline-offset: var(--mantine-spacing-xs);
+  }
+
+  /* Folded to one face beside Who: a single thin ring, close to the face, clear of the next button. */
+  &[data-folded][aria-pressed='true'] {
+    outline-width: var(--wall-border-width);
+    outline-offset: calc(var(--mantine-spacing-xs) / 4);
   }
 
   /* The parent who is here while they act for a kid: a small mark. */
@@ -76,4 +104,25 @@ reach (data-more): that is the cue that it scrolls. At the end it stops.
     outline: var(--wall-border-width) dashed var(--mantine-color-text);
     outline-offset: var(--mantine-spacing-xs);
   }
+}
+
+/*
+Past the last step (`data-last`), narrower than any phone the family uses: the faces scroll
+inside their own row so Pages and Done are never pushed off the screen.
+*/
+.bar[data-last] .controls {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.bar[data-last] .controls > :not(.faces) {
+  flex: none;
+}
+
+.bar[data-last] .faces {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: var(--mantine-spacing-xs);
 }

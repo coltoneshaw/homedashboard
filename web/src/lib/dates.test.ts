@@ -10,9 +10,11 @@ import {
   longDay,
   minutesIn,
   shortDay,
+  stampWords,
   weekdayName,
   weekdayOf,
   weekOf,
+  whenWords,
 } from './dates';
 
 describe('dates', () => {
@@ -75,5 +77,19 @@ describe('dates', () => {
   it('names a month and a full day', () => {
     expect(monthName('2026-06-09')).toBe('June');
     expect(fullDay('2026-01-05')).toBe('Jan 5, 2026');
+  });
+});
+
+describe('a zone the browser does not know', () => {
+  it.each([
+    { case: 'an empty zone', zone: '' },
+    { case: 'a zone that does not exist', zone: 'Mars/Olympus' },
+  ])('writes in UTC and never throws, given $case', ({ zone }) => {
+    const moment = new Date('2026-12-14T16:05:00Z');
+    expect(dayIn(moment, zone)).toBe('2026-12-14');
+    expect(minutesIn(moment, zone)).toBe(16 * 60 + 5);
+    expect(clockIn(moment, zone).period).toBe('pm');
+    expect(() => whenWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
+    expect(() => stampWords('2026-12-14T16:05:00Z', zone)).not.toThrow();
   });
 });

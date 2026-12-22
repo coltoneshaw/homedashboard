@@ -24,6 +24,7 @@ import type {
   ChoreJobs,
   ChoreTickInput,
   ChoreTickResult,
+  ChoreTicks,
   ChoreTrip,
   ChoreTripInput,
   ChoreTrips,
@@ -99,6 +100,9 @@ import type {
   SetPin,
   Settings,
   SettingsInput,
+  SetupCheck,
+  SetupCheckInput,
+  SetupInput,
   Sounds,
   SoundsInput,
   StarAdjust,
@@ -142,6 +146,8 @@ export interface Routes {
   'PUT /chores/jobs/{id}': { path: { id: number }; body: ChoreJobInput; response: ChoreJob };
   'DELETE /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; response: ChoreTickResult };
   'PUT /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; body: ChoreTickInput; response: ChoreTickResult };
+  'GET /chores/ticks': { query?: { from?: string; to?: string }; response: ChoreTicks };
+  'DELETE /chores/ticks/{id}': { path: { id: number }; response: ChoreTickResult };
   'GET /chores/trips': { query?: { from?: string }; response: ChoreTrips };
   'POST /chores/trips': { body: ChoreTripInput; response: ChoreTrip };
   'DELETE /chores/trips/{id}': { path: { id: number }; response: void };
@@ -228,6 +234,8 @@ export interface Routes {
   'PUT /session/lock': { body: ScreenLock; response: Session };
   'DELETE /session/pin': { response: void };
   'POST /session/pin': { body: StartPinSession; response: Session };
+  'POST /session/setup': { body: SetupInput; response: Session };
+  'POST /session/setup/check': { body: SetupCheckInput; response: SetupCheck };
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
@@ -273,6 +281,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /chores/jobs/{id}': ['chores'],
   'DELETE /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
   'PUT /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
+  'DELETE /chores/ticks/{id}': ['chores', 'todos', 'stars'],
   'POST /chores/trips': ['chores', 'todos', 'calendar'],
   'DELETE /chores/trips/{id}': ['chores', 'todos', 'calendar'],
   'PUT /chores/trips/{id}': ['chores', 'todos', 'calendar'],
@@ -317,8 +326,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /rewards/{id}/buy': ['chores', 'stars'],
   'POST /session/claim/finish': ['devices'],
   'PUT /session/lock': ['session'],
+  'POST /session/setup': ['devices'],
   'PUT /settings': ['settings', 'session'],
-  'POST /stars/adjust': ['stars'],
+  'POST /stars/adjust': ['stars', 'chores'],
   'PUT /stars/rules': ['stars', 'chores'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],

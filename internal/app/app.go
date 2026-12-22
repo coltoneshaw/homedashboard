@@ -10,9 +10,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -42,6 +44,10 @@ type App struct {
 	// DrainDelay is how long Run answers readiness with 503 before it closes
 	// the listener. It starts as Config.DrainDelay.
 	DrainDelay time.Duration
+	// SetupOut is where the setup code is printed: the process's stderr, so
+	// that in a container it is the boot log and on a host the terminal. It is
+	// never the logger, so no log handler can carry the code.
+	SetupOut io.Writer
 
 	// drainWait returns what ends the drain. Nil means a timer of DrainDelay;
 	// a test sets it to end the drain on its own signal.
@@ -86,7 +92,19 @@ const (
 // Without the variable nothing is refused here: kit reads a stand-in's
 // connection as needing to be made again and never sends its token to the
 // real system.
+//
+// A database with migrations still to apply holds no connection to read (the
+// table may not exist yet, as on a first start with MIGRATE_ON_START), so
+// nothing is refused here and Serve asks again once the schema is current.
 func refuseRealConnections(ctx context.Context, cfg config.Config, db *store.DB) error {
+	if cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
+		return nil
+	}
+	if pending, err := db.HasPending(ctx); err != nil {
+		return fmt.Errorf("app: check for a stand-in's connections: %w", err)
+	} else if pending {
+		return nil
+	}
 	for _, in := range []struct{ key, name, variable, mock string }{
 		{ynabKey, "YNAB", "MOCK_YNAB_URL", cfg.MockYNABURL},
 		{googleKey, "Google Calendar", "MOCK_GOOGLE_URL", cfg.MockGoogleURL},
@@ -117,9 +135,15 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	if err != nil {
 		runtime, _ = outside.NewRuntime(version, "")
 	}
+	if cfg.MockPublicURL != "" && cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
+		log.Warn("MOCK_PUBLIC_URL is set but neither MOCK_YNAB_URL nor MOCK_GOOGLE_URL is: it does nothing", "to", cfg.MockPublicURL)
+	}
 	if cfg.MockYNABURL != "" {
 		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
 			runtime.Reroute(address, cfg.MockYNABURL)
+		}
+		if cfg.MockPublicURL != "" {
+			runtime.RerouteBrowser("https://app.ynab.com", cfg.MockPublicURL)
 		}
 		cfg.Secrets = cfg.Secrets.With(ynabKey, map[string]string{"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret})
 		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
@@ -130,6 +154,9 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		runtime.Reroute("https://accounts.google.com", cfg.MockGoogleURL)
 		runtime.Reroute("https://oauth2.googleapis.com", cfg.MockGoogleURL)
 		runtime.Reroute("https://www.googleapis.com/calendar", cfg.MockGoogleURL+"/calendar")
+		if cfg.MockPublicURL != "" {
+			runtime.RerouteBrowser("https://accounts.google.com", cfg.MockPublicURL)
+		}
 		cfg.Secrets = cfg.Secrets.With(googleKey, map[string]string{"CLIENT_ID": mockgoogle.ClientID, "CLIENT_SECRET": mockgoogle.ClientSecret})
 		log.Warn("Google Calendar is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockGoogleURL)
 	}
@@ -157,7 +184,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: cfg.DrainDelay, SetupOut: os.Stderr}
 }
 
 // Close releases the database connections.
@@ -171,8 +198,14 @@ func (a *App) Handler() http.Handler {
 
 // EnsureSchema applies pending migrations when the configuration says to, and
 // otherwise refuses to go on with a stale schema: by name, rather than in
-// whatever query first touches a missing column.
+// whatever query first touches a missing column. It also refuses a schema
+// newer than this build knows.
 func (a *App) EnsureSchema(ctx context.Context) error {
+	// A schema newer than this build refuses in both modes: a rolled-back
+	// image must not run on tables it does not understand.
+	if err := a.DB.CheckSchemaNotAhead(ctx); err != nil {
+		return err
+	}
 	if a.Config.MigrateOnStart {
 		_, err := a.DB.Migrate(ctx, a.Log)
 		return err
@@ -226,7 +259,7 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	jobsDone := make(chan struct{})
 	go func() {
 		defer close(jobsDone)
-		worker.Run(ctx, a.Modules.Jobs(), a.Log)
+		worker.Run(ctx, append(a.Modules.Jobs(), auth.SetupJob(a.Auth, a.SetupOut)), a.Log)
 	}()
 
 	errc := make(chan error, 1)
@@ -276,6 +309,9 @@ func Serve(ctx context.Context, cfg config.Config, version string, log *slog.Log
 	}
 	defer a.Close()
 	if err := a.EnsureSchema(ctx); err != nil {
+		return err
+	}
+	if err := refuseRealConnections(ctx, cfg, a.DB); err != nil {
 		return err
 	}
 	var lc net.ListenConfig

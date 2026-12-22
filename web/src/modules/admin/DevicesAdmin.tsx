@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Badge, Button, ConfirmDialog } from '@/shared/ds';
 import { CrudAdmin, rowActions } from '@/shared/admin';
+import { AddDeviceDialog } from './AddDeviceDialog';
 import { deviceKinds } from './adminFixtures';
 import type { DeviceRow } from './adminFixtures';
 import { useAdmin } from './adminStore';
@@ -8,16 +9,17 @@ import { useAdmin } from './adminStore';
 const blank: DeviceRow = { id: '', name: '', kind: 'Wall', lastSeen: 'Never', isRevoked: false };
 
 /**
-Admin, Devices and tokens: the screens that are let in, and revoking one.
+Admin, Devices: the screens that are let in, and revoking one.
 */
 export function DevicesAdmin() {
   const [devices, setDevices] = useAdmin('devices');
   const [revoking, setRevoking] = useState<DeviceRow>();
+  const [isAdding, setIsAdding] = useState(false);
   const actions = rowActions(devices, setDevices);
   return (
     <>
       <CrudAdmin
-        title="Devices and tokens"
+        title="Devices"
         about="Each screen holds a token that lets it in. Revoke one and that screen is signed out."
         addLabel="Add a device"
         rows={devices}
@@ -56,6 +58,15 @@ export function DevicesAdmin() {
           )
         }
         {...actions}
+        onStartAdd={() => {
+          setIsAdding(true);
+        }}
+      />
+      <AddDeviceDialog
+        opened={isAdding}
+        onClose={() => {
+          setIsAdding(false);
+        }}
       />
       <ConfirmDialog
         opened={revoking !== undefined}

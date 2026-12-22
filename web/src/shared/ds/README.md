@@ -223,11 +223,11 @@ yet." Searching within a long list is not built.
 
 ## Goals
 
-The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
+The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
 
 ## Wall screens
 
-A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`.
+A wall screen is `WallScreen` (theme, header, content, dock) with `Tile`s inside. A screen reaches it through `Screen` in `@/shared/board`, which fills the dock from the modules. The dock's faces are buttons, never links: `Dock` is handed who is here (`here`: the person, the kid a parent acts for, what a tap on a face and Done do) and where each person's page is (`faces`, for Pages and My page), and draws them; `Screen` fills both from `useHere`. The dock is one row at every width and fits itself to its own box: page links that do not fit go under Pages, and the controls fold in the order `DOCK_STEPS` in `layout/dockFit.ts` gives.
 
 A tile's `size` is cells across by cells down: `"1x1"`, `"2x1"`, `"2x2"`, `"6x1"` for a whole row of the wall. In a `TileGrid rows="fixed"` every row is one unit tall, so the size alone decides how big a tile is and what is inside scales to fit; `rows="fit"` shares the height of the screen instead. A tile never takes more columns than the grid has, so the same sizes stack on a phone. A board's grid takes `most` in place of `columns`: it counts its own columns from its own width, one more for every 15em cell that fits, up to that many, so a slightly narrower window loses a column and nothing else. Its `fit` rows are never shorter than one unit, and a tile on a board keeps what is in it inside its box. A board's mark on a tile (`TileFrame.mark`, such as Sample) sits in the tile's label row and takes no height.
 

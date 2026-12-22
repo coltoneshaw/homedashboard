@@ -1,5 +1,6 @@
 import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
+import { useElementSize } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
@@ -40,8 +41,8 @@ function headline(data: MoneyBudget, isBadged = true) {
     <Stack gap="sm" justify="space-between" h="100%">
       <Big value={`${used}%`} small="used" />
       <Stack gap="xs">
-        <Flex justify="space-between">
-          <Text size="sm">
+        <Flex justify="space-between" wrap="wrap" columnGap="sm">
+          <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
             {money ? (
               <Figure value={`${formatCents(money.spent)} of ${formatCents(money.limit)}`} />
             ) : (
@@ -194,6 +195,11 @@ function stats(data: MoneyBudget, size: 'sm' | 'md' = 'md', direction: 'row' | '
 }
 
 /**
+The width of a 2x1 body, in pixels, under which the title has no room for the month's word beside it.
+*/
+const NARROW = 340;
+
+/**
 How much of the month's spending money is used: a big
 percentage, and a thin bar with a mark where today is. A bigger tile adds
 what is left and a day's share of it, and the month as a line against an
@@ -203,12 +209,15 @@ shares.
 export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
   const { cols, rows } = tileSpan(size);
+  const { ref, width } = useElementSize();
+  // Too narrow for the title and the word beside it: the word goes under the bar.
+  const isNarrow = width > 0 && width < NARROW;
   return (
     <WidgetTile
       label="Budget used"
       query={budget}
       isEmpty={(data) => data.total === undefined}
-      {...(rows === 1 && cols > 1 && budget.data
+      {...(!isNarrow && rows === 1 && cols > 1 && budget.data
         ? { status: <MonthBadge data={budget.data} /> }
         : {})}
       emptyTitle="No budget to show"
@@ -221,17 +230,15 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
         const money = totalCents(data);
         if (rows === 1) {
           return (
-            <Flex flex={1} gap="lg" mih={0} align="stretch">
-              <Box flex={1} miw={0}>
-                {headline(data, false)}
+            <Box ref={ref} className={pick(classes, 'usedWide')}>
+              <Box className={pick(classes, 'usedCols')}>
+                <Box miw={0}>{headline(data, isNarrow)}</Box>
+                <Box miw={0}>{stats(data, 'sm', 'column')}</Box>
+                <Box className={pick(classes, 'usedChart')}>
+                  <MonthLine data={data} isCompact />
+                </Box>
               </Box>
-              <Stack flex={0.85} gap="xs" justify="space-between" miw={0}>
-                {stats(data, 'sm', 'column')}
-              </Stack>
-              <Box flex={1.15} miw={0} style={{ display: 'flex' }}>
-                <MonthLine data={data} isCompact />
-              </Box>
-            </Flex>
+            </Box>
           );
         }
         return (

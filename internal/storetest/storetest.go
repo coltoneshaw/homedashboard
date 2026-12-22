@@ -346,3 +346,18 @@ func randomSuffix(t *testing.T) string {
 	}
 	return hex.EncodeToString(b)
 }
+
+// PretendNewerSchema records one more applied migration, at version, in the
+// database at address: the state a rolled-back image finds.
+func PretendNewerSchema(t *testing.T, address string, version int64) {
+	t.Helper()
+	ctx := t.Context()
+	conn, err := pgx.Connect(ctx, address)
+	if err != nil {
+		t.Fatalf("storetest: connect: %v", err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	if _, err := conn.Exec(ctx, "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", version); err != nil {
+		t.Fatalf("storetest: newer schema: %v", err)
+	}
+}

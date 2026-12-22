@@ -118,3 +118,12 @@ func (db *DB) StarsAddedBetween(ctx context.Context, from, to time.Time) (int, e
 		SELECT COALESCE(sum(amount), 0) FROM star_ledger
 		WHERE kind IN ('earn', 'undo') AND created_at >= $1 AND created_at < $2`, from, to)
 }
+
+// StarsSpentBetween returns the stars that left the bank from one instant up
+// to, but not including, another through spend and spin, less the refunds
+// written in the same range, as a number that is never below zero.
+func (db *DB) StarsSpentBetween(ctx context.Context, from, to time.Time) (int, error) {
+	return QueryOne(ctx, db, "stars spent", Value[int], `
+		SELECT GREATEST(0, COALESCE(-sum(amount), 0)) FROM star_ledger
+		WHERE kind IN ('spend', 'spin', 'refund') AND created_at >= $1 AND created_at < $2`, from, to)
+}

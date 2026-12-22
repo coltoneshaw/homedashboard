@@ -494,4 +494,13 @@ func TestTheShop(t *testing.T) {
 	if l := got.LastRedemption; l == nil || l.ID != second.ID || !l.IsRefunded || l.Title != "Dinner" {
 		t.Fatalf("lastRedemption = %+v", l)
 	}
+	// Nobody has spun the wheel.
+	if got.SpinLastGot != nil {
+		t.Fatalf("spinLastGot = %+v, want none", got.SpinLastGot)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsPerson(t, fi.ID), http.MethodPost, "/api/v1/rewards/spin", wire.RewardChoice{}), http.StatusOK)
+	spun := apitest.Decode[wire.RewardShop](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/rewards", nil))
+	if g := spun.SpinLastGot; g == nil || g.PersonID == nil || *g.PersonID != fi.ID || g.At.IsZero() {
+		t.Fatalf("spinLastGot = %+v, want Fi", g)
+	}
 }

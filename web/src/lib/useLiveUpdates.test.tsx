@@ -75,3 +75,26 @@ describe('useLiveUpdates', () => {
     expect(stream.isClosed).toBe(true);
   });
 });
+
+describe('useLiveUpdates for a browser nobody has enrolled', () => {
+  afterEach(() => {
+    FakeStream.last = undefined;
+  });
+
+  it('opens no stream until the browser is enrolled, then opens one', () => {
+    vi.stubGlobal('EventSource', FakeStream);
+    const client = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(
+      ({ isEnrolled }) => {
+        useLiveUpdates(isEnrolled);
+      },
+      { wrapper, initialProps: { isEnrolled: false } },
+    );
+    expect(FakeStream.last).toBeUndefined();
+    view.rerender({ isEnrolled: true });
+    expect(FakeStream.last?.url).toBe('/api/v1/events');
+  });
+});

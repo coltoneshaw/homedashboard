@@ -638,6 +638,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "lastWeekWinner": {
+            "$ref": "#/components/schemas/ChoreWinner"
+          },
+          "starsLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "starsThisWeek": {
             "format": "int64",
             "type": "integer"
@@ -646,7 +653,8 @@
         "required": [
           "doneSoFar",
           "dueSoFar",
-          "starsThisWeek"
+          "starsThisWeek",
+          "starsLastWeek"
         ],
         "type": "object"
       },
@@ -932,6 +940,10 @@
               "null"
             ]
           },
+          "leftStars": {
+            "format": "int64",
+            "type": "integer"
+          },
           "leftThisWeek": {
             "format": "int64",
             "type": "integer"
@@ -940,18 +952,95 @@
             "format": "int64",
             "type": "integer"
           },
+          "place": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "placeLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsLastWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "starsThisWeek": {
             "format": "int64",
             "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreWeek"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "personId",
-          "starsThisWeek",
           "doneSoFar",
           "dueSoFar",
           "leftThisWeek",
+          "leftStars",
           "jobs"
+        ],
+        "type": "object"
+      },
+      "ChoreTick": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "once"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "periodStart": {
+            "format": "date",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickedOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "jobId",
+          "title",
+          "cadence",
+          "personId",
+          "tickedOn",
+          "periodStart",
+          "stars"
         ],
         "type": "object"
       },
@@ -985,6 +1074,24 @@
           "item",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "ChoreTicks": {
+        "additionalProperties": false,
+        "properties": {
+          "ticks": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreTick"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ticks"
         ],
         "type": "object"
       },
@@ -1110,6 +1217,47 @@
         ],
         "type": "object"
       },
+      "ChoreWeek": {
+        "additionalProperties": false,
+        "properties": {
+          "place": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekStart",
+          "stars",
+          "place"
+        ],
+        "type": "object"
+      },
+      "ChoreWinner": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "stars"
+        ],
+        "type": "object"
+      },
       "ChoresBoard": {
         "additionalProperties": false,
         "properties": {
@@ -1137,6 +1285,9 @@
               "array",
               "null"
             ]
+          },
+          "isMoreForParents": {
+            "type": "boolean"
           },
           "monthStart": {
             "format": "date",
@@ -1168,7 +1319,8 @@
           "family",
           "people",
           "grabs",
-          "days"
+          "days",
+          "isMoreForParents"
         ],
         "type": "object"
       },
@@ -6031,6 +6183,9 @@
           "spinCost": {
             "format": "int64",
             "type": "integer"
+          },
+          "spinLastGot": {
+            "$ref": "#/components/schemas/RewardGot"
           }
         },
         "required": [
@@ -6317,6 +6472,74 @@
         ],
         "type": "object"
       },
+      "SetupCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "firstParent": {
+            "enum": [
+              "new",
+              "existing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstParent"
+        ],
+        "type": "object"
+      },
+      "SetupCheckInput": {
+        "additionalProperties": false,
+        "properties": {
+          "setupCode": {
+            "maxLength": 16,
+            "minLength": 12,
+            "type": "string"
+          }
+        },
+        "required": [
+          "setupCode"
+        ],
+        "type": "object"
+      },
+      "SetupInput": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceName": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "wall",
+              "browser"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[0-9]{4,8}$",
+            "type": "string"
+          },
+          "setupCode": {
+            "maxLength": 16,
+            "minLength": 12,
+            "type": "string"
+          }
+        },
+        "required": [
+          "setupCode",
+          "pin",
+          "deviceName",
+          "kind"
+        ],
+        "type": "object"
+      },
       "Sounds": {
         "additionalProperties": false,
         "properties": {
@@ -6481,6 +6704,10 @@
               "null"
             ]
           },
+          "spentThisWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
           "spinCost": {
             "format": "int64",
             "type": "integer"
@@ -6495,6 +6722,7 @@
           "spinCost",
           "starsToSpin",
           "addedThisWeek",
+          "spentThisWeek",
           "lights"
         ],
         "type": "object"
@@ -8478,6 +8706,138 @@
           "Chores"
         ],
         "x-event": "chores.ticked",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "stars"
+        ]
+      }
+    },
+    "/chores/ticks": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first, for the days from one date to another (this week unless asked, at most 62 days). Jobs that were removed since are listed too.",
+        "operationId": "list-chore-ticks",
+        "parameters": [
+          {
+            "description": "The first day. The Monday of this week when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day. The Monday of this week when left out.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day. The Sunday of the week of the first day when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day. The Sunday of the week of the first day when left out.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTicks"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The jobs that were done",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
+      }
+    },
+    "/chores/ticks/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nTakes the tick back, on any day, and the stars it earned out of the bank. Answers 409 when those stars are spent. Written to the log with who did it.",
+        "operationId": "undo-chore-tick",
+        "parameters": [
+          {
+            "description": "The id of the tick.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the tick.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTickResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Undo a done job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.unticked",
         "x-module": "chores",
         "x-topics": [
           "chores",
@@ -13955,6 +14315,101 @@
         ]
       }
     },
+    "/session/setup": {
+      "post": {
+        "description": "Open to anyone.\n\nSpends the setup code. This browser becomes a device, and a parent is signed in on it: made from `name` and `pin` when firstParent is `new`, or the existing parent whose PIN is sent. Sets `hd_device` and `hd_pin`. The code is checked before anything else. 404 and 429 as for a check; 401 for a PIN that is no parent's, which counts toward the address's five; 409 for a name taken or an enrolled screen.",
+        "operationId": "finish-setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Created",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Set up this screen with the setup code",
+        "tags": [
+          "Session"
+        ],
+        "x-event": "device.created",
+        "x-topics": [
+          "devices"
+        ]
+      }
+    },
+    "/session/setup/check": {
+      "post": {
+        "description": "Open to anyone.\n\nFor a browser that is not enrolled. Says which form comes next, without using the code up: `new` when nobody can sign in yet, `existing` when a parent has a PIN. The code is the one the server printed in its log or terminal. A wrong code, a lapsed one and none issued all answer the same 404; five wrong from one address in fifteen minutes is a 429, with Retry-After. 409 on an enrolled screen.",
+        "operationId": "check-setup-code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetupCheckInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetupCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Look at a setup code",
+        "tags": [
+          "Session"
+        ]
+      }
+    },
     "/settings": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.",
@@ -14151,7 +14606,8 @@
         "x-event": "stars.adjusted",
         "x-module": "chores",
         "x-topics": [
-          "stars"
+          "stars",
+          "chores"
         ]
       }
     },

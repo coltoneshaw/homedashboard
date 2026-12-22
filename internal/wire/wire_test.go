@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"reflect"
 	"regexp"
 	"slices"
@@ -231,5 +232,47 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 				t.Fatal("should have been refused")
 			}
 		})
+	}
+}
+
+// TestEmbeddedStructsExtend reads every struct in this package and fails when
+// one embeds another type without `tstype:",extends"`. encoding/json flattens
+// an embedded struct, but tygo writes a field named after the type unless it
+// is told to extend, so wire.ts would disagree with the API.
+func TestEmbeddedStructsExtend(t *testing.T) {
+	t.Parallel()
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { //nolint:staticcheck // SA1019: one directory, no build tags; go/packages would be a new dependency
+		return !strings.HasSuffix(fi.Name(), "_test.go")
+	}, 0)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	for _, pkg := range pkgs {
+		for _, file := range pkg.Files {
+			ast.Inspect(file, func(n ast.Node) bool {
+				ts, ok := n.(*ast.TypeSpec)
+				if !ok {
+					return true
+				}
+				st, ok := ts.Type.(*ast.StructType)
+				if !ok {
+					return true
+				}
+				for _, f := range st.Fields.List {
+					if len(f.Names) > 0 {
+						continue
+					}
+					tag := ""
+					if f.Tag != nil {
+						tag, _ = strconv.Unquote(f.Tag.Value)
+					}
+					if reflect.StructTag(tag).Get("tstype") != ",extends" {
+						t.Errorf("%s embeds a type without `tstype:\",extends\"` (%s)", ts.Name.Name, fset.Position(f.Pos()))
+					}
+				}
+				return true
+			})
+		}
 	}
 }

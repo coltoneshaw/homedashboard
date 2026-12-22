@@ -1,17 +1,14 @@
 import { IconCircleCheck } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { ChoresPage } from './ChoresPage';
-import {
-  grabsSheet,
-  grabsWidget,
-  myJobsWidget,
-  myStarsWidget,
-  personJobsWidget,
-  rewardsWidget,
-  starBankWidget,
-  weekWidget,
-  wheelSheet,
-} from './widgets';
+import { grabsSheet, grabsWidget } from './widgets/grabs';
+import { myJobsWidget } from './widgets/mine';
+import { personJobsWidget } from './widgets/person';
+import { rewardsWidget } from './widgets/rewards';
+import { starBankWidget } from './widgets/bank';
+import { myStarsWidget } from './widgets/stars';
+import { weekWidget } from './widgets/week';
+import { wheelSheet } from './widgets/wheel';
 import { ChoresAdmin } from './ChoresAdmin';
 import { RewardsAdmin } from './RewardsAdmin';
 

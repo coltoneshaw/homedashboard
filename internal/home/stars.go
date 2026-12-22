@@ -19,6 +19,9 @@ type StarBank struct {
 	StarsToSpin int
 	// AddedThisWeek is what jobs have added since Monday, local time.
 	AddedThisWeek int
+	// SpentThisWeek is what left the bank since Monday through spend and
+	// spin, less what was given back, never below zero.
+	SpentThisWeek int
 	// Lights are the lit slots, oldest first: the id of whoever earned each
 	// star, or zero for a star nobody in particular earned. There are always
 	// min(Balance, 20) of them.
@@ -49,8 +52,13 @@ func Bank(ctx context.Context, d Deps) (StarBank, error) {
 	if err != nil {
 		return StarBank{}, fmt.Errorf("home: star bank: %w", err)
 	}
+	spent, err := d.DB.StarsSpentBetween(ctx, monday, monday.AddDate(0, 0, 7))
+	if err != nil {
+		return StarBank{}, fmt.Errorf("home: star bank: %w", err)
+	}
 	return StarBank{
 		Balance:       balance,
+		SpentThisWeek: spent,
 		SpinCost:      rules.SpinCost,
 		StarsToSpin:   max(0, rules.SpinCost-balance),
 		AddedThisWeek: added,

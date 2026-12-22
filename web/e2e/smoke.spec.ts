@@ -12,7 +12,34 @@ test('the app loads and reports healthy', async ({ page }) => {
   await expect(page.getByText('API ok')).toBeVisible();
 });
 
-test('a deep link serves the app, not a 404', async ({ page }) => {
+test('a browser that is not enrolled sees its code on a deep link', async ({ page }) => {
+  // Each address may hold two live codes, and every project of this run asks from one address: the
+  // code itself is the server's own test, here it is what the screen does with one.
+  await page.route('**/api/v1/session/claim', (route) =>
+    route.fulfill(
+      route.request().method() === 'POST'
+        ? {
+            status: 201,
+            json: { code: 'K7QM-3XPD', expiresAt: '2099-01-01T00:00:00Z', pollSeconds: 3 },
+          }
+        : { json: { state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' } },
+    ),
+  );
+  const response = await page.goto('/some/client/route');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText('Add this screen')).toBeVisible();
+});
+
+// No stub: whatever the real server answers a browser with no cookie, the page is never blank.
+test('a browser with no device cookie never gets a blank page', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: /Add this screen|Too many codes|No code/ }),
+  ).toBeVisible();
+});
+
+wall('a deep link serves the app, not a 404', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
   const response = await page.goto('/some/client/route');
   expect(response?.status()).toBe(200);
   await expect(page.getByText('Page not found')).toBeVisible();

@@ -1,0 +1,378 @@
+// A report of overlapping and cut tiles: every page a parent can open, at
+// every width, measured in a real browser. It is a report first. It exits 0
+// however many faults it finds; pass --strict to exit 1 when there are any.
+//
+//   node scripts/layoutReport.mjs --url http://localhost:5407 --code hde_xxx
+//
+// `make ui-layout-report` runs it against the dev server of the checkout's
+// WORKER (seeding it first, which is where the enroll code comes from).
+//
+// Options (or the environment variable beside each):
+//   --url   LAYOUT_URL     the running app (the dev server's address)
+//   --code  ENROLL_CODE    the seed's one-use enroll code
+//   --pin   LAYOUT_PIN     a parent's PIN, default 1234 (the seed's Alex)
+//   --out   LAYOUT_OUT     the folder for report.json and report.txt
+//   --widths 2560,1920      override the widths
+//   --pages /today,/money   override the pages (skips the GET /modules walk)
+//   --strict               exit 1 if any fault is found
+//
+// How each fault is told:
+//  1. overlap: two tiles' boxes intersect by more than 2px each way, and
+//     neither holds the other (a group tile holding tiles is not a fault).
+//  2. cut / spill: an element inside a tile whose box ends more than 2px
+//     outside the tile's box, or a tile whose scrollHeight or scrollWidth is
+//     beyond its client size. Parts meant to scroll are left out: an element
+//     with overflow auto or scroll, and everything inside one. Fixed and
+//     absolute things (popovers, the count dot) are left out, and so are
+//     visually hidden ones (a box 1px across).
+//  3. truncated: a button, link or title with text-overflow ellipsis, a line
+//     clamp, or hidden overflow whose scrollWidth or scrollHeight is beyond
+//     its client size.
+//  4. sideways: the document is wider than the window.
+//  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const flags = new Map();
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i];
+  if (!arg.startsWith('--')) continue;
+  const next = argv[i + 1];
+  if (next === undefined || next.startsWith('--')) flags.set(arg.slice(2), 'true');
+  else {
+    flags.set(arg.slice(2), next);
+    i++;
+  }
+}
+const opt = (name, env, fallback) => flags.get(name) ?? process.env[env] ?? fallback;
+
+const base = opt('url', 'LAYOUT_URL', '').replace(/\/$/, '');
+const code = opt('code', 'ENROLL_CODE', '');
+const pin = opt('pin', 'LAYOUT_PIN', '1234');
+const outDir = opt('out', 'LAYOUT_OUT', 'layout-report');
+const strict = flags.get('strict') === 'true';
+const widths = opt(
+  'widths',
+  'LAYOUT_WIDTHS',
+  '2560,1920,1600,1440,1280,1100,1024,900,768,600,480,390',
+)
+  .split(',')
+  .map(Number);
+const heightFor = (width) => (width >= 1920 ? 1080 : width >= 1024 ? 800 : 844);
+if (!base || !code) {
+  console.error('usage: layoutReport.mjs --url <app url> --code <enroll code> [--strict]');
+  process.exit(2);
+}
+
+// Runs in the page. Returns the faults it sees as { tile, fault } rows.
+function measure() {
+  const faults = [];
+  const add = (tile, fault) => faults.push({ tile, fault });
+  const box = (el) => el.getBoundingClientRect();
+  const style = (el) => getComputedStyle(el);
+  const shown = (el) => {
+    const r = box(el);
+    return r.width > 0 && r.height > 0 && style(el).visibility !== 'hidden';
+  };
+  const px = (n) => Math.round(n);
+
+  const tiles = [...document.querySelectorAll('[class*="_tile_"]')].filter(
+    (el) => el.querySelector(':scope > *') && shown(el),
+  );
+  const nameOf = (tile) => {
+    const text =
+      (tile.innerText || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line && !/^\d+$/.test(line)) ?? '';
+    const index = tiles.indexOf(tile) + 1;
+    return `#${index} ${text.slice(0, 40) || '(no text)'}`;
+  };
+  const describe = (el) => {
+    const label = (el.getAttribute('aria-label') || el.innerText || el.textContent || '').trim();
+    return `${el.tagName.toLowerCase()} "${label.replace(/\s+/g, ' ').slice(0, 40)}"`;
+  };
+
+  // 1. tiles that intersect
+  for (let a = 0; a < tiles.length; a++) {
+    for (let b = a + 1; b < tiles.length; b++) {
+      if (tiles[a].contains(tiles[b]) || tiles[b].contains(tiles[a])) continue;
+      const p = box(tiles[a]);
+      const q = box(tiles[b]);
+      const across = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+      const down = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+      if (across > 2 && down > 2) {
+        add(nameOf(tiles[a]), `overlaps ${nameOf(tiles[b])} by ${px(across)}x${px(down)}px`);
+      }
+    }
+  }
+
+  // Is this element, or something above it inside the tile, meant to scroll?
+  const scrolls = (el, tile) => {
+    for (let n = el; n && n !== tile.parentElement; n = n.parentElement) {
+      const s = style(n);
+      if (/(auto|scroll)/.test(s.overflowX + s.overflowY)) return true;
+    }
+    return false;
+  };
+  const outOfFlow = (el, tile) => {
+    for (let n = el; n && n !== tile; n = n.parentElement) {
+      const pos = style(n).position;
+      if (pos === 'fixed' || pos === 'absolute') return true;
+    }
+    return false;
+  };
+
+  for (const tile of tiles) {
+    const name = nameOf(tile);
+    const t = box(tile);
+    // 2. content that ends outside the tile
+    const spills = [];
+    for (const el of tile.querySelectorAll('*')) {
+      if (!shown(el) || scrolls(el, tile) || outOfFlow(el, tile)) continue;
+      if (/indicator/i.test(String(el.className)) || el.closest('[class*="ndicator"]')) continue;
+      const r = box(el);
+      if (r.width <= 1 || r.height <= 1) continue;
+      const over = [];
+      if (r.right > t.right + 2) over.push(`${px(r.right - t.right)}px past the right`);
+      if (r.bottom > t.bottom + 2) over.push(`${px(r.bottom - t.bottom)}px past the bottom`);
+      if (r.left < t.left - 2) over.push(`${px(t.left - r.left)}px past the left`);
+      if (r.top < t.top - 2) over.push(`${px(t.top - r.top)}px past the top`);
+      if (over.length === 0) continue;
+      const worst = Math.max(
+        r.right - t.right,
+        r.bottom - t.bottom,
+        t.left - r.left,
+        t.top - r.top,
+      );
+      spills.push({ el, over, worst });
+    }
+    // One row a tile: the element that goes furthest, and how many go out.
+    if (spills.length > 0) {
+      spills.sort((x, y) => y.worst - x.worst);
+      const top = spills[0];
+      add(
+        name,
+        `spills: ${describe(top.el)} ${top.over.join(', ')} (${spills.length} elements out)`,
+      );
+    }
+    for (const el of [tile, tile.firstElementChild]) {
+      if (!el || scrolls(el, tile)) continue;
+      if (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2) {
+        add(
+          name,
+          `cut: ${el === tile ? 'tile' : 'tile body'} scroll ${el.scrollWidth}x${el.scrollHeight} > client ${el.clientWidth}x${el.clientHeight}`,
+        );
+        break;
+      }
+    }
+    // 3. titles and buttons that lose their words
+    const title = tile.querySelector('p, h1, h2, h3, h4, h5, h6, [class*="label"]');
+    for (const el of tile.querySelectorAll(
+      'button, a, [role="button"], p, h1, h2, h3, h4, h5, h6, span, div',
+    )) {
+      if (el.closest('[class*="ndicator"]') && !tile.firstElementChild?.contains(el)) continue;
+      if (
+        !shown(el) ||
+        (scrolls(el, tile) && !/hidden|clip/.test(style(el).overflowX + style(el).overflowY))
+      )
+        continue;
+      if (!el.textContent || !el.textContent.trim()) continue;
+      // Text for a screen reader is a box one pixel across on purpose.
+      if (el.clientWidth <= 1 && el.clientHeight <= 1) continue;
+      if (el.children.length > 0 && !el.matches('button, a, [role="button"]')) continue;
+      const s = style(el);
+      const clips = /(hidden|clip)/.test(s.overflowX + s.overflowY);
+      const ellipsis = s.textOverflow === 'ellipsis';
+      const clamp = s.webkitLineClamp && s.webkitLineClamp !== 'none';
+      if (!clips && !ellipsis && !clamp) continue;
+      const wide = el.scrollWidth > el.clientWidth + 1;
+      const tall = el.scrollHeight > el.clientHeight + 1;
+      if (!wide && !tall) continue;
+      const isButton = !!el.closest('button, a, [role="button"]');
+      const isTitle = el === title || title?.contains(el);
+      const kind = isButton ? 'button label' : isTitle ? 'title' : 'text';
+      add(
+        name,
+        `truncated ${kind}: ${describe(el)} (${wide ? 'wide' : 'tall'} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight})`,
+      );
+    }
+  }
+
+  // 4. sideways scrolling
+  const doc = document.documentElement;
+  if (doc.scrollWidth > innerWidth + 1) {
+    let widest = null;
+    for (const el of document.body.querySelectorAll('*')) {
+      if (!shown(el)) continue;
+      const r = box(el);
+      if (r.right > innerWidth + 1 && (!widest || r.right > box(widest).right)) widest = el;
+    }
+    add(
+      '(page)',
+      `scrolls sideways: ${doc.scrollWidth}px in ${innerWidth}px${widest ? `; widest ${describe(widest)}` : ''}`,
+    );
+  }
+
+  // 5. the dock over the last tile
+  const dock = document.querySelector('nav[aria-label="Screens"]');
+  if (dock && tiles.length > 0) {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const d = box(dock);
+    const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
+    const l = box(last);
+    const across = Math.min(d.right, l.right) - Math.max(d.left, l.left);
+    const down = Math.min(d.bottom, l.bottom) - Math.max(d.top, l.top);
+    if (across > 2 && down > 2) {
+      add(nameOf(last), `covered by the dock by ${px(down)}px at the end of the page`);
+    }
+    window.scrollTo(0, 0);
+  }
+  return { faults, tiles: tiles.length };
+}
+
+const rows = [];
+const pagesSeen = [];
+const errors = [];
+
+async function pagesFor(request) {
+  const given = flags.get('pages');
+  const people = await (await request.get(`${base}/api/v1/people`)).json();
+  const parent = people.people.find((p) => p.role === 'parent');
+  const kid = people.people.find((p) => p.role === 'kid');
+  const personId = String(parent?.id ?? people.people[0]?.id ?? 1);
+  const list = [];
+  if (given) list.push(...given.split(','));
+  else {
+    const modules = await (await request.get(`${base}/api/v1/modules`)).json();
+    for (const m of modules.modules) {
+      if (!m.isEnabled) continue;
+      for (const p of m.pages) list.push(p);
+    }
+    for (const person of [parent, kid]) if (person) list.push(`/me/${person.id}`);
+  }
+  const out = new Set();
+  for (const raw of list) {
+    const path = raw
+      .replace('/:personId?', `/${personId}`)
+      .replace(':personId', personId)
+      .replace(/\/\*$/, '')
+      .replace(/\/:\w+\??/g, '');
+    out.add(path || '/');
+  }
+  out.add(`/goals/${personId}`);
+  return [...out];
+}
+
+const browser = await chromium.launch();
+try {
+  const seedContext = await browser.newContext();
+  const enrolled = await seedContext.request.post(`${base}/api/v1/session/device`, {
+    data: { token: code },
+  });
+  if (!enrolled.ok()) throw new Error(`the enroll code was refused (${enrolled.status()})`);
+  const signedIn = await seedContext.request.post(`${base}/api/v1/session/pin`, { data: { pin } });
+  if (!signedIn.ok()) throw new Error(`the parent PIN was refused (${signedIn.status()})`);
+  const state = await seedContext.storageState();
+  let pages = await pagesFor(seedContext.request);
+  // Admin's sections are the links its own nav draws.
+  if (!flags.get('pages')) {
+    const probe = await browser.newContext({
+      storageState: state,
+      viewport: { width: 1920, height: 1080 },
+    });
+    const page = await probe.newPage();
+    await page.goto(`${base}/admin/people`, { waitUntil: 'networkidle' });
+    const sections = await page.$$eval('a[href^="/admin/"]', (links) =>
+      links.map((a) => a.getAttribute('href')),
+    );
+    pages = [...new Set([...pages.filter((p) => p !== '/admin'), '/admin/people', ...sections])];
+    await probe.close();
+  }
+  pagesSeen.push(...pages);
+  console.error(`${pages.length} pages x ${widths.length} widths`);
+
+  for (const width of widths) {
+    const context = await browser.newContext({
+      storageState: state,
+      viewport: { width, height: heightFor(width) },
+      ...(width <= 600 ? { hasTouch: true } : {}),
+    });
+    const page = await context.newPage();
+    for (const path of pages) {
+      try {
+        await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
+        await page.waitForTimeout(400);
+        const found = await page.evaluate(measure);
+        if (found.tiles === 0) {
+          // A page with no tiles can still scroll sideways.
+          const sideways = found.faults.filter((f) => f.tile === '(page)');
+          for (const f of sideways) rows.push({ page: path, width, ...f });
+        }
+        for (const f of found.faults) rows.push({ page: path, width, ...f });
+      } catch (error) {
+        errors.push({ page: path, width, error: String(error).split('\n')[0] });
+      }
+    }
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+
+// Drop repeats (a no-tile page's sideways row is added above and below).
+const unique = [
+  ...new Map(rows.map((r) => [`${r.page}|${r.width}|${r.tile}|${r.fault}`, r])).values(),
+];
+const kindOf = (fault) =>
+  fault.startsWith('overlaps')
+    ? 'overlap'
+    : fault.startsWith('spills') || fault.startsWith('cut')
+      ? 'cut or spill'
+      : fault.startsWith('truncated')
+        ? 'truncated'
+        : fault.startsWith('scrolls sideways')
+          ? 'sideways'
+          : 'dock';
+const byKind = {};
+const byWidth = {};
+for (const r of unique) {
+  byKind[kindOf(r.fault)] = (byKind[kindOf(r.fault)] ?? 0) + 1;
+  byWidth[r.width] = (byWidth[r.width] ?? 0) + 1;
+}
+const report = {
+  base,
+  widths,
+  pages: pagesSeen,
+  total: unique.length,
+  byKind,
+  byWidth,
+  errors,
+  rows: unique,
+};
+mkdirSync(outDir, { recursive: true });
+writeFileSync(join(outDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+
+// The readable table, worst first: pages with the most faults, narrow widths first.
+const cell = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}~` : s.padEnd(n));
+const lines = [
+  `${unique.length} faults on ${pagesSeen.length} pages at ${widths.length} widths`,
+  `by kind: ${
+    Object.entries(byKind)
+      .map(([k, v]) => `${k} ${v}`)
+      .join(', ') || 'none'
+  }`,
+  `by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`,
+  ...(errors.length ? [`pages that did not load: ${errors.length}`] : []),
+  '',
+  `${cell('page', 22)} ${cell('width', 5)} ${cell('tile', 34)} fault`,
+  ...unique.map(
+    (r) => `${cell(r.page, 22)} ${cell(String(r.width), 5)} ${cell(r.tile, 34)} ${r.fault}`,
+  ),
+];
+writeFileSync(join(outDir, 'report.txt'), `${lines.join('\n')}\n`);
+console.log(lines.slice(0, 4 + (errors.length ? 1 : 0)).join('\n'));
+console.log(`report: ${join(outDir, 'report.json')} and report.txt`);
+if (strict && unique.length > 0) process.exit(1);

@@ -66,21 +66,51 @@ func (db *DB) DeviceByTokenHash(ctx context.Context, tokenHash string) (Device, 
 }
 
 // DeviceCreate enrolls a device. ErrConflict when a live device has the name.
+// It takes the device lock, so it is ordered against a first-boot setup.
 func (db *DB) DeviceCreate(ctx context.Context, p DeviceParams) (Device, error) {
-	return db.deviceCreate(ctx, db, p)
+	var d Device
+	err := db.InTx(ctx, func(tx Tx) error {
+		var err error
+		d, err = db.DeviceCreateTx(ctx, tx, p)
+		return err
+	})
+	return d, err
+}
+
+// deviceLockKey is the advisory lock every device creation takes, so that
+// "no device exists" cannot change between a first-boot setup's check and its
+// insert.
+const deviceLockKey = "devices"
+
+// DeviceLockTx takes the lock that orders device creation, until the
+// transaction ends.
+func (db *DB) DeviceLockTx(ctx context.Context, tx Tx) error {
+	return Exec(ctx, tx, "lock devices", `SELECT pg_advisory_xact_lock(hashtext($1))`, deviceLockKey)
 }
 
 // DeviceCreateTx is DeviceCreate inside a transaction.
 func (db *DB) DeviceCreateTx(ctx context.Context, tx Tx, p DeviceParams) (Device, error) {
-	return db.deviceCreate(ctx, tx, p)
-}
-
-func (db *DB) deviceCreate(ctx context.Context, q Querier, p DeviceParams) (Device, error) {
-	return QueryOne(ctx, q, "create device", scanDevice, `
+	if err := db.DeviceLockTx(ctx, tx); err != nil {
+		return Device{}, err
+	}
+	return QueryOne(ctx, tx, "create device", scanDevice, `
 		INSERT INTO devices (name, kind, token_hash, idle_seconds, layout_mode, color_scheme, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING `+deviceColumns,
 		p.Name, p.Kind, p.TokenHash, p.IdleSeconds, p.LayoutMode, p.ColorScheme, db.timeOr(p.CreatedAt))
+}
+
+// DevicesLive counts the devices that are not revoked: the screens that
+// are enrolled, or whose link has not been opened yet.
+func (db *DB) DevicesLive(ctx context.Context) (int, error) {
+	return QueryOne(ctx, db, "count live devices", Value[int],
+		`SELECT count(*) FROM devices WHERE revoked_at IS NULL`)
+}
+
+// DevicesLiveTx is DevicesLive inside a transaction.
+func (db *DB) DevicesLiveTx(ctx context.Context, tx Tx) (int, error) {
+	return QueryOne(ctx, tx, "count live devices", Value[int],
+		`SELECT count(*) FROM devices WHERE revoked_at IS NULL`)
 }
 
 // DeviceUpdate replaces a live device's details, leaving its token alone.

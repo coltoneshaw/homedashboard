@@ -89,16 +89,19 @@ func FormatClaimCode(code string) string { return code[:4] + "-" + code[4:] }
 
 // newClaimCode draws a code with no bias: bytes past the last whole multiple
 // of the alphabet are thrown away.
-func newClaimCode() (string, error) {
+func newClaimCode() (string, error) { return newCode(claimCodeLen) }
+
+// newCode draws n signs of the alphabet with no bias.
+func newCode(n int) (string, error) {
 	const limit = 256 - 256%len(codeAlphabet)
-	out := make([]byte, 0, claimCodeLen)
+	out := make([]byte, 0, n)
 	buf := make([]byte, 16)
-	for len(out) < claimCodeLen {
+	for len(out) < n {
 		if _, err := rand.Read(buf); err != nil {
 			return "", fmt.Errorf("auth: new claim code: %w", err)
 		}
 		for _, b := range buf {
-			if int(b) < limit && len(out) < claimCodeLen {
+			if int(b) < limit && len(out) < n {
 				out = append(out, codeAlphabet[int(b)%len(codeAlphabet)])
 			}
 		}
