@@ -31,7 +31,7 @@ func runMake(t *testing.T, extraEnv []string, args ...string) (string, error) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "WORKER", "DATABASE_URL", "DEV_DB", "TEST_DB_PROJECT", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "MFLAGS", "MAKELEVEL":
+		case "WORKER", "DATABASE_URL", "DEV_DB", "TEST_DB_PROJECT", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL":
 			continue
 		}
 		env = append(env, kv)
@@ -160,9 +160,6 @@ func TestDestructiveTargetsRefuseADatabaseURLFromOutside(t *testing.T) {
 				}
 				out, err := runMake(t, env, args...)
 				want := "refuses a DATABASE_URL from outside make, from the " + src + ": migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line"
-				if src == "environment" {
-					want = strings.Replace(want, "from the "+src, "from the environment", 1)
-				}
 				if err == nil || !strings.Contains(out, want) {
 					t.Fatalf("must refuse a DATABASE_URL from outside (err=%v):\n%s", err, out)
 				}
@@ -204,11 +201,21 @@ func TestHouseholdOptIn(t *testing.T) {
 		t.Fatalf("HOUSEHOLD_OK=yes on the command line must allow it: %v\n%s", err, out)
 	}
 	assertCleanRecipe(t, "migrate-down", out)
-	// MAKEFLAGS in the environment makes make treat it as a command-line
-	// variable, so a top-level make refuses it.
-	for _, mf := range []string{"HOUSEHOLD_OK=yes", "-k HOUSEHOLD_OK=yes"} {
-		if out, err := runMake(t, []string{"MAKEFLAGS=" + mf}, "migrate-down", "DEV_DB=homedashboard"); err == nil || !strings.Contains(out, "HOUSEHOLD_OK is in the MAKEFLAGS environment variable") {
-			t.Fatalf("MAKEFLAGS=%q must be refused (err=%v):\n%s", mf, err, out)
+	// MAKEFLAGS or GNUMAKEFLAGS in the environment makes make treat it as a
+	// command-line variable, so it is refused, and setting MAKELEVEL does not
+	// get round that.
+	for _, env := range [][]string{
+		{"MAKEFLAGS=HOUSEHOLD_OK=yes"},
+		{"MAKEFLAGS=-k HOUSEHOLD_OK=yes"},
+		{"GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
+		{"MAKELEVEL=1", "MAKEFLAGS=HOUSEHOLD_OK=yes"},
+		{"MAKELEVEL=1", "GNUMAKEFLAGS=HOUSEHOLD_OK=yes"},
+	} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "HOUSEHOLD_OK is in the MAKEFLAGS or GNUMAKEFLAGS environment variable") {
+				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
+			}
 		}
 	}
 	// From the environment it is not accepted.
