@@ -107,7 +107,7 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 
 | Route | Status | Answers |
 |---|---|---|
-| `GET /money/budget` | built | The month's categories as shares, with a year of months each |
+| `GET /money/budget` | built | The month's categories as shares, with a year of months each; plus `spending` (each day so far as a share of the busiest day, with a level 0-4), `savings` (each month's pots as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending, adding to 100). All three only over what the reader may see |
 | `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
 | `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
 | `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |
