@@ -7,7 +7,9 @@
 }
 
 .subject {
-  flex: 0 1 calc(var(--mantine-spacing-xl) * 12);
+  /* As wide as the tile, so it is drawn whole; on a phone, no wider than the screen. */
+  flex: 0 1 auto;
+  max-width: 100%;
   min-width: 0;
 }
 

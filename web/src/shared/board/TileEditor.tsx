@@ -92,7 +92,7 @@ export function TileEditor({
       </Box>
       {isTiming ? (
         <ScheduleDialog
-          subject={widget.name}
+          subject={tiles.find((tile) => tile.id === frame.placement.id)?.name ?? widget.name}
           kind="tile"
           {...(schedule && { schedule })}
           selfId={frame.placement.id}

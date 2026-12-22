@@ -14,7 +14,11 @@ const tiles: BoardTile[] = [
 ];
 
 function open(
-  properties: { schedule?: Schedule; kind?: 'tile' | 'view'; tiles?: BoardTile[] } = {},
+  properties: {
+    schedule?: Schedule;
+    kind?: 'tile' | 'view';
+    tiles?: BoardTile[];
+  } = {},
 ) {
   const onSave = vi.fn();
   renderUi(
@@ -50,7 +54,11 @@ describe('standIns', () => {
       {
         id: 'night',
         name: 'Night',
-        schedule: { hours: [1, 1, 1, 1, 1, 1, 1], whileOff: 'replace', replaceWith: 'leave' },
+        schedule: {
+          hours: [1, 1, 1, 1, 1, 1, 1],
+          whileOff: 'replace',
+          replaceWith: 'leave',
+        },
       },
     ];
     expect(standIns('leave', list).map((tile) => tile.id)).toEqual(['plan', 'jobs']);
@@ -59,7 +67,9 @@ describe('standIns', () => {
 
 describe('ScheduleDialog', () => {
   it('saves nothing for Always', async () => {
-    const onSave = open({ schedule: { hours: [1, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } });
+    const onSave = open({
+      schedule: { hours: [1, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' },
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Always' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith();
@@ -73,15 +83,56 @@ describe('ScheduleDialog', () => {
     fireEvent.pointerUp(cell('Mon 6:00'));
     expect(cell('Mon 6:00')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({ hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' });
+    expect(onSave).toHaveBeenCalledWith({
+      hours: [64, 0, 0, 0, 0, 0, 0],
+      whileOff: 'closeUp',
+    });
   });
 
-  it('paints with the keyboard and clears a painted square', () => {
+  it('paints with the keyboard and clears a painted square', async () => {
     open({ schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } });
-    fireEvent.keyDown(cell('Tue 6:00'), { key: 'Enter' });
+    // The dialog moves focus into itself as it opens; wait for that before taking it.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    cell('Tue 6:00').focus();
+    await userEvent.keyboard('{Enter}');
     expect(cell('Tue 6:00')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.keyDown(cell('Tue 6:00'), { key: ' ' });
+    await userEvent.keyboard(' ');
     expect(cell('Tue 6:00')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('lets a finger scroll the grid and turns a square over by a tap, even the last hour', () => {
+    const onSave = open({
+      schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' },
+    });
+    const grid = screen.getByRole('group', { name: 'Days and hours it shows' });
+    // A touch never starts a drag, so the scroller is free to move under the finger.
+    fireEvent.pointerDown(cell('Sun 23:00'), { pointerType: 'touch' });
+    fireEvent.pointerMove(cell('Sun 22:00'), { pointerType: 'touch' });
+    fireEvent.pointerUp(cell('Sun 22:00'), { pointerType: 'touch' });
+    expect(grid.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    fireEvent.click(cell('Sun 23:00'));
+    expect(cell('Sun 23:00')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith({
+      hours: [64, 0, 0, 0, 0, 0, 1 << 23],
+      whileOff: 'closeUp',
+    });
+  });
+
+  it('opens scrolled to the first painted hour', () => {
+    const offset = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return Number(this.dataset['hour'] ?? 0) * 40;
+    });
+    open({
+      schedule: { hours: [0, 0, 0, 0, 0, 0, 1 << 18], whileOff: 'closeUp' },
+    });
+    const scroller = screen.getByRole('group', {
+      name: 'Days and hours it shows',
+    }).parentElement;
+    expect(scroller?.scrollTop).toBe(18 * 40);
+    offset.mockRestore();
   });
 
   it('paints a whole day, then Clear takes every hour off', async () => {
@@ -94,9 +145,13 @@ describe('ScheduleDialog', () => {
   });
 
   it('does not offer the tile itself to show in its place', async () => {
-    const onSave = open({ schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' } });
+    const onSave = open({
+      schedule: { hours: [64, 0, 0, 0, 0, 0, 0], whileOff: 'closeUp' },
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Another tile shows' }));
-    const picker = screen.getByRole('group', { name: 'Which tile shows in its place' });
+    const picker = screen.getByRole('group', {
+      name: 'Which tile shows in its place',
+    });
     expect(picker).not.toHaveTextContent('Leave times');
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: "Tomorrow's plan" }));
@@ -109,7 +164,10 @@ describe('ScheduleDialog', () => {
   });
 
   it('a whole view has only hours', async () => {
-    const onSave = open({ kind: 'view', schedule: { hours: [64, 0, 0, 0, 0, 0, 0] } });
+    const onSave = open({
+      kind: 'view',
+      schedule: { hours: [64, 0, 0, 0, 0, 0, 0] },
+    });
     expect(screen.queryByText('When it is off')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith({ hours: [64, 0, 0, 0, 0, 0, 0] });

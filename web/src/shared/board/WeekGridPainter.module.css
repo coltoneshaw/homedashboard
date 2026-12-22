@@ -1,7 +1,8 @@
-/* One week: a column a day, a row an hour. A finger dragged across it paints and does not scroll the page. */
+/* One week: a column a day, a row an hour. A finger scrolls it and taps a square; a pointer drags to paint. */
 .scroller {
   max-height: calc(var(--mantine-spacing-xl) * 12);
   overflow: auto;
+  touch-action: pan-x pan-y;
 }
 
 .grid {
@@ -9,7 +10,7 @@
   grid-template-columns: calc(var(--mantine-spacing-xl) * 2) repeat(7, minmax(0, 1fr));
   gap: var(--mantine-spacing-xs);
   align-items: center;
-  touch-action: none;
+  position: relative;
   user-select: none;
 }
 
@@ -18,6 +19,9 @@
   top: 0;
   z-index: 1;
   background: var(--mantine-color-body);
+
+  /* Covers the gap below it, so a square scrolling past does not show between the header and the first row. */
+  box-shadow: 0 var(--mantine-spacing-xs) 0 var(--mantine-color-body);
 }
 
 .hour {
@@ -31,6 +35,7 @@
   border-radius: var(--mantine-radius-sm);
   background: transparent;
   cursor: pointer;
+  scroll-margin-top: calc(var(--mantine-spacing-xl) * 1.5);
 }
 
 .cell[data-on] {

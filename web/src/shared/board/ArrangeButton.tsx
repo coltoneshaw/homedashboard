@@ -7,6 +7,7 @@ import { useRegistry } from './registry';
 import { GridPicker } from './GridPicker';
 import { scheduleWords } from './schedule';
 import { ScheduleDialog } from './ScheduleDialog';
+import { TileNames } from './TileNames';
 import { TilePicker } from './TilePicker';
 import type { Widget } from './widget';
 
@@ -108,23 +109,23 @@ export function ArrangeButton({
         />
       ) : null}
       {isArranging && isTiming ? (
-        <ScheduleDialog
-          subject="This whole view"
-          kind="view"
-          {...(layout.schedule && { schedule: layout.schedule })}
-          tiles={layout.items.map((placement) => ({
-            id: placement.id,
-            name: registry.widget(placement.widget)?.name ?? placement.id,
-            ...(placement.schedule && { schedule: placement.schedule }),
-          }))}
-          onSave={(next) => {
-            layout.setSchedule(next);
-            setIsTiming(false);
-          }}
-          onClose={() => {
-            setIsTiming(false);
-          }}
-        />
+        <TileNames items={layout.items} widgets={registry.widget}>
+          {(tiles) => (
+            <ScheduleDialog
+              subject="This whole view"
+              kind="view"
+              {...(layout.schedule && { schedule: layout.schedule })}
+              tiles={tiles}
+              onSave={(next) => {
+                layout.setSchedule(next);
+                setIsTiming(false);
+              }}
+              onClose={() => {
+                setIsTiming(false);
+              }}
+            />
+          )}
+        </TileNames>
       ) : null}
       <GridPicker
         isOpen={isArranging && isSizing}

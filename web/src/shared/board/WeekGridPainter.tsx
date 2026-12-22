@@ -1,5 +1,5 @@
 import { Box } from '@mantine/core';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { pick, Text } from '@/shared/ds';
 import { DAY_NAMES, isHourOn, paintHour } from './schedule';
 import classes from './WeekGridPainter.module.css';
@@ -33,6 +33,21 @@ keyboard presses a square to turn it over. Shown in the household's time.
 export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) {
   // What a drag paints, set by the square it began on; nothing while no drag.
   const painting = useRef<boolean>(undefined);
+  // A finger scrolls the grid and taps a square; a pointer or pen also paints by dragging.
+  const dragPainted = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  // Opens at the first hour that is lit, so a parent does not hunt for it.
+  useEffect(() => {
+    const first = HOURS.find((hour) => DAY_NAMES.some((_, day) => isHourOn(hours, day, hour)));
+    const cell = scroller.current?.querySelector<HTMLElement>(
+      `[data-hour="${CSS.escape(String(first))}"]`,
+    );
+    if (first !== undefined && cell && scroller.current)
+      scroller.current.scrollTop = cell.offsetTop - (head.current?.offsetHeight ?? 0);
+    // Only on opening: painting must not move the grid under the hand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const apply = (at: { day: number; hour: number } | undefined) => {
     const isOn = painting.current;
     if (at === undefined || isOn === undefined || isHourOn(hours, at.day, at.hour) === isOn) return;
@@ -50,14 +65,16 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
     onChange(hours.map((mask) => (isOn ? mask | (1 << hour) : mask & ~(1 << hour))));
   };
   return (
-    <Box className={pick(classes, 'scroller')}>
+    <Box ref={scroller} className={pick(classes, 'scroller')}>
       <Box
         className={pick(classes, 'grid')}
         role="group"
         aria-label="Days and hours it shows"
         onPointerDown={(event) => {
           const at = cellOf(event.target);
-          if (!at) return;
+          dragPainted.current = false;
+          if (!at || event.pointerType === 'touch') return;
+          dragPainted.current = true;
           painting.current = !isHourOn(hours, at.day, at.hour);
           apply(at);
         }}
@@ -69,7 +86,7 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
         onPointerUp={end}
         onPointerCancel={end}
       >
-        <Box className={pick(classes, 'head')} />
+        <Box ref={head} className={pick(classes, 'head')} />
         {DAY_NAMES.map((name, day) => (
           <Box
             key={name}
@@ -112,11 +129,14 @@ export function WeekGridPainter({ hours, onChange }: WeekGridPainterProperties) 
                 data-on={isOn || undefined}
                 aria-label={`${name} ${hour}:00`}
                 aria-pressed={isOn}
-                onKeyDown={(event) => {
-                  // A pointer paints on going down; the keyboard turns a square over.
-                  if (event.key !== 'Enter' && event.key !== ' ') return;
-                  event.preventDefault();
-                  onChange(paintHour(hours, day, hour, !isOn));
+                onClick={() => {
+                  // A finger turns a square over by tapping it; a drag already painted it.
+                  if (dragPainted.current) dragPainted.current = false;
+                  else onChange(paintHour(hours, day, hour, !isOn));
+                }}
+                onKeyDown={() => {
+                  // A key press is not the end of a drag: let its click turn the square over.
+                  dragPainted.current = false;
                 }}
               />
             );
