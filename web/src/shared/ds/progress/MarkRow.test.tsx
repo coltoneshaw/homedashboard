@@ -28,7 +28,6 @@ describe('MarkRow', () => {
   it('lets a box shrink below its letter, so twelve fit across a 390 px phone', () => {
     // A flex item's min-width is its content unless set; that pushed O, N and D off the card.
     expect(markRule).toMatch(/(^|;|\s)min-width:\s*0\s*;/);
-
   });
 
   it('counts a done mark', () => {
