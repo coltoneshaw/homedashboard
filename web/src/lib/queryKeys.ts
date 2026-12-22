@@ -38,6 +38,7 @@ export const qk = {
   logs: keysFor('logs'),
   themes: keysFor('themes'),
   dashboard: keysFor('dashboard'),
+  idle: keysFor('idle'),
   modules: keysFor('modules'),
   notices: keysFor('notices'),
   visibility: keysFor('visibility'),

@@ -70,6 +70,12 @@ function sources() {
   );
 }
 
+function bigSource() {
+  return [...(document.querySelector('[data-slot="big"]')?.querySelectorAll('img') ?? [])]
+    .at(-1)
+    ?.getAttribute('src');
+}
+
 const idle = () => screen.queryByRole('region', { name: 'Idle wall' });
 
 beforeEach(() => {
@@ -150,6 +156,97 @@ describe('the idle wall', () => {
   });
 });
 
+describe('the timers', () => {
+  it('stop when the wall wakes', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await user.click(screen.getByRole('button', { name: 'Open the wall' }));
+    const random = vi.spyOn(Math, 'random');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * SECOND);
+    });
+    expect(random).not.toHaveBeenCalled();
+    random.mockRestore();
+  });
+
+  it('leave nothing running when the screen goes away', async () => {
+    serve();
+    const { unmount } = renderUi(<Wall />);
+    await goIdle();
+    const timers = vi.getTimerCount();
+    expect(timers).toBeGreaterThan(0);
+    unmount();
+    // The query cache keeps its own timers; the wall's are gone.
+    expect(vi.getTimerCount()).toBeLessThan(timers);
+    const random = vi.spyOn(Math, 'random');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * 60 * SECOND);
+    });
+    expect(random).not.toHaveBeenCalled();
+    random.mockRestore();
+  });
+
+  it('change the big slot after five minutes', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const before = bigSource();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4 * 60 * SECOND + 50 * SECOND);
+    });
+    expect(bigSource()).toBe(before);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10 * SECOND);
+    });
+    expect(bigSource()).not.toBe(before);
+  });
+});
+
+describe('waking', () => {
+  it('swallows the key coming up too, so Enter does not press what is under the wall', async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    const button = screen.getByRole('button', { name: 'Under the idle screen' });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Enter' });
+    expect(idle()).toBeNull();
+    fireEvent.keyUp(button, { key: 'Enter' });
+    expect(screen.getByText('Pressed 0')).toBeInTheDocument();
+  });
+
+  it('does not bring the wall back when a phone-sized window is made wide again', async () => {
+    const phone = { matches: false, listeners: new Set<(event: { matches: boolean }) => void>() };
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return phone.matches;
+      },
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        phone.listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        phone.listeners.delete(listener),
+    }));
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    expect(idle()).not.toBeNull();
+    const resize = async (isPhone: boolean) => {
+      phone.matches = isPhone;
+      await act(async () => {
+        for (const listener of phone.listeners) listener({ matches: isPhone });
+        await Promise.resolve();
+      });
+    };
+    await resize(true);
+    expect(idle()).toBeNull();
+    await resize(false);
+    expect(idle()).toBeNull();
+  });
+});
+
 describe('the photos', () => {
   it('fill eight fixed slots, each with a photo of its own shape', async () => {
     serve();
@@ -189,6 +286,21 @@ describe('a picture that fails to load', () => {
     const after = [...(big?.querySelectorAll('img') ?? [])].at(-1)?.getAttribute('src');
     expect(after).not.toBe(before);
     expect(after).toContain('/idle/photos/wide');
+  });
+});
+
+describe('when every picture fails', () => {
+  it("shows each slot's color, with no picture, and stops", async () => {
+    serve();
+    renderUi(<Wall />);
+    await goIdle();
+    for (let round = 0; round < 100; round += 1) {
+      const images = [...document.querySelectorAll('img')];
+      if (images.length === 0) break;
+      for (const image of images) fireEvent.error(image);
+    }
+    expect(document.querySelectorAll('img')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-slot]')).toHaveLength(8);
   });
 });
 

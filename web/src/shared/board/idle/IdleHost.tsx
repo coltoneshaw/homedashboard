@@ -20,6 +20,9 @@ export function IdleHost() {
   const [isIdle, setIsIdle] = useState(false);
   const seconds = stay === 'long' ? session?.pinIdleSeconds : session?.idleSeconds;
   const waits = !isPhone && session?.authenticated === true ? (seconds ?? 0) : 0;
+  // Not idle where there is no idle screen (a phone): widening the window again
+  // does not bring the wall back at once.
+  if (waits === 0 && isIdle) setIsIdle(false);
   useIdle(waits, () => {
     setIsIdle(true);
   });
@@ -32,7 +35,14 @@ export function IdleHost() {
     const wake = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
+      // Space and Enter press their button when the key comes up: that is
+      // the wake's too, and does not reach what is under the wall.
+      document.addEventListener('keyup', swallow, { capture: true, once: true });
       setIsIdle(false);
+    };
+    const swallow = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
     };
     document.addEventListener('keydown', wake, { capture: true });
     return () => {

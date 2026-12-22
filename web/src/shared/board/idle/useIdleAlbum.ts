@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { keysFor } from '@/lib/queryKeys';
+import { qk } from '@/lib/queryKeys';
 import type { IdlePhotos } from '@/lib/wire';
 import type { IdleAlbum } from './IdleScreen';
-
-const keys = keysFor('idle');
 
 const HOUR = 3_600_000;
 
@@ -34,7 +32,7 @@ hour while it stays so, and whenever the server says the album changed.
 */
 export function useIdleAlbum(isIdle: boolean): IdleAlbum {
   const query = useQuery({
-    queryKey: keys.list(),
+    queryKey: qk.idle.list(),
     queryFn: () => api('GET /idle/photos'),
     enabled: isIdle,
     staleTime: HOUR / 12,

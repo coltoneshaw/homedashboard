@@ -36,7 +36,9 @@ export function IdleSlot({
   if (layers.now?.id !== photo?.id) {
     setLayers({ now: photo, before: layers.now });
   }
+  const [broken, setBroken] = useState<string>();
   const size = sizeFor(slot);
+  const isBroken = layers.now !== undefined && broken === layers.now.id;
   return (
     <div
       className={pick(classes, 'slot')}
@@ -44,7 +46,7 @@ export function IdleSlot({
       data-shape={slot.shape}
       style={{ background: layers.now?.color }}
     >
-      {layers.before ? (
+      {!isBroken && layers.before ? (
         <img
           key={layers.before.id}
           className={pick(classes, 'before')}
@@ -52,7 +54,7 @@ export function IdleSlot({
           alt=""
         />
       ) : null}
-      {layers.now ? (
+      {!isBroken && layers.now ? (
         <img
           key={layers.now.id}
           className={pick(classes, 'photo')}
@@ -62,6 +64,7 @@ export function IdleSlot({
             if (image?.complete) image.dataset['ready'] = 'yes';
           }}
           onError={() => {
+            setBroken(layers.now?.id);
             onFail(layers.now?.id ?? '');
           }}
           onLoad={(event) => {
