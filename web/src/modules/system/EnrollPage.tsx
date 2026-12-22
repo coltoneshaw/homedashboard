@@ -1,8 +1,10 @@
-import { Center, Loader, Stack } from '@mantine/core';
+import { Center, Loader } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useEnrollDevice } from '@/shared/board';
-import { Text, Title } from '@/shared/ds';
+import { Button, everyday, Text, ThemedMantine, Title } from '@/shared/ds';
+import { Frame } from './ClaimFrame';
+import { tokenFromHash } from './tokenFromHash';
 
 /**
 Where the link `homedashboard device add` prints lands: it enrolls this
@@ -14,12 +16,13 @@ export function EnrollPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const enroll = useEnrollDevice();
-  const [token] = useState(() => location.hash.replace(/^#/, ''));
+  const [token] = useState(() => tokenFromHash(location.hash));
   const sent = useRef(false);
 
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
+    history.replaceState(null, '', '/enroll');
     void navigate('/enroll', { replace: true });
     if (token === '') return;
     enroll.mutate(token, {
@@ -29,12 +32,36 @@ export function EnrollPage() {
     });
   }, [enroll, navigate, token]);
 
-  if (token === '' || enroll.isError) {
+  if (token === '') {
     return (
-      <Stack align="center" mt="xl">
-        <Title order={2}>This screen is not set up</Title>
-        <Text tone="quiet">This link does not work. Ask a parent for a new link.</Text>
-      </Stack>
+      <ThemedMantine surface={everyday}>
+        <Frame>
+          <Title order={1} ta="center">
+            This link has no code
+          </Title>
+          <Text tone="quiet">Open the whole link, or ask a parent for a new one.</Text>
+          <Button
+            size="xl"
+            onClick={() => {
+              void navigate('/', { replace: true });
+            }}
+          >
+            Add this screen
+          </Button>
+        </Frame>
+      </ThemedMantine>
+    );
+  }
+  if (enroll.isError) {
+    return (
+      <ThemedMantine surface={everyday}>
+        <Frame>
+          <Title order={1} ta="center">
+            This screen is not set up
+          </Title>
+          <Text tone="quiet">This link does not work. Ask a parent for a new link.</Text>
+        </Frame>
+      </ThemedMantine>
     );
   }
   return (
