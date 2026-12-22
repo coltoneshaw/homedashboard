@@ -1,7 +1,6 @@
-import { Link } from 'react-router';
-import { BoardPage, useFamily } from '@/shared/board';
+import { BoardPage } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { Button, PersonAvatar } from '@/shared/ds';
+import { useKidFrame } from './useKidFrame';
 
 /**
 What a kid's Money screen starts with, as drawn: their goal as a ring, their
@@ -26,20 +25,12 @@ the family's shared goals, in percentages and words. The server decides what
 is sent; this page draws all of it and hides none.
 */
 export function KidMoneyPage({ personId }: { personId: number }) {
-  const { people } = useFamily();
-  const kid = people.find((person) => person.id === personId);
   return (
     <BoardPage
       key={personId}
       board={`money.kid.${String(personId)}`}
       defaults={defaults}
-      title={`${kid?.name ?? 'My'}'s money`}
-      {...(kid ? { lead: <PersonAvatar name={kid.name} color={kid.color} size="xl" /> } : {})}
-      actions={
-        <Button component={Link} to="/today">
-          Back to Today
-        </Button>
-      }
+      {...useKidFrame(personId)}
       personId={personId}
     />
   );
