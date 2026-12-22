@@ -32,7 +32,7 @@ function shapeOf(progress: GoalProgress): TileSize {
 /**
 A goal's tile on a board.
 */
-export function goalPlacement(goal: Pick<Goal, 'id' | 'progress' | 'shape'>): Placement {
+function goalPlacement(goal: Pick<Goal, 'id' | 'progress' | 'shape'>): Placement {
   return {
     id: `${GOAL_TILE}:${goal.id}`,
     widget: GOAL_TILE,

@@ -10,8 +10,6 @@ agrees them. Progress numbers are sample values. All of it is replaced by
 the Goals endpoints.
 */
 
-export const pillars = ['Financial', 'Physical', 'Relational'] as const;
-
 /**
 A goal as the Goals screen keeps it.
 */
