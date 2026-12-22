@@ -1,12 +1,21 @@
-import { Group, Loader } from '@mantine/core';
-import { IconCircleCheck } from '@tabler/icons-react';
+import { Group, Loader, Stack } from '@mantine/core';
+import { IconCircleCheck, IconCopy } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { useClock } from '@/lib/useClock';
 import type { DeviceClaim } from '@/lib/wire';
 import { useFinishClaim } from '@/shared/board';
-import { Button, fitToScreen, Icon, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
+import {
+  Button,
+  fitToScreen,
+  Icon,
+  Panel,
+  Text,
+  TextLink,
+  ThemedMantine,
+  Title,
+} from '@/shared/ds';
 import { Frame } from './ClaimFrame';
 import { SetupFlow } from './SetupFlow';
 import { useClaimState, useStartClaim } from './useClaim';
@@ -41,6 +50,83 @@ function Code({ code }: { code: string }) {
         </Title>
       ))}
     </Group>
+  );
+}
+
+const COPIED_FOR = 2000;
+
+/**
+Puts text on the clipboard: the browser's API where it has one, a hidden
+field and the old copy command where it does not (a screen on plain http).
+Says it copied for a moment. The code is not a secret; the cookie is.
+*/
+function useCopy(text: string) {
+  const [isCopied, setIsCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  const copy = async () => {
+    let isDone: boolean;
+    try {
+      await navigator.clipboard.writeText(text);
+      isDone = true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.setAttribute('readonly', '');
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.append(field);
+      field.select();
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the fallback for a page the clipboard API refuses
+        isDone = document.execCommand('copy');
+      } catch {
+        isDone = false;
+      }
+      field.remove();
+    }
+    if (!isDone) return;
+    setIsCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setIsCopied(false);
+    }, COPIED_FOR);
+  };
+  return { isCopied, copy };
+}
+
+/**
+The three plain steps for a person who has never done this.
+*/
+function Steps({ left }: { left: string }) {
+  const steps = [
+    'On a screen that is already signed in, open Admin, then Devices.',
+    'Tap Add a device and type this code.',
+    'This screen opens by itself.',
+  ];
+  return (
+    <Panel kind="fill" p="lg" w="100%" maw="40rem">
+      <Stack gap="sm">
+        <Stack component="ol" gap="sm" m={0} p={0} style={{ listStyle: 'none' }}>
+          {steps.map((step, index) => (
+            <Group key={step} component="li" gap="md" wrap="nowrap" align="flex-start">
+              <Text kind="strong" size="lg" aria-hidden>
+                {index + 1}
+              </Text>
+              <Text size="lg">{step}</Text>
+            </Group>
+          ))}
+        </Stack>
+        <Text size="sm" tone="quiet">
+          {left}
+        </Text>
+      </Stack>
+    </Panel>
   );
 }
 
@@ -208,27 +294,57 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
       </Frame>
     );
   } else {
-    body = (
-      <Frame foot={foot}>
-        <Title order={2} ta="center">
-          Add this screen
-        </Title>
-        <Code code={held.code} />
-        <Text
-          ta="center"
-          kind="strong"
-          style={{ fontSize: fitToScreen(72, 0.3), lineHeight: 1.25, textWrap: 'balance' }}
-        >
-          Type it in Admin, Devices, Add a device
-        </Text>
-        <Text size="xl" tone="quiet">
-          {minutesLeft(expiresAt - now)}
-        </Text>
-      </Frame>
-    );
+    body = <Live code={held.code} left={minutesLeft(expiresAt - now)} onNew={ask} foot={foot} />;
   }
 
   return <ThemedMantine surface="admin">{body}</ThemedMantine>;
+}
+
+/**
+The code and what to do with it. "New code" is always here, quietly.
+*/
+function Live({
+  code,
+  left,
+  onNew,
+  foot,
+}: {
+  code: string;
+  left: string;
+  onNew: () => void;
+  foot: ReactNode;
+}) {
+  const { isCopied, copy } = useCopy(code);
+  return (
+    <Frame foot={foot}>
+      <Title order={2} ta="center">
+        Add this screen
+      </Title>
+      <Code code={code} />
+      <Group justify="center" gap="sm">
+        <Button
+          kind="soft"
+          size="lg"
+          leftSection={<Icon of={IconCopy} />}
+          onClick={() => {
+            void copy();
+          }}
+        >
+          Copy code
+        </Button>
+        <Button kind="quiet" size="lg" onClick={onNew}>
+          New code
+        </Button>
+        <Text size="sm" role="status" tone="quiet" miw="4rem">
+          {isCopied ? 'Copied' : ''}
+        </Text>
+      </Group>
+      <Steps left={left} />
+      <Text size="sm" tone="quiet" ta="center">
+        The first screen in this home? Tap First time? below.
+      </Text>
+    </Frame>
+  );
 }
 
 const TOO_MANY = 429;

@@ -28,7 +28,13 @@ describe('the screen of a browser that is not enrolled', () => {
     {
       case: 'a code to type in Admin',
       start: () => claim(),
-      shows: ['Add this screen', 'Type it in Admin, Devices, Add a device', 'First time?'],
+      shows: [
+        'Add this screen',
+        'On a screen that is already signed in, open Admin, then Devices.',
+        'Tap Add a device and type this code.',
+        'This screen opens by itself.',
+        'First time?',
+      ],
       hidden: ['Code ran out'],
     },
     {
@@ -182,5 +188,53 @@ describe('the screen of a browser that is not enrolled', () => {
     renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:00:00Z')} />, { surface: 'admin' });
     expect(await screen.findByText('Add this screen')).toBeVisible();
     expect(screen.getByText('10 min left')).toBeVisible();
+  });
+
+  it('copies the code and says Copied', async () => {
+    const user = userEvent.setup();
+    stubApi({
+      'POST /session/claim': () => claim(),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    await user.click(await screen.findByRole('button', { name: 'Copy code' }));
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe('K7QM-3XPD');
+  });
+
+  it('copies with the old command when the clipboard API refuses', async () => {
+    const user = userEvent.setup();
+    const isCopyRun = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', { value: isCopyRun, configurable: true });
+    stubApi({
+      'POST /session/claim': () => claim(),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    const button = await screen.findByRole('button', { name: 'Copy code' });
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'));
+    await user.click(button);
+    expect(await screen.findByText('Copied')).toBeVisible();
+    expect(isCopyRun).toHaveBeenCalledWith('copy');
+  });
+
+  it('offers New code beside a live code, and shows the wait when refused', async () => {
+    let asked = 0;
+    stubApi({
+      'POST /session/claim': () => {
+        asked += 1;
+        return asked === 1
+          ? claim()
+          : Response.json(
+              { detail: 'Too many codes.' },
+              { status: 429, headers: { 'Retry-After': '40' } },
+            );
+      },
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'New code' }));
+    expect(await screen.findByText('Try again in 40 sec')).toBeVisible();
+    expect(asked).toBe(2);
   });
 });
