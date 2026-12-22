@@ -18,10 +18,10 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: var(--mantine-color-body);
+  background: var(--wall-surface);
 
-  /* Covers the gap below it, so a square scrolling past does not show between the header and the first row. */
-  box-shadow: 0 var(--mantine-spacing-xs) 0 var(--mantine-color-body);
+  /* Covers the gaps around it, so a square scrolling past does not show between the days or below them. */
+  box-shadow: 0 0 0 var(--mantine-spacing-xs) var(--wall-surface);
 }
 
 .hour {
@@ -55,4 +55,9 @@
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+/* A day's header is a button too: it keeps the header's background, so it hides the squares under it. */
+.edge.head {
+  background: var(--wall-surface);
 }
