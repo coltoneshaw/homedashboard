@@ -1,5 +1,11 @@
 import { Loader, Stack } from '@mantine/core';
-import { IconAlertTriangle, IconMoodSmile, IconPlugConnectedX } from '@tabler/icons-react';
+import {
+  IconAlertTriangle,
+  IconEyeOff,
+  IconLock,
+  IconMoodSmile,
+  IconPlugConnectedX,
+} from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { Icon } from '../base/Icon';
 import { Panel } from '../base/Panel';
@@ -10,8 +16,9 @@ interface NoticeProperties {
   /**
   empty: nothing here yet. loading: on its way. error: it broke.
   not-connected: this needs something that is not set up yet.
+  locked: a parent has to unlock this first. not-shown: this reader is not shown it.
   */
-  kind: 'empty' | 'loading' | 'error' | 'not-connected';
+  kind: 'empty' | 'loading' | 'error' | 'not-connected' | 'locked' | 'not-shown';
   title: string;
   /**
   One plain sentence: what it means and what to do.
@@ -28,6 +35,8 @@ const icons = {
   loading: <Loader size="sm" />,
   error: <Icon of={IconAlertTriangle} />,
   'not-connected': <Icon of={IconPlugConnectedX} />,
+  locked: <Icon of={IconLock} />,
+  'not-shown': <Icon of={IconEyeOff} />,
 } as const;
 
 /**

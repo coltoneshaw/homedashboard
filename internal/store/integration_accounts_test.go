@@ -296,8 +296,8 @@ func init() {
 	registerRoundTrip("14_calendar_feeds", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
-			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, created_at, updated_at)
-			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, $1, $1
+			INSERT INTO calendar_feeds (outside_ref, account_id, name, person_id, shows, can_write, is_health, created_at, updated_at)
+			SELECT 'family@group.calendar.example', a.id, 'Family', a.person_id, 'everything', TRUE, TRUE, $1, $1
 			FROM integration_accounts a`, foundationAt)
 		foundationExec(ctx, t, db, `
 			INSERT INTO calendar_events (feed_id, outside_ref, etag, title, starts_at, ends_at, all_day, created_at, updated_at)

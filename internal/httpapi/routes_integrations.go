@@ -56,7 +56,8 @@ func (s *Server) registerIntegrations(api huma.API) {
 		kit.Quiet("it only begins: nothing has changed until the parent comes back")), s.authorizeIntegration)
 	huma.Register(api, kit.Op("finish-authorizing-integration", http.MethodGet, "/integrations/{key}/authorize/callback",
 		"Where an outside system sends a parent back to", "Integrations", auth.CapPublic,
-		kit.Describe("Not called by the app. The state it carries is what proves who was sent; it is good once, "+
+		kit.Describe("Not called by the app. The state it carries and the cookie the browser was given when it began "+
+			"together prove who was sent; both must match, and the state is good once, "+
 			"for ten minutes. Answers by sending the browser to Admin."),
 		kit.Status(http.StatusSeeOther)), s.finishAuthorizing)
 	huma.Register(api, kit.Op("disconnect-integration", http.MethodDelete, "/integrations/{key}/accounts/{personId}",
@@ -426,7 +427,7 @@ func (s *Server) authorizeIntegration(ctx context.Context, in *authorizeInput) (
 		if err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
 		}
-		if declared.OAuth != nil && declared.OAuth.Shared && person.Role != "parent" {
+		if declared.OAuth != nil && declared.OAuth.Shared && person.Role != auth.RoleParent {
 			// One connection serves the household, and it is a parent's.
 			return nil, kit.Fail(ctx, s.log, kit.Refuse("The budget is connected by a parent."))
 		}
