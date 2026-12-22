@@ -48,6 +48,10 @@ wall('a deep link serves the app, not a 404', async ({ page, asParent }) => {
 wall('an enrolled wall opens on today, and a parent reaches Admin', async ({ page, asParent }) => {
   expect(asParent).toBeUndefined();
   await page.goto('/today');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  // A narrow header folds its controls under More.
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if (await more.isVisible()) await more.click();
   await expect(page.getByRole('button', { name: 'Arrange' })).toBeVisible();
   await page.goto('/admin/people');
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
