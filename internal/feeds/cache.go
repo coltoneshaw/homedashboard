@@ -111,7 +111,8 @@ func (c *cache[T]) getMany(
 	var missing []string
 	for i, s := range slots {
 		if s.ok && now.Sub(s.at) > keepCeiling {
-			*s = slot[T]{touched: s.touched}
+			var zero T
+			s.value, s.at, s.ok = zero, time.Time{}, false
 		}
 		if !s.ok || now.Sub(s.at) >= fresh {
 			missing = append(missing, keys[i])

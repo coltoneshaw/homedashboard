@@ -89,3 +89,25 @@ func TestReadsOfOneKeyMadeAtOnceMakeOneCall(t *testing.T) {
 		t.Fatalf("%d calls, want 1", calls.Load())
 	}
 }
+
+func TestAKeyFailingForMoreThanTheCeilingErrorsWithoutPanic(t *testing.T) {
+	var c cache[int]
+	ctx := context.Background()
+	t0 := time.Now()
+	if _, _, _, err := c.get(ctx, t0, time.Minute, "k", func(context.Context) (int, error) { return 1, nil }); err != nil {
+		t.Fatal(err)
+	}
+	fail := func(context.Context) (int, error) { return 0, fmt.Errorf("down") }
+	// Within the ceiling the old answer is served as stale.
+	if _, _, stale, err := c.get(ctx, t0.Add(time.Hour), time.Minute, "k", fail); err != nil || !stale {
+		t.Fatalf("want stale answer, got stale=%v err=%v", stale, err)
+	}
+	// Past the ceiling the answer is dropped, so the error comes through.
+	if _, _, _, err := c.get(ctx, t0.Add(keepCeiling+time.Hour), time.Minute, "k", fail); err == nil {
+		t.Fatal("want an error")
+	}
+	// The slot still works afterwards.
+	if v, _, _, err := c.get(ctx, t0.Add(keepCeiling+2*time.Hour), time.Minute, "k", func(context.Context) (int, error) { return 2, nil }); err != nil || v != 2 {
+		t.Fatalf("got %v %v", v, err)
+	}
+}
