@@ -226,3 +226,26 @@ export function monthAround(day: Day): { from: Day; to: Day } {
   while (addDays(to, 1).slice(0, 7) === from.slice(0, 7)) to = addDays(to, 1);
   return { from, to };
 }
+
+function cleanWords(words: string): string {
+  return words.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+}
+
+/**
+The events on a day that look like this one (the same title) but are at
+another time, so were not merged with it. Words left out and health
+events are never compared.
+*/
+export function nearMissesOf(
+  event: CalendarEvent,
+  events: readonly CalendarEvent[],
+): readonly CalendarEvent[] {
+  return events.filter(
+    (other) =>
+      other.id !== event.id &&
+      !other.isMasked &&
+      !other.isHealth &&
+      cleanWords(other.title) === cleanWords(event.title) &&
+      (other.start !== event.start || other.end !== event.end),
+  );
+}

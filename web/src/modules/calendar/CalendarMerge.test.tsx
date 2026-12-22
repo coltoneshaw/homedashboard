@@ -79,10 +79,14 @@ describe('an event on two calendars', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+    expect(await sheet.findByText('Colton, Google')).toBeVisible();
+    expect(sheet.getByText('Haley, Google')).toBeVisible();
+    expect(sheet.getByText('On calendars')).toBeVisible();
+    expect(sheet.getByText('When')).toBeVisible();
+    expect(sheet.getByText('Where')).toBeVisible();
     expect(
-      await sheet.findByText(/On 2 calendars: Colton's calendar, Haley's calendar/),
+      sheet.getByText(/If one calendar changes the time, it shows as two events again/),
     ).toBeVisible();
-    expect(sheet.getByText(/Shown once because the title and the time are the same/)).toBeVisible();
     // Both initials, one face each.
     expect(sheet.getByText('C')).toBeVisible();
     expect(sheet.getByText('H')).toBeVisible();
@@ -163,6 +167,46 @@ describe('a merged event with a busy-only copy', () => {
   });
 });
 
+describe('the sheet of a merged event', () => {
+  it('lists the same event at another time as not merged', async () => {
+    const later = calendarEvent({
+      id: 'feed-10',
+      entryId: 10,
+      title: 'parent  Meeting',
+      personIds: [2],
+      sources: [haley],
+      start: '2026-12-15T01:00:00Z',
+      end: '2026-12-15T02:00:00Z',
+      timeLabel: '7:00 to 8:00',
+    });
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [together, later] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+    expect(await sheet.findByText('Not merged')).toBeVisible();
+    expect(sheet.getByText(/Haley: different time, so two events/)).toBeVisible();
+  });
+
+  it('has no Not merged list when nothing is close', async () => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': () => ({ events: [together] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+    await sheet.findByText('On calendars');
+    expect(sheet.queryByText('Not merged')).toBeNull();
+  });
+});
+
 describe('the rolling month', () => {
   it('stays the calendar month unless a parent chooses rolling', async () => {
     const asked: string[] = [];
@@ -201,7 +245,14 @@ describe('the rolling month', () => {
       expect(asked).toContain('2026-12-14 to 2027-01-17');
     });
     expect(screen.queryByText(/Showing from/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'This week' })).toBeNull();
+    // Home is always there, and lit while on this week.
+    expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute(
+      'aria-current',
+      'date',
+    );
+    expect(screen.getByRole('button', { name: 'Later weeks' })).toBeDisabled();
+    expect(screen.getByText('Rolling month')).toBeVisible();
+    expect(screen.getByText('Dec 14 to Jan 17')).toBeVisible();
 
     await userEvent.click(earlier);
     expect(await screen.findByText('Showing from Dec 7')).toBeVisible();

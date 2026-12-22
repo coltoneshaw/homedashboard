@@ -42,6 +42,8 @@
 }
 
 .title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -53,13 +55,23 @@
   border: var(--wall-border-width) solid currentcolor;
   border-radius: var(--mantine-radius-xl);
   background: var(--mantine-color-body);
+  font-size: var(--mantine-font-size-xs);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
 }
 
-/* A narrow cell (the phone) has room for the title or the tag, not both. */
+/* A narrow cell (the phone) keeps the tag, so a merged event is still marked: it
+   tightens, and the title gives way (the sheet has the full words). */
 @container (max-width: 7em) {
   .tag {
-    display: none;
+    padding-inline: 0;
+    letter-spacing: 0;
+    font-size: var(--mantine-font-size-xs);
   }
+}
+
+/* "Jan" under the 1: where a new month starts. */
+.month {
+  line-height: 1;
 }
