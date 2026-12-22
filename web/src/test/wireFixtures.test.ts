@@ -65,6 +65,11 @@ import {
   goalLookbackLine,
   goalLookbackRange,
   goalLookbackTrack,
+  goalPutAwayGroup,
+  goalPutAwayList,
+  goalPutAwayRow,
+  goalRepeatInput,
+  goalRepeatTarget,
   goalReset,
   goalResetCheckin,
   goalResetInput,
@@ -182,6 +187,11 @@ const builders = {
   GoalLookbackLine: goalLookbackLine,
   GoalLookbackRange: goalLookbackRange,
   GoalLookbackTrack: goalLookbackTrack,
+  GoalPutAwayGroup: goalPutAwayGroup,
+  GoalPutAwayList: goalPutAwayList,
+  GoalPutAwayRow: goalPutAwayRow,
+  GoalRepeatInput: goalRepeatInput,
+  GoalRepeatTarget: goalRepeatTarget,
   GoalReset: goalReset,
   GoalResetCheckin: goalResetCheckin,
   GoalResetInput: goalResetInput,
@@ -291,6 +301,7 @@ describe('wire fixtures', () => {
       'goals_write.go',
       'goals_reset.go',
       'goals_lookback.go',
+      'goals_putaway.go',
     ]);
     const declared: string[] = [];
     let isFoundation = false;

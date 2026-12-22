@@ -267,19 +267,3 @@ func depthAfterMove(tree containerTree, c containerRow, parentID int64) (delta i
 	}
 	return delta, nil
 }
-
-// putAwayRule is the Put away rule for putting a container away: nothing
-// open may be inside it, at any depth.
-func putAwayRule(ctx context.Context, q store.Querier, tree containerTree, id int64) error {
-	if _, away := tree.PutAwayOn(id); away {
-		return kit.Refuse("That one is already put away.")
-	}
-	open, err := countOpenGoalsUnder(ctx, q, id)
-	if err != nil {
-		return fmt.Errorf("goals: put away %d: %w", id, err)
-	}
-	if open > 0 {
-		return kit.Invalid(sentenceStillRunning)
-	}
-	return nil
-}

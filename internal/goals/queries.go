@@ -1035,3 +1035,19 @@ func listContainerMoves(ctx context.Context, q store.Querier, goalIDs []int64) (
 		WHERE goal_id = ANY($1::bigint[]) AND field = 'container_id'
 		ORDER BY goal_id, effective_on, id`, goalIDs)
 }
+
+// listOpenGoalsIn reads the goals, not closed and not archived, that sit in
+// any of the containers named, oldest first.
+func listOpenGoalsIn(ctx context.Context, q store.Querier, containerIDs []int64) ([]goalRow, error) {
+	return store.QueryAll(ctx, q, "list open goals in containers", scanGoal, `
+		SELECT `+goalColumns+` FROM goals
+		WHERE container_id = ANY($1) AND closed_on IS NULL AND archived_at IS NULL
+		ORDER BY id`, containerIDs)
+}
+
+// lockContainer reads a container and takes its row until the transaction
+// ends, so writes to it take turns.
+func lockContainer(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal container %d", id), scanContainer,
+		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1 FOR UPDATE`, id)
+}

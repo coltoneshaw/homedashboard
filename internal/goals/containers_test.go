@@ -235,7 +235,7 @@ func TestPuttingAwayAnEmptyContainer(t *testing.T) {
 	}
 
 	busy := makeContainer(t, alex, body{"name": "Busy", "goals": []body{countGoal("Read", nil)}})
-	if got := apitest.WantProblem(t, apitest.Do(t, alex, http.MethodPut, fmt.Sprintf("/api/v1/goal-containers/%d/put-away", busy.ID), body{"goals": []any{}}), http.StatusUnprocessableEntity); got != "Close or move what is still running in here first." {
+	if got := apitest.WantProblem(t, apitest.Do(t, alex, http.MethodPut, fmt.Sprintf("/api/v1/goal-containers/%d/put-away", busy.ID), body{"goals": []any{}}), http.StatusUnprocessableEntity); got != `Say what becomes of "Read": close it or keep it going somewhere.` {
 		t.Errorf("with an open goal inside it says %q", got)
 	}
 

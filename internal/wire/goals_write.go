@@ -145,22 +145,6 @@ type GoalContainerInput struct {
 	SeenBy *GoalSeenBy `json:"seenBy,omitempty"`
 }
 
-// GoalPutAwayChoice is what becomes of one open goal inside a container
-// being put away: it is closed with an outcome, or moved to another
-// container.
-type GoalPutAwayChoice struct {
-	GoalID      int64  `json:"goalId" minimum:"1"`
-	Outcome     string `json:"outcome,omitempty" enum:"reached,missed,dropped" tstype:"'reached' | 'missed' | 'dropped'"`
-	ContainerID *int64 `json:"containerId,omitempty" minimum:"1"`
-}
-
-// GoalContainerPutAwayInput puts a container away.
-type GoalContainerPutAwayInput struct {
-	// Goals is a choice for every open goal inside. This phase accepts it
-	// only empty.
-	Goals []GoalPutAwayChoice `json:"goals" maxItems:"200"`
-}
-
 // GoalSkipInput skips one window of one goal.
 type GoalSkipInput struct {
 	GoalID int64 `json:"goalId" minimum:"1"`

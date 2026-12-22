@@ -100,3 +100,16 @@ var (
 	ListEntryEdits  = listEntryEdits
 	CountEntries    = countEntries
 )
+
+// StreakFromOn is the day a goal's streak counts from, as the row holds it.
+func StreakFromOn(t *testing.T, db *store.DB, id int64) string {
+	t.Helper()
+	g, err := getGoal(t.Context(), db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.StreakFromOn.IsZero() {
+		return ""
+	}
+	return g.StreakFromOn.String()
+}
