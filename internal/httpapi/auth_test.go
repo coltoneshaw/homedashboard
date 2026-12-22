@@ -214,7 +214,10 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 func forbiddenInHandler(operationID string, p auth.Principal) bool {
 	return operationID == "start-pin-session" && p.Kind == auth.KindService ||
 		// A kid's Money is for a kid signed in as themselves, and no one else.
-		operationID == "get-money-kid" && !p.Kid()
+		operationID == "get-money-kid" && !p.Kid() ||
+		// Spending stars is for the wall and the people at it: a token has no
+		// hand there.
+		(operationID == "buy-reward" || operationID == "spin-wheel") && p.Kind == auth.KindService
 }
 
 // unauthorizedInHandler lists the 401s that come from a handler's own rule: a

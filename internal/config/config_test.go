@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
 		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
-		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "DRAIN_DELAY", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -253,6 +253,87 @@ func TestFromEnvShutdownTimeout(t *testing.T) {
 			}
 			if cfg.ShutdownTimeout != tc.want {
 				t.Errorf("ShutdownTimeout = %s, want %s", cfg.ShutdownTimeout, tc.want)
+			}
+		})
+	}
+}
+
+func TestFromEnvDrainDelay(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		want        time.Duration
+		bad         bool
+	}{
+		{"default", "", 5 * time.Second, false},
+		{"set", "8s", 8 * time.Second, false},
+		{"none, as the dev loop sets it", "0", 0, false},
+		{"none with a unit", "0s", 0, false},
+		{"the most", "1m", time.Minute, false},
+		{"over the most", "2m", 0, true},
+		{"negative", "-1s", 0, true},
+		{"not a duration", "soon", 0, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("DRAIN_DELAY", tc.value)
+			cfg, err := FromEnv()
+			if tc.bad {
+				if err == nil {
+					t.Fatalf("want an error for DRAIN_DELAY=%q", tc.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.DrainDelay != tc.want {
+				t.Errorf("DrainDelay = %s, want %s", cfg.DrainDelay, tc.want)
+			}
+		})
+	}
+}
+
+func TestMigrateFromEnv(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr error
+		wantMsg string
+		wantFmt string
+	}{
+		{name: "database only", wantFmt: "text"},
+		{
+			name:    "sso on without a proxy secret",
+			env:     map[string]string{"AUTH_SSO_ENABLED": "true", "AUTH_SSO_PROXY_SECRET": ""},
+			wantFmt: "text",
+		},
+		{name: "json logs", env: map[string]string{"LOG_FORMAT": "json"}, wantFmt: "json"},
+		{name: "missing database", env: map[string]string{"DATABASE_URL": ""}, wantErr: ErrNoDatabaseURL},
+		{name: "bad log format", env: map[string]string{"LOG_FORMAT": "xml"}, wantMsg: "LOG_FORMAT"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			m, err := MigrateFromEnv()
+			switch {
+			case tt.wantErr != nil:
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("want %v, got %v", tt.wantErr, err)
+				}
+			case tt.wantMsg != "":
+				if err == nil || !strings.Contains(err.Error(), tt.wantMsg) {
+					t.Fatalf("want error with %q, got %v", tt.wantMsg, err)
+				}
+			default:
+				if err != nil {
+					t.Fatal(err)
+				}
+				if m.DatabaseURL != "postgres://x" || m.LogFormat != tt.wantFmt {
+					t.Fatalf("got %+v", m)
+				}
 			}
 		})
 	}
