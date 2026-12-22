@@ -262,6 +262,21 @@ export interface CalendarEventDetail {
    * Guests are who is invited.
    */
   guests: CalendarGuest[];
+  /**
+   * Repeats is how the event repeats, for an occurrence of one that does:
+   * daily, weekly, monthly or yearly, read from the repeating event in
+   * Google. Left out for an event that does not repeat, and for one whose
+   * rule the form cannot show (on certain days, every other week, until a
+   * date, or one Google could not be asked for just now). The web shows
+   * such an event as repeating, read only, and sends no repeats when it
+   * is changed.
+   */
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  /**
+   * RepeatCount is how many times it happens in all, when Repeats is set
+   * and it stops after that many. Left out when it goes on or Repeats is left out.
+   */
+  repeatCount?: number /* int */;
 }
 /**
  * CalendarGuest is someone invited to an event.
@@ -292,13 +307,19 @@ export interface CalendarEventInput {
   end: string /* RFC3339 */;
   isAllDay: boolean;
   /**
-   * Repeats makes a new event repeat from its start. Left out, it
-   * happens once. Only when adding.
+   * Repeats says how it repeats. Adding: left out (or "never"), it
+   * happens once. Changing: left out, how it repeats stays as it is;
+   * "never" stops a repeating event repeating (it becomes one event, the
+   * first of them); daily, weekly, monthly or yearly sets the rule, and
+   * starts an event that happens once repeating from its start. A rule
+   * is changed for every occurrence, so on a repeating event it needs
+   * series=true; given for one occurrence on its own it is refused.
    */
-  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  repeats?: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
   /**
-   * RepeatCount is how many times it happens in all. Left out, it goes
-   * on.
+   * RepeatCount is how many times it happens in all, with a Repeats of
+   * daily, weekly, monthly or yearly. Left out, it goes on. Ignored
+   * without one.
    */
   repeatCount?: number /* int */;
   /**
@@ -448,6 +469,90 @@ export interface ApiTokenCreated {
    * Secret is shown once; only its hash is stored.
    */
   secret: string;
+}
+
+//////////
+// source: feeds.go
+
+/**
+ * NewsHeadline is one story on the news tile. No provider is named.
+ */
+export interface NewsHeadline {
+  title: string;
+  /**
+   * Topic is a word or two for what it is about; left out when unknown.
+   */
+  topic?: string;
+  /**
+   * PublishedAt is when it came out, RFC 3339; left out when the source
+   * does not say.
+   */
+  publishedAt?: string;
+}
+/**
+ * NewsHeadlines is the answer from GET /api/v1/news/headlines.
+ */
+export interface NewsHeadlines {
+  /**
+   * Connected is false when no news source is set up yet: Headlines is
+   * then empty and the tile says so. It is true with no headlines when
+   * the source has nothing new.
+   */
+  connected: boolean;
+  /**
+   * Source is the feed that was read: the one asked for, or the default.
+   */
+  source: string;
+  headlines: NewsHeadline[];
+  /**
+   * UpdatedAt is when the provider was last read, RFC 3339; left out when
+   * it has not been.
+   */
+  updatedAt?: string;
+  /**
+   * Stale is true when the provider did not answer and these are the last
+   * that did.
+   */
+  stale: boolean;
+}
+/**
+ * StockQuote is one symbol on the stocks tile. Prices are dollars: that is
+ * a market price, not household money (FIN-2 does not apply).
+ */
+export interface StockQuote {
+  symbol: string;
+  name: string;
+  price: number /* float64 */;
+  /**
+   * Change is the move since yesterday's close, in dollars, and
+   * ChangePercent the same as a percentage of it.
+   */
+  change: number /* float64 */;
+  changePercent: number /* float64 */;
+  previous: number /* float64 */;
+  low: number /* float64 */;
+  high: number /* float64 */;
+  /**
+   * Line is today's price at intervals, oldest first; empty when the
+   * source gave no points.
+   */
+  line: number /* float64 */[];
+}
+/**
+ * StockQuotes is the answer from GET /api/v1/stocks/quotes.
+ */
+export interface StockQuotes {
+  /**
+   * Connected is false when no price source is set up yet.
+   */
+  connected: boolean;
+  /**
+   * Quotes are in the order the symbols were asked. A symbol the source
+   * does not know is left out.
+   */
+  quotes: StockQuote[];
+  updatedAt?: string;
+  stale: boolean;
 }
 
 //////////
@@ -1346,6 +1451,65 @@ export interface GoalSlice {
 }
 
 //////////
+// source: sounds.go
+
+/**
+ * SoundsQuietHours is the window in which the wall makes no sound. It may
+ * wrap past midnight: 21:00 to 07:00 is the night. Equal times are an empty
+ * window.
+ */
+export interface SoundsQuietHours {
+  enabled: boolean;
+  /**
+   * Start and End are times of day in the household's time zone, "HH:MM".
+   */
+  start: string;
+  end: string;
+}
+/**
+ * SoundsFeedInput is one calendar's chime, as a parent sets it.
+ */
+export interface SoundsFeedInput {
+  feedId: number /* int64 */;
+  chime: boolean;
+  /**
+   * MinutesBefore is how long before an event the chime plays.
+   */
+  minutesBefore: 5 | 10;
+}
+/**
+ * SoundsInput is what a parent sets for the wall's sounds. A feed id that is
+ * not a calendar is dropped; a calendar left out does not chime.
+ */
+export interface SoundsInput {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  calendars: SoundsFeedInput[];
+}
+/**
+ * SoundsFeed is one calendar on the wall with whether it chimes.
+ */
+export interface SoundsFeed {
+  feedId: number /* int64 */;
+  name: string;
+  chime: boolean;
+  minutesBefore: 5 | 10;
+}
+/**
+ * Sounds is the wall's sound settings merged with the calendars it shows.
+ */
+export interface Sounds {
+  muted: boolean;
+  quietHours: SoundsQuietHours;
+  /**
+   * QuietNow is true while quiet hours are on and it is inside them, by the
+   * household's clock.
+   */
+  quietNow: boolean;
+  calendars: SoundsFeed[];
+}
+
+//////////
 // source: system.go
 
 /**
@@ -1722,4 +1886,82 @@ export interface VisibilityInput {
    * PersonIDs are who to name. Kept only for people.
    */
   personIds?: number /* int64 */[];
+}
+
+//////////
+// source: weather.go
+
+/**
+ * WeatherHour is one step of the day's forecast on the weather tile.
+ */
+export interface WeatherHour {
+  /**
+   * At is the hour the step is for, in the household's timezone.
+   */
+  at: string /* RFC3339 */;
+  /**
+   * Sky is the icon to draw.
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * TempF is the temperature in degrees Fahrenheit.
+   */
+  tempF: number /* int */;
+}
+/**
+ * WeatherDay is one day after today in the forecast.
+ */
+export interface WeatherDay {
+  /**
+   * Date is the day, YYYY-MM-DD.
+   */
+  date: string;
+  sky: 'sun' | 'cloud' | 'rain';
+  /**
+   * HighF and LowF are in degrees Fahrenheit.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+}
+/**
+ * Weather is the answer from GET /api/v1/weather: everything the weather
+ * tile shows at its largest size. Temperatures are Fahrenheit; the tile
+ * converts for a household that reads Celsius.
+ */
+export interface Weather {
+  /**
+   * Connected is false when there is no source: every other field is then
+   * empty and the tile says it is not connected yet.
+   */
+  connected: boolean;
+  /**
+   * ObservedAt is when the reading was taken.
+   */
+  observedAt: string /* RFC3339 */;
+  tempF: number /* int */;
+  feelsF: number /* int */;
+  /**
+   * Sky is the icon to draw and Summary the word for it ("Cloudy").
+   */
+  sky: 'sun' | 'cloud' | 'rain';
+  summary: string;
+  /**
+   * HighF and LowF are today's.
+   */
+  highF: number /* int */;
+  lowF: number /* int */;
+  windMph: number /* int */;
+  humidityPct: number /* int */;
+  /**
+   * RainPct is the chance of rain today.
+   */
+  rainPct: number /* int */;
+  /**
+   * Hours are the next steps of today, soonest first.
+   */
+  hours: WeatherHour[];
+  /**
+   * Days are the days after today, soonest first.
+   */
+  days: WeatherDay[];
 }
