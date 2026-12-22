@@ -31,20 +31,13 @@ async function tap(gate: HTMLElement, pin: string) {
 }
 
 describe('MoreForParentsLine', () => {
-  it('is absent for a parent', async () => {
+  it.each([
     // The server sends the flag false to a parent; the part reads no role.
+    ['a parent', session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' })],
+    ['nothing was left out', session({ kind: 'device', canAdmin: false })],
+  ])('is absent for %s', async (_who, here) => {
     stubApi({
-      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
-      'GET /goal-entries': () => goalEntryList({ isMoreForParents: false }),
-    });
-    renderUi(<List />);
-    expect(await screen.findByText('The list')).toBeVisible();
-    expect(screen.queryByRole('button', { name: words })).not.toBeInTheDocument();
-  });
-
-  it('is absent when nothing was left out', async () => {
-    stubApi({
-      'GET /session': () => session({ kind: 'device', canAdmin: false }),
+      'GET /session': () => here,
       'GET /goal-entries': () => goalEntryList({ isMoreForParents: false }),
     });
     renderUi(<List />);
