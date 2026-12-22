@@ -8,7 +8,7 @@ function Clock() {
   const now = useNow();
   return (
     <p>
-      {now.time} on {now.date}, {now.today}
+      {now.time} {now.period} on {now.date}, {now.today}
     </p>
   );
 }
@@ -16,7 +16,7 @@ function Clock() {
 describe('useNow', () => {
   it('stands at the sample moment with no server', () => {
     renderUi(<Clock />);
-    expect(screen.getByText('10:05 on Monday, December 14, 2026-12-14')).toBeVisible();
+    expect(screen.getByText('10:05 am on Monday, December 14, 2026-12-14')).toBeVisible();
   });
 
   it("tells the server's time in the household's zone, whatever zone the screen is in", async () => {
@@ -25,6 +25,6 @@ describe('useNow', () => {
         session({ serverTime: '2027-01-01T03:30:00Z', timezone: 'America/Chicago' }),
     });
     renderUi(<Clock />);
-    expect(await screen.findByText('9:30 on Thursday, December 31, 2026-12-31')).toBeVisible();
+    expect(await screen.findByText('9:30 pm on Thursday, December 31, 2026-12-31')).toBeVisible();
   });
 });

@@ -22,6 +22,10 @@ interface WallHeaderProperties {
   */
   time: string;
   /**
+  "am" or "pm", set small after the time.
+  */
+  period?: 'am' | 'pm';
+  /**
   "Monday, December 14"
   */
   date: string;
@@ -40,7 +44,7 @@ The top of every wall screen: the clock, the date, and a few pills for the
 weather and what is different about today. A preset with a banner adds its
 greeting and decoration here and nowhere else.
 */
-export function WallHeader({ time, date, pills, aside }: WallHeaderProperties) {
+export function WallHeader({ time, period, date, pills, aside }: WallHeaderProperties) {
   const preset = useMantineTheme().other.preset;
   const tools = useHeaderTools();
   return (
@@ -48,8 +52,14 @@ export function WallHeader({ time, date, pills, aside }: WallHeaderProperties) {
       {preset?.decoration === 'lights' ? <Lights /> : null}
       <Group justify="space-between" align="center" gap="lg">
         <Group gap="lg" align="center" wrap="nowrap">
-          <Title order={1} phone="pageTitle">
+          <Title order={1} phone="pageTitle" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
             {time}
+            {period ? ' ' : null}
+            {period ? (
+              <Text span size="md" tone="quiet" ml="xs" style={{ verticalAlign: 'baseline' }}>
+                {period}
+              </Text>
+            ) : null}
           </Title>
           <Stack gap="xs" align="flex-start">
             <Title order={3} phone="itemName">

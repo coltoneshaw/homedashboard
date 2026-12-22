@@ -1014,3 +1014,61 @@ func TestParentAddAndPinReset(t *testing.T) {
 		t.Fatalf("SetPIN for nobody: %v", err)
 	}
 }
+
+func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	jo, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Jo", Initial: "J", Color: "#f0a0c0", Role: auth.RoleKid, SortOrder: 3, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.SetPIN(ctx, jo.ID, "1357"); err != nil {
+		t.Fatal(err)
+	}
+	nopin, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Tiny", Initial: "T", Color: "#a0c0f0", Role: auth.RoleKid, SortOrder: 4, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// No PIN set: refused, and nothing was guessed.
+	if _, _, err := f.svc.StartPINFor(ctx, f.device.ID, nopin.ID, "2468"); !errors.Is(err, auth.ErrNoPIN) {
+		t.Fatalf("a kid with no PIN: %v", err)
+	}
+	// A sibling's PIN and a parent's PIN are wrong, and count.
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1357")
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
+		t.Fatalf("a sibling's PIN: %v", err)
+	}
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1234")
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 3 {
+		t.Fatalf("a parent's PIN: %v", err)
+	}
+	// Their own opens a session for them.
+	_, sess, err := f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "2468")
+	if err != nil || sess.PersonID != f.fi.ID {
+		t.Fatalf("their own PIN: %d, %v", sess.PersonID, err)
+	}
+	// Unknown person.
+	if _, _, err := f.svc.StartPINFor(ctx, f.device.ID, 9999, "2468"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("a person who is not there: %v", err)
+	}
+	// The lock holds, even for their own PIN.
+	for range 5 {
+		_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1357")
+	}
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Locked {
+		t.Fatalf("the fifth wrong: %v", err)
+	}
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "2468")
+	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Refused {
+		t.Fatalf("their own PIN on a locked device: %v", err)
+	}
+}
