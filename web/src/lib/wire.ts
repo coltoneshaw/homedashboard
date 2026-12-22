@@ -660,7 +660,7 @@ export interface GoalCan {
   canManage: boolean;
   /**
    * CanLogByHand is false when the goal's type takes no hand entry, or
-   * the goal is closed.
+   * the goal is closed or paused.
    */
   canLogByHand: boolean;
 }
@@ -751,6 +751,11 @@ export interface Goal {
    */
   drawings: string[];
   can: GoalCan;
+  /**
+   * Source says where the goal's numbers come from and what state that is
+   * in; left out for a goal of a built-in type.
+   */
+  source?: GoalSourceState;
 }
 /**
  * GoalStep is one step of a list.
@@ -813,6 +818,12 @@ export interface GoalDetail extends Goal {
    * sent only to a reader who may manage the goal.
    */
   seenBy?: GoalSeenBy;
+  /**
+   * Picked is what was picked for the goal's offer, by field key; left out
+   * for a goal of a built-in type. Sent only to a reader who may manage
+   * the goal.
+   */
+  picked?: { [key: string]: string[]};
   /**
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
@@ -878,6 +889,28 @@ export interface GoalType {
    * switch on.
    */
   canCatchUp: boolean;
+  /**
+   * Module is the id of the module that offers the type.
+   */
+  module?: string;
+  /**
+   * Fields are what a parent picks when making a goal of the type.
+   */
+  fields?: GoalTypeField[];
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand?: 'none' | 'beside';
+  /**
+   * Audience is what the form's "Who sees it" starts on: empty for the
+   * form's own default, parents for "Parents only".
+   */
+  audience?: 'parents';
+  /**
+   * OpenLabel is the module's words for where the number is kept up:
+   * "Open in YNAB". Empty when there is nowhere to send a person.
+   */
+  openLabel?: string;
 }
 /**
  * GoalTypeList is the answer of GET /goal-types.
@@ -1019,15 +1052,25 @@ export interface GoalEntry {
    */
   detail: unknown;
   /**
-   * Origin is where it was logged: by hand, from the to-do list, or at the
-   * weekly reset.
+   * Origin is where it was logged: by hand, from the to-do list, at the
+   * weekly reset, or copied from a module's readings (source).
    */
-  origin: 'hand' | 'todo' | 'reset';
+  origin: 'hand' | 'todo' | 'reset' | 'source';
   /**
    * IsVoided is true for an entry that was removed. It is listed, and not
    * counted.
    */
   isVoided: boolean;
+  /**
+   * IsSuperseded is true for a hand entry that was voided because a fed
+   * entry took its place; it is listed, and not counted.
+   */
+  isSuperseded: boolean;
+  /**
+   * IsPossibleDuplicate is true for a live hand entry on a day a live fed
+   * entry sits on the same number, so a parent may remove one.
+   */
+  isPossibleDuplicate: boolean;
   /**
    * IsEdited is true for an entry that has a record of changes.
    */
@@ -1319,6 +1362,141 @@ export interface GoalResetInput {
 }
 
 //////////
+// source: goals_sources.go
+
+/**
+ * GoalSourceState says where a goal's numbers come from and what state that
+ * is in.
+ */
+export interface GoalSourceState {
+  /**
+   * OfferKey is the offer the goal was made from, "<module id>.<name>".
+   */
+  offerKey: string;
+  /**
+   * Module is the module's id; a screen looks its name up in the platform's
+   * module list.
+   */
+  module: string;
+  /**
+   * State is what the last read said (ok, partial, missing), or not
+   * connected or paused, which are worked out on read.
+   */
+  state: 'ok' | 'partial' | 'missing' | 'not_connected' | 'paused';
+  /**
+   * PausedReason is module_off when the offer is still in the registry and
+   * its module is switched off, gone when the offer is no longer in code;
+   * empty unless the state is paused.
+   */
+  pausedReason?: 'module_off' | 'gone';
+  /**
+   * Detail is the offer's sentence, with counts and no names.
+   */
+  detail: string;
+  /**
+   * LastReadAt is when the source was last read; left out before the first.
+   */
+  lastReadAt?: string;
+  /**
+   * PausedOn is the day reads stopped; left out unless paused.
+   */
+  pausedOn?: string;
+  /**
+   * OpenLabel and OpenURL are where the number is kept up: "Open in YNAB"
+   * and its address. Both are empty when there is nowhere to send a person.
+   */
+  openLabel?: string;
+  openUrl?: string;
+  /**
+   * Hand says whether entries logged by hand count beside the module's.
+   */
+  hand: 'none' | 'beside';
+}
+/**
+ * GoalTypeField is one thing a parent picks when making a goal of an offered
+ * type.
+ */
+export interface GoalTypeField {
+  key: string;
+  label: string;
+  help: string;
+  /**
+   * Kind is one of a list, several of a list, or on and off.
+   */
+  kind: 'one' | 'many' | 'switch';
+  isRequired: boolean;
+}
+/**
+ * GoalChoice is one thing a field can be set to. It carries no amount.
+ */
+export interface GoalChoice {
+  value: string;
+  label: string;
+  /**
+   * Group is the heading it sits under; empty when there is none.
+   */
+  group: string;
+  /**
+   * Thing is the id of the platform thing the choice is; empty when it is
+   * not one.
+   */
+  thing: string;
+}
+/**
+ * GoalChoiceList is the answer of GET /goal-types/{key}/fields/{field}/choices.
+ */
+export interface GoalChoiceList {
+  choices: GoalChoice[];
+}
+/**
+ * GoalSourceInput is what a parent picked for a goal's offer. The map is at
+ * most 4 KiB as JSON; the handler refuses a larger one.
+ */
+export interface GoalSourceInput {
+  /**
+   * Picked is a list of values for each field key.
+   */
+  picked: { [key: string]: string[]};
+}
+/**
+ * GoalSourceCheckInput is what the form asks the offer about.
+ */
+export interface GoalSourceCheckInput {
+  /**
+   * Picked is a list of values for each field key; at most 4 KiB as JSON.
+   */
+  picked: { [key: string]: string[]};
+}
+/**
+ * GoalSourceCheck is what the form shows once something is picked.
+ */
+export interface GoalSourceCheck {
+  /**
+   * State is whether what was picked can be read.
+   */
+  state: 'ok' | 'partial' | 'missing';
+  /**
+   * Detail is the offer's sentence, with counts and no names.
+   */
+  detail: string;
+  /**
+   * Since is the earliest day the offer can answer for; left out when it
+   * has no limit.
+   */
+  since?: string;
+  /**
+   * SuggestedTargetMilli is a target to copy once into the form; left out
+   * when the offer has none.
+   */
+  suggestedTargetMilli?: number /* int64 */;
+  /**
+   * OpenLabel and OpenURL are where the number is kept up.
+   */
+  openLabel?: string;
+  openUrl?: string;
+}
+
+//////////
 // source: goals_write.go
 
 /**
@@ -1461,6 +1639,12 @@ export interface GoalInput {
    * create only. Left out, the same as its container.
    */
   seenBy?: GoalSeenBy;
+  /**
+   * Picked is what was picked for the offer's fields, by field key; read on
+   * a create of an offered type only, and refused for a built-in one. At
+   * most 4 KiB as JSON.
+   */
+  picked?: { [key: string]: string[]};
 }
 /**
  * GoalEntryInput is one log, or the change of one.

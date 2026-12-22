@@ -99,6 +99,10 @@ type GoalInput struct {
 	// SeenBy is who sees it, written in the creating transaction; read on a
 	// create only. Left out, the same as its container.
 	SeenBy *GoalSeenBy `json:"seenBy,omitempty"`
+	// Picked is what was picked for the offer's fields, by field key; read on
+	// a create of an offered type only, and refused for a built-in one. At
+	// most 4 KiB as JSON.
+	Picked map[string][]string `json:"picked,omitempty"`
 }
 
 // GoalEntryInput is one log, or the change of one.

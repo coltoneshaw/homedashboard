@@ -210,7 +210,7 @@ type GoalTrack struct {
 type GoalCan struct {
 	CanManage bool `json:"canManage"`
 	// CanLogByHand is false when the goal's type takes no hand entry, or
-	// the goal is closed.
+	// the goal is closed or paused.
 	CanLogByHand bool `json:"canLogByHand"`
 }
 
@@ -274,6 +274,9 @@ type Goal struct {
 	// Drawings are the ways a tile may draw it, the default first.
 	Drawings []string `json:"drawings"`
 	Can      GoalCan  `json:"can"`
+	// Source says where the goal's numbers come from and what state that is
+	// in; left out for a goal of a built-in type.
+	Source *GoalSourceState `json:"source,omitempty"`
 }
 
 // GoalStep is one step of a list.
@@ -321,6 +324,10 @@ type GoalDetail struct {
 	// SeenBy is who sees it, worked out for the bare wall and for each kid;
 	// sent only to a reader who may manage the goal.
 	SeenBy *GoalSeenBy `json:"seenBy,omitempty"`
+	// Picked is what was picked for the goal's offer, by field key; left out
+	// for a goal of a built-in type. Sent only to a reader who may manage
+	// the goal.
+	Picked map[string][]string `json:"picked,omitempty"`
 	// Before is the goal this one repeats or replaced; left out for the
 	// first of a series.
 	Before *GoalNeighbour `json:"before,omitempty"`
@@ -362,6 +369,22 @@ type GoalType struct {
 	// CanCatchUp is true when a goal of the type may have its catch-up
 	// switch on.
 	CanCatchUp bool `json:"canCatchUp"`
+
+	// The rest is set for a type a module offers and left out for a
+	// built-in one.
+
+	// Module is the id of the module that offers the type.
+	Module string `json:"module,omitempty"`
+	// Fields are what a parent picks when making a goal of the type.
+	Fields []GoalTypeField `json:"fields,omitempty"`
+	// Hand says whether entries logged by hand count beside the module's.
+	Hand string `json:"hand,omitempty" enum:"none,beside" tstype:"'none' | 'beside'"`
+	// Audience is what the form's "Who sees it" starts on: empty for the
+	// form's own default, parents for "Parents only".
+	Audience string `json:"audience,omitempty" enum:"parents" tstype:"'parents'"`
+	// OpenLabel is the module's words for where the number is kept up:
+	// "Open in YNAB". Empty when there is nowhere to send a person.
+	OpenLabel string `json:"openLabel,omitempty"`
 }
 
 // GoalTypeList is the answer of GET /goal-types.

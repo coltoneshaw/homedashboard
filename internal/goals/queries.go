@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -408,21 +409,30 @@ type entryRow struct {
 	ValueMilli   quantity.Quantity
 	PersonID     *int64 // who it is for; always nil on a household goal
 	RecordedByID *int64 // who entered it; the audit trail only
-	Origin       string // "hand", "todo" or "reset"
+	Origin       string // "hand", "todo", "reset" or "source"
 	Note         string
 	Detail       json.RawMessage // a JSON object: reps, minutes
 	VoidedAt     *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+
+	// SourceID and SourceRef are set on a fed entry (origin "source") and on
+	// no other: the source it was read for and the module's own name for
+	// the fact. SupersededByID is set on a hand entry a fed entry took the
+	// place of; that entry is voided.
+	SourceID       *int64
+	SourceRef      string
+	SupersededByID *int64
 }
 
 const entryColumns = `id, goal_id, track_id, step_id, on_date, value_milli, person_id, recorded_by_id, origin, note,
-	detail, voided_at, created_at, updated_at`
+	detail, voided_at, created_at, updated_at, source_id, source_ref, superseded_by_id`
 
 func scanEntry(row store.Row) (entryRow, error) {
 	var e entryRow
 	err := row.Scan(&e.ID, &e.GoalID, &e.TrackID, &e.StepID, &e.OnDate, &e.ValueMilli, &e.PersonID,
-		&e.RecordedByID, &e.Origin, &e.Note, &e.Detail, &e.VoidedAt, &e.CreatedAt, &e.UpdatedAt)
+		&e.RecordedByID, &e.Origin, &e.Note, &e.Detail, &e.VoidedAt, &e.CreatedAt, &e.UpdatedAt,
+		&e.SourceID, &e.SourceRef, &e.SupersededByID)
 	return e, err
 }
 
@@ -1050,4 +1060,208 @@ func listOpenGoalsIn(ctx context.Context, q store.Querier, containerIDs []int64)
 func lockContainer(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal container %d", id), scanContainer,
 		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1 FOR UPDATE`, id)
+}
+
+// goal_sources (00032_goal_sources.sql): one offer bound to one goal, and the
+// entries copied from it (origin "source").
+
+// sourceRow is one goal_sources row.
+type sourceRow struct {
+	ID          int64
+	GoalID      int64
+	OfferKey    string
+	Module      string          // the first part of OfferKey, kept so a module's sources are found without parsing a key
+	Picked      json.RawMessage // a JSON object: field key to a list of values; never a secret or an amount
+	ReadsFrom   dates.Date      // the first day it supplies
+	EndedOn     dates.Date      // zero: live
+	State       string          // "ok", "partial" or "missing": what the last read said
+	StateDetail string
+	PausedOn    dates.Date // zero: not paused
+	LastReadAt  *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+const sourceColumns = `id, goal_id, offer_key, module, picked, reads_from, ended_on, state, state_detail, paused_on,
+	last_read_at, created_at, updated_at`
+
+func scanSource(row store.Row) (sourceRow, error) {
+	var r sourceRow
+	err := row.Scan(&r.ID, &r.GoalID, &r.OfferKey, &r.Module, &r.Picked, &r.ReadsFrom, &r.EndedOn, &r.State,
+		&r.StateDetail, &r.PausedOn, &r.LastReadAt, &r.CreatedAt, &r.UpdatedAt)
+	return r, err
+}
+
+// sourceInsert binds an offer to a goal. An empty state is "ok" and an empty
+// picked is {}. The schema refuses a second live source for the goal.
+func sourceInsert(ctx context.Context, q store.Querier, r sourceRow, at time.Time) (sourceRow, error) {
+	picked := []byte(r.Picked)
+	if len(picked) == 0 {
+		picked = []byte(`{}`)
+	}
+	state := r.State
+	if state == "" {
+		state = "ok"
+	}
+	return store.QueryOne(ctx, q, "insert goal source", scanSource, `
+		INSERT INTO goal_sources (goal_id, offer_key, module, picked, reads_from, state, state_detail, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+		RETURNING `+sourceColumns,
+		r.GoalID, r.OfferKey, r.Module, picked, r.ReadsFrom, state, r.StateDetail, at)
+}
+
+// sourceLiveForGoal reads the goal's live source. store.ErrNotFound when it
+// has none: a goal of a built-in type, or one whose source was ended.
+func sourceLiveForGoal(ctx context.Context, q store.Querier, goalID int64) (sourceRow, error) {
+	return store.QueryOne(ctx, q, "get the live goal source", scanSource, `
+		SELECT `+sourceColumns+` FROM goal_sources
+		WHERE goal_id = $1 AND ended_on IS NULL`, goalID)
+}
+
+// sourceLock reads a source and holds it until the transaction ends, so a
+// request and the job read one source in turn.
+func sourceLock(ctx context.Context, q store.Querier, id int64) (sourceRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal source %d", id), scanSource, `
+		SELECT `+sourceColumns+` FROM goal_sources WHERE id = $1 FOR UPDATE`, id)
+}
+
+// sourceEnd ends a live source on a day. It is never deleted: its entries
+// point at it. store.ErrNotFound when it is not live.
+func sourceEnd(ctx context.Context, q store.Querier, id int64, on dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("end goal source %d", id), `
+		UPDATE goal_sources SET ended_on = $2, updated_at = $3
+		WHERE id = $1 AND ended_on IS NULL`, id, on, at)
+}
+
+// sourceSetState records how the last read went.
+func sourceSetState(ctx context.Context, q store.Querier, id int64, state, detail string, readAt, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d state", id), `
+		UPDATE goal_sources SET state = $2, state_detail = $3, last_read_at = $4, updated_at = $5
+		WHERE id = $1`, id, state, detail, readAt, at)
+}
+
+// sourceSetPaused sets the day reads stopped, or clears it with the zero day.
+func sourceSetPaused(ctx context.Context, q store.Querier, id int64, pausedOn dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d paused", id), `
+		UPDATE goal_sources SET paused_on = $2, updated_at = $3
+		WHERE id = $1`, id, pausedOn, at)
+}
+
+// sourceSetReadsFrom moves the first day a source supplies.
+func sourceSetReadsFrom(ctx context.Context, q store.Querier, id int64, from dates.Date, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("set goal source %d reads from", id), `
+		UPDATE goal_sources SET reads_from = $2, updated_at = $3
+		WHERE id = $1`, id, from, at)
+}
+
+// readableSourcesWhere picks the sources a job reads: those of a goal that is
+// open and not archived, live or ended no earlier than yesterday so the day
+// it ended is filled in. $1 is the module ("" for every module), $2 today.
+const readableSourcesWhere = `
+	FROM goal_sources s JOIN goals g ON g.id = s.goal_id
+	WHERE g.closed_on IS NULL AND g.archived_at IS NULL
+	  AND (s.ended_on IS NULL OR s.ended_on >= $2::date - 1)
+	  AND ($1 = '' OR s.module = $1)`
+
+// sourcesReadable reads the sources of open, unarchived goals whose ended_on
+// is empty or not before yesterday. An empty module means every module.
+func sourcesReadable(ctx context.Context, q store.Querier, module string, today dates.Date) ([]sourceRow, error) {
+	return store.QueryAll(ctx, q, "list readable goal sources", scanSource, `
+		SELECT `+prefixed("s", sourceColumns)+readableSourcesWhere+`
+		ORDER BY s.id`, module, today)
+}
+
+// sourcesModules reads the distinct modules among sourcesReadable's rows.
+func sourcesModules(ctx context.Context, q store.Querier, today dates.Date) ([]string, error) {
+	return store.QueryAll(ctx, q, "list goal source modules", store.Value[string], `
+		SELECT DISTINCT s.module`+readableSourcesWhere+`
+		ORDER BY s.module`, "", today)
+}
+
+// prefixed puts a table alias before every column of a column list.
+func prefixed(alias, columns string) string {
+	out := ""
+	for i, c := range strings.Split(columns, ",") {
+		if i > 0 {
+			out += ", "
+		}
+		out += alias + "." + strings.TrimSpace(c)
+	}
+	return out
+}
+
+// entryInsertFed writes an entry copied from a source. It has origin "source"
+// and no recorder; the schema refuses a fed entry without a source and a ref.
+func entryInsertFed(ctx context.Context, q store.Querier, e entryRow, at time.Time) (entryRow, error) {
+	detail := []byte(e.Detail)
+	if len(detail) == 0 {
+		detail = []byte(`{}`)
+	}
+	return store.QueryOne(ctx, q, "insert fed goal entry", scanEntry, `
+		INSERT INTO goal_entries (goal_id, track_id, on_date, value_milli, person_id, origin, detail, source_id,
+			source_ref, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'source', $6, $7, $8, $9, $9)
+		RETURNING `+entryColumns,
+		e.GoalID, e.TrackID, e.OnDate, e.ValueMilli, e.PersonID, detail, e.SourceID, e.SourceRef, at)
+}
+
+// entryUpdateFed changes the day, value and detail of a live fed entry in
+// place. store.ErrNotFound when it is not a live fed entry.
+func entryUpdateFed(ctx context.Context, q store.Querier, e entryRow, at time.Time) (entryRow, error) {
+	detail := []byte(e.Detail)
+	if len(detail) == 0 {
+		detail = []byte(`{}`)
+	}
+	return store.QueryOne(ctx, q, fmt.Sprintf("update fed goal entry %d", e.ID), scanEntry, `
+		UPDATE goal_entries SET on_date = $2, value_milli = $3, detail = $4, updated_at = $5
+		WHERE id = $1 AND origin = 'source' AND voided_at IS NULL
+		RETURNING `+entryColumns,
+		e.ID, e.OnDate, e.ValueMilli, detail, at)
+}
+
+// entriesLiveOfSource reads the live fed entries of one source dated from to
+// to, both included, oldest first.
+func entriesLiveOfSource(ctx context.Context, q store.Querier, sourceID int64, from, to dates.Date) ([]entryRow, error) {
+	return store.QueryAll(ctx, q, "list live entries of a goal source", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE source_id = $1 AND voided_at IS NULL AND on_date BETWEEN $2 AND $3
+		ORDER BY on_date, id`, sourceID, from, to)
+}
+
+// entriesLiveHandOn reads the live hand entries (origin hand, todo or reset)
+// on one track and day, earliest written first. A superseded entry is voided
+// and so is not among them.
+func entriesLiveHandOn(ctx context.Context, q store.Querier, trackID int64, day dates.Date) ([]entryRow, error) {
+	return store.QueryAll(ctx, q, "list live hand entries on a day", scanEntry, `
+		SELECT `+entryColumns+` FROM goal_entries
+		WHERE track_id = $1 AND on_date = $2 AND voided_at IS NULL AND origin <> 'source'
+		ORDER BY created_at, id`, trackID, day)
+}
+
+// entrySupersede voids a live hand entry and names the fed entry that took
+// its place. store.ErrNotFound when it is not a live hand entry;
+// store.ErrConflict when the fed entry already took another's place.
+func entrySupersede(ctx context.Context, q store.Querier, handID, fedID int64, at time.Time) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("supersede goal entry %d", handID), scanEntry, `
+		UPDATE goal_entries SET voided_at = $3, superseded_by_id = $2, updated_at = $3
+		WHERE id = $1 AND voided_at IS NULL AND origin <> 'source'
+		RETURNING `+entryColumns, handID, fedID, at)
+}
+
+// entryRestoreSuperseded gives back the hand entry a fed entry took the place
+// of: it is live again and names no one. store.ErrNotFound when the fed entry
+// superseded nothing.
+func entryRestoreSuperseded(ctx context.Context, q store.Querier, fedID int64, at time.Time) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("restore the entry superseded by %d", fedID), scanEntry, `
+		UPDATE goal_entries SET voided_at = NULL, superseded_by_id = NULL, updated_at = $2
+		WHERE superseded_by_id = $1
+		RETURNING `+entryColumns, fedID, at)
+}
+
+// entryVoidFed voids a live fed entry whose fact the module no longer
+// reports. store.ErrNotFound when it is not a live fed entry.
+func entryVoidFed(ctx context.Context, q store.Querier, id int64, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("void fed goal entry %d", id), `
+		UPDATE goal_entries SET voided_at = $2, updated_at = $2
+		WHERE id = $1 AND origin = 'source' AND voided_at IS NULL`, id, at)
 }
