@@ -997,7 +997,9 @@
       "name": "Design system",
       "pages": [
         "/design",
-        "/design/widgets"
+        "/design/widgets",
+        "/design/mockups/tile-states",
+        "/design/mockups/phone"
       ],
       "widgets": [],
       "sheets": [],
