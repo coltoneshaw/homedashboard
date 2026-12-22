@@ -29,7 +29,9 @@ export function ListRow({ name, detail, value, children }: ListRowProperties) {
   return (
     <Box role="listitem">
       <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Text kind="strong">{name}</Text>
+        <Text kind="strong" phone="itemName">
+          {name}
+        </Text>
         <Group gap="sm" wrap="nowrap">
           {detail ? (
             <Text size="sm" tone="quiet" visibleFrom="xs">

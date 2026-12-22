@@ -196,6 +196,19 @@ Heading sizes in px at the phone scale. h1 is the clock and the big numbers.
 */
 export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as const;
 
+/**
+Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
+text parts draw these instead of the sizes above. Moving a role is one edit, here.
+Colton, 22 December: phone text was too big.
+*/
+export const phoneTypePx = {
+  pageTitle: 24,
+  itemName: 16,
+  bigNumber: 22,
+  body: 14,
+  label: 11,
+} as const;
+
 export const spacingPx = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
 
 export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
