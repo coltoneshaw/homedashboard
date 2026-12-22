@@ -112,6 +112,56 @@ export interface BoardInput {
    */
   schedule?: Schedule;
 }
+/**
+ * MadeBoard is a board a parent made, as the dock and Admin list it.
+ */
+export interface MadeBoard {
+  /**
+   * Key is the board's address, /boards/{key}. The server picks it from the
+   * name when the board is made and it never changes after a rename.
+   */
+  key: string;
+  /**
+   * Name is what the dock and the page title show.
+   */
+  name: string;
+  /**
+   * MadeBy is the id of the parent who made it; left out when that person
+   * has since left the family or a token made it.
+   */
+  madeBy?: number /* int64 */;
+  /**
+   * MadeAt is when it was made.
+   */
+  madeAt: string /* RFC3339 */;
+}
+/**
+ * MadeBoardList is the response of GET /api/v1/made-boards: the boards a
+ * parent made that whoever asked may see, in the order they were made.
+ */
+export interface MadeBoardList {
+  boards: MadeBoard[];
+}
+/**
+ * MadeBoardInput is the body of POST /api/v1/made-boards.
+ */
+export interface MadeBoardInput {
+  /**
+   * Name is trimmed, and is 1 to 40 characters.
+   */
+  name: string;
+  /**
+   * Everyone shows the new board to the whole family. Left false, it is
+   * for the parents alone until a parent says otherwise in Admin.
+   */
+  everyone: boolean;
+}
+/**
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ */
+export interface MadeBoardRename {
+  name: string;
+}
 
 //////////
 // source: calendar.go
