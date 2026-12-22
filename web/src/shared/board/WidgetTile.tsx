@@ -2,6 +2,7 @@ import { Group, Menu, Popover } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconDots } from '@tabler/icons-react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { ApiError } from '@/lib/api';
 import { Button, Icon, IconButton, Notice, pick, Tile } from '@/shared/ds';
 import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
@@ -148,6 +149,43 @@ function tone(owner: Owner | undefined, emphasis: Emphasis) {
   return { tone: emphasis === 'quiet' ? 'quiet' : 'plain' } as const;
 }
 
+const LOCKED = 423;
+const NOT_ALLOWED = 403;
+
+/**
+A read the wall refused until a parent unlocks it. Nothing private is drawn
+and nothing looks broken. Where the wall can ask for a PIN, a button does;
+anywhere else there is no button, because there is nobody to ask.
+*/
+function Locked({ retry }: { retry: () => void }) {
+  const parent = useAskParent('see this');
+  return (
+    <>
+      <Notice
+        kind="locked"
+        title="Locked"
+        detail="A parent can unlock this."
+        // No button when a parent is already signed in or there is no session.
+        {...(parent.isLocked
+          ? {
+              action: (
+                <Button
+                  kind="quiet"
+                  onClick={() => {
+                    parent.ask(retry);
+                  }}
+                >
+                  Unlock
+                </Button>
+              ),
+            }
+          : {})}
+      />
+      {parent.gate}
+    </>
+  );
+}
+
 /**
 What a tile shows for its content: the data, or why there is none yet.
 */
@@ -194,6 +232,20 @@ function body<Data>(
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
   if (query.isPending) return <Notice kind="loading" title="Loading" />;
+  if (query.isError && query.error instanceof ApiError) {
+    // Says nothing about what is hidden: no name, no detail from the server.
+    if (query.error.status === NOT_ALLOWED)
+      return <Notice kind="not-shown" title="Not shown here" />;
+    if (query.error.status === LOCKED) {
+      return (
+        <Locked
+          retry={() => {
+            void query.refetch();
+          }}
+        />
+      );
+    }
+  }
   if (query.isError) {
     return (
       <Notice
