@@ -273,6 +273,7 @@ const sampleNow: Now = {
   time: '10:05',
   period: 'am',
   minutes: 605,
+  at: Date.UTC(2026, 11, 14, 16, 5),
   timezone: 'America/Chicago',
   isSample: true,
 };
