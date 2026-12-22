@@ -20,6 +20,28 @@ const tiles = modules.flatMap((module) =>
   (module.widgets ?? []).map((widget) => ({ moduleId: module.id, widget })),
 );
 
+/**
+What the shell around every tile asks for, whoever the tile is: who is at the
+screen, which modules are on, who is in the family. Not the tile's own data,
+so a tile need not declare it.
+*/
+const shell: Record<string, () => unknown> = {
+  'GET /session': () => ({
+    authenticated: false,
+    kind: 'none',
+    isLocked: false,
+    canAdmin: false,
+    serverTime: '2026-12-14T10:05:00Z',
+    clockFrozen: true,
+    timezone: 'America/New_York',
+    layoutMode: 'auto',
+    colorScheme: 'auto',
+    publicUrl: '',
+  }),
+  'GET /modules': () => ({ modules: [] }),
+  'GET /people': () => ({ people: [] }),
+};
+
 type Server = 'down' | 'locked';
 
 /**
@@ -124,6 +146,39 @@ describe('tile checklist', () => {
       await waitFor(() => {
         expect(screen.queryAllByText('Loading')).toHaveLength(0);
       });
+      expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
+    });
+
+    it('4. empty: draws what the server sends when there is nothing, never blank', async () => {
+      const asked: string[] = [];
+      const answers = Object.entries({ ...shell, ...widget.emptyState });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+          const url = new URL(
+            input instanceof Request ? input.url : String(input),
+            'http://localhost',
+          );
+          const route = `${init?.method ?? 'GET'} ${url.pathname.replace('/api/v1', '')}`;
+          asked.push(route);
+          const found = answers.find(([key]) => key === route);
+          return Promise.resolve(
+            found
+              ? Response.json(found[1]())
+              : Response.json({ title: 'Unexpected', status: 500, detail: route }, { status: 500 }),
+          );
+        }),
+      );
+      const { container } = draw(widget, widget.sizes[0]);
+      await waitFor(() => {
+        expect(screen.queryAllByText('Loading')).toHaveLength(0);
+      });
+      // A tile that fetches must declare `emptyState`; it may ask only for what it declares.
+      const declared = Object.keys(widget.emptyState ?? {});
+      const own = asked.filter((route) => !Object.keys(shell).includes(route));
+      expect(own.filter((route) => !declared.includes(route))).toEqual([]);
+      expect(screen.queryAllByText('This did not load')).toHaveLength(0);
+      expect(container.textContent.length).toBeGreaterThan(0);
       expect(container.textContent).not.toMatch(/\[object|undefined|TypeError/);
     });
 
