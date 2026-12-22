@@ -22,7 +22,7 @@ A reviewer ticks each line against the tile, not against the module. A line that
 - [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
 - [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
 
-### Colton's four standing widget rules (22 December)
+### The owner's four standing widget rules (22 December)
 
 Source: the design-gate skill. Parts and values: `phoneTypePx`, `barMaxPx`, `todayMarkMaxPx` in `web/src/shared/ds/theme/tokens.ts`; `Segments`, `PaceBar`, `CategoryBars`, `ListRow` and `RowList` in `@/shared/ds`.
 

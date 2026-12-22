@@ -70,18 +70,18 @@ func (f *fixture) check(t *testing.T, result seed.Result) {
 			p.Birthday == nil || !strings.HasSuffix(p.Birthday.String(), "-"+w.birthday) {
 			t.Errorf("person %d: %+v, want %+v", i, p, w)
 		}
-		// The parents have the sample PINs; the kids have none.
-		if p.HasPin() != (p.Role == "parent") {
+		// Everyone has a sample PIN.
+		if !p.HasPin() {
 			t.Errorf("%s: has a PIN = %v", p.Name, p.HasPin())
 		}
 	}
-	for name, pin := range map[string]string{"Alex": "1234", "Jo": "4321"} {
+	for name, pin := range map[string]string{"Alex": "1234", "Jo": "4321", "Fi": "2580", "Wren": "1357"} {
 		p, _ := f.db.PersonByName(ctx, name)
 		if ok, err := auth.VerifyPIN(pin, *p.PinHash); err != nil || !ok {
 			t.Errorf("%s's PIN is not %s: %v", name, pin, err)
 		}
 	}
-	if len(result.PINs) != 2 || result.PINs[0] != (seed.SamplePIN{Name: "Alex", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Jo", PIN: "4321"}) {
+	if len(result.PINs) != 4 || result.PINs[0] != (seed.SamplePIN{Name: "Alex", PIN: "1234"}) || result.PINs[1] != (seed.SamplePIN{Name: "Jo", PIN: "4321"}) || result.PINs[2] != (seed.SamplePIN{Name: "Fi", PIN: "2580"}) || result.PINs[3] != (seed.SamplePIN{Name: "Wren", PIN: "1357"}) {
 		t.Errorf("printed PINs: %+v", result.PINs)
 	}
 

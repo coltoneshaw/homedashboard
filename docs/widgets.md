@@ -80,7 +80,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
 7. **Test it** on a board with `renderModule` or `renderUi`: add it, set it, see what a person sees. `modules/design/PlaygroundPage.test.tsx` has one of each.
 
-## Colton's four standing rules
+## The owner's four standing rules
 
 Every widget keeps these (22 December). The checkable form, with what a machine checks and what a person does, is in [`tile-checklist.md`](tile-checklist.md).
 

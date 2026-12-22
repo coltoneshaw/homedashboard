@@ -25,7 +25,7 @@ Prerequisites: Go, Node 26 with corepack (`npm install -g corepack`), Docker.
 make db-up        # Postgres on 127.0.0.1:5440
 make ui-install   # frontend dependencies
 make migrate      # create the schema in the dev database
-make seed         # the sample family; prints an enrol link and two PINs
+make seed         # the sample family; prints an enrol link and four PINs
 make dev          # air (Go, on LISTEN_ADDR) and Vite (on VITE_PORT) with hot reload
 ```
 
@@ -38,6 +38,8 @@ Open this on the wall to enrol it as "Living room wall":
 Sample PINs, to change in Admin:
   Alex  1234
   Jo  4321
+  Fi  2580
+  Wren  1357
 ```
 
 Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
