@@ -15,6 +15,7 @@ import {
   tileSpan,
   Title,
 } from '@/shared/ds';
+import { amountWords, formatCents } from './amounts';
 import { byAttention, isOverLimit } from './budgetWords';
 import { useBudget } from './useBudget';
 
@@ -26,7 +27,8 @@ const ROWS_SHOWN = [3, 7, 11] as const;
 /**
 The month's budget as bars against how much of the month has gone: the
 categories the server sends whoever is at this screen, the fullest first.
-Never an amount: percentages, bars and words only.
+Percentages, bars and words; a parent's answer also carries amounts, shown
+under each bar.
 */
 export function BudgetTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
@@ -59,6 +61,9 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
                 id: category.id,
                 name: category.name,
                 percent: category.percent,
+                ...(amountWords(category.amounts) !== undefined && {
+                  amount: amountWords(category.amounts),
+                }),
               }))}
             />
             {categories.length > shown.length ? (
@@ -153,7 +158,8 @@ function totalWords(used: number, gone: number): string {
 
 /**
 How much of the month's spending money is used, on a dark tile: a big
-percentage, and a bar with a mark where today is. Never an amount.
+percentage, and a bar with a mark where today is. A parent also sees what
+was spent of the limit.
 */
 export function BudgetUsedTile() {
   const budget = useBudget();
@@ -171,7 +177,12 @@ export function BudgetUsedTile() {
         const isOver = used > data.gone;
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={`${used}%`} small="used" />
+            <Stack gap={0}>
+              <BigNumber big={`${used}%`} small="used" />
+              {amountWords(data.total?.amounts) === undefined ? null : (
+                <Text size="sm">{amountWords(data.total?.amounts)}</Text>
+              )}
+            </Stack>
             <Stack gap="xs">
               <Box pos="relative" h="var(--mantine-spacing-lg)">
                 <Text
@@ -258,7 +269,7 @@ export function DaysLeftTile() {
 
 /**
 Spending day by day: the month as a calendar where a darker square is a
-bigger spending day. Shares of the busiest day, never an amount.
+bigger spending day. Shades are shares of the busiest day; a parent also sees the month's total.
 */
 export function SpendCalendarTile() {
   const budget = useBudget();
@@ -271,18 +282,28 @@ export function SpendCalendarTile() {
       emptyTitle="No spending to show"
       emptyDetail="A parent says who sees each part of the budget under Visibility."
     >
-      {(data) => (
-        <SpendCalendar
-          month={data.month}
-          passedDays={data.day}
-          today={data.day}
-          levels={Array.from(
-            { length: data.days },
-            (_, index) => data.spending.find((entry) => entry.day === index + 1)?.level ?? 0,
-          )}
-          label={`Spending on each of the first ${data.day} days of the month`}
-        />
-      )}
+      {(data) => {
+        const amounts = data.spending.map((entry) => entry.spentCents);
+        const hasAmounts = amounts.length > 0 && amounts.every((cents) => cents !== undefined);
+        const spent = amounts.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+        return (
+          <Stack gap="xs" flex={1}>
+            {hasAmounts ? (
+              <Text size="sm" kind="strong">{`${formatCents(spent)} spent this month`}</Text>
+            ) : null}
+            <SpendCalendar
+              month={data.month}
+              passedDays={data.day}
+              today={data.day}
+              levels={Array.from(
+                { length: data.days },
+                (_, index) => data.spending.find((entry) => entry.day === index + 1)?.level ?? 0,
+              )}
+              label={`Spending on each of the first ${data.day} days of the month`}
+            />
+          </Stack>
+        );
+      }}
     </WidgetTile>
   );
 }
@@ -366,7 +387,7 @@ export function WentTile() {
 
 /**
 All savings, month by month, as a line: each month's savings as a share of
-the best month. Shares only, never an amount.
+the best month. A parent also sees what the pots hold.
 */
 export function SavingsTile() {
   const budget = useBudget();
@@ -383,6 +404,11 @@ export function SavingsTile() {
         const last = data.savings.at(-1);
         return (
           <Stack gap="xs" flex={1} mih={0}>
+            {last?.savedCents === undefined ? null : (
+              <Text size="sm" kind="strong">
+                {amountWords({ savedCents: last.savedCents, targetCents: last.targetCents })}
+              </Text>
+            )}
             {last?.ofTarget === undefined ? null : (
               <Text size="sm" kind="strong">{`${last.ofTarget}% of the way to every goal`}</Text>
             )}

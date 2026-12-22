@@ -102,7 +102,29 @@ describe('MoneyPage', () => {
     expect(screen.queryByText('Monthly check-in')).toBeNull();
   });
 
-  it('never shows an amount of money', async () => {
+  it('shows the amounts a parent is sent, and only those', async () => {
+    const plain = moneyBudget();
+    open({
+      ...plain,
+      total: plain.total && {
+        ...plain.total,
+        amounts: { spentCents: 124600, limitCents: 160000 },
+      },
+      categories: plain.categories.map((category, index) =>
+        index === 0 ? { ...category, amounts: { spentCents: 30000, limitCents: 25000 } } : category,
+      ),
+      spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
+      savings: plain.savings.map((month) => ({
+        ...month,
+        savedCents: 500000,
+        targetCents: 800000,
+      })),
+    });
+    expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
+    expect(screen.getByText('$300 of $250')).toBeVisible();
+  });
+
+  it('never shows an amount of money when none is sent', async () => {
     open();
     await screen.findByRole('list', { name: 'Budget by category' });
     expect(wordsOnScreen()).not.toMatch(currency);
