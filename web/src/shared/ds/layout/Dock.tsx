@@ -1,5 +1,6 @@
 import { Group, Indicator, Popover, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconMicrophone, IconUsers, IconVolume } from '@tabler/icons-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../base/Icon';
 import type { IconPicture } from '../base/Icon';
@@ -125,10 +126,32 @@ export function Dock({
   let words = 'Tap your face';
   if (hereName !== undefined)
     words = forName === undefined ? hereName : `${hereName} for ${forName}`;
+  const itemsReference = useRef<HTMLDivElement>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const measure = useCallback(() => {
+    const row = itemsReference.current;
+    if (!row) return;
+    setHasMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure, items]);
+
   return (
     <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
       <Group justify="space-between" gap="sm" wrap="nowrap" className={pick(classes, 'bar')}>
-        <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
+        <Group
+          ref={itemsReference}
+          gap="xs"
+          wrap="nowrap"
+          className={pick(classes, 'items')}
+          data-more={hasMore ? 'true' : 'false'}
+          onScroll={measure}
+        >
           {items.map((item) => (
             <UnstyledButton
               key={item.to}

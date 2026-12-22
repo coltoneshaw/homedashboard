@@ -6,7 +6,7 @@
 /*
 The screens take the room the faces leave and scroll sideways inside it. The
 bar has no scrollbar, so the right edge fades out while there is more to
-reach: that is the cue that it scrolls.
+reach (data-more): that is the cue that it scrolls. At the end it stops.
 */
 .items {
   flex: 1 1 0;
@@ -29,7 +29,7 @@ reach: that is the cue that it scrolls.
 }
 
 @media (max-width: 48em) {
-  .items {
+  .items[data-more='true'] {
     mask-image: linear-gradient(
       to right,
       black calc(100% - var(--mantine-spacing-lg)),

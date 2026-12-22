@@ -33,7 +33,10 @@ describe('modules', () => {
   it("offers Money's budget on any board and keeps what the family asked to buy for the parents", () => {
     const widgets = modules.find((module) => module.id === 'money')?.widgets ?? [];
     // The budget's tiles show what the server sends their reader, so nothing here holds them back.
-    const open = widgets.filter((widget) => !widget.isParentsOnly).map((widget) => widget.id);
+    // A kid's own tiles are personal: they are offered only on one person's board.
+    const open = widgets
+      .filter((widget) => !widget.isParentsOnly && !widget.isPersonal)
+      .map((widget) => widget.id);
     expect(open).toEqual(['money.budget', 'money.year']);
     expect(widgets.length).toBeGreaterThan(open.length);
   });

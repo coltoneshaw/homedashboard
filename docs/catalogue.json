@@ -800,6 +800,133 @@
           "isPersonal": false,
           "isParentsOnly": true,
           "notices": []
+        },
+        {
+          "id": "money.kid.goal",
+          "name": "My saving goal",
+          "sizes": [
+            "2x2",
+            "2x1",
+            "1x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.spending",
+          "name": "My spending money",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.streak",
+          "name": "Saving streak",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.days",
+          "name": "Days left",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.climb",
+          "name": "My goal, month by month",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.kept",
+          "name": "Spending money left over",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.family",
+          "name": "Our family goals",
+          "sizes": [
+            "4x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.buys",
+          "name": "Buys this week",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.kid.last",
+          "name": "Make it last",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "subject": "person",
+          "isPersonal": true,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [],
