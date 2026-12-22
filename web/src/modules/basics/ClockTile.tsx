@@ -271,6 +271,7 @@ const sampleNow: Now = {
   today: '2026-12-14',
   date: 'Monday, December 14',
   time: '10:05',
+  period: 'am',
   minutes: 605,
   timezone: 'America/Chicago',
   isSample: true,
