@@ -1,18 +1,12 @@
 import { Box, SimpleGrid, Group, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import {
-  Badge,
-  Button,
-  goalStanding,
-  GoalStatus,
-  PersonAvatar,
-  Text,
-  Tile,
-  Title,
-} from '@/shared/ds';
+import { Badge, Button, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
 import { Page, useFamily, WidgetSlot } from '@/shared/board';
 import { sampleNextWeek } from './resetFixtures';
+import { goalStanding } from './parts/goalProgress';
+import { GoalStatus } from './parts/GoalStatus';
+import { wireOf } from './sampleWire';
 import { logLabel, useGoals } from './goalsStore';
 
 /**
@@ -68,7 +62,7 @@ export function ResetPage() {
                   </Text>
                 </Stack>
                 <Group gap="xs" wrap="nowrap">
-                  <GoalStatus status={goal.status} />
+                  <GoalStatus track={wireOf(goal).track} />
                   {label === undefined ? null : (
                     <Button
                       size="compact-md"

@@ -1,28 +1,29 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button } from '../base/Button';
-import { Text } from '../base/Text';
-import { Title } from '../base/Title';
-import { Notice } from '../layout/Notice';
-import { Sheet } from '../layout/Sheet';
-import { Tile } from '../layout/Tile';
-import { PersonAvatar } from '../people/PersonAvatar';
+import type { Goal, GoalTrack } from '@/lib/wire';
+import { Button, Notice, PersonAvatar, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
+import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
-import { goalPace, goalPercent, goalStanding } from './goalProgress';
-import type { GoalDisplay, GoalProgress } from './goalProgress';
 import { GoalStatus } from './GoalStatus';
-import type { GoalStatusName } from './GoalStatus';
-import { goalTypeOf, goalTypes } from './goalTypes';
-import { Trend } from './Trend';
-import type { TrendPoint } from './Trend';
+
+/**
+What each shape of goal is, in a line.
+*/
+const shapeAbout = {
+  total: 'Reach a number',
+  level: 'Get to a level',
+  steps: 'Follow a plan',
+  date: 'Look forward to something',
+} as const satisfies Record<Goal['shape'], string>;
 
 interface SheetGoal {
-  title: string;
-  pillar: string;
+  goal: Goal;
+  /**
+  The number to show: one of the goal's tracks.
+  */
+  track: GoalTrack;
   owners: readonly { name: string; color: string }[];
-  status: GoalStatusName;
-  progress: GoalProgress;
   /**
   Why it matters, in the owner's words.
   */
@@ -38,7 +39,7 @@ interface SheetGoal {
   /**
   How the family chose to draw it.
   */
-  display?: GoalDisplay;
+  display?: string;
   /**
   How far along it was over time, 0 to 100, oldest first.
   */
@@ -98,37 +99,34 @@ export function GoalSheet({
     onClose();
   };
   const color = goal?.owners.length === 1 ? goal.owners[0]?.color : undefined;
-  const percent = goal ? goalPercent(goal.progress) : undefined;
-  const pace = goal ? goalPace(goal.progress) : undefined;
+  const percent =
+    goal?.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
+  const pace = goal?.track.pace?.text;
   const trendPace =
-    goal && (goal.progress.kind === 'number' || goal.progress.kind === 'limit')
-      ? goal.progress.pace
-      : undefined;
+    goal?.track.dueFraction === undefined ? undefined : Math.round(goal.track.dueFraction * 100);
   // The panels beside it already show the chart over time and the goals under a group.
   const mainDisplay =
-    goal?.progress.kind === 'group' || goal?.display === 'trend' ? 'ring' : goal?.display;
-  const about = goal
-    ? goalTypes.find((type) => type.id === goalTypeOf(goal.progress))?.about
-    : undefined;
+    goal?.display === 'trend' || goal?.display === 'list' ? 'ring' : goal?.display;
+  const about = goal ? shapeAbout[goal.goal.shape] : undefined;
   const hasHistory = goal?.history !== undefined && goal.history.length > 1;
   return (
     <Sheet
       isOpen={goal !== undefined}
       onClose={close}
-      title={goal?.title ?? ''}
-      {...(goal ? { aside: goal.group ?? goal.pillar } : {})}
+      title={goal?.goal.title ?? ''}
+      {...(goal ? { aside: goal.group ?? goal.goal.containerPath.at(-1)?.name ?? '' } : {})}
     >
       {goal ? (
         <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="md" mih="82vh">
           <Tile label="Where it stands" isRaised>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
-              <Title order={2}>{goalStanding(goal.progress)}</Title>
-              <GoalStatus status={goal.status} />
+              <Title order={2}>{goal.track.standing}</Title>
+              <GoalStatus track={goal.track} />
             </Group>
             <Stack flex={1} mih="14em">
               <GoalDrawing
-                progress={goal.progress}
-                label={goal.title}
+                goal={goal.goal}
+                track={goal.track}
                 size="lg"
                 isFilling
                 {...(mainDisplay ? { display: mainDisplay } : {})}
@@ -161,7 +159,7 @@ export function GoalSheet({
                 <Box flex={1} mih="16em">
                   <Trend
                     points={goal.history}
-                    label={`${goal.title} over time`}
+                    label={`${goal.goal.title} over time`}
                     isDetailed
                     {...(trendPace === undefined ? {} : { pace: trendPace })}
                     {...(color ? { color } : {})}
