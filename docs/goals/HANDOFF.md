@@ -2,36 +2,29 @@
 
 How to pick the Goals build up from here, in a new session or on a new machine. Read this file first, then [build/README.md](build/README.md) (the rules for a building agent) and the doc for the next phase.
 
-As of 2026-12-21.
+As of 2026-12-22.
 
 ## 1. Where it stands
 
-| Phase | Branch | PR | Base | State |
-|---|---|---|---|---|
-| Design docs | `goals/docs` | #20 | `main` | Open. Holds every build correction found so far |
-| 1. Shared platform parts | `goals/phase-01` | #22 | `main` | Open. All 16 steps built, `make check` green |
-| 2. Quantity, scoring kernel, type registry, plug-in seam | `goals/phase-02` | #21 | `main` | Open. All steps built |
-| 3. Schema, seed, read API | `goals/phase-03` | #24 | `goals/phase-02` | Open. P3.1 to P3.7 built; section 6's independent review not run |
-| 4. Widgets and boards | — | — | — | **Next.** Nothing built |
-| 5 to 8 | — | — | — | Not started |
-| 9. Later (Chores, Workout plug-ins) | — | — | — | Not started |
+| Phase | Branch | PR | State |
+|---|---|---|---|
+| Design docs | `goals/docs` | #20 | Merged 21 Dec |
+| 1. Shared platform parts | `goals/phase-01` | #22 | Merged 22 Dec |
+| 2. Quantity, scoring kernel, type registry, plug-in seam | `goals/phase-02` | #21 | Merged 22 Dec |
+| 3. Schema, seed, read API | `goals/phase-03` | #24 | Merged 22 Dec |
+| 4. Widgets and boards | `goals/p4.*` on origin | #51 (P4.0, P4.1) | **Partly on main.** P4.0 and P4.1 are merged; the rest is on unmerged branches |
+| 5 to 7 | `goals/phase-05-server`, `goals/phase-06-server`, `goals/phase-07-server`, `goals/p7.2-web-seam` on origin | — | Not on main |
+| 8. Money plug-in | — | #93, #113, #173, #175 | Server offers on main. P8.1 (the real budget) needs the owner |
+| 9. Later (Chores, Workout plug-ins) | — | — | Not started |
 
-- Phases 1 and 2 are independent of each other; either PR can merge first.
-- Phase 3 is stacked on phase 2. Phase 4 needs phases 1 and 3, so its branch starts from `goals/phase-03` with `goals/phase-01` merged in, and its PR targets `goals/phase-03`. Retarget it to `main` once #21, #22 and #24 merge.
-- `main` is at `021abfe` (#23: a shared in-memory test Postgres; each checkout gets its own dev database and ports). Phase 3 already holds it.
-- Migrations: `main` ends at `00028`. Goals owns `00029_goals.sql` (phase 3). Phase 5 adds `00030` (`goal_skips`).
+- Phases 1 to 3 are merged, so phase 4 starts from `main`, not from a stacked branch.
+- Migrations: `main` ends at `00038`. Goals' schema is `00034_goals.sql`. The phase documents still name `00030` to `00032` for phases 5 to 7; take the next free number when a phase merges.
 
 ## 2. What to do next
 
-1. **Phase 4** ([build/phase-04-widgets-and-boards.md](build/phase-04-widgets-and-boards.md)). Its lanes are in section 3:
-   - P4.0, P4.1 and P4.2 in tandem;
-   - then P4.3a;
-   - then P4.3b, P4.4, P4.5 and P4.6 in tandem;
-   - then P4.7 and P4.8 in tandem;
-   - then P4.9, the exit.
-   Before starting, fold `phase-03-schema-and-read-api.md` section 9 (the handoff notes from P3.1 to P3.7) into the docs it names. Several of its points change phase 4's work, such as the wording ("1 books") and that `counts` covers open goals only.
-2. Phases 5, 6 and 7, each from the branch below it.
-3. Phase 8 (the Money plug-in). P8.1 needs the owner at a real session with the real budget. Stop there and ask.
+1. **Phase 4** ([build/phase-04-widgets-and-boards.md](build/phase-04-widgets-and-boards.md)). P4.0 and P4.1 are on main. Check the `goals/p4.*` branches on origin against the phase document before building, so work already done is not built twice. Then the rest of its lanes, in section 3's order.
+2. **Phases 5, 6 and 7**, each from `main`. Their branches on origin are unmerged; read them against their phase documents first.
+3. **Phase 8.** P8.2 and P8.3 are on main. P8.1 needs the owner at a real session with the real budget. Stop there and ask.
 
 ## 3. How a step is built
 
