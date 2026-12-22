@@ -240,7 +240,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
@@ -437,6 +437,15 @@ ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a 
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
+
+# A report of overlapping and cut tiles at 12 widths on every page a parent can
+# open (web/scripts/layoutReport.mjs). It needs `make dev` running on the same
+# WORKER. It reseeds that worker's database for the enroll code, then writes
+# web/layout-report/report.json and report.txt. It exits 0 unless LAYOUT_STRICT=1.
+ui-layout-report: worker-guard ## Measure overlapping and cut tiles at every width (needs make dev, WORKER set)
+	@$(worker-check)code=$$($(MAKE) --no-print-directory seed SEED_ARGS=--reset 2>&1 | grep -o 'hde_[A-Za-z0-9_-]*' | head -1); \
+	  test -n "$$code" || { echo "the seed printed no enroll code"; exit 1; }; \
+	  cd $(WEB_DIR) && node scripts/layoutReport.mjs --url http://localhost:$(VITE_PORT) --code "$$code" $(if $(LAYOUT_STRICT),--strict)
 
 ui-build: ## Build the frontend into the Go embed directory (type check, then bundle)
 	@cd $(WEB_DIR) && $(YARN) build
