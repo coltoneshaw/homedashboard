@@ -283,9 +283,10 @@ export function SpendCalendarTile() {
       emptyDetail="A parent says who sees each part of the budget under Visibility."
     >
       {(data) => {
-        const amounts = data.spending.map((entry) => entry.spentCents);
-        const hasAmounts = amounts.length > 0 && amounts.every((cents) => cents !== undefined);
-        const spent = amounts.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+        const hasAmounts =
+          data.spending.length > 0 && data.spending.every((day) => day.spentCents !== undefined);
+        let spent = 0;
+        for (const day of data.spending) spent += day.spentCents ?? 0;
         return (
           <Stack gap="xs" flex={1}>
             {hasAmounts ? (

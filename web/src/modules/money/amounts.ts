@@ -1,4 +1,4 @@
-import type { MoneyAmounts, MoneySpend } from '@/lib/wire';
+import type { MoneyAmounts } from '@/lib/wire';
 
 const dollars = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -18,12 +18,12 @@ export function formatCents(cents: number): string {
 target. Undefined when the reader was sent no amounts: the tile then keeps to
 shares.
 */
-export function amountWords(amounts: MoneyAmounts | MoneySpend | undefined): string | undefined {
+export function amountWords(amounts: MoneyAmounts | undefined): string | undefined {
   if (amounts === undefined) return undefined;
   if (amounts.spentCents !== undefined && amounts.limitCents !== undefined) {
     return `${formatCents(amounts.spentCents)} of ${formatCents(amounts.limitCents)}`;
   }
-  if ('savedCents' in amounts && amounts.savedCents !== undefined) {
+  if (amounts.savedCents !== undefined) {
     return amounts.targetCents === undefined
       ? formatCents(amounts.savedCents)
       : `${formatCents(amounts.savedCents)} of ${formatCents(amounts.targetCents)}`;

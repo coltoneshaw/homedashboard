@@ -108,16 +108,18 @@ describe('MoneyPage', () => {
       ...plain,
       total: plain.total && {
         ...plain.total,
-        amounts: { spentCents: 124600, limitCents: 160000 },
+        amounts: { spentCents: 124_600, limitCents: 160_000 },
       },
       categories: plain.categories.map((category, index) =>
-        index === 0 ? { ...category, amounts: { spentCents: 30000, limitCents: 25000 } } : category,
+        index === 0
+          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          : category,
       ),
       spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
       savings: plain.savings.map((month) => ({
         ...month,
-        savedCents: 500000,
-        targetCents: 800000,
+        savedCents: 500_000,
+        targetCents: 800_000,
       })),
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
