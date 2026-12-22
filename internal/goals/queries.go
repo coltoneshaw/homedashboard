@@ -11,7 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// Every query on Goals' own tables (00033_goals.sql): goal_containers, goals,
+// Every query on Goals' own tables (00034_goals.sql): goal_containers, goals,
 // goal_people, goal_tracks, goal_steps and goal_entries. Each runs through
 // the store's helpers (docs/sql.md), takes a store.Querier so it works alone
 // or inside db.InTx, and is handed the time it writes and the day it reads:
