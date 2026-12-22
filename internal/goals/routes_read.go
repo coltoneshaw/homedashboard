@@ -242,7 +242,7 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: entries: %w", err))
 	}
 	person, _ := in.Person()
-	out, err := s.entriesAcross(ctx, v, rows, from, to, person)
+	out, err := s.entriesAcross(ctx, v, rows, from, to, person, nil)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -251,11 +251,16 @@ func (s *Service) listAllGoalEntries(ctx context.Context, in *allEntriesInput) (
 
 // entriesAcross is the entries of some goals in a range that this reader
 // may see, newest first, each with its goal; personID, when not zero,
-// narrows them to that person's. Only the goals the range and the person
-// reach are asked about, so the flag means something this request reached
-// was left out.
-func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, from, to dates.Date, personID int64) (wire.GoalEntryList, error) {
+// narrows them to that person's. The flag is worked out as list-goals does
+// (askSight): Sight is asked about every goal the route could ever return,
+// before the range and person filters, and inScope says which those are
+// (nil: every goal). So it never changes with the reader's own filters.
+func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, from, to dates.Date, personID int64, inScope func(goalRow) bool) (wire.GoalEntryList, error) {
 	out := wire.GoalEntryList{Entries: []wire.GoalEntry{}}
+	if err := s.askSightAbout(ctx, v, inScope); err != nil {
+		return out, err
+	}
+	out.IsMoreForParents = v.sight.Kept()
 	if len(rows) == 0 {
 		return out, nil
 	}
@@ -287,7 +292,6 @@ func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, fr
 			shown[id] = v.seen(places[id].SeriesID, byID[id].ContainerID)
 		}
 	}
-	out.IsMoreForParents = v.sight.Kept()
 	roles := rolesOf(v)
 	for i := range entries {
 		e := &entries[i]
@@ -439,7 +443,7 @@ func (s *Service) listGoalContainerEntries(ctx context.Context, in *containerEnt
 	}
 	under := v.tree.Under(c.ID)
 	rows = slices.DeleteFunc(rows, func(g goalRow) bool { return !slices.Contains(under, g.ContainerID) })
-	out, err := s.entriesAcross(ctx, v, rows, from, to, 0)
+	out, err := s.entriesAcross(ctx, v, rows, from, to, 0, func(g goalRow) bool { return slices.Contains(under, g.ContainerID) })
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
