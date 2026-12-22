@@ -6,6 +6,7 @@ import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
+import { afterFonts } from '../layout/afterFonts';
 import classes from './DaySchedule.module.css';
 
 interface PersonEvent {
@@ -94,6 +95,11 @@ function isClipped(part: Element | null): boolean {
 }
 
 const NONE: Record<string, number> = {};
+
+/*
+The most ways down any event has (see formsOf).
+*/
+const lastWay = 4;
 
 type Form = 'full' | 'two' | 'line' | 'title';
 
@@ -212,8 +218,12 @@ export function DaySchedule({
       setState({ signature, ways: {} });
     });
     observer.observe(box);
+    const stop = afterFonts(() => {
+      setState({ signature, ways: {} });
+    });
     return () => {
       observer.disconnect();
+      stop();
     };
   }, [signature, fromHour, toHour]);
   useLayoutEffect(() => {
@@ -232,13 +242,18 @@ export function DaySchedule({
           (frame?.getBoundingClientRect().height ?? Infinity) + 1;
         if (!isCut && !isTall) continue;
         const key = `${column.dataset['person']}:${chip.dataset['eventId']}`;
+        // Every way has been tried: an event with nowhere to be counted stays as it is.
+        if ((next[key] ?? 0) >= lastWay) continue;
         next[key] = (next[key] ?? 0) + 1;
         isChanged = true;
       }
     }
     if (isChanged) setState({ signature, ways: next });
   }, [ways, signature]);
+  // Without a calendar to lead to, nothing is left out: overlaps sit side by side and every event stays.
+  const canFold = onOpen !== undefined;
   const columns = people.map((person) => {
+    if (!canFold) return { person, shown: person.events, left: 0 };
     const { kept, left } = aloneOf(person.events);
     const shown = kept.filter(
       (event) => (ways[`${person.id}:${event.id}`] ?? 0) < formsOf(event).length,
@@ -312,7 +327,9 @@ export function DaySchedule({
               renderEventBody={(event) => {
                 const source = shown.find((candidate) => candidate.id === event.id);
                 if (!source) return event.title;
-                const form = formsOf(source)[ways[`${person.id}:${source.id}`] ?? 0];
+                const forms = formsOf(source);
+                const form =
+                  forms[Math.min(ways[`${person.id}:${source.id}`] ?? 0, forms.length - 1)];
                 return form ? <EventWords event={source} form={form} /> : null;
               }}
             />

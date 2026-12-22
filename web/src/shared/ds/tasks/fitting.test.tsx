@@ -72,3 +72,32 @@ describe('lists on Today that fit their tile', () => {
     expectRows(shown, more);
   });
 });
+
+describe('a person card with a goal', () => {
+  const drawing = <p>Goal drawing</p>;
+  // Where every job fits the goal stays whole. Where one does not, the drawing and the
+  // goal's line go before a job is left out (jsdom cannot say how much room they gave back).
+  it.each([
+    { box: 400, drawing: true, goal: true, jobs: ['Bins', 'Dishes', 'Laundry', 'Dogs'] },
+    { box: 120, drawing: false, goal: false, jobs: ['Bins', 'Dishes'] },
+    { box: 64, drawing: false, goal: false, jobs: ['Bins'] },
+  ])(
+    'in $box keeps the drawing: $drawing and the line: $goal',
+    ({ box, drawing: hasDrawing, goal, jobs }) => {
+      layout(box);
+      renderUi(
+        <PersonCard
+          name="Fi"
+          color="green"
+          todos={todos}
+          onToggle={vi.fn()}
+          goal="Read 20 books"
+          goalDrawing={drawing}
+        />,
+      );
+      expect(screen.queryByText('Goal drawing') !== null).toBe(hasDrawing);
+      expect(screen.queryByText('Read 20 books') !== null).toBe(goal);
+      for (const job of names) expect(screen.queryByText(job) !== null).toBe(jobs.includes(job));
+    },
+  );
+});

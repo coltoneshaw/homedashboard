@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { afterFonts } from './afterFonts';
 
 interface Fit {
   signature: string;
@@ -47,8 +48,12 @@ export function useFitting<Element extends HTMLElement>(
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(box);
+    const stop = afterFonts(() => {
+      setFit({ signature, level: 0, shown: null });
+    });
     return () => {
       observer.disconnect();
+      stop();
     };
   }, [signature]);
   useLayoutEffect(() => {

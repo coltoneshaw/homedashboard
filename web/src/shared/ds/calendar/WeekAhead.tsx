@@ -116,10 +116,12 @@ function DayLines({
     lines.map((line) => line.id).join('|'),
     true,
   );
-  const count = shown ?? lines.length;
+  // With nowhere for "+N more" to lead, a day shows every line and its tile grows to hold them.
+  const isFitting = onOpen !== undefined;
+  const count = isFitting ? (shown ?? lines.length) : lines.length;
   const more = lines.length - count + left;
   return (
-    <Stack gap={0} px="xs" ref={ref} className={pick(classes, 'lines')}>
+    <Stack gap={0} px="xs" ref={ref} className={pick(classes, isFitting ? 'lines' : 'allLines')}>
       {lines.slice(0, count).map((line) => (
         <Group
           key={line.id}
@@ -174,7 +176,7 @@ export function WeekAhead({
     })
     .filter((bar) => bar.isInWeek && bar.length > 0);
   return (
-    <Tile label="This week" {...(onOpen ? { onOpen } : {})}>
+    <Tile label="This week" isGrowing={onOpen === undefined} {...(onOpen ? { onOpen } : {})}>
       <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {now && NowIcon ? (
           <>
@@ -269,7 +271,7 @@ export function WeekAhead({
                 })}
               </Box>
             ) : null}
-            <Box className={pick(classes, 'row')} data-lines>
+            <Box className={pick(classes, 'row')} {...(onOpen ? { 'data-lines': true } : {})}>
               {days.map((day) => (
                 <DayLines
                   key={day.date}

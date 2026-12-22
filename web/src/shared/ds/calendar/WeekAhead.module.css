@@ -47,6 +47,10 @@ beyond it fades, so it reads as meant to scroll.
   overflow: hidden;
 }
 
+.allLines {
+  min-height: 0;
+}
+
 .words {
   overflow-wrap: anywhere;
 }

@@ -9,6 +9,7 @@ import { Text } from '../base/Text';
 import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
+import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
 import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
@@ -110,8 +111,12 @@ function useHintRoom(hint: string | undefined) {
       setState({ hint, isDropped: false });
     });
     observer.observe(box);
+    const stop = afterFonts(() => {
+      setState({ hint, isDropped: false });
+    });
     return () => {
       observer.disconnect();
+      stop();
     };
   }, [hint]);
   useLayoutEffect(() => {
