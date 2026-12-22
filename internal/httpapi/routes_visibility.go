@@ -64,6 +64,13 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 			})
 		}
 	}
+	made, err := s.madeBoardThings(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	for _, t := range made {
+		out.Things = append(out.Things, wire.VisibleThing{ID: t.ID, Name: t.Name, Module: madeBoardsModule, Parent: t.Parent, IsOpen: t.Open})
+	}
 	for _, from := range s.mods.Deps().Src.Visibles {
 		on, err := s.mods.Enabled(ctx, from.Module)
 		if err != nil {
