@@ -1,0 +1,131 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homedashboard
+spec:
+  # One pod. Live updates, timer jobs and the OAuth refresh lock live in the
+  # process, so a second pod would break them. Recreate means two never
+  # overlap on a deploy.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: homedashboard
+  template:
+    metadata:
+      labels:
+        app: homedashboard
+    spec:
+      # The app never calls the Kubernetes API.
+      automountServiceAccountToken: false
+      # Keeps HOMEDASHBOARD_* service variables out of the environment.
+      enableServiceLinks: false
+      # Above the server's 15s shutdown timeout. Drain on SIGTERM (readiness
+      # answering 503 before the listener closes) plugs in here when the
+      # server does it: raise this by the drain time.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Migrates before the server starts, so a slow migration is not under
+        # a probe and a failure shows as Init:Error with its own log. The
+        # server runs with MIGRATE_ON_START off and refuses a stale schema.
+        - name: migrate
+          image: &image ghcr.io/coltoneshaw/homedashboard@sha256:REPLACE_WITH_RELEASE_DIGEST
+          command: [/usr/local/bin/homedashboard-migrate, up]
+          env: &dbEnv
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: homedashboard-db-app
+                  key: uri
+          envFrom: &configEnv
+            - configMapRef:
+                name: homedashboard-config
+            - secretRef:
+                name: homedashboard-sso
+                optional: true
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      containers:
+        - name: app
+          # Placeholder: a published release by digest. The overlay sets it.
+          # Never a branch build.
+          image: *image
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MIGRATE_ON_START
+              value: "false"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: homedashboard-db-app
+                  key: uri
+          envFrom:
+            - configMapRef:
+                name: homedashboard-config
+            # The seal key and every INTEGRATION_<KEY>_<NAME>. Optional: the
+            # app starts without it and each connection shows "Needs setting up".
+            - secretRef:
+                name: homedashboard-integrations
+                optional: true
+            # AUTH_SSO_PROXY_SECRET, only when SSO is on.
+            - secretRef:
+                name: homedashboard-sso
+                optional: true
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # The process only, never the database: a database blip must not
+          # restart a healthy pod.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          # Pings Postgres. A 503 takes the pod out of the Service while the
+          # database is down.
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext: *containerSecurity
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: homedashboard
+spec:
+  selector:
+    app: homedashboard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

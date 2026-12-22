@@ -34,6 +34,14 @@ GOLANGCI_LINT_VERSION := v2.16.0
 AIR_VERSION           := v1.67.6
 GOVULNCHECK_VERSION   := v1.11.0
 GOTESTSUM_VERSION     := v1.13.0
+KUSTOMIZE_VERSION     := v5.8.3
+KUBECONFORM_VERSION   := v0.7.0
+# The Kubernetes version the manifests are checked against. One variable: set
+# it to the cluster's minor when it is known.
+K8S_VERSION           := 1.35.0
+# The commit of datreeio/CRDs-catalog the CloudNativePG and Traefik schemas
+# come from. Bump it to take a newer CRD.
+CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
 # Each tool lives in a directory named for its version, so bumping a pin is a
 # new path and Make installs it; an old binary on disk can never satisfy a new
 # pin.
@@ -41,6 +49,8 @@ GOLANGCI_LINT := $(TOOLS_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-li
 AIR           := $(TOOLS_DIR)/air-$(AIR_VERSION)/air
 GOVULNCHECK   := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
 GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
+KUSTOMIZE     := $(TOOLS_DIR)/kustomize-$(KUSTOMIZE_VERSION)/kustomize
+KUBECONFORM   := $(TOOLS_DIR)/kubeconform-$(KUBECONFORM_VERSION)/kubeconform
 
 # The development database from compose.yaml, on a loopback port chosen to
 # dodge a system Postgres. The tests never use it: they have a server of
@@ -227,7 +237,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
+        k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
@@ -242,7 +252,7 @@ help: ## List targets
 check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 	@echo "==> all checks passed"
 
-ci-go: fmt-check vet lint types-check test ## Go half of the gate
+ci-go: fmt-check vet lint types-check k8s-check test ## Go half of the gate
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
 # script pointing at a moved file passes lint, typecheck and every test. It
@@ -268,7 +278,15 @@ $(GOTESTSUM):
 	@echo "==> installing gotestsum $(GOTESTSUM_VERSION)"
 	@GOBIN=$(@D) go install gotest.tools/gotestsum@$(GOTESTSUM_VERSION)
 
-tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) ## Install pinned dev tools into ./.tools
+$(KUSTOMIZE):
+	@echo "==> installing kustomize $(KUSTOMIZE_VERSION)"
+	@GOBIN=$(@D) go install sigs.k8s.io/kustomize/kustomize/v5@$(KUSTOMIZE_VERSION)
+
+$(KUBECONFORM):
+	@echo "==> installing kubeconform $(KUBECONFORM_VERSION)"
+	@GOBIN=$(@D) go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
+
+tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) $(KUSTOMIZE) $(KUBECONFORM) ## Install pinned dev tools into ./.tools
 
 print-tool-versions: ## Print the pinned tool versions
 	@echo "go $(GOTOOLCHAIN)"
@@ -276,6 +294,26 @@ print-tool-versions: ## Print the pinned tool versions
 	@echo "air $(AIR_VERSION)"
 	@echo "govulncheck $(GOVULNCHECK_VERSION)"
 	@echo "gotestsum $(GOTESTSUM_VERSION)"
+	@echo "kustomize $(KUSTOMIZE_VERSION)"
+	@echo "kubeconform $(KUBECONFORM_VERSION)"
+	@echo "kubernetes schema $(K8S_VERSION)"
+
+# ── Kubernetes ──────────────────────────────────────
+# Builds the base and the example overlay and checks every object against the
+# Kubernetes schema and the CloudNativePG and Traefik CRD schemas, strictly
+# (an unknown field fails). Schemas are fetched once into .tools.
+K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
+k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas
+	@mkdir -p $(TOOLS_DIR)/k8s-schemas
+	@for d in $(K8S_DIRS); do \
+		echo "==> k8s-check $$d"; \
+		$(KUSTOMIZE) build $$d | $(KUBECONFORM) -strict -summary -exit-on-error \
+			-kubernetes-version $(K8S_VERSION) \
+			-cache $(TOOLS_DIR)/k8s-schemas \
+			-schema-location default \
+			-schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+			|| exit 1; \
+	done
 
 # ── Go ──────────────────────────────────────────────
 fmt: $(GOLANGCI_LINT) ## Format Go (gofumpt + goimports)

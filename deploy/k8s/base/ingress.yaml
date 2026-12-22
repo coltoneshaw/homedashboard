@@ -1,0 +1,19 @@
+# Reached on the LAN entry point, and from away over the tailnet. Not the
+# public internet: the overlay picks an entry point that is not exposed.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: homedashboard
+spec:
+  # Placeholder: the cluster's internal HTTPS entry point.
+  entryPoints: [websecure]
+  routes:
+    # Placeholder: the overlay sets the real host.
+    - match: Host(`dashboard.example.com`)
+      kind: Rule
+      services:
+        - name: homedashboard
+          port: 8080
+  tls:
+    # Placeholder: the certificate secret, or the overlay sets certResolver.
+    secretName: homedashboard-tls

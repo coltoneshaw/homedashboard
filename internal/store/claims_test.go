@@ -15,8 +15,8 @@ import (
 func hash(s string) string { return strings.Repeat(s, 64)[:64] }
 
 func init() {
-	// 00042_device_claims.sql: a claim, and a parent's count of wrong codes.
-	registerRoundTrip("42_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00043_device_claims.sql: a claim, and a parent's count of wrong codes.
+	registerRoundTrip("43_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		alex, err := db.PersonCreate(ctx, store.PersonParams{
 			Name: "Claimant", Initial: "C", Color: "#9ec9ff", Role: "parent", SortOrder: 41, Active: true,

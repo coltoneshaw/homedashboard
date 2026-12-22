@@ -1,0 +1,17 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: homedashboard-db
+spec:
+  instances: 1
+  # The app needs Postgres 19.
+  imageName: ghcr.io/cloudnative-pg/postgresql:19
+  bootstrap:
+    initdb:
+      database: homedashboard
+      owner: homedashboard
+  storage:
+    # Placeholder: the overlay sets the storage class and size.
+    size: 10Gi
+  # Backups are the owner's: an object store, the Barman Cloud plugin, WAL
+  # archiving, retention and a restore test. The overlay adds them.

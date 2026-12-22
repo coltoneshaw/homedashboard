@@ -73,7 +73,7 @@ In development, run them through the dev database with `go run ./cmd/homedashboa
 make check
 ```
 
-This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
+This is what CI runs and what has to pass before a push. It runs, in order: Go formatting, `go vet`, golangci-lint, the generated-types check, the Kubernetes manifests (`make k8s-check`: kustomize build, then kubeconform, strict, with the schemas fetched once into `.tools`), Go tests with the race detector against a real Postgres (including a migration round trip down to zero and back with rows in the tables), then frontend formatting, ESLint with zero warnings, `tsc`, vitest, knip, and the production build. CI calls the same Make targets, so tool versions live only in the Makefile.
 
 `make test` runs on a Postgres of its own, never the dev database: the compose service `test-db`, which `make test` starts when it is not running (`make test-db-up`). Without `WORKER` it is one server every checkout shares, on 127.0.0.1:5450; with `WORKER=N` it is that worker's own, on 5460+N (see Working side by side). It keeps everything in memory, so a crash or a restart loses only test databases. Each test clones a migrated baseline into a database of its own and drops it when it ends; a run sweeps away the ones a killed run left behind (older than two hours, nobody connected). The tests refuse any server whose `cluster_name` is not exactly the test server's they were told to use (`TEST_DB_CLUSTER`, `homedashboard-test` when unset), so a stray `TEST_DATABASE_URL` cannot point them at real data or at another worker's server. To run `go test` by hand: `export TEST_DATABASE_URL=postgres://homedashboard:homedashboard@127.0.0.1:5450/postgres?sslmode=disable`, and as a worker also `TEST_DB_CLUSTER`, both as `make ports` shows them. Database tests fail, rather than skip, when the server is missing: a skipped suite reports green for tests that never ran.
 
@@ -280,6 +280,65 @@ The stripping on the device route is not optional. Without it anyone who can rea
 A signed-in user is matched to a person by the "Sign-in name" set in Admin, under People. Members of `AUTH_SSO_PARENT_GROUP` are parents; anyone else takes the role of the person they are matched to, or a kid's when matched to nobody. A PIN still only works on an enrolled device, never over SSO alone.
 
 Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on, so enroll each device on the route it will use.
+
+## Deploying on Kubernetes
+
+`deploy/k8s` is a kustomize base and an example overlay. Copy `overlays/example` into your cluster repo, replace its placeholders (host, image digest, storage class, the ingress controller's namespace) and apply it. `make k8s-check` builds both and checks them against the Kubernetes and CRD schemas; the Kubernetes version it checks against is `K8S_VERSION` in the Makefile. It needs the CloudNativePG operator and Traefik CRDs in the cluster.
+
+The shape is one pod with the `Recreate` strategy. Live updates, timer jobs and the OAuth refresh lock live in the process, so a second pod would break them. A deploy is a few seconds down, and walls reconnect on their own. A node failure reschedules the pod in about a minute. The image is amd64 only.
+
+The app is for the LAN entry point, and for phones away from home over a tailnet. It is not for the public internet. Each screen is still an enrolled browser with a PIN on top.
+
+### Config and secrets
+
+| Object | Holds | How the pod gets it |
+|---|---|---|
+| ConfigMap `homedashboard-config` | `PUBLIC_URL`, `COOKIE_SECURE`, `LOG_FORMAT`, `LISTEN_ADDR`, `AUTH_SSO_ENABLED`, the PIN timeouts | `envFrom` |
+| Secret `homedashboard-integrations` | `INTEGRATIONS_SEAL_KEY` and every `INTEGRATION_<KEY>_<NAME>` | `envFrom`. Adding a connection is adding a key |
+| Secret `homedashboard-sso` | `AUTH_SSO_PROXY_SECRET`, when SSO is on | `envFrom` |
+| Secret `homedashboard-db-app` | `uri`, made by CloudNativePG | `DATABASE_URL` |
+
+The manifests hold no secret value. Make the two secrets in the cluster by whatever your cluster uses (SOPS, sealed secrets, `kubectl`):
+
+```bash
+kubectl -n homedashboard create secret generic homedashboard-integrations \
+  --from-literal=INTEGRATIONS_SEAL_KEY="$(openssl rand -base64 32)"
+```
+
+Both are optional to the pod: without them the app starts and every connection shows "Needs setting up". Leave `MOCK_*` and `CLOCK_FIXED` unset.
+
+**The seal key cannot be remade.** Every OAuth refresh token (Google, YNAB) is kept sealed with it. Lose it and a parent connects each one again. There is no rotation: one key, read once. Back it up in a password manager or a vault, apart from the database backup. A database backup together with the seal key gives every refresh token to whoever holds both.
+
+### Database
+
+CloudNativePG makes `homedashboard-db` (Postgres 19) and its `homedashboard-db-app` Secret. Backups are yours: an object store through the Barman Cloud plugin, WAL archiving, retention and a restore test, added in your overlay. Nothing here backs up the database.
+
+### Rollout
+
+An init container runs `homedashboard-migrate up` from the same image before the server starts, so a slow migration is not under a probe and a failure shows as `Init:Error` with its own log. The server runs with `MIGRATE_ON_START=false` and refuses a stale schema by name. Rolling back is by hand with `homedashboard-migrate down`, as release notes say.
+
+Probes: startup and liveness use `/healthz`, which never touches the database, so a Postgres blip does not restart the pod. Readiness uses `/api/v1/health`, which pings Postgres and answers 503 while it is down. The pod runs as uid 65532 with a read-only root filesystem, no capabilities and no service account token, which meets the `restricted` Pod Security Standard; the namespace is labelled to hold it to that.
+
+### Ingress and the real address
+
+TLS ends at the ingress, `COOKIE_SECURE` is `true` and `PUBLIC_URL` is the `https://` address people type. Traefik does not buffer the event stream. With another ingress controller, turn off proxy buffering and keep the read timeout above 20 seconds (the app pings every 20).
+
+The NetworkPolicy lets only the ingress controller's namespace reach port 8080. Set that namespace in the overlay. The ingress controller's Service needs `externalTrafficPolicy: Local`, or every client arrives as a node address and the per-address limits become one limit for the whole house. When SSO is on, `AUTH_TRUSTED_PROXIES` is the ingress controller's pod network.
+
+For sign-in through Authentik later, set up the two routes in "Sign-in through Authentik" above: the signed-in host with forward-auth that adds the secret header, and the device host for walls that strips `X-authentik-*` and the secret header. Then set `AUTH_SSO_ENABLED`, `AUTH_TRUSTED_PROXIES` and the `homedashboard-sso` secret. Until then everyone uses an enrolled browser and a PIN.
+
+### First boot
+
+Add a parent with `kubectl exec` before the ingress is open to anyone:
+
+```bash
+kubectl -n homedashboard exec deploy/homedashboard -- \
+  /usr/local/bin/homedashboard parent add Sam --pin 2468
+kubectl -n homedashboard exec deploy/homedashboard -- \
+  /usr/local/bin/homedashboard device add "Living room wall"
+```
+
+When the server prints a setup code, it is a plain line in the pod's log: `kubectl -n homedashboard logs deploy/homedashboard | grep 'Setup code'`. A restart prints a new code and ends the old one. A log shipper keeps that line, so on a fresh install with no parent anyone who can read the cluster's logs within the hour could claim the household. Adding a parent first closes that: once a parent exists the code also needs their PIN.
 
 ## Layout
 
