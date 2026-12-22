@@ -31,6 +31,6 @@ export { ParentOnly } from './ParentOnly';
 export { useSession } from './useSession';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';
-export type { EmptyState, Placement, WidgetProperties } from './widget';
+export type { Placement, WidgetProperties } from './widget';
 export { WidgetSlot } from './WidgetSlot';
 export { WidgetTile } from './WidgetTile';
