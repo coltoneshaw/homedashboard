@@ -35,4 +35,16 @@ describe('Page', () => {
     renderUi(<Page title="Winnie's day">Hers</Page>, { route: '/goals/reset' });
     expect(screen.getByRole('heading', { level: 2, name: "Winnie's day" })).toBeVisible();
   });
+
+  it('draws controls beside the title and actions at the far end', () => {
+    stubApi({});
+    renderUi(
+      <Page title="Calendar" controls={<p>Switcher</p>} actions={<p>Nav</p>}>
+        Body
+      </Page>,
+      { route: '/goals/reset' },
+    );
+    expect(screen.getByText('Switcher')).toBeVisible();
+    expect(screen.getByText('Nav')).toBeVisible();
+  });
 });
