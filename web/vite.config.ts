@@ -62,6 +62,10 @@ export default defineConfig({
     // Threads start faster than forks and share the module graph's cost: about
     // a third off the suite, green five runs in a row (#256).
     pool: 'threads',
+    // Files share a module graph instead of each loading its own: 768 modules
+    // were evaluated 45,615 times. Every test already resets its own globals
+    // in setup.ts. At load 60, 45s against 130s (#256).
+    isolate: false,
     // A shared box under load (load 25 to 30 is normal here) can take longer
     // than 5s to run a correct test. This is headroom for that, not room for
     // slow tests: a test that is slow on a quiet box is still a bug.
