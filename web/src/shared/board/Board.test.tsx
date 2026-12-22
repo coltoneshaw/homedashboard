@@ -52,26 +52,11 @@ const pet = defineWidget({
   ),
 });
 
-const sampleClock = defineWidget({
-  id: 'sample.sampleClock',
-  name: 'A sample clock',
-  sizes: ['1x1'],
-  parse: noSettings,
-  isSample: true,
-  Component: () => (
-    <WidgetTile label="Sample clock">
-      <Text>Last line</Text>
-    </WidgetTile>
-  ),
-});
-
 const sample = defineModule({
   id: 'sample',
   name: 'Sample',
   widgets: [clock, pet],
 });
-
-const sampleOnly = defineModule({ id: 'sample', name: 'Sample', widgets: [sampleClock] });
 
 const defaults: readonly Placement[] = [
   { id: 'sample.clock', widget: 'sample.clock', size: '1x1' },
@@ -101,30 +86,7 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
 
 const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
 
-function OneSample() {
-  const layout = useBoardLayout('sample', {
-    defaults: [{ id: 'sample.sampleClock', widget: 'sample.sampleClock', size: '1x1' }],
-  });
-  return (
-    <RegistryProvider modules={[sampleOnly]}>
-      <Board layout={layout} isArranging={false} />
-    </RegistryProvider>
-  );
-}
-
 describe('Board', () => {
-  it('marks a sample tile Sample on its edge, outside its label row, and the tile keeps its own place', () => {
-    resetBoards();
-    renderUi(<OneSample />);
-    const mark = screen.getByText('Sample');
-    const tile = mark.closest('[data-sized]');
-    expect(tile).toContainElement(screen.getByText('Last line'));
-    expect(screen.getByText('Sample clock').parentElement).not.toContainElement(mark);
-    // Nothing is wrapped around the tile, so the grid gives it the shape it asks for.
-    expect(tile?.parentElement).toHaveAttribute('data-fill');
-    expect(screen.queryByText('This is sample content')).not.toBeInTheDocument();
-  });
-
   beforeEach(() => {
     resetBoards();
   });

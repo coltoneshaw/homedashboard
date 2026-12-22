@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { Badge, Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
+import { Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
 import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
@@ -120,14 +120,6 @@ function Slot({
         },
       }),
     ...(noticed > 0 && { noticed }),
-    // A short mark in the tile's label row, so it takes no room from what the tile shows.
-    ...(widget.isSample && {
-      mark: (
-        <Badge tone="plain" data-testid="sample-mark">
-          Sample
-        </Badge>
-      ),
-    }),
     ...(frame.isArranging && {
       arranging: {
         drag,
