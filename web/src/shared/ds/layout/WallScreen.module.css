@@ -1,17 +1,22 @@
 /*
 The dock is held to the bottom of the window you can see, not of the page, so
-the phone's collapsing toolbars never move it. Its band is the page's own
-color from the dock's top to the screen's edge (and under the home bar), so
-nothing shows through the dock's corners or in a gap below it. The screen
-ends with room the band's measured height, so the last tile clears the dock.
+the phone's collapsing toolbars never move it. Content dissolves under it: a
+short, eased fade from clear to the page's color just above the dock, and the page's
+color solid only directly behind and below the dock (and under the home bar),
+so nothing shows through the dock's corners. There is no hard edge anywhere.
+The screen ends with room the band's measured height plus the fade, so the
+last tile sits wholly above the fade.
 */
 .screen {
+  --dock-fade: calc(var(--mantine-spacing-xl) * 3.2);
+
   min-height: 100vh;
   min-height: 100dvh;
 }
 
 .room {
   flex: none;
+  margin-top: var(--dock-fade);
 }
 
 .band {
@@ -22,6 +27,27 @@ ends with room the band's measured height, so the last tile clears the dock.
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-md) var(--mantine-spacing-md);
   padding-bottom: calc(var(--mantine-spacing-md) + env(safe-area-inset-bottom));
   background: var(--mantine-color-body);
+}
+
+/* The fade: clear at its top, the page's color where it meets the solid band. */
+.band::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: var(--dock-fade);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--mantine-color-body) 0%, transparent) 0%,
+    color-mix(in srgb, var(--mantine-color-body) 3%, transparent) 15%,
+    color-mix(in srgb, var(--mantine-color-body) 11%, transparent) 30%,
+    color-mix(in srgb, var(--mantine-color-body) 25%, transparent) 45%,
+    color-mix(in srgb, var(--mantine-color-body) 43%, transparent) 60%,
+    color-mix(in srgb, var(--mantine-color-body) 64%, transparent) 75%,
+    color-mix(in srgb, var(--mantine-color-body) 88%, transparent) 90%,
+    color-mix(in srgb, var(--mantine-color-body) 100%, transparent) 100%
+  );
+  pointer-events: none;
 }
 
 @media (min-width: 48em) {
@@ -37,8 +63,12 @@ ends with room the band's measured height, so the last tile clears the dock.
     overflow-y: auto;
   }
 
+  /* The band holds to the glass's bottom inside the screen, so the room is only the fade. */
   .room {
-    display: none;
+    height: var(
+      --dock-fade
+    ) !important; /* beats the measured height set inline for the fixed band */
+    margin-top: 0;
   }
 
   .band {
