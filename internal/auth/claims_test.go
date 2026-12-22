@@ -16,7 +16,7 @@ func TestClientIPReadsForwardedForFromTheRight(t *testing.T) {
 	})
 	for _, tc := range []struct {
 		name, remote, want string
-		forwarded []string
+		forwarded          []string
 	}{
 		{"no proxy, the peer", "203.0.113.5:4000", "203.0.113.5", []string{"198.51.100.1"}},
 		{"a proxy with no header", proxyAddr, "10.42.0.7", nil},
