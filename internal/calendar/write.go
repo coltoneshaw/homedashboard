@@ -37,6 +37,8 @@ func (s *Service) writer(ctx context.Context, feedID int64) (feed, *outside.Conn
 	switch {
 	case f.Shows != showsEverything:
 		return f, nil, kit.Refuse("That calendar is not shown on the wall, so nothing is written to it.")
+	case f.IsHealth:
+		return f, nil, kit.Refuse("That calendar is kept private on the wall, so nothing is written to it.")
 	case !f.CanWrite:
 		return f, nil, kit.Refuse("That calendar can only be read.")
 	case f.AccountID == nil:

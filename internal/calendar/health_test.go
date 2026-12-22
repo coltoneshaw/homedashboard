@@ -3,10 +3,13 @@ package calendar_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -129,5 +132,74 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 	setHealth("Health", false, http.StatusOK)
 	if got := list(); got["Haley's check-up"].Location != "Children's clinic" || got["Haley's check-up"].IsHealth {
 		t.Fatalf("after clearing the mark: %+v", got)
+	}
+}
+
+// A calendar marked health is private on the wall, so it is private in the
+// log too, and nothing is written to it.
+func TestHealthCalendarIsNotNamedInTheLogOrWrittenTo(t *testing.T) {
+	t.Parallel()
+	fake := &fakeGoogle{
+		status: http.StatusOK, revoked: map[string]bool{}, access: map[string]string{},
+		calendars: map[string]string{
+			"colton": `{"items":[{"id":"family@group.example.test","summary":"Family","accessRole":"writer"}]}`,
+		},
+		events:  map[string]string{"family@group.example.test": soccer},
+		changes: map[string]string{},
+	}
+	google := httptest.NewServer(fake)
+	t.Cleanup(google.Close)
+	env := moduletest.New(t,
+		apitest.WithOutside("https://www.googleapis.com", google.URL),
+		apitest.WithOutside("https://oauth2.googleapis.com", google.URL),
+		apitest.WithSecrets(map[string]map[string]string{
+			calendar.Google: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+		}))
+	apitest.Authorize(t, env.AsParent(t), calendar.Google, "code-colton")
+	var family wire.CalendarFeed
+	for _, f := range apitest.Decode[wire.CalendarFeedList](t,
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/feeds", nil)).Feeds {
+		family = f
+	}
+	on := true
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", family.ID),
+		wire.CalendarFeedInput{Shows: "everything", IsHealth: &on}), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost,
+		"/api/v1/integrations/google_calendar/sync", nil), http.StatusOK)
+
+	said := []string{}
+	for _, entry := range apitest.Decode[wire.LogList](t, apitest.Do(t, env.AsParent(t), http.MethodGet,
+		"/api/v1/logs?module=calendar&kind=sync&level=info,debug&limit=500", nil)).Entries {
+		for _, c := range entry.Changes {
+			said = append(said, c.Did+" "+c.What+" "+c.Name+" in "+c.In)
+		}
+	}
+	if !slices.Contains(said, "added event Appointment in Family") || slices.Contains(said, "added event Soccer practice in Family") {
+		t.Fatalf("what the sync of a health calendar said: %v", said)
+	}
+
+	// Add, change and remove are all refused, and nothing reaches Google.
+	central := time.FixedZone("CST", -6*60*60)
+	in := wire.CalendarEventInput{
+		FeedID: family.ID, Title: "Picnic",
+		Start: time.Date(2026, 12, 19, 12, 0, 0, 0, central), End: time.Date(2026, 12, 19, 14, 0, 0, 0, central),
+	}
+	refused := func(resp *http.Response) {
+		t.Helper()
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "That calendar is kept private on the wall, so nothing is written to it." {
+			t.Fatalf("refused with %q", got)
+		}
+	}
+	refused(apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/calendar/events", in))
+	events := apitest.Decode[wire.CalendarEventList](t, apitest.Do(t, env.AsDevice(t), http.MethodGet,
+		"/api/v1/calendar/events?from=2026-12-15&to=2026-12-15", nil)).Events
+	if len(events) != 1 || events[0].Title != "Appointment" {
+		t.Fatalf("the wall: %+v", events)
+	}
+	one := fmt.Sprintf("/api/v1/calendar/events/%d", events[0].EntryID)
+	refused(apitest.Do(t, env.AsParent(t), http.MethodPut, one, in))
+	refused(apitest.Do(t, env.AsParent(t), http.MethodDelete, one, nil))
+	if fake.wrote {
+		t.Fatalf("a refused write reached Google: %v", fake.writes)
 	}
 }
