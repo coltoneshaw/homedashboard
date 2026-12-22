@@ -1,15 +1,27 @@
-import { Group, Indicator, Popover, Stack, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import {
+  Box,
+  Divider,
+  Group,
+  Indicator,
+  Popover,
+  Stack,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { IconMicrophone, IconUsers, IconVolume } from '@tabler/icons-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../base/Icon';
 import type { IconPicture } from '../base/Icon';
 import { Button } from '../base/Button';
+import { IconButton } from '../base/IconButton';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { PersonAvatar } from '../people/PersonAvatar';
 import classes from './Dock.module.css';
+import { DOCK_LAST_STEP, DOCK_STEPS, fitLinks } from './dockFit';
 
 /**
 One place the dock leads to: a module's screen.
@@ -102,12 +114,45 @@ interface DockProperties {
 }
 
 /**
+What a dock link shows: its icon, its word under it (or only for a screen
+reader once the dock is too narrow), and its count.
+*/
+function LinkFace({ item, isQuiet }: { item: DockItem; isQuiet: boolean }) {
+  const label = (
+    <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
+      {item.label}
+    </Text>
+  );
+  return (
+    <Indicator color="coral" size="lg" label={item.count ?? 0} disabled={(item.count ?? 0) <= 0}>
+      <Stack gap={0} align="center">
+        <Icon of={item.icon} className={pick(classes, 'icon')} />
+        {isQuiet ? <VisuallyHidden>{item.label}</VisuallyHidden> : label}
+      </Stack>
+    </Indicator>
+  );
+}
+
+function widthOf(element: Element | null | undefined): number {
+  return element?.getBoundingClientRect().width ?? 0;
+}
+
+function gapOf(element: Element): number {
+  return Number(getComputedStyle(element).columnGap.replace(/px$/, '')) || 0;
+}
+
+/**
 The bar along the bottom of every wall screen: where to go, the two voice
 buttons and the faces. It sits low so the kids can reach it [DEV-11].
 
 A face is a button that says "this is me" and never goes anywhere. Pages
 lists everyone's page and changes nobody; My page and Done are there only
 while someone is here.
+
+It is one row at every width and is never wider than the box it is in. It
+measures itself: the page links that do not fit go under Pages, and the
+controls fold in the order `DOCK_STEPS` gives, so every screen stays one tap
+or two away.
 */
 export function Dock({
   active,
@@ -126,33 +171,191 @@ export function Dock({
   let words = 'Tap your face';
   if (hereName !== undefined)
     words = forName === undefined ? hereName : `${hereName} for ${forName}`;
-  const itemsReference = useRef<HTMLDivElement>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const measure = useCallback(() => {
-    const row = itemsReference.current;
-    if (!row) return;
-    setHasMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
-  }, []);
+
+  const panelReference = useRef<HTMLDivElement>(null);
+  const rowReference = useRef<HTMLDivElement>(null);
+  const controlsReference = useRef<HTMLDivElement>(null);
+  const measureReference = useRef<HTMLDivElement>(null);
+  const [step, setStep] = useState(0);
+  const [shown, setShown] = useState<readonly number[]>(() => items.map((_, index) => index));
+  const [width, setWidth] = useState(0);
+  const lastWidth = useRef(0);
+
+  // What is in the dock changed, or what sets the width of its parts (a count's
+  // badge, the name beside the faces): fold again from the start.
+  const shape = [
+    items.map((item) => `${item.to}:${String(item.count ?? 0)}`).join(' '),
+    String(people.length),
+    String(forId),
+    words,
+  ].join('/');
+  const [seenShape, setSeenShape] = useState(shape);
+  if (seenShape !== shape) {
+    setSeenShape(shape);
+    setStep(0);
+  }
+
   useEffect(() => {
-    measure();
-    window.addEventListener('resize', measure);
+    const panel = panelReference.current;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const next = Math.round(widthOf(panel));
+      if (next === lastWidth.current) return;
+      lastWidth.current = next;
+      setWidth(next);
+      setStep(0);
+    });
+    observer.observe(panel);
     return () => {
-      window.removeEventListener('resize', measure);
+      observer.disconnect();
     };
-  }, [measure, items]);
+  }, []);
+
+  const activeIndex = items.findIndex((item) => item.to === active);
+  useLayoutEffect(() => {
+    const row = rowReference.current;
+    const measure = measureReference.current;
+    if (!row || !measure) return;
+    const widths = [...measure.children].map((child) => widthOf(child));
+    const room = widthOf(row) - widthOf(controlsReference.current) - gapOf(row);
+    const needs = widths[Math.max(activeIndex, 0)] ?? 0;
+    const next = fitLinks(widths, room, gapOf(measure), activeIndex);
+    // While page links are under Pages, the controls give up their words first;
+    // they shrink past that only when not even this page's link fits.
+    const isCrowded = next.length < items.length && step < DOCK_STEPS.quietPages;
+    if ((isCrowded || room < needs) && step < DOCK_LAST_STEP) {
+      setStep(step + 1);
+      return;
+    }
+    if (next.join(' ') !== shown.join(' ')) setShown(next);
+  }, [activeIndex, items.length, step, shown, width, shape]);
+
+  const hasFolded = (of: number) => step >= of;
+  const areLinksQuiet = hasFolded(DOCK_STEPS.quietLinks);
+  const visible = items.filter((_, index) => shown.includes(index));
+  const tucked = items.filter((_, index) => !shown.includes(index));
+  const tuckedCount = tucked.reduce((total, item) => total + (item.count ?? 0), 0);
+  const tuckedWords = tuckedCount > 0 ? `, ${String(tuckedCount)} to look at` : '';
+  let faceSize: 'lg' | 'md' | 'sm' = 'lg';
+  if (hasFolded(DOCK_STEPS.smallerFaces)) faceSize = 'md';
+  if (hasFolded(DOCK_STEPS.smallestFaces)) faceSize = 'sm';
+
+  const talk = hasFolded(DOCK_STEPS.quietVoice) ? (
+    <IconButton
+      size="input-lg"
+      kind="quiet"
+      label="Talk to me"
+      icon={IconMicrophone}
+      onClick={onTalk}
+    />
+  ) : (
+    <Button size="lg" kind="family" leftSection={<Icon of={IconMicrophone} />} onClick={onTalk}>
+      Talk to me
+    </Button>
+  );
+  const read = hasFolded(DOCK_STEPS.quietVoice) ? (
+    <IconButton
+      size="input-lg"
+      kind={isReading ? 'primary' : 'quiet'}
+      label="Read to me"
+      icon={IconVolume}
+      aria-pressed={isReading}
+      onClick={onToggleReading}
+    />
+  ) : (
+    <Button
+      size="lg"
+      kind={isReading ? 'primary' : 'quiet'}
+      leftSection={<Icon of={IconVolume} />}
+      aria-pressed={isReading}
+      onClick={onToggleReading}
+    >
+      Read to me
+    </Button>
+  );
+  const pagesButton = hasFolded(DOCK_STEPS.quietPages) ? (
+    <IconButton size="input-lg" kind="quiet" label={`Pages${tuckedWords}`} icon={IconUsers} />
+  ) : (
+    <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
+      Pages
+      {tuckedCount > 0 ? <VisuallyHidden>{tuckedWords}</VisuallyHidden> : null}
+    </Button>
+  );
+  const myPage = forId === undefined || here === undefined ? null : faces.href(forId);
+
+  const menu: ReactNode[] = [];
+  if (tucked.length > 0)
+    menu.push(
+      <Stack gap="xs" key="links">
+        {tucked.map((item) => (
+          <Button
+            key={item.to}
+            kind="bare"
+            size="md"
+            justify="start"
+            component={Link}
+            to={item.to}
+            leftSection={<Icon of={item.icon} />}
+            aria-current={item.to === active ? 'page' : undefined}
+            {...((item.count ?? 0) > 0 && {
+              rightSection: (
+                <Text size="sm" kind="strong">
+                  {String(item.count)}
+                </Text>
+              ),
+            })}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </Stack>,
+    );
+  if (hasFolded(DOCK_STEPS.voiceInPages))
+    menu.push(
+      <Stack gap="xs" key="voice">
+        <Button
+          kind="family"
+          size="md"
+          justify="start"
+          leftSection={<Icon of={IconMicrophone} />}
+          onClick={onTalk}
+        >
+          Talk to me
+        </Button>
+        <Button
+          kind={isReading ? 'primary' : 'quiet'}
+          size="md"
+          justify="start"
+          leftSection={<Icon of={IconVolume} />}
+          aria-pressed={isReading}
+          onClick={onToggleReading}
+        >
+          Read to me
+        </Button>
+      </Stack>,
+    );
 
   return (
-    <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
-      <Group justify="space-between" gap="sm" wrap="nowrap" className={pick(classes, 'bar')}>
-        <Group
-          ref={itemsReference}
-          gap="xs"
-          wrap="nowrap"
-          className={pick(classes, 'items')}
-          data-more={hasMore ? 'true' : 'false'}
-          onScroll={measure}
-        >
-          {items.map((item) => (
+    <Panel
+      ref={panelReference}
+      component="nav"
+      aria-label="Screens"
+      p="sm"
+      shadow="md"
+      radius="xl"
+      className={pick(classes, 'dock')}
+    >
+      <Group
+        ref={rowReference}
+        justify="space-between"
+        gap="sm"
+        wrap="nowrap"
+        className={pick(classes, 'bar')}
+        data-step={step}
+        data-last={step === DOCK_LAST_STEP || undefined}
+      >
+        <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
+          {visible.map((item) => (
             <UnstyledButton
               key={item.to}
               component={Link}
@@ -160,79 +363,72 @@ export function Dock({
               className={pick(classes, 'item')}
               aria-current={item.to === active ? 'page' : undefined}
             >
-              <Indicator
-                color="coral"
-                size="lg"
-                label={item.count ?? 0}
-                disabled={(item.count ?? 0) <= 0}
-              >
-                <Stack gap={0} align="center">
-                  <Icon of={item.icon} className={pick(classes, 'icon')} />
-                  <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
-                    {item.label}
-                  </Text>
-                </Stack>
-              </Indicator>
+              <LinkFace item={item} isQuiet={areLinksQuiet} />
               {(item.count ?? 0) > 0 ? (
                 <VisuallyHidden>{`, ${String(item.count)} to look at`}</VisuallyHidden>
               ) : null}
             </UnstyledButton>
           ))}
         </Group>
-        <Group gap="sm" wrap="nowrap" visibleFrom="sm">
-          <Button
-            size="lg"
-            kind="family"
-            leftSection={<Icon of={IconMicrophone} />}
-            onClick={onTalk}
+        <Group ref={controlsReference} gap="sm" wrap="nowrap" className={pick(classes, 'controls')}>
+          {hasFolded(DOCK_STEPS.voiceInPages) ? null : (
+            <>
+              {talk}
+              {read}
+            </>
+          )}
+          {hasFolded(DOCK_STEPS.quietVoice) ? null : (
+            <Text size="sm" kind="strong" className={pick(classes, 'words')}>
+              {words}
+            </Text>
+          )}
+          <Group
+            gap={hasFolded(DOCK_STEPS.smallerFaces) ? 'xs' : 'sm'}
+            wrap="nowrap"
+            className={pick(classes, 'faces')}
           >
-            Talk to me
-          </Button>
-          <Button
-            size="lg"
-            kind={isReading ? 'primary' : 'quiet'}
-            leftSection={<Icon of={IconVolume} />}
-            aria-pressed={isReading}
-            onClick={onToggleReading}
-          >
-            Read to me
-          </Button>
-        </Group>
-        <Group gap="sm" wrap="nowrap" className={pick(classes, 'faces')}>
-          <Text size="sm" kind="strong" visibleFrom="xl">
-            {words}
-          </Text>
-          {people.map((person) => {
-            const isFor = person.id === forId;
-            const isBehind = forName !== undefined && person.id === here?.personId;
-            return (
-              <UnstyledButton
-                key={person.id}
-                aria-label={person.name}
-                aria-pressed={isFor}
-                data-behind={isBehind || undefined}
-                className={pick(classes, 'face')}
-                onClick={() => {
-                  here?.onFace(person.id);
-                }}
-              >
-                <PersonAvatar
-                  name={person.name}
-                  color={person.color}
-                  size="lg"
-                  left={person.left}
-                />
-              </UnstyledButton>
-            );
-          })}
+            {people.map((person) => {
+              const isFor = person.id === forId;
+              const isBehind = forName !== undefined && person.id === here?.personId;
+              return (
+                <UnstyledButton
+                  key={person.id}
+                  aria-label={person.name}
+                  aria-pressed={isFor}
+                  data-behind={isBehind || undefined}
+                  data-size={faceSize}
+                  className={pick(classes, 'face')}
+                  onClick={() => {
+                    here?.onFace(person.id);
+                  }}
+                >
+                  <PersonAvatar
+                    name={person.name}
+                    color={person.color}
+                    size={faceSize}
+                    left={person.left}
+                  />
+                </UnstyledButton>
+              );
+            })}
+          </Group>
           <Popover position="top-end" shadow="md" withinPortal>
             <Popover.Target>
-              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />} visibleFrom="sm">
-                Pages
-              </Button>
+              <Indicator color="coral" size="lg" label={tuckedCount} disabled={tuckedCount <= 0}>
+                {pagesButton}
+              </Indicator>
             </Popover.Target>
             <Popover.Dropdown>
               <Stack gap="xs">
+                {menu.flatMap((part, index) => [
+                  part,
+                  <Divider key={`divider-${String(index)}`} />,
+                ])}
+                {myPage === null || !hasFolded(DOCK_STEPS.myPageInPages) ? null : (
+                  <Button kind="soft" size="md" justify="start" component={Link} to={myPage}>
+                    My page
+                  </Button>
+                )}
                 {people.map((person) => (
                   <Button
                     key={person.id}
@@ -249,17 +445,13 @@ export function Dock({
               </Stack>
             </Popover.Dropdown>
           </Popover>
-          {forId === undefined || here === undefined ? null : (
+          {myPage === null || here === undefined ? null : (
             <>
-              <Button
-                size="lg"
-                kind="soft"
-                component={Link}
-                to={faces.href(forId)}
-                visibleFrom="sm"
-              >
-                My page
-              </Button>
+              {hasFolded(DOCK_STEPS.myPageInPages) ? null : (
+                <Button size="lg" kind="soft" component={Link} to={myPage}>
+                  My page
+                </Button>
+              )}
               <Button size="lg" kind="primary" onClick={here.onDone}>
                 Done
               </Button>
@@ -267,6 +459,14 @@ export function Dock({
           )}
         </Group>
       </Group>
+      {/* Every link as it would be drawn, never seen: what the links' widths are read from. */}
+      <Box ref={measureReference} aria-hidden inert className={pick(classes, 'measure')}>
+        {items.map((item) => (
+          <Box key={item.to} className={pick(classes, 'item')}>
+            <LinkFace item={item} isQuiet={areLinksQuiet} />
+          </Box>
+        ))}
+      </Box>
     </Panel>
   );
 }
