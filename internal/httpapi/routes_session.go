@@ -26,8 +26,8 @@ func (s *Server) registerSession(api huma.API) {
 		s.getSession)
 
 	huma.Register(api, kit.Op("enroll-device", http.MethodPost, "/session/device", "Enroll this browser as a device",
-		"Session", auth.CapPublic,
-		kit.Describe("Redeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401."), kit.Quiet("who a screen is changes nothing another screen shows")),
+		"Session", auth.CapPublic, kit.EvenLocked(),
+		kit.Describe("Redeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401. It works on a locked screen too: opening a new link is how a screen is replaced."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.enrollDevice)
 
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in with a PIN",

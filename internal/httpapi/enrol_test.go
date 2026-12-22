@@ -123,3 +123,17 @@ func TestTwoRedeemsAtOnceGiveOneSuccess(t *testing.T) {
 		t.Fatalf("%d successes: %v", ok, statuses)
 	}
 }
+
+// A browser that is already an enrolled screen, locked, opens a fresh enroll
+// link: the link must still enroll it. Nobody is signed in on a locked
+// screen to give a PIN, so a 423 here is a link that "does not work".
+func TestEnrolLinkWorksOnALockedScreen(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	screen := ts.AsDevice(t)
+	if _, err := ts.DB.DeviceSetLocked(t.Context(), screen.DeviceID, true); err != nil {
+		t.Fatal(err)
+	}
+	_, code := newEnrolCode(t, ts, "Replacement")
+	apitest.WantStatus(t, apitest.Do(t, screen, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code}), http.StatusNoContent)
+}

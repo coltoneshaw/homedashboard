@@ -14057,7 +14057,7 @@
     },
     "/session/device": {
       "post": {
-        "description": "Open to anyone.\n\nRedeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
+        "description": "Open to anyone.\n\nRedeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401. It works on a locked screen too: opening a new link is how a screen is replaced.",
         "operationId": "enroll-device",
         "requestBody": {
           "content": {
