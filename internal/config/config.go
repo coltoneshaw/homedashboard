@@ -60,6 +60,9 @@ type Config struct {
 	// the address a parent is sent to for sign-in, goes there instead, so
 	// it has to be an address the browser can reach. For development only.
 	MockYNABURL string
+	// MockGoogleURL is MOCK_GOOGLE_URL: where the stand-in Google Calendar
+	// (cmd/mock) is, with the same rules as MockYNABURL.
+	MockGoogleURL string
 	// CookieSecure marks the session cookies Secure. Set it when the app is
 	// served over HTTPS.
 	CookieSecure bool
@@ -117,6 +120,9 @@ func FromEnv() (Config, error) {
 
 	var err error
 	if cfg.MockYNABURL, err = parseMockURL("MOCK_YNAB_URL"); err != nil {
+		return Config{}, err
+	}
+	if cfg.MockGoogleURL, err = parseMockURL("MOCK_GOOGLE_URL"); err != nil {
 		return Config{}, err
 	}
 	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START"); err != nil {

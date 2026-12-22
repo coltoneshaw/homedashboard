@@ -228,6 +228,19 @@ What `WORKER` does not guard, on purpose or for now:
 - **`LISTEN_ADDR` on 0.0.0.0.** A worker can bind its dev server to every interface with `LISTEN_ADDR=0.0.0.0:84NN`; that exposes only its own sample data, on its own port.
 - **Anything outside make.** `docker compose`, `psql` or `dropdb` typed by hand do not see `WORKER`.
 
+## Running with the mocks
+
+To run the dashboard with no YNAB or Google account, serve the stand-ins and point the server at them. Both hold made-up data only (Alex, Jo, Fi and Wren), and nothing in them reaches the internet.
+
+```bash
+make mock                                  # the stand-in YNAB and Google Calendar, on MOCK_ADDR (make ports shows it)
+make run MOCK_YNAB=yes MOCK_GOOGLE=yes     # in another shell: the server, rerouted to them
+```
+
+`MOCK_YNAB=yes` and `MOCK_GOOGLE=yes` set `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` for the server (`dev` and `dev-backend` take them too). Each is off unless set, and either can be used alone: `make mock-ynab` and `make mock-google` serve one. Then sign in as a parent and connect under Admin, Integrations: the stand-in's own sign-in page sends the browser straight back, and for Google asks whether you are Alex or Jo. A server with a variable set uses fixed made-up client ids and secrets, never the environment's, and refuses to start over a database that holds a real connection to that system. A connection made against a stand-in is never sent to the real system. `docs/integrations.md` has the rest.
+
+The real accounts, with the real ids and secrets, live only on the try-out build. A development database never holds one.
+
 ## Deploying
 
 `deploy/compose.yml` is the app and its database on one host:
