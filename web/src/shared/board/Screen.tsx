@@ -154,7 +154,6 @@ export function Screen({ children, people, ...frame }: Frame) {
         <HereHost />
       </WallScreen>
     </NumbersHiddenContext>
-
   );
   if (people) return draw(people);
   // The server's family comes with what each person really has left; the
