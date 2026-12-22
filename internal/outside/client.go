@@ -54,8 +54,15 @@ func NewClient(version string) *Client {
 	return &Client{
 		http: &http.Client{
 			Timeout: defaultTimeout,
-			// An outside system that redirects is followed only so far.
-			CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+			// An outside system that redirects is followed only so far, never
+			// from https down to http, and never on a token call.
+			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if noRedirect(req.Context()) {
+					return http.ErrUseLastResponse
+				}
+				if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
+					return fmt.Errorf("outside: refusing a redirect from https to %s", req.URL.Scheme)
+				}
 				if len(via) >= 3 {
 					return http.ErrUseLastResponse
 				}
@@ -83,6 +90,12 @@ type Call struct {
 	Body any
 	// Form is sent as a form, when not nil and there is no Body.
 	Form url.Values
+	// NoRedirect says a redirect is not followed: the call carries a
+	// credential in its body (a token call).
+	NoRedirect bool
+	// Redact are secrets sent in the body, which a note that repeats
+	// them must not be kept with.
+	Redact []Secret
 	// Large says the answer may be many megabytes: a year of something,
 	// read whole. More of it is read before it is given up on.
 	Large bool
@@ -161,6 +174,10 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 		req.Header.Set("Authorization", "Bearer "+call.Bearer.Reveal())
 	}
 
+	if call.NoRedirect {
+		ctx = withNoRedirect(ctx)
+		req = req.WithContext(ctx)
+	}
 	began := time.Now()
 	made := Made{Method: got.method, Host: target.Host, Path: target.Path}
 	defer func() {
@@ -188,7 +205,7 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	}
 	got.raw, err = io.ReadAll(io.LimitReader(res.Body, int64(most)+1))
 	if got.status > 299 && err == nil {
-		made.Note = reasonIn(got.raw, call.Bearer)
+		made.Note = reasonIn(got.raw, append([]Secret{call.Bearer}, call.Redact...)...)
 	}
 	if err != nil || len(got.raw) > most {
 		return got, fmt.Errorf("outside: %s %s sent an answer that could not be read: %w", got.method, got.host, ErrUnreachable)
@@ -205,4 +222,15 @@ func (c *Client) routed(address string) string {
 		}
 	}
 	return address
+}
+
+type noRedirectKey struct{}
+
+func withNoRedirect(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noRedirectKey{}, true)
+}
+
+func noRedirect(ctx context.Context) bool {
+	v, _ := ctx.Value(noRedirectKey{}).(bool)
+	return v
 }
