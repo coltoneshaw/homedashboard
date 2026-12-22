@@ -199,8 +199,18 @@ func (a *App) Handler() http.Handler {
 // EnsureSchema applies pending migrations when the configuration says to, and
 // otherwise refuses to go on with a stale schema: by name, rather than in
 // whatever query first touches a missing column. It also refuses a schema
-// newer than this build knows.
+// newer than this build knows, and, once the schema is current, a stand-in's
+// variable set over a database that holds a real connection (New could not
+// ask while migrations were pending). Serve and the commands that go on to
+// use the database all pass through here.
 func (a *App) EnsureSchema(ctx context.Context) error {
+	if err := a.ensureSchema(ctx); err != nil {
+		return err
+	}
+	return refuseRealConnections(ctx, a.Config, a.DB)
+}
+
+func (a *App) ensureSchema(ctx context.Context) error {
 	// A schema newer than this build refuses in both modes: a rolled-back
 	// image must not run on tables it does not understand.
 	if err := a.DB.CheckSchemaNotAhead(ctx); err != nil {
@@ -309,9 +319,6 @@ func Serve(ctx context.Context, cfg config.Config, version string, log *slog.Log
 	}
 	defer a.Close()
 	if err := a.EnsureSchema(ctx); err != nil {
-		return err
-	}
-	if err := refuseRealConnections(ctx, cfg, a.DB); err != nil {
 		return err
 	}
 	var lc net.ListenConfig
