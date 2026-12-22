@@ -224,6 +224,10 @@ function measure() {
   const dock = document.querySelector('nav[aria-label="Screens"]');
   if (dock && tiles.length > 0) {
     window.scrollTo(0, document.documentElement.scrollHeight);
+    // On the wall the screen scrolls inside the glass, not the page.
+    for (const screen of document.querySelectorAll('[class*="_screen_"]')) {
+      if (screen.scrollHeight > screen.clientHeight) screen.scrollTop = screen.scrollHeight;
+    }
     const d = box(dock);
     const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
     const l = box(last);
@@ -233,6 +237,7 @@ function measure() {
       add(nameOf(last), `covered by the dock by ${px(down)}px at the end of the page`);
     }
     window.scrollTo(0, 0);
+    for (const screen of document.querySelectorAll('[class*="_screen_"]')) screen.scrollTop = 0;
   }
   return { faults, tiles: tiles.length };
 }

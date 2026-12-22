@@ -1,0 +1,65 @@
+import { screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { PersonCard } from '../people/PersonCard';
+import { TaskListBlock } from './TaskListBlock';
+
+/*
+jsdom has no layout. Every box is `box` tall and the nth child of a box is 40
+tall, sitting under the ones before it (as in layout/useFitting.test).
+*/
+const row = 40;
+
+function layout(box: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+    return { top: 0, bottom: place < 0 ? box : (place + 1) * row, height: row } as DOMRect;
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const names = ['Bins', 'Dishes', 'Laundry', 'Dogs'];
+const todos = names.map((name) => ({ id: name, title: name, isDone: false }));
+
+const sizes = [
+  { box: 0, shown: names, more: null },
+  { box: 400, shown: names, more: null },
+  { box: 120, shown: ['Bins', 'Dishes'], more: '+2 more' },
+  { box: 40, shown: ['Bins'], more: '+3 more' },
+];
+
+function expectRows(shown: string[], more: string | null) {
+  for (const name of names) {
+    const label = screen.queryByText(name);
+    if (shown.includes(name)) expect(label).toBeVisible();
+    else expect(label).toBeNull();
+  }
+  if (more) expect(screen.getByText(more)).toBeVisible();
+  else expect(screen.queryByText(/more$/)).toBeNull();
+}
+
+describe('lists on Today that fit their tile', () => {
+  it.each(sizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
+    layout(box);
+    renderUi(
+      <TaskListBlock
+        kind="grabs"
+        tasks={todos.map((todo) => ({ ...todo, stars: 1 }))}
+        onToggle={vi.fn()}
+      />,
+    );
+    expectRows(shown, more);
+  });
+
+  it.each(sizes)('a person card in $box shows $shown and $more', ({ box, shown, more }) => {
+    layout(box);
+    renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);
+    expectRows(shown, more);
+  });
+});

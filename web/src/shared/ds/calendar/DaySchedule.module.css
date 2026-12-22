@@ -1,5 +1,7 @@
 .root {
-  overflow-x: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
 }
 
 /* Every column is the same width; only the first shows the hours. */
@@ -39,4 +41,14 @@
 .person :global(.mantine-DayView-event)[data-joined='middle'] {
   border-radius: 0;
   border-inline: 0;
+}
+
+/* An event's words wrap inside its block; they are never cut with dots. */
+.words {
+  overflow-wrap: anywhere;
+}
+
+/* The line under a name for what the day could not show: held in every column so the hours line up. */
+.more {
+  min-height: var(--mantine-line-height-sm);
 }

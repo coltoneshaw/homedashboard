@@ -1,4 +1,5 @@
 import { Group, Stack, UnstyledButton } from '@mantine/core';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { DayView } from '@mantine/schedule';
 import type { ScheduleEventData } from '@mantine/schedule';
 import { Text } from '../base/Text';
@@ -53,6 +54,10 @@ interface DayScheduleProperties {
   Called with an event's id when it is pressed.
   */
   onPick?: (id: string) => void;
+  /**
+  Opens the calendar, where what the day could not show is: the "+N more" under a name leads there.
+  */
+  onOpen?: () => void;
 }
 
 const two = (value: number) => String(value).padStart(2, '0');
@@ -71,10 +76,99 @@ An hour or more has room for two lines; anything shorter gets one.
 */
 const roomyMinutes = 60;
 
+/*
+Less than this an hour is not a block anyone can read.
+*/
+const minHourPixels = 20;
+
+/*
+A space that holds a line open, so every column's hours start at the same height.
+*/
+const BLANK = '\u{A0}';
+
+function isClipped(part: Element | null): boolean {
+  return (
+    part !== null &&
+    (part.scrollHeight > part.clientHeight + 1 || part.scrollWidth > part.clientWidth + 1)
+  );
+}
+
+const NONE: Record<string, number> = {};
+
+type Form = 'full' | 'two' | 'line' | 'title';
+
+/**
+The ways to write an event, roomiest first. An event that does not read in
+its block is written the next way down, and past the last it is left out
+and counted in the "+N more" under its person's name.
+*/
+function formsOf(event: PersonEvent): readonly Form[] {
+  if (event.joined)
+    return event.joined.place === 'start' ? ['full', 'two', 'line', 'title'] : ['title'];
+  return event.end - event.start < roomyMinutes ? ['line', 'title'] : ['two', 'line', 'title'];
+}
+
+/**
+What an event says in its block, in whole words: nothing is cut with dots.
+*/
+function EventWords({ event, form }: { event: PersonEvent; form: Form }) {
+  const when = `${reads(event.start)} to ${reads(event.end)}`;
+  if (form === 'title') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')}>
+        {event.title}
+      </Text>
+    );
+  }
+  if (form === 'line') {
+    return (
+      <Text size="xs" kind="strong" lh="xs" className={pick(classes, 'words')}>
+        {`${event.title} ${reads(event.start)}`}
+      </Text>
+    );
+  }
+  return (
+    <Stack gap={0}>
+      <Text size="sm" kind="strong" lh="xs" className={pick(classes, 'words')}>
+        {event.title}
+      </Text>
+      <Text size="xs" lh="xs" className={pick(classes, 'words')}>
+        {when}
+      </Text>
+      {form === 'full' && event.joined ? (
+        <Text size="xs" lh="xs" className={pick(classes, 'words')}>
+          {event.joined.names}
+        </Text>
+      ) : null}
+    </Stack>
+  );
+}
+
+/**
+Overlapping events would sit side by side, each too narrow to read, so only
+the first of each stretch is drawn and the rest are left out.
+*/
+function aloneOf(events: readonly PersonEvent[]): { kept: PersonEvent[]; left: number } {
+  const kept: PersonEvent[] = [];
+  let until = -1;
+  let left = 0;
+  const sorted = events.toSorted((a, b) => a.start - b.start || b.end - a.end);
+  for (const event of sorted) {
+    if (event.isBackdrop) kept.push(event);
+    else if (event.start < until) left += 1;
+    else {
+      kept.push(event);
+      until = event.end;
+    }
+  }
+  return { kept, left };
+}
+
 /**
 Everyone's day, a column each, with the clock running down the side. Each
 column is Mantine's DayView, so a chip is exactly as tall as the event is
-long and overlapping events sit side by side.
+long. Every chip reads whole: one that does not fit its block is written
+shorter, and one that still does not is counted under the name.
 */
 export function DaySchedule({
   date,
@@ -83,11 +177,80 @@ export function DaySchedule({
   toHour,
   now,
   onPick,
+  onOpen,
 }: DayScheduleProperties) {
+  const signature = `${date}|${people
+    .map((person) =>
+      [person.id, ...person.events.map((event) => `${event.id}${event.start}${event.end}`)].join(
+        ',',
+      ),
+    )
+    .join('|')}`;
+  const root = useRef<HTMLDivElement>(null);
+  // How far down each event has gone, by person and event; past its last way it is out.
+  const [state, setState] = useState<{ signature: string; ways: Record<string, number> }>({
+    signature,
+    ways: {},
+  });
+  const ways = state.signature === signature ? state.ways : NONE;
+  // The height of an hour: the day takes the room its tile has, never more.
+  const [hour, setHour] = useState<number>();
+  const size = useRef('');
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return undefined;
+    const observer = new ResizeObserver(() => {
+      const now = `${box.clientWidth}x${box.clientHeight}`;
+      if (now === size.current) return;
+      size.current = now;
+      const day = box.querySelector(':scope [data-person] > :last-child');
+      if (day && box.clientHeight > 0) {
+        const above = day.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        setHour(
+          Math.max(minHourPixels, Math.floor((box.clientHeight - above) / (toHour - fromHour))),
+        );
+      }
+      setState({ signature, ways: {} });
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [signature, fromHour, toHour]);
+  useLayoutEffect(() => {
+    const box = root.current;
+    if (!box) return;
+    const next = { ...ways };
+    let isChanged = false;
+    for (const column of box.querySelectorAll<HTMLElement>('[data-person]')) {
+      for (const chip of column.querySelectorAll<HTMLElement>('[data-event-id]')) {
+        // The block's words are cut by the block or by the frame inside it.
+        const frame = chip.firstElementChild;
+        const isCut = isClipped(chip) || isClipped(frame);
+        const words = frame?.firstElementChild;
+        const isTall =
+          (words?.getBoundingClientRect().height ?? 0) >
+          (frame?.getBoundingClientRect().height ?? Infinity) + 1;
+        if (!isCut && !isTall) continue;
+        const key = `${column.dataset['person']}:${chip.dataset['eventId']}`;
+        next[key] = (next[key] ?? 0) + 1;
+        isChanged = true;
+      }
+    }
+    if (isChanged) setState({ signature, ways: next });
+  }, [ways, signature]);
+  const columns = people.map((person) => {
+    const { kept, left } = aloneOf(person.events);
+    const shown = kept.filter(
+      (event) => (ways[`${person.id}:${event.id}`] ?? 0) < formsOf(event).length,
+    );
+    return { person, shown, left: left + kept.length - shown.length };
+  });
+  const isCounting = columns.some((column) => column.left > 0);
   return (
-    <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')}>
-      {people.map((person, index) => {
-        const events: ScheduleEventData[] = person.events.map((event) => ({
+    <Group gap="xs" wrap="nowrap" align="flex-start" className={pick(classes, 'root')} ref={root}>
+      {columns.map(({ person, shown, left }, index) => {
+        const events: ScheduleEventData[] = shown.map((event) => ({
           id: event.id,
           title: event.title,
           start: `${date} ${clock(event.start)}`,
@@ -103,10 +266,24 @@ export function DaySchedule({
             gap="xs"
             className={pick(classes, 'person')}
             data-first={index === 0 || undefined}
+            data-person={person.id}
           >
             <Stack gap={0} align="center" className={pick(classes, 'who')}>
               <PersonAvatar name={person.name} color={person.color} size="lg" />
               <Title order={4}>{person.name}</Title>
+              {isCounting ? (
+                <Text size="sm" tone="quiet" className={pick(classes, 'more')}>
+                  {left > 0 ? (
+                    onOpen ? (
+                      <UnstyledButton onClick={onOpen}>{`+${left} more`}</UnstyledButton>
+                    ) : (
+                      `+${left} more`
+                    )
+                  ) : (
+                    BLANK
+                  )}
+                </Text>
+              ) : null}
             </Stack>
             <DayView
               date={date}
@@ -114,6 +291,7 @@ export function DaySchedule({
               startTime={clock(fromHour * 60)}
               endTime={clock(toHour * 60)}
               slotLabelFormat="h"
+              {...(hour !== undefined && { slotHeight: hour })}
               withCurrentTimeIndicator={now !== undefined}
               {...(onPick && {
                 // A still picture unless something can be pressed.
@@ -133,38 +311,10 @@ export function DaySchedule({
                 );
               }}
               renderEventBody={(event) => {
-                const source = person.events.find((candidate) => candidate.id === event.id);
+                const source = shown.find((candidate) => candidate.id === event.id);
                 if (!source) return event.title;
-                if (source.joined && source.joined.place !== 'start') return null;
-                if (source.joined) {
-                  return (
-                    <Stack gap={0}>
-                      <Text size="sm" kind="strong" truncate lh="xs">
-                        {event.title}
-                      </Text>
-                      <Text size="xs" truncate lh="xs">
-                        {reads(source.start)} to {reads(source.end)}
-                      </Text>
-                      <Text size="xs" truncate lh="xs">
-                        {source.joined.names}
-                      </Text>
-                    </Stack>
-                  );
-                }
-                return source.end - source.start < roomyMinutes ? (
-                  <Text size="xs" kind="strong" truncate lh="xs">
-                    {event.title} {reads(source.start)}
-                  </Text>
-                ) : (
-                  <Stack gap={0}>
-                    <Text size="sm" kind="strong" truncate lh="xs">
-                      {event.title}
-                    </Text>
-                    <Text size="xs" truncate lh="xs">
-                      {reads(source.start)} to {reads(source.end)}
-                    </Text>
-                  </Stack>
-                );
+                const form = formsOf(source)[ways[`${person.id}:${source.id}`] ?? 0];
+                return form ? <EventWords event={source} form={form} /> : null;
               }}
             />
           </Stack>
