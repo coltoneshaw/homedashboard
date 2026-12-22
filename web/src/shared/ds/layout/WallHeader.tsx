@@ -48,9 +48,13 @@ export function WallHeader({ time, date, pills, aside }: WallHeaderProperties) {
       {preset?.decoration === 'lights' ? <Lights /> : null}
       <Group justify="space-between" align="center" gap="lg">
         <Group gap="lg" align="center" wrap="nowrap">
-          <Title order={1}>{time}</Title>
+          <Title order={1} phone="pageTitle">
+            {time}
+          </Title>
           <Stack gap="xs" align="flex-start">
-            <Title order={3}>{date}</Title>
+            <Title order={3} phone="itemName">
+              {date}
+            </Title>
             {preset?.banner ? (
               <Badge size="lg" color="banner">
                 {preset.banner.greeting}

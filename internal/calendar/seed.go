@@ -37,7 +37,14 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	}
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
 	today := func(hour int) time.Time { return env.At(env.Today, hour, 0) }
+	// Today's own: relative to the clock's day, not the week, so Today's leave
+	// times and tomorrow's plan answer something whatever day it is seeded.
+	near := func(offset, hour int) time.Time { return env.At(env.Today.AddDays(offset), hour, 0) }
 	samples := []event{
+		{FeedID: feeds["Jo"], Ref: "school-run", Title: "School run", StartsAt: near(0, 8), EndsAt: near(0, 9), Location: "Maple Street School"},
+		{FeedID: feeds["Alex"], Ref: "standup", Title: "Team stand-up", StartsAt: near(0, 9), EndsAt: near(0, 10)},
+		{FeedID: feeds["Alex"], Ref: "tomorrow-eye-test", Title: "Eye test", StartsAt: near(1, 9), EndsAt: near(1, 10), Location: "Clear Optics"},
+		{FeedID: feeds["Jo"], Ref: "tomorrow-swim", Title: "Swim class", StartsAt: near(1, 16), EndsAt: near(1, 17), Location: "Rec centre"},
 		{FeedID: feeds["Alex"], Ref: "dentist", Title: "Dentist", StartsAt: day(1, 9), EndsAt: day(1, 10), Location: "Smile Dental"},
 		{FeedID: feeds["Jo"], Ref: "book-club", Title: "Book club", StartsAt: day(2, 19), EndsAt: day(2, 21), Location: "Luigi's"},
 		// The same event on both calendars, written a little differently.
