@@ -130,18 +130,20 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	// of them is nearer, and wins.
 	rule("money.group.g-everyday", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Eating out", "Groceries")
-	want("the child", env.AsPerson(t, philip), "Eating out", "Groceries", "Philip's pocket money")
-	want("another child", env.AsPerson(t, winston), "Eating out", "Groceries")
+	// A child is sent only what names them: what is for everyone is the
+	// family's, and a child reads the family's goals from GET /money/kid.
+	want("the child", env.AsPerson(t, philip), "Philip's pocket money")
+	want("another child", env.AsPerson(t, winston))
 	rule("money.category.c-eating", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "Groceries")
-	want("the child", env.AsPerson(t, philip), "Groceries", "Philip's pocket money")
+	want("the child", env.AsPerson(t, philip), "Philip's pocket money")
 	want("a parent", parent, all...)
 
 	// The whole budget given to everyone still leaves what a nearer rule
 	// holds back.
 	rule("money.budget", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Groceries", "Summer camp")
-	want("another child", env.AsPerson(t, winston), "Groceries", "Summer camp")
+	want("another child", env.AsPerson(t, winston))
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/money.budget", nil), http.StatusNoContent)
 
 	// A group renamed in the budget is the same group: its rule stays, and

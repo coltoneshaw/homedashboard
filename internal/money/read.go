@@ -51,6 +51,7 @@ func (s *Service) Routes(api huma.API) {
 			"the budget. Counts only. Sent only to a reader a parent has given Transactions and bills; anyone else "+
 			"is sent zeros.")), s.getReview)
 	s.kindRoutes(api)
+	s.kidRoutes(api)
 }
 
 type budgetOutput struct {
@@ -106,14 +107,19 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			year[c.Ref] = append(year[c.Ref], wire.MoneyMonth{Month: kit.Date(c.Month), Percent: percent})
 		}
 	}
+	kid := auth.From(ctx).Kid()
 	for i := range rows {
 		c := &rows[i]
 		if c.Month != this {
 			continue
 		}
 		percent, ok := c.share()
-		// Every category is the parents' alone until one of them says.
-		if !ok || !sight.Can(false, chainOf(c.Ref, c.GroupRef)...) {
+		// Every category is the parents' alone until one of them says. A
+		// child is sent only what was given to them: the family's goals are
+		// theirs to read from GET /money/kid, and the rest of the budget
+		// is not theirs at all.
+		chain := chainOf(c.Ref, c.GroupRef)
+		if !ok || !sight.Can(false, chain...) || kid && !sight.Names(chain...) {
 			continue
 		}
 		shown[c.Ref] = true
@@ -124,11 +130,17 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 			seen[c.Ref] = true
 		}
 	}
-	out.Groups, out.Total = together(rows, seen, this)
+	// A child is sent no group, no total of the whole budget and no share
+	// of where the month's money went: those are the family's budget.
+	if !kid {
+		out.Groups, out.Total = together(rows, seen, this)
+	}
 	// A pot is shown for every month it was kept, so its history is judged
 	// by this month's sight of it.
 	out.Savings = savingsOverTime(rows, shown, this)
-	out.Went = wentShares(rows, seen, this)
+	if !kid {
+		out.Went = wentShares(rows, seen, this)
+	}
 	if out.Spending, err = s.dailySpending(ctx, this, local.Today, seen); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}

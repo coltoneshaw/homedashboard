@@ -75,8 +75,8 @@ func TestGroupsAddUpOnlyWhatTheReaderSees(t *testing.T) {
 			name:   "a child given his own category",
 			rules:  []rule{{"money.category.c-pocket", wire.VisibilityInput{Audience: "people"}}},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
-			groups: []group{{"money.group.g-kids", 25, 1}},
-			total:  &group{"money.budget", 25, 1},
+			// Nothing of the family's budget, not even a group or the whole
+			// as the child's one category adds up to: that is the child's own.
 		},
 		{
 			name: "the wall, a group given but one category in it held back",
@@ -177,6 +177,8 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 		rules  []rule
 		reader func(env *apitest.Env) *apitest.Client
 		sees   bool
+		// kid says the reader is a child, who is not told the category.
+		kid bool
 	}{
 		{name: "a parent", reader: func(env *apitest.Env) *apitest.Client { return env.AsParent(t) }, sees: true},
 		{name: "the wall", reader: func(env *apitest.Env) *apitest.Client { return env.AsDevice(t) }},
@@ -192,6 +194,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			rules:  []rule{{"money.ledger", wire.VisibilityInput{Audience: "people"}}},
 			reader: func(env *apitest.Env) *apitest.Client { return env.AsPerson(t, env.Person(t, "Philip").ID) },
 			sees:   true,
+			kid:    true,
 		},
 		{
 			name:   "another child, when it was given to one",
@@ -222,7 +225,7 @@ func TestTheLedgerIsSentOnlyToWhoMaySeeIt(t *testing.T) {
 			// three weeks out, never an amount.
 			if coming.Until != dates.Of(apitest.Now).AddDays(13).String() || len(coming.Items) != 2 ||
 				coming.Items[0].Payee != "Work" || !coming.Items[0].IsIncome || coming.Items[0].Every != "every_other_week" ||
-				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != "Home" {
+				coming.Items[1].Payee != "Rent" || coming.Items[1].IsIncome || coming.Items[1].Category != map[bool]string{false: "Home", true: ""}[tc.kid] {
 				t.Fatalf("coming: %+v", coming)
 			}
 			if review.Unapproved != 1 || review.Uncategorized != 2 || review.App != "YNAB" ||

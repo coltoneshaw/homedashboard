@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -45,6 +46,7 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 	if !sight.Can(false, ledgerThing) {
 		return out, nil
 	}
+	kid := auth.From(ctx).Kid()
 	rows, err := listScheduled(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
@@ -55,10 +57,17 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 		if r.ParentRef != "" || r.NextOn.Before(local.Today) || r.NextOn.After(until) {
 			continue
 		}
-		out.Items = append(out.Items, wire.MoneyComingItem{
+		item := wire.MoneyComingItem{
 			ID: r.Ref, Payee: r.PayeeName, On: kit.Date(r.NextOn), Category: r.CategoryName, Every: string(r.Every),
 			IsIncome: r.AmountMilli > 0,
-		})
+		}
+		// A child a parent gave the ledger to is told who is paid and when,
+		// and not which category of the family's budget it comes out of:
+		// that may be a sibling's, or the parents'.
+		if kid {
+			item.Category = ""
+		}
+		out.Items = append(out.Items, item)
 	}
 	return out, nil
 }
