@@ -3,7 +3,7 @@
 The path from a branch to a published release, for a person or an agent.
 
 ```text
-branch -> make check -> pull request (typed title) -> CI green -> squash merge -> release PR updates -> merge the release PR -> tag + draft release -> gate, build -> push image, publish release -> deploy (by hand, for now)
+branch -> make check -> pull request (typed title) -> CI green -> squash merge -> release PR updates -> merge the release PR -> tag + draft release -> gate, build -> push image, publish release -> bump proposed in the cluster repo -> a person merges it -> Flux applies
 ```
 
 An ordinary merge releases nothing. [release-please](https://github.com/googleapis/release-please) keeps one release pull request open that collects everything merged since the last release; merging that pull request is the release. Nobody picks a version number or pushes a tag by hand.
@@ -21,8 +21,9 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 - Merging is by auto-merge: `gh pr merge <n> --auto --squash`. GitHub merges the pull request once `go`, `web`, `image` and `e2e` are green. A red check is fixed on the branch, never merged around, and nobody uses an admin override.
 - A `docs:` or `test:` pull request that changes only docs or only tests needs no review. Its author turns on auto-merge when opening it.
 - Everything else gets one review. The reviewer who gives the last needed review turns on auto-merge in the same run and does not come back.
+- A pull request that needs a manual step when someone upgrades says `Upgrade step:` in its body and adds a section to `docs/upgrading.md`. Examples: a new secret key, a new config value, a migration that cannot go down, a manifest change to copy into the cluster repo.
 - When a pull request needs both a review and a security review, it is one run by one reviewer.
-- QA is after merge, on the try-out build. A PIN, money amounts and who sees what are checked before merge.
+- QA is after merge, on the staging build. It runs the stand-ins for YNAB and Google only and never holds a real account. A PIN, money amounts and who sees what are checked before merge.
 - A pull request behind main still merges. `gh pr update-branch <n>` brings one up to date; it does not resolve conflicts, which the owner fixes by merging main in.
 - After auto-merge is on, only a merge of main or a fix for a red check is pushed. Anything else turns auto-merge off (`gh pr merge <n> --disable-auto`) and goes back to review.
 - The release pull request is never set to auto-merge. Merging it is the owner's alone.
@@ -45,14 +46,22 @@ Merging the release pull request tags the commit `vX.Y.Z` and makes a draft GitH
 
 1. checks the tag is semver and on main,
 2. runs the gate on that commit (the same Makefile targets as CI),
-3. builds the image for `linux/amd64` and `linux/arm64` (the Raspberry Pi) with `VERSION` set to the tag, runs `homedashboard version` in each and checks it says the tag, and reports the tarball's sha256 as an output of the `image` job,
+3. builds the image for `linux/amd64` and `linux/arm64` with `VERSION` set to the tag, runs `homedashboard version` in each and checks it says the tag, and reports the tarball's sha256 as an output of the `image` job,
 4. and only when all of that is green, downloads the artifact by its id, checks the tarball against that output (not against a file in the artifact), then pushes `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z`, both platforms under one tag and digest, and publishes the release with the image's digest in its notes.
 
 A failed run publishes nothing. Fix the cause on main through a pull request; the next release pull request carries it.
 
 ## 4. Deploy
 
-Only a published release is deployed, by its tag or the digest in its notes, never a branch or a checkout. There is no staging or production yet, so release.yml has no deploy job, only a marked placeholder where one goes.
+Only a published release is deployed, by its tag and the digest in its notes, never a branch, `latest` or a checkout. Nothing in this repository touches a cluster, and `release.yml` has no deploy job. The deploy belongs to the cluster repo:
+
+1. The cluster repo names the image as `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`. The digest is the authority and the tag is for people. A bot there (Renovate or Flux image automation) proposes the bump when a release is published.
+2. A person reads the release notes and `docs/upgrading.md`, then merges the bump. Merging is the deploy, and Flux applies it. The init container migrates and the one pod is replaced (`Recreate`, a few seconds down).
+3. Rollback is a revert of that bump. If the release migrated, first run the newer image's `homedashboard-migrate down` to the older version, or restore the database. The notes say when a release migrates.
+
+The image package is public, so the cluster needs no pull secret. The deploy host is the real build's https name, for example `dashboard.example.com`. The staging build uses another name and runs only on the stand-ins (`MOCK_YNAB`, `MOCK_GOOGLE`). It never holds the household's YNAB or Google connection, because only one build may hold a YNAB token. README "Deploying on Kubernetes" has the cutover order.
+
+Not done yet: signing the image (a later pull request) and a change to the platforms: today the workflow builds amd64 and arm64 (section 3), and a later `ci:` pull request drops arm64.
 
 ## Release path hardening
 
