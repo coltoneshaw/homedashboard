@@ -144,11 +144,6 @@ interface WidgetSpec<Settings> {
   */
   needsModules?: readonly string[];
   /**
-  The tile still runs on sample content: a tick or a choice on it does not
-  stick. It says so in one line (`SampleNote`) until its module reads real data.
-  */
-  isSample?: boolean;
-  /**
   The notice types that are this tile's own, such as `house.doorbell`. What
   is up of those types is added to the tile's coral count. Name a type only
   when the tile does not already count the same things itself.
@@ -241,7 +236,6 @@ export interface Widget {
   The ids of other modules that must be on for it to be offered. Empty for most.
   */
   needsModules: readonly string[];
-  isSample: boolean;
   /**
   The integration keys it reads; with none on it is left out. Empty for most.
   */
@@ -283,7 +277,6 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,
     needsModules: spec.needsModules ?? [],
-    isSample: spec.isSample ?? false,
     needs: spec.needs ?? [],
     sampleOf: spec.sampleOf ?? [],
     notices: spec.notices ?? [],

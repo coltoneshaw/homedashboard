@@ -25,7 +25,6 @@ function parsePerson(raw: unknown): { personId: number } {
 
 export const personWidget = defineWidget({
   id: PERSON_TILE,
-  isSample: true,
   name: "A person's day",
   sizes: ['1x1', '1x2', '2x1'],
   parse: parsePerson,

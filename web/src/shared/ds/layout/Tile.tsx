@@ -124,7 +124,6 @@ export function Tile({
   const surface = isOff ? 'dashed' : owned;
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
-  const mark = frame?.mark;
   const panel = (
     <Panel
       p={tone === 'group' && !color ? 0 : 'lg'}
@@ -225,7 +224,6 @@ export function Tile({
     >
       {panel}
       {/* On the tile's top edge, outside its box: it takes no room from the title or the content. */}
-      {mark ? <Box className={pick(classes, 'mark')}>{mark}</Box> : null}
     </Indicator>
   );
 }
