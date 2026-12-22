@@ -180,7 +180,7 @@ Every other file has one owning step per phase. The files below are the ones mos
 |---|---|
 | A migration | A `-- +goose Down` that runs with rows present; a `registerRoundTrip` seeder; `make migrations-lock`. `TestEveryTableFollowsTheScheme`, `TestMigrationsRollAllTheWayDown` and `TestShippedMigrationsNeverChange` pass. Every invariant is in the schema as well as in validation. |
 | A wire type or a route | The type in the list in `internal/wire/wire_test.go`; `make types` and `make openapi` with the generated files committed; a builder in `web/src/test/wireFixtures.ts`. `TestEveryOperationHasACapability`, `TestEveryOperationEnforcesItsCapability`, `TestEveryWriteSaysWhatItTells`, `TestEveryOperationSaysWhoseItIs`, `TestASwitchedOffModuleDoesNotAnswer` and `TestOpenAPIDocumentIsCommitted` pass. Every write names what it tells with `kit.Tells`, `kit.Touches` or `kit.Quiet`. |
-| Backend behaviour | Tests in the module's own package through HTTP on `moduletest.New(t)`, each starting with `t.Parallel()`: the happy path, who is refused, each bad input, what was published (`env.Published`), and what a job does when the clock moves (`env.Clock.Advance`). |
+| Backend behavior | Tests in the module's own package through HTTP on `moduletest.New(t)`, each starting with `t.Parallel()`: the happy path, who is refused, each bad input, what was published (`env.Published`), and what a job does when the clock moves (`env.Clock.Advance`). |
 | A job | One `kit.Record` entry for each run that did something, with counts and never an amount or a title, asserted through `GET /logs`. A run that did nothing is quiet. |
 | A widget, a sheet, a published number or an Admin section | `make catalogue` with `docs/catalogue.json` committed. A widget also owes what `docs/widgets.md` asks: its kind, its `sizes`, its settings as fields, and a `preview` or `Preview`. |
 | A screen | A `renderModule` or `renderAdmin` test over `stubApi`, asserting what a person sees by role, label and text, with numbers hidden as well. |
@@ -223,7 +223,7 @@ Every step in every phase document has these fields, in this order:
 | **Runs with** | The steps it is in tandem with. |
 | **Owns** | Files and packages it creates or changes, and nobody else in the phase does. |
 | **May append to** | Registration lists (5.2) and generated files (5.1) it touches. |
-| **Must not touch** | The neighbouring files it will be tempted to change. |
+| **Must not touch** | The neighboring files it will be tempted to change. |
 | **Builds** | What exists when it is done, as a list. |
 | **Tests** | Named tests and what each proves. |
 | **Done** | Checkable statements. The last is always "`make check` is green". |
@@ -236,8 +236,8 @@ Review happens twice: each step, then the phase.
 
 1. The diff touches only what the step owns or may append to. Anything else is explained in the description or sent back.
 2. Each "Done" line is checked against the code and the tests, not against the description.
-3. The tests assert behaviour a person or a caller sees. A test that restates the implementation is sent back.
-4. The house rules hold: doc comments, `%w` errors, `ctx` on every call and query, handlers ending in `kit.Fail`, the design system's bases, no colour in a module, no clock read in a module.
+3. The tests assert behavior a person or a caller sees. A test that restates the implementation is sent back.
+4. The house rules hold: doc comments, `%w` errors, `ctx` on every call and query, handlers ending in `kit.Fail`, the design system's bases, no color in a module, no clock read in a module.
 5. A shared step names no goal, has its specimen and has amended its repo doc. A Goals step holds no other module's id.
 6. Generated files are fresh: the reviewer runs the generators and sees no diff.
 7. `make check` is green on the rebased branch.

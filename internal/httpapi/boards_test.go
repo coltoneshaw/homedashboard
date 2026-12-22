@@ -145,7 +145,7 @@ func TestBoardSchedule(t *testing.T) {
 		t.Fatalf("read back: board %+v, tiles %+v", got.Schedule, got.Items)
 	}
 
-	// Saving without schedules clears them: today's behaviour.
+	// Saving without schedules clears them: today's behavior.
 	apitest.WantStatus(t, put(nil, tile("a", nil)), http.StatusOK)
 	got = apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/today", nil))
 	if got.Schedule != nil || got.Items[0].Schedule != nil {

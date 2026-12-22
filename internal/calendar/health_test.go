@@ -38,7 +38,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 				return err
 			}
 			feedIDs[name] = f
-			title, place := "Soccer practice", "Rec centre"
+			title, place := "Soccer practice", "Rec center"
 			switch name {
 			case "Alex":
 				title = "Dentist"
@@ -88,7 +88,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 
 	// Not health yet: the place comes with the list; busy has none.
 	got := list()
-	if got["Soccer practice"].Location != "Rec centre" || got["Jo's check-up"].Location != "Children's clinic" ||
+	if got["Soccer practice"].Location != "Rec center" || got["Jo's check-up"].Location != "Children's clinic" ||
 		got["Busy"].Location != "" || !got["Busy"].IsMasked || got["Jo's check-up"].IsHealth {
 		t.Fatalf("before the mark: %+v", got)
 	}
@@ -111,7 +111,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 	if _, leaked := got["Jo's check-up"]; leaked || !ok || !appt.IsHealth || appt.Location != "" || appt.IsEditable {
 		t.Fatalf("the list with the mark: %+v", got)
 	}
-	if got["Soccer practice"].Location != "Rec centre" || got["Soccer practice"].IsHealth {
+	if got["Soccer practice"].Location != "Rec center" || got["Soccer practice"].IsHealth {
 		t.Fatalf("an ordinary entry: %+v", got["Soccer practice"])
 	}
 
@@ -121,7 +121,7 @@ func TestPlacesAndHealthEntriesFollowTheServersRule(t *testing.T) {
 		d.Link != "" || len(d.Guests) != 0 || d.Event.Sources[0].FeedName == "Health" {
 		t.Fatalf("a health event's detail: %+v", d)
 	}
-	if d := detail(eventIDs["Family"]); d.Event.Location != "Rec centre" || d.Location != "Rec centre" || d.Notes == "" || len(d.Guests) != 1 {
+	if d := detail(eventIDs["Family"]); d.Event.Location != "Rec center" || d.Location != "Rec center" || d.Notes == "" || len(d.Guests) != 1 {
 		t.Fatalf("an ordinary event's detail: %+v", d)
 	}
 	if d := detail(eventIDs["Alex"]); d.Event.Location != "" || d.Location != "" || d.Notes != "" || !d.Event.IsMasked {

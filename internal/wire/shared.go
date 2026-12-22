@@ -33,7 +33,7 @@ type TodoResult struct {
 	StarBalance int `json:"starBalance"`
 }
 
-// StarLight is one lit star in the bank, in the colour of whoever earned it.
+// StarLight is one lit star in the bank, in the color of whoever earned it.
 type StarLight struct {
 	// PersonID is absent for a star nobody in particular earned.
 	PersonID *int64 `json:"personId,omitempty"`

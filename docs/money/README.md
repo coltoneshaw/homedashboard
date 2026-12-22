@@ -75,7 +75,7 @@ internal/money          the sync (sync.go), the tables (queries.go), the screens
 
 **How much of a limit is used**: of what there was to spend this month (what is available, carried over or not, and what was spent), how much is spent. 100 is used up, which is fine; more is over, which is the only coral. Added up for a group or the whole budget (Left to spend), a limit brings only this month's money: what was spent, and of what is left no more than was set aside this month. YNAB's credit card payments and ready to assign are not spending and are not read.
 
-What was YNAB's alone and is gone from the tables: the flag colour and the matched transaction's id (the adapter deals with matched pairs itself).
+What was YNAB's alone and is gone from the tables: the flag color and the matched transaction's id (the adapter deals with matched pairs itself).
 
 ## 4. The screens
 
@@ -125,7 +125,7 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 | **2. The wall's money** (built) | groups and the whole budget as shares and metrics; left to spend, pots, one category, coming up, to review; "Transactions and bills" as a thing; Money board defaults | G2, G5, G6, G10 |
 | **3. The real numbers** | the unlocked-parent read and `money.numbers`; the budget's currency kept from the app | G3 |
 | **4. Asks and answers** | requests, decisions, check-in on the server (replacing `moneyStore.ts` samples), visibility per asker | G9 |
-| **5. Approving** | `source.Writer` (approve, categorise); YNAB asks for write scope, a parent reconnects | G4 |
+| **5. Approving** | `source.Writer` (approve, categorize); YNAB asks for write scope, a parent reconnects | G4 |
 | **6. Actual** | `internal/money/actual` against the sidecar; the "read from" setting; carry visibility rules by name on a switch; compose and deploy for the sidecar | G1 for Actual |
 | **7. The year** | the annual priorities: chosen groups against the year's plan, month marks; feeds "Our year" | G7 |
 

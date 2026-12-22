@@ -47,11 +47,11 @@ A dock runs along the bottom of every screen, because the bottom of a wall-mount
 
 - Drawn at 2560 x 1440, which is the 27-inch 4K screen at 1.5x scaling. One layout pixel is 0.23 mm, so a 64 px button is about 15 mm, a comfortable touch target.
 - Today holds four areas: everyone's day, dinner, this week, and a card per person. Other screens hold three or four blocks. Blocks should be full: bigger type and charts, not empty space.
-- Colour means a person: one colour each, yellow for the whole family, coral only for "needs attention".
+- Color means a person: one color each, yellow for the whole family, coral only for "needs attention".
 - Controls kids use sit in the bottom half. Glance information sits in the top half.
 - The home screen never shows dollar amounts. Money appears as words and bars ("week 2 of 5", "spent for December").
 - Type is sized for distance: clock and headline numbers 80 px and up, block titles 36 to 52 px, body text 24 px and up.
-- Seasonal themes are ready-made presets (Christmas, Valentine's, Easter, Halloween, birthdays). Each swaps the header banner, the colour scheme and the top decoration. Layout and person colours stay put.
+- Seasonal themes are ready-made presets (Christmas, Valentine's, Easter, Halloween, birthdays). Each swaps the header banner, the color scheme and the top decoration. Layout and person colors stay put.
 - Admin is the opposite: plain forms and tables on a laptop. See `requirements.md`, ADM-5 onward.
 
 ## 5. Goals
@@ -93,7 +93,7 @@ The kind is chosen by answering one question: how will we know it's going well?
 
 ### Status words
 
-Every goal shows one of three statuses, written out as well as coloured: **On track**, **Needs a push** (yellow), **Limit reached / Behind** (coral). "Make time" goals show an action instead when nothing is planned ("Plan one").
+Every goal shows one of three statuses, written out as well as colored: **On track**, **Needs a push** (yellow), **Limit reached / Behind** (coral). "Make time" goals show an action instead when nothing is planned ("Plan one").
 
 ### What the real data already says
 
@@ -106,7 +106,7 @@ Pulled from YNAB for 2026, with no amounts shown on screen:
 
 ## 5a. Stars and rewards
 
-- Every job ticked, by a kid or a parent, adds a star to one family bank, shown in the colour of whoever did it. A weekly job earns 1, a monthly job 3 (set in Admin).
+- Every job ticked, by a kid or a parent, adds a star to one family bank, shown in the color of whoever did it. A weekly job earns 1, a monthly job 3 (set in Admin).
 - Stars carry over. Nothing resets on Monday except the jobs.
 - The reward shop lists rewards with star prices (10 to 30 in the draft). The family spends together, with no PIN. The PIN only guards real money numbers.
 - A surprise spin costs 20 and can land on any reward on the wheel, including ones that cost more.

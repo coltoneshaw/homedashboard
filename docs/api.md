@@ -174,7 +174,7 @@ PUT /api/v1/modules/meals/settings
 { "settings": { "store": "Costco" } }
 ```
 
-The server keeps the object and hands it back; its shape is the module's. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognise. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
+The server keeps the object and hands it back; its shape is the module's. On screen it is read with `useModuleSettings('meals', parse)` from `shared/board/useModuleSettings.ts` (export it from `shared/board` when the first module uses it), where `parse` returns the defaults for anything it does not recognize. Give a setting its own table and endpoint once it has rows, an order, or something else that refers to it.
 
 ### Notices
 

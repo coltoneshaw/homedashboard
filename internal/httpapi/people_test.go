@@ -20,8 +20,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
-// personInput is a kid with a colour of their own, from their name: no two
-// people share a colour.
+// personInput is a kid with a color of their own, from their name: no two
+// people share a color.
 func personInput(name string) wire.PersonInput {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
@@ -49,12 +49,12 @@ func TestPeopleLifecycle(t *testing.T) {
 		t.Fatalf("events after create: %v", got)
 	}
 
-	// A colour is one person's: nobody else can be made with it, and the answer says so.
+	// A color is one person's: nobody else can be made with it, and the answer says so.
 	twin := personInput("Bea")
 	twin.Color = ada.Color
 	resp = apitest.Do(t, parent, http.MethodPost, "/api/v1/people", twin)
-	if said := apitest.WantProblem(t, resp, http.StatusConflict); said != "Someone else is already that colour." {
-		t.Fatalf("a taken colour: %q", said)
+	if said := apitest.WantProblem(t, resp, http.StatusConflict); said != "Someone else is already that color." {
+		t.Fatalf("a taken color: %q", said)
 	}
 
 	// Update: every field replaced, the optional ones cleared.
@@ -110,9 +110,9 @@ func TestPeopleValidation(t *testing.T) {
 		"no initial":             func(p *wire.PersonInput) { p.Initial = "" },
 		"a blank initial":        func(p *wire.PersonInput) { p.Initial = " " },
 		"an initial too long":    func(p *wire.PersonInput) { p.Initial = "ABC" },
-		"a colour name":          func(p *wire.PersonInput) { p.Color = "blue" },
-		"an upper-case colour":   func(p *wire.PersonInput) { p.Color = "#AABBCC" },
-		"a short colour":         func(p *wire.PersonInput) { p.Color = "#abc" },
+		"a color name":           func(p *wire.PersonInput) { p.Color = "blue" },
+		"an upper-case color":    func(p *wire.PersonInput) { p.Color = "#AABBCC" },
+		"a short color":          func(p *wire.PersonInput) { p.Color = "#abc" },
 		"an unknown role":        func(p *wire.PersonInput) { p.Role = "pet" },
 		"a birthday not a date":  func(p *wire.PersonInput) { p.Birthday = kit.Ptr("3 Feb 2019") },
 		"a birthday not real":    func(p *wire.PersonInput) { p.Birthday = kit.Ptr("2019-02-30") },
@@ -267,7 +267,7 @@ func TestWhosePINRules(t *testing.T) {
 		t.Fatalf("a refused change went through: %+v", stored)
 	}
 
-	// The rest of her is still any parent's to edit: her colour, her place.
+	// The rest of her is still any parent's to edit: her color, her place.
 	in = joInput()
 	in.SSOSubject = kit.Ptr("jo")
 	in.Color = "#abcdef"

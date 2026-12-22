@@ -6234,7 +6234,7 @@
         "type": "http"
       },
       "sso": {
-        "description": "Set by the sign-in proxy, and honoured only from it.",
+        "description": "Set by the sign-in proxy, and honored only from it.",
         "in": "header",
         "name": "X-authentik-username",
         "type": "apiKey"
@@ -7293,7 +7293,7 @@
         ]
       },
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe enrol link is shown once. It works once, for an hour.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe enroll link is shown once. It works once, for an hour.",
         "operationId": "create-device",
         "requestBody": {
           "content": {
@@ -11175,7 +11175,7 @@
     },
     "/session/device": {
       "post": {
-        "description": "Open to anyone.\n\nRedeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
+        "description": "Open to anyone.\n\nRedeems the code from an enroll link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401.",
         "operationId": "enroll-device",
         "requestBody": {
           "content": {
@@ -11209,7 +11209,7 @@
             "description": "Error"
           }
         },
-        "summary": "Enrol this browser as a device",
+        "summary": "Enroll this browser as a device",
         "tags": [
           "Session"
         ]

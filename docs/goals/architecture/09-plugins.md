@@ -314,7 +314,7 @@ So the week counts once, when the last job is done. 5 of 6 is not a tick.
 
 ### 2.4 What the goal does and does not do
 
-| Behaviour | Rule |
+| Behavior | Rule |
 |---|---|
 | The tile during the week | "5 of 6", then done. The seam cannot carry this today (2.7, point 1). |
 | It lists no jobs | The goal's tiles and the opened goal show the count and the record of weeks. The jobs are on Chores' own tiles. |

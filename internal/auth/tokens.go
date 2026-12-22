@@ -9,7 +9,7 @@ import (
 )
 
 // The prefixes say what a token is when one turns up in a log or a config
-// file, and let a secret scanner recognise it.
+// file, and let a secret scanner recognize it.
 const (
 	devicePrefix  = "hdd_"
 	servicePrefix = "hds_"

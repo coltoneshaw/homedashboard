@@ -147,7 +147,7 @@ func SecuritySchemes() map[string]*huma.SecurityScheme {
 		},
 		schemeSSO: {
 			Type: "apiKey", In: "header", Name: "X-authentik-username",
-			Description: "Set by the sign-in proxy, and honoured only from it.",
+			Description: "Set by the sign-in proxy, and honored only from it.",
 		},
 		schemeService: {
 			Type: "http", Scheme: "bearer",
