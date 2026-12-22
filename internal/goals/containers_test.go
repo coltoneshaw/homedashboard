@@ -94,7 +94,7 @@ func TestAHeadingWithOneGoalForEach(t *testing.T) {
 	if got := titles(detail.Goals); len(got) != 2 {
 		t.Fatalf("goals read back inside it: %v, want two", got)
 	}
-	if n := countOf(events(), "goal.changed"); n != 1 {
+	if n := eventCount(events(), "goal.changed"); n != 1 {
 		t.Errorf("one request published goal.changed %d times, want 1", n)
 	}
 
@@ -113,7 +113,7 @@ func TestAHeadingWithOneGoalForEach(t *testing.T) {
 }
 
 // countOf is how many of the published events are of a type.
-func countOf(events []string, name string) int {
+func eventCount(events []string, name string) int {
 	n := 0
 	for _, e := range events {
 		if strings.Contains(e, name) {
