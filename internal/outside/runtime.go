@@ -32,6 +32,8 @@ type Runtime struct {
 	access  map[int64]held
 	watched map[string]time.Time
 	busy    map[string]bool
+	locks   map[int64]*sync.Mutex
+	rotated map[int64]rotation
 }
 
 type held struct {
@@ -46,6 +48,7 @@ func NewRuntime(version, sealKey string) (*Runtime, error) {
 	r := &Runtime{
 		client: NewClient(version),
 		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{},
+		locks: map[int64]*sync.Mutex{}, rotated: map[int64]rotation{},
 	}
 	if sealKey == "" {
 		return r, nil
@@ -192,4 +195,63 @@ func (r *Runtime) End(key string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.busy, key)
+}
+
+// LockAccount takes one account's refresh lock and returns the way to give
+// it back. A refresh token that is used once must be traded by one caller at
+// a time, and its replacement saved before the next caller reads it.
+func (r *Runtime) LockAccount(account int64) (unlock func()) {
+	if r == nil {
+		return func() {}
+	}
+	r.mu.Lock()
+	l, ok := r.locks[account]
+	if !ok {
+		l = &sync.Mutex{}
+		r.locks[account] = l
+	}
+	r.mu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+type rotation struct{ replaces, sealed string }
+
+// HoldRotated keeps a sealed replacement refresh token that could not be
+// saved, with the sealed value in the database it replaces, so the next
+// refresh uses it and tries the save again.
+func (r *Runtime) HoldRotated(account int64, replaces, sealed string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rotated[account] = rotation{replaces: replaces, sealed: sealed}
+}
+
+// Rotated returns the sealed replacement held for an account, only while
+// the database still has the value it replaces. Anything else wrote the row
+// since (a reconnect), so the held one is stale and is dropped.
+func (r *Runtime) Rotated(account int64, current string) (string, bool) {
+	if r == nil {
+		return "", false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	held, ok := r.rotated[account]
+	if ok && held.replaces != current {
+		delete(r.rotated, account)
+		return "", false
+	}
+	return held.sealed, ok
+}
+
+// DropRotated forgets the held replacement once it is saved.
+func (r *Runtime) DropRotated(account int64) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.rotated, account)
 }

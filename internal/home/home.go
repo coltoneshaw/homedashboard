@@ -76,6 +76,9 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// GoalOffers are the things modules offer as goals, each with the id of
+	// its module.
+	GoalOffers []GoalOffer
 	// Visibles are the services with things a parent can show or hide, each
 	// with the id of its module.
 	Visibles []ModuleThings

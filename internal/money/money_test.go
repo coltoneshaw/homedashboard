@@ -586,3 +586,41 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("after disconnecting: %+v", got)
 	}
 }
+
+// Two requests that find the access token run out at the same moment must
+// trade the single-use refresh token once between them, not twice.
+func TestTwoRefreshesAtOnceTradeTheTokenOnce(t *testing.T) {
+	t.Parallel()
+	fake := &fakeYNAB{status: http.StatusOK}
+	ynab := httptest.NewServer(fake)
+	t.Cleanup(ynab.Close)
+	env := moduletest.New(t, apitest.WithOutside("https://api.ynab.com", ynab.URL), apitest.WithOutside("https://app.ynab.com", ynab.URL),
+		apitest.WithSecrets(map[string]map[string]string{money.Budget: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret}}))
+	apitest.Authorize(t, env.AsParent(t), money.Budget, "a-code")
+	env.Clock.Advance(3 * time.Hour)
+
+	parent := env.AsParent(t)
+	const callers = 6
+	statuses := make(chan int, callers)
+	var wg sync.WaitGroup
+	for range callers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/integrations/budget/fields/budget/choices", nil)
+			statuses <- resp.StatusCode
+		}()
+	}
+	wg.Wait()
+	close(statuses)
+	for status := range statuses {
+		if status != http.StatusOK {
+			t.Errorf("a caller got %d", status)
+		}
+	}
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	if !slices.Equal(fake.tokenCalls, []string{"authorization_code", "refresh_token"}) {
+		t.Fatalf("token calls: %v", fake.tokenCalls)
+	}
+}

@@ -1,0 +1,21 @@
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: homedashboard
+spec:
+  # Placeholder: match beekeeper's HTTPS entry point.
+  entryPoints: [websecure]
+  routes:
+    - match: Host(`home-staging.silverhollow.xyz`)
+      kind: Rule
+      middlewares:
+        # Placeholders: the Authentik middleware name, namespace and
+        # cross-namespace policy are not confirmed. See README.md.
+        - name: authentik-forward-auth-placeholder
+          namespace: authentik-placeholder
+      services:
+        - name: homedashboard
+          port: 8080
+  tls:
+    # Placeholder: match beekeeper's certificate secret or resolver.
+    secretName: homedashboard-staging-tls-placeholder
