@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { VisibilityRule, VisibleThing } from '@/lib/wire';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { VisibilityAdmin } from './VisibilityAdmin';
 
-const bare: Omit<VisibleThing, 'effective'>[] = [
+type Seed = Omit<VisibleThing, 'effective' | 'rule' | 'inheritedFrom'>;
+
+const seeds: Seed[] = [
   { id: 'calendar.feeds', name: 'Calendars', module: 'calendar', isOpen: true },
   {
     id: 'calendar.feed.1',
@@ -37,107 +39,182 @@ const bare: Omit<VisibleThing, 'effective'>[] = [
     parent: 'money.group.kids',
     isOpen: false,
   },
+  // Open, in a closed parent: the server's nearest-rule answer is the thing's own.
+  {
+    id: 'money.mine',
+    name: "A child's own Money",
+    module: 'money',
+    parent: 'money.budget',
+    isOpen: true,
+  },
 ];
 
-// What the server says is in force; these have no rules, so the thing's own isOpen.
-const things: VisibleThing[] = bare.map((t) => ({
-  ...t,
-  effective: { audience: t.isOpen ? 'everyone' : 'parents', personIds: [] },
-}));
-
 /**
-A server that keeps who sees what the way the real one does.
+A server that works out who sees what the way the real one does: the nearest
+rule on the thing and what it is in, and with none, the thing's own isOpen.
 */
-function visibilityServer() {
+function visibilityServer(options: { refusePut?: string } = {}) {
   let rules: VisibilityRule[] = [];
+  const puts: string[] = [];
+  const deletes: string[] = [];
+  const decide = (
+    seed: Seed,
+  ): { by?: string; audience: VisibilityRule['audience']; personIds: number[] } => {
+    let at: Seed | undefined = seed;
+    while (at) {
+      const id = at.id;
+      const rule = rules.find((each) => each.thing === id);
+      if (rule) return { by: id, audience: rule.audience, personIds: rule.personIds };
+      const parent: string | undefined = at.parent;
+      at = seeds.find((each) => each.id === parent);
+    }
+    return { audience: seed.isOpen ? 'everyone' : 'parents', personIds: [] };
+  };
+  const things = (): VisibleThing[] =>
+    seeds.map((seed) => {
+      const { by, ...effective } = decide(seed);
+      const rule = rules.find((each) => each.thing === seed.id);
+      return {
+        ...seed,
+        effective,
+        ...(rule && { rule }),
+        ...(by && by !== seed.id && { inheritedFrom: by }),
+      };
+    });
   stubApi({
-    'GET /visibility': () => ({ things, rules }),
+    'GET /visibility': () => ({ things: things(), rules }),
     'PUT /visibility/{thing}': ({ path, body }) => {
       const thing = path['thing'] ?? '';
+      puts.push(thing);
+      if (options.refusePut === thing) return refuse(403, 'Only a parent can do that.');
       rules = [
         ...rules.filter((rule) => rule.thing !== thing),
         { thing, audience: body.audience, personIds: body.personIds ?? [] },
       ];
-      return { things, rules };
+      return { things: things(), rules };
     },
     'DELETE /visibility/{thing}': ({ path }) => {
+      deletes.push(path['thing'] ?? '');
       rules = rules.filter((rule) => rule.thing !== path['thing']);
       return new Response(null, { status: 204 });
     },
   });
-  return { rules: () => rules };
+  return { rules: () => rules, puts, deletes };
 }
 
 const line = (name: string) => within(screen.getByRole('treeitem', { name }));
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const show = () => renderUi(<VisibilityAdmin />, { surface: 'admin' });
+
+async function openEditor(open: readonly string[], name: string) {
+  for (const each of open)
+    await userEvent.click(await screen.findByRole('button', { name: `Open ${each}` }));
+  await userEvent.click(await screen.findByRole('button', { name: `Change who sees ${name}` }));
+  return screen.findByRole('dialog', { name: `Who else sees ${name}` });
+}
 
 describe('VisibilityAdmin', () => {
-  it('lists what each module keeps as it arranges it, marked only where it differs', async () => {
+  it('draws what the server says each thing has, and where it comes from', async () => {
     visibilityServer();
-    renderUi(<VisibilityAdmin />, { surface: 'admin' });
-    // The calendars are the whole family's; the budget is the parents' and says nothing.
+    show();
     await screen.findByRole('treeitem', { name: 'Calendars' });
     expect(line('Calendars').getByLabelText('Everyone')).toBeVisible();
-    expect(line('Budget').queryByLabelText('Everyone')).toBeNull();
-    expect(screen.getByText(/Parents see everything/)).toBeVisible();
-    // What is under a line is folded away, and has what the line has.
-    expect(screen.queryByRole('treeitem', { name: 'Family' })).toBeNull();
+    expect(line('Budget').getByLabelText('Only parents')).toBeVisible();
     await click('Open Calendars');
-    expect(line('Family').queryByLabelText('Everyone')).toBeNull();
+    expect(line('Family').getByLabelText('Everyone')).toBeVisible();
     await click('Open Budget');
-    await click('Open Kids');
-    expect(screen.getByRole('treeitem', { name: 'Swimming' })).toBeVisible();
+    // An open child under a closed parent is what the server says, not what the parent is.
+    expect(line("A child's own Money").getByLabelText('Everyone')).toBeVisible();
+    expect(screen.getByText(/Parents see everything/)).toBeVisible();
   });
 
-  it('gives one thing to a child, and puts it back', async () => {
+  it.each([
+    ['a closed thing under a closed parent', ['Budget'], 'Kids', 'Only parents'],
+    ['an open thing under an open parent', ['Calendars'], 'Family', 'Everyone'],
+  ])('sends a pick that equals what it has: %s', async (_name, open, name, mark) => {
     const server = visibilityServer();
-    renderUi(<VisibilityAdmin />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));
-    await click('Open Kids');
-    await click('Change who sees Swimming');
-    const dialog = await screen.findByRole('dialog', { name: 'Who else sees Swimming' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Fi' }));
+    show();
+    const dialog = await openEditor(open, name);
+    expect(line(name).getByLabelText(mark)).toBeVisible();
+    if (mark === 'Everyone')
+      await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(server.rules()).toEqual([
-        { thing: 'money.category.swim', audience: 'people', personIds: [3] },
-      ]);
+      expect(server.puts).toEqual([name === 'Kids' ? 'money.group.kids' : 'calendar.feed.1']);
     });
-    // Saved, the dialog is gone and his face is on the line.
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(line('Swimming').getByText('F')).toBeInTheDocument();
-
-    await click('Change who sees Swimming');
-    const again = await screen.findByRole('dialog', { name: 'Who else sees Swimming' });
-    await userEvent.click(within(again).getByRole('button', { name: 'Fi' }));
-    await userEvent.click(within(again).getByRole('button', { name: 'Save' }));
-    // What it would have anyway is kept as no rule at all.
-    await waitFor(() => {
-      expect(server.rules()).toEqual([]);
-    });
+    expect(server.deletes).toEqual([]);
   });
 
-  it("keeps one calendar from the family while the rest stay everyone's", async () => {
+  it('pins an open child under a closed parent to parents only', async () => {
     const server = visibilityServer();
-    renderUi(<VisibilityAdmin />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Open Calendars' }));
-    await click('Change who sees Work');
-    const dialog = await screen.findByRole('dialog', { name: 'Who else sees Work' });
+    show();
+    const dialog = await openEditor(['Budget'], "A child's own Money");
     await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(server.rules()).toEqual([
-        { thing: 'calendar.feed.2', audience: 'parents', personIds: [] },
-      ]);
+      expect(server.rules()).toEqual([{ thing: 'money.mine', audience: 'parents', personIds: [] }]);
     });
-    expect(await line('Work').findByLabelText('Only parents')).toBeVisible();
+    expect(await line("A child's own Money").findByLabelText('Only parents')).toBeVisible();
+  });
+
+  it('says where a line gets its audience, and clears its own rule', async () => {
+    const server = visibilityServer();
+    show();
+    // Kids is given to a child; Swimming under it follows.
+    const first = await openEditor(['Budget'], 'Kids');
+    await userEvent.click(within(first).getByRole('button', { name: 'Fi' }));
+    await userEvent.click(within(first).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await click('Open Kids');
+    expect(line('Swimming').getByText('From Kids')).toBeVisible();
+
+    // A line with no rule of its own has nothing to clear.
+    const swim = await openEditor([], 'Swimming');
+    expect(within(swim).queryByRole('button', { name: "Use the page's setting" })).toBeNull();
+    await userEvent.click(within(swim).getByRole('button', { name: 'Cancel' }));
+
+    const kids = await openEditor([], 'Kids');
+    await userEvent.click(within(kids).getByRole('button', { name: "Use the page's setting" }));
+    await waitFor(() => {
+      expect(server.deletes).toEqual(['money.group.kids']);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.rules()).toEqual([]);
+    expect(line('Swimming').queryByText('From Kids')).toBeNull();
+  });
+
+  it("shows the server's sentence on a refusal and keeps the choice", async () => {
+    const server = visibilityServer({ refusePut: 'calendar.feed.2' });
+    show();
+    const dialog = await openEditor(['Calendars'], 'Work');
+    await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Only a parent can do that.')).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Who else sees Work' })).toBeVisible();
+    expect(within(dialog).getByRole('switch', { name: /Everyone/ })).not.toBeChecked();
+    expect(server.rules()).toEqual([]);
+  });
+
+  it('cannot send twice on a double tap', async () => {
+    const server = visibilityServer();
+    show();
+    const dialog = await openEditor(['Calendars'], 'Work');
+    await userEvent.click(within(dialog).getByRole('switch', { name: /Everyone/ }));
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await userEvent.dblClick(save);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(server.puts).toEqual(['calendar.feed.2']);
   });
 
   it('gives several picked lines to a child in one go', async () => {
     const server = visibilityServer();
-    renderUi(<VisibilityAdmin />, { surface: 'admin' });
+    show();
     await userEvent.click(await screen.findByRole('button', { name: 'Open Budget' }));
     await click('Open Kids');
     await click('Pick several');
@@ -148,12 +225,11 @@ describe('VisibilityAdmin', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Wren' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(server.rules().map((rule) => rule.thing)).toEqual([
-        'money.category.swim',
+      expect(server.puts.toSorted((a, b) => a.localeCompare(b))).toEqual([
         'money.category.camp',
+        'money.category.swim',
       ]);
     });
-    // Saved, picking is over.
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });
