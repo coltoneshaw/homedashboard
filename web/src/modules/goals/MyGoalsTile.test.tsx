@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type * as Board from '@/shared/board';
+import { NumbersHiddenContext } from '@/shared/ds';
 import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
@@ -40,6 +41,31 @@ describe('MyGoalsView', () => {
     renderUi(<MyGoalsView goals={goals.slice(0, 2)} rollup={rollup} personId={1} size={size} />);
     for (const text of seen) expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     for (const text of unseen) expect(screen.queryByText(text)).toBeNull();
+  });
+
+  it.each([
+    { name: 'numbers shown: the streak reads as its count', hidden: false },
+    { name: 'numbers hidden: the streak is a mark, not its count', hidden: true },
+  ])('draws the 1x1 streak through Figure, $name', ({ hidden }) => {
+    const [books, ...rest] = goals;
+    if (!books) throw new Error('fixture has goals');
+    const streaked = {
+      ...books,
+      tracks: books.tracks.map((track) =>
+        track.personId === 1 ? { ...track, streak: { count: 5, best: 5, label: '5 wk' } } : track,
+      ),
+    };
+    renderUi(
+      <NumbersHiddenContext value={hidden}>
+        <MyGoalsView goals={[streaked, ...rest]} rollup={rollup} personId={1} size="1x1" />
+      </NumbersHiddenContext>,
+    );
+    if (hidden) {
+      expect(screen.queryByText('5 wk')).toBeNull();
+      expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
+    } else {
+      expect(screen.getByText('5 wk')).toBeVisible();
+    }
   });
 
   it('says how many more when the tile is full', () => {

@@ -132,7 +132,11 @@ export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsVi
             <Badge tone={rollupTones[rollup.tone]}>{rollup.label}</Badge>
           </Group>
         )}
-        {streak ? <Text size="sm">{streak.label}</Text> : null}
+        {streak ? (
+          <Text size="sm">
+            <Figure>{streak.label}</Figure>
+          </Text>
+        ) : null}
         {next ? (
           <Stack gap={0}>
             <Text size="sm" tone="quiet">
