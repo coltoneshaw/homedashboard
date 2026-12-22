@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -86,12 +87,21 @@ type Server struct {
 	// draining is set when the process has been told to stop: readiness
 	// answers 503 so the load balancer stops sending new requests.
 	draining atomic.Bool
+	// streamsEnd is closed by EndStreams; every open event stream returns
+	// when it is. Requests keep their own context, so only streams stop.
+	streamsEnd chan struct{}
+	endOnce    sync.Once
 }
 
 // Drain makes the health endpoint answer 503 from now on. The process calls
 // it on SIGTERM, then waits before it closes the listener, so the cluster
 // takes the pod out of rotation before a request can be refused.
 func (s *Server) Drain() { s.draining.Store(true) }
+
+// EndStreams ends every open event stream and any opened later. The process
+// calls it after the drain and before it waits for requests, which carry no
+// cancellation of their own and finish on their own time.
+func (s *Server) EndStreams() { s.endOnce.Do(func() { close(s.streamsEnd) }) }
 
 // New builds a Server.
 func New(d Deps) *Server {
@@ -100,16 +110,17 @@ func New(d Deps) *Server {
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Server{
-		home:      d.Home,
-		db:        d.Home.DB,
-		clock:     d.Home.Clock,
-		bus:       d.Home.Bus,
-		log:       log,
-		version:   d.Home.Version,
-		pingEvery: defaultPingEvery,
-		mods:      d.Modules,
-		auth:      d.Auth,
-		ui:        d.UI,
+		home:       d.Home,
+		db:         d.Home.DB,
+		clock:      d.Home.Clock,
+		bus:        d.Home.Bus,
+		log:        log,
+		version:    d.Home.Version,
+		pingEvery:  defaultPingEvery,
+		mods:       d.Modules,
+		auth:       d.Auth,
+		ui:         d.UI,
+		streamsEnd: make(chan struct{}),
 	}
 }
 

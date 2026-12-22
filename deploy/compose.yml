@@ -39,6 +39,10 @@ services:
         VERSION: ${VERSION:-dev}
     image: ${IMAGE:-homedashboard:latest}
     restart: unless-stopped
+    # Above SHUTDOWN_TIMEOUT (15s by default) so a request in flight can finish
+    # before Docker kills the container. There is no drain: nothing routes
+    # around a single container. Raise it with SHUTDOWN_TIMEOUT.
+    stop_grace_period: 30s
     depends_on:
       db:
         condition: service_healthy

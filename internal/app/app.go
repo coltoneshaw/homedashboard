@@ -52,6 +52,9 @@ type App struct {
 	// drainWait returns what ends the drain. Nil means a timer of DrainDelay;
 	// a test sets it to end the drain on its own signal.
 	drainWait func(time.Duration) <-chan time.Time
+	// wrap, when set, wraps the handler Run serves. Tests put a slow route in
+	// front of the real ones.
+	wrap func(http.Handler) http.Handler
 
 	api *httpapi.Server
 }
@@ -251,16 +254,13 @@ const migrationPoll = 2 * time.Second
 // background jobs until ctx ends, then shuts all three down, giving in-flight requests the configured time to finish.
 func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	// Building the handler calls nothing that waits; each request brings its
-	// own context, taken from BaseContext below.
+	// own context, which nothing cancels but the client leaving.
 	handler := a.Handler() //nolint:contextcheck // see above: nothing here takes a context
+	if a.wrap != nil {
+		handler = a.wrap(handler)
+	}
 	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
-	// Requests inherit the process context, so an open event stream ends when
-	// the server is told to stop instead of holding the shutdown open.
-	// It outlives the process context by the drain, so a stream that
-	// reconnects during the drain is not cut off at once.
-	streamCtx, endStreams := context.WithCancel(context.WithoutCancel(ctx))
-	defer endStreams()
-	srv.BaseContext = func(net.Listener) context.Context { return streamCtx }
+	defer a.api.EndStreams()
 
 	if err := a.Modules.Start(ctx); err != nil {
 		return err
@@ -297,7 +297,9 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	case err := <-errc:
 		return fmt.Errorf("serve: %w", err)
 	}
-	endStreams()
+	// Only the event streams end here. A request in flight keeps an
+	// uncanceled context and has the shutdown timeout to finish.
+	a.api.EndStreams()
 	// The process context is already done; shutdown needs one of its own.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.Config.ShutdownTimeout)
 	defer cancel()

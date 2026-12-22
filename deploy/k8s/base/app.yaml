@@ -21,8 +21,9 @@ spec:
       automountServiceAccountToken: false
       # Keeps HOMEDASHBOARD_* service variables out of the environment.
       enableServiceLinks: false
-      # Above the 5s drain (DRAIN_DELAY: readiness answers 503 before the
-      # listener closes) plus the 15s SHUTDOWN_TIMEOUT. Raise it if either does.
+      # Above the 5s drain (DRAIN_DELAY below: readiness answers 503 before
+      # the listener closes) plus the 15s SHUTDOWN_TIMEOUT. Raise it if either
+      # does.
       terminationGracePeriodSeconds: 30
       securityContext:
         runAsNonRoot: true
@@ -69,6 +70,9 @@ spec:
           env:
             - name: MIGRATE_ON_START
               value: "false"
+            # Time for the readiness probe to fail and traffic to move.
+            - name: DRAIN_DELAY
+              value: 5s
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
