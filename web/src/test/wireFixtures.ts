@@ -823,6 +823,19 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       }),
     ],
     total: moneyGroup({ id: 'money.budget', name: 'The whole budget', percent: 61 }),
+    spending: [
+      { day: 1, percent: 40, level: 2 },
+      { day: 2, percent: 0, level: 0 },
+      { day: 3, percent: 100, level: 4 },
+    ],
+    savings: [
+      { month: '2026-11-01', ofHighest: 90, ofTarget: 38 },
+      { month: '2026-12-01', ofHighest: 100, ofTarget: 42 },
+    ],
+    went: [
+      { id: 'money.category.c-groceries', name: 'Groceries', percent: 70 },
+      { id: 'money.category.c-eating', name: 'Eating out', percent: 30 },
+    ],
     ...overrides,
   };
 }
