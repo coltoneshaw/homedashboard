@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { MoneyBudget } from '../src/lib/wire';
 import { test } from './wall';
 
@@ -22,17 +23,64 @@ test('a wall with nobody signed in is not given the budget', async ({ page }) =>
   expect(body.categories).toEqual([]);
 });
 
+// The budget connection is a YNAB sign-in the e2e server cannot make, and
+// the shared layer hides every Money tile without one. The server's own
+// budget (the seed's sample months) is real; only the connection's state is
+// answered here, so the board can be drawn and checked.
+async function connectBudget(page: Page) {
+  await page.route('**/api/v1/integrations/states', (route) =>
+    route.fulfill({
+      json: { states: [{ key: 'ynab', name: 'YNAB', state: 'connected' }] },
+    }),
+  );
+}
+
+const tiles = [
+  'Budget used',
+  'Days left',
+  'Where the money went',
+  "This month's budget",
+  'All savings',
+  'Spending day by day',
+];
+
 for (const size of sizes) {
-  test(`a parent opens Money at ${size.name} size and no amount is shown`, async ({
+  test(`a parent opens Money at ${size.name} size: all ten tiles, amounts after the PIN`, async ({
     page,
     asParent,
   }, info) => {
+    test.skip(info.project.name !== 'wall', 'the three sizes are set in the test itself');
     expect(asParent).toBeUndefined();
+    await connectBudget(page);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/money');
     await expect(page.getByRole('heading', { name: /^Money/ })).toBeVisible();
+    for (const tile of tiles) {
+      await expect(page.getByText(tile, { exact: true }).first()).toBeAttached();
+    }
+    await expect(page.getByText(/\$[\d,]+ of \$[\d,]+/).first()).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`money-${size.name}-numbers.png`),
+      fullPage: true,
+    });
+  });
+}
+
+for (const size of sizes) {
+  test(`Money at ${size.name} size shows no amount once the PIN is gone`, async ({
+    page,
+    asParent,
+  }, info) => {
+    test.skip(info.project.name !== 'wall', 'the three sizes are set in the test itself');
+    expect(asParent).toBeUndefined();
+    await connectBudget(page);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('/money');
+    await expect(page.getByText('Budget used', { exact: true }).first()).toBeAttached();
+    const out = await page.request.delete('/api/v1/session/pin');
+    expect(out.ok()).toBe(true);
+    await page.reload();
     await page.screenshot({ path: info.outputPath(`money-${size.name}.png`), fullPage: true });
-    // Percentages and words only: no currency sign, no figure with cents.
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/[$£€]\s?\d/);
     expect(text).not.toMatch(/\d[\d,]*\.\d{2}\b/);

@@ -36,9 +36,6 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
   return (
     <WidgetTile
       label="This month's budget"
-      {...(budget.data && {
-        hint: `Day ${budget.data.day} of ${budget.data.days} · the line is today`,
-      })}
       query={budget}
       isEmpty={(data) => byAttention(data.categories).length === 0}
       emptyTitle="No budget to show"
@@ -50,6 +47,10 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
         const shown = categories.slice(0, room);
         return (
           <>
+            <Text
+              size="sm"
+              tone="quiet"
+            >{`Day ${data.day} of ${data.days} · the line is today`}</Text>
             <Text tone={over > 0 ? 'attention' : 'quiet'} kind="strong">
               {over > 0
                 ? `${over} of ${categories.length} at their limit`
@@ -418,7 +419,7 @@ export function SavingsTile() {
             )}
             <AreaChart
               h="100%"
-
+              mih="9em"
               data={data.savings}
               dataKey="month"
               series={[{ name: 'ofHighest', label: 'Saved', color: 'teal.6' }]}

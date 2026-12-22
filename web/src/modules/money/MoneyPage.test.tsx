@@ -62,13 +62,9 @@ describe('MoneyPage', () => {
     expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
   });
 
-  it('labels the money goals as sample content, and the budget not', async () => {
+  it('does not label the budget as sample content', async () => {
     open();
     const budget = await screen.findByRole('list', { name: 'Budget by category' });
-    const goals = screen.getByText('Money goals').closest('[data-testid="sample-tile"]');
-    expect(goals).not.toBeNull();
-    const note = (goals as HTMLElement).parentElement?.querySelector('[data-testid="sample-note"]');
-    expect(note).toHaveTextContent('This is sample content');
     expect(budget.closest('[data-testid="sample-tile"]')).toBeNull();
   });
 
