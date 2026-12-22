@@ -75,18 +75,43 @@ describe('the enroll link', () => {
   });
 
   it.each([
-    { case: 'a token the server refuses', route: '/enroll#not-a-token', asked: 1 },
-    { case: 'no token at all', route: '/enroll', asked: 0 },
-    { case: 'an empty token', route: '/enroll#', asked: 0 },
-  ])('says what to do with $case', async ({ route, asked }) => {
+    { case: 'a trailing dot', hash: `#${TOKEN}.` },
+    { case: 'a trailing line break', hash: `#${TOKEN}%0A` },
+    { case: 'a raw newline', hash: `#${TOKEN}\n` },
+    { case: 'quotes around it', hash: `#%22${TOKEN}%22` },
+    { case: 'plain quotes and a space', hash: `#"${TOKEN}" ` },
+  ])('redeems the clean token given $case', async ({ hash }) => {
     const { sent } = server();
-    open(route);
+    open(`/enroll${hash}`);
+    await waitFor(() => {
+      expect(address()).toHaveTextContent(/^\/today$/);
+    });
+    expect(sent).toEqual([TOKEN]);
+  });
+
+  it('says a refused token does not work', async () => {
+    const { sent } = server();
+    open('/enroll#not-a-token');
     expect(
       await screen.findByText('This link does not work. Ask a parent for a new link.'),
     ).toBeVisible();
     expect(address()).toHaveTextContent(/^\/enroll$/);
-    expect(sent).toHaveLength(asked);
+    expect(sent).toEqual(['not-a-token']);
     expect(document.body.textContent).not.toContain('not-a-token');
+  });
+
+  it.each([
+    { case: 'no hash', route: '/enroll' },
+    { case: 'an empty hash', route: '/enroll#' },
+    { case: 'a hash of only junk', route: '/enroll#%22.%22%0A' },
+  ])('says the link has no code, given $case, and asks nothing', async ({ route }) => {
+    const { sent } = server();
+    open(route);
+    expect(await screen.findByText('This link has no code')).toBeVisible();
+    expect(screen.getByText('Open the whole link, or ask a parent for a new one.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add this screen' })).toBeVisible();
+    expect(address()).toHaveTextContent(/^\/enroll$/);
+    expect(sent).toHaveLength(0);
   });
 
   it('shows the loading state while the server answers', async () => {
