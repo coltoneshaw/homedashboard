@@ -135,7 +135,7 @@ function OpenBoardSheet({
         layout={layout}
         isArranging={isArrangingNow}
         rows="fit"
-        columns={{ base: 1, sm: 2, lg: 6 }}
+        most={6}
         isFixed={isFixed}
         {...(subject && { subject })}
         {...(suggests && { suggests })}

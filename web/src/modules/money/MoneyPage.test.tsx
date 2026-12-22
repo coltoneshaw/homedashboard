@@ -70,7 +70,9 @@ describe('MoneyPage', () => {
   it('does not label the budget as sample content', async () => {
     open();
     const budget = await screen.findByRole('list', { name: 'Budget by category' });
-    expect(budget.closest('[data-testid="sample-tile"]')).toBeNull();
+    const tile = budget.closest('[data-sized]');
+    expect(tile).not.toBeNull();
+    expect(within(tile as HTMLElement).queryByText('Sample')).not.toBeInTheDocument();
   });
 
   it('shows a reader who was given one category that category and nothing else', async () => {

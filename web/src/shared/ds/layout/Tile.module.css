@@ -13,6 +13,21 @@ has, so on a phone, where the grid is one column, every tile is one cell wide.
   grid-row: span var(--tile-rows);
 }
 
+/* A tile in a board's place keeps what is in it inside its own box. */
+.placed {
+  position: relative;
+  overflow: hidden;
+}
+
+/* A board's mark on a tile with no label row: in the corner, over the padding. */
+.mark {
+  position: absolute;
+  top: var(--mantine-spacing-xs);
+  right: var(--mantine-spacing-xs);
+  z-index: 1;
+  line-height: 0;
+}
+
 /* While a board is being arranged a tile is something to pick up, not to read. */
 .tile[data-arranging] {
   cursor: grab;
