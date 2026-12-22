@@ -29,12 +29,15 @@ import {
   MealCard,
   MealWeek,
   MonthGrid,
+  SpendCalendar,
   Notice,
   NumbersHiddenContext,
   PaceBar,
   PageBar,
   Panel,
   PersonAvatar,
+  PeriodLabel,
+  PeriodNav,
   PersonCard,
   MoreForParents,
   PinPad,
@@ -52,6 +55,12 @@ import {
   TextLink,
   ThemedMantine,
   TickRow,
+  ViewSwitcher,
+  CategoryBars,
+  ListRow,
+  RowList,
+  countOf,
+  rowsForSize,
   Tile,
   TileGrid,
   Title,
@@ -123,10 +132,7 @@ const stockFilters: FilterField[] = [
     kind: 'many',
     key: 'aisle',
     label: 'Aisle',
-    options: ['Fridge', 'Pantry', 'Freezer'].map((each) => ({
-      value: each,
-      label: each,
-    })),
+    options: ['Fridge', 'Pantry', 'Freezer'].map((each) => ({ value: each, label: each })),
   },
   {
     kind: 'pick',
@@ -167,26 +173,10 @@ interface PlantDraft {
 
 const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'text', key: 'name', label: 'Name', isRequired: true },
-  {
-    kind: 'select',
-    key: 'room',
-    label: 'Room',
-    options: ['Kitchen', 'Porch', 'Office'],
-  },
-  {
-    kind: 'number',
-    key: 'dryAfterDays',
-    label: 'Water every so many days',
-    min: 1,
-    max: 30,
-  },
+  { kind: 'select', key: 'room', label: 'Room', options: ['Kitchen', 'Porch', 'Office'] },
+  { kind: 'number', key: 'dryAfterDays', label: 'Water every so many days', min: 1, max: 30 },
   { kind: 'switch', key: 'isIndoors', label: 'Lives indoors' },
-  {
-    kind: 'people',
-    key: 'waterers',
-    label: 'Who waters it',
-    people: samplePeople,
-  },
+  { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
   {
     kind: 'choices',
     key: 'care',
@@ -195,37 +185,29 @@ const plantFields: readonly FormField<PlantDraft>[] = [
     options: [
       { value: 'mist', label: 'Misting' },
       { value: 'feed', label: 'Feed in spring', group: 'Through the year' },
-      {
-        value: 'repot',
-        label: 'Repot every other year',
-        group: 'Through the year',
-      },
+      { value: 'repot', label: 'Repot every other year', group: 'Through the year' },
       { value: 'sun', label: 'Full sun', group: 'Where it sits' },
-      {
-        value: 'shade',
-        label: 'Out of the afternoon sun',
-        group: 'Where it sits',
-      },
+      { value: 'shade', label: 'Out of the afternoon sun', group: 'Where it sits' },
       { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
     ],
   },
 ];
-const [colton, haley, philip, winston] = samplePeople;
+const [alex, jo, fi, wren] = samplePeople;
 
 // The made-up family the list specimen is drawn for, in the sample colours.
 const listFamily = [
-  { name: 'Alex', color: colton.color },
-  { name: 'Jo', color: haley.color },
-  { name: 'Finn', color: philip.color },
-  { name: 'Wren', color: winston.color },
+  { name: 'Alex', color: alex.color },
+  { name: 'Jo', color: jo.color },
+  { name: 'Finn', color: fi.color },
+  { name: 'Wren', color: wren.color },
 ] as const;
 // The made-up family the dock is drawn for, as nobody here, Finn here by his
 // face, and Alex here acting for Finn.
 const dockFamily = [
-  { id: 1, name: 'Alex', color: colton.color, left: 0 },
-  { id: 2, name: 'Jo', color: haley.color, left: 1 },
-  { id: 3, name: 'Finn', color: philip.color, left: 2 },
-  { id: 4, name: 'Wren', color: winston.color, left: 0 },
+  { id: 1, name: 'Alex', color: alex.color, left: 0 },
+  { id: 2, name: 'Jo', color: jo.color, left: 1 },
+  { id: 3, name: 'Finn', color: fi.color, left: 2 },
+  { id: 4, name: 'Wren', color: wren.color, left: 0 },
 ] as const;
 const dockHere = [{}, { personId: 3 }, { personId: 1, actingForId: 3 }] as const;
 const listHeadings = ['Kitchen', 'Garden', 'Garage', 'Bedrooms', 'Outside'] as const;
@@ -240,9 +222,7 @@ const listGroups = listHeadings.map((heading, group) => ({
       name: `Thing ${String(number)}`,
       people: [listFamily[(group + index) % listFamily.length] ?? listFamily[0]],
       words: listWords[index % listWords.length] ?? '',
-      ...(index === 2 && {
-        badge: { tone: 'attention' as const, label: 'Late' },
-      }),
+      ...(index === 2 && { badge: { tone: 'attention' as const, label: 'Late' } }),
       ...(index === 5 && { badge: { tone: 'good' as const, label: 'Done' } }),
     };
   }),
@@ -295,12 +275,7 @@ const sampleTrendPercent = [
 
 const sampleSteps = [
   { id: 1, label: 'Pick a date with Jo', state: 'done' },
-  {
-    id: 2,
-    label: 'Ask Alex to book the hall',
-    state: 'next',
-    note: 'by Sat 20 Dec',
-  },
+  { id: 2, label: 'Ask Alex to book the hall', state: 'next', note: 'by Sat 20 Dec' },
   { id: 3, label: 'Send the invites', state: 'open' },
   { id: 4, label: 'Order the cake', state: 'open' },
   { id: 5, label: 'Hang the banner', state: 'open' },
@@ -317,6 +292,7 @@ export function DesignPage() {
   const [search] = useSearchParams();
   const preset = presets.find((candidate) => candidate.key === search.get('preset')) ?? presets[0];
   const [done, setDone] = useState<Record<string, boolean>>({ bed: true });
+  const [view, setView] = useState('week');
   const [isReading, setIsReading] = useState(false);
   const [openRow, setOpenRow] = useState<string>();
   const [narrowedTo, setNarrowedTo] = useState<Record<string, string | string[]>>({
@@ -338,10 +314,7 @@ export function DesignPage() {
   const toggle = (id: string, isDone: boolean) => {
     setDone((previous) => ({ ...previous, [id]: isDone }));
   };
-  const todos = sampleTodos.map((todo) => ({
-    ...todo,
-    isDone: done[todo.id] ?? false,
-  }));
+  const todos = sampleTodos.map((todo) => ({ ...todo, isDone: done[todo.id] ?? false }));
 
   return (
     <ThemedMantine surface={preset}>
@@ -368,17 +341,9 @@ export function DesignPage() {
               time="10:05"
               date="Monday, December 14"
               pills={[
-                {
-                  id: 'weather',
-                  label: '34° · snow after 4',
-                  icon: <Icon of={IconSnowflake} />,
-                },
-                { id: 'away', label: 'Colton away Wed and Thu' },
-                {
-                  id: 'ahead',
-                  label: 'Start the crock pot by 9',
-                  isUrgent: true,
-                },
+                { id: 'weather', label: '34° · snow after 4', icon: <Icon of={IconSnowflake} /> },
+                { id: 'away', label: 'Alex away Wed and Thu' },
+                { id: 'ahead', label: 'Start the crock pot by 9', isUrgent: true },
               ]}
             />
           </Specimen>
@@ -393,7 +358,7 @@ export function DesignPage() {
               <DinnerBlock
                 title="Chicken fajitas"
                 facts={['30 minutes', 'Start at 5:30']}
-                cook={haley}
+                cook={jo}
                 onRecipe={() => undefined}
               />
             </Specimen>
@@ -520,6 +485,18 @@ export function DesignPage() {
           >
             <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
           </Specimen>
+          <Specimen
+            name="SpendCalendar"
+            use="A month as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are dashed, today is ringed. The caller says what the picture means."
+          >
+            <SpendCalendar
+              month={'2026-12-01'}
+              passedDays={14}
+              today={14}
+              levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
+              label="Sample activity on each day of December"
+            />
+          </Specimen>
         </Tile>
 
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
@@ -542,8 +519,36 @@ export function DesignPage() {
                 onChange={(isDone) => {
                   toggle('run', isDone);
                 }}
-                color={haley.color}
+                color={jo.color}
                 aside={<Badge tone="family">Weekly</Badge>}
+              />
+            </Specimen>
+            <Specimen
+              name="RowList"
+              use="The rows of a list tile: a name, a detail, a value at the end, and 'And N more' when the tile is too small for them all. rowsForSize says how many fit; countOf says '1 transaction' or '3 transactions'."
+            >
+              <RowList label="Pots" total={5}>
+                {['Holiday', 'Car'].slice(0, rowsForSize('2x1', [3, 7, 11])).map((name, index) => (
+                  <ListRow
+                    key={name}
+                    name={name}
+                    detail={countOf(index + 1, 'transaction')}
+                    value={<Badge tone="plain">{index === 0 ? '50%' : '80%'}</Badge>}
+                  />
+                ))}
+              </RowList>
+            </Specimen>
+            <Specimen
+              name="CategoryBars"
+              use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal colour otherwise. An amount shows only for a row that has one."
+            >
+              <CategoryBars
+                label="Sample limits"
+                categories={[
+                  { id: 'a', name: 'Alpha', percent: 40, amount: '40 of 100' },
+                  { id: 'b', name: 'Beta', percent: 90, amount: '90 of 100' },
+                  { id: 'c', name: 'Gamma', percent: 120, amount: '120 of 100' },
+                ]}
               />
             </Specimen>
             <Specimen
@@ -557,7 +562,7 @@ export function DesignPage() {
                 onChange={(isDone) => {
                   toggle('dogs', isDone);
                 }}
-                color={philip.color}
+                color={fi.color}
               />
             </Specimen>
             <Specimen
@@ -565,8 +570,8 @@ export function DesignPage() {
               use="One person's corner of Today: what is left for them and one goal, on their colour."
             >
               <PersonCard
-                name={philip.name}
-                color={philip.color}
+                name={fi.name}
+                color={fi.color}
                 todos={todos}
                 onToggle={toggle}
                 goal="Read 20 books · 12 done"
@@ -581,7 +586,7 @@ export function DesignPage() {
               use="Reach a number you can count: one box per book, run or week."
             >
               <Segments total={20} filled={12} label="Read 20 books" />
-              <Segments total={3} filled={1} label="Move 3 a week" color={colton.color} size="lg" />
+              <Segments total={3} filled={1} label="Move 3 a week" color={alex.color} size="lg" />
             </Specimen>
             <Specimen
               name="CountStrip"
@@ -611,7 +616,7 @@ export function DesignPage() {
               name="MarkRow"
               use="Keep a rhythm: a box per day or month, filled when it happened, coral when it was missed."
             >
-              <MarkRow marks={sampleWeekMarks} label="Workouts this week" color={colton.color} />
+              <MarkRow marks={sampleWeekMarks} label="Workouts this week" color={alex.color} />
               <MarkRow marks={sampleYearMarks} label="Date nights this year" />
               <MarkRow marks={sampleBackfilledMarks} label="Piano practice, by week" />
             </Specimen>
@@ -619,7 +624,7 @@ export function DesignPage() {
               name="Ladder"
               use="Follow a plan: steps that climb to a finish. The dark step is this week."
             >
-              <Ladder steps={sampleLadder} label="Half marathon training" color={haley.color} />
+              <Ladder steps={sampleLadder} label="Half marathon training" color={jo.color} />
               <Ladder steps={sampleLongLadder} label="Spring training" window={8} />
             </Specimen>
             <Specimen
@@ -669,7 +674,7 @@ export function DesignPage() {
                 <Tile
                   size="1x2"
                   label="Tall"
-                  color={winston.color}
+                  color={wren.color}
                   count={jobsSample}
                   countLabel="jobs left"
                 >
@@ -712,8 +717,8 @@ export function DesignPage() {
               <Tile tone="sun">
                 <Title order={4}>Whole family</Title>
               </Tile>
-              <Tile color={winston.color}>
-                <Title order={4}>Winston</Title>
+              <Tile color={wren.color}>
+                <Title order={4}>Wren</Title>
               </Tile>
               <Panel kind="dashed" p="lg">
                 <Text tone="quiet" ta="center">
@@ -825,26 +830,20 @@ export function DesignPage() {
               <GoalCard
                 title="Read 20 books"
                 pillar="Learning"
-                owners={[philip]}
+                owners={[fi]}
                 status="on-track"
                 standing="12 of 20 books"
               >
-                <Segments
-                  total={20}
-                  filled={12}
-                  label="Read 20 books"
-                  color={philip.color}
-                  size="sm"
-                />
+                <Segments total={20} filled={12} label="Read 20 books" color={fi.color} size="sm" />
               </GoalCard>
               <GoalCard
                 title="Run a half marathon"
                 pillar="Health"
-                owners={[haley]}
+                owners={[jo]}
                 status="push"
                 standing="Week 2 of 7 · 4 miles this week"
               >
-                <Ladder steps={sampleLadder} label="Half marathon training" color={haley.color} />
+                <Ladder steps={sampleLadder} label="Half marathon training" color={jo.color} />
               </GoalCard>
               <GoalCard
                 title="Summer camp fund"
@@ -858,7 +857,7 @@ export function DesignPage() {
               <GoalCard
                 title="Date night every month"
                 pillar="Marriage"
-                owners={[colton, haley]}
+                owners={[alex, jo]}
                 status="behind"
                 standing="3 of 11 months so far"
               >
@@ -878,6 +877,38 @@ export function DesignPage() {
                 title="Goals"
                 onBack={() => undefined}
                 actions={<Button kind="family">Add a goal</Button>}
+              />
+            </Specimen>
+            <Specimen
+              name="ViewSwitcher and PeriodNav"
+              use="The top of a page that shows one period in more than one way: choose Today, Week or Month, say which period it is, and step back, to today or forward. The page holds the chosen view and the date."
+            >
+              <PageBar
+                title="Calendar"
+                controls={
+                  <>
+                    <ViewSwitcher
+                      label="Calendar view"
+                      options={[
+                        { value: 'today', label: 'Today' },
+                        { value: 'week', label: 'Week' },
+                        { value: 'month', label: 'Month' },
+                      ]}
+                      value={view}
+                      onChange={setView}
+                    />
+                    <PeriodLabel>December 2026</PeriodLabel>
+                  </>
+                }
+                actions={
+                  <PeriodNav
+                    backLabel={`Previous ${view}`}
+                    forwardLabel={`Next ${view}`}
+                    onBack={() => undefined}
+                    onToday={() => undefined}
+                    onForward={() => undefined}
+                  />
+                }
               />
             </Specimen>
             <Specimen
@@ -964,7 +995,7 @@ export function DesignPage() {
                 <Badge tone="attention">Behind</Badge>
                 <Badge tone="good">Done</Badge>
                 <Badge tone="urgent">Urgent</Badge>
-                <Badge personColor={haley.color}>Haley</Badge>
+                <Badge personColor={jo.color}>Jo</Badge>
               </Group>
             </Specimen>
             <Specimen
@@ -1005,7 +1036,7 @@ export function DesignPage() {
               </Group>
               <Group gap="lg">
                 <Group gap="xs">
-                  <IconButton kind="soft" icon={IconPencil} label="Edit Philip" />
+                  <IconButton kind="soft" icon={IconPencil} label="Edit Fi" />
                   <Text size="xs" tone="quiet">
                     at rest
                   </Text>
@@ -1017,7 +1048,7 @@ export function DesignPage() {
                   </Text>
                 </Group>
                 <Group gap="xs">
-                  <IconButton kind="soft" icon={IconPencil} label="Edit Haley" disabled />
+                  <IconButton kind="soft" icon={IconPencil} label="Edit Jo" disabled />
                   <Text size="xs" tone="quiet">
                     disabled
                   </Text>
@@ -1081,11 +1112,7 @@ export function DesignPage() {
               <DataTable
                 name="design-stock"
                 columns={[
-                  {
-                    header: 'What',
-                    cell: (item) => item.name,
-                    isRowHeader: true,
-                  },
+                  { header: 'What', cell: (item) => item.name, isRowHeader: true },
                   { header: 'How many', cell: (item) => item.count },
                 ]}
                 rows={tableRows}
@@ -1155,10 +1182,10 @@ export function DesignPage() {
               use="A face. Small in a list, medium on a card, large in the dock and timeline, extra large heading a personal dashboard. The badge is how many things are left."
             >
               <Group gap="md" align="center">
-                <PersonAvatar name={colton.name} color={colton.color} size="sm" />
-                <PersonAvatar name={haley.name} color={haley.color} size="md" />
-                <PersonAvatar name={philip.name} color={philip.color} size="lg" left={2} />
-                <PersonAvatar name={winston.name} color={winston.color} size="xl" />
+                <PersonAvatar name={alex.name} color={alex.color} size="sm" />
+                <PersonAvatar name={jo.name} color={jo.color} size="md" />
+                <PersonAvatar name={fi.name} color={fi.color} size="lg" left={2} />
+                <PersonAvatar name={wren.name} color={wren.color} size="xl" />
               </Group>
             </Specimen>
             <Specimen
@@ -1191,11 +1218,7 @@ export function DesignPage() {
                   setIsReading((previous) => !previous);
                 }}
                 onTalk={() => undefined}
-                here={{
-                  ...here,
-                  onFace: () => undefined,
-                  onDone: () => undefined,
-                }}
+                here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
               />
             ))}
           </Stack>
