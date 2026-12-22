@@ -307,7 +307,7 @@ func TestOfferChoicesAreOnlyWhatTheReaderSees(t *testing.T) {
 		return got
 	}
 	kid := auth.Identity{Principal: auth.Principal{
-		Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: o.env.Person(t, "Philip").ID,
+		Kind: auth.KindPIN, Role: auth.RoleKid, PersonID: o.env.Person(t, "Fi").ID,
 	}}
 	parent := auth.Identity{Principal: auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}}
 	if got := choices(parent); len(got) != 2 {

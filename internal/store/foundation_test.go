@@ -32,7 +32,7 @@ func foundationSeedCore(ctx context.Context, t *testing.T, db *store.DB) {
 	at := foundationAt
 	foundationExec(ctx, t, db, `
 		INSERT INTO people (name, initial, color, role, birthday, sso_subject, pin_hash, sort_order, created_at, updated_at)
-		VALUES ('Round Trip Parent', 'P', '#7b5cd6', 'parent', '1988-03-09', 'parent@example.test', 'not-a-real-hash', 1, $1, $1),
+		VALUES ('Round Trip Parent', 'P', '#7b5cd6', 'parent', '1990-01-01', 'parent@example.test', 'not-a-real-hash', 1, $1, $1),
 		       ('Round Trip Kid', 'K', '#ff6b9d', 'kid', NULL, NULL, NULL, 2, $1, $1)`, at)
 	foundationExec(ctx, t, db, `
 		INSERT INTO devices (name, kind, token_hash, idle_seconds, last_seen_at, revoked_at, created_at)

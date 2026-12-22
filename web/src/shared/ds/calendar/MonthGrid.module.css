@@ -18,7 +18,7 @@
   text-overflow: ellipsis;
 }
 
-/* The light "C H" tag: initials, not names. */
+/* The light "A J" tag: initials, not names. */
 .tag {
   flex-shrink: 0;
   padding-inline: var(--mantine-spacing-xs);

@@ -22,7 +22,7 @@ export interface Approval {
 }
 
 export const sampleApprovals: readonly Approval[] = [
-  { id: 'a-cleats', what: 'New soccer cleats for Philip', askerId: 3, detail: 'Asked on Saturday' },
+  { id: 'a-cleats', what: 'New soccer cleats for Fi', askerId: 3, detail: 'Asked on Saturday' },
   { id: 'a-lego', what: 'A Lego set with star money', askerId: 4, detail: 'Asked yesterday' },
   { id: 'a-tires', what: 'Winter tires for the van', askerId: 1, detail: 'Before the first snow' },
   { id: 'a-class', what: 'Spring swim lessons', askerId: 2, detail: 'Sign up closes Friday' },

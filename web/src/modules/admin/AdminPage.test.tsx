@@ -21,7 +21,7 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the seventeen sections', () => {
+  it('opens on an overview with a card and a menu entry for each of the eighteen sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -37,6 +37,7 @@ describe('AdminPage', () => {
         .map((link) => link.textContent),
     ).toEqual([
       'People',
+      'Household',
       'Calendar',
       'Sounds',
       'Chores',

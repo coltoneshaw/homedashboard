@@ -175,7 +175,7 @@ func TestParentAddAsksForThePINWhenNotGiven(t *testing.T) {
 
 	// A PIN typed without a newline at the end still counts; nothing typed,
 	// or not a PIN, does not, and nobody is created.
-	if _, err := cli(t, a, "2468", "parent", "add", "Alex"); err != nil {
+	if _, err := cli(t, a, "2468", "parent", "add", "Robin"); err != nil {
 		t.Fatalf("a PIN with no newline: %v", err)
 	}
 	for _, stdin := range []string{"", "\n", "12\n", "abcd\n"} {
@@ -281,7 +281,7 @@ func TestSeedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Colton  1234", "Haley  4321", "Living room wall"} {
+	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Alex  1234", "Jo  4321", "Living room wall"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("seed printed %q, which lacks %q", out, want)
 		}

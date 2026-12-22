@@ -36,7 +36,7 @@ Where the faces in the dock lead on a screen, and which one is chosen.
 export interface DockFaces {
   href: (id: number) => string;
   /**
-  What a face is called for screen readers: "Philip's goals".
+  What a face is called for screen readers: "Fi's goals".
   */
   label: (name: string) => string;
   activeId?: number;

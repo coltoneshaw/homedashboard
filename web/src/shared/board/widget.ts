@@ -1,7 +1,16 @@
 import { createElement } from 'react';
 import type { ComponentType, ReactNode } from 'react';
+import type { Route } from '@/lib/api';
+import type { Routes } from '@/lib/routes';
 import type { Schedule } from '@/lib/wire';
-import type { TileSize } from '@/shared/ds';
+import type { DayStripTone, TileSize } from '@/shared/ds';
+
+/**
+What the server answers when the family has nothing yet, route by route,
+keyed like `api()`: `{ 'GET /money/budget': () => ({ ..., categories: [] }) }`.
+Typed from the server, so a wrong shape does not compile.
+*/
+export type EmptyState = { [R in Route]?: () => Routes[R]['response'] };
 
 /**
 One tile on a board: which widget, what shape, and the widget's own settings.
@@ -50,6 +59,10 @@ export interface WidgetProperties<Settings> {
 
 interface WidgetSpec<Settings> {
   /**
+  The tone of the tile, so its bar on the arranging day strip matches it.
+  */
+  tone?: DayStripTone;
+  /**
   "module.name": `goals.goal`.
   */
   id: string;
@@ -93,6 +106,13 @@ interface WidgetSpec<Settings> {
   */
   Preview?: ComponentType;
   /**
+  Sample answers for the routes the tile fetches, as the server gives them
+  when there is nothing to show. The tile checklist test draws the tile
+  against them and fails if it is blank, crashes or asks for anything else.
+  Declare it for every tile that fetches; leave out for one that does not.
+  */
+  emptyState?: EmptyState;
+  /**
   The fields its settings are made of, when they are (`fieldSettings` gives
   this with `parse` and `Settings`). The catalogue lists them.
   */
@@ -113,6 +133,15 @@ interface WidgetSpec<Settings> {
   when the tile does not already count the same things itself.
   */
   notices?: readonly string[];
+  /**
+  The outside systems it reads, by the key of the integration a module
+  declares (`docs/integrations.md`). With none of them on (not set up, or
+  not connected) the widget is left out of the gallery and skipped on the
+  wall, and its place is kept. A widget fed by several shows when any one is
+  on. One that is on but failing keeps its widgets: the tile shows the error.
+  Leave out for a widget that needs no outside system.
+  */
+  needs?: readonly string[];
   /**
   The panel a parent changes this tile's settings in, while arranging,
   shown beside the tile itself. It is
@@ -152,6 +181,7 @@ A widget as the board sees it, with its settings type folded away.
 */
 export interface Widget {
   id: string;
+  tone?: DayStripTone;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
   isRepeatable: boolean;
@@ -164,11 +194,16 @@ export interface Widget {
   */
   renderPreview?: () => ReactNode;
   /**
+  What the server answers when there is nothing to show, for the checklist test.
+  */
+  emptyState?: EmptyState;
+  /**
   What a parent can set on one tile, by the name each field is kept under.
   */
   fields: readonly { key: string; label: string; kind: string }[];
   isPersonal: boolean;
   isParentsOnly: boolean;
+  needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
@@ -192,12 +227,15 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
   return {
     id: spec.id,
     name: spec.name,
+    ...(spec.tone && { tone: spec.tone }),
     sizes: spec.sizes,
     isRepeatable: spec.isRepeatable ?? false,
+    ...(spec.emptyState && { emptyState: spec.emptyState }),
     ...(spec.preview !== undefined && { preview: spec.preview }),
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
     isPersonal: spec.isPersonal ?? false,
     isParentsOnly: spec.isParentsOnly ?? false,
+    needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>

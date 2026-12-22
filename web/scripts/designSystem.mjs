@@ -30,6 +30,10 @@ function isGuardedSource(path) {
   );
 }
 
+// A bar or track is capped in real px (--wall-bar-max); a spacing token is rem and grows on the wall.
+const barFiles = ['CategoryBars', 'PaceBar', 'Segments'];
+const barHeightFromSpacing = /\bheight:\s*var\(--mantine-spacing/;
+
 const offences = [];
 function check(path, rules) {
   for (const [index, line] of readFileSync(path, 'utf8').split('\n').entries()) {
@@ -45,7 +49,11 @@ if (styles.length === 0 || sources.length === 0) {
   console.error('design system: found nothing to check; run from web/');
   process.exit(1);
 }
-for (const path of styles) check(path, cssRules);
+for (const path of styles) {
+  check(path, cssRules);
+  if (barFiles.some((name) => path.endsWith(`${name}.module.css`)))
+    check(path, [['bar height from a rem spacing token', barHeightFromSpacing]]);
+}
 for (const path of sources) check(path, componentRules);
 
 if (offences.length > 0) {

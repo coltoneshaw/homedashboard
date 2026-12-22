@@ -455,6 +455,8 @@ func (s *Service) pullEvents(ctx context.Context, conn *outside.Conn, f *feed, l
 	// calendar that shows only its times keeps its words there too.
 	named := func(title string) string {
 		switch {
+		case f.IsHealth:
+			return "Appointment"
 		case f.Shows == showsBusy:
 			return "Busy"
 		case title == "":

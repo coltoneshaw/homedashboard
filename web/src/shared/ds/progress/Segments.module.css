@@ -1,23 +1,24 @@
 .root {
-  --segments-height: var(--mantine-spacing-lg);
+  --segments-height: var(--wall-bar-max);
 
   display: flex;
   gap: var(--mantine-spacing-xs);
 
   &[data-size='sm'] {
-    --segments-height: var(--mantine-spacing-sm);
+    --segments-height: var(--wall-bar-sm);
   }
 
   &[data-size='lg'] {
-    --segments-height: calc(var(--mantine-spacing-xl) * 1.5);
+    --segments-height: var(--wall-bar-max);
   }
 }
 
 .cell {
   flex: 1;
-  height: var(--drawing-bar, var(--segments-height));
+  box-sizing: border-box;
+  height: var(--segments-height);
   background: var(--wall-mark-empty, var(--wall-surface));
-  border: var(--wall-border-width) solid var(--wall-border);
+  border: var(--wall-bar-line) solid var(--wall-border);
   border-radius: var(--mantine-radius-xs);
 
   &[data-filled] {

@@ -227,6 +227,9 @@
           "isFamily": {
             "type": "boolean"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "isMasked": {
             "type": "boolean"
           },
@@ -240,6 +243,9 @@
               "special_date",
               "goal"
             ],
+            "type": "string"
+          },
+          "location": {
             "type": "string"
           },
           "personIds": {
@@ -280,6 +286,8 @@
           "isAllDay",
           "isFamily",
           "isMasked",
+          "isHealth",
+          "location",
           "personIds",
           "kind",
           "timeLabel",
@@ -446,6 +454,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "isHealth": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -475,6 +486,7 @@
           "name",
           "canWrite",
           "shows",
+          "isHealth",
           "eventCount"
         ],
         "type": "object"
@@ -482,6 +494,9 @@
       "CalendarFeedInput": {
         "additionalProperties": false,
         "properties": {
+          "isHealth": {
+            "type": "boolean"
+          },
           "personId": {
             "format": "int64",
             "minimum": 1,
@@ -538,6 +553,52 @@
         "required": [
           "name",
           "response"
+        ],
+        "type": "object"
+      },
+      "ConnectionState": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "planned",
+              "needs_setup",
+              "needs_connecting",
+              "ready",
+              "connected",
+              "failing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "state"
+        ],
+        "type": "object"
+      },
+      "ConnectionStateList": {
+        "additionalProperties": false,
+        "properties": {
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionState"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "states"
         ],
         "type": "object"
       },
@@ -2760,6 +2821,46 @@
         ],
         "type": "object"
       },
+      "LeaveTime": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "start",
+          "title"
+        ],
+        "type": "object"
+      },
+      "LeaveTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "leaveTimes": {
+            "items": {
+              "$ref": "#/components/schemas/LeaveTime"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "leaveTimes"
+        ],
+        "type": "object"
+      },
       "LiveChange": {
         "additionalProperties": false,
         "properties": {
@@ -3218,6 +3319,28 @@
         ],
         "type": "object"
       },
+      "MoneyAmounts": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "MoneyBudget": {
         "additionalProperties": false,
         "properties": {
@@ -3308,6 +3431,9 @@
       "MoneyCategory": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneyAmounts"
+          },
           "group": {
             "type": "string"
           },
@@ -3526,6 +3652,10 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -3538,6 +3668,9 @@
       "MoneyGroup": {
         "additionalProperties": false,
         "properties": {
+          "amounts": {
+            "$ref": "#/components/schemas/MoneySpend"
+          },
           "id": {
             "type": "string"
           },
@@ -3638,11 +3771,37 @@
             "maximum": 100,
             "minimum": 0,
             "type": "integer"
+          },
+          "savedCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetCents": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "month",
           "ofHighest"
+        ],
+        "type": "object"
+      },
+      "MoneySpend": {
+        "additionalProperties": false,
+        "properties": {
+          "limitCents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spentCents": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spentCents",
+          "limitCents"
         ],
         "type": "object"
       },
@@ -4136,6 +4295,38 @@
         ],
         "type": "object"
       },
+      "PlanItem": {
+        "additionalProperties": false,
+        "properties": {
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "start": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "isAllDay",
+          "title",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "additionalProperties": false,
         "properties": {
@@ -4305,6 +4496,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "latitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "placeSet": {
+            "type": "boolean"
+          },
           "resetWeekday": {
             "format": "int64",
             "type": "integer"
@@ -4317,13 +4525,19 @@
           "timezone",
           "resetWeekday",
           "dinnerTime",
-          "idleSeconds"
+          "idleSeconds",
+          "placeSet",
+          "latitude",
+          "longitude"
         ],
         "type": "object"
       },
       "SettingsInput": {
         "additionalProperties": false,
         "properties": {
+          "clearPlace": {
+            "type": "boolean"
+          },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
@@ -4333,6 +4547,24 @@
             "maximum": 3600,
             "minimum": 15,
             "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "resetWeekday": {
             "format": "int64",
@@ -4628,6 +4860,35 @@
         ],
         "type": "object"
       },
+      "Sun": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "polar": {
+            "enum": [
+              "day",
+              "night"
+            ],
+            "type": "string"
+          },
+          "sunrise": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sunset": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "sunrise",
+          "sunset"
+        ],
+        "type": "object"
+      },
       "Theme": {
         "additionalProperties": false,
         "properties": {
@@ -4813,6 +5074,34 @@
           "todo",
           "starsAdded",
           "starBalance"
+        ],
+        "type": "object"
+      },
+      "TomorrowPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "more": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "items",
+          "more"
         ],
         "type": "object"
       },
@@ -7004,6 +7293,49 @@
         ]
       }
     },
+    "/integrations/states": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe same state as the list Admin reads (the same code builds it), cut to the key, the name and the state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the widgets of a system that is planned, needs_setup or needs_connecting.",
+        "operationId": "list-connection-states",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionStateList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Whether each outside system is on, for the wall",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/integrations/{key}": {
       "put": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA value for each of its fields. Its secrets are not set here: they are environment variables named INTEGRATION_<KEY>_<NAME>, and the list says which are missing.",
@@ -7180,7 +7512,14 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -7212,9 +7551,18 @@
     },
     "/integrations/{key}/authorize/callback": {
       "get": {
-        "description": "Open to anyone.\n\nNot called by the app. The state it carries is what proves who was sent; it is good once, for ten minutes. Answers by sending the browser to Admin.",
+        "description": "Open to anyone.\n\nNot called by the app. The state it carries and the cookie the browser was given when it began together prove who was sent; both must match, and the state is good once, for ten minutes. Answers by sending the browser to Admin.",
         "operationId": "finish-authorizing-integration",
         "parameters": [
+          {
+            "description": "What the browser that began was given.",
+            "in": "cookie",
+            "name": "hd_oauth",
+            "schema": {
+              "description": "What the browser that began was given.",
+              "type": "string"
+            }
+          },
           {
             "description": "The integration's key.",
             "in": "path",
@@ -7265,6 +7613,11 @@
             "description": "See Other",
             "headers": {
               "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
                 "schema": {
                   "type": "string"
                 }
@@ -8304,7 +8657,7 @@
     },
     "/money/budget": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Never an amount. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach category as how much of its limit is used, or how far along its target is, with the same for each month of the year that is kept. Amounts, in whole cents, only to a parent. A reader is sent only the categories a parent has said they may see (Admin, Visibility): the parents all of them, a child theirs, and a screen with nobody signed in only what is for everyone.",
         "operationId": "get-money-budget",
         "responses": {
           "200": {
@@ -9699,6 +10052,50 @@
         "x-module": "basics"
       }
     },
+    "/sun": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty.",
+        "operationId": "get-sun",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Sunrise and sunset today",
+        "tags": [
+          "Weather"
+        ],
+        "x-module": "calendar"
+      }
+    },
     "/themes": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.",
@@ -9961,6 +10358,94 @@
         "x-topics": [
           "themes"
         ]
+      }
+    },
+    "/today/leave-times": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor each person, the first event today that involves them and starts before 10:00 in the household's timezone. People with no such event are left out. All-day events never count; an event on everyone's calendar involves every active person. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-leave-times",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaveTimes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "When each person leaves today",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
+      }
+    },
+    "/today/tomorrow": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nTomorrow's events in start order (all-day first), at most 6, with the people involved. Titles are as the calendar shows them to this viewer.",
+        "operationId": "get-tomorrows-plan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomorrowPlan"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tomorrow's plan",
+        "tags": [
+          "Today"
+        ],
+        "x-module": "today"
       }
     },
     "/todos": {

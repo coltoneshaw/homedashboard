@@ -196,6 +196,19 @@ Heading sizes in px at the phone scale. h1 is the clock and the big numbers.
 */
 export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as const;
 
+/**
+Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
+text parts draw these instead of the sizes above. Moving a role is one edit, here.
+Colton, 22 December: phone text was too big.
+*/
+export const phoneTypePx = {
+  pageTitle: 24,
+  itemName: 16,
+  bigNumber: 22,
+  body: 14,
+  label: 11,
+} as const;
+
 export const spacingPx = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20 } as const;
 
 export const radiusPx = { xs: 4, sm: 8, md: 10, lg: 20, xl: 32 } as const;
@@ -229,7 +242,7 @@ export const controlPx = {
   },
   avatar: { sm: 28, md: 40, lg: 48, xl: 64 },
   tick: { sm: 20, md: 24, lg: 40 },
-  progress: { sm: 8, md: 14, lg: 20 },
+  progress: { sm: 4, md: 6, lg: 6 },
 } as const;
 
 /**
@@ -249,6 +262,18 @@ export const schedulePx = { hour: 44 } as const;
 /**
 The root font size on the wall surface: 16px on a phone, 23px at 2560 wide, capped for raw 4K.
 */
+/**
+The thickest a progress bar, its track or a segment is drawn, and the tallest a
+"today" mark is. Real px, not rem: the wall raises the root font size, so a rem cap
+would grow there. Alex, 22 December: the bars were far too heavy.
+*/
+export const barMaxPx = 6;
+export const todayMarkMaxPx = 12;
+/**
+The outline of a bar or segment: thin, so the fill still shows inside 6px.
+*/
+export const barLinePx = 1;
+
 export const rootFontSize = 'clamp(16px, 0.9vw, 36px)';
 
 /**
