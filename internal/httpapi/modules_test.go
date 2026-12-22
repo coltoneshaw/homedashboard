@@ -63,7 +63,7 @@ func TestModules(t *testing.T) {
 	if after := apitest.Decode[wire.ModuleList](t, resp); find(after, "movies").IsEnabled || !find(after, "meals").IsEnabled {
 		t.Fatalf("after switching movies off: %+v", after.Modules)
 	}
-	if got := events(); !slices.Equal(got, []string{"module.updated: modules"}) {
+	if got := events(); !slices.Equal(got, []string{"module.updated: modules,todos"}) {
 		t.Fatalf("events: %v", got)
 	}
 	// Every screen sees it.

@@ -24,22 +24,22 @@ func (s *Service) registerContainerWrites(api huma.API) {
 		"Make a container", tag, auth.CapParent,
 		kit.Describe("Makes a container at the end of those beside it, at the top or inside another. Refused (409) "+
 			"inside one that is put away, and (422) past four levels."),
-		kit.Status(http.StatusCreated), kit.Tells("goals.container.created", moduleID)), s.createGoalContainer)
+		kit.Status(http.StatusCreated), kit.Tells("goals.container.created", moduleID, "todos")), s.createGoalContainer)
 	huma.Register(api, kit.Op("update-goal-container", http.MethodPatch, "/goal-containers/{id}",
 		"Change a container", tag, auth.CapParent,
 		kit.Describe("Changes what is sent: name, note, question, dates and place among its siblings. Writing a "+
 			"new note records who wrote it and the day. A container does not move."),
-		kit.Tells("goals.container.changed", moduleID)), s.updateGoalContainer)
+		kit.Tells("goals.container.changed", moduleID, "todos")), s.updateGoalContainer)
 	huma.Register(api, kit.Op("put-away-goal-container", http.MethodPut, "/goal-containers/{id}/put-away",
 		"Put a container away", tag, auth.CapParent,
 		kit.Describe("Puts a container away with everything in it, as of today. Refused (422) while a goal is "+
 			"still running inside it, and (409) when it is already put away."),
-		kit.Tells("goals.container.put_away", moduleID)), s.putAwayGoalContainer)
+		kit.Tells("goals.container.put_away", moduleID, "todos")), s.putAwayGoalContainer)
 	huma.Register(api, kit.Op("restore-goal-container", http.MethodDelete, "/goal-containers/{id}/put-away",
 		"Bring a container back", tag, auth.CapParent,
 		kit.Describe("Brings a container back. Its goals stay as they are. Refused (409) when it is not put away "+
 			"itself, or while a container above it is put away."),
-		kit.Tells("goals.container.restored", moduleID)), s.restoreGoalContainer)
+		kit.Tells("goals.container.restored", moduleID, "todos")), s.restoreGoalContainer)
 }
 
 type containerOutput struct {

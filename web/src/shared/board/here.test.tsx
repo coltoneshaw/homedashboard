@@ -2,14 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Button, PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import { BoardPage } from './BoardPage';
 import { Screen } from './Screen';
 import { useRaiseNotice } from './useNotices';
-import { resetHere, useAskWho, useHere } from './index';
+import { useAskWho, useHere } from './index';
 
 // The made-up family: Alex and Jo are parents with PINs, Finn and Wren are
 // kids without.
@@ -202,10 +202,6 @@ async function typePin(pin: string, title?: string) {
     await userEvent.click(within(pad).getByRole('button', { name: digit }));
   }
 }
-
-afterEach(() => {
-  resetHere();
-});
 
 describe('who is here', () => {
   it('signs a kid in by their face on the wall', async () => {

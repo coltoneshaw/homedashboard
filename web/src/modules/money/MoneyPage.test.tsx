@@ -1,8 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
-import { resetBoards } from '@/shared/board';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
@@ -41,10 +40,6 @@ describe('MoneyPage', () => {
       'money.savings:2x1',
       'money.spending:2x2',
     ]);
-  });
-
-  beforeEach(() => {
-    resetBoards();
   });
 
   it('lists the limits the server sends, the ones reached first, as percentages', async () => {

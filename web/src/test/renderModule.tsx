@@ -3,7 +3,7 @@ import type { Module } from '@/shared/board';
 import { renderUi } from './renderUi';
 import { refuse, stubApi } from './stubApi';
 import type { Stubs } from './stubApi';
-import { personList, session } from './wireFixtures';
+import { board, personList, session } from './wireFixtures';
 
 /**
 Who is at the screen: a parent who has given their PIN, a kid signed in on
@@ -33,6 +33,19 @@ function sessionOf(who: Who, personId?: number) {
 }
 
 /**
+The test server's part of the rule for who arranges a board (`canArrange` in
+`internal/httpapi/routes_boards.go`): a parent any board, a person their own
+page `me.<id>`. A wall nobody is signed in at arranges nothing. It leaves out
+what the server also refuses: a board a parent made, an inactive person and a
+person a parent locked. A test of those answers `GET /boards/{key}` itself.
+*/
+function canArrangeBoard(who: Who, personId: number | undefined, key: string): boolean {
+  if (who === 'parent') return true;
+  if (who !== 'kid') return false;
+  return key === `me.${String(personId ?? firstOf.kid)}`;
+}
+
+/**
 The platform's side of the server, quiet: who is asking, the seed family,
 the everyday theme, every module on, nothing wanting attention and no board
 arranged yet. A test names only the routes its module adds or the ones it
@@ -45,7 +58,12 @@ function quietServer(who: Who, personId?: number): Stubs {
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
     'GET /modules': () => ({ modules: [] }),
     'GET /notices': () => ({ notices: [] }),
-    'GET /boards/{key}': () => refuse(404, 'Nobody has arranged this board.'),
+    'GET /boards/{key}': ({ path }) => {
+      const key = path['key'] ?? '';
+      return who === 'nobody'
+        ? refuse(401, 'This browser is not enrolled.')
+        : board({ key, canArrange: canArrangeBoard(who, personId, key) });
+    },
   };
 }
 

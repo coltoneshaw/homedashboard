@@ -157,7 +157,7 @@ func TestMakeGoalOfEachType(t *testing.T) {
 			}
 		})
 	}
-	if got := published(); len(got) != 5 || got[0] != "goals.goal.created: goals" {
+	if got := published(); len(got) != 5 || got[0] != "goals.goal.created: goals,todos" {
 		t.Errorf("published %q", got)
 	}
 }

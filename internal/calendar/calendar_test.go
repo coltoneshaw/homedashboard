@@ -403,7 +403,7 @@ func TestTheCalendarIsReadFromGoogle(t *testing.T) {
 		return apitest.Do(t, env.AsParent(t), http.MethodPut, fmt.Sprintf("/api/v1/calendar/feeds/%d", id), in)
 	}
 	apitest.WantStatus(t, set(t, found["Family"].ID, wire.CalendarFeedInput{Shows: "everything"}), http.StatusOK)
-	if got := published(); !slices.Contains(got, "calendar.feed_changed: calendar") || !slices.Contains(got, "integration.synced: calendar") {
+	if got := published(); !slices.Contains(got, "calendar.feed_changed: calendar,today") || !slices.Contains(got, "integration.synced: calendar") {
 		t.Fatalf("published after showing a calendar: %v", got)
 	}
 	shownAs := set(t, found["Alex"].ID, wire.CalendarFeedInput{Shows: "busy", PersonID: &alexID})

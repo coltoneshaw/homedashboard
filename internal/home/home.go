@@ -89,6 +89,9 @@ type Sources struct {
 	// the module's to-dos leave everyone's list. A source that is not here
 	// is always listed.
 	TodoModule map[string]string
+	// DayTopics are the topics the services that implement DayBound named,
+	// each once, in module order. The midnight refresh tells them all.
+	DayTopics []string
 	// Events is the calendar.
 	Events EventSource
 	// Contributors add dates to the calendar from other features, in this

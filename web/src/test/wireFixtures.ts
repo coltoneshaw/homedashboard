@@ -6,6 +6,7 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Board,
   Sounds,
   ApiToken,
   ApiTokenCreated,
@@ -462,6 +463,15 @@ export function integrationList(overrides: Partial<IntegrationList> = {}): Integ
     integrations: [integration(), plannedIntegration()],
     ...overrides,
   };
+}
+
+// ── Boards ──────────────────────────────────────────
+
+/**
+A board nobody has arranged, as the server answers for whoever asked.
+*/
+export function board(overrides: Partial<Board> = {}): Board {
+  return { key: 'today', isArranged: false, canArrange: false, items: [], ...overrides };
 }
 
 // ── Session and settings ────────────────────────────

@@ -20,7 +20,7 @@ func (s *Server) registerSettings(api huma.API) {
 	huma.Register(api, kit.Op("get-settings", http.MethodGet, "/settings", "The household settings", "Settings",
 		auth.CapWall), s.getSettings)
 	huma.Register(api, kit.Op("update-settings", http.MethodPut, "/settings", "Change the household settings", "Settings",
-		auth.CapParent, kit.Tells("settings.updated", "settings", "session")), s.updateSettings)
+		auth.CapParent, kit.Tells("settings.updated", s.settingsTopics()...)), s.updateSettings)
 }
 
 type settingsOutput struct {
@@ -93,4 +93,11 @@ func (s *Server) updateSettings(ctx context.Context, in *updateSettingsInput) (*
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return &settingsOutput{Body: toWireSettings(st, true)}, nil
+}
+
+// settingsTopics are what a change to the place or the zone tells: the
+// settings and the session, the weather's key (sun times), and every topic
+// that depends on what day it is.
+func (s *Server) settingsTopics() []string {
+	return append([]string{"settings", "session", "basics"}, s.mods.Deps().Src.DayTopics...)
 }

@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetBoards } from '@/shared/board';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
@@ -49,7 +48,6 @@ function api(overrides: Parameters<typeof goal>[0] = {}) {
 
 describe('logging on a goal', () => {
   beforeEach(() => {
-    resetBoards();
     logged.length = 0;
     voided.length = 0;
   });
