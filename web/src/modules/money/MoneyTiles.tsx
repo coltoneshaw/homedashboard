@@ -1,8 +1,18 @@
 import { Box, Group, Stack } from '@mantine/core';
 import { useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, BigNumber, MarkRow, Notice, PaceBar, Text, tileSpan, Title } from '@/shared/ds';
-import { byAttention, isOverLimit, paceWords, usedWords } from './budgetWords';
+import {
+  Badge,
+  BigNumber,
+  CategoryBars,
+  MarkRow,
+  Notice,
+  PaceBar,
+  Text,
+  tileSpan,
+  Title,
+} from '@/shared/ds';
+import { byAttention, isOverLimit } from './budgetWords';
 import { useBudget } from './useBudget';
 
 /**
@@ -40,36 +50,14 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
                 ? `${over} of ${categories.length} at their limit`
                 : 'Every category has room left'}
             </Text>
-            <Stack
-              gap="xs"
-              flex={1}
-              justify="space-between"
-              role="list"
-              aria-label="Budget by category"
-            >
-              {shown.map((category) => (
-                <Box key={category.id} role="listitem">
-                  <Group justify="space-between" wrap="nowrap" gap="sm">
-                    <Text kind="strong">{category.name}</Text>
-                    <Group gap="sm" wrap="nowrap">
-                      <Text size="sm" tone="quiet" visibleFrom="xs">
-                        {paceWords(category, data.gone)}
-                      </Text>
-                      <Badge tone={isOverLimit(category) ? 'attention' : 'plain'}>
-                        {usedWords(category)}
-                      </Badge>
-                    </Group>
-                  </Group>
-                  <PaceBar
-                    value={Math.min(category.percent, 100)}
-                    pace={data.gone}
-                    label={`${category.name}, ${usedWords(category)}`}
-                    size="lg"
-                    {...(isOverLimit(category) ? { color: 'coral' } : {})}
-                  />
-                </Box>
-              ))}
-            </Stack>
+            <CategoryBars
+              label="Budget by category"
+              categories={shown.map((category) => ({
+                id: category.id,
+                name: category.name,
+                percent: category.percent,
+              }))}
+            />
             {categories.length > shown.length ? (
               <Text size="sm" tone="quiet">
                 {`And ${categories.length - shown.length} more with more room`}

@@ -39,13 +39,10 @@ describe('MoneyPage', () => {
     // The pot is not a limit: it is something to follow, not a bar here.
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent('Eating out');
-    expect(rows[0]).toHaveTextContent('Limit reached');
-    expect(rows[0]).toHaveTextContent('Nothing left this month');
+    expect(rows[0]).toHaveTextContent('132%');
     expect(rows[1]).toHaveTextContent('Kids activities');
-    expect(rows[1]).toHaveTextContent('72% used');
-    expect(rows[1]).toHaveTextContent('Going fast');
+    expect(rows[1]).toHaveTextContent('72%');
     expect(rows[2]).toHaveTextContent('Groceries');
-    expect(rows[2]).toHaveTextContent('On pace');
     expect(screen.getByText('1 of 3 at their limit')).toBeVisible();
     expect(screen.getByText('Day 14 of 31 · the line is today')).toBeVisible();
   });
@@ -61,7 +58,7 @@ describe('MoneyPage', () => {
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Philip's pocket money");
-    expect(rows[0]).toHaveTextContent('Room left');
+    expect(rows[0]).toHaveTextContent('25%');
     expect(screen.getByText('Every category has room left')).toBeVisible();
     expect(screen.queryByText('Groceries')).toBeNull();
   });
