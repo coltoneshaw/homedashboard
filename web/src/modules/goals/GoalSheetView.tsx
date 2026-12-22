@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
 import { Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalDetail, GoalEntry } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
+import { useChangeGoal } from './api/useChangeGoal';
 import { useGoalEntries } from './api/useGoalEntries';
 import { useGoalSeries } from './api/useGoalSeries';
+import { EndGoalDialog } from './forms/EndGoalDialog';
+import { GoalFormDialog } from './forms/GoalFormDialog';
 import { GoalSheet, GoalSheetBody } from './parts/GoalSheet';
 
 /**
@@ -23,7 +27,7 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
 /**
 One goal full screen, opened from its tile on any board: where it stands, how
 it moved and what was logged, all from the server. The subject is the goal's
-series id. Logging, editing and removing come with their own forms.
+series id. Edit and close show only where the server says the reader may manage the goal; it still decides, and its refusal shows in the form.
 */
 export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const asked = subject === undefined || subject === '' ? undefined : Number(subject);
@@ -32,6 +36,11 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const entries = useGoalEntries(series.data?.id);
   const { people } = useFamily();
   const shown = series.data;
+  const reopen = useChangeGoal();
+  const [open, setOpen] = useState<'edit' | 'end' | undefined>(undefined);
+  const stop = () => {
+    setOpen(undefined);
+  };
   return (
     <GoalSheet
       isOpen={subject !== undefined}
@@ -51,6 +60,25 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                   return <Notice kind="empty" title="Nothing to show for this goal yet" />;
                 return (
                   <GoalSheetBody
+                    {...(goal.can.canManage && {
+                      onEdit: () => {
+                        setOpen('edit');
+                      },
+                      onEnd:
+                        goal.state === 'closed'
+                          ? {
+                              label: 'Open again',
+                              run: () => {
+                                reopen.mutate({ id: goal.id, change: { state: 'active' } });
+                              },
+                            }
+                          : {
+                              label: 'Close goal',
+                              run: () => {
+                                setOpen('end');
+                              },
+                            },
+                    })}
                     goal={{
                       goal,
                       track,
@@ -78,6 +106,12 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           )}
         </QueryState>
       )}
+      {shown ? (
+        <>
+          <GoalFormDialog goal={shown} isOpen={open === 'edit'} onClose={stop} />
+          <EndGoalDialog goal={shown} isOpen={open === 'end'} onClose={stop} />
+        </>
+      ) : null}
     </GoalSheet>
   );
 }

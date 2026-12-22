@@ -95,6 +95,10 @@ interface GoalSheetBodyProperties {
   */
   onEdit?: () => void;
   /**
+  Closes the goal, or opens it again: its words ("Close goal", "Open again"). Leave out to hide it.
+  */
+  onEnd?: { label: string; run: () => void };
+  /**
   Leave out to hide Remove.
   */
   onRemove?: () => void;
@@ -119,6 +123,7 @@ export function GoalSheetBody({
   logLabel,
   onLog,
   onEdit,
+  onEnd,
   onRemove,
   settings,
   parts,
@@ -236,11 +241,16 @@ export function GoalSheetBody({
               {goal.group ? <Text>{`Part of ${goal.group}`}</Text> : null}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
-            {onEdit || onRemove ? (
+            {onEdit || onEnd || onRemove ? (
               <Group mt="auto" gap="sm">
                 {onEdit ? (
                   <Button kind="quiet" onClick={onEdit}>
                     Edit this goal
+                  </Button>
+                ) : null}
+                {onEnd ? (
+                  <Button kind="quiet" onClick={onEnd.run}>
+                    {onEnd.label}
                   </Button>
                 ) : null}
                 {onRemove && isRemoving ? (

@@ -2,10 +2,11 @@ import { Box, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Page, useFamily } from '@/shared/board';
+import { ArrangeButton, Board, Page, useFamily, useSession } from '@/shared/board';
 import { Button, Icon, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
+import { GoalFormDialog } from './forms/GoalFormDialog';
 import { goalPlacements, useGoalsHome, usePersonGoals } from './goalsBoard';
 import classes from './GoalsPage.module.css';
 
@@ -32,47 +33,67 @@ export function GoalsPage() {
   const [isArranging, setIsArranging] = useState(false);
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
+  const session = useSession();
+  const [isAdding, setIsAdding] = useState(false);
   return (
-    <Page
-      title={person ? `${person.name}'s goals` : 'Goals'}
-      {...(person ? { parent: '/goals' } : {})}
-      faces={{
-        href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
-        label: (name) => `${name}'s goals`,
-        ...(person && { activeId: person.id }),
-      }}
-      actions={
-        <>
-          <ArrangeButton
-            isArranging={isArrangingNow}
-            onChange={setIsArranging}
-            layout={layout}
-            {...(person ? { personId: person.id } : {})}
-          />
-          <MoreMenu />
-        </>
-      }
-    >
-      <QueryState query={list} errorTitle="Could not load the goals">
-        {({ goals }) => (
+    <>
+      <Page
+        title={person ? `${person.name}'s goals` : 'Goals'}
+        {...(person ? { parent: '/goals' } : {})}
+        faces={{
+          href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
+          label: (name) => `${name}'s goals`,
+          ...(person && { activeId: person.id }),
+        }}
+        actions={
           <>
-            <Box className={pick(classes, 'roomy')}>
-              <Board
-                layout={layout}
-                isArranging={isArrangingNow}
-                {...(person ? { personId: person.id } : {})}
-              />
-            </Box>
-            {goals.length > 0 ? null : (
-              <Notice
-                kind="empty"
-                title={person ? `${person.name} has no goals` : 'No goals yet'}
-              />
-            )}
+            {session.data?.canAdmin ? (
+              <Button
+                onClick={() => {
+                  setIsAdding(true);
+                }}
+              >
+                Add goal
+              </Button>
+            ) : null}
+            <ArrangeButton
+              isArranging={isArrangingNow}
+              onChange={setIsArranging}
+              layout={layout}
+              {...(person ? { personId: person.id } : {})}
+            />
+            <MoreMenu />
           </>
-        )}
-      </QueryState>
-    </Page>
+        }
+      >
+        <QueryState query={list} errorTitle="Could not load the goals">
+          {({ goals }) => (
+            <>
+              <Box className={pick(classes, 'roomy')}>
+                <Board
+                  layout={layout}
+                  isArranging={isArrangingNow}
+                  {...(person ? { personId: person.id } : {})}
+                />
+              </Box>
+              {goals.length > 0 ? null : (
+                <Notice
+                  kind="empty"
+                  title={person ? `${person.name} has no goals` : 'No goals yet'}
+                />
+              )}
+            </>
+          )}
+        </QueryState>
+        <GoalFormDialog
+          isOpen={isAdding}
+          onClose={() => {
+            setIsAdding(false);
+          }}
+          owners={person ? [person.id] : []}
+        />
+      </Page>
+    </>
   );
 }
 
