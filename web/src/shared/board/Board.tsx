@@ -108,9 +108,12 @@ function Slot({
     <FrameContext value={frame}>
       <TileFrameContext value={place}>
         {widget.isSample ? (
-          <Box pos="relative" h="100%">
-            {widget.render(frame.placement)}
-            <Box pos="absolute" bottom={4} left={8} style={{ pointerEvents: 'none' }}>
+          // The note has its own row under the tile, so it never sits on content.
+          <Box h="100%" style={{ display: 'flex', flexDirection: 'column' }}>
+            <Box data-testid="sample-tile" style={{ flex: 1, minHeight: 0 }}>
+              {widget.render(frame.placement)}
+            </Box>
+            <Box data-testid="sample-note" pt="xs" style={{ flex: 'none' }}>
               <SampleNote />
             </Box>
           </Box>
