@@ -48,7 +48,16 @@ function ModuleRoutes() {
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
     session.data?.kind === 'none';
-  if (isNobody && !isOpenToAll) return <ClaimScreen />;
+  if (isNobody && !isOpenToAll)
+    return (
+      <ClaimScreen
+        serverClock={
+          session.data
+            ? { serverTime: session.data.serverTime, readAt: session.dataUpdatedAt }
+            : undefined
+        }
+      />
+    );
   return (
     <Routes>
       {registry.modules.flatMap((module) =>

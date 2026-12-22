@@ -6,6 +6,8 @@ import { session } from '@/test/wireFixtures';
 import type { DeviceClaim, DeviceClaimState } from '@/lib/wire';
 import { ClaimScreen } from './ClaimScreen';
 
+const NOW = '2026-12-22T18:00:00Z';
+const clockAt = (serverTime: string) => ({ serverTime, readAt: Date.now() });
 const FAR = '2099-01-01T00:00:00Z';
 const PAST = '2000-01-01T00:00:00Z';
 
@@ -49,7 +51,7 @@ describe('the screen of a browser that is not enrolled', () => {
       'POST /session/claim': start,
       'GET /session/claim': () => ({ state: 'waiting', expiresAt: FAR }),
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     for (const text of shows) expect(await screen.findByText(text)).toBeVisible();
     for (const text of hidden) expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
@@ -61,7 +63,7 @@ describe('the screen of a browser that is not enrolled', () => {
       'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
       'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:01:00Z')} />, { surface: 'admin' });
     expect(await screen.findByRole('group', { name: 'Code K7QM 3XPD' })).toBeVisible();
     expect(screen.getByText('9 min left')).toBeVisible();
   });
@@ -77,7 +79,7 @@ describe('the screen of a browser that is not enrolled', () => {
         });
       },
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('button', { name: 'New code' }));
     expect(await screen.findByRole('group', { name: 'Code CCCC DDDD' })).toBeVisible();
     expect(asked).toBe(2);
@@ -90,7 +92,7 @@ describe('the screen of a browser that is not enrolled', () => {
         'POST /session/claim': () => claim(),
         'GET /session/claim': () => state,
       });
-      renderUi(<ClaimScreen />, { surface: 'admin' });
+      renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
       expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
     },
   );
@@ -106,7 +108,7 @@ describe('the screen of a browser that is not enrolled', () => {
       },
       'GET /session': () => session({ kind: 'device' }),
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     expect(await screen.findByText('Added', {}, { timeout: 4000 })).toBeVisible();
     await waitFor(() => {
       expect(finished).toBe(1);
@@ -114,8 +116,10 @@ describe('the screen of a browser that is not enrolled', () => {
   });
 
   it('says Coming soon for First time?, then goes back', async () => {
-    stubApi({ 'POST /session/claim': () => claim() });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    stubApi({
+      'POST /session/claim': () => claim(),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('link', { name: 'First time?' }));
     expect(screen.getByText('Coming soon')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -123,8 +127,10 @@ describe('the screen of a browser that is not enrolled', () => {
   });
 
   it('says why there is no code when the server fails', async () => {
-    stubApi({ 'POST /session/claim': () => refuse(500, 'Something went wrong.') });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    stubApi({
+      'POST /session/claim': () => refuse(500, 'Something went wrong.'),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     expect(await screen.findByText('No code')).toBeVisible();
   });
 
@@ -135,7 +141,7 @@ describe('the screen of a browser that is not enrolled', () => {
       'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
       'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:09:30Z')} />, { surface: 'admin' });
     expect(await screen.findByText('Less than a minute left')).toBeVisible();
     vi.setSystemTime(Date.parse('2026-12-22T18:10:01Z'));
     expect(await screen.findByText('Code ran out', {}, { timeout: 3000 })).toBeVisible();
@@ -156,12 +162,24 @@ describe('the screen of a browser that is not enrolled', () => {
       },
       'GET /session': () => session({ kind: 'device' }),
     });
-    renderUi(<ClaimScreen />, { surface: 'admin' });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
     expect(screen.queryByText('Added')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'New code' }));
     expect(await screen.findByRole('group', { name: 'Code CCCC DDDD' })).toBeVisible();
     expect(screen.queryByText('Code ran out')).not.toBeInTheDocument();
     expect(finished).toBe(1);
+  });
+
+  it('counts on the server clock when this screen clock is wrong', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2031-05-05T09:00:00Z'));
+    stubApi({
+      'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+    });
+    renderUi(<ClaimScreen serverClock={clockAt('2026-12-22T18:00:00Z')} />, { surface: 'admin' });
+    expect(await screen.findByText('Add this screen')).toBeVisible();
+    expect(screen.getByText('10 min left')).toBeVisible();
   });
 });

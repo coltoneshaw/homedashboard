@@ -101,22 +101,36 @@ function ComingSoon({ onBack }: { onBack: () => void }) {
 }
 
 /**
+The server's last word on the time and when this screen heard it, in this
+screen's own milliseconds.
+*/
+export interface ServerClock {
+  serverTime: string;
+  readAt: number;
+}
+
+/**
 What every browser that is not enrolled shows: a code for a parent to type
 in Admin. It asks for one code when it opens and never again by itself; when
 the code runs out it says so and waits for "New code". It reads no household
 data, because it has none.
 */
-export function ClaimScreen() {
-  const now = useClock();
+export function ClaimScreen({ serverClock }: { serverClock?: ServerClock }) {
+  const clock = useClock();
+  // The code runs out on the server's clock. A wall's own clock may be wrong,
+  // so time is the server's last word plus what this screen has counted since.
+  const now = serverClock
+    ? Date.parse(serverClock.serverTime) + (clock - serverClock.readAt)
+    : clock;
   const start = useStartClaim();
   const finish = useFinishClaim();
   const [held, setHeld] = useState<DeviceClaim>();
   const [isFirstTime, setIsFirstTime] = useState(false);
-  const [blockedUntil, setBlockedUntil] = useState<number>();
+  const [blocked, setBlocked] = useState<{ at: number; ms: number }>();
   const asked = useRef(false);
 
   const ask = () => {
-    setBlockedUntil(undefined);
+    setBlocked(undefined);
     finish.reset();
     start.mutate(undefined, {
       onSuccess: (claim) => {
@@ -125,7 +139,7 @@ export function ClaimScreen() {
       onError: (error) => {
         setHeld(undefined);
         if (error instanceof ApiError && error.status === TOO_MANY) {
-          setBlockedUntil(now + (error.retryAfterSeconds ?? DEFAULT_WAIT) * SECOND);
+          setBlocked({ at: clock, ms: (error.retryAfterSeconds ?? DEFAULT_WAIT) * SECOND });
         }
       },
     });
@@ -188,8 +202,8 @@ export function ClaimScreen() {
         </Title>
       </Frame>
     );
-  } else if (blockedUntil !== undefined) {
-    const left = blockedUntil - now;
+  } else if (blocked !== undefined) {
+    const left = blocked.ms - (clock - blocked.at);
     body = (
       <Frame foot={foot}>
         <Title order={1} ta="center">
