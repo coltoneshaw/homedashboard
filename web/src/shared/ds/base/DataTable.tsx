@@ -1,7 +1,8 @@
-import { Group, Menu, Stack, Table } from '@mantine/core';
-import { useLocalStorage } from '@mantine/hooks';
+import { Box, Group, Menu, Stack, Table } from '@mantine/core';
+import { useElementSize, useLocalStorage } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import { Button } from './Button';
+import { Panel } from './Panel';
 import { Text } from './Text';
 
 interface DataColumn<Row> {
@@ -25,6 +26,13 @@ interface DataTableProperties<Row> {
   Narrower than this it scrolls sideways instead of squashing.
   */
   minWidth: number;
+  /**
+  Where there is less room than `minWidth`, each row is a card instead of a
+  scrolling row: the first column names it, the others sit beneath with
+  their headings, and the actions run along the bottom, all inside the
+  screen. For a table whose actions must never be out of reach.
+  */
+  isStacking?: boolean;
   /**
   The buttons at the end of a row.
   */
@@ -74,6 +82,7 @@ export function DataTable<Row>({
   rows,
   rowKey,
   minWidth,
+  isStacking = false,
   actions,
   empty,
   isPlain = false,
@@ -92,7 +101,40 @@ export function DataTable<Row>({
     chosen ?? declared.filter((column) => !column.isHiddenAtFirst).map((column) => column.header);
   const columns =
     name === undefined ? declared : declared.filter((column) => shown.includes(column.header));
-  const table = (
+  const { ref, width } = useElementSize();
+  // Width is 0 until it is measured: draw the table then, never a flash of cards.
+  const isNarrow = isStacking && width > 0 && width < minWidth;
+  const [first, ...rest] = columns;
+  const cards = (
+    <Stack gap="sm">
+      {empty !== undefined && rows.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
+      {rows.map((row, index) => (
+        <Panel key={rowKey(row)} kind="outlined" p="sm">
+          <Stack gap="xs">
+            {first ? <div>{first.cell(row, index)}</div> : null}
+            {rest.map((column) => (
+              <Group key={column.header} gap="xs" wrap="wrap">
+                <Text size="sm" tone="quiet">
+                  {column.header}
+                </Text>
+                <Text size="sm" component="div">
+                  {column.cell(row, index)}
+                </Text>
+              </Group>
+            ))}
+            {actions ? (
+              <Group gap="xs" wrap="wrap">
+                {actions(row, index)}
+              </Group>
+            ) : null}
+          </Stack>
+        </Panel>
+      ))}
+    </Stack>
+  );
+  const table = isNarrow ? (
+    cards
+  ) : (
     <Table.ScrollContainer minWidth={minWidth}>
       <Table
         verticalSpacing={isDense ? 6 : 'sm'}
@@ -152,7 +194,7 @@ export function DataTable<Row>({
       </Table>
     </Table.ScrollContainer>
   );
-  if (name === undefined) return table;
+  if (name === undefined) return isStacking ? <Box ref={ref}>{table}</Box> : table;
   return (
     <Stack gap="xs">
       <Group justify="space-between" align="flex-end" wrap="nowrap">
@@ -185,7 +227,7 @@ export function DataTable<Row>({
           </Menu.Dropdown>
         </Menu>
       </Group>
-      {table}
+      {isStacking ? <Box ref={ref}>{table}</Box> : table}
     </Stack>
   );
 }
