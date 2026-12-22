@@ -52,7 +52,7 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/logs?level=error');
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
-  // The seeded family has one sample calendar each for Colton and Haley.
+  // The seeded family has one calendar each for Colton and Haley.
   await expect(page.getByRole('rowheader', { name: 'Colton' })).toBeVisible();
   await expect(page.getByRole('rowheader', { name: 'Haley' })).toBeVisible();
   await expect(page.getByText('No calendars yet.')).toHaveCount(0);
