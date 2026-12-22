@@ -4947,6 +4947,20 @@
         },
         "type": "object"
       },
+      "StartFaceSession": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "type": "object"
+      },
       "StartPinSession": {
         "additionalProperties": false,
         "properties": {
@@ -9929,6 +9943,66 @@
           }
         },
         "summary": "Enrol this browser as a device",
+        "tags": [
+          "Session"
+        ]
+      }
+    },
+    "/session/face": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor a kid with no PIN, at the wall: the same session a PIN opens, with no PIN. Sets the `hd_pin` cookie. Only on an enrolled screen (403 otherwise). Answers 409, with a sentence, for a person who is not active, a screen that is not the wall, a parent, and anyone who has a PIN: each of them types a PIN.",
+        "operationId": "start-face-session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartFaceSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Sign in the person whose face was tapped",
         "tags": [
           "Session"
         ]

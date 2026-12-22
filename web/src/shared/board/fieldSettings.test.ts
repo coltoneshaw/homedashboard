@@ -1,5 +1,37 @@
+import { screen, within } from '@testing-library/react';
+import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
+import { renderUi } from '@/test/renderUi';
 import { fieldSettings } from './fieldSettings';
+import type { Metric } from './metric';
+import { defineModule } from './module';
+
+/**
+A made-up number some module publishes, read as it stands.
+*/
+function thing(id: string, name: string, kind: string): Metric {
+  return {
+    id,
+    name,
+    group: 'Design',
+    kind,
+    reading: { percent: 40, big: '40%', small: 'of the way' },
+  };
+}
+
+// A module that publishes two kinds of number, with no server to ask.
+const publishing = defineModule({
+  id: 'design',
+  name: 'Design',
+  metrics: {
+    queryKey: ['design', 'metrics'],
+    read: () =>
+      Promise.resolve([
+        thing('design.thing.jar', 'Marble jar', 'jar'),
+        thing('design.thing.cap', 'Screen time', 'cap'),
+      ]),
+  },
+});
 
 const { parse } = fieldSettings({
   defaults: { title: 'Note', count: 3, look: 'plain', isOn: false },
@@ -55,5 +87,34 @@ describe('fieldSettings', () => {
       people: [2, 4],
     });
     expect(linked.parse({ follow: 7, people: 'everyone' })).toEqual({ follow: '', people: [] });
+  });
+
+  it('offers only the kinds of number a follow field is narrowed to', async () => {
+    const { Settings } = fieldSettings({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to', kinds: ['cap'] }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: () => undefined }), {
+      modules: [publishing],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(within(linked).getByRole('option', { name: 'Design: Screen time' })).toBeInTheDocument();
+    expect(within(linked).queryByRole('option', { name: 'Design: Marble jar' })).toBeNull();
+  });
+
+  it('offers every number there is to a follow field of no kind', async () => {
+    const { Settings } = fieldSettings({
+      defaults: { follow: '' },
+      fields: [{ kind: 'follow', key: 'follow', label: 'Linked to' }],
+    });
+    renderUi(createElement(Settings, { settings: { follow: '' }, onChange: () => undefined }), {
+      modules: [publishing],
+    });
+    const linked = await screen.findByRole('combobox', { name: 'Linked to' });
+    expect(
+      within(linked)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Nothing: typed in below', 'Design: Marble jar', 'Design: Screen time']);
   });
 });

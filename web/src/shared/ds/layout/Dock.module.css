@@ -68,9 +68,15 @@ reach (data-more): that is the cue that it scrolls. At the end it stops.
 .face {
   border-radius: var(--mantine-radius-xl);
 
-  /* The face whose things the screen is showing. */
-  &[aria-current='true'] {
+  /* Whoever is here: the person a write names. */
+  &[aria-pressed='true'] {
     outline: calc(var(--wall-border-width) * 2) solid var(--mantine-color-text);
+    outline-offset: var(--mantine-spacing-xs);
+  }
+
+  /* The parent who is here while they act for a kid: a small mark. */
+  &[data-behind] {
+    outline: var(--wall-border-width) dashed var(--mantine-color-text);
     outline-offset: var(--mantine-spacing-xs);
   }
 }

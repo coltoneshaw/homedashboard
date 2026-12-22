@@ -63,6 +63,12 @@ type StartPinSession struct {
 	PersonID int64 `json:"personId,omitempty" minimum:"1"`
 }
 
+// StartFaceSession is the request body for POST /api/v1/session/face.
+type StartFaceSession struct {
+	// PersonID is whose face was tapped.
+	PersonID int64 `json:"personId" minimum:"1"`
+}
+
 // Settings is the household's settings.
 type Settings struct {
 	Timezone string `json:"timezone"`

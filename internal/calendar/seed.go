@@ -11,8 +11,8 @@ import (
 )
 
 // Seed writes the sample calendars: one for Alex and one for Jo, each
-// with an event of its own, and one event that is on both, so the wall shows
-// it once with both of them. Nothing is written when calendars are there.
+// with an event of its own, one event that is on both, so the wall shows
+// it once with both of them, and Fi's calendar, which is hidden. Nothing is written when calendars are there.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	now := env.Clock.Now()
 	have, err := listFeeds(ctx, env.DB)
@@ -35,6 +35,17 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		}
 		feeds[who] = f.ID
 	}
+	// A calendar a parent has not shown: it starts hidden, so what it holds is never on the
+	// wall. Today's tests rely on it to show that a hidden event is left out.
+	hiddenFeed, err := createFeed(ctx, env.DB, &feed{Ref: "sample-Fi school", Name: "Fi school"}, now)
+	if err != nil {
+		return fmt.Errorf("calendar: seed: %w", err)
+	}
+	fi := env.P("Fi")
+	if _, err := updateFeed(ctx, env.DB, hiddenFeed.ID, &fi, showsHidden, nil, now); err != nil {
+		return fmt.Errorf("calendar: seed: %w", err)
+	}
+	feeds["Fi school"] = hiddenFeed.ID
 	day := func(offset, hour int) time.Time { return env.At(env.Day(offset), hour, 0) }
 	today := func(hour int) time.Time { return env.At(env.Today, hour, 0) }
 	// Today's own: relative to the clock's day, not the week, so Today's leave
@@ -58,6 +69,9 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		{FeedID: feeds["Alex"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
 		{FeedID: feeds["Jo"], Ref: "pickup", Title: "Pick up Fi", StartsAt: today(15), EndsAt: today(16), Location: "School"},
 		{FeedID: feeds["Jo"], Ref: "pickup-late", Title: "Pick up Fi", StartsAt: today(17), EndsAt: today(18), Location: "Rec centre"},
+		// On the hidden calendar: if it were shown, Fi would have a leave time of 8:00 today.
+		{FeedID: feeds["Fi school"], Ref: "hidden-trip", Title: "Hidden school trip", StartsAt: near(0, 8), EndsAt: near(0, 9)},
+		{FeedID: feeds["Fi school"], Ref: "hidden-tomorrow", Title: "Hidden tomorrow trip", StartsAt: near(1, 8), EndsAt: near(1, 9)},
 		// A health calendar: it goes out as "Appointment", with no place.
 		{FeedID: feeds["Jo health"], Ref: "checkup", Title: "Jo's check-up", StartsAt: day(6, 10), EndsAt: day(6, 11), Location: "Children's clinic", Notes: "Bring the forms"},
 	}
