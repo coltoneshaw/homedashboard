@@ -223,7 +223,7 @@ yet." Searching within a long list is not built.
 
 ## Goals
 
-The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
+The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
 
 ## Wall screens
 

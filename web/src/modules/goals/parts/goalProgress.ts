@@ -195,20 +195,6 @@ export type GoalDisplay =
   | 'list';
 
 /**
-What each way of drawing a goal is called on a settings control.
-*/
-export const displayLabels: Readonly<Record<GoalDisplay, string>> = {
-  boxes: 'Boxes',
-  bar: 'Bar',
-  ring: 'Ring',
-  trend: 'Chart',
-  number: 'Big number',
-  marks: 'Boxes',
-  ladder: 'Steps',
-  list: 'List',
-};
-
-/**
 More boxes than this and a number goal is better drawn as a bar.
 */
 const MOST_BOXES = 24;
