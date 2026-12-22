@@ -243,5 +243,17 @@ How the week's jobs went: how many are done, the stars that earned, and each per
 */
 export function WeekTile({ size }: Pick<WidgetProperties<unknown>, 'size'>) {
   const query = useChoresBoard();
-  return <QueryState query={query}>{(board) => <WeekView board={board} size={size} />}</QueryState>;
+  return (
+    <QueryState query={query}>
+      {(board) =>
+        board.family.dueSoFar === 0 && board.people.length === 0 ? (
+          <Tile label="Jobs this week">
+            <Text>No jobs this week</Text>
+          </Tile>
+        ) : (
+          <WeekView board={board} size={size} />
+        )
+      }
+    </QueryState>
+  );
 }
