@@ -334,3 +334,38 @@ func TestPinSessionAbsoluteExpiryThroughTheAPI(t *testing.T) {
 	ts.Clock.Set(testNow.Add(30 * time.Minute))
 	apitest.WantStatus(t, apitest.Do(t, active, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
 }
+
+func TestPinSessionForANamedKid(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	colton := ts.Person(t, "Colton")
+	philip := ts.Person(t, "Philip")
+	other := ts.Person(t, "Haley")
+	for id, pin := range map[int64]string{colton.ID: "1234", philip.ID: "2468"} {
+		if err := ts.Auth.SetPIN(t.Context(), id, pin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wall := ts.AsDevice(t)
+	named := func(id int64, pin string) *http.Response {
+		return apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: pin, PersonID: id})
+	}
+	// No PIN set: a clear refusal, and no try is spent.
+	if got := apitest.WantProblem(t, named(other.ID, "2468"), http.StatusConflict); got == "" {
+		t.Fatal("no words for a person with no PIN")
+	}
+	// A parent's PIN is wrong for the kid, and counts.
+	if got := apitest.WantProblem(t, named(philip.ID, "1234"), http.StatusUnauthorized); got != "Wrong PIN. 4 tries left." {
+		t.Fatalf("detail %q", got)
+	}
+	resp := named(philip.ID, "2468")
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if s := apitest.Decode[wire.Session](t, resp); s.PersonID == nil || *s.PersonID != philip.ID {
+		t.Fatalf("session: %+v", s)
+	}
+	// Five wrong lock the device, and then even their own PIN waits.
+	for range 5 {
+		named(philip.ID, "1234")
+	}
+	apitest.WantStatus(t, named(philip.ID, "2468"), http.StatusTooManyRequests)
+}

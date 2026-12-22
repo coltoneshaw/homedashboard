@@ -57,6 +57,10 @@ type StartPinSession struct {
 	// ParentOnly refuses a PIN that is right but not a parent's, without
 	// signing anyone in. For the things on the wall only a grown-up does.
 	ParentOnly bool `json:"parentOnly,omitempty"`
+	// PersonID names who the PIN must belong to, for a screen that asks one
+	// person for theirs. Another person's PIN, even a right one, is a wrong
+	// guess and opens nothing. Left out, the PIN says who is there.
+	PersonID int64 `json:"personId,omitempty" minimum:"1"`
 }
 
 // Settings is the household's settings.

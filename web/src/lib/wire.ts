@@ -2048,6 +2048,12 @@ export interface StartPinSession {
    * signing anyone in. For the things on the wall only a grown-up does.
    */
   parentOnly?: boolean;
+  /**
+   * PersonID names who the PIN must belong to, for a screen that asks one
+   * person for theirs. Another person's PIN, even a right one, is a wrong
+   * guess and opens nothing. Left out, the PIN says who is there.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * Settings is the household's settings.
