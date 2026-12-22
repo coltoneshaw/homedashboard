@@ -14,7 +14,6 @@ import { PeopleAdmin } from './PeopleAdmin';
 import { ScreensAdmin } from './ScreensAdmin';
 import { ThemesAdmin } from './ThemesAdmin';
 import { VisibilityAdmin } from './VisibilityAdmin';
-import { WebhooksAdmin } from './WebhooksAdmin';
 
 /**
 The family comes first: every other section asks "who".
@@ -73,12 +72,6 @@ const last: readonly AdminSection[] = [
     label: 'Devices',
     about: 'Screens that are let in, and revoking one.',
     Component: DevicesAdmin,
-  },
-  {
-    path: 'webhooks',
-    label: 'Webhooks',
-    about: 'Messages sent out when something happens.',
-    Component: WebhooksAdmin,
   },
   {
     path: 'integrations',

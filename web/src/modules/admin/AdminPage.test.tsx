@@ -21,7 +21,7 @@ function parent() {
 }
 
 describe('AdminPage', () => {
-  it('opens on an overview with a card and a menu entry for each of the twenty sections', () => {
+  it('opens on an overview with a card and a menu entry for each of the nineteen sections', () => {
     renderAdmin('/admin');
     expect(screen.getByRole('heading', { name: 'Home dashboard admin' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Back to the wall' })).toHaveAttribute(
@@ -29,7 +29,7 @@ describe('AdminPage', () => {
       '/today',
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(20);
+    expect(within(menu).getAllByRole('link')).toHaveLength(19);
     // The family first, then what the modules bring, then the dashboard's own.
     expect(
       within(menu)
@@ -53,7 +53,6 @@ describe('AdminPage', () => {
       'Themes',
       'Screens',
       'Devices',
-      'Webhooks',
       'Integrations',
       'Logs',
     ]);
@@ -74,6 +73,12 @@ describe('AdminPage', () => {
     expect(await screen.findByRole('row', { name: /Living room wall/ })).toBeVisible();
     await userEvent.click(within(menu).getByRole('link', { name: 'Integrations' }));
     expect(screen.getByRole('heading', { name: 'Integrations' })).toBeVisible();
+  });
+
+  it('offers no Webhooks section, since nothing sends one', () => {
+    renderAdmin('/admin');
+    const menu = screen.getByRole('navigation', { name: 'Admin sections' });
+    expect(within(menu).queryByRole('link', { name: 'Webhooks' })).not.toBeInTheDocument();
   });
 
   it('says so when the address is not a section', () => {
