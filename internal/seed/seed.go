@@ -217,11 +217,11 @@ func seedFoundation(ctx context.Context, db *store.DB, clk clock.Clock, authSvc 
 		}
 	}
 
-	_, token, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
+	_, code, err := authSvc.DeviceAdd(ctx, store.DeviceParams{Name: WallDeviceName, Kind: "wall"})
 	if err != nil {
 		return nil, Result{}, fmt.Errorf("seed: wall device: %w", err)
 	}
-	result.EnrollURL = authSvc.EnrollURL(token)
+	result.EnrollURL = authSvc.EnrollURL(code)
 
 	if _, err := db.StarsRulesUpdate(ctx, store.StarRules{
 		StarsPerWeeklyJob: 1, StarsPerMonthlyJob: 3, SpinCost: 20,

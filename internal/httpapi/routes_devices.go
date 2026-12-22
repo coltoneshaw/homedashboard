@@ -19,7 +19,7 @@ func (s *Server) registerDevices(api huma.API) {
 	huma.Register(api, kit.Op("list-devices", http.MethodGet, "/devices", "The enrolled screens", "Devices",
 		auth.CapParent), s.listDevices)
 	huma.Register(api, kit.Op("create-device", http.MethodPost, "/devices", "Add a screen", "Devices", auth.CapParent,
-		kit.Status(http.StatusCreated), kit.Describe("The token and the enrol link are shown once."), kit.Tells("device.created", "devices")), s.createDevice)
+		kit.Status(http.StatusCreated), kit.Describe("The enrol link is shown once. It works once, for an hour."), kit.Tells("device.created", "devices")), s.createDevice)
 	huma.Register(api, kit.Op("update-device", http.MethodPut, "/devices/{id}", "Change a screen", "Devices",
 		auth.CapParent, kit.Tells("device.updated", "devices", "session")), s.updateDevice)
 	huma.Register(api, kit.Op("rotate-device-token", http.MethodPost, "/devices/{id}/rotate", "Give a screen a new token",
@@ -77,9 +77,9 @@ type deviceCreatedOutput struct {
 	Body wire.DeviceCreated
 }
 
-func (s *Server) deviceCreated(d store.Device, token string) *deviceCreatedOutput {
+func (s *Server) deviceCreated(d store.Device, code string) *deviceCreatedOutput {
 	return &deviceCreatedOutput{Body: wire.DeviceCreated{
-		Device: toWireDevice(d), Token: token, EnrollURL: s.auth.EnrollURL(token),
+		Device: toWireDevice(d), EnrollURL: s.auth.EnrollURL(code),
 	}}
 }
 
@@ -88,11 +88,11 @@ func (s *Server) createDevice(ctx context.Context, in *deviceInput) (*deviceCrea
 	if err != nil {
 		return nil, err
 	}
-	device, token, err := s.auth.DeviceAdd(ctx, params)
+	device, code, err := s.auth.DeviceAdd(ctx, params)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return s.deviceCreated(device, token), nil
+	return s.deviceCreated(device, code), nil
 }
 
 type updateDeviceInput struct {
@@ -119,11 +119,11 @@ func (s *Server) updateDevice(ctx context.Context, in *updateDeviceInput) (*devi
 }
 
 func (s *Server) rotateDeviceToken(ctx context.Context, in *kit.IDPath) (*deviceCreatedOutput, error) {
-	device, token, err := s.auth.DeviceRotate(ctx, in.ID)
+	device, code, err := s.auth.DeviceRotate(ctx, in.ID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
-	return s.deviceCreated(device, token), nil
+	return s.deviceCreated(device, code), nil
 }
 
 func (s *Server) revokeDevice(ctx context.Context, in *kit.IDPath) (*struct{}, error) {

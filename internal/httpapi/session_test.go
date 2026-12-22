@@ -55,7 +55,7 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	idle := 45
-	device, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
+	device, code, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{
 		Name: "Kitchen tablet", Kind: "browser", IdleSeconds: &idle, LayoutMode: "stack", ColorScheme: "dark",
 	})
 	if err != nil {
@@ -74,15 +74,27 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 	// Too short to be a token at all.
 	apitest.WantStatus(t, apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: "short"}), http.StatusUnprocessableEntity)
 
-	resp = apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: token})
+	resp = apitest.Do(t, browser, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
 	apitest.WantStatus(t, resp, http.StatusNoContent)
 	cookie := setCookie(resp, auth.DeviceCookieName)
 	if cookie == nil {
 		t.Fatal("enrolling did not set hd_device")
 	}
-	if cookie.Value != token || !cookie.HttpOnly || cookie.Path != "/" || cookie.SameSite != http.SameSiteLaxMode ||
+	token := cookie.Value
+	if token == code || !strings.HasPrefix(token, "hdd_") || !cookie.HttpOnly || cookie.Path != "/" || cookie.SameSite != http.SameSiteLaxMode ||
 		cookie.MaxAge != 400*24*60*60 || cookie.Secure {
 		t.Fatalf("hd_device: %+v", cookie)
+	}
+
+	// The link is used up: a second browser, or the same one again, is refused
+	// with the same sentence, and the first browser keeps working.
+	other := ts.Anonymous()
+	resp = apitest.Do(t, other, http.MethodPost, "/api/v1/session/device", wire.EnrollDevice{Token: code})
+	if got := apitest.WantProblem(t, resp, http.StatusUnauthorized); !strings.Contains(got, "does not work any more") {
+		t.Fatalf("second use: detail %q", got)
+	}
+	if setCookie(resp, auth.DeviceCookieName) != nil {
+		t.Fatal("a used code set a cookie")
 	}
 
 	// The browser is now that device, with the device's own settings.
@@ -117,7 +129,7 @@ func TestEnrolFlowSetsTheCookie(t *testing.T) {
 func TestSecureCookies(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t, func(cfg *auth.Config) { cfg.CookieSecure = true })
-	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	_, token, err := ts.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"}) // an enrol code
 	if err != nil {
 		t.Fatal(err)
 	}

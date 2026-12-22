@@ -210,15 +210,15 @@ func (c CLI) deviceAdd(ctx context.Context, a *App, name string, flags map[strin
 	if err := a.EnsureSchema(ctx); err != nil {
 		return err
 	}
-	device, token, err := a.Auth.DeviceAdd(ctx, store.DeviceParams{Name: name, Kind: kind})
+	device, code, err := a.Auth.DeviceAdd(ctx, store.DeviceParams{Name: name, Kind: kind})
 	if errors.Is(err, store.ErrConflict) {
 		return fmt.Errorf("there is already a device called %q", name)
 	}
 	if err != nil {
 		return err
 	}
-	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this on it, once, to enrol it:\n  %s\n",
-		device.Kind, device.Name, a.Auth.EnrollURL(token)))
+	return c.print(fmt.Sprintf("Added the %s device %q.\n\nOpen this on it to enrol it. The link works once and lapses in an hour; ask for a new one if it does not:\n  %s\n",
+		device.Kind, device.Name, a.Auth.EnrollURL(code)))
 }
 
 func (c CLI) parentAdd(ctx context.Context, a *App, name string, flags map[string]string) error {
