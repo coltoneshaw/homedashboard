@@ -179,10 +179,9 @@
           "id": "chores.person",
           "name": "A person's jobs",
           "sizes": [
-            "1x3",
-            "1x2",
-            "2x2",
-            "2x3"
+            "1x1",
+            "2x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
