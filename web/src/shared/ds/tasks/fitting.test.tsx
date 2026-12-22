@@ -30,6 +30,10 @@ const todos = names.map((name) => ({ id: name, title: name, isDone: false }));
 const sizes = [
   { box: 0, shown: names, more: null },
   { box: 400, shown: names, more: null },
+  { box: 320, shown: names, more: null },
+  { box: 247, shown: names, more: null },
+  { box: 200, shown: names, more: null },
+  { box: 160, shown: names, more: null },
   { box: 120, shown: ['Bins', 'Dishes'], more: '+2 more' },
   { box: 40, shown: ['Bins'], more: '+3 more' },
 ];
