@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
@@ -14,6 +14,7 @@ import {
   goalTrack,
   goalTrackCan,
   goalUnit,
+  session,
 } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
@@ -96,12 +97,6 @@ describe('logging on a goal', () => {
 
   it.each([
     [
-      'the bare wall',
-      'wall' as const,
-      goalTrackCan({ canLog: false, logPersonIds: [] }),
-      goalCan(),
-    ],
-    [
       'a goal that takes no hand entry',
       'parent' as const,
       goalTrackCan(),
@@ -129,5 +124,91 @@ describe('logging on a goal', () => {
     await tap('Log');
     expect(await screen.findByText('That number is not yours to log.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it("says the server's refusal to an undo in its words, under its own title", async () => {
+    renderModule(goalsModule, {
+      at: '/goals',
+      api: {
+        ...api({
+          unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+          tracks: mine,
+        }),
+        'DELETE /goal-entries/{id}': () => refuse(403, 'That entry is not yours to undo.'),
+      },
+    });
+    await tap('Log');
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('That entry is not yours to undo.')).toBeVisible();
+    expect(screen.getByText('Not undone')).toBeVisible();
+  });
+
+  it('sends one entry for a fast double tap', async () => {
+    renderModule(goalsModule, {
+      at: '/goals',
+      api: {
+        ...api({
+          unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+          tracks: mine,
+        }),
+        'POST /goals/{id}/entries': ({ body }: { body: unknown }) => {
+          logged.push(body);
+          return goalEntry({ id: 77 });
+        },
+      },
+    });
+    const [button] = await screen.findAllByRole('button', { name: 'Log' });
+    if (!button) throw new Error('no Log button');
+    // Two taps in one breath: nothing has answered between them.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByRole('button', { name: 'Undo' });
+    expect(logged).toHaveLength(1);
+  });
+
+  describe('at the bare wall', () => {
+    const shared = [
+      goalTrack({
+        trackId: 11,
+        can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }),
+      }),
+    ];
+
+    function wall(unit: Parameters<typeof goalUnit>[0]) {
+      let personId: number | undefined;
+      return {
+        ...api({ unit: goalUnit(unit), tracks: shared }),
+        'GET /session': () =>
+          session({
+            kind: 'device',
+            canAdmin: false,
+            ...(personId !== undefined && { personId, role: 'kid' as const }),
+          }),
+        'POST /session/face': ({ body }: { body: { personId: number } }) => {
+          personId = body.personId;
+          return session({ kind: 'device', canAdmin: false, personId, role: 'kid' });
+        },
+      };
+    }
+
+    it.each([
+      ['a count', { kind: 'count' as const, label: 'books', stepMilli: 1000 }, 1000],
+      ['an amount', { kind: 'distance' as const, label: 'mi', stepMilli: 1000 }, 5000],
+    ])('asks who it is, then logs %s for that person', async (_name, unit, valueMilli) => {
+      renderModule(goalsModule, { at: '/goals', who: 'wall', api: wall(unit) });
+      await tap('Log');
+      const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+      await user.click(within(question).getByText('Fi'));
+      if (valueMilli !== 1000) {
+        const field = await screen.findByLabelText(/Amount, mi/);
+        await user.clear(field);
+        await user.type(field, '5');
+        const dialog = await screen.findByRole('dialog');
+        await user.click(within(dialog).getByRole('button', { name: 'Log' }));
+      }
+      await waitFor(() => {
+        expect(logged).toEqual([{ trackId: 11, valueMilli, personId: 3 }]);
+      });
+    });
   });
 });

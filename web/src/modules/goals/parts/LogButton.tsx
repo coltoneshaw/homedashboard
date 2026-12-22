@@ -16,7 +16,7 @@ export function LogButton({ goal, track }: LogButtonProperties) {
   const { action, aside } = useGoalLog(goal, track);
   return action ? (
     <Stack gap="xs" align="flex-start">
-      <Button kind="family" onClick={action.onRun}>
+      <Button kind="family" loading={action.isBusy} onClick={action.onRun}>
         {action.label}
       </Button>
       {aside}

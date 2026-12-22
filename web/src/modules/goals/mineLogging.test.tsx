@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { goalsStubs } from '@/test/goalsHousehold';
@@ -24,6 +24,14 @@ const own = goalTrack({ trackId: 11, can: goalTrackCan({ logPersonIds: [1] }) })
 const wallTrack = goalTrack({
   trackId: 11,
   can: goalTrackCan({ canLog: false, logPersonIds: [] }),
+});
+
+const sharedBooks = goal({
+  id: 1,
+  seriesId: 1,
+  title: 'Read twelve books',
+  unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+  tracks: [goalTrack({ trackId: 11, can: goalTrackCan({ canLog: false, logPersonIds: [1, 3] }) })],
 });
 
 function serve(who: 'parent' | 'kid' | 'wall', track = own) {
@@ -78,11 +86,62 @@ describe('logging on My goals', () => {
     },
   );
 
-  it('shows no Log on the bare wall', async () => {
+  it('asks who it is on the bare wall, then logs for that person', async () => {
     serve('wall', wallTrack);
+    let isSignedIn = false;
+    const here = () => (isSignedIn ? { personId: 3, role: 'kid' as const } : {});
+    stubApi({
+      ...goalsStubs(),
+      'GET /session': () => session({ kind: 'device', canAdmin: false, ...here() }),
+      'POST /session/face': () => {
+        isSignedIn = true;
+        return session({ kind: 'device', canAdmin: false, ...here() });
+      },
+      'GET /people': () => personList(),
+      'GET /goals': () => goalList({ goals: [sharedBooks] }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry({ id: 77 });
+      },
+    });
     renderUi(<MyGoalsFor personId={1} size="2x1" />);
-    expect(await screen.findByText('Read twelve books')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Log' }));
+    const question = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await user.click(within(question).getByText('Fi'));
+    await waitFor(() => {
+      expect(logged).toEqual([{ trackId: 11, valueMilli: 1000, personId: 3 }]);
+    });
+  });
+
+  it('sends one entry for a fast double tap', async () => {
+    serve('parent');
+    stubApi({
+      ...goalsStubs(),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+      'GET /people': () => personList(),
+      'GET /goals': () =>
+        goalList({
+          goals: [
+            goal({
+              id: 1,
+              seriesId: 1,
+              unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+              tracks: [own],
+            }),
+          ],
+        }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry({ id: 77 });
+      },
+    });
+    renderUi(<MyGoalsFor personId={1} size="2x1" />);
+    const button = await screen.findByRole('button', { name: 'Log' });
+    // Two taps in one breath: nothing has answered between them.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await screen.findByRole('button', { name: 'Undo' });
+    expect(logged).toHaveLength(1);
   });
 
   it("says the server's refusal", async () => {

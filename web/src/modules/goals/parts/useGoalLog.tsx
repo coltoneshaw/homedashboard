@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Group } from '@mantine/core';
-import { OffBoard, useAskWho } from '@/shared/board';
+import { OffBoard, useAskWho, useHere } from '@/shared/board';
 import { Button, Callout, Dialog, Form } from '@/shared/ds';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import { useLogEntry } from '../api/useLogEntry';
@@ -11,7 +11,7 @@ interface Logged {
   /**
   What logging is called, for a button or a tile's action.
   */
-  action: { label: string; onRun: () => void } | undefined;
+  action: { label: string; onRun: () => void; isBusy: boolean } | undefined;
   /**
   What goes with it, drawn wherever the goal is: Undo right after, the server's refusal, the question of how much or who.
   */
@@ -49,11 +49,18 @@ export function useGoalLog(
   const [draft, setDraft] = useState({ amount: 1 });
   const [lastId, setLastId] = useState<number>();
   const [error, setError] = useState<string>();
+  const [isUndoing, setIsUndoing] = useState(false);
+  const here = useHere();
+  const [forId, setForId] = useState<number>();
   const isShared = track.personId === undefined && track.can.logPersonIds.length > 1;
+  const inFlight = useRef(false);
   const who = useAskWho('log', { personIds: track.can.logPersonIds });
 
   const send = (valueMilli: number, personId?: number) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError(undefined);
+    setIsUndoing(false);
     log.mutate(
       {
         id: goal.id,
@@ -65,20 +72,25 @@ export function useGoalLog(
       },
       {
         onSuccess: (entry) => {
+          inFlight.current = false;
           setLastId(entry.id);
           setIsAsking(false);
         },
         onError: (failed) => {
+          inFlight.current = false;
           setError(failed.message);
         },
       },
     );
   };
   const start = (personId?: number) => {
+    setForId(personId);
     if (isOneTap(goal.unit)) send(goal.unit.stepMilli > 0 ? goal.unit.stepMilli : 1000, personId);
     else setIsAsking(true);
   };
-  const isAllowed = track.can.canLog && goal.can.canLogByHand && isLoggedByHand(goal.shape);
+  const isNobodyHere = here.forId === undefined;
+  const isAllowed =
+    (track.can.canLog || isNobodyHere) && goal.can.canLogByHand && isLoggedByHand(goal.shape);
   const unit = goal.unit.label === '' ? 'Amount' : `Amount, ${goal.unit.label}`;
 
   return {
@@ -86,15 +98,19 @@ export function useGoalLog(
       ? {
           label: 'Log',
           onRun: () => {
+            if (inFlight.current) return;
             setLastId(undefined);
-            if (isShared) {
+            // The server said this reader may log: only a shared number asks who.
+            // At the bare wall nobody is here, so any number asks first.
+            if (!isShared && track.can.canLog) {
+              start();
+            } else {
               who.ask((personId) => {
                 start(personId);
               });
-            } else {
-              start();
             }
           },
+          isBusy: log.isPending,
         }
       : undefined,
     aside: (
@@ -107,6 +123,7 @@ export function useGoalLog(
               loading={undo.isPending}
               onClick={() => {
                 setError(undefined);
+                setIsUndoing(true);
                 undo.mutate(lastId, {
                   onSuccess: () => {
                     setLastId(undefined);
@@ -122,7 +139,7 @@ export function useGoalLog(
           </Group>
         )}
         {error === undefined ? null : (
-          <Callout kind="error" title="Not logged">
+          <Callout kind="error" title={isUndoing ? 'Not undone' : 'Not logged'}>
             {error}
           </Callout>
         )}
@@ -147,7 +164,7 @@ export function useGoalLog(
               isBusy={log.isPending}
               error={error}
               onSubmit={(done) => {
-                send(done.amount * 1000);
+                send(done.amount * 1000, forId);
               }}
             />
           </Dialog>
