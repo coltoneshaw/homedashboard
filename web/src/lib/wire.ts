@@ -347,10 +347,10 @@ export interface CalendarEventList {
   events: CalendarEvent[];
   /**
    * NotConnected is each parent whose Google calendar is not giving
-   * events: never connected, or lost. Empty when every parent is
+   * events: never connected, or lost. Left out when every parent is
    * connected. It names no account and carries no error text.
    */
-  notConnected: CalendarNotConnected[];
+  notConnected?: CalendarNotConnected[];
 }
 /**
  * CalendarNotConnected is a parent whose Google calendar is missing from

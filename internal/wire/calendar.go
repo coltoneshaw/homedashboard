@@ -123,9 +123,9 @@ type CalendarEventInput struct {
 type CalendarEventList struct {
 	Events []CalendarEvent `json:"events"`
 	// NotConnected is each parent whose Google calendar is not giving
-	// events: never connected, or lost. Empty when every parent is
+	// events: never connected, or lost. Left out when every parent is
 	// connected. It names no account and carries no error text.
-	NotConnected []CalendarNotConnected `json:"notConnected"`
+	NotConnected []CalendarNotConnected `json:"notConnected,omitempty"`
 }
 
 // CalendarNotConnected is a parent whose Google calendar is missing from

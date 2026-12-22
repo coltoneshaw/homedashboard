@@ -1136,7 +1136,7 @@ func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
 		return a
 	}
 	aAccount, jAccount := connect(alex), connect(jo)
-	if list, _ = read(); len(list.NotConnected) != 0 || list.NotConnected == nil {
+	if list, _ = read(); len(list.NotConnected) != 0 {
 		t.Fatalf("both connected: %+v", list.NotConnected)
 	}
 

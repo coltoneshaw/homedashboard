@@ -424,8 +424,7 @@
           }
         },
         "required": [
-          "events",
-          "notConnected"
+          "events"
         ],
         "type": "object"
       },
