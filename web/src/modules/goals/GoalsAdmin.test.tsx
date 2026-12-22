@@ -1,46 +1,164 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
-import { GoalsAdmin } from './GoalsAdmin';
-import { sampleGoals } from './goalsFixtures';
-import { resetGoals } from './goalsStore';
+import { describe, expect, it } from 'vitest';
+import type { GoalChange, GoalNew } from '@/lib/wire';
+import { refuse, renderAdmin } from '@/test/renderUi';
+import {
+  goal,
+  goalContainer,
+  goalContainerList,
+  goalDetail,
+  goalList,
+  goalType,
+  goalTypeList,
+} from '@/test/wireFixtures';
+import { goalsModule } from './module';
 
-beforeEach(() => {
-  resetGoals();
-});
+function serverWith(options: { onMake?: () => Response; onChange?: () => Response } = {}) {
+  const made: GoalNew[] = [];
+  const changed: { id: string; change: GoalChange }[] = [];
+  const closed = goal({ id: 22, title: 'Learn to swim', state: 'closed', outcome: 'missed' });
+  const api = {
+    'GET /goals': ({ query }: { query: URLSearchParams }) =>
+      goalList({
+        goals: [
+          query.get('state') === 'closed'
+            ? closed
+            : goal({ ownerIds: [], title: 'Read twelve books' }),
+        ],
+      }),
+    'GET /goal-types': () =>
+      goalTypeList({
+        types: [
+          goalType(),
+          goalType({ key: 'date', label: 'Date', shape: 'date', frames: ['by_date'] }),
+        ],
+      }),
+    'GET /goal-containers': () =>
+      goalContainerList({
+        containers: [
+          ...goalContainerList().containers,
+          goalContainer({ id: 3, name: 'Keep moving' }),
+        ],
+      }),
+    'POST /goals': ({ body }: { body: GoalNew }) => {
+      made.push(body);
+      return options.onMake?.() ?? goalDetail();
+    },
+    'PATCH /goals/{id}': ({ path, body }: { path: Record<string, string>; body: GoalChange }) => {
+      const { id = '' } = path;
+      changed.push({ id, change: body });
+      return options.onChange?.() ?? goalDetail();
+    },
+  };
+  return { api, made, changed };
+}
 
-function rowWith(text: string) {
-  const row = screen.getAllByRole('row').find((each) => each.textContent.includes(text));
-  if (!row) throw new Error(`no row with ${text}`);
-  return row;
+async function openRow(title: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Edit ${title}` }));
+  return screen.findByRole('dialog', { name: `Edit ${title}` });
 }
 
 describe('GoalsAdmin', () => {
-  it('edits, adds and removes the goals the wall shows', async () => {
-    // An overarching goal takes its status from the goals under it, so edit a plain one.
-    const first = sampleGoals.find((goal) => goal.progress.kind !== 'group');
-    const title = first?.title ?? '';
-    renderUi(<GoalsAdmin />, { surface: 'admin' });
-    expect(screen.getAllByRole('row')).toHaveLength(sampleGoals.length + 1);
-    await userEvent.click(within(rowWith(title)).getByRole('button', { name: `Edit ${title}` }));
-    const dialog = await screen.findByRole('dialog', { name: `Edit ${title}` });
-    await userEvent.selectOptions(
-      within(dialog).getByRole('combobox', { name: 'How it is going' }),
-      'Done',
+  it('lists the goals, the closed ones too, and whose they are', async () => {
+    renderAdmin(goalsModule, 'goals', { api: serverWith().api });
+    expect(await screen.findByRole('row', { name: /Read twelve books/ })).toHaveTextContent(
+      'Whole family',
     );
+    expect(screen.getByRole('row', { name: /Learn to swim/ })).toHaveTextContent('Closed');
+    expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { name: 'a count with a day is by a date', kind: 'Count', due: '2027-03-01', frame: 'by_date' },
+    { name: 'a count with no day is for the year', kind: 'Count', due: '', frame: 'year' },
+  ])('adds a goal: $name', async ({ kind, due, frame }) => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Goal' }), 'Camp out');
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Kind' }), kind);
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '12');
+    if (due !== '') await userEvent.type(within(dialog).getByLabelText('By when'), due);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(within(rowWith(title)).getByText('Done')).toBeVisible();
+    await screen.findByRole('row', { name: /Read twelve books/ });
+    expect(server.made).toHaveLength(1);
+    expect(server.made[0]).toMatchObject({
+      title: 'Camp out',
+      typeKey: 'count',
+      frame,
+      targetMilli: 12_000,
+      audience: 'household',
+      ownerIds: [],
+    });
+  });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add a goal' }));
-    const adding = await screen.findByRole('dialog', { name: 'Add a goal' });
-    await userEvent.type(within(adding).getByRole('textbox', { name: 'Goal' }), 'Camp out twice');
-    await userEvent.click(within(adding).getByRole('button', { name: 'Save' }));
-    expect(within(rowWith('Camp out twice')).getByText('Whole family')).toBeVisible();
+  it('asks for a target before it sends a count', async () => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Goal' }), 'Camp out');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('Target is needed')).toBeVisible();
+    expect(server.made).toHaveLength(0);
+  });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Camp out twice' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Remove Camp out twice?' });
-    await userEvent.click(within(confirm).getByRole('button', { name: 'Remove' }));
-    expect(screen.queryByText('Camp out twice')).not.toBeInTheDocument();
+  it.each([
+    {
+      name: 'closes a goal with how it ended',
+      title: 'Read twelve books',
+      pick: 'Closed',
+      outcome: 'Missed',
+      sent: { state: 'closed', outcome: 'missed' },
+    },
+    {
+      name: 'opens a closed goal again',
+      title: 'Learn to swim',
+      pick: 'Open',
+      outcome: undefined,
+      sent: { state: 'active' },
+    },
+  ])('$name', async ({ title, pick, outcome, sent }) => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    const dialog = await openRow(title);
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Status' }), pick);
+    if (outcome !== undefined) {
+      await userEvent.selectOptions(
+        within(dialog).getByRole('combobox', { name: 'How it ended' }),
+        outcome,
+      );
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByRole('row', { name: new RegExp(title) });
+    expect(server.changed).toEqual([{ id: title === 'Learn to swim' ? '22' : '21', change: sent }]);
+  });
+
+  it.each([
+    { name: 'a goal that is refused', sentence: 'Give it a target.', adding: true },
+    { name: 'a change that is refused', sentence: 'That goal is closed.', adding: false },
+  ])('says why $name', async ({ sentence, adding }) => {
+    const server = serverWith({
+      onMake: () => refuse(422, sentence),
+      onChange: () => refuse(409, sentence),
+    });
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    if (adding) {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
+    }
+    const dialog = adding
+      ? await screen.findByRole('dialog', { name: 'Add goal' })
+      : await openRow('Read twelve books');
+    const goalField = within(dialog).getByRole('textbox', { name: 'Goal' });
+    await userEvent.clear(goalField);
+    await userEvent.type(goalField, 'Camp out');
+    if (adding) {
+      await userEvent.type(within(dialog).getByRole('textbox', { name: /Target/ }), '4');
+    }
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('That did not save')).toBeVisible();
+    expect(screen.getByText(sentence)).toBeVisible();
   });
 });
