@@ -78,7 +78,7 @@ Wall screen (Pi 5, Chromium kiosk) ──device token──┐
 Phones / laptops ──Authentik SSO or enrolled──────┤
 n8n and scripts ──service token───────────────────┤
                                                    ▼
-                                    Traefik internal (silverhollow.xyz)
+                                    Traefik internal (example.com)
                                                    │
                                      dashboard (one container): Go API + embedded React UI,
                                      workers, live events, webhook delivery
@@ -155,4 +155,4 @@ n8n and scripts ──service token───────────────
 4. Hardware: touchscreen within the $1,000 budget, Pi 5 kiosk image, mount, microphone, and a light and presence sensor for Home Assistant if none is in the living room.
 5. Where image builds live, and the Authentik group design [PRO-9].
 
-Decided: hostname `home.silverhollow.xyz`.
+Decided: the hostname is supplied at deploy time; the repo uses the placeholder `home.example.com`.
