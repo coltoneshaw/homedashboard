@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# An example. Copy it to your own cluster repo and replace every placeholder.
+# An example. Reference only. Copy it and replace every placeholder.
 namespace: homedashboard
 resources:
   - ../../base
