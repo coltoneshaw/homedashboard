@@ -1,10 +1,53 @@
 # Design drafts
 
-Draft UI for the wall screen, drawn before any feature code. Nothing here is built yet; these are for approval.
+Designs for the wall and phone screens, drawn before the feature code. The first table is the index: what each design is, whether Colton approved it and whether it is built. Later sections cover the first drafts (the V2 boards).
 
 - Live, clickable version: https://claude.ai/artifact/SxarPwm3kwjKsPArxunsjr (page "27-inch wall")
 - What each screen is for and how the family uses it: [`../how-we-use-it.md`](../how-we-use-it.md)
 - Requirements the screens come from: [`../requirements.md`](../requirements.md)
+
+## Index
+
+Wall images are 2560 x 1440, phone images 390 x 844 at 2x. A folder holds only what shows the four sample people (Alex, Jo, Fi, Wren); images that showed real names were held back (see "Held back" below).
+
+| Design | Folder | Approved by Colton | Built |
+|---|---|---|---|
+| Money wall v7, parents' view (COL-9) | not here, held back | Yes | Yes, #109 |
+| Calendar editing v1 (COL-9) | not here, held back | Yes | No |
+| What the kids see on Money (COL-266) | not here, held back | Yes | Yes, #164 |
+| Goals: opened goal, new goal steps, person page, look-back (COL-78) | not here, held back | Yes | No |
+| Chores travel entry, Calendar page, event sheet, parent dashboard (COL-79) | [`chores-calendar-my-page/`](chores-calendar-my-page): travel entry, locked page | Yes | No |
+| Goals year grid v5 (COL-100) | [`goals-year/`](goals-year): one goal, wall and phone | Yes | No |
+| Workout with rings and charts (COL-101) | [`workout/`](workout): run and lift views | Yes | No |
+| Calendar merges duplicates, rolling month (COL-117) | [`calendar-merge/`](calendar-merge): rolling month, phone | Yes | No |
+| Tile shows only at set days and hours v5 (COL-119) | not here, held back | Yes | Yes, #90, #94, #125 |
+| Chores star race and sibling lock (COL-121) | not here, held back | Yes | No |
+| Clock, weather, news, stocks tiles v5 (COL-124) | [`new-tiles/`](new-tiles) | Yes | Yes, #132, #182 |
+| Sounds: chime, timer with alarm, mute, quiet hours (COL-128) | not here, held back | Yes | Yes, #124, #176 |
+| Idle wall photo collage (COL-132) | [`idle/`](idle) | Yes | No |
+| A parent makes, names and removes a board (COL-133) | [`make-a-board/`](make-a-board) | Yes | Server only, #101 |
+| Tile states | [`tile-states.md`](tile-states.md), `screenshots/tiles/` | Yes (COL-164) | Yes |
+| Phone tiles (Today with three modules) | `screenshots/tiles/tile-phone*.png` | Yes (COL-164) | Yes |
+| V2 boards (11 first drafts, below) | `boards/`, `screenshots/` | No card found | No, replaced by the later boards |
+
+### Size sheets
+
+Every widget of a module at each size, wall and phone. Colton has answered all six (status below). The mockup code is on each branch and is not copied here.
+
+| Module | Folder | Branch and commit | Colton | Built |
+|---|---|---|---|---|
+| Money (COL-227) | [`size-sheets/money/`](size-sheets/money) | `COL-227-size-sheet-money`, `81102bf` | Liked, not final: no dark defaults, charts need more work | Open, #207 (server #198) |
+| Goals (COL-228) | [`size-sheets/goals/`](size-sheets/goals) | `COL-228-size-sheet-goals`, `b12b07a` | Approved | No |
+| Chores, stars, rewards (COL-229) | [`size-sheets/chores/`](size-sheets/chores) | `COL-229-size-sheet-chores-stars-and-rewards`, `a99fdcf` | Approved | No |
+| Calendar (COL-230) | [`size-sheets/calendar/`](size-sheets/calendar) | `COL-230-size-sheet-calendar`, `5d2ea79` | Approved with fixes: faint past events, tight "+3 more" cell | No |
+| My page (COL-231) | [`size-sheets/my-page/`](size-sheets/my-page) | `COL-231-size-sheet-my-page`, `3b5ed2f` | Approved | No |
+| Meals (COL-233) | [`size-sheets/meals/`](size-sheets/meals) | `COL-233-size-sheet-meals`, `65cffc2` | Approved with fixes: tiny week card text, faint struck-through items | No |
+
+### Held back
+
+Seven approved designs, and part of five others, are not here because their boards or images show names other than the sample four. They stay on their branches until redrawn with sample names. Not copied from any branch: the mockup code under `web/` (cut from an older main, it does not build as is) and the generator scripts.
+
+## First drafts (V2)
 
 ## Screens
 
@@ -23,12 +66,14 @@ Wall screens are drawn at 2560 x 1440, which is the 27-inch 4K panel at 1.5x sca
 | Theme presets | `boards/V2Themes.dc.html` | `screenshots/V2Themes*.png` | Drafted: Christmas, Valentine's, Easter, Halloween, Birthday. Each swaps banner, colour scheme and decoration |
 | Admin, rewards tab | `boards/V2AdminRewards.dc.html` | `screenshots/V2AdminRewards.png` | Drafted |
 | Admin, themes tab | `boards/V2AdminThemes.dc.html` | `screenshots/V2AdminThemes*.png` | Drafted |
-| Calendar, Meals, House, Movies, Money | | | Not drawn |
+| Calendar, Meals, Money | | | Drawn after V2, see the index |
+| House, Movies | | | Not drawn |
 | Personal dashboard (adult) | | | Not drawn |
-| Idle photo collage, PIN pad, voice capture | | | Not drawn |
+| Idle photo collage | `idle/` | | Drawn, see the index |
+| PIN pad, voice capture | | | Not drawn |
 | Admin: people, chores, integrations, devices | | | Not drawn (tabs only) |
-| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Drafted, see [`tile-states.md`](tile-states.md) |
-| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Drafted, waiting on approval |
+| Tile states and gallery preview | `web/src/modules/design/mockups/TileStatesMockup.tsx` | `screenshots/tiles/tile-states.png` | Approved by Colton (COL-164), built, see [`tile-states.md`](tile-states.md) |
+| Phone (Today with three modules' tiles) | `web/src/modules/design/mockups/PhoneMockup.tsx` | `screenshots/tiles/tile-phone.png` | Approved by Colton (COL-164), built |
 
 ## Style ("Blocks")
 
