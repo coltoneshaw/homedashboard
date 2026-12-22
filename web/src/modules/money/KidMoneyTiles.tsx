@@ -111,7 +111,8 @@ export function KidGoalTile({ size }: WidgetProperties<unknown>) {
                   ['--drawing-height' as string]: '100%',
                 }}
               >
-                <Ring value={goal.percent} label={goal.name} {...(color ? { color } : {})} />
+                {/* The tile is already painted in the kid's colour; the arc stays dark so it shows on it. */}
+                <Ring value={goal.percent} label={goal.name} />
               </Box>
             </Box>
             <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
@@ -361,6 +362,7 @@ export function KidBuysTile() {
             <BigNumber big={String(spending.buysThisWeek)} small="so far" />
             <MarkRow
               label="Days this week with a buy"
+              variant="pills"
               marks={spending.buysByDay.map((count, index) => ({
                 label: WEEK[index] ?? '',
                 state: count > 0 ? ('done' as const) : ('open' as const),

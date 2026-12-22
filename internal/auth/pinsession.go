@@ -179,8 +179,16 @@ func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, pare
 		if err := s.db.PinThrottleSaveTx(ctx, tx, th); err != nil {
 			return err
 		}
-		if parentOnly && person.Role != RoleParent {
-			return ErrNotParent
+		if parentOnly {
+			// The role is read again with the row held, so a role change
+			// committed since the PIN was matched is seen.
+			locked, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
+			if err != nil {
+				return err
+			}
+			if locked.Role != RoleParent {
+				return ErrNotParent
+			}
 		}
 		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, person.ID)
 		return err
@@ -211,6 +219,76 @@ func (s *Service) OpenPinSession(ctx context.Context, deviceID, personID int64) 
 		return "", store.PinSession{}, fmt.Errorf("auth: open pin session: %w", err)
 	}
 	return token, sess, nil
+}
+
+// The refusals of StartFace. Each is a "no" the screen can say in words.
+var (
+	// ErrFaceGone is a person who is not active.
+	ErrFaceGone = errors.New("auth: that person is not active")
+	// ErrFaceNotWall is a device that is not the wall: anywhere else, being
+	// someone takes their PIN.
+	ErrFaceNotWall = errors.New("auth: a face alone only works on a wall")
+	// ErrFaceParent is a parent, whether or not they have a PIN: there is no
+	// one-tap way to be a parent.
+	ErrFaceParent = errors.New("auth: a parent needs a PIN")
+	// ErrFaceHasPIN is a person who has a PIN: they type it.
+	ErrFaceHasPIN = errors.New("auth: that person has a PIN")
+)
+
+// StartFace opens a PIN session for the kid whose face was tapped on a
+// wall, with no PIN, and returns its token. It is the same session a PIN
+// opens (the same row, cookie and limits, one per device), so whatever
+// reads a signed-in kid reads this one unchanged. It is only for a kid with
+// no PIN at the wall; anyone else is refused with ErrFaceGone,
+// ErrFaceNotWall, ErrFaceParent or ErrFaceHasPIN, checked in that order,
+// and nobody that does not exist with store.ErrNotFound. A refusal ends
+// nothing. There is no PIN to guess, so the PIN throttle is not touched.
+func (s *Service) StartFace(ctx context.Context, deviceID, personID int64) (string, store.PinSession, error) {
+	var (
+		token string
+		sess  store.PinSession
+	)
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		// Checked against the person's row held for this transaction. A role,
+		// PIN or active change waits for the commit, and then ends the
+		// session this opens, so no change slips between check and session.
+		if err := s.faceMay(ctx, tx, deviceID, personID); err != nil {
+			return err
+		}
+		var err error
+		token, sess, err = s.openPinSessionTx(ctx, tx, deviceID, personID)
+		return err
+	})
+	if err != nil {
+		return "", store.PinSession{}, fmt.Errorf("auth: start face session: %w", err)
+	}
+	return token, sess, nil
+}
+
+// faceMay is nil when a tap on personID's face may sign them in on the
+// device, or the refusal that says why not. It locks the person's row.
+func (s *Service) faceMay(ctx context.Context, tx store.Tx, deviceID, personID int64) error {
+	person, err := s.db.PersonGetForUpdateTx(ctx, tx, personID)
+	if err != nil {
+		return err
+	}
+	if !person.Active {
+		return ErrFaceGone
+	}
+	device, err := s.db.DeviceGet(ctx, deviceID)
+	if err != nil {
+		return err
+	}
+	switch {
+	case device.Kind != "wall":
+		return ErrFaceNotWall
+	case person.Role != RoleKid:
+		// Anything but a kid is held to a PIN, a role added later included.
+		return ErrFaceParent
+	case person.PinHash != nil:
+		return ErrFaceHasPIN
+	}
+	return nil
 }
 
 func (s *Service) openPinSessionTx(ctx context.Context, tx store.Tx, deviceID, personID int64) (string, store.PinSession, error) {

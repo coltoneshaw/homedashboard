@@ -116,6 +116,7 @@ func TestFoundationTypesHaveSchemas(t *testing.T) {
 		wire.Session{},
 		wire.EnrollDevice{},
 		wire.StartPinSession{},
+		wire.StartFaceSession{},
 		wire.Settings{},
 		wire.Board{},
 		wire.BoardItem{},

@@ -11,7 +11,7 @@ What a badge says. The look follows from it, in every theme.
 - attention: someone should look at this.
 - urgent: someone should look at this now.
 */
-type BadgeTone = 'strong' | 'plain' | 'family' | 'good' | 'attention' | 'urgent';
+export type BadgeTone = 'strong' | 'plain' | 'family' | 'good' | 'attention' | 'urgent';
 
 const looks: Record<BadgeTone, Pick<MantineBadgeProperties, 'color' | 'variant'>> = {
   strong: {},

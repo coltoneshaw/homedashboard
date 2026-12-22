@@ -40,7 +40,8 @@ suit the cell, so it looks the same on any grid, only scaled.
 */
 @media (min-width: 75em) {
   .measured {
-    flex: 1;
+    flex: 1 1 0;
+    height: 0;
     min-height: 0;
     overflow-y: auto;
     container-type: size;

@@ -1135,12 +1135,13 @@ func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
 		}
 		return a
 	}
-	aAccount, jAccount := connect(alex), connect(jo)
+	connect(alex)
+	jAccount := connect(jo)
 	if list, _ = read(); len(list.NotConnected) != 0 {
 		t.Fatalf("both connected: %+v", list.NotConnected)
 	}
 
-	if err := env.DB.IntegrationAccountChecked(ctx, jAccount.ID, "It needs connecting again.", "haley@example.test"); err != nil {
+	if err := env.DB.IntegrationAccountChecked(ctx, jAccount.ID, "It needs connecting again.", "jo@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	list, raw := read()
@@ -1157,5 +1158,4 @@ func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
 	if list, _ = read(); len(list.NotConnected) != 0 {
 		t.Fatalf("recovered: %+v", list.NotConnected)
 	}
-	_ = aAccount
 }

@@ -2256,6 +2256,15 @@ export interface StartPinSession {
   personId?: number /* int64 */;
 }
 /**
+ * StartFaceSession is the request body for POST /api/v1/session/face.
+ */
+export interface StartFaceSession {
+  /**
+   * PersonID is whose face was tapped.
+   */
+  personId: number /* int64 */;
+}
+/**
  * Settings is the household's settings.
  */
 export interface Settings {
