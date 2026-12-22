@@ -1,5 +1,20 @@
+/* The block is measured by its own width, so a narrow tile can drop the picture. */
+.block {
+  container-type: inline-size;
+}
+
 /* The picture takes the left of the block. */
 .photo {
   flex: 0 0 46%;
   align-self: center;
+}
+
+/*
+Too narrow for a picture beside the words: the words keep the whole width,
+so the dish, its facts and the cook's face show whole.
+*/
+@container (max-width: 30rem) {
+  .photo {
+    display: none;
+  }
 }

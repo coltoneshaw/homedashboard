@@ -24,6 +24,43 @@ const tile = (page: Page, label: string, row: string) =>
 const leaveTime = (page: Page, time: string) =>
   page.getByRole('heading', { level: 2, name: time, exact: true });
 
+// Runs in the page; e2e has no DOM types, so it is a string. A text in Leave times
+// or Dinner tonight is cut when the glyphs it draws reach past its tile (the box
+// three levels above the tile's label), or when its own box is too narrow for it.
+const findCut = `(() => {
+  const out = [];
+  const tiles = { 'Leave times': /^(Jo|Alex|\\d{1,2}:\\d{2}|in .+)$/, 'Dinner tonight': /\\S/ };
+  for (const [label, wanted] of Object.entries(tiles)) {
+    const name = [...document.querySelectorAll('p, span, div')].find(
+      (el) => el.children.length === 0 && el.textContent === label,
+    );
+    const tile = name && name.parentElement && name.parentElement.parentElement && name.parentElement.parentElement.parentElement;
+    if (!tile) {
+      out.push('no ' + label + ' tile');
+      continue;
+    }
+    const box = tile.getBoundingClientRect();
+    for (const el of tile.querySelectorAll('h2, p, span')) {
+      const text = (el.textContent || '').trim();
+      if (el.children.length > 0 || text === label || !wanted.test(text)) continue;
+      // A visually hidden label is one pixel wide on purpose.
+      if (el.clientWidth <= 1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const drawn = range.getBoundingClientRect();
+      if (
+        drawn.left < box.left - 1 ||
+        drawn.right > box.right + 1 ||
+        drawn.bottom > box.bottom + 1 ||
+        el.scrollWidth > el.clientWidth + 1
+      ) {
+        out.push(label + ': "' + text + '"');
+      }
+    }
+  }
+  return out;
+})()`;
+
 test.describe('Today on the seeded family', () => {
   test('opens on real data: the day, dinner, the week and one card per person', async ({
     page,
@@ -50,6 +87,15 @@ test.describe('Today on the seeded family', () => {
     await expect(leaveTime(page, '8:00')).toBeVisible();
     await expect(leaveTime(page, '9:00')).toBeVisible();
     await expect(page.getByText("Tomorrow's plan")).toHaveCount(0);
+  });
+
+  // COL-399: at wall and laptop size the leave times ran past their tile ("8:0") and
+  // dinner's "Start at 5:30" was cut off at its edge.
+  test('the leave times and dinner tonight show whole inside their tiles', async ({ page }) => {
+    await page.goto('/today');
+    await expect(leaveTime(page, '9:00')).toBeVisible();
+    await expect(page.getByText(/Start at 5:30/)).toBeVisible();
+    expect(await page.evaluate<string[]>(findCut), 'text cut off at the tile edge').toEqual([]);
   });
 
   test('in the evening Tomorrow’s plan takes its place', async ({ page }) => {

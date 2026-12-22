@@ -66,14 +66,15 @@ export function LeaveTimes({ size }: { size?: TileSize } = {}) {
             const at = minutesOf(leave.start, now.timezone);
             const soon = soonWords(at - now.minutes);
             return (
-              <Group key={leave.personId} gap="sm" wrap="nowrap" justify="space-between">
+              // In a narrow tile the time goes under the name rather than past the edge.
+              <Group key={leave.personId} gap="sm" justify="space-between">
                 <Group gap="sm" wrap="nowrap">
                   <PersonAvatar name={who.name} color={who.color} size="md" />
                   <Text kind="strong" size="lg">
                     {who.name}
                   </Text>
                 </Group>
-                <Group gap="xs" wrap="nowrap">
+                <Group gap="xs" wrap="nowrap" ml="auto">
                   {soon ? <Badge tone="plain">{soon}</Badge> : null}
                   <Title order={2}>{hourMinute(at)}</Title>
                 </Group>
