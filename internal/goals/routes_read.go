@@ -229,7 +229,7 @@ func (s *Service) listGoalEntries(ctx context.Context, in *goalEntriesInput) (*e
 	for i := range entries {
 		e := &entries[i]
 		if in.TrackID == 0 || e.TrackID == in.TrackID {
-			out.Entries = append(out.Entries, presentEntry(*e, row, roles, edited[e.ID], false))
+			out.Entries = append(out.Entries, presentEntry(v.who, *e, row, roles, edited[e.ID], false))
 		}
 	}
 	return &entryListOutput{Body: out}, nil
@@ -308,7 +308,7 @@ func (s *Service) entriesAcross(ctx context.Context, v *view, rows []goalRow, fr
 	for i := range entries {
 		e := &entries[i]
 		if shown[e.GoalID] {
-			out.Entries = append(out.Entries, presentEntry(*e, byID[e.GoalID], roles, edited[e.ID], true))
+			out.Entries = append(out.Entries, presentEntry(v.who, *e, byID[e.GoalID], roles, edited[e.ID], true))
 		}
 	}
 	return out, nil
