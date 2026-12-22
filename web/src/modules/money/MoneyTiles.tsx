@@ -38,7 +38,7 @@ export function YearSoFarTile({ settings }: WidgetProperties<YearSettings>) {
   );
 }
 
-function YearMarks({
+export function YearMarks({
   name,
   months,
 }: {
