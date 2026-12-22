@@ -18,6 +18,7 @@ const variants = {
   plain: 'surface',
   quiet: 'lane',
   dark: 'contrast',
+  night: 'night',
   sun: 'accent',
   empty: 'dashed',
   group: 'group',
@@ -141,7 +142,7 @@ export function Tile({
         h="100%"
         kind={surface}
         {...(color && !isOff ? { bg: color } : {})}
-        {...(isRaised && tone !== 'dark' ? { shadow: 'md' } : {})}
+        {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
       >
         {/* What is inside a tile is not in the board's place; only the tile is. */}
         <TileFrameContext value={undefined}>

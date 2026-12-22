@@ -26,6 +26,13 @@
     background: var(--wall-contrast);
   }
 
+  &[data-variant='night'] {
+    --mantine-color-text: var(--wall-on-night);
+    --mantine-color-dimmed: var(--wall-on-night-dimmed);
+
+    background: var(--wall-night);
+  }
+
   &[data-variant='lane'] {
     background: var(--wall-lane);
     border-color: transparent;

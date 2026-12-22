@@ -81,3 +81,25 @@ describe('timers', () => {
     expect(clockOf(3_725_000)).toBe('1:02:05');
   });
 });
+
+describe('dueChimes leave time', () => {
+  it('says when to leave from a travel block that ends as the event starts', () => {
+    const events = [
+      calendarEvent({
+        id: 'e1',
+        title: 'Dentist',
+        start: '2026-12-14T23:00:00Z',
+        timeLabel: '3:30',
+      }),
+      calendarEvent({
+        id: 't1',
+        kind: 'travel',
+        start: '2026-12-14T22:50:00Z',
+        end: '2026-12-14T23:00:00Z',
+        timeLabel: '3:20 to 3:30',
+      }),
+    ];
+    const due = dueChimes(events, sounds(), at('2026-12-14T22:55:00Z'));
+    expect(due.find((chime) => chime.title === 'Dentist')?.leaveLabel).toBe('3:20');
+  });
+});

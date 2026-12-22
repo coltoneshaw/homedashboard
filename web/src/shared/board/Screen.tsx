@@ -126,10 +126,10 @@ export function Screen({ children, people, ...frame }: Frame) {
       people={faces.map((face) => ({ ...face, left: face.left + (forPerson[face.id] ?? 0) }))}
       {...frame}
     >
+      <SoundHost />
       {children}
       <SheetHost />
       <AlertHost />
-      <SoundHost />
       <LockHost />
     </WallScreen>
   );

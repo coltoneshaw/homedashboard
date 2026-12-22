@@ -172,6 +172,10 @@ export const surfaces = {
   Text on a person colour, yellow or coral is ink in both schemes.
   */
   onFill: '#1d1d27',
+  /**
+  Near-black that stays near-black in both schemes: the timer tile while it rings.
+  */
+  night: '#0b0b10',
   now: '#e03131',
 } as const;
 
@@ -292,7 +296,7 @@ export const soundSize = { ring: 200, time: 72, headline: 88, notice: 72, preset
 /**
 The loud borders: a callout's edge, and the thin frame an alarm pulses in.
 */
-export const soundBorder = { callout: '6px', frame: 'min(8px, 1vw)' } as const;
+export const soundBorder = { callout: '6px', banner: '4px', frame: 'min(8px, 1vw)' } as const;
 
 /**
 How wide a card's text and buttons want to be before they wrap under the ring.
