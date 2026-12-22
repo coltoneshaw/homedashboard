@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory } from '@/test/wireFixtures';
+import { moneyBudget, moneyCategory, moneyGroup } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
 import { YearSoFarTile } from './MoneyTiles';
@@ -123,10 +123,12 @@ describe('MoneyPage', () => {
     const plain = moneyBudget();
     open({
       ...plain,
-      total: plain.total && {
-        ...plain.total,
+      total: moneyGroup({
+        id: 'money.budget',
+        name: 'The whole budget',
+        percent: 61,
         amounts: { spentCents: 124_600, limitCents: 160_000 },
-      },
+      }),
       categories: plain.categories.map((category, index) =>
         index === 0
           ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }

@@ -62,7 +62,7 @@ export function BudgetTile({ size }: WidgetProperties<unknown>) {
                 name: category.name,
                 percent: category.percent,
                 ...(amountWords(category.amounts) !== undefined && {
-                  amount: amountWords(category.amounts),
+                  amount: amountWords(category.amounts) ?? '',
                 }),
               }))}
             />
@@ -407,7 +407,10 @@ export function SavingsTile() {
           <Stack gap="xs" flex={1} mih={0}>
             {last?.savedCents === undefined ? null : (
               <Text size="sm" kind="strong">
-                {amountWords({ savedCents: last.savedCents, targetCents: last.targetCents })}
+                {amountWords({
+                  savedCents: last.savedCents,
+                  ...(last.targetCents !== undefined && { targetCents: last.targetCents }),
+                })}
               </Text>
             )}
             {last?.ofTarget === undefined ? null : (
