@@ -1,6 +1,6 @@
 # The tile checklist
 
-Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
+Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and an audit of the shared parts. How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
 
 `web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes listed once, settings that never throw, the gallery preview, the empty state, and each size drawn while loading, with the server down and with the screen locked). It draws every tile at every size it lists, but it cannot tell whether two sizes are different designs: that needs the size sheet and a picture, and is the reviewer's tick in section 2. Passing it is necessary, not enough: the reviewer still ticks the rest.
 
@@ -87,4 +87,4 @@ Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a te
 
 ## What is not yet possible to pass
 
-Some lines cannot be met with today's shared parts. The gaps are listed in [`shared-parts-audit.md`](shared-parts-audit.md), each as its own task. Until a gap is fixed, the module does the line by hand and says so in the PR, so the fix can remove it later.
+Some lines cannot be met with today's shared parts. The gaps are tracked under the Platform track in [`plan.md`](plan.md), each as its own task. Until a gap is fixed, the module does the line by hand and says so in the PR, so the fix can remove it later.

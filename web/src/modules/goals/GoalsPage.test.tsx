@@ -13,6 +13,12 @@ const page = (
   </Routes>
 );
 
+const tileOf = (name: string) => {
+  const tile = screen.getByRole('heading', { name }).closest('.mantine-Paper-root');
+  if (!(tile instanceof HTMLElement)) throw new TypeError(`no tile for ${name}`);
+  return within(tile);
+};
+
 describe('GoalsPage', () => {
   beforeEach(() => {
     resetGoals();
@@ -26,6 +32,24 @@ describe('GoalsPage', () => {
     expect(screen.getByRole('heading', { name: 'Summer camp fund' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Physical health' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Read 20 books' })).not.toBeInTheDocument();
+  });
+
+  it('says a goal is the family\'s with a "Family" label, not a yellow tile', () => {
+    renderUi(page, { route: '/goals' });
+    expect(tileOf('Summer camp fund').getByText('Family')).toBeVisible();
+    // A goal a person owns says nothing of the kind.
+    expect(tileOf('Eating out').queryByText('Family')).not.toBeInTheDocument();
+  });
+
+  it('keeps Our year and Sunday reset reachable from a "More" menu', async () => {
+    renderUi(page, { route: '/goals' });
+    await userEvent.click(screen.getByRole('button', { name: 'More', hidden: true }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Our year', hidden: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Sunday reset', hidden: true }),
+    ).toBeInTheDocument();
   });
 
   it("shows one person's goals when they are picked under Pages in the dock", async () => {

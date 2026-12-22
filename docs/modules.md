@@ -46,7 +46,7 @@ shared/ds/     the kit
 lib/           API client, query keys, generated wire types
 ```
 
-A layer imports only from below it. A module never imports another module. Both rules are lint-enforced, as the current `lib < shared < features < app` rule is. `web/src/features` is renamed `modules`.
+A layer imports only from below it. A module never imports another module. Both rules are lint-enforced, as the current `lib < shared < modules < app` rule is. `web/src/features` was renamed `modules`.
 
 Domain parts leave the kit: `DinnerBlock`, `MealWeek`, `GoalCard`, `GoalSheet`, `SpinWheel` and their like move into the module that owns them. What stays in `shared/ds` is what two modules could both use: `Tile`, `TickRow`, `Segments`, `Ring`, `Ladder`, `PaceBar`, `Countdown`, `PersonAvatar`, `Notice`.
 
