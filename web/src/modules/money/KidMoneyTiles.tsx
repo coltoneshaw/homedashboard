@@ -395,12 +395,12 @@ export function KidLastTile() {
           );
         }
         const perDay = Math.floor(spending.left / Math.max(data.daysLeft, 1));
-        const small = perDay < 1;
+        const isSmall = perDay < 1;
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={small ? 'Less than 1%' : `${perDay}%`} small="a day" />
+            <BigNumber big={isSmall ? 'Less than 1%' : `${perDay}%`} small="a day" />
             <Text size="md">
-              {small
+              {isSmall
                 ? 'Use less than 1% of your spending money each day and it lasts to the end of the month'
                 : `Use about ${perDay}% of your spending money each day and it lasts to the end of the month`}
             </Text>
