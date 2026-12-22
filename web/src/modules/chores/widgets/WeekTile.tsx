@@ -1,12 +1,14 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
+import { use } from 'react';
 import type { TileSize } from '@/shared/ds';
-import { Badge, Panel, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+import { Badge, Panel, PersonAvatar, Text, Tile, TileFrameContext, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
+import classes from './WeekTile.module.css';
 
 interface Row {
   id: number;
@@ -141,6 +143,7 @@ function Faces({ rows }: { rows: readonly Row[] }) {
 
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
+  const isEmbedded = use(TileFrameContext)?.isEmbedded === true;
   const rows: Row[] = board.people
     .map((chores) => ({ chores, person: people.find((one) => one.id === chores.personId) }))
     .filter((found) => found.person !== undefined)
@@ -175,37 +178,46 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
       ) : null}
       {size === '2x1' ? <Rows rows={rows} /> : null}
       {size === '2x2' ? (
-        <Stack gap="md">
-          <Group justify="space-between" align="baseline" wrap="wrap">
-            <Group align="baseline" gap="sm" wrap="nowrap">
-              <Title order={1}>{done}</Title>
-              <Text kind="strong">done so far</Text>
+        <Box className={isEmbedded ? undefined : classes.fit}>
+          <Box className={classes.parts}>
+            <Group justify="space-between" align="baseline" wrap="wrap">
+              <Group align="baseline" gap="sm" wrap="nowrap">
+                <Title order={1}>{done}</Title>
+                <Text kind="strong">done so far</Text>
+              </Group>
+              <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
             </Group>
-            <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
-          </Group>
-          <Grid board={board} rows={rows} />
-          {open.length > 0 ? (
-            <Stack gap="xs">
-              <Text size="sm" kind="strong">
-                Still open this week
-              </Text>
-              {open.map(({ row, job }) => (
-                <Group key={`${row.id}-${job.id}`} wrap="nowrap" gap="sm">
-                  <PersonAvatar name={row.name} color={row.color} size="sm" />
-                  <Text flex={1} miw={0}>
-                    {job.title}
-                  </Text>
-                  <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
-                  <Badge tone="family">{`${job.stars} ★`}</Badge>
-                </Group>
-              ))}
+            <Grid board={board} rows={rows} />
+            {open.length > 0 ? (
+              <Stack gap="xs" className={isEmbedded ? undefined : classes.open}>
+                <Text size="sm" kind="strong">
+                  Still open this week
+                </Text>
+                {open.slice(0, 4).map(({ row, job }, at) => (
+                  <Group
+                    key={`${row.id}-${job.id}`}
+                    wrap="nowrap"
+                    gap="sm"
+                    className={at === 3 && !isEmbedded ? classes.fourth : undefined}
+                  >
+                    <PersonAvatar name={row.name} color={row.color} size="sm" />
+                    <Text flex={1} miw={0}>
+                      {job.title}
+                    </Text>
+                    <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
+                    <Badge tone="family">{`${job.stars} ★`}</Badge>
+                  </Group>
+                ))}
+              </Stack>
+            ) : null}
+            <Stack gap="xs" className={isEmbedded ? undefined : classes.closing}>
+              {left ? (
+                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
+              ) : null}
+              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
             </Stack>
-          ) : null}
-          {left ? (
-            <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
-          ) : null}
-          <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
-        </Stack>
+          </Box>
+        </Box>
       ) : null}
     </Tile>
   );
