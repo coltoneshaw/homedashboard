@@ -13,11 +13,25 @@
 }
 
 .rich {
-  grid-template-columns: 1.4fr calc(var(--mantine-spacing-xl) * 3) 1fr 1fr;
+  --line: calc(var(--mantine-spacing-xl) * 3);
+
+  grid-template-columns: minmax(0, 1.2fr) var(--line) minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .detail {
-  grid-template-columns: 1.4fr calc(var(--mantine-spacing-xl) * 4) 1fr 1fr 0.9fr;
+  --line: calc(var(--mantine-spacing-xl) * 2.5);
+  --money: calc(var(--mantine-spacing-xl) * 3.5);
+  --range: calc(var(--mantine-spacing-xl) * 4);
+
+  grid-template-columns: minmax(0, 1fr) var(--line) var(--money) var(--money) calc(
+      var(--money) * 1.25
+    );
+  column-gap: var(--mantine-spacing-xs);
+}
+
+.cell {
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .ruled {

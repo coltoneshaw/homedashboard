@@ -83,8 +83,7 @@ function StocksFace({
   const isDetail = cols >= 3 && rows >= 2;
   const hasPrice = settings.showPrice && cols >= 2;
   let limit = 6;
-  if (isRich) limit = 5;
-  else if (rows === 1) limit = 4;
+  if (isRich || rows === 1) limit = 4;
   let columns = hasPrice ? classes['priced'] : classes['plain'];
   let heads: string[] = [];
   if (isDetail) {
@@ -133,13 +132,13 @@ function StocksFace({
             </Stack>
             {isRich ? (
               <Box role="cell">
-                <Line points={quote.line} isUp={isUp} width={isDetail ? 120 : 80} />
+                <Line points={quote.line} isUp={isUp} width={isDetail ? 72 : 80} />
               </Box>
             ) : null}
             {hasPrice ? (
               <Text
                 role="cell"
-                size={isRich ? 'xl' : 'md'}
+                size={isRich && !isDetail ? 'lg' : 'md'}
                 ta="right"
                 {...(isRich ? { kind: 'strong' as const } : {})}
               >
@@ -152,22 +151,26 @@ function StocksFace({
                   of={isUp ? IconArrowUpRight : IconArrowDownRight}
                   label={isUp ? 'up' : 'down'}
                 />
-                <Text kind="strong" size={isRich ? 'lg' : 'md'} tone={isUp ? 'plain' : 'attention'}>
+                <Text
+                  kind="strong"
+                  size={isRich && !isDetail ? 'lg' : 'md'}
+                  tone={isUp ? 'plain' : 'attention'}
+                >
                   {percent(quote.changePercent)}
                 </Text>
               </Group>
               {isRich ? (
-                <Text size="sm" tone="quiet">
+                <Text size={isDetail ? 'xs' : 'sm'} tone="quiet" className={classes['cell']}>
                   {amount(quote.change)} today
                 </Text>
               ) : null}
             </Stack>
             {isDetail ? (
               <Stack gap={0} role="cell">
-                <Text size="sm">
+                <Text size="xs" className={classes['cell']}>
                   {dollars(quote.low)} – {dollars(quote.high)}
                 </Text>
-                <Text size="xs" tone="quiet">
+                <Text size="xs" tone="quiet" className={classes['cell']}>
                   Yesterday {dollars(quote.previous)}
                 </Text>
               </Stack>

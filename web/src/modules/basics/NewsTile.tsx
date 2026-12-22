@@ -27,7 +27,8 @@ function useFit(size: TileSize, count: number): number {
   if (isPhone) return count;
   const { cols, rows } = tileSpan(size);
   const fit = rowsForSize(size, [2, 5]);
-  return Math.max(1, Math.min(count, cols === 1 && rows > 1 ? Math.min(fit, 4) : fit));
+  // Two across and narrower wrap a headline onto a second line: one row fewer.
+  return Math.max(1, Math.min(count, rows > 1 && cols <= 2 ? Math.min(fit, 4) : fit));
 }
 
 function NewsFace({
@@ -46,7 +47,7 @@ function NewsFace({
   const { cols, rows } = tileSpan(size);
   let bodySize: 'md' | 'lg' | 'xl' = 'md';
   if (cols >= 3 && rows >= 2) bodySize = 'xl';
-  else if (cols >= 2) bodySize = 'lg';
+  else if (cols >= 3) bodySize = 'lg';
   return (
     <Stack gap="xs" h="100%">
       <RowList label="Headlines" total={headlines.length} isSpread>

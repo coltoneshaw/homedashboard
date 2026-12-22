@@ -45,7 +45,7 @@ describe('NewsTile', () => {
   it.each<[TileSize, number]>([
     ['1x1', 2],
     ['1x2', 4],
-    ['2x2', 5],
+    ['2x2', 4],
     ['3x2', 5],
     ['4x1', 2],
   ])('shows the rows that fit at %s', async (size, rows) => {
