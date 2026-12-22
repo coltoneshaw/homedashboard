@@ -761,6 +761,7 @@ export function starBank(overrides: Partial<StarBank> = {}): StarBank {
     spinCost: 20,
     starsToSpin: 8,
     addedThisWeek: 4,
+    spentThisWeek: 0,
     lights: [
       ...carriedOver,
       starLight({ personId: 1 }),

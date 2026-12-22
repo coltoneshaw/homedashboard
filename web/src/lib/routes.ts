@@ -328,7 +328,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /session/lock': ['session'],
   'POST /session/setup': ['devices'],
   'PUT /settings': ['settings', 'session'],
-  'POST /stars/adjust': ['stars'],
+  'POST /stars/adjust': ['stars', 'chores'],
   'PUT /stars/rules': ['stars', 'chores'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
