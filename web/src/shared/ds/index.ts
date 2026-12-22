@@ -38,6 +38,8 @@ export { TextLink } from './base/TextLink';
 export { Panel } from './base/Panel';
 export { Text } from './base/Text';
 export { Title } from './base/Title';
+export { Figure } from './base/Figure';
+export { NumbersHiddenContext, useIsNumbersHidden } from './base/numbersHidden';
 
 // Lists: the rows of a list tile, and how many fit.
 export { ListRow } from './lists/ListRow';
@@ -67,6 +69,7 @@ export type { DockItem } from './layout/Dock';
 export { Notice } from './layout/Notice';
 export { PageBar } from './layout/PageBar';
 export { SchemeToggle } from './layout/SchemeToggle';
+export { ScrollList } from './layout/ScrollList';
 export { WallHeader } from './layout/WallHeader';
 export { WallScreen } from './layout/WallScreen';
 
@@ -94,6 +97,7 @@ export { WeekStrip } from './calendar/WeekStrip';
 // Progress: one drawing per kind of goal.
 export { BigNumber } from './progress/BigNumber';
 export { Countdown } from './progress/Countdown';
+export { CountStrip } from './progress/CountStrip';
 export { GoalCard, GoalCardContent } from './progress/GoalCard';
 export { GoalDrawing } from './progress/GoalDrawing';
 export { displaysFor, goalPercent, goalStanding } from './progress/goalProgress';

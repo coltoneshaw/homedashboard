@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { MoneyBudget } from '../src/lib/wire';
 import { test } from './wall';
 
@@ -17,22 +18,100 @@ const sizes = [
 test('a wall with nobody signed in is not given the budget', async ({ page }) => {
   const budget = await page.request.get('/api/v1/money/budget');
   expect(budget.ok()).toBe(true);
-  // Every category is the parents' alone until one of them says.
+  // A category is the parents' alone until one of them says. The seed gives
+  // the Emergency fund to everyone, and nothing else.
   const body = (await budget.json()) as MoneyBudget;
-  expect(body.categories).toEqual([]);
+  expect(body.categories.map((c) => c.name)).toEqual(['Emergency fund']);
 });
 
+// The budget connection is a YNAB sign-in the e2e server cannot make, and
+// the shared layer hides every Money tile without one. The server's own
+// budget (the seed's sample months) is real; only the connection's state is
+// answered here, so the board can be drawn and checked.
+async function connectBudget(page: Page) {
+  await page.route('**/api/v1/integrations/states', (route) =>
+    route.fulfill({
+      json: { states: [{ key: 'ynab', name: 'YNAB', state: 'connected' }] },
+    }),
+  );
+}
+
+const tiles = [
+  'Budget used',
+  'Days left',
+  'Where the money went',
+  "This month's budget",
+  'All savings',
+  'Spending day by day',
+];
+
 for (const size of sizes) {
-  test(`a parent opens Money at ${size.name} size and no amount is shown`, async ({
+  test(`a parent opens Money at ${size.name} size: all ten tiles, amounts after the PIN`, async ({
     page,
     asParent,
   }, info) => {
+    test.skip(info.project.name !== 'wall', 'the three sizes are set in the test itself');
     expect(asParent).toBeUndefined();
+    await connectBudget(page);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto('/money');
     await expect(page.getByRole('heading', { name: /^Money/ })).toBeVisible();
+    for (const tile of tiles) {
+      await expect(page.getByText(tile, { exact: true }).first()).toBeAttached();
+    }
+    await expect(page.getByText(/\$[\d,]+ of \$[\d,]+/).first()).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`money-${size.name}-numbers.png`),
+      fullPage: true,
+    });
+  });
+}
+
+test('Money is no page for the wall once the PIN is gone', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
+  await connectBudget(page);
+  await page.goto('/money');
+  await expect(page.getByText('Budget used', { exact: true }).first()).toBeAttached();
+  const out = await page.request.delete('/api/v1/session/pin');
+  expect(out.ok()).toBe(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await expect(page.getByText('Budget used', { exact: true })).toHaveCount(0);
+});
+
+// A reader who may open Money but is not a parent gets shares only: the
+// server's own answer with its amounts left out, as it leaves them out.
+function withoutAmounts(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((each) => withoutAmounts(each));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !['amounts', 'spentCents', 'savedCents', 'targetCents'].includes(key))
+        .map(([key, inner]) => [key, withoutAmounts(inner)]),
+    );
+  }
+  return value;
+}
+
+for (const size of sizes) {
+  test(`Money at ${size.name} size draws shares only when the response has no amounts`, async ({
+    page,
+    asParent,
+  }, info) => {
+    test.skip(info.project.name !== 'wall', 'the three sizes are set in the test itself');
+    expect(asParent).toBeUndefined();
+    await connectBudget(page);
+    await page.route('**/api/v1/money/budget', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: withoutAmounts(await response.json()) });
+    });
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('/money');
+    await expect(page.getByRole('heading', { name: /^Money/ })).toBeVisible();
+    for (const tile of tiles) {
+      await expect(page.getByText(tile, { exact: true }).first()).toBeAttached();
+    }
     await page.screenshot({ path: info.outputPath(`money-${size.name}.png`), fullPage: true });
-    // Percentages and words only: no currency sign, no figure with cents.
     const text = await page.locator('body').innerText();
     expect(text).not.toMatch(/[$£€]\s?\d/);
     expect(text).not.toMatch(/\d[\d,]*\.\d{2}\b/);

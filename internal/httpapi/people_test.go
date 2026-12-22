@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -275,6 +277,12 @@ func TestWhosePINRules(t *testing.T) {
 	// She can do all of it herself.
 	asJo := ts.AsPerson(t, jo.ID)
 	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), joInput()), http.StatusOK)
+	// A new sign-in name is a new way to be her, so like a new PIN it signs
+	// her out everywhere, this screen included.
+	if s := getSession(t, asJo); s.Kind != "device" {
+		t.Fatalf("after changing her sign-in name she should be signed out: %+v", s)
+	}
+	asJo = ts.AsPerson(t, jo.ID)
 	apitest.WantStatus(t, apitest.Do(t, asJo, http.MethodPut, pinPath(jo.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
 	// A new PIN signs her out everywhere, this screen included.
 	if s := getSession(t, asJo); s.Kind != "device" {
@@ -354,5 +362,68 @@ func TestPillars(t *testing.T) {
 	}
 	if !slices.Equal(keys, []string{"financial", "physical", "relational"}) {
 		t.Fatalf("pillars: %v", keys)
+	}
+}
+
+// updatePerson decides whether a role changed from the row it locks, not
+// from a read made before. Jo, a parent with a PIN session, sends a role
+// of "kid", which differs from the "parent" read before the transaction.
+// While that request waits, another change makes her a kid. With the locked
+// row nothing changes, so her session stays.
+func TestUpdatePersonDecidesFromTheLockedRow(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	ctx := t.Context()
+	jo := ts.Person(t, "Jo")
+	asJo := ts.AsPerson(t, jo.ID)
+
+	in := wire.PersonInput{Name: jo.Name, Initial: jo.Initial, Color: jo.Color, Role: "kid", SortOrder: jo.SortOrder, Active: true}
+	status := make(chan int, 1)
+	err := ts.DB.InTx(ctx, func(tx store.Tx) error {
+		held, err := ts.DB.PersonGetForUpdateTx(ctx, tx, jo.ID)
+		if err != nil {
+			return err
+		}
+		go func() {
+			status <- apitest.Do(t, asJo, http.MethodPut, "/api/v1/people/"+itoa(jo.ID), in).StatusCode
+		}()
+		// Commit only once the request is blocked on the held row, which
+		// Postgres reports as a backend waiting on a lock. A fixed sleep let
+		// a slow machine commit first, and the request then met a session
+		// that was already a kid.
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			select {
+			case got := <-status:
+				t.Errorf("the update did not wait for the held row: status %d", got)
+				return nil
+			default:
+			}
+			waiting, err := store.QueryOne(ctx, ts.DB, "count backends waiting on a lock", store.Value[int],
+				`SELECT count(*)::int FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)
+			if err != nil {
+				return err
+			}
+			if waiting > 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Error("the update never waited on the held row")
+				return nil
+			}
+		}
+		_, err = ts.DB.PersonUpdateTx(ctx, tx, jo.ID, store.PersonParams{
+			Name: held.Name, Initial: held.Initial, Color: held.Color, Role: "kid",
+			SortOrder: held.SortOrder, Active: true,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := <-status; got != http.StatusOK {
+		t.Fatalf("update status %d, want 200", got)
+	}
+	if s := getSession(t, asJo); s.Kind != "pin" {
+		t.Fatalf("the role was already kid, so his session should stay: %+v", s)
 	}
 }

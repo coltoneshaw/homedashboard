@@ -26,6 +26,16 @@
   flex: 1;
   grid-auto-rows: 1fr;
   gap: var(--mantine-spacing-xs);
+
+  /* Stacked on a phone there is no height to share out: each day is a square. */
+  @media (max-width: $mantine-breakpoint-sm) {
+    flex: none;
+    grid-auto-rows: auto;
+
+    & .day {
+      aspect-ratio: 1;
+    }
+  }
 }
 
 .legend {

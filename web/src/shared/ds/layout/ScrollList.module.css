@@ -1,0 +1,48 @@
+/* The list takes what room its tile has left, and no more. */
+.list {
+  flex: 1;
+  min-height: 0;
+}
+
+/*
+The one box on the wall that scrolls inside a tile. It shrinks to its tile
+(min-height), keeps a finger's scroll to itself so the board behind does not
+move at either end, and answers only an up-and-down drag.
+*/
+.box {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+/* More below: the bottom edge fades into whatever the tile is drawn on. */
+.box[data-more] {
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--mantine-spacing-xl) * 2),
+    transparent
+  );
+}
+
+.box:focus-visible {
+  outline: var(--wall-border-width) solid var(--wall-active);
+  outline-offset: var(--mantine-spacing-xs);
+}
+
+/* The rows are a list to a screen reader, and not drawn as one. */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Nothing to see: only where the rows end. */
+.end {
+  height: var(--mantine-spacing-xs);
+}
+
+.name {
+  min-width: 0;
+}

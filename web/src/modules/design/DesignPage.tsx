@@ -8,6 +8,7 @@ import {
   Callout,
   ComingUp,
   Countdown,
+  CountStrip,
   DataTable,
   Expander,
   Filters,
@@ -16,6 +17,7 @@ import {
   DinnerBlock,
   Dock,
   FacePicker,
+  Figure,
   Form,
   GoalCard,
   Icon,
@@ -27,6 +29,7 @@ import {
   MonthGrid,
   SpendCalendar,
   Notice,
+  NumbersHiddenContext,
   PaceBar,
   PageBar,
   Panel,
@@ -39,6 +42,7 @@ import {
   RewardTile,
   samplePeople,
   SchemeToggle,
+  ScrollList,
   Segments,
   SpinWheel,
   StarBank,
@@ -60,6 +64,7 @@ import {
   WallHeader,
   WeekAhead,
   WeekStrip,
+  useIsNumbersHidden,
 } from '@/shared/ds';
 import type { FilterField, FormField } from '@/shared/ds';
 import { useRegistry } from '@/shared/board';
@@ -79,6 +84,30 @@ import {
 import fajitas from '@/shared/sample/pictures/fajitas.svg';
 import { CataloguePanel } from './CataloguePanel';
 import { Specimen } from './Specimen';
+
+/**
+A sum as a tile draws it, saying whether the screen's numbers are hidden: a
+drawing asks the same way.
+*/
+function SavedSoFar() {
+  const isHidden = useIsNumbersHidden();
+  return (
+    <Stack gap={0}>
+      <Text size="sm" tone="quiet">
+        {isHidden ? 'Numbers hidden' : 'Numbers shown'}
+      </Text>
+      <Text>
+        Saved <Figure value="1,250" /> of <Figure value="2,000" />
+      </Text>
+    </Stack>
+  );
+}
+
+const jobCounts = [
+  { tone: 'good', count: 5, label: 'done' },
+  { tone: 'attention', count: 2, label: 'late' },
+  { tone: 'plain', count: 3, label: 'to do' },
+] as const;
 
 const toBuySample = 2;
 const jobsSample = 3;
@@ -138,6 +167,7 @@ interface PlantDraft {
   waterers: readonly number[];
   day: string;
   at: string;
+  care: readonly string[];
 }
 
 const plantFields: readonly FormField<PlantDraft>[] = [
@@ -148,8 +178,56 @@ const plantFields: readonly FormField<PlantDraft>[] = [
   { kind: 'people', key: 'waterers', label: 'Who waters it', people: samplePeople },
   { kind: 'date', key: 'day', label: 'Last watered', isRequired: true },
   { kind: 'time', key: 'at', label: 'Usually at' },
+  {
+    kind: 'choices',
+    key: 'care',
+    label: 'What it needs',
+    description: 'Any number of them.',
+    options: [
+      { value: 'mist', label: 'Misting' },
+      { value: 'feed', label: 'Feed in spring', group: 'Through the year' },
+      { value: 'repot', label: 'Repot every other year', group: 'Through the year' },
+      { value: 'sun', label: 'Full sun', group: 'Where it sits' },
+      { value: 'shade', label: 'Out of the afternoon sun', group: 'Where it sits' },
+      { value: 'warm', label: 'Inside below 5°', group: 'Through the year' },
+    ],
+  },
 ];
 const [alex, jo, fi, wren] = samplePeople;
+
+// The made-up family the list specimen is drawn for, in the sample colours.
+const listFamily = [
+  { name: 'Alex', color: alex.color },
+  { name: 'Jo', color: jo.color },
+  { name: 'Finn', color: fi.color },
+  { name: 'Wren', color: wren.color },
+] as const;
+// The made-up family the dock is drawn for, as nobody here, Finn here by his
+// face, and Alex here acting for Finn.
+const dockFamily = [
+  { id: 1, name: 'Alex', color: alex.color, left: 0 },
+  { id: 2, name: 'Jo', color: jo.color, left: 1 },
+  { id: 3, name: 'Finn', color: fi.color, left: 2 },
+  { id: 4, name: 'Wren', color: wren.color, left: 0 },
+] as const;
+const dockHere = [{}, { personId: 3 }, { personId: 1, actingForId: 3 }] as const;
+const listHeadings = ['Kitchen', 'Garden', 'Garage', 'Bedrooms', 'Outside'] as const;
+const listWords = ['Due Friday', 'Every week', 'Started Monday', 'Half done'] as const;
+const listGroups = listHeadings.map((heading, group) => ({
+  heading,
+  ...(group === 0 && { href: '/design' }),
+  rows: Array.from({ length: 8 }, (_, index) => {
+    const number = group * 8 + index + 1;
+    return {
+      id: `design.thing.${String(number)}`,
+      name: `Thing ${String(number)}`,
+      people: [listFamily[(group + index) % listFamily.length] ?? listFamily[0]],
+      words: listWords[index % listWords.length] ?? '',
+      ...(index === 2 && { badge: { tone: 'attention' as const, label: 'Late' } }),
+      ...(index === 5 && { badge: { tone: 'good' as const, label: 'Done' } }),
+    };
+  }),
+}));
 
 /**
 The design system: every part the wall is built from, what it is for and how
@@ -177,6 +255,7 @@ export function DesignPage() {
     waterers: [],
     day: '2026-12-20',
     at: '',
+    care: [],
   });
   const [turn, setTurn] = useState(0);
   if (!preset) return null;
@@ -457,6 +536,15 @@ export function DesignPage() {
             >
               <Segments total={20} filled={12} label="Read 20 books" />
               <Segments total={3} filled={1} label="Move 3 a week" color={alex.color} size="lg" />
+            </Specimen>
+            <Specimen
+              name="CountStrip"
+              use="Several counts of one thing by how they stand: jobs done, late and to do. A count of zero is left out. Its digits hide with the screen's numbers; the shares stay."
+            >
+              <CountStrip label="Jobs this week" counts={jobCounts} />
+              <NumbersHiddenContext value={true}>
+                <CountStrip label="Jobs this week" counts={jobCounts} />
+              </NumbersHiddenContext>
             </Specimen>
             <Specimen
               name="PaceBar"
@@ -1022,23 +1110,56 @@ export function DesignPage() {
                 <PersonAvatar name={wren.name} color={wren.color} size="xl" />
               </Group>
             </Specimen>
+            <Specimen
+              name="Figure"
+              use="An amount or a count on a tile. The eye at the top of the wall hides every one on the screen: each draws a mark as wide as its digits. It is for visitors in the room, not a protection."
+            >
+              <Group gap="xl">
+                <SavedSoFar />
+                <NumbersHiddenContext value={true}>
+                  <SavedSoFar />
+                </NumbersHiddenContext>
+              </Group>
+            </Specimen>
           </SimpleGrid>
         </Tile>
 
         <Specimen
           name="Dock"
-          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces."
+          use="Along the bottom of every wall screen: where to go, the two voice buttons, and the faces. A face says who is here and goes nowhere; Pages lists everyone's page; My page and Done are there while someone is here. Drawn here for nobody, for Finn, and for Alex acting for Finn."
         >
-          <Dock
-            items={nav}
-            active="/today"
-            people={samplePeople}
-            isReading={isReading}
-            onToggleReading={() => {
-              setIsReading((previous) => !previous);
-            }}
-            onTalk={() => undefined}
-          />
+          <Stack gap="md">
+            {dockHere.map((here) => (
+              <Dock
+                key={JSON.stringify(here)}
+                items={nav}
+                active="/today"
+                people={dockFamily}
+                isReading={isReading}
+                onToggleReading={() => {
+                  setIsReading((previous) => !previous);
+                }}
+                onTalk={() => undefined}
+                here={{ ...here, onFace: () => undefined, onDone: () => undefined }}
+              />
+            ))}
+          </Stack>
+        </Specimen>
+
+        <Specimen
+          name="ScrollList"
+          use="More rows than a tile has room for, under headings. The heading and the count stay put, the rows scroll under them, and the bottom fades while there is more. A finger on it scrolls the list and never the board."
+        >
+          <TileGrid columns={{ base: 1, md: 4 }} rows="fixed">
+            <Tile size="2x3">
+              <ScrollList
+                label="Everything in here"
+                count={40}
+                groups={listGroups}
+                footer="That is everything."
+              />
+            </Tile>
+          </TileGrid>
         </Specimen>
 
         <Tile>

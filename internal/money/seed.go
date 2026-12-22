@@ -6,6 +6,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // sampleLimit is a category to stay under: what is set aside each month,
@@ -70,9 +71,16 @@ var samplePots = []samplePot{
 
 // Seed writes a sample budget for the wall: five limits with a half year of
 // months and this month's spending day by day, and two savings pots with a
-// year of growth, so every Money tile has something true to draw. Nothing is
-// written when the budget already has months.
+// year of growth, so every Money tile has something true to draw. It also
+// writes the visibility rows a parent would keep under Admin, Visibility, so
+// a seeded kid's Money page has a goal and spending money: Fi sees Pocket
+// money and Summer camp, Wren sees Fun, and the family shares the Emergency
+// fund. The rows are upserts, so seeding twice leaves the same rows. The
+// budget itself is not written when it already has months.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
+	if err := seedVisibility(ctx, env.DB); err != nil {
+		return err
+	}
 	have, err := listMonths(ctx, env.DB)
 	if err != nil {
 		return fmt.Errorf("money: seed: %w", err)
@@ -154,4 +162,36 @@ func (l *sampleLimit) spentBy(day int) int64 {
 		}
 	}
 	return total
+}
+
+// seedVisibility says who sees which sample category, by the same rows the
+// Visibility screen saves.
+func seedVisibility(ctx context.Context, db *store.DB) error {
+	person := func(name string) (int64, error) {
+		p, err := db.PersonByName(ctx, name)
+		if err != nil {
+			return 0, fmt.Errorf("money: seed: %s: %w", name, err)
+		}
+		return p.ID, nil
+	}
+	fi, err := person("Fi")
+	if err != nil {
+		return err
+	}
+	wren, err := person("Wren")
+	if err != nil {
+		return err
+	}
+	rules := []store.VisibilityRule{
+		{Thing: categoryThing("s-pocket"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
+		{Thing: categoryThing("s-camp"), Audience: store.AudiencePeople, PersonIDs: []int64{fi}},
+		{Thing: categoryThing("s-fun"), Audience: store.AudiencePeople, PersonIDs: []int64{wren}},
+		{Thing: categoryThing("s-emergency"), Audience: store.AudienceEveryone},
+	}
+	for _, r := range rules {
+		if err := db.VisibilityPut(ctx, r); err != nil {
+			return fmt.Errorf("money: seed: %s: %w", r.Thing, err)
+		}
+	}
+	return nil
 }
