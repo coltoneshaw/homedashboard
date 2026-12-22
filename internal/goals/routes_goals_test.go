@@ -34,6 +34,7 @@ func TestMakeGoalRefusals(t *testing.T) {
 		status int
 	}{
 		{"a parent", func() *apitest.Client { return w.parent(t) }, func(*wire.GoalNew) {}, http.StatusOK},
+		{"a write token", func() *apitest.Client { return w.env.AsService(t, "write") }, func(*wire.GoalNew) {}, http.StatusForbidden},
 		{"a kid", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, func(*wire.GoalNew) {}, http.StatusForbidden},
 		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, func(*wire.GoalNew) {}, http.StatusForbidden},
 		{"a type that is not there", func() *apitest.Client { return w.parent(t) }, func(b *wire.GoalNew) { b.TypeKey = "nope" }, http.StatusUnprocessableEntity},
