@@ -364,6 +364,90 @@ export interface ApiTokenCreated {
 }
 
 //////////
+// source: feeds.go
+
+/**
+ * NewsHeadline is one story on the news tile. No provider is named.
+ */
+export interface NewsHeadline {
+  title: string;
+  /**
+   * Topic is a word or two for what it is about; left out when unknown.
+   */
+  topic?: string;
+  /**
+   * PublishedAt is when it came out, RFC 3339; left out when the source
+   * does not say.
+   */
+  publishedAt?: string;
+}
+/**
+ * NewsHeadlines is the answer from GET /api/v1/news/headlines.
+ */
+export interface NewsHeadlines {
+  /**
+   * Connected is false when no news source is set up yet: Headlines is
+   * then empty and the tile says so. It is true with no headlines when
+   * the source has nothing new.
+   */
+  connected: boolean;
+  /**
+   * Source is the feed that was read: the one asked for, or the default.
+   */
+  source: string;
+  headlines: NewsHeadline[];
+  /**
+   * UpdatedAt is when the provider was last read, RFC 3339; left out when
+   * it has not been.
+   */
+  updatedAt?: string;
+  /**
+   * Stale is true when the provider did not answer and these are the last
+   * that did.
+   */
+  stale: boolean;
+}
+/**
+ * StockQuote is one symbol on the stocks tile. Prices are dollars: that is
+ * a market price, not household money (FIN-2 does not apply).
+ */
+export interface StockQuote {
+  symbol: string;
+  name: string;
+  price: number /* float64 */;
+  /**
+   * Change is the move since yesterday's close, in dollars, and
+   * ChangePercent the same as a percentage of it.
+   */
+  change: number /* float64 */;
+  changePercent: number /* float64 */;
+  previous: number /* float64 */;
+  low: number /* float64 */;
+  high: number /* float64 */;
+  /**
+   * Line is today's price at intervals, oldest first; empty when the
+   * source gave no points.
+   */
+  line: number /* float64 */[];
+}
+/**
+ * StockQuotes is the answer from GET /api/v1/stocks/quotes.
+ */
+export interface StockQuotes {
+  /**
+   * Connected is false when no price source is set up yet.
+   */
+  connected: boolean;
+  /**
+   * Quotes are in the order the symbols were asked. A symbol the source
+   * does not know is left out.
+   */
+  quotes: StockQuote[];
+  updatedAt?: string;
+  stale: boolean;
+}
+
+//////////
 // source: log.go
 
 /**

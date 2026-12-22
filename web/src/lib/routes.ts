@@ -41,6 +41,7 @@ import type {
   MoneyCategoryKinds,
   MoneyComing,
   MoneyReview,
+  NewsHeadlines,
   Notice,
   NoticeInput,
   NoticeList,
@@ -56,6 +57,7 @@ import type {
   SettingsInput,
   StarBank,
   StartPinSession,
+  StockQuotes,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -102,6 +104,7 @@ export interface Routes {
   'PUT /money/categories/{ref}/kind': { path: { ref: string }; body: MoneyCategoryKindInput; response: MoneyCategoryKinds };
   'GET /money/coming': { response: MoneyComing };
   'GET /money/review': { response: MoneyReview };
+  'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
   'POST /notices': { body: NoticeInput; response: Notice };
@@ -122,6 +125,7 @@ export interface Routes {
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
+  'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
