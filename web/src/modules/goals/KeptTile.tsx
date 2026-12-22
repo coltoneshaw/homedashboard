@@ -1,25 +1,17 @@
 import { IconLock } from '@tabler/icons-react';
 import { useNavigate } from 'react-router';
-import { Button, countOf, Text, Icon } from '@/shared/ds';
-import { useFrame, WidgetTile } from '@/shared/board';
-import { useGoals } from './goalsStore';
+import { Button, Icon, Text } from '@/shared/ds';
+import { WidgetTile } from '@/shared/board';
 
 /**
-How many goals are kept behind the parent PIN: counted on the wall, never
-drawn there. On one person's board it counts theirs. With none, there is no tile.
+Says there is more behind the parent PIN: the server sends one bit, never a
+count or a name, and the board places this tile only when it is set.
 */
 export function KeptTile() {
   const navigate = useNavigate();
-  const { goals } = useGoals();
-  const personId = useFrame()?.personId;
-  const kept = goals.filter(
-    (goal) =>
-      goal.isParentsOnly === true && (personId === undefined || goal.ownerIds.includes(personId)),
-  ).length;
-  if (kept === 0) return null;
   return (
     <WidgetTile label="Behind the parent PIN" emphasis="quiet">
-      <Text kind="strong">{`${countOf(kept, 'goal')} kept for the parents`}</Text>
+      <Text kind="strong">More goals for the parents</Text>
       <Button
         kind="quiet"
         mt="auto"

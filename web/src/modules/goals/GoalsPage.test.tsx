@@ -5,7 +5,7 @@ import { resetBoards } from '@/shared/board';
 import { renderModule } from '@/test/renderModule';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
-import { goalList } from '@/test/wireFixtures';
+import { goal, goalDetail, goalList } from '@/test/wireFixtures';
 import { goalsModule } from './module';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -79,24 +79,51 @@ describe('GoalsPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers a parent Arrange on the main page and on a person page', async () => {
+  it('starts the main page on the goals of the family, one tile each', async () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
-    expect(await screen.findByRole('button', { name: 'Arrange' })).toBeVisible();
+    for (const title of ['Read twelve books', 'Walk three times a week', 'Book the ferry', 'Pick the holiday']) {
+      expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    }
   });
 
-  it('asks again for each person, and not for the whole family, on their page', async () => {
-    const asked: string[] = [];
+  it('says a goal nobody owns is the family\'s', async () => {
     renderModule(goalsModule, {
-      at: '/goals/2',
+      at: '/goals',
       api: {
         ...goalsStubs(),
-        'GET /goals': ({ query }) => {
-          asked.push(query.toString());
-          return goalList({ goals: [] });
-        },
+        'GET /goals': () => goalList({ goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })] }),
+        'GET /goal-series/{id}': () => goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
       },
     });
-    expect(await screen.findByText(/has no goals/)).toBeVisible();
-    expect(asked).toEqual(['personId=2&state=active']);
+    expect(await screen.findByRole('heading', { name: 'Clear the garage' })).toBeVisible();
+    expect(screen.getByText('Family')).toBeVisible();
+  });
+
+  it("shows one person's goals when they are picked in the dock", async () => {
+    renderModule(goalsModule, { at: '/goals/2', api: goalsStubs() });
+    expect(await screen.findByRole('heading', { name: 'Pick the holiday' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Our year' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what is behind the PIN to a line, with no count', async () => {
+    renderModule(goalsModule, {
+      at: '/goals',
+      api: { ...goalsStubs(), 'GET /goals': () => goalList({ goals: [], isMoreForParents: true }) },
+    });
+    expect(await screen.findByText('More goals for the parents')).toBeVisible();
+  });
+
+  it('lets a parent arrange the main page', async () => {
+    renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
+    const titles = () =>
+      screen
+        .getAllByRole('heading', { level: 4 })
+        .map((heading) => heading.textContent)
+        .filter((text) => text !== 'Our year');
+    await screen.findByRole('heading', { name: 'Pick the holiday' });
+    const before = titles();
+    await user.click(await screen.findByRole('button', { name: 'Arrange' }));
+    await user.click(await screen.findByRole('button', { name: `Move ${before[1] ?? ''} earlier` }));
+    expect(titles().slice(0, 2)).toEqual([before[1], before[0]]);
   });
 });
