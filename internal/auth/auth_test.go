@@ -1019,16 +1019,16 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, start)
 	ctx := t.Context()
-	if err := f.svc.SetPIN(ctx, f.philip.ID, "2468"); err != nil {
+	if err := f.svc.SetPIN(ctx, f.fi.ID, "2468"); err != nil {
 		t.Fatal(err)
 	}
-	sis, err := f.db.PersonCreate(ctx, store.PersonParams{
-		Name: "Sis", Initial: "S", Color: "#f0a0c0", Role: auth.RoleKid, SortOrder: 3, Active: true,
+	jo, err := f.db.PersonCreate(ctx, store.PersonParams{
+		Name: "Jo", Initial: "J", Color: "#f0a0c0", Role: auth.RoleKid, SortOrder: 3, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.SetPIN(ctx, sis.ID, "1357"); err != nil {
+	if err := f.svc.SetPIN(ctx, jo.ID, "1357"); err != nil {
 		t.Fatal(err)
 	}
 	nopin, err := f.db.PersonCreate(ctx, store.PersonParams{
@@ -1043,17 +1043,17 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 		t.Fatalf("a kid with no PIN: %v", err)
 	}
 	// A sibling's PIN and a parent's PIN are wrong, and count.
-	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.philip.ID, "1357")
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1357")
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 4 {
 		t.Fatalf("a sibling's PIN: %v", err)
 	}
-	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.philip.ID, "1234")
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1234")
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || e.TriesLeft != 3 {
 		t.Fatalf("a parent's PIN: %v", err)
 	}
 	// Their own opens a session for them.
-	_, sess, err := f.svc.StartPINFor(ctx, f.device.ID, f.philip.ID, "2468")
-	if err != nil || sess.PersonID != f.philip.ID {
+	_, sess, err := f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "2468")
+	if err != nil || sess.PersonID != f.fi.ID {
 		t.Fatalf("their own PIN: %d, %v", sess.PersonID, err)
 	}
 	// Unknown person.
@@ -1062,12 +1062,12 @@ func TestStartPINForNamesWhoMustHaveThePIN(t *testing.T) {
 	}
 	// The lock holds, even for their own PIN.
 	for range 5 {
-		_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.philip.ID, "1357")
+		_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "1357")
 	}
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Locked {
 		t.Fatalf("the fifth wrong: %v", err)
 	}
-	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.philip.ID, "2468")
+	_, _, err = f.svc.StartPINFor(ctx, f.device.ID, f.fi.ID, "2468")
 	if e, ok := errors.AsType[*auth.PinError](err); !ok || !e.Refused {
 		t.Fatalf("their own PIN on a locked device: %v", err)
 	}
