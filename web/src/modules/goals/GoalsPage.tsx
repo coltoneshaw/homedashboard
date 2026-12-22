@@ -36,64 +36,62 @@ export function GoalsPage() {
   const session = useSession();
   const [isAdding, setIsAdding] = useState(false);
   return (
-    <>
-      <Page
-        title={person ? `${person.name}'s goals` : 'Goals'}
-        {...(person ? { parent: '/goals' } : {})}
-        faces={{
-          href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
-          label: (name) => `${name}'s goals`,
-          ...(person && { activeId: person.id }),
-        }}
-        actions={
+    <Page
+      title={person ? `${person.name}'s goals` : 'Goals'}
+      {...(person ? { parent: '/goals' } : {})}
+      faces={{
+        href: (id) => (person?.id === id ? '/goals' : `/goals/${id}`),
+        label: (name) => `${name}'s goals`,
+        ...(person && { activeId: person.id }),
+      }}
+      actions={
+        <>
+          {session.data?.canAdmin ? (
+            <Button
+              onClick={() => {
+                setIsAdding(true);
+              }}
+            >
+              Add goal
+            </Button>
+          ) : null}
+          <ArrangeButton
+            isArranging={isArrangingNow}
+            onChange={setIsArranging}
+            layout={layout}
+            {...(person ? { personId: person.id } : {})}
+          />
+          <MoreMenu />
+        </>
+      }
+    >
+      <QueryState query={list} errorTitle="Could not load the goals">
+        {({ goals }) => (
           <>
-            {session.data?.canAdmin ? (
-              <Button
-                onClick={() => {
-                  setIsAdding(true);
-                }}
-              >
-                Add goal
-              </Button>
-            ) : null}
-            <ArrangeButton
-              isArranging={isArrangingNow}
-              onChange={setIsArranging}
-              layout={layout}
-              {...(person ? { personId: person.id } : {})}
-            />
-            <MoreMenu />
+            <Box className={pick(classes, 'roomy')}>
+              <Board
+                layout={layout}
+                isArranging={isArrangingNow}
+                {...(person ? { personId: person.id } : {})}
+              />
+            </Box>
+            {goals.length > 0 ? null : (
+              <Notice
+                kind="empty"
+                title={person ? `${person.name} has no goals` : 'No goals yet'}
+              />
+            )}
           </>
-        }
-      >
-        <QueryState query={list} errorTitle="Could not load the goals">
-          {({ goals }) => (
-            <>
-              <Box className={pick(classes, 'roomy')}>
-                <Board
-                  layout={layout}
-                  isArranging={isArrangingNow}
-                  {...(person ? { personId: person.id } : {})}
-                />
-              </Box>
-              {goals.length > 0 ? null : (
-                <Notice
-                  kind="empty"
-                  title={person ? `${person.name} has no goals` : 'No goals yet'}
-                />
-              )}
-            </>
-          )}
-        </QueryState>
-        <GoalFormDialog
-          isOpen={isAdding}
-          onClose={() => {
-            setIsAdding(false);
-          }}
-          owners={person ? [person.id] : []}
-        />
-      </Page>
-    </>
+        )}
+      </QueryState>
+      <GoalFormDialog
+        isOpen={isAdding}
+        onClose={() => {
+          setIsAdding(false);
+        }}
+        owners={person ? [person.id] : []}
+      />
+    </Page>
   );
 }
 

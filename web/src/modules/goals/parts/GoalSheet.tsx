@@ -97,7 +97,7 @@ interface GoalSheetBodyProperties {
   /**
   Closes the goal, or opens it again: its words ("Close goal", "Open again"). Leave out to hide it.
   */
-  onEnd?: { label: string; run: () => void };
+  onEnd?: { label: string; run: () => void; isBusy?: boolean };
   /**
   Leave out to hide Remove.
   */
@@ -249,7 +249,7 @@ export function GoalSheetBody({
                   </Button>
                 ) : null}
                 {onEnd ? (
-                  <Button kind="quiet" onClick={onEnd.run}>
+                  <Button kind="quiet" onClick={onEnd.run} disabled={onEnd.isBusy === true}>
                     {onEnd.label}
                   </Button>
                 ) : null}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SheetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
-import { Notice } from '@/shared/ds';
+import { Callout, Notice } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { GoalDetail, GoalEntry } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
@@ -61,14 +61,18 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
                 return (
                   <GoalSheetBody
                     {...(goal.can.canManage && {
-                      onEdit: () => {
-                        setOpen('edit');
-                      },
+                      ...(goal.state !== 'closed' && {
+                        onEdit: () => {
+                          setOpen('edit');
+                        },
+                      }),
                       onEnd:
                         goal.state === 'closed'
                           ? {
                               label: 'Open again',
+                              isBusy: reopen.isPending,
                               run: () => {
+                                if (reopen.isPending) return;
                                 reopen.mutate({ id: goal.id, change: { state: 'active' } });
                               },
                             }
@@ -106,6 +110,11 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
           )}
         </QueryState>
       )}
+      {reopen.error ? (
+        <Callout kind="error" title="Could not open the goal again">
+          {reopen.error.message}
+        </Callout>
+      ) : null}
       {shown ? (
         <>
           <GoalFormDialog goal={shown} isOpen={open === 'edit'} onClose={stop} />

@@ -56,6 +56,13 @@ function isNumberGoal(type: GoalType | undefined): boolean {
 }
 
 /**
+The goal types this form can make: a list needs steps, which it has no field for.
+*/
+function makeableTypes(types: readonly GoalType[]): GoalType[] {
+  return types.filter((type) => type.shape !== 'steps');
+}
+
+/**
 A draft for a new goal, owned by whoever is given.
 */
 export function blankDraft(
@@ -65,7 +72,7 @@ export function blankDraft(
 ): GoalDraft {
   return {
     title: '',
-    kind: types[0]?.key ?? '',
+    kind: makeableTypes(types)[0]?.key ?? '',
     container: String(
       (containers.find((each) => each.parentId !== undefined) ?? containers[0])?.id ?? '',
     ),
@@ -114,12 +121,19 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
   const typeOf = (draft: GoalDraft) => types.find((each) => each.key === draft.kind);
   const isForPeople = () => isNew || goal.audience === 'people';
   return [
-    { kind: 'text', key: 'title', label: 'Goal', isRequired: true },
+    {
+      kind: 'text',
+      key: 'title',
+      label: 'Goal',
+      isRequired: true,
+      pattern: /^[\s\S]{1,80}$/,
+      patternError: 'Use 80 characters or fewer',
+    },
     {
       kind: 'select',
       key: 'kind',
       label: 'Kind',
-      options: types.map((type) => ({ value: type.key, label: type.label })),
+      options: makeableTypes(types).map((type) => ({ value: type.key, label: type.label })),
       isShown: () => isNew,
     },
     {
@@ -138,7 +152,13 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       label: 'Pillar',
       options: containers.map((each) => ({ value: String(each.id), label: containerWay(each) })),
     },
-    { kind: 'date', key: 'due', label: 'By when' },
+    {
+      kind: 'date',
+      key: 'due',
+      label: 'By when',
+      // A change cannot clear a date, so a goal that has one keeps one.
+      isRequired: goal?.dueOn !== undefined,
+    },
     {
       kind: 'people',
       key: 'owners',
@@ -165,7 +185,13 @@ export function goalFields({ goal, types, containers, people }: FieldsFor): Form
       ],
       isShown: (draft) => isNew && draft.owners.length > 1,
     },
-    { kind: 'textarea', key: 'why', label: 'Why it matters' },
+    {
+      kind: 'textarea',
+      key: 'why',
+      label: 'Why it matters',
+      pattern: /^[\s\S]{1,300}$/,
+      patternError: 'Use 300 characters or fewer',
+    },
   ];
 }
 

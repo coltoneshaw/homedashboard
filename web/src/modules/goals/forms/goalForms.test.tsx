@@ -5,7 +5,7 @@ import { resetBoards } from '@/shared/board';
 import type { GoalChange, GoalNew } from '@/lib/wire';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderModule, renderUi, refuse, stubApi } from '@/test/renderUi';
-import { goal, goalDetail, personList } from '@/test/wireFixtures';
+import { goal, goalDetail, goalType, goalTypeList, personList } from '@/test/wireFixtures';
 import { GoalSheetView } from '../GoalSheetView';
 import { goalsModule } from '../module';
 
@@ -91,20 +91,42 @@ describe('Add goal', () => {
     expect(made).toHaveLength(0);
   });
 
-  it("shows the server's refusal in the form", async () => {
+  it('offers no list kind, which needs steps this form cannot take', async () => {
     renderModule(goalsModule, {
       at: '/goals',
       api: {
         ...goalsStubs(),
-        'POST /goals': () => refuse(422, 'A goal for people needs an owner.'),
+        'GET /goal-types': () =>
+          goalTypeList({
+            types: [
+              goalType({ key: 'count', label: 'Count' }),
+              goalType({ key: 'list', label: 'List', shape: 'steps' }),
+            ],
+          }),
       },
     });
     await user.click(await screen.findByRole('button', { name: 'Add goal' }));
     const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+    const kind = within(dialog).getByLabelText('Kind');
+    expect(within(kind).getByRole('option', { name: 'Count' })).toBeInTheDocument();
+    expect(within(kind).queryByRole('option', { name: 'List' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { field: /Goal/, long: 81, says: 'Use 80 characters or fewer' },
+    { field: /Why it matters/, long: 301, says: 'Use 300 characters or fewer' },
+  ])('refuses $field longer than the server allows', async ({ field, long, says }) => {
+    const { made, api } = writes();
+    renderModule(goalsModule, { at: '/goals', api: { ...goalsStubs(), ...api } });
+    await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
     await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
     await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
+    await user.click(within(dialog).getByRole('textbox', { name: field }));
+    await user.paste('x'.repeat(long));
     await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
-    expect(await within(dialog).findByText('A goal for people needs an owner.')).toBeVisible();
+    expect(await within(dialog).findByText(says)).toBeVisible();
+    expect(made).toHaveLength(0);
   });
 });
 
@@ -184,17 +206,64 @@ describe('the goal sheet', () => {
     });
   });
 
-  it("shows the server's refusal when a kid is let in by mistake", async () => {
-    const server = sheetServer({ canManage: true });
-    stubApi({
-      ...server.api,
-      'PATCH /goals/{id}': () => refuse(403, 'Only a parent can change a goal.'),
-    });
+  it('shows no Edit on a closed goal', async () => {
+    stubApi(sheetServer({ canManage: true }, 'closed').api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await screen.findByRole('button', { name: 'Open again' });
+    expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
+  });
+
+  it('cannot clear the date a goal has', async () => {
+    stubApi(sheetServer({ canManage: true }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
-    await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), '!');
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Only a parent can change a goal.')).toBeVisible();
+    expect(within(dialog).getByLabelText(/By when/)).toBeRequired();
+    expect(within(dialog).queryByRole('button', { name: /clear/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('what the server refuses', () => {
+  it.each([
+    { write: 'add', says: 'A goal for people needs an owner.' },
+    { write: 'edit', says: 'Only a parent can change a goal.' },
+    { write: 'close', says: 'This goal is closed.' },
+    { write: 'reopen', says: 'A goal that was replaced stays closed.' },
+  ] as const)('shows the refusal of $write', async ({ write, says }) => {
+    const server = sheetServer({ canManage: true }, write === 'reopen' ? 'closed' : 'active');
+    const refused = {
+      ...server.api,
+      'POST /goals': () => refuse(422, says),
+      'PATCH /goals/{id}': () => refuse(403, says),
+    };
+    if (write === 'add') {
+      renderModule(goalsModule, { at: '/goals', api: refused });
+      await user.click(await screen.findByRole('button', { name: 'Add goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Add goal' });
+      await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), 'Swim');
+      await user.type(within(dialog).getByRole('textbox', { name: /Target/ }), '5');
+      await user.click(within(dialog).getByRole('button', { name: 'Add goal' }));
+      expect(await within(dialog).findByText(says)).toBeVisible();
+      return;
+    }
+    stubApi(refused);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    if (write === 'reopen') {
+      await user.click(await screen.findByRole('button', { name: 'Open again' }));
+      expect(await screen.findByText(says)).toBeVisible();
+      return;
+    }
+    if (write === 'edit') {
+      await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+      await user.type(within(dialog).getByRole('textbox', { name: /Goal/ }), '!');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(await within(dialog).findByText(says)).toBeVisible();
+      return;
+    }
+    await user.click(await screen.findByRole('button', { name: 'Close goal' }));
+    const dialog = await screen.findByRole('dialog', { name: /Close/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Close goal' }));
+    expect(await within(dialog).findByText(says)).toBeVisible();
   });
 });
