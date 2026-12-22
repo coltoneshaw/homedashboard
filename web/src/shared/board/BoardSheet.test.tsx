@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
 import { BoardSheet } from '@/shared/board';
 import { Button, Text } from '@/shared/ds';
@@ -123,10 +123,6 @@ const arrange = async () => {
 };
 
 describe('BoardSheet', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it('draws its starting tiles', async () => {
     serve();
     renderUi(<Host />);

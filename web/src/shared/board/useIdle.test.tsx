@@ -8,7 +8,7 @@ import { person, session } from '@/test/wireFixtures';
 import { Page } from './Page';
 import { Screen } from './Screen';
 import { useIdle } from './useIdle';
-import { resetHere, useHere } from './useHere';
+import { useHere } from './useHere';
 import { useSession } from './useSession';
 
 // A test about time: every test here runs on fake timers and moves the clock
@@ -134,7 +134,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  resetHere();
   vi.useRealTimers();
 });
 

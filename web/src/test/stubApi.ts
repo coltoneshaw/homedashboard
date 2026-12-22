@@ -23,6 +23,10 @@ export type Stubs = {
 
 const PREFIX = '/api/v1';
 
+function holes(route: string): number {
+  return route.split('{').length - 1;
+}
+
 function matcher(template: string): RegExp {
   const pattern = template.replaceAll(/\{(\w+)\}/g, '(?<$1>[^/]+)');
   return new RegExp(`^${PREFIX}${pattern}$`);
@@ -35,10 +39,18 @@ not compile. A request no stub answers fails the test by name, so a screen
 cannot quietly call something the test did not expect.
 */
 export function stubApi(stubs: Stubs) {
-  const routes = Object.entries(stubs).map(([route, handler]) => {
-    const [method = 'GET', template = ''] = route.split(' ', 2);
-    return { method, matches: matcher(template), handler: handler as (asked: unknown) => unknown };
-  });
+  // The most specific route first (fewest {} parts), so "PUT /jobs/order"
+  // is tried before "PUT /jobs/{id}" however the stubs were listed.
+  const routes = Object.entries(stubs)
+    .toSorted(([a], [b]) => holes(a) - holes(b))
+    .map(([route, handler]) => {
+      const [method = 'GET', template = ''] = route.split(' ', 2);
+      return {
+        method,
+        matches: matcher(template),
+        handler: handler as (asked: unknown) => unknown,
+      };
+    });
   const fetchStub = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost');
     const method = init?.method ?? 'GET';

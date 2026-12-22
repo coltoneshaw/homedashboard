@@ -43,8 +43,16 @@ beforeEach(() => {
 // Without vitest globals, testing-library does not register its own cleanup,
 // and rendered trees pile up in document.body: a getByRole then matches an
 // element an earlier case left behind and the failure names the wrong test.
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   resetSampleStores();
+  // Imported here, not at the top: a setup file's imports load before a test
+  // file's vi.mock is in place, and would keep the real module in the cache.
+  const { resetBoards, resetHere, resetNumbersHidden } = await import('@/shared/board');
+  const { resetTimers } = await import('@/shared/sounds');
+  resetBoards();
+  resetHere();
+  resetNumbersHidden();
+  resetTimers();
   vi.unstubAllGlobals();
 });

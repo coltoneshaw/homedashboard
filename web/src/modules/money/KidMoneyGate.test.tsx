@@ -1,7 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetBoards } from '@/shared/board';
+import { describe, expect, it, vi } from 'vitest';
 import { refuse } from '@/test/stubApi';
 import { renderModule } from '@/test/renderModule';
 import { moneyKid, session } from '@/test/wireFixtures';
@@ -12,10 +11,6 @@ async function tap(pin: string) {
 }
 
 describe('KidMoneyGate', () => {
-  beforeEach(() => {
-    resetBoards();
-  });
-
   it("asks the wall for the kid's own PIN and sends no Money request before it is right", async () => {
     const board = vi.fn(() => refuse(404, 'none'));
     const kidMoney = vi.fn(() => moneyKid());
