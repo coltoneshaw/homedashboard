@@ -9,7 +9,7 @@ rest only when not even the page being shown fits.
 3. Pages loses its word.
 4. The faces get smaller.
 5. Talk to me and Read to me move under Pages.
-6. The faces get smaller again.
+6. Only whoever is here stays in the row; everyone else is under Who.
 7. The page links lose their words.
 
 The page links that still do not fit move under Pages at every step.
@@ -20,7 +20,7 @@ export const DOCK_STEPS = {
   quietPages: 3,
   smallerFaces: 4,
   voiceInPages: 5,
-  smallestFaces: 6,
+  facesInWho: 6,
   quietLinks: 7,
 } as const;
 
