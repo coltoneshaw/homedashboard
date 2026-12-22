@@ -36,7 +36,12 @@ The top of an inner screen: where you are, the way back, and what you can do her
 export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageBarProperties) {
   const tools = useHeaderTools();
   return (
-    <Group justify="space-between" align="center" gap="lg" className={controls ? pick(classes, 'stacked') : undefined}>
+    <Group
+      justify="space-between"
+      align="center"
+      gap="lg"
+      className={controls ? pick(classes, 'stacked') : undefined}
+    >
       <Group gap="md" wrap="nowrap" className={controls ? pick(classes, 'stacked') : undefined}>
         {onBack ? (
           <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />

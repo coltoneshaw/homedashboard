@@ -25,6 +25,7 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     return {
       variables: {
         '--wall-active': 'var(--mantine-primary-color-filled)',
+        '--wall-border-width': rem(borderPx),
         '--wall-touch': rem(touchPx),
         '--wall-focus-ring': rem(focusRingPx),
       },

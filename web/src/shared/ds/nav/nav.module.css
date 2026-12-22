@@ -28,7 +28,7 @@ target is at least the touch size.
   align-items: center;
   min-height: var(--wall-touch);
   padding: 0 var(--mantine-spacing-md);
-  border: var(--wall-border-width, 1px) solid var(--mantine-color-default-border);
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
   border-radius: var(--mantine-radius-xl);
   background: var(--mantine-color-body);
 }

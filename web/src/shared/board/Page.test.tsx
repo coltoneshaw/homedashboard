@@ -50,21 +50,15 @@ describe('Page', () => {
 
   it('stacks on a phone only when the page has controls', () => {
     stubApi({});
-    const { unmount } = renderUi(
+    const withControls = renderUi(
       <Page title="Calendar" controls={<p>Switcher</p>}>
         Body
       </Page>,
       { route: '/goals/reset' },
     );
-    const heading = screen.getByRole('heading', { level: 2, name: 'Calendar' });
-    const start = heading.parentElement?.parentElement as HTMLElement;
-    expect(start.className).toMatch(/stacked/);
-    expect(start.parentElement?.className).toMatch(/stacked/);
-    unmount();
-    renderUi(<Page title="Goals">Body</Page>, { route: '/goals/reset' });
-    const plain = screen.getByRole('heading', { level: 2, name: 'Goals' });
-    const plainStart = plain.parentElement?.parentElement as HTMLElement;
-    expect(plainStart.className).not.toMatch(/stacked/);
-    expect(plainStart.parentElement?.className).not.toMatch(/stacked/);
+    expect(withControls.container.querySelectorAll('[class*="stacked"]')).toHaveLength(2);
+    withControls.unmount();
+    const plain = renderUi(<Page title="Goals">Body</Page>, { route: '/goals/reset' });
+    expect(plain.container.querySelectorAll('[class*="stacked"]')).toHaveLength(0);
   });
 });
