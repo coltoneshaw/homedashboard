@@ -1,6 +1,6 @@
 import { Group, Progress, Stack } from '@mantine/core';
 import { Badge, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
-import { useChores } from './choresStore';
+import { useChores } from '../choresStore';
 
 /**
 How the week's jobs went: how many are done, the stars that earned, and each person's share.

@@ -1,5 +1,6 @@
 import { Group, Stack } from '@mantine/core';
-import { Badge, StarRow, Text, TickRow, Tile, Title } from '@/shared/ds';
+import { Badge, Text, TickRow, Tile } from '@/shared/ds';
+import { useMine } from './useMine';
 
 interface Job {
   id: string;
@@ -47,7 +48,7 @@ function JobRows({
 /**
 One person's chores on their own colour: this week's, then this month's. A tap counts straight away.
 */
-export function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
+function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
   const left = [...weekly, ...monthly].filter((job) => !job.isDone).length;
   return (
     <Tile color={color} name="My jobs">
@@ -65,32 +66,14 @@ export function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
   );
 }
 
-interface MyStarsProperties {
-  label: string;
-  color: string;
-  /**
-  Stars earned so far, and how many there are to earn.
-  */
-  earned: number;
-  total: number;
-}
-
 /**
-The stars one person has earned from their jobs, in their colour.
+One person's jobs on their own board.
 */
-export function MyStars({ label, color, earned, total }: MyStarsProperties) {
+export function MyJobsTile() {
+  const found = useMine();
+  if (!found) return null;
+  const { mine, toggle } = found;
   return (
-    <Tile tone="sun" label={label}>
-      <Group gap="md" align="center" wrap="nowrap">
-        <Title order={1}>{earned}</Title>
-        <Stack gap={0}>
-          <Title order={3}>{earned === 1 ? 'star' : 'stars'}</Title>
-          <Text>
-            {earned >= total ? 'Every job done' : `${total - earned} more to earn from my jobs`}
-          </Text>
-        </Stack>
-      </Group>
-      <StarRow earned={Array.from({ length: earned }, () => color)} total={total} />
-    </Tile>
+    <MyJobs color={mine.color} weekly={mine.weekly} monthly={mine.monthly} onToggle={toggle} />
   );
 }
