@@ -37,6 +37,7 @@ export { ListRow } from './lists/ListRow';
 export { RowList } from './lists/RowList';
 export { rowsForSize } from './lists/rowsForSize';
 export { countOf } from './lists/countOf';
+export { CategoryBars } from './lists/CategoryBars';
 
 // Navigation: choosing a view and stepping through time in a page header.
 export { PeriodLabel } from './nav/PeriodLabel';
@@ -76,6 +77,7 @@ export { TickRow } from './tasks/TickRow';
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
 export { MonthGrid } from './calendar/MonthGrid';
+export { SpendCalendar } from './calendar/SpendCalendar';
 export { WeekAhead } from './calendar/WeekAhead';
 export { WeekStrip } from './calendar/WeekStrip';
 

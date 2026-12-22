@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -46,6 +47,26 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 		if _, err := saveEvent(ctx, env.DB, e, now); err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}
+	}
+	return seedSounds(ctx, env, feeds)
+}
+
+// seedSounds writes the wall's sound settings for the sample calendars:
+// Colton's chimes ten minutes before, Haley's does not, quiet from 21:00 to
+// 07:00, not muted.
+func seedSounds(ctx context.Context, env *seed.Env, feeds map[string]int64) error {
+	raw, err := json.Marshal(sounds{
+		QuietHours: quietHours{Enabled: true, Start: "21:00", End: "07:00"},
+		Calendars: []feedSound{
+			{FeedID: feeds["Colton"], Chime: true, MinutesBefore: 10},
+			{FeedID: feeds["Haley"], Chime: false, MinutesBefore: 5},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("calendar: seed sounds: %w", err)
+	}
+	if err := env.DB.ModuleSettingsSet(ctx, soundsKey, raw); err != nil {
+		return fmt.Errorf("calendar: seed sounds: %w", err)
 	}
 	return nil
 }

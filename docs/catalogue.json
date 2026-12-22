@@ -723,7 +723,12 @@
       ],
       "sheets": [],
       "hasMetrics": true,
-      "admin": [],
+      "admin": [
+        {
+          "path": "money",
+          "label": "Money"
+        }
+      ],
       "hasAttention": false
     },
     {

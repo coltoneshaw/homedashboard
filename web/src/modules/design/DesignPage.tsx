@@ -25,6 +25,7 @@ import {
   MealCard,
   MealWeek,
   MonthGrid,
+  SpendCalendar,
   Notice,
   PaceBar,
   PageBar,
@@ -48,6 +49,7 @@ import {
   ThemedMantine,
   TickRow,
   ViewSwitcher,
+  CategoryBars,
   ListRow,
   RowList,
   countOf,
@@ -347,6 +349,18 @@ export function DesignPage() {
           >
             <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
           </Specimen>
+          <Specimen
+            name="SpendCalendar"
+            use="A month as squares, Monday first, darker for a bigger day. Past days are shaded, days to come are dashed, today is ringed. The caller says what the picture means."
+          >
+            <SpendCalendar
+              month={'2026-12-01'}
+              passedDays={14}
+              today={14}
+              levels={[0, 1, 0, 2, 4, 1, 0, 0, 3, 1, 2, 0, 1, 2]}
+              label="Sample activity on each day of December"
+            />
+          </Specimen>
         </Tile>
 
         <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="xl">
@@ -387,6 +401,19 @@ export function DesignPage() {
                   />
                 ))}
               </RowList>
+            </Specimen>
+            <Specimen
+              name="CategoryBars"
+              use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal colour otherwise. An amount shows only for a row that has one."
+            >
+              <CategoryBars
+                label="Sample limits"
+                categories={[
+                  { id: 'a', name: 'Alpha', percent: 40, amount: '40 of 100' },
+                  { id: 'b', name: 'Beta', percent: 90, amount: '90 of 100' },
+                  { id: 'c', name: 'Gamma', percent: 120, amount: '120 of 100' },
+                ]}
+              />
             </Specimen>
             <Specimen
               name="TickRow, large"

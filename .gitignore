@@ -34,3 +34,6 @@ web/playwright-report/
 
 # /audit reports
 .audit/
+
+# Deploy env file (connection secrets)
+deploy/app.env

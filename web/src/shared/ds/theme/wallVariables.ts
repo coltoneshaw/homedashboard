@@ -4,6 +4,7 @@ import {
   ACTIVE_SHADE,
   borderPx,
   chalk,
+  daylightNight,
   FILL_SHADE,
   fonts,
   ink,
@@ -65,6 +66,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-on-primary': chalk[0],
       '--wall-mark': preset.primary[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.light],
+      '--wall-daylight-night': daylightNight.light,
+      '--wall-daylight-day': preset.primary[FILL_SHADE],
     },
     dark: {
       '--mantine-color-body': dark.ground,
@@ -85,6 +88,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-on-primary': surfaces.onFill,
       '--wall-mark': chalk[FILL_SHADE],
       '--wall-active': preset.active[ACTIVE_SHADE.dark],
+      '--wall-daylight-night': daylightNight.dark,
+      '--wall-daylight-day': chalk[FILL_SHADE],
     },
   };
 };
