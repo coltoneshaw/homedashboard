@@ -87,6 +87,7 @@ func nineReads(g wire.Goal, containerID int64) []string {
 		"/api/v1/goal-containers?state=all",
 		fmt.Sprintf("/api/v1/goal-containers/%d", containerID),
 		fmt.Sprintf("/api/v1/goal-containers/%d/entries?%s", containerID, thisYear),
+		"/api/v1/goal-lookback?" + thisYear,
 	}
 }
 

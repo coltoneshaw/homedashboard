@@ -67,6 +67,10 @@ import type {
   GoalEntryEditList,
   GoalPaceChoice,
   GoalPaceOffer,
+  GoalLookback,
+  GoalLookbackLine,
+  GoalLookbackRange,
+  GoalLookbackTrack,
   GoalReset,
   GoalResetCheckin,
   GoalResetInput,
@@ -1264,6 +1268,44 @@ export function goalResetCheckin(overrides: Partial<GoalResetCheckin> = {}): Goa
 
 export function goalResetInput(overrides: Partial<GoalResetInput> = {}): GoalResetInput {
   return { checkins: [goalResetCheckin()], isFinished: false, ...overrides };
+}
+
+export function goalLookbackTrack(overrides: Partial<GoalLookbackTrack> = {}): GoalLookbackTrack {
+  return {
+    trackId: 11,
+    standing: '412 books of 1,000',
+    inside: '412 books of 1,000 so far, 310 of them in 2027',
+    ...overrides,
+  };
+}
+
+export function goalLookbackLine(overrides: Partial<GoalLookbackLine> = {}): GoalLookbackLine {
+  return {
+    goal: goal(),
+    containerId: 1,
+    result: 'going',
+    since: 'Since March 2026',
+    runsTo: 'Runs to June 2028',
+    keptIn: '',
+    tracks: [goalLookbackTrack()],
+    ...overrides,
+  };
+}
+
+export function goalLookbackRange(overrides: Partial<GoalLookbackRange> = {}): GoalLookbackRange {
+  return { label: 'This year', from: '2026-01-01', to: '2026-12-21', ...overrides };
+}
+
+export function goalLookback(overrides: Partial<GoalLookback> = {}): GoalLookback {
+  return {
+    from: '2026-01-01',
+    to: '2026-12-21',
+    containers: [goalContainer()],
+    lines: [goalLookbackLine()],
+    ranges: [goalLookbackRange()],
+    isMoreForParents: false,
+    ...overrides,
+  };
 }
 
 // ── Money ───────────────────────────────────────────

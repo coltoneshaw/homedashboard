@@ -13,6 +13,7 @@ import (
 // The row types the fixtures make and answer, for the tests.
 type (
 	ContainerRow = containerRow
+	NewContainer = newContainer
 	MadeGoal     = madeGoal
 	GoalRow      = goalRow
 	TrackRow     = trackRow

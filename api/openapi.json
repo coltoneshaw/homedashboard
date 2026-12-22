@@ -2144,6 +2144,158 @@
         ],
         "type": "object"
       },
+      "GoalLookback": {
+        "additionalProperties": false,
+        "properties": {
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/GoalContainer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "isMoreForParents": {
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/GoalLookbackLine"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ranges": {
+            "items": {
+              "$ref": "#/components/schemas/GoalLookbackRange"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "containers",
+          "lines",
+          "ranges",
+          "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalLookbackLine": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal"
+          },
+          "keptIn": {
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped",
+              "replaced",
+              "going"
+            ],
+            "type": "string"
+          },
+          "runsTo": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/GoalLookbackTrack"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "goal",
+          "result",
+          "since",
+          "runsTo",
+          "keptIn",
+          "tracks"
+        ],
+        "type": "object"
+      },
+      "GoalLookbackRange": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "GoalLookbackTrack": {
+        "additionalProperties": false,
+        "properties": {
+          "inside": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "standing": {
+            "type": "string"
+          },
+          "trackId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trackId",
+          "standing",
+          "inside"
+        ],
+        "type": "object"
+      },
       "GoalMark": {
         "additionalProperties": false,
         "properties": {
@@ -7235,6 +7387,90 @@
           }
         ],
         "summary": "The record of an entry's changes",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
+    "/goal-lookback": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe containers, live and put away, that held a goal whose life touches the range, each with how its goals stood, and one line for each goal: how it stood at the end and what happened inside the range, in words. Both dates, or neither: with a container and no dates, the container's own; with nothing, the first live container that has dates, else this year so far. The range has no limit. Only what the reader may see; isMoreForParents says whether anything was left out.",
+        "operationId": "get-goal-lookback",
+        "parameters": [
+          {
+            "description": "The first day of the range, as YYYY-MM-DD; with to, or not at all.",
+            "explode": false,
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "description": "The first day of the range, as YYYY-MM-DD; with to, or not at all.",
+              "examples": [
+                "2027-01-01"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last day of the range, included; later than today is read as today.",
+            "explode": false,
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "description": "The last day of the range, included; later than today is read as today.",
+              "examples": [
+                "2027-12-31"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this container and what is under it.",
+            "explode": false,
+            "in": "query",
+            "name": "containerId",
+            "schema": {
+              "description": "Only this container and what is under it.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalLookback"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Looking back over a range of days",
         "tags": [
           "Goals"
         ],
