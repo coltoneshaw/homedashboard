@@ -15,6 +15,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
 	"github.com/coltoneshaw/homedashboard/internal/money"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
+	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -65,7 +67,7 @@ func (f *fakeYNAB) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch grant {
 		case "authorization_code":
 			good = good && r.PostForm.Get("code") == "a-code" &&
-				r.PostForm.Get("redirect_uri") == apitest.PublicURL+"/api/v1/integrations/budget/authorize/callback"
+				r.PostForm.Get("redirect_uri") == apitest.PublicURL+"/api/v1/integrations/ynab/authorize/callback"
 		case "refresh_token":
 			good = good && !f.revoked && r.PostForm.Get("refresh_token") == fmt.Sprintf("refresh-%d", f.issued)
 		default:
@@ -168,17 +170,19 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	fake := &fakeYNAB{status: http.StatusOK, month: `{"data":{"month":{"month":"2026-12-01","categories":[
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340},
 		{"id":"c-eating","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Eating out","budgeted":200000,"activity":-200000},
-		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0}]}}}`}
-	ynab := httptest.NewServer(fake)
-	t.Cleanup(ynab.Close)
-	api, app := apitest.WithOutside("https://api.ynab.com", ynab.URL), apitest.WithOutside("https://app.ynab.com", ynab.URL)
+		{"id":"c-old","category_group_name":"Everyday","name":"Old","deleted":true,"budgeted":0,"activity":0},
+		{"id":"c-card","category_group_id":"g-cards","category_group_name":"Credit Card Payments","name":"Visa","budgeted":90000,"activity":-90000},
+		{"id":"c-ready","category_group_id":"g-internal","category_group_name":"Internal Master Category","name":"Inflow: Ready to Assign","budgeted":0,"activity":500000}]}}}`}
+	yn := httptest.NewServer(fake)
+	t.Cleanup(yn.Close)
+	api, app := apitest.WithOutside("https://api.ynab.com", yn.URL), apitest.WithOutside("https://app.ynab.com", yn.URL)
 
 	find := func(t *testing.T, env *apitest.Env) wire.Integration {
 		t.Helper()
 		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations", nil)
 		apitest.WantStatus(t, resp, http.StatusOK)
 		for _, i := range apitest.Decode[wire.IntegrationList](t, resp).Integrations {
-			if i.Key == money.Budget {
+			if i.Key == ynab.Key {
 				return i
 			}
 		}
@@ -188,7 +192,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	tick := func(t *testing.T, env *apitest.Env) error {
 		t.Helper()
 		for _, job := range env.Modules.Jobs() {
-			if job.Name == "budget.sync" {
+			if job.Name == "ynab.sync" {
 				return job.Run(t.Context())
 			}
 		}
@@ -209,18 +213,18 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// nobody can be sent to connect.
 	bare := moduletest.New(t, api, app)
 	if got := find(t, bare); got.State != "needs_setup" || got.Module != "money" || !slices.Equal(got.MissingEnv,
-		[]string{"INTEGRATION_BUDGET_CLIENT_ID", "INTEGRATION_BUDGET_CLIENT_SECRET"}) {
+		[]string{"INTEGRATION_YNAB_CLIENT_ID", "INTEGRATION_YNAB_CLIENT_SECRET"}) {
 		t.Fatalf("with no client: %+v", got)
 	}
 	if err := tick(t, bare); err != nil || fake.apiCalls+len(fake.tokenCalls) != 0 {
 		t.Fatalf("a sync that is not set up: %v", err)
 	}
-	apitest.WantStatus(t, apitest.Do(t, bare.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/authorize", nil),
+	apitest.WantStatus(t, apitest.Do(t, bare.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", nil),
 		http.StatusConflict)
 
 	// Set up, and waiting for a parent to connect.
 	env := moduletest.New(t, api, app, apitest.WithSecrets(map[string]map[string]string{
-		money.Budget: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
+		ynab.Key: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
 	}))
 	colton := env.AsParent(t)
 	if got := find(t, env); got.State != "needs_connecting" || !got.IsPerPerson || len(got.Accounts) != 0 || got.NextSyncAt != nil {
@@ -231,15 +235,15 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}
 	// Only a parent, as themselves, may begin; a state nobody was sent with
 	// connects nothing.
-	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/budget/authorize", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", nil),
 		http.StatusForbidden)
-	if to := apitest.Callback(t, env, money.Budget, "made-up", "a-code"); !strings.HasSuffix(to, "/admin/integrations?failed=budget") {
+	if to := apitest.Callback(t, env, ynab.Key, "made-up", "a-code"); !strings.HasSuffix(to, "/admin/integrations?failed=ynab") {
 		t.Fatalf("a made-up state was sent on to %q", to)
 	}
 
 	// Connected: the parent comes back with a code, it is traded, and the
 	// month is read into the module's table at once.
-	if to := apitest.Authorize(t, colton, money.Budget, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=budget" {
+	if to := apitest.Authorize(t, colton, ynab.Key, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
 		t.Fatalf("sent on to %q", to)
 	}
 	connected := find(t, env)
@@ -248,7 +252,9 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("after connecting: %+v", connected)
 	}
 	rows := kept(t, env)
-	// Kept by group then name: YNAB's own order is not steady.
+	// Kept by group then name: YNAB's own order is not steady. What YNAB
+	// keeps for paying cards and for what is ready to assign is not spending,
+	// and is not kept.
 	if len(rows) != 2 || rows[1].Name != "Groceries" || rows[1].BudgetedMilli != 800000 || rows[1].SpentMilli != 412340 ||
 		rows[0].Name != "Eating out" || rows[0].Group != "Everyday" {
 		t.Fatalf("kept after the first sync: %+v", rows)
@@ -265,8 +271,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 			budget = append(budget, thing)
 		}
 	}
-	if len(budget) != 6 || budget[5].ID != "money.account.a-check" || budget[0].ID != "money.budget" || budget[1].Name != "Everyday" || budget[1].Parent != "money.budget" ||
-		budget[2].Parent != budget[1].ID || budget[3].ID != "money.category.c-groceries" || budget[4].ID != "money.accounts" ||
+	if len(budget) != 7 || budget[6].ID != "money.account.a-check" || budget[4].ID != "money.ledger" || budget[0].ID != "money.budget" || budget[1].Name != "Everyday" || budget[1].Parent != "money.budget" ||
+		budget[2].Parent != budget[1].ID || budget[3].ID != "money.category.c-groceries" || budget[5].ID != "money.accounts" ||
 		slices.ContainsFunc(budget, func(thing wire.VisibleThing) bool { return thing.IsOpen }) {
 		t.Fatalf("the budget as things: %+v", budget)
 	}
@@ -278,7 +284,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-412340}]}}}`
 	})
 	env.Clock.Advance(time.Minute)
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil), http.StatusOK)
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil), http.StatusOK)
 	for _, row := range kept(t, env) {
 		if !row.UpdatedAt.Equal(rows[0].UpdatedAt) {
 			t.Fatalf("a month in another order rewrote %s", row.Name)
@@ -305,8 +311,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// left and the target of each category, and nothing from before it.
 	for _, older := range []string{"2026-11-01", "2026-10-01"} {
 		rows, err := money.ListCategories(context.WithoutCancel(t.Context()), env.DB, dates.MustParse(older))
-		if err != nil || len(rows) != 1 || rows[0].BalanceMilli != 50000 || rows[0].GoalType != "NEED" ||
-			rows[0].GoalTargetMilli != 700000 || rows[0].GoalPercent != 100 {
+		if err != nil || len(rows) != 1 || rows[0].BalanceMilli != 50000 || rows[0].TargetKind != source.TargetSpend ||
+			rows[0].TargetMilli != 700000 || rows[0].TargetPercent != 100 {
 			t.Fatalf("kept for %s: %+v, %v", older, rows, err)
 		}
 	}
@@ -345,7 +351,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// A split is its transaction and a row for each line, which takes the
 	// day, the account and who was paid from it.
 	paid, lines := ledger(t)
-	if len(paid) != 2 || paid[0].Ref != "t-cafe" || paid[0].Flag != "red" || paid[0].Approved ||
+	if len(paid) != 2 || paid[0].Ref != "t-cafe" || paid[0].Approved ||
 		paid[1].Ref != "t-shop" || paid[1].AmountMilli != -93210 || paid[1].Cleared != "cleared" || paid[1].Memo != "weekly" ||
 		len(lines) != 2 || lines[0].CategoryName != "Groceries" || lines[0].AmountMilli != -80000 ||
 		lines[0].PayeeName != "The market" || lines[0].On != paid[1].On || lines[0].AccountRef != "a-check" {
@@ -365,10 +371,10 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 			{"id":"t-never","date":"2026-12-01","amount":-1,"cleared":"cleared","approved":true,"account_id":"a-check",
 			 "deleted":true,"subtransactions":[]}`}
 	})
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
 		http.StatusOK)
 	paid, lines = ledger(t)
-	if len(paid) != 2 || paid[0].CategoryName != "Fun" || !paid[0].Approved || paid[0].Flag != "" ||
+	if len(paid) != 2 || paid[0].CategoryName != "Fun" || !paid[0].Approved ||
 		paid[1].Cleared != "reconciled" || paid[1].CategoryName != "Groceries" || len(lines) != 0 {
 		t.Fatalf("the transactions after a change: %+v\nlines: %+v", paid, lines)
 	}
@@ -384,7 +390,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 			 "flag_color":null,"account_id":"a-check","payee_id":"p-cafe","payee_name":"Cafe","matched_transaction_id":"t-cafe",
 			 "category_id":null,"category_name":null,"transfer_account_id":null,"deleted":false,"subtransactions":[]}`}
 	})
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
 		http.StatusOK)
 	paid, lines = ledger(t)
 	var reads []string
@@ -407,8 +413,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}
 	slices.Sort(hows)
 	if !slices.Equal(hows, []string{
-		"changed transaction Cafe: category, cleared, approved, flag",
-		"changed transaction Cafe: category, cleared, approved, flag",
+		"changed transaction Cafe: category, cleared, approved",
+		"changed transaction Cafe: category, cleared, approved",
 		"changed transaction The market: category, cleared, split",
 		"changed transaction The market: category, cleared, split",
 	}) {
@@ -419,16 +425,16 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	fake.set(func(f *fakeYNAB) {
 		f.plans = `{"data":{"plans":[{"id":"family","name":"Family"},{"id":"work","name":"Work"}]}}`
 	})
-	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+	if got := apitest.WantProblem(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
 		http.StatusConflict); got != "Pick which budget to read, under Admin, Integrations." {
 		t.Fatalf("two budgets and none picked: %q", got)
 	}
 	fake.set(func(f *fakeYNAB) { f.plans = "" })
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil),
 		http.StatusOK)
 	// What a parent can look into names who was paid and when, never how
 	// much.
-	heldResp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/budget/holds/transactions", nil)
+	heldResp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/ynab/holds/transactions", nil)
 	apitest.WantStatus(t, heldResp, http.StatusOK)
 	shown := apitest.Decode[wire.IntegrationHeldList](t, heldResp).Items
 	if len(shown) != 2 || shown[0].Name != "Cafe" || shown[0].Detail != "2026-12-12, Eating out" {
@@ -454,7 +460,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		f.month = `{"data":{"month":{"categories":[
 		{"id":"c-groceries","category_group_id":"g-everyday","category_group_name":"Everyday","name":"Groceries","budgeted":800000,"activity":-500000}]}}}`
 	})
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/budget",
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/ynab",
 		wire.IntegrationInput{Settings: map[string]string{"budget": "family"}}), http.StatusOK)
 	if err := tick(t, env); err != nil {
 		t.Fatal(err)
@@ -482,7 +488,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 		t.Fatalf("while it is down: %+v", failing)
 	}
 	up := notices()
-	if len(up) != 1 || up[0].Type != "admin.integration" || up[0].Subject != money.Budget || up[0].Title != "Budget is not answering" {
+	if len(up) != 1 || up[0].Type != "admin.integration" || up[0].Subject != ynab.Key || up[0].Title != "YNAB is not answering" {
 		t.Fatalf("notices while it is down: %+v", up)
 	}
 	if len(kept(t, env)) != 1 {
@@ -494,7 +500,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	fake.set(func(f *fakeYNAB) { f.status, f.revoked = http.StatusOK, true })
 	env.Clock.Advance(3 * time.Hour)
 	// Asking says so at once, as a 502, and the list says the same after.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/budget/check", nil),
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/check", nil),
 		http.StatusBadGateway)
 	revoked := find(t, env)
 	if revoked.State != "failing" || revoked.Failure != "It needs connecting again." {
@@ -504,14 +510,14 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// Nothing a screen is given names a secret, a token or where YNAB is,
 	// and the log carries counts, never an amount.
 	runs := apitest.Decode[wire.LogList](t,
-		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug,info,warn,error&subject=budget", nil)).Entries
+		apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/logs?level=debug,info,warn,error&subject=ynab", nil)).Entries
 	said := make([]string, 0, len(runs)*2+5)
 	said = append(said, failing.Failure, revoked.Failure, up[0].Title, up[0].Detail, notices()[0].Detail)
 	for _, run := range runs {
 		said = append(said, run.Message, run.Detail)
 	}
 	for _, text := range said {
-		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", ynab.URL, "ynab.com"} {
+		for _, secret := range []string{clientSecret, clientID, "access-", "refresh-", yn.URL, "ynab.com"} {
 			if strings.Contains(text, secret) {
 				t.Fatalf("what a screen is told names %q: %q", secret, text)
 			}
@@ -563,7 +569,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	// (A session does not outlive the hours this test has skipped, so each
 	// later request signs in afresh.)
 	haley := env.AsPerson(t, env.Person(t, "Haley").ID)
-	apitest.Authorize(t, haley, money.Budget, "a-code")
+	apitest.Authorize(t, haley, ynab.Key, "a-code")
 	back := find(t, env)
 	if back.State != "connected" || back.Failures != 0 || len(back.Accounts) != 1 || back.Accounts[0].PersonID != haley.PersonID {
 		t.Fatalf("after connecting again: %+v", back)
@@ -573,8 +579,8 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	}
 
 	// A parent can forget the connection, and only a parent may sync.
-	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/budget/sync", nil), http.StatusForbidden)
-	gone := apitest.Do(t, env.AsParent(t), http.MethodDelete, fmt.Sprintf("/api/v1/integrations/budget/accounts/%d", haley.PersonID), nil)
+	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil), http.StatusForbidden)
+	gone := apitest.Do(t, env.AsParent(t), http.MethodDelete, fmt.Sprintf("/api/v1/integrations/ynab/accounts/%d", haley.PersonID), nil)
 	apitest.WantStatus(t, gone, http.StatusOK)
 	if got := apitest.Decode[wire.Integration](t, gone); got.State != "needs_connecting" || len(got.Accounts) != 0 {
 		t.Fatalf("after disconnecting: %+v", got)
