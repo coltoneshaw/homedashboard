@@ -2,7 +2,11 @@ import { Group, Stack, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
+import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
 import { Tile } from '../layout/Tile';
+import { useFitting } from '../layout/useFitting';
+import fit from '../layout/fit.module.css';
 import { TickRow } from '../tasks/TickRow';
 import { PersonAvatar } from './PersonAvatar';
 
@@ -52,7 +56,15 @@ export function PersonCard({
   onOpen,
 }: PersonCardProperties) {
   const left = todos.filter((todo) => !todo.isDone).length;
-  const shown = limit === undefined ? todos : todos.slice(0, limit);
+  const capped = limit === undefined ? todos : todos.slice(0, limit);
+  // What the card has room for, then "+N more" for the rest.
+  // Short of room, the goal's drawing goes before a job does (level 1), then its line (level 2).
+  const {
+    ref,
+    shown: room,
+    level,
+  } = useFitting<HTMLDivElement>(3, capped.map((todo) => todo.id).join('|'));
+  const shown = capped.slice(0, room ?? capped.length);
   const hidden = todos.slice(shown.length);
   const hiddenLeft = hidden.filter((todo) => !todo.isDone).length;
   const who = (
@@ -76,7 +88,7 @@ export function PersonCard({
       ) : (
         who
       )}
-      <Stack gap="sm">
+      <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
         {shown.map((todo) => (
           <TickRow
             key={todo.id}
@@ -87,11 +99,14 @@ export function PersonCard({
             }}
           />
         ))}
+        {hidden.length > 0 ? (
+          <MoreLine count={hidden.length} {...(onOpen ? { onOpen } : {})} />
+        ) : null}
       </Stack>
-      {goal ? (
+      {goal && level < 2 ? (
         <Stack gap="xs" mt="auto">
           <Text size="sm">{goal}</Text>
-          {goalDrawing}
+          {level === 0 ? goalDrawing : null}
         </Stack>
       ) : null}
     </Tile>

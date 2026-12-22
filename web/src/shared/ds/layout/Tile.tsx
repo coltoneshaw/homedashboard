@@ -1,7 +1,7 @@
 import { Box, Group, Indicator, Popover, Stack, VisuallyHidden } from '@mantine/core';
 import { IconArrowsMaximize, IconClock, IconClockOff, IconInfoCircle } from '@tabler/icons-react';
 import type { PaperProps } from '@mantine/core';
-import { use } from 'react';
+import { use, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Badge } from '../base/Badge';
 import { Icon } from '../base/Icon';
@@ -9,6 +9,7 @@ import { Text } from '../base/Text';
 import { Panel } from '../base/Panel';
 import { IconButton } from '../base/IconButton';
 import { pick } from '../internal/pick';
+import { afterFonts } from './afterFonts';
 import classes from './Tile.module.css';
 import { TileFrameContext } from './tileFrame';
 import { tileSpan } from './tileSize';
@@ -92,6 +93,42 @@ interface TileProperties extends Pick<PaperProps, 'h'> {
 }
 
 /**
+Whether the label has all its words with the hint beside it. When it does
+not, the hint is the first thing to go: a title is never cut.
+*/
+function useHintRoom(hint: string | undefined) {
+  const header = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState({ hint, isDropped: false });
+  // A new hint is tried beside the title again.
+  const isDropped = state.hint === hint && state.isDropped;
+  const width = useRef(0);
+  useLayoutEffect(() => {
+    const box = header.current;
+    if (!box) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === width.current) return;
+      width.current = box.clientWidth;
+      setState({ hint, isDropped: false });
+    });
+    observer.observe(box);
+    const stop = afterFonts(() => {
+      setState({ hint, isDropped: false });
+    });
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [hint]);
+  useLayoutEffect(() => {
+    const box = header.current;
+    const label = box?.firstElementChild;
+    if (!hint || isDropped || !(label instanceof HTMLElement)) return;
+    if (label.scrollWidth > label.clientWidth) setState({ hint, isDropped: true });
+  }, [state, hint, isDropped]);
+  return { header, hint: isDropped ? undefined : hint };
+}
+
+/**
 The container every area of a wall screen sits in. It owns the outside:
 the outline, the background, the shape, and the coral count that says
 something in it still needs doing. What goes inside is up to the content.
@@ -114,6 +151,7 @@ export function Tile({
   children,
 }: TileProperties) {
   const frame = use(TileFrameContext);
+  const { header, hint: roomyHint } = useHintRoom(hint);
   if (frame?.isEmbedded) {
     return (
       <TileFrameContext value={undefined}>
@@ -146,14 +184,14 @@ export function Tile({
       <TileFrameContext value={undefined}>
         <Stack gap="md" h="100%" miw={0}>
           {label ? (
-            <Group justify="space-between" wrap="nowrap" miw={0}>
+            <Group justify="space-between" wrap="nowrap" miw={0} ref={header}>
               <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
                 {label}
               </Text>
               <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
-                {hint ? (
+                {roomyHint ? (
                   <Text size="sm" tone="quiet" truncate="end">
-                    {hint}
+                    {roomyHint}
                   </Text>
                 ) : null}
                 {info ? (

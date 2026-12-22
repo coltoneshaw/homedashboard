@@ -105,6 +105,11 @@ export function DayView({
             toHour={21}
             now={now.minutes}
             onPick={onPick}
+            {...(isOpenable && {
+              onOpen: () => {
+                open(FULL);
+              },
+            })}
           />
         )}
       </WidgetTile>

@@ -1,7 +1,11 @@
 import { Stack } from '@mantine/core';
 import { Badge } from '../base/Badge';
 import { Text } from '../base/Text';
+import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
 import { Tile } from '../layout/Tile';
+import { useFitting } from '../layout/useFitting';
+import fit from '../layout/fit.module.css';
 import { TickRow } from './TickRow';
 
 interface ListTask {
@@ -65,6 +69,11 @@ it, and they take the credit.
 */
 export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockProperties) {
   const { label, hint, empty } = copy[kind];
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    tasks.map((task) => `${task.id}:${task.detail ?? task.due ?? ''}`).join('|'),
+  );
+  const count = shown ?? tasks.length;
   return (
     <Tile
       label={label}
@@ -73,8 +82,8 @@ export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockPr
       {...(onOpen ? { onOpen } : {})}
     >
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      <Stack gap="xs">
-        {tasks.map((task) => (
+      <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
+        {tasks.slice(0, count).map((task) => (
           <TickRow
             key={task.id}
             label={task.title}
@@ -86,6 +95,9 @@ export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockPr
             {...(task.stars ? { aside: <Badge tone="family">{`${task.stars} ★`}</Badge> } : {})}
           />
         ))}
+        {count < tasks.length ? (
+          <MoreLine count={tasks.length - count} {...(onOpen ? { onOpen } : {})} />
+        ) : null}
       </Stack>
     </Tile>
   );

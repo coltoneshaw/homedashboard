@@ -53,7 +53,7 @@ describe('an event on two calendars', () => {
     expect(await screen.findAllByText('Alex + Jo')).toHaveLength(2);
   });
 
-  it('is one block across both columns in the day, with the title once', async () => {
+  it('is one block across both columns in the day, each part named', async () => {
     const { container } = renderModule(calendarModule, {
       at: '/calendar',
       api: { 'GET /calendar/events': () => ({ events: [together] }) },
@@ -66,7 +66,8 @@ describe('an event on two calendars', () => {
     expect(start).toHaveAttribute('data-joined', 'start');
     expect(end).toHaveAttribute('data-joined', 'end');
     expect(start).toHaveTextContent('Parent meeting');
-    expect(end).not.toHaveTextContent('Parent meeting');
+    // The other column's part says the title too: a block is never empty.
+    expect(end).toHaveTextContent('Parent meeting');
   });
 
   it('says in the sheet which calendars it is on and why it is shown once', async () => {

@@ -1,9 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { afterFonts } from './afterFonts';
 
 interface Fit {
   signature: string;
   level: number;
   shown: number | null;
+  /**
+  The "+N more" line has been drawn and checked: it fits under what is shown.
+  */
+  isChecked?: boolean;
 }
 
 /**
@@ -43,8 +48,12 @@ export function useFitting<Element extends HTMLElement>(
       setFit({ signature, level: 0, shown: null });
     });
     observer.observe(box);
+    const stop = afterFonts(() => {
+      setFit({ signature, level: 0, shown: null });
+    });
     return () => {
       observer.disconnect();
+      stop();
     };
   }, [signature]);
   useLayoutEffect(() => {
@@ -63,13 +72,30 @@ export function useFitting<Element extends HTMLElement>(
             .length;
     if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
     else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
-    // With a line that says how many are left out, one place goes to it.
+    // The most that fit are shown, then the "+N more" line is drawn and checked below.
     else
       setFit({
         signature,
         level: fit.level,
-        shown: hasMore ? Math.max(1, fitting - 1) : fitting,
+        shown: hasMore ? Math.max(1, fitting) : fitting,
+        isChecked: !hasMore,
       });
   }, [fit.level, fit.shown, fit.signature, hasMore, levels, signature]);
-  return { ref: reference, level: fit.level, shown: fit.shown };
+  // The line that says how many are left out takes room too: where it does not
+  // fit under the rows shown, one row gives way to it, and not before.
+  const { level, shown, isChecked } = fit;
+  useLayoutEffect(() => {
+    const box = reference.current;
+    if (!box || shown === null || isChecked) return;
+    const line = box.querySelector<HTMLElement>(':scope > [data-more]');
+    const room = box.clientHeight;
+    const top = box.getBoundingClientRect().top;
+    const isRoomy = !line || room === 0 || line.getBoundingClientRect().bottom - top <= room + 1;
+    setFit(
+      isRoomy || shown <= 1
+        ? { signature, level, shown, isChecked: true }
+        : { signature, level, shown: shown - 1 },
+    );
+  }, [level, shown, isChecked, signature]);
+  return { ref: reference, level, shown };
 }

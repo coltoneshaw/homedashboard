@@ -358,7 +358,7 @@ try {
     for (const path of pages) {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(1000);
         const found = await page.evaluate(measure);
         for (const f of await page.evaluate(measureDock)) found.faults.push(f);
         if (found.tiles === 0) {
