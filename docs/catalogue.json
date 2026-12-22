@@ -1252,6 +1252,66 @@
           "isPersonal": false,
           "isParentsOnly": false,
           "notices": []
+        },
+        {
+          "id": "basics.news",
+          "name": "News headlines",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2",
+            "4x1"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "source",
+              "label": "Which source",
+              "kind": "select"
+            },
+            {
+              "key": "count",
+              "label": "Most headlines to show",
+              "kind": "number"
+            },
+            {
+              "key": "showAge",
+              "label": "Show how old each one is",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "basics.stocks",
+          "name": "Stock prices",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "1x2",
+            "2x2",
+            "3x2"
+          ],
+          "isRepeatable": false,
+          "settings": [
+            {
+              "key": "symbols",
+              "label": "Which symbols",
+              "kind": "textarea"
+            },
+            {
+              "key": "showPrice",
+              "label": "Show the price",
+              "kind": "switch"
+            }
+          ],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
         }
       ],
       "sheets": [],
