@@ -106,6 +106,41 @@ describe('KidMoneyPage', () => {
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
   });
 
+  it('draws the saving streak as plain pills, with no letters and nothing missed', async () => {
+    const base = moneyKid().goal;
+    if (!base) throw new Error('the fixture has a goal');
+    const goal = { ...base, streak: 1, lastSix: [false, false, false, false, false, true] };
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid({ goal }) },
+    });
+    const row = await screen.findByRole('img', {
+      name: 'The last six months, added or not: 1 of 6',
+    });
+    expect(row.textContent).toBe('');
+    expect(row.querySelectorAll('[data-part="letter"]')).toHaveLength(0);
+    expect(row.querySelectorAll('[data-state="missed"]')).toHaveLength(0);
+    const pills = [...row.querySelectorAll('[data-part="pill"]')];
+    expect(pills).toHaveLength(6);
+    expect(pills.map((pill) => (pill as HTMLElement).dataset['state'])).toEqual([
+      'open',
+      'open',
+      'open',
+      'open',
+      'open',
+      'done',
+    ]);
+    expect(screen.getByText('Added this month')).toBeVisible();
+  });
+
+  it('says how many months the streak covers when there are several', async () => {
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    expect(await screen.findByText('Added each of the last 3 months')).toBeVisible();
+  });
+
   it('draws one filled cell per day left on the Days left tile', async () => {
     const kid = { ...moneyKid(), daysLeft: 11 };
     renderModule(moneyModule, {
