@@ -1,5 +1,7 @@
+import { Stack } from '@mantine/core';
 import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
+import { Button, everyday, ThemedMantine, Title } from '@/shared/ds';
 
 interface Properties {
   children: ReactNode;
@@ -10,9 +12,9 @@ interface Held {
 }
 
 /**
-The last thing between a fault and a blank page. It is plain on purpose: no
-theme, no design system, nothing that could be what failed. It says so and
-offers to load the screen again.
+The last thing between a fault and a blank page. It draws with the wall's
+Everyday look and no server answer, says so, and offers to load the screen
+again.
 */
 export class ErrorBoundary extends Component<Properties, Held> {
   static getDerivedStateFromError(): Held {
@@ -28,29 +30,29 @@ export class ErrorBoundary extends Component<Properties, Held> {
   override render() {
     if (!this.state.hasFailed) return this.props.children;
     return (
-      <div
-        role="alert"
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontFamily: 'system-ui, sans-serif',
-          textAlign: 'center',
-        }}
-      >
-        <h1>This did not load</h1>
-        <button
-          type="button"
-          style={{ fontSize: 'larger' }}
-          onClick={() => {
-            location.reload();
-          }}
+      <ThemedMantine surface={everyday}>
+        <Stack
+          role="alert"
+          align="center"
+          justify="center"
+          gap="xl"
+          p="lg"
+          mih="100vh"
+          bg="var(--mantine-color-body)"
         >
-          Try again
-        </button>
-      </div>
+          <Title order={1} ta="center">
+            This did not load
+          </Title>
+          <Button
+            size="xl"
+            onClick={() => {
+              location.reload();
+            }}
+          >
+            Try again
+          </Button>
+        </Stack>
+      </ThemedMantine>
     );
   }
 }

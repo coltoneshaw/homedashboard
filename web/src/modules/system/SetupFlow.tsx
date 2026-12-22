@@ -14,6 +14,7 @@ import { useCheckSetup, useFinishSetup } from './useSetup';
 const TOO_MANY = 429;
 const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
 
 interface CodeDraft {
   setupCode: string;
@@ -272,8 +273,10 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
                   const tries = status === UNAUTHORIZED ? wrongPins + 1 : wrongPins;
                   setWrongPins(tries);
                   // Five wrong PINs kill the code, and the sixth try meets the
-                  // address limit first: a 429 here is the same dead code.
-                  if (status !== TOO_MANY && tries < PIN_TRIES) return;
+                  // address limit first: a 429 here is the same dead code. So is a
+                  // 404: the code lapsed or was killed from another address.
+                  const isDead = status === TOO_MANY || status === NOT_FOUND;
+                  if (!isDead && tries < PIN_TRIES) return;
                   emptyCode();
                   setDeadCode(true);
                   setNext(undefined);
