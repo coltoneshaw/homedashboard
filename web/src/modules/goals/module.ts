@@ -3,6 +3,7 @@ import { defineModule } from '@/shared/board';
 import { GoalsPage } from './GoalsPage';
 import { ResetPage } from './ResetPage';
 import {
+  datesWidget,
   activityWidget,
   allWidget,
   dueWidget,
@@ -11,6 +12,9 @@ import {
   keptWidget,
   moneyGoalsWidget,
   myGoalsWidget,
+  noteWidget,
+  streaksWidget,
+  summaryWidget,
   yearWidget,
 } from './widgets';
 import { YearPage } from './YearPage';
@@ -36,6 +40,10 @@ export const goalsModule = defineModule({
     keptWidget,
     myGoalsWidget,
     moneyGoalsWidget,
+    summaryWidget,
+    noteWidget,
+    streaksWidget,
+    datesWidget,
     allWidget,
     dueWidget,
     activityWidget,
