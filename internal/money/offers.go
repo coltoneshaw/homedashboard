@@ -2,6 +2,7 @@ package money
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // The keys of what Money offers as goals, and of the fields a parent picks.
@@ -57,8 +59,8 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		AudienceLocked: true,
 		Integration:    ynab.Key,
 		Open:           openBudget,
-		Check:          s.checkAccount,
-		Since:          s.since,
+		Check:          s.checkBalance,
+		Since:          s.keptSince,
 		Read:           s.readBalance,
 	}, {
 		Key:       offerSpending,
@@ -81,7 +83,8 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		Integration:    ynab.Key,
 		Open:           openBudget,
 		Check:          s.checkSpending,
-		Since:          s.since,
+		Suggest:        s.suggestSpending,
+		Since:          s.keptSince,
 		Read:           s.readSpending,
 	}}
 }
@@ -95,15 +98,15 @@ func openBudget(home.GoalPicked) (label, url string) {
 // isOwed says whether a kind of account is owed on, by kind and not by sign.
 func isOwed(kind source.AccountKind) bool { return slices.Contains(owed, kind) }
 
-// since is the oldest day a transaction is kept for: the first day of the
+// keptSince is the oldest day a transaction is kept for: the first day of the
 // month a year before this one. When the ledger has never been read whole,
 // it is today, as there is nothing yet to read back.
-func (s *Service) since(ctx context.Context, _ home.GoalPicked) (dates.Date, error) {
+func (s *Service) keptSince(ctx context.Context, _ home.GoalPicked) (dates.Date, error) {
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
 		return dates.Date{}, fmt.Errorf("money: offer since: %w", err)
 	}
-	read, err := hasTransactions(ctx, s.deps.DB)
+	read, err := ledgerReadWhole(ctx, s.deps.DB)
 	if err != nil {
 		return dates.Date{}, fmt.Errorf("money: offer since: %w", err)
 	}
@@ -139,15 +142,18 @@ func (s *Service) accountChoices(ctx context.Context) ([]home.GoalChoice, error)
 	return out, nil
 }
 
-// checkAccount says whether the account that was picked is still there and
-// open.
-func (s *Service) checkAccount(ctx context.Context, picked home.GoalPicked) (home.GoalSourceState, error) {
-	read, err := hasTransactions(ctx, s.deps.DB)
+// checkBalance says whether the account that was picked is still there and
+// open. Exactly one account must be picked.
+func (s *Service) checkBalance(ctx context.Context, picked home.GoalPicked) (home.GoalSourceState, error) {
+	if len(picked[fieldAccount]) != 1 {
+		return home.GoalSourceState{}, kit.Invalid("Pick one account.")
+	}
+	read, err := ledgerReadWhole(ctx, s.deps.DB)
 	if err != nil {
-		return home.GoalSourceState{}, fmt.Errorf("money: check account: %w", err)
+		return home.GoalSourceState{}, fmt.Errorf("money: check balance: %w", err)
 	}
 	if !read {
-		return home.GoalSourceState{}, kit.Invalid("The budget has not been read yet. Try again after the next sync.")
+		return home.GoalSourceState{}, kit.Refuse("The budget has not been read yet. Try again after the next sync.")
 	}
 	a, err := s.pickedAccount(ctx, picked)
 	if err != nil {
@@ -159,20 +165,23 @@ func (s *Service) checkAccount(ctx context.Context, picked home.GoalPicked) (hom
 	return home.GoalSourceState{State: home.GoalSourceOK}, nil
 }
 
-// pickedAccount is the open account that was picked, or nil.
+// pickedAccount is the open account that was picked, or nil when it is
+// closed or gone.
 func (s *Service) pickedAccount(ctx context.Context, picked home.GoalPicked) (*account, error) {
 	if len(picked[fieldAccount]) != 1 {
 		return nil, nil
 	}
-	accounts, err := listAccounts(ctx, s.deps.DB)
+	a, err := getAccount(ctx, s.deps.DB, picked[fieldAccount][0])
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, fmt.Errorf("money: picked account: %w", err)
 	}
-	i := slices.IndexFunc(accounts, func(a account) bool { return a.Ref == picked[fieldAccount][0] && !a.Closed })
-	if i < 0 {
+	if a.Closed {
 		return nil, nil
 	}
-	return &accounts[i], nil
+	return &a, nil
 }
 
 // readBalance answers the balance at the end of each day asked for: today's
@@ -204,7 +213,7 @@ func (s *Service) readBalance(ctx context.Context, ask home.GoalAsk) (home.GoalA
 	if to.After(local.Today) {
 		to = local.Today
 	}
-	if oldest, err := s.since(ctx, ask.Picked); err != nil {
+	if oldest, err := s.keptSince(ctx, ask.Picked); err != nil {
 		return home.GoalAnswer{}, err
 	} else if from.Before(oldest) {
 		from = oldest
@@ -293,12 +302,12 @@ func (s *Service) groupChoices(ctx context.Context) ([]home.GoalChoice, error) {
 // checkSpending says whether what was picked is still in the budget. Exactly
 // one of the categories or the group must be picked.
 func (s *Service) checkSpending(ctx context.Context, picked home.GoalPicked) (home.GoalSourceState, error) {
-	read, err := hasTransactions(ctx, s.deps.DB)
+	read, err := ledgerReadWhole(ctx, s.deps.DB)
 	if err != nil {
 		return home.GoalSourceState{}, fmt.Errorf("money: check spending: %w", err)
 	}
 	if !read {
-		return home.GoalSourceState{}, kit.Invalid("The budget has not been read yet. Try again after the next sync.")
+		return home.GoalSourceState{}, kit.Refuse("The budget has not been read yet. Try again after the next sync.")
 	}
 	return s.spendingState(ctx, picked)
 }
@@ -364,4 +373,39 @@ func (s *Service) readSpending(ctx context.Context, ask home.GoalAsk) (home.Goal
 		})
 	}
 	return answer, nil
+}
+
+// suggestSpending is the budget's own target for what was picked, to be
+// copied once into the form. Only a target to spend each month counts: the
+// kind "spend", falling due every month. A pot (balance, balance by, debt),
+// a set-aside and a yearly or other sinking target never do. When any picked
+// category has no such target, nothing is suggested. The month's own
+// percent and spent figure are never read.
+func (s *Service) suggestSpending(ctx context.Context, picked home.GoalPicked) (quantity.Quantity, bool, error) {
+	cats, groups := picked[fieldCategories], picked[fieldGroup]
+	if (len(cats) == 0) == (len(groups) == 0) || len(groups) > 1 {
+		return 0, false, nil
+	}
+	all, err := listTargets(ctx, s.deps.DB)
+	if err != nil {
+		return 0, false, fmt.Errorf("money: suggest spending: %w", err)
+	}
+	var sum int64
+	found := 0
+	for i := range all {
+		c := &all[i]
+		if len(groups) == 1 && c.GroupRef != groups[0] || len(cats) > 0 && !slices.Contains(cats, c.Ref) {
+			continue
+		}
+		found++
+		t := c.Target
+		if t.Kind != source.TargetSpend || t.AmountMilli <= 0 || t.IsSinking() {
+			return 0, false, nil
+		}
+		sum += t.AmountMilli
+	}
+	if found == 0 || (len(cats) > 0 && found != len(cats)) {
+		return 0, false, nil
+	}
+	return quantity.Quantity(sum), true, nil
 }

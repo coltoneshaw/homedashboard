@@ -11,7 +11,25 @@ export interface Chime {
   "3:30" as the calendar words it.
   */
   timeLabel: string;
+  /**
+  "3:20": when to leave, from a travel block that ends as the event starts. Left out when there is none.
+  */
+  leaveLabel?: string;
   minutesBefore: number;
+}
+
+function leaveFor(event: CalendarEvent, events: readonly CalendarEvent[]): string | undefined {
+  const start = Date.parse(event.start);
+  const drive = events.find(
+    (each) =>
+      each.kind === 'travel' &&
+      Math.abs(Date.parse(each.end) - start) < 60_000 &&
+      (event.personIds.length === 0 ||
+        each.personIds.length === 0 ||
+        each.personIds.some((id) => event.personIds.includes(id))),
+  );
+  const label = drive?.timeLabel.split(' to ', 1)[0]?.trim();
+  return label === undefined || label === '' ? undefined : label;
 }
 
 /**
@@ -37,16 +55,16 @@ export function dueChimes(
     if (minutes.length === 0) continue;
     const before = Math.max(...minutes);
     const startsAt = Date.parse(event.start);
-    if (Number.isNaN(startsAt)) continue;
-    if (now >= startsAt - before * 60_000 && now < startsAt) {
-      due.push({
-        key: `${event.id}@${event.start}`,
-        title: event.title,
-        startsAt,
-        timeLabel: event.timeLabel,
-        minutesBefore: before,
-      });
-    }
+    if (Number.isNaN(startsAt) || now < startsAt - before * 60_000 || now >= startsAt) continue;
+    const leave = leaveFor(event, events);
+    due.push({
+      key: `${event.id}@${event.start}`,
+      title: event.title,
+      startsAt,
+      timeLabel: event.timeLabel,
+      ...(leave !== undefined && { leaveLabel: leave }),
+      minutesBefore: before,
+    });
   }
   return due.toSorted((a, b) => a.startsAt - b.startsAt);
 }

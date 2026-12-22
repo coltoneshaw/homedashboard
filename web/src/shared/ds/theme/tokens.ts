@@ -172,6 +172,10 @@ export const surfaces = {
   Text on a person colour, yellow or coral is ink in both schemes.
   */
   onFill: '#1d1d27',
+  /**
+  Near-black that stays near-black in both schemes: the timer tile while it rings.
+  */
+  night: '#0b0b10',
   now: '#e03131',
 } as const;
 
@@ -199,7 +203,7 @@ export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as c
 /**
 Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
 text parts draw these instead of the sizes above. Moving a role is one edit, here.
-Colton, 22 December: phone text was too big.
+The owner, 22 December: phone text was too big.
 */
 export const phoneTypePx = {
   pageTitle: 24,
@@ -292,7 +296,7 @@ export const soundSize = { ring: 200, time: 72, headline: 88, notice: 72, preset
 /**
 The loud borders: a callout's edge, and the thin frame an alarm pulses in.
 */
-export const soundBorder = { callout: '6px', frame: 'min(8px, 1vw)' } as const;
+export const soundBorder = { callout: '6px', banner: '4px', frame: 'min(8px, 1vw)' } as const;
 
 /**
 How wide a card's text and buttons want to be before they wrap under the ring.

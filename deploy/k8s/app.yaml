@@ -29,7 +29,8 @@ spec:
             - name: LISTEN_ADDR
               value: 0.0.0.0:8080
             - name: PUBLIC_URL
-              value: https://home-staging.silverhollow.xyz
+              # The real host is supplied at deploy time and never committed.
+              value: https://home-staging.example.com
             - name: MIGRATE_ON_START
               value: "true"
             - name: COOKIE_SECURE

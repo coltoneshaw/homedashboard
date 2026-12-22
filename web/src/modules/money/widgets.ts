@@ -1,5 +1,13 @@
 import { defineWidget, fieldSettings, noSettings } from '@/shared/board';
-import { ApprovalsTile, BudgetTile, CheckInTile, DecidedTile, YearSoFarTile } from './MoneyTiles';
+import {
+  BudgetTile,
+  BudgetUsedTile,
+  DaysLeftTile,
+  SavingsTile,
+  SpendCalendarTile,
+  WentTile,
+  YearSoFarTile,
+} from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
 import {
   KidBuysTile,
@@ -18,8 +26,43 @@ import {
 const BUDGET = ['ynab', 'actual'] as const;
 
 // The budget's own tiles show what the server sends whoever is at the
-// screen, so they go on any board. What the family asked to buy and the
-// monthly sit-down are the parents' own.
+// screen, so they go on any board. The goals on the Money board are the
+// goals module's own `goals.goal` tile, placed there by id: Money declares
+// none of them.
+
+const nothingSpent = {
+  'GET /money/budget': () => ({
+    month: '2026-12-01',
+    day: 1,
+    days: 31,
+    gone: 3,
+    categories: [],
+    groups: [],
+    spending: [],
+    savings: [],
+    went: [],
+  }),
+};
+
+export const budgetUsedWidget = defineWidget({
+  id: 'money.used',
+  needs: BUDGET,
+  name: 'Budget used',
+  sizes: ['1x1'],
+  parse: noSettings,
+  emptyState: nothingSpent,
+  Component: BudgetUsedTile,
+});
+
+export const daysLeftWidget = defineWidget({
+  id: 'money.days',
+  needs: BUDGET,
+  name: 'Days left',
+  sizes: ['1x1'],
+  parse: noSettings,
+  emptyState: nothingSpent,
+  Component: DaysLeftTile,
+});
 
 export const budgetWidget = defineWidget({
   id: 'money.budget',
@@ -27,19 +70,7 @@ export const budgetWidget = defineWidget({
   name: "This month's budget",
   sizes: ['2x2', '2x3', '3x2', '1x3'],
   parse: noSettings,
-  emptyState: {
-    'GET /money/budget': () => ({
-      month: '2026-12-01',
-      day: 1,
-      days: 31,
-      gone: 3,
-      categories: [],
-      groups: [],
-      spending: [],
-      savings: [],
-      went: [],
-    }),
-  },
+  emptyState: nothingSpent,
   Component: BudgetTile,
 });
 
@@ -55,37 +86,34 @@ export const yearSoFarWidget = defineWidget({
   Component: YearSoFarTile,
 });
 
-export const approvalsWidget = defineWidget({
-  id: 'money.approvals',
-  isSample: true,
+export const spendCalendarWidget = defineWidget({
+  id: 'money.spending',
   needs: BUDGET,
-  name: 'Waiting for a yes',
-  sizes: ['2x1', '2x2', '1x2'],
-  isParentsOnly: true,
+  name: 'Spending day by day',
+  sizes: ['2x2'],
   parse: noSettings,
-  Component: ApprovalsTile,
+  emptyState: nothingSpent,
+  Component: SpendCalendarTile,
 });
 
-export const decidedWidget = defineWidget({
-  id: 'money.decided',
-  isSample: true,
+export const wentWidget = defineWidget({
+  id: 'money.went',
   needs: BUDGET,
-  name: 'Decided',
-  sizes: ['2x1', '2x2', '1x2'],
-  isParentsOnly: true,
+  name: 'Where the money went',
+  sizes: ['2x1'],
   parse: noSettings,
-  Component: DecidedTile,
+  emptyState: nothingSpent,
+  Component: WentTile,
 });
 
-export const checkInWidget = defineWidget({
-  id: 'money.checkin',
-  isSample: true,
+export const savingsWidget = defineWidget({
+  id: 'money.savings',
   needs: BUDGET,
-  name: 'Monthly check-in',
-  sizes: ['2x1', '1x1', '3x1'],
-  isParentsOnly: true,
+  name: 'All savings',
+  sizes: ['2x1'],
   parse: noSettings,
-  Component: CheckInTile,
+  emptyState: nothingSpent,
+  Component: SavingsTile,
 });
 
 // A kid's own Money screen. Each tile reads GET /money/kid, which the server

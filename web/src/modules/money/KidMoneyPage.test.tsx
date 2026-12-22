@@ -1,10 +1,21 @@
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBoards } from '@/shared/board';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { moneyBudget, moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
+
+const drawn: { name: string; value: number; color: string }[][] = [];
+
+// jsdom measures every chart as 0 wide and draws nothing, so the slices handed to the donut are what can be seen.
+vi.mock('@mantine/charts', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  DonutChart: ({ data }: { data: (typeof drawn)[number] }) => {
+    drawn.push(data);
+    return null;
+  },
+}));
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
 const AT = '/money';
@@ -41,6 +52,18 @@ describe('KidMoneyPage', () => {
     resetBoards();
   });
 
+  it("draws the goal ring's filled arc dark, not in the kid's own colour the tile is already painted with", async () => {
+    drawn.length = 0;
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    await screen.findByText('A little behind');
+    const done = drawn.at(-1)?.find((slice) => slice.name === 'Done');
+    expect(done?.value).toBe(moneyKid().goal?.percent);
+    expect(done?.color).toBe('var(--mantine-color-text)');
+  });
+
   it("draws Fi's own goal, spending money and the family's goals as shares and words", async () => {
     renderModule(moneyModule, {
       at: AT,
@@ -57,6 +80,16 @@ describe('KidMoneyPage', () => {
     expect(screen.getByText('Family trip')).toBeVisible();
     expect(screen.getByText('Getting there')).toBeVisible();
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
+  });
+
+  it('leads back to everyone on Today, as the picture says', async () => {
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    const back = await screen.findByRole('link', { name: 'Back to everyone' });
+    expect(back).toHaveAttribute('href', '/today');
+    expect(screen.queryByText('Back to Today')).not.toBeInTheDocument();
   });
 
   it('scales the left-over bars to the highest month', async () => {
@@ -102,7 +135,9 @@ describe('KidMoneyPage', () => {
       at: AT,
       api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
     });
-    expect(await screen.findByText('Less than 1%')).toBeVisible();
+    const words = await screen.findByText('Less than 1%');
+    expect(words).toBeVisible();
+    expect(words.closest('[data-layout]')).toHaveAttribute('data-layout', 'stacked');
     expect(screen.queryByText(/Use about/)).toBeNull();
     expect(
       screen.getByText(
@@ -122,6 +157,11 @@ describe('KidMoneyPage', () => {
     });
     const used = await screen.findAllByText('All used up');
     expect(used.length).toBeGreaterThan(0);
+    expect(
+      used.some(
+        (node) => node.closest<HTMLElement>('[data-layout]')?.dataset['layout'] === 'stacked',
+      ),
+    ).toBe(true);
     expect(screen.queryByText(/each day and it lasts/)).toBeNull();
     expect(screen.queryByText('Less than 1%')).toBeNull();
   });
@@ -139,12 +179,17 @@ describe('KidMoneyPage', () => {
       'Use about 3% of your spending money each day and it lasts to the end of the month',
     );
     expect(line).toBeVisible();
+    const share = screen.getByText('3%');
+    expect(share.closest('[data-layout]')).toHaveAttribute('data-layout', 'inline');
   });
 
   it('draws what the server sent when the kid has only a goal', async () => {
     renderModule(moneyModule, {
       at: AT,
-      api: { 'GET /session': asFi, 'GET /money/kid': () => kidWithout('spending') },
+      api: {
+        'GET /session': asFi,
+        'GET /money/kid': () => kidWithout('spending'),
+      },
     });
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(screen.getAllByText('No spending money yet').length).toBeGreaterThan(0);
@@ -153,7 +198,10 @@ describe('KidMoneyPage', () => {
   it('says the tiles did not load when the server fails, without a raw error', async () => {
     renderModule(moneyModule, {
       at: AT,
-      api: { 'GET /session': asFi, 'GET /money/kid': () => refuse(500, 'The disk is on fire') },
+      api: {
+        'GET /session': asFi,
+        'GET /money/kid': () => refuse(500, 'The disk is on fire'),
+      },
     });
     const found = await screen.findAllByText('This did not load');
     expect(found.length).toBeGreaterThan(0);
@@ -164,7 +212,10 @@ describe('KidMoneyPage', () => {
     renderModule(moneyModule, {
       who: 'wall',
       at: AT,
-      api: { 'GET /session': asFi, 'GET /money/kid': () => refuse(403, 'Fi only') },
+      api: {
+        'GET /session': asFi,
+        'GET /money/kid': () => refuse(403, 'Fi only'),
+      },
     });
     const found = await screen.findAllByText('Not shown here');
     expect(found.length).toBeGreaterThan(0);

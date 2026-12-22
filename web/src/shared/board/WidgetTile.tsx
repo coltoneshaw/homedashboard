@@ -14,7 +14,7 @@ import type { Metric } from './metric';
 /**
 How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
 */
-type Emphasis = 'lead' | 'normal' | 'quiet';
+type Emphasis = 'lead' | 'alarm' | 'normal' | 'quiet';
 
 /**
 Whose the tile is: the whole family, or one person by their colour.
@@ -143,6 +143,7 @@ type Content<Data> =
 type WidgetTileProperties<Data> = Frame & Content<Data>;
 
 function tone(owner: Owner | undefined, emphasis: Emphasis) {
+  if (emphasis === 'alarm') return { tone: 'night' } as const;
   if (emphasis === 'lead') return { tone: 'dark', isRaised: true } as const;
   if (owner === 'family') return { tone: 'sun' } as const;
   if (owner) return { color: owner.color } as const;

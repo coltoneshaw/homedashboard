@@ -1139,7 +1139,7 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
 /**
 Several limits together: Everyday, a little over half used.
 */
-function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
+export function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
   return {
     id: 'money.group.g-everyday',
     name: 'Everyday',
@@ -1214,7 +1214,7 @@ export function sounds(overrides: Partial<Sounds> = {}): Sounds {
     quietNow: false,
     calendars: [
       { feedId: 1, name: 'Family', chime: true, minutesBefore: 10 },
-      { feedId: 2, name: 'Haley', chime: false, minutesBefore: 5 },
+      { feedId: 2, name: 'Jo', chime: false, minutesBefore: 5 },
     ],
     ...overrides,
   };

@@ -7,7 +7,7 @@ import type { Session, StartPinSession } from '@/lib/wire';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
-has tapped their PIN, or nobody.
+has tapped their PIN (or a kid has tapped theirs), or nobody.
 */
 export function useSession() {
   return useQuery({
@@ -16,13 +16,13 @@ export function useSession() {
     // A screen with no server behind it is nobody, at once.
     retry: false,
     staleTime: 30_000,
-    // While a parent's PIN is on the screen, ask again: it runs out on the
+    // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
-    refetchInterval: (query) => (isParentAtScreen(query.state.data) ? ASK_WHILE_PARENT : false),
+    refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
   });
 }
 
-const ASK_WHILE_PARENT = 15_000;
+const ASK_WHILE_PIN = 15_000;
 
 /**
 Drops everything fetched while a parent was here, and fetches what is on the
@@ -33,6 +33,10 @@ asked.
 */
 export async function forgetWhatAParentWasSent(client: QueryClient) {
   await client.resetQueries({ predicate: (query) => query.queryKey[0] !== qk.session.all()[0] });
+}
+
+function isPinAtScreen(session: Session | undefined) {
+  return session?.kind === 'pin';
 }
 
 function isParentAtScreen(session: Session | undefined) {

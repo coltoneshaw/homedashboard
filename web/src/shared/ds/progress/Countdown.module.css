@@ -2,3 +2,22 @@
 .count {
   font-size: var(--drawing-number, var(--mantine-h1-font-size));
 }
+
+/* Words in a small tile: smaller than a number, and never split mid-word. */
+.words {
+  font-size: var(--mantine-h2-font-size);
+  line-height: 1.1;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+/* The box the words size themselves against: the width of the tile. */
+.wordsBox {
+  container-type: inline-size;
+}
+
+/* Words stay on one line and shrink with the tile (about 12 characters across). */
+.wordsFit {
+  font-size: min(var(--mantine-h2-font-size), 13cqi);
+  white-space: nowrap;
+}

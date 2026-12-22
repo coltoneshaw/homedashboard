@@ -38,7 +38,7 @@ function serve(over: Partial<Sounds> = {}) {
   stubApi({
     'GET /calendar/sounds': () => sounds(over),
     'GET /calendar/events': () => ({
-      events: [calendarEvent({ id: 'e1', title: 'Piano with Winston', start, timeLabel: '3:30' })],
+      events: [calendarEvent({ id: 'e1', title: 'Piano with Wren', start, timeLabel: '3:30' })],
     }),
   });
 }
@@ -68,11 +68,9 @@ describe('SoundHost', () => {
     serve();
     ui();
     expect(await screen.findByText('Tap anywhere to turn on sound')).toBeVisible();
-    expect(
-      await screen.findByRole('status', { name: 'Coming up: Piano with Winston' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
-    expect(screen.getByText('Sound off')).toBeVisible();
+    expect(screen.getByText('Sound off until touched')).toBeVisible();
     expect(played.count).toBe(0);
   });
 
@@ -83,9 +81,7 @@ describe('SoundHost', () => {
     await userEvent.click(document.body);
     expect(await screen.findByText('Sound on')).toBeVisible();
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
-    expect(
-      await screen.findByRole('status', { name: 'Coming up: Piano with Winston' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     await vi.waitFor(() => {
       expect(played.count).toBeGreaterThan(0);
     });
@@ -97,10 +93,8 @@ describe('SoundHost', () => {
   it('Got it takes the card down', async () => {
     serve();
     ui();
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Got it: Piano with Winston' }),
-    );
-    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Winston' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Got it: Piano with Wren' }));
+    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Wren' })).toBeNull();
   });
 
   it.each([
@@ -110,12 +104,43 @@ describe('SoundHost', () => {
     serve(over);
     unlockAudio();
     ui();
-    expect(
-      await screen.findByRole('status', { name: 'Coming up: Piano with Winston' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
     await new Promise((r) => setTimeout(r, 50));
     expect(played.count).toBe(0);
+  });
+
+  it('the card stays until the click, so a tap on a tile is not moved out from under it', async () => {
+    serve();
+    ui();
+    await screen.findByText('Tap anywhere to turn on sound');
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    });
+    expect(screen.getByText('Tap anywhere to turn on sound')).toBeVisible();
+    await userEvent.click(document.body);
+    expect(await screen.findByText('Sound on')).toBeVisible();
+  });
+
+  it('Got it is remembered across a reload', async () => {
+    serve();
+    const first = ui();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Piano with Wren' }, { timeout: 5000 }),
+    );
+    first.unmount();
+    lockAudio();
+    ui();
+    await screen.findByText('Tap anywhere to turn on sound');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Wren' })).toBeNull();
+  });
+
+  it('muted: no Tap anywhere card', async () => {
+    serve({ muted: true });
+    ui();
+    await screen.findByRole('status', { name: 'Coming up: Piano with Wren' }, { timeout: 5000 });
+    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
   });
 
   it('muted says so in the header', async () => {
