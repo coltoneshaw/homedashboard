@@ -21,7 +21,7 @@ export { RegistryProvider } from './RegistryProvider';
 export { defineSheet } from './sheet';
 export type { SheetProperties } from './sheet';
 export { useModuleSwitches, useSwitchModule } from './useModuleSwitches';
-export { useFamily } from './useFamily';
+export { useFamily, usePeopleIds } from './useFamily';
 export { useFollowable, useFollowed } from './useFollowed';
 export type { FamilyPerson } from './useFamily';
 export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
