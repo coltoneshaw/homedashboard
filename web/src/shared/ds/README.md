@@ -13,7 +13,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                            |
 | `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                     |
 | `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                  |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow`, `Ladder`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
 | `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                              |
 | `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                     |
 

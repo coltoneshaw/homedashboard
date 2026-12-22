@@ -8,9 +8,12 @@ interface Mark {
   */
   label: string;
   /**
-  done: it happened. missed: it did not. now: today or this month. open: still to come.
+  done: it happened. missed: it did not. caughtUp: it was missed and made up
+  afterwards. skipped: it was set aside on purpose, so it is neither done nor
+  missed. leftOut: it was cut short and does not count. now: today or this
+  month. open: still to come.
   */
-  state: 'done' | 'missed' | 'now' | 'open';
+  state: 'done' | 'missed' | 'caughtUp' | 'skipped' | 'leftOut' | 'now' | 'open';
 }
 
 interface MarkRowProperties {
@@ -31,15 +34,25 @@ interface MarkRowProperties {
 
 /**
 A row of lettered boxes, one per day or month, for "keep a rhythm" and "stay
-under" goals: filled when it happened, coral when it was missed.
+under" goals: filled when it happened, coral when it was missed, filled with a ring when it
+was made up, dashed and struck through when it was skipped, and dotted and
+empty when it was left out.
 */
 export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowProperties) {
-  const done = marks.filter((mark) => mark.state === 'done').length;
+  // A made-up mark counts with the done ones; a skipped or left-out one counts with neither.
+  const done = marks.filter((mark) => mark.state === 'done' || mark.state === 'caughtUp').length;
+  const skipped = marks.filter((mark) => mark.state === 'skipped').length;
+  const leftOut = marks.filter((mark) => mark.state === 'leftOut').length;
+  const said = [
+    `${label}: ${String(done)} of ${String(marks.length)}`,
+    ...(skipped > 0 ? [`${String(skipped)} Skipped`] : []),
+    ...(leftOut > 0 ? [`${String(leftOut)} left out`] : []),
+  ].join(', ');
   return (
     <Box
       className={pick(classes, 'root')}
       role="img"
-      aria-label={`${label}: ${done} of ${marks.length}`}
+      aria-label={said}
       __vars={color ? { '--mark-fill': color } : {}}
     >
       {marks.map((mark, index) =>
