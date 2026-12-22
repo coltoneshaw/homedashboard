@@ -3,7 +3,7 @@
 The path from a branch to a published release, for a person or an agent.
 
 ```text
-branch -> make check -> pull request (typed title) -> CI green -> squash merge -> release PR updates -> merge the release PR -> tag + draft release -> gate, build -> push image, publish release -> bump proposed in the cluster repo -> a person merges it -> Flux applies
+branch -> make check -> pull request (typed title) -> CI green -> squash merge -> release PR updates -> merge the release PR -> tag + draft release -> gate, build -> push image, publish release
 ```
 
 An ordinary merge releases nothing. [release-please](https://github.com/googleapis/release-please) keeps one release pull request open that collects everything merged since the last release; merging that pull request is the release. Nobody picks a version number or pushes a tag by hand.
@@ -53,13 +53,9 @@ A failed run publishes nothing. Fix the cause on main through a pull request; th
 
 ## 4. Deploy
 
-Only a published release is deployed, by its tag and the digest in its notes, never a branch, `latest` or a checkout. Nothing in this repository touches a cluster, and `release.yml` has no deploy job. The deploy belongs to the cluster repo:
+Only a published release is deployed, by its tag and the digest in its notes, never a branch, `latest` or a checkout. Nothing in this repository deploys: `release.yml` has no deploy job, and a deploy is the owner's. README "Deploying" is the path (Docker Compose, from the published image) and what `make compose-smoke` walks. `deploy/k8s` holds reference manifests, kept valid by `make k8s-check`.
 
-1. The cluster repo names the image as `ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...`. The digest is the authority and the tag is for people. A bot there (Renovate or Flux image automation) proposes the bump when a release is published.
-2. A person reads the release notes and `docs/upgrading.md`, then merges the bump. Merging is the deploy, and Flux applies it. The init container migrates and the one pod is replaced (`Recreate`, a few seconds down).
-3. Rollback is a revert of that bump. If the release migrated, first run the newer image's `homedashboard-migrate down` to the older version, or restore the database. The notes say when a release migrates.
-
-The image package is public, so the cluster needs no pull secret. The deploy host is the real build's https name, for example `dashboard.example.com`. The staging build uses another name and runs only on the stand-ins (`MOCK_YNAB`, `MOCK_GOOGLE`). It never holds the household's YNAB or Google connection, because only one build may hold a YNAB token. README "Deploying on Kubernetes" has the cutover order.
+The image package is public, so no pull secret is needed. The staging build runs only on the stand-ins (`MOCK_YNAB`, `MOCK_GOOGLE`) and never holds the household's YNAB or Google connection, because only one build may hold a YNAB token.
 
 Not done yet: signing the image (a later pull request) and a change to the platforms: today the workflow builds amd64 and arm64 (section 3), and a later `ci:` pull request drops arm64.
 

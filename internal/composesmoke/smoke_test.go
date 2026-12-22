@@ -114,11 +114,13 @@ func newStack(t *testing.T) *stack {
 		setupRe: regexp.MustCompile(`Setup code: [A-Z0-9-]+`),
 		composes: []string{
 			"-p", project,
+			// Not deploy/.env: nothing of the host's reaches the stack.
+			"--env-file", os.DevNull,
 			"-f", filepath.Join(root, "deploy/compose.yml"),
 			"-f", filepath.Join(root, "deploy/compose.staging.yml"),
 		},
 	}
-	s.env = append(os.Environ(),
+	s.env = append(hostEnv(),
 		"POSTGRES_PASSWORD="+password,
 		"APP_PORT="+appPort, "MOCK_PORT="+mockPort,
 		"PUBLIC_URL="+s.app, "MOCK_PUBLIC_URL="+s.mock,
@@ -127,7 +129,24 @@ func newStack(t *testing.T) *stack {
 		"VERSION=smoke",
 	)
 	t.Cleanup(s.teardown)
+	// A run killed by `go test -timeout` skips Cleanup: say how to remove it.
+	t.Logf("if this run is killed, remove it with: docker compose -p %s down -v --remove-orphans && docker image rm %s:smoke %s-mock:smoke", project, project, project)
 	return s
+}
+
+// hostEnv is what docker needs from the host to find its daemon and nothing
+// else, so AUTH_SSO_*, COOKIE_SECURE and the like never reach the stack.
+func hostEnv() []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		switch {
+		case name == "PATH", name == "HOME", name == "USER", name == "TMPDIR", name == "XDG_RUNTIME_DIR", name == "XDG_CONFIG_HOME", name == "SSL_CERT_FILE",
+			strings.HasPrefix(name, "DOCKER_"), strings.HasPrefix(name, "BUILDKIT_"), strings.HasPrefix(name, "BUILDX_"):
+			env = append(env, kv)
+		}
+	}
+	return env
 }
 
 // redact removes what must never be printed from compose output: the
