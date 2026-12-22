@@ -13,7 +13,7 @@ Verdicts: **Reusable** as it is, **Fix** needed, **Missing**.
 | `WidgetTile` states: loading, error with retry, empty | Reusable | Same on every tile through `query`. |
 | `WidgetTile` actions, `isForParents` PIN | Reusable | Tested on the wall and off it. |
 | `Notice kind="not-connected"` | Fix | The notice exists, but `WidgetTile` has no way to ask for it. House and Movies draw it by hand inside a bare `Tile` (`HouseTiles.tsx`, `MoviesTiles.tsx`), as a separate sample-content tile. Every module with an outside key will copy that. |
-| Locked and not-shown states | Missing | The API client knows a 423 (`lib/api.ts`), and `useAskParent` handles the PIN for actions. Nothing in `WidgetTile` draws a tile that is locked, so a locked read falls into the generic error state. |
+| Locked and not-shown states | Fixed (COL-158, PR #84) | The API client knows a 423 (`lib/api.ts`), and `useAskParent` handles the PIN for actions. Nothing in `WidgetTile` draws a tile that is locked, so a locked read falls into the generic error state. |
 | `isParentsOnly` | Fix | Only decides what the gallery offers (`ArrangeButton.tsx`). It does not hide or lock a placed tile. The server is the real gate, which is right, but the tile has no shared way to show "needs a parent". |
 | `useFollowed` | Fix | Returns a value or `undefined`. A tile cannot tell loading from failed from "nothing linked", so it cannot draw the shared states for a linked tile. |
 | `Preview` / `preview` for the gallery | Reusable | Works, but nothing makes a module use it. Checklist section 6 does. |
@@ -61,7 +61,7 @@ Ten widgets: `budget`, `left`, `pots`, `category`, `coming`, `review`, `year`, `
 ## Gaps, each a task for Gary to hand out
 
 1. **`WidgetTile` not-connected state.** A prop (for example `notConnected: { title, detail, action }`) or a rule that a query error code of "not connected" draws the shared notice. Move House and Movies onto it. Blocks Money checklist section 4.
-2. **`WidgetTile` locked and not-shown state.** One shared way for a 423 or 403 read to draw "needs a parent" or "not shown here" instead of the error. Blocks section 5.
+2. **`WidgetTile` locked and not-shown state (fixed by PR #84).** One shared way for a 423 or 403 read to draw "needs a parent" or "not shown here" instead of the error. Blocks section 5.
 3. **`useFollowed` returns a state.** Loading, failed, nothing linked, gone, value. `year` then draws through the shared states.
 4. **A list-row part in `ds` with a rows-by-size helper.** Replaces the hand-built lists in Pots, Coming up, Approvals and the other modules' lists. Also the "count and noun" helper.
 5. **Gallery `Preview` for the ten Money widgets** (module fix, Money engineer). A lint or catalogue test that fails a widget with a `query` and no `Preview` or `preview` would stop it coming back.

@@ -8,7 +8,6 @@ import type { IconPicture } from '@/shared/ds';
 import classes from './ArrangeControls.module.css';
 import { useFrame } from './frame';
 import { useAskParent } from './useAskParent';
-import { useSession } from './useSession';
 
 /**
 How much a tile matters on its board. lead is the one loud tile; quiet is supporting detail.
@@ -115,16 +114,14 @@ anywhere else there is no button, because there is nobody to ask.
 */
 function Locked({ retry }: { retry: () => void }) {
   const parent = useAskParent('see this');
-  const session = useSession();
-  // Only a wall nobody has unlocked can ask; a kid's own screen has nobody to ask.
-  const canAsk = session.data?.authenticated === true && !session.data.canAdmin;
   return (
     <>
       <Notice
         kind="locked"
         title="Locked"
         detail="A parent can unlock this."
-        {...(canAsk
+        // No button when a parent is already signed in or there is no session.
+        {...(parent.isLocked
           ? {
               action: (
                 <Button
