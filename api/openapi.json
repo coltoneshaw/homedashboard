@@ -4320,6 +4320,23 @@
             "format": "int64",
             "type": "integer"
           },
+          "latitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "placeSet": {
+            "type": "boolean"
+          },
           "resetWeekday": {
             "format": "int64",
             "type": "integer"
@@ -4332,13 +4349,19 @@
           "timezone",
           "resetWeekday",
           "dinnerTime",
-          "idleSeconds"
+          "idleSeconds",
+          "placeSet",
+          "latitude",
+          "longitude"
         ],
         "type": "object"
       },
       "SettingsInput": {
         "additionalProperties": false,
         "properties": {
+          "clearPlace": {
+            "type": "boolean"
+          },
           "dinnerTime": {
             "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             "type": "string"
@@ -4348,6 +4371,24 @@
             "maximum": 3600,
             "minimum": 15,
             "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "resetWeekday": {
             "format": "int64",
@@ -4640,6 +4681,35 @@
           "connected",
           "quotes",
           "stale"
+        ],
+        "type": "object"
+      },
+      "Sun": {
+        "additionalProperties": false,
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "polar": {
+            "enum": [
+              "day",
+              "night"
+            ],
+            "type": "string"
+          },
+          "sunrise": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sunset": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "configured",
+          "sunrise",
+          "sunset"
         ],
         "type": "object"
       },
@@ -9712,6 +9782,50 @@
           "Stocks"
         ],
         "x-module": "basics"
+      }
+    },
+    "/sun": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nFor the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty.",
+        "operationId": "get-sun",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Sunrise and sunset today",
+        "tags": [
+          "Weather"
+        ],
+        "x-module": "calendar"
       }
     },
     "/themes": {

@@ -69,6 +69,7 @@ import type {
   StarBank,
   StartPinSession,
   StockQuotes,
+  Sun,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -152,6 +153,7 @@ export interface Routes {
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
+  'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
