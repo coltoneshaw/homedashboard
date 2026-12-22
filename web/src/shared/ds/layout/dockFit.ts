@@ -8,9 +8,12 @@ rest only when not even the page being shown fits.
 2. My page moves under Pages.
 3. Pages loses its word.
 4. The faces get smaller.
-5. Talk to me and Read to me move under Pages.
-6. Only whoever is here stays in the row; everyone else is under Who.
+5. Only whoever is here stays in the row; everyone else is under Who.
+6. Talk to me and Read to me move under Pages.
 7. The page links lose their words.
+
+The voice buttons rank above the faces: they stay in the row as icons until
+the faces are already under Who and there is still no room.
 
 The page links that still do not fit move under Pages at every step.
 */
@@ -19,8 +22,8 @@ export const DOCK_STEPS = {
   myPageInPages: 2,
   quietPages: 3,
   smallerFaces: 4,
-  voiceInPages: 5,
-  facesInWho: 6,
+  facesInWho: 5,
+  voiceInPages: 6,
   quietLinks: 7,
 } as const;
 
@@ -53,4 +56,20 @@ export function fitLinks(
   const withActive = [...shown, active];
   while (withActive.length > 1 && used(withActive) > room) withActive.splice(-2, 1);
   return used(withActive) > room ? [] : withActive;
+}
+
+/**
+Whether any two faces in a row touch or overlap, each given as the left and
+right of its whole box (a count's badge hangs past the face, so it is part of
+the box). `clear` is the room that must be left between neighbors.
+*/
+export function areFacesTouching(
+  boxes: readonly { left: number; right: number }[],
+  clear: number,
+): boolean {
+  const sorted = boxes.toSorted((a, b) => a.left - b.left);
+  return sorted.some((box, index) => {
+    const next = sorted[index + 1];
+    return next !== undefined && box.right + clear > next.left;
+  });
 }
