@@ -1,6 +1,7 @@
 import { Box, Group, Menu, Stack, Table } from '@mantine/core';
 import { useElementSize, useLocalStorage } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { useId } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { Button } from './Button';
 import { Panel } from './Panel';
 import { Text } from './Text';
@@ -105,31 +106,54 @@ export function DataTable<Row>({
   // Width is 0 until it is measured: draw the table then, never a flash of cards.
   const isNarrow = isStacking && width > 0 && width < minWidth;
   const [first, ...rest] = columns;
+  const uid = useId();
   const cards = (
-    <Stack gap="sm">
+    <Stack gap="sm" role="list">
       {empty !== undefined && rows.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
-      {rows.map((row, index) => (
-        <Panel key={rowKey(row)} kind="outlined" p="sm">
-          <Stack gap="xs">
-            {first ? <div>{first.cell(row, index)}</div> : null}
-            {rest.map((column) => (
-              <Group key={column.header} gap="xs" wrap="wrap">
-                <Text size="sm" tone="quiet">
-                  {column.header}
-                </Text>
-                <Text size="sm" component="div">
-                  {column.cell(row, index)}
-                </Text>
-              </Group>
-            ))}
-            {actions ? (
-              <Group gap="xs" wrap="wrap">
-                {actions(row, index)}
-              </Group>
-            ) : null}
-          </Stack>
-        </Panel>
-      ))}
+      {rows.map((row, index) => {
+        const titleId = `${uid}-${String(rowKey(row))}`;
+        return (
+          <Panel
+            key={rowKey(row)}
+            kind="outlined"
+            p="sm"
+            role="listitem"
+            aria-labelledby={titleId}
+            {...(onOpen && {
+              tabIndex: 0,
+              style: { cursor: 'pointer' },
+              'aria-current': rowKey(row) === openKey,
+              onClick: () => {
+                onOpen(row);
+              },
+              onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+                if (event.key === 'Enter' && event.target === event.currentTarget) onOpen(row);
+              },
+            })}
+          >
+            <Stack gap="xs">
+              {first ? <div id={titleId}>{first.cell(row, index)}</div> : null}
+              <Stack gap="xs" component="dl" m={0}>
+                {rest.map((column) => (
+                  <Group key={column.header} gap="xs" wrap="wrap">
+                    <Text size="sm" tone="quiet" component="dt">
+                      {column.header}
+                    </Text>
+                    <Text size="sm" component="dd" m={0}>
+                      {column.cell(row, index)}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+              {actions ? (
+                <Group gap="xs" wrap="wrap">
+                  {actions(row, index)}
+                </Group>
+              ) : null}
+            </Stack>
+          </Panel>
+        );
+      })}
     </Stack>
   );
   const table = isNarrow ? (

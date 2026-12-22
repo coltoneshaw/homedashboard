@@ -124,6 +124,48 @@ describe('DevicesAdmin', () => {
     });
   });
 
+  it('warns before the screen you are on gets a new link', async () => {
+    serve();
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'New link for Living room wall' }),
+    );
+    const confirm = await screen.findByRole('dialog', { name: 'New link for Living room wall?' });
+    expect(within(confirm).getByText(/screen you are on. It signs out now/)).toBeVisible();
+  });
+
+  it('says what the server said when a new link is refused', async () => {
+    serve({ 'POST /devices/{id}/rotate': () => refuse(403, 'Only a parent can do that.') });
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: "New link for Jo's phone" }));
+    const confirm = await screen.findByRole('dialog', { name: "New link for Jo's phone?" });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'New link' }));
+    expect(await screen.findByText('Only a parent can do that.')).toBeVisible();
+    expect(
+      screen.queryByRole('dialog', { name: "New link for Jo's phone" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('clears an earlier refusal when a later change goes through', async () => {
+    let isRefused = true;
+    serve({
+      'DELETE /devices/{id}': () => (isRefused ? refuse(403, 'Not now.') : undefined),
+      'POST /devices/{id}/rotate': () =>
+        deviceCreated({ enrollUrl: 'https://home.example/enroll#x' }),
+    });
+    renderUi(<DevicesAdmin />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: "Revoke Jo's phone" }));
+    let confirm = await screen.findByRole('dialog', { name: "Revoke Jo's phone?" });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Revoke' }));
+    expect(await screen.findByText('Not now.')).toBeVisible();
+    isRefused = false;
+    await userEvent.click(screen.getByRole('button', { name: "New link for Jo's phone" }));
+    confirm = await screen.findByRole('dialog', { name: "New link for Jo's phone?" });
+    await userEvent.click(within(confirm).getByRole('button', { name: 'New link' }));
+    await screen.findByRole('dialog', { name: "New link for Jo's phone" });
+    expect(screen.queryByText('Not now.')).not.toBeInTheDocument();
+  });
+
   it('says so when the list cannot load', async () => {
     serve({ 'GET /devices': () => refuse(500, 'Could not read devices.') });
     renderUi(<DevicesAdmin />, { surface: 'admin' });

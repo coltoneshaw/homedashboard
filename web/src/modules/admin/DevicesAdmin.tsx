@@ -73,6 +73,8 @@ export function DevicesAdmin() {
     if (!asking || isBusy) return;
     const { what, device } = asking;
     setDone(undefined);
+    revoke.reset();
+    rotate.reset();
     if (what === 'revoke') {
       revoke.mutate(device.id, {
         onSuccess: () => {
@@ -90,7 +92,10 @@ export function DevicesAdmin() {
 
   let words = 'It signs out and has to be added again to get back in.';
   if (asking?.what === 'rotate') {
-    words = 'Its current token stops working. Open the new link on the screen to let it back in.';
+    words =
+      asking.device.id === thisScreen
+        ? 'This is the screen you are on. It signs out now. Open the new link here to get back in.'
+        : 'Its current token stops working. Open the new link on the screen to let it back in.';
   } else if (asking?.device.id === thisScreen) {
     words = 'This is the screen you are on. It signs out and has to be added again to get back in.';
   }
@@ -151,6 +156,7 @@ export function DevicesAdmin() {
                   size="compact-sm"
                   kind="soft"
                   aria-label={`New link for ${device.name}`}
+                  disabled={isBusy}
                   onClick={() => {
                     setAsking({ what: 'rotate', device });
                   }}
