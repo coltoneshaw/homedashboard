@@ -29,7 +29,9 @@ type Runtime struct {
 	client *Client
 	seal   cipher.AEAD
 	// browser holds the addresses a browser is sent to where they differ
-	// from the ones the app calls (RerouteBrowser).
+	// from the ones the app calls (RerouteBrowser). It has no lock: it is
+	// written only while the app is assembled, before anything serves, and
+	// only read after.
 	browser map[string]string
 
 	mu      sync.Mutex

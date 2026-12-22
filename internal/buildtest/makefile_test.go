@@ -31,7 +31,7 @@ func runMake(t *testing.T, extraEnv []string, args ...string) (string, error) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		switch name {
-		case "WORKER", "DATABASE_URL", "DEV_DB", "TEST_DB_PROJECT", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL":
+		case "WORKER", "SMOKE_PROJECT", "SMOKE_PORT", "SMOKE_MOCK_PORT", "DATABASE_URL", "DEV_DB", "TEST_DB_PROJECT", "HOUSEHOLD_OK", "SEED_ARGS", "APP", "MAKEFLAGS", "GNUMAKEFLAGS", "MFLAGS", "MAKELEVEL":
 			continue
 		}
 		env = append(env, kv)
@@ -417,4 +417,68 @@ func TestK8sCheckIsInTheGateWithPinnedTools(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The compose smoke test starts a stack and tears it down with down -v, so
+// it only ever runs under a project of its own, on ports that are not
+// another stack's. Every refusal is checked by dry run, with or without
+// WORKER, and under the flags that would skip a recipe's checks.
+func TestComposeSmokeRefusesOtherStacks(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		env  []string
+		want string
+	}{
+		{"the deploy project", []string{"SMOKE_PROJECT=homedashboard-deploy"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"the household's project", []string{"SMOKE_PROJECT=homedashboard"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"the test database's project", []string{"SMOKE_PROJECT=homedashboard-test"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"the bare prefix without its dash", []string{"SMOKE_PROJECT=homedashboard-smoke"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"a name from the environment", nil, []string{"SMOKE_PROJECT=homedashboard-deploy"}, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"a shell word in the name", []string{"SMOKE_PROJECT=homedashboard-smoke-a;rm"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"upper case in the name", []string{"SMOKE_PROJECT=homedashboard-smoke-A"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"two words", []string{"SMOKE_PROJECT=homedashboard-smoke-a homedashboard-deploy"}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"a name too long", []string{"SMOKE_PROJECT=homedashboard-smoke-" + strings.Repeat("a", 30)}, nil, "SMOKE_PROJECT must start with homedashboard-smoke-"},
+		{"the household's port", []string{"SMOKE_PORT=8080"}, nil, "cannot be one of"},
+		{"the stand-in's default port", []string{"SMOKE_MOCK_PORT=8501"}, nil, "cannot be one of"},
+		{"the dev UI port", []string{"SMOKE_PORT=5173"}, nil, "cannot be one of"},
+		{"the test database's port", []string{"SMOKE_PORT=5450"}, nil, "cannot be one of"},
+		{"a port with a leading zero", []string{"SMOKE_PORT=08080"}, nil, "SMOKE_PORT is not a port number"},
+		{"a port that is not a number", []string{"SMOKE_MOCK_PORT=abc"}, nil, "SMOKE_MOCK_PORT is not a port number"},
+		{"one port for both", []string{"SMOKE_PORT=9100", "SMOKE_MOCK_PORT=9100"}, nil, "are the same port"},
+	} {
+		for _, flags := range [][]string{nil, {"WORKER=2"}} {
+			t.Run(tc.name+strings.Join(flags, " "), func(t *testing.T) {
+				args := append(append([]string{"compose-smoke"}, tc.args...), flags...)
+				out, err := runMake(t, tc.env, args...)
+				if err == nil || !strings.Contains(out, tc.want) {
+					t.Fatalf("want a refusal with %q (%v):\n%s", tc.want, err, out)
+				}
+				if strings.Contains(out, "go test") {
+					t.Fatalf("the recipe was printed past the refusal:\n%s", out)
+				}
+			})
+		}
+	}
+	t.Run("the guard target alone refuses too", func(t *testing.T) {
+		if out, err := runMake(t, nil, "smoke-guard", "SMOKE_PROJECT=homedashboard-deploy"); err == nil {
+			t.Fatalf("smoke-guard accepted the deploy project:\n%s", out)
+		}
+	})
+	t.Run("its own project and ports run", func(t *testing.T) {
+		out, err := runMake(t, nil, "compose-smoke", "SMOKE_PROJECT=homedashboard-smoke-ab12", "SMOKE_PORT=9100", "SMOKE_MOCK_PORT=9101")
+		if err != nil {
+			t.Fatalf("a good project was refused: %v\n%s", err, out)
+		}
+		for _, want := range []string{"COMPOSE_SMOKE_PROJECT='homedashboard-smoke-ab12'", "-tags composesmoke", "-u COMPOSE_PROJECT_NAME"} {
+			if !strings.Contains(out, want) {
+				t.Fatalf("the recipe lacks %q:\n%s", want, out)
+			}
+		}
+	})
+	t.Run("nothing set means its own random project", func(t *testing.T) {
+		if out, err := runMake(t, nil, "compose-smoke"); err != nil || !strings.Contains(out, "COMPOSE_SMOKE_PROJECT=''") {
+			t.Fatalf("an empty project was refused or named (%v):\n%s", err, out)
+		}
+	})
 }

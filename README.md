@@ -310,11 +310,17 @@ POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com MOCK_PUBLIC_URL=htt
   docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
 ```
 
-The stand-ins are the `mock` target of the same Dockerfile, a second small image built only when asked for, so the release image carries no development tool. The overlay runs it as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 (`MOCK_PORT` changes it).
+The stand-ins are the `mock` target of the same Dockerfile, a second small image built only when asked for, so the release image carries no development tool. The overlay runs it as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 on the host's loopback address (`MOCK_PORT` changes the port, `MOCK_BIND=0.0.0.0` the address).
 
-A parent's browser is sent to the stand-in's own sign-in page, and it cannot reach `mock` on the compose network. `MOCK_PUBLIC_URL` is the address the browser uses instead; the app still calls the stand-ins at their own address. It defaults to `http://localhost:8501`, which is right for a browser on the same machine. For another machine, or behind a proxy, set it to the address that reaches port 8501.
+Never give this build the real accounts: no real `INTEGRATION_<KEY>_*` secret in its environment or env file, and no database that holds a real YNAB or Google connection. It ignores the first and refuses the second, but the way to be sure is not to put them there.
+
+A parent's browser is sent to the stand-in's own sign-in page, and it cannot reach `mock` on the compose network. `MOCK_PUBLIC_URL` is the address the browser uses instead; the app still calls the stand-ins at their own address. It defaults to `http://localhost:8501`, which is right for a browser on the same machine. For another machine, set `MOCK_BIND=0.0.0.0` and `MOCK_PUBLIC_URL` to the address that reaches port 8501; behind a proxy, set it to the proxy's address.
 
 A build with the stand-ins set ignores `INTEGRATION_<KEY>_*` and refuses to start over a database that holds a real YNAB or Google connection (see "Running with the mocks"). Disconnect them in Admin, Integrations first, or give staging a database of its own. The stand-ins forget their tokens when they restart, so connect again after one.
+
+### Trying the compose path
+
+`make compose-smoke` builds the deploy stack with the staging overlay from this checkout and walks it the way a stranger would: the setup code from the log, the first parent, a second screen claimed by code, the live stream, YNAB and Google through the stand-ins, a restart of the app (the data and both screens stay, no new setup code), then `down -v`. It runs under its own project (`homedashboard-smoke-` and a random suffix) on free ports, so it never touches another stack, and it refuses a `SMOKE_PROJECT` or port that is another stack's. It needs Docker, is not part of `make check` and runs in CI as the `compose` job. A failure prints the containers' logs with the database password, the seal key and the setup code removed.
 
 ## Deploying on Kubernetes
 
