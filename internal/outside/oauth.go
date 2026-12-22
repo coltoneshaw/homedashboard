@@ -85,7 +85,13 @@ func (c *Client) Refresh(ctx context.Context, o *OAuth, clientID, clientSecret, 
 }
 
 func (c *Client) token(ctx context.Context, o *OAuth, form url.Values) (Token, error) {
-	got, err := c.send(ctx, Call{Method: http.MethodPost, URL: o.TokenURL, Form: form})
+	var sent []Secret
+	for _, name := range []string{"client_secret", "refresh_token", "code"} {
+		if v := form.Get(name); v != "" {
+			sent = append(sent, NewSecret(v))
+		}
+	}
+	got, err := c.send(ctx, Call{Method: http.MethodPost, URL: o.TokenURL, Form: form, NoRedirect: true, Redact: sent})
 	if err != nil {
 		return Token{}, err
 	}
