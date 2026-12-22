@@ -94,6 +94,10 @@ type Page struct {
 	Under string
 	// Closed is who sees it when no parent has said: the parents alone.
 	Closed bool
+	// Kids lists the page for a child signed in as themselves even when it
+	// is Closed. The page then shows that child their own screen, and the
+	// server answers its endpoints for them alone. Nobody else gains it.
+	Kids bool
 }
 
 // pageThing is the id a page's rule is kept under.
@@ -152,7 +156,7 @@ func (m Module) PageThings() []home.Thing {
 func (m Module) PagesFor(sight kit.Sight) []string {
 	paths := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
-		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) {
+		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || p.Kids && sight.Child() {
 			paths = append(paths, p.Path)
 		}
 	}
@@ -250,8 +254,9 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
-			// The parents' own page, until one of them shows it to someone.
-			Pages:    []Page{{Path: "/money", Closed: true}},
+			// The parents' own page, until one of them shows it to someone. A child
+			// signed in as themselves is listed it too: it is their own screen.
+			Pages:    []Page{{Path: "/money", Closed: true, Kids: true}},
 			Services: []any{money.New(deps.For("money"))},
 		},
 		{

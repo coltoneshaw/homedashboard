@@ -60,7 +60,8 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	// With no rule: Money is the parents', and everything else is everyone's.
 	want("a parent", parent, "money", "/money")
 	want("the wall", wall, "money")
-	want("a child", ts.AsPerson(t, fi), "money")
+	// A child signed in as themselves is listed it: it is their own screen.
+	want("a child", ts.AsPerson(t, fi), "money", "/money")
 	want("a token that only reads", ts.AsService(t, "read"), "money")
 	want("a token with the admin scope", ts.AsService(t, "admin"), "money", "/money")
 	want("the wall", wall, "goals", goals...)
@@ -74,7 +75,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 		t.Fatalf("a rule on a page told %v", got)
 	}
 	want("the child it was given to", ts.AsPerson(t, fi), "money", "/money")
-	want("another child", ts.AsPerson(t, wren), "money")
+	want("another child", ts.AsPerson(t, wren), "money", "/money")
 	want("the wall", wall, "money")
 	want("a parent", parent, "money", "/money")
 
@@ -95,7 +96,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/"+thing, nil), http.StatusNoContent)
 	}
 	want("the wall", wall, "goals", goals...)
-	want("a child", ts.AsPerson(t, fi), "money")
+	want("a child", ts.AsPerson(t, fi), "money", "/money")
 
 	// A page that is always there cannot be taken away: a rule written
 	// under the id it would have covers nothing.

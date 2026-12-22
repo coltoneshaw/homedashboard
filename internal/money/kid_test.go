@@ -281,3 +281,41 @@ func TestAKidIsSentNothingOfTheFamilyBudget(t *testing.T) {
 		t.Fatalf("a parent is sent what is scheduled: %+v", coming.Items)
 	}
 }
+
+// A kid signed in as themselves is let open the Money page, which for them
+// is their own screen; nobody else is let in who was not before.
+func TestAKidIsListedTheMoneyPageAndNobodyElseNewly(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	family := aKidFamily(t, env.DB)
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		want   bool
+	}{
+		{"a kid with their PIN session", env.AsPerson(t, family.jo.ID), true},
+		{"a sibling with their PIN session", env.AsPerson(t, family.fi.ID), true},
+		{"a parent", env.AsPerson(t, family.alex.ID), true},
+		{"a wall with nobody signed in", env.AsDevice(t), false},
+		{"a token that reads", env.AsService(t, "read"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := apitest.Do(t, tc.client, http.MethodGet, "/api/v1/modules", nil)
+			apitest.WantStatus(t, resp, http.StatusOK)
+			var list wire.ModuleList
+			if err := json.NewDecoder(resp.Body).Decode(&list); err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			got := false
+			for _, m := range list.Modules {
+				if m.ID == "money" {
+					got = slices.Contains(m.Pages, "/money")
+				}
+			}
+			if got != tc.want {
+				t.Fatalf("/money listed: %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
