@@ -17,7 +17,7 @@ function entryText(entry: GoalEntry, goal: GoalDetail): string {
   if (entry.stepId !== undefined) return 'Ticked a step';
   if (goal.unit.kind === 'money') return 'Logged';
   const amount = entry.valueMilli / 1000;
-  return goal.unit.label ? `${amount} ${goal.unit.label}` : String(amount);
+  return goal.unit.label ? `${goal.unit.label}: ${amount}` : `Logged ${amount}`;
 }
 
 /**
