@@ -1,14 +1,14 @@
 /*
 The dock is held to the bottom of the window you can see, not of the page, so
 the phone's collapsing toolbars never move it. Content dissolves under it: a
-soft fade from clear to the page's color just above the dock, and the page's
+long, eased fade from clear to the page's color just above the dock, and the page's
 color solid only directly behind and below the dock (and under the home bar),
 so nothing shows through the dock's corners. There is no hard edge anywhere.
 The screen ends with room the band's measured height plus the fade, so the
 last tile sits wholly above the fade.
 */
 .screen {
-  --dock-fade: var(--mantine-spacing-xl);
+  --dock-fade: calc(var(--mantine-spacing-xl) * 3);
 
   min-height: 100vh;
   min-height: 100dvh;
@@ -38,8 +38,14 @@ last tile sits wholly above the fade.
   height: var(--dock-fade);
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--mantine-color-body) 0%, transparent),
-    var(--mantine-color-body)
+    color-mix(in srgb, var(--mantine-color-body) 0%, transparent) 0%,
+    color-mix(in srgb, var(--mantine-color-body) 3%, transparent) 15%,
+    color-mix(in srgb, var(--mantine-color-body) 11%, transparent) 30%,
+    color-mix(in srgb, var(--mantine-color-body) 25%, transparent) 45%,
+    color-mix(in srgb, var(--mantine-color-body) 43%, transparent) 60%,
+    color-mix(in srgb, var(--mantine-color-body) 64%, transparent) 75%,
+    color-mix(in srgb, var(--mantine-color-body) 88%, transparent) 90%,
+    color-mix(in srgb, var(--mantine-color-body) 100%, transparent) 100%
   );
   pointer-events: none;
 }

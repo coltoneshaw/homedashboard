@@ -442,7 +442,12 @@ export function Dock({
               <Popover position="top-end" shadow="md" withinPortal>
                 <Popover.Target>
                   <Indicator color="coral" size="lg" label={othersLeft} disabled={othersLeft <= 0}>
-                    <IconButton size="input-lg" kind="quiet" label="Who" icon={IconUser} />
+                    <IconButton
+                      size="input-lg"
+                      kind="quiet"
+                      label={`Who${othersLeft > 0 ? `, ${String(othersLeft)} to look at` : ''}`}
+                      icon={IconUser}
+                    />
                   </Indicator>
                 </Popover.Target>
                 <Popover.Dropdown>

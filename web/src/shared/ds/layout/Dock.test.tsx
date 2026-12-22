@@ -294,10 +294,10 @@ describe('Dock', () => {
           if (inRow.has(person)) expect(face).toBeInTheDocument();
           else expect(face).not.toBeInTheDocument();
         }
-        const who = within(dock).queryByRole('button', { name: 'Who' });
+        const who = within(dock).queryByRole('button', { name: /^Who/ });
         if (isFolded) {
           expect(who).toBeInTheDocument();
-          await userEvent.click(within(dock).getByRole('button', { name: 'Who' }));
+          await userEvent.click(within(dock).getByRole('button', { name: /^Who/ }));
           for (const person of family)
             expect(await screen.findAllByRole('button', { name: person.name })).not.toHaveLength(0);
           await userEvent.keyboard('{Escape}');
@@ -376,27 +376,31 @@ function stubFaces(row: number, faceWidth: number) {
 }
 
 describe('Dock faces', () => {
-  it.each([
-    ['signed out', {}, 320],
-    ['signed out', {}, 360],
-    ['signed out', {}, 390],
-    ['signed out', {}, 430],
-    ['a kid', { personId: 13 }, 320],
-    ['a kid', { personId: 13 }, 360],
-    ['a kid', { personId: 13 }, 390],
-    ['a kid', { personId: 13 }, 430],
-  ])('%s at %i: faces that cannot clear each other go under Who', (_who, here, row) => {
-    const stub = stubFaces(row, 80);
-    renderDock({ here });
-    expect(screen.getByRole('button', { name: 'Who' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Alex' })).not.toBeInTheDocument();
-    stub.mockRestore();
-  });
+  // Who is here, and what the Who button says it holds: everyone's count but the one here.
+  const hereRows = [
+    ['signed out', {}, 'Who, 2 to look at'],
+    ['a parent', { personId: 11 }, 'Who, 2 to look at'],
+    ['a kid with things left', { personId: 13 }, 'Who'],
+    ['a kid with none', { personId: 14 }, 'Who, 2 to look at'],
+  ] as const;
+  const widths = [320, 360, 390, 430, 480, 540, 560, 600, 640];
+  it.each(
+    hereRows.flatMap(([who, here, name]) => widths.map((row) => [who, here, name, row] as const)),
+  )(
+    '%s at %i: faces that cannot clear each other go under Who, saying its count',
+    (_who, here, name, row) => {
+      const stub = stubFaces(row, 120);
+      renderDock({ here });
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Jo' })).not.toBeInTheDocument();
+      stub.mockRestore();
+    },
+  );
 
   it('keeps all four faces when they clear each other', () => {
     const stub = stubFaces(430, 40);
     renderDock();
-    expect(screen.queryByRole('button', { name: 'Who' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Wren' })).toBeInTheDocument();
     stub.mockRestore();
   });
