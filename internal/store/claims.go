@@ -63,7 +63,8 @@ type ClaimFull struct {
 }
 
 // claimNetwork is the SQL for the network an address counts as: itself for
-// IPv4, its /64 for IPv6, as auth.SameNetwork has it. One client with a /64
+// IPv4, its /64 for IPv6. This is a limit on one client, not auth.SameNetwork's
+// idea of a LAN. One client with a /64
 // has every address in it, so the per-address cap counts the whole.
 func claimNetwork(addr string) string {
 	return "network(set_masklen(" + addr + ", CASE family(" + addr + ") WHEN 6 THEN 64 ELSE 32 END))"

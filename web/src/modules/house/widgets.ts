@@ -4,7 +4,6 @@ import {
   CamerasTile,
   LightsSheet,
   LightsTile,
-  SampleNoticeTile,
   ScenesTile,
   SpeakersTile,
 } from './HouseTiles';
@@ -49,14 +48,6 @@ export const aroundWidget = defineWidget({
   notices: ['house.garage'],
   parse: noSettings,
   Component: AroundTile,
-});
-
-export const sampleNoticeWidget = defineWidget({
-  id: 'house.notice',
-  name: 'Sample content notice',
-  sizes: ['1x1', '2x1', '3x1'],
-  parse: noSettings,
-  Component: SampleNoticeTile,
 });
 
 export const lightsSheet = defineSheet({ id: 'house.lights', Component: LightsSheet });

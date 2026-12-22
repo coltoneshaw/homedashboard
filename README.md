@@ -144,7 +144,7 @@ Environment only, read in `internal/config`:
 | `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for `DRAIN_DELAY` first, so keep the cluster grace period above both |
 | `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
 | `AUTH_SSO_ENABLED` | `false` | Honor the sign-in proxy's headers (see below) |
-| `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs the proxy connects from |
+| `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs a reverse proxy connects from. Only a connection from one of them has its `X-Forwarded-For` read; with it unset the app always sees the proxy's address as the client. `0.0.0.0/0` and `::/0` are refused. Needed for SSO and for any proxy (see "Behind a reverse proxy") |
 | `AUTH_SSO_PROXY_SECRET` | (unset) | The secret the proxy adds on the signed-in route; at least 32 characters |
 | `AUTH_SSO_SECRET_HEADER` | `X-HD-Proxy-Secret` | The header that carries the secret |
 | `AUTH_SSO_USER_HEADER` | `X-authentik-username` | The header that carries the username |
@@ -295,6 +295,7 @@ chmod 600 .env
 | `PUBLIC_URL` | The address people type. Enroll links and the OAuth redirect addresses are built from it, and a write from any other origin is refused. Behind a proxy it is the proxy's address |
 | `COOKIE_SECURE` | `true` once the app is served over https, so cookies are Secure. `false` (the default) for plain http |
 | `APP_PORT` | The host port, 8080 by default |
+| `AUTH_TRUSTED_PROXIES` | Empty by default. Set it when a reverse proxy is in front: see "Behind a reverse proxy" below |
 
 The app's secrets go in a second file, `app.env`, so the list of connections can change without editing the compose file. Make the seal key and the file:
 
@@ -392,6 +393,26 @@ docker compose start app
 ```
 
 Copy the dump off the host, and try a restore into a scratch project (`docker compose -p scratch ...`) once, so you know it works before you need it.
+
+### Behind a reverse proxy
+
+A proxy in front makes every request come from the proxy's address. Left alone, the app counts all of them as one client: the per-address rate limits are shared and the "another network" warning shows on every screen claim. Tell the app which addresses are proxies and it reads the client's address from `X-Forwarded-For` for requests that come from them, and for no one else. A request from any other address has the header ignored.
+
+Set `AUTH_TRUSTED_PROXIES` in `.env` to the network the proxy connects to the app from, as the app sees it. In a Compose stack that is the Docker network's range. Find it with:
+
+```bash
+docker network inspect <project>_default --format '{{(index .IPAM.Config 0).Subnet}}'
+```
+
+```bash
+AUTH_TRUSTED_PROXIES=172.18.0.0/16        # the placeholder: use your network's subnet
+```
+
+If the proxy is on the host rather than in the stack, it connects from the bridge's gateway address; trust that single address (`172.18.0.1`), not the whole subnet. Several ranges are comma-separated. A malformed range stops the app from starting, and so do `0.0.0.0/0` and `::/0`.
+
+The proxy must set or append `X-Forwarded-For` (Traefik, nginx's `proxy_add_x_forwarded_for` and Caddy do). The app reads the list from the right and takes the first address that is not a trusted proxy, so a client cannot choose its own address by sending the header. Trust only proxies you run. Do not publish the app's port past the proxy: a request that reaches the port directly from a trusted range could say anything.
+
+A screen and a parent are on the same network, for the claim warning, when both addresses share a /24, or both are inside the same private block (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), or share a /64 for IPv6.
 
 ### Sign-in through Authentik (forward-auth)
 

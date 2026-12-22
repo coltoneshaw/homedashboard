@@ -9,7 +9,6 @@ import type { BoardGrid } from './boardStore';
 import { subjectOf } from './frame';
 import type { BoardSubject } from './frame';
 import { Page } from './Page';
-import { useRegistry } from './registry';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
 import type { Placement } from './widget';
@@ -124,10 +123,6 @@ export function BoardPage({
     ...(startsFrom !== undefined && { startsFrom }),
     ...(rewrite && { rewrite }),
   });
-  const { samples } = useRegistry();
-  // A page that carries a tile drawing seeded rows says they are sample.
-  const isSampleHere =
-    frame.isSample === true || layout.items.some((each) => samples.has(each.widget));
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange && !isFixed;
   const now = useNow();
@@ -147,7 +142,6 @@ export function BoardPage({
   return (
     <Page
       {...frame}
-      isSample={isSampleHere}
       {...(header
         ? { header: header(arrange) }
         : {

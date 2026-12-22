@@ -32,6 +32,12 @@ func TestClientIPReadsForwardedForFromTheRight(t *testing.T) {
 		{"two lines, only proxies", proxyAddr, "10.42.0.3", []string{"10.42.0.3", "10.42.0.9"}},
 		{"two lines from an untrusted peer", "203.0.113.5:4000", "203.0.113.5", []string{"1.2.3.4", "5.6.7.8"}},
 		{"v6", proxyAddr, "2001:db8::1", []string{"2001:db8::1"}},
+		{"v6 peer behind a proxy, v6 client", proxyAddr, "2001:db8:1:2::9", []string{"1.2.3.4, 2001:db8:1:2::9"}},
+		{"two hops", proxyAddr, "192.0.2.50", []string{"192.0.2.50, 10.42.1.1"}},
+		{"spoofed left entry, real one on the right", proxyAddr, "192.0.2.50", []string{"10.42.0.1, 192.0.2.50"}},
+		{"an untrusted peer sending a trusted address", "203.0.113.5:4000", "203.0.113.5", []string{"10.42.0.1"}},
+		{"malformed entry on the right", proxyAddr, "10.42.0.7", []string{"192.0.2.50, 999.1.1.1"}},
+		{"empty header value", proxyAddr, "10.42.0.7", []string{""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -76,7 +82,14 @@ func TestSameNetwork(t *testing.T) {
 		want       bool
 	}{
 		{"same v4", "203.0.113.5", "203.0.113.5", true},
-		{"another v4", "203.0.113.5", "203.0.113.6", false},
+		{"same public /24", "203.0.113.5", "203.0.113.200", true},
+		{"another public /24", "203.0.113.5", "203.0.114.5", false},
+		{"same 192.168 block", "192.168.1.20", "192.168.7.9", true},
+		{"same 10 block", "10.1.2.3", "10.200.0.1", true},
+		{"same 172.16 block", "172.16.0.5", "172.31.255.1", true},
+		{"two private blocks", "192.168.1.20", "10.0.0.5", false},
+		{"outside 172.16/12", "172.32.0.5", "172.32.9.5", false},
+		{"private and public", "192.168.1.20", "203.0.113.5", false},
 		{"same /64", "2001:db8:1:2::1", "2001:db8:1:2:aaaa::9", true},
 		{"another /64", "2001:db8:1:2::1", "2001:db8:1:3::1", false},
 		{"v4 and v6", "203.0.113.5", "2001:db8::1", false},

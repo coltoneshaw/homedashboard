@@ -25,7 +25,6 @@ export function MealsPage() {
     <BoardPage
       board="meals"
       defaults={defaults}
-      isSample
       title={`Meals · ${daySpan(week[0] ?? '', week[6] ?? '')}`}
       actions={
         <>
