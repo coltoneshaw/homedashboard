@@ -360,7 +360,13 @@ func Authorize(t *testing.T, c *Client, key, code string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Callback(t, c.env, key, sent.Query().Get("state"), code)
+	var browser string
+	for _, set := range begun.Cookies() {
+		if set.Name == "hd_oauth" {
+			browser = set.Value
+		}
+	}
+	return CallbackFrom(t, c.env, key, sent.Query().Get("state"), browser, code)
 }
 
 // Callback is an outside system sending a browser back with a state and a
@@ -368,15 +374,25 @@ func Authorize(t *testing.T, c *Client, key, code string) string {
 // returns where the browser is sent on to.
 func Callback(t *testing.T, ts *Env, key, state, code string) string {
 	t.Helper()
+	return CallbackFrom(t, ts, key, state, "", code)
+}
+
+// CallbackFrom is Callback from a browser holding the cookie Authorize set,
+// when browser is not empty.
+func CallbackFrom(t *testing.T, ts *Env, key, state, browser, code string) string {
+	t.Helper()
 	back := ts.URL + "/api/v1/integrations/" + key + "/authorize/callback?" +
 		url.Values{"state": {state}, "code": {code}}.Encode()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, back, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if browser != "" {
+		req.AddCookie(&http.Cookie{Name: "hd_oauth", Value: browser}) //nolint:gosec // G124: a request cookie, as a browser would send it
+	}
 	// The answer is a redirect to the app, which no test is serving.
-	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := browser.Do(req)
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := noFollow.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -384,7 +385,26 @@ func (s *Server) listIntegrationChoices(ctx context.Context, in *integrationChoi
 }
 
 type authorizeOutput struct {
-	Body wire.IntegrationAuthorize
+	SetCookie string `header:"Set-Cookie"`
+	Body      wire.IntegrationAuthorize
+}
+
+// authorizeCookieName is the cookie that ties a connecting link to the
+// browser that asked for it.
+const authorizeCookieName = "hd_oauth"
+
+// authorizeCookie holds the value that must come back with the state. It is
+// only ever sent to the integrations routes, and lasts as long as the state.
+func (s *Server) authorizeCookie(value string, maxAge int) string {
+	return (&http.Cookie{ //nolint:gosec // G124: Secure follows PUBLIC_URL, as the kiosk may be on plain HTTP; HttpOnly and SameSite are set
+		Name:     authorizeCookieName,
+		Value:    value,
+		Path:     "/api/v1/integrations/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   strings.HasPrefix(s.home.PublicURL, "https://"),
+		SameSite: http.SameSiteLaxMode,
+	}).String()
 }
 
 type authorizeInput struct {
@@ -406,29 +426,41 @@ func (s *Server) authorizeIntegration(ctx context.Context, in *authorizeInput) (
 		if err != nil {
 			return nil, kit.Fail(ctx, s.log, err)
 		}
+		if declared.OAuth != nil && declared.OAuth.Shared && person.Role != "parent" {
+			// One connection serves the household, and it is a parent's.
+			return nil, kit.Fail(ctx, s.log, kit.Refuse("The budget is connected by a parent."))
+		}
 		personID = person.ID
 	} else if actor, ok := kit.Actor(ctx); ok {
 		personID = actor
 	} else {
 		return nil, kit.Fail(ctx, s.log, kit.Refuse("Say whose account this is."))
 	}
-	address, err := kit.Authorize(ctx, s.home, in.Key, personID)
+	address, browser, err := kit.Authorize(ctx, s.home, in.Key, personID)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, kit.When(err, outside.ErrNotConfigured, declared.Name+" is not set up to be connected yet."))
 	}
-	return &authorizeOutput{Body: wire.IntegrationAuthorize{URL: address}}, nil
+	return &authorizeOutput{
+		SetCookie: s.authorizeCookie(browser, int(authorizeCookieAge.Seconds())),
+		Body:      wire.IntegrationAuthorize{URL: address},
+	}, nil
 }
 
+// authorizeCookieAge matches how long a state lasts.
+const authorizeCookieAge = 10 * time.Minute
+
 type finishAuthorizingInput struct {
-	Key   string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
-	State string `query:"state" maxLength:"200" doc:"What the parent was sent with."`
-	Code  string `query:"code" maxLength:"2000" doc:"What the system gave them to bring back."`
-	Error string `query:"error" maxLength:"200" doc:"Why the system gave nothing, when the parent said no."`
+	Browser string `cookie:"hd_oauth" doc:"What the browser that began was given."`
+	Key     string `path:"key" pattern:"^[a-z][a-z0-9_]{0,39}$" doc:"The integration's key."`
+	State   string `query:"state" maxLength:"200" doc:"What the parent was sent with."`
+	Code    string `query:"code" maxLength:"2000" doc:"What the system gave them to bring back."`
+	Error   string `query:"error" maxLength:"200" doc:"Why the system gave nothing, when the parent said no."`
 }
 
 type finishAuthorizingOutput struct {
-	Status   int
-	Location string `header:"Location"`
+	SetCookie string `header:"Set-Cookie"`
+	Status    int
+	Location  string `header:"Location"`
 }
 
 // finishAuthorizing is where the outside system sends the parent's browser.
@@ -439,6 +471,8 @@ type finishAuthorizingOutput struct {
 func (s *Server) finishAuthorizing(ctx context.Context, in *finishAuthorizingInput) (*finishAuthorizingOutput, error) {
 	back := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?connected=" + in.Key}
 	failed := &finishAuthorizingOutput{Status: http.StatusSeeOther, Location: s.home.PublicURL + "/admin/integrations?failed=" + in.Key}
+	// Whatever happens, the browser has used its value.
+	back.SetCookie, failed.SetCookie = s.authorizeCookie("", -1), s.authorizeCookie("", -1)
 	if _, err := s.declared(ctx, in.Key); err != nil {
 		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
 		return failed, nil
@@ -447,7 +481,7 @@ func (s *Server) finishAuthorizing(ctx context.Context, in *finishAuthorizingInp
 		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "reason", in.Error)
 		return failed, nil
 	}
-	if err := kit.Authorized(ctx, s.home, in.Key, in.State, in.Code); err != nil {
+	if err := kit.Authorized(ctx, s.home, in.Key, in.State, in.Browser, in.Code); err != nil {
 		kit.Log(ctx, s.log).Warn("integration was not authorized", "integration", in.Key, "error", err)
 		return failed, nil
 	}

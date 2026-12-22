@@ -47,23 +47,23 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 
 	// A question is answered once, for the system it was asked about, and
 	// not after it lapses.
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h1", "b1", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "strava", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken for another system: %v", err)
 	}
-	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); err != nil || who != parent.ID {
+	if who, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); err != nil || who != parent.ID {
 		t.Fatalf("take: %d, %v", who, err)
 	}
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h1", "b1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken twice: %v", err)
 	}
-	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", clk.Now().Add(10*time.Minute)); err != nil {
+	if err := db.IntegrationAuthorizationBegin(ctx, "google_calendar", parent.ID, "h2", "b2", clk.Now().Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(11 * time.Minute)
-	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := db.IntegrationAuthorizationTake(ctx, "google_calendar", "h2", "b2"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("taken after it lapsed: %v", err)
 	}
 

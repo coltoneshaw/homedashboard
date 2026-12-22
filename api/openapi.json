@@ -7180,7 +7180,14 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "default": {
             "content": {
@@ -7215,6 +7222,15 @@
         "description": "Open to anyone.\n\nNot called by the app. The state it carries is what proves who was sent; it is good once, for ten minutes. Answers by sending the browser to Admin.",
         "operationId": "finish-authorizing-integration",
         "parameters": [
+          {
+            "description": "What the browser that began was given.",
+            "in": "cookie",
+            "name": "hd_oauth",
+            "schema": {
+              "description": "What the browser that began was given.",
+              "type": "string"
+            }
+          },
           {
             "description": "The integration's key.",
             "in": "path",
@@ -7265,6 +7281,11 @@
             "description": "See Other",
             "headers": {
               "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Set-Cookie": {
                 "schema": {
                   "type": "string"
                 }
