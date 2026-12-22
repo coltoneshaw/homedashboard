@@ -84,7 +84,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
 A `follow` field lets a parent link a tile to a number a module publishes, in place of keeping it up by hand.
 
-- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets the number back, or `undefined` when nothing is followed or what was followed has gone, and then shows what it would by hand.
+- **The widget** declares the field and reads the link with `useFollowed(settings.follow)`. It gets a state back: `loading`, `failed` (with `error` and `retry`), `unlinked` (nothing followed), `gone` (what was followed is no longer sent) or `ready` (with the `metric`). Pass it to `WidgetTile` as `followed`, with `ifUnlinked` for the tile as it is by hand, and the shared loading, error and empty states are drawn; the render child gets the metric. `goneTitle` and `goneDetail` word the gone state for the tile.
 
   ```ts
   { kind: 'follow', key: 'follow', label: 'Follow', types: ['limit'] }
@@ -94,7 +94,7 @@ A `follow` field lets a parent link a tile to a number a module publishes, in pl
 
 - **A module** publishes numbers by giving `metrics` on its manifest: a query key under its own id and a `read` that asks its server and answers with the numbers (`modules/money/metrics.ts`). Each number has an id, a name, the screen it lives on, a type, and where it stands now (`progress`, `status`, and a `history` when it has one). They are fetched the first time a tile, a `follow` field or a goal asks, and again when the module tells of a change.
 
-- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows what was typed in, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
+- **Who can link to what is the server's answer.** The module's endpoint asks `kit.Sees` and sends each reader only the numbers they may see (`docs/visibility.md`), so every number that arrives is offered and shown, on any board. Nothing in the browser holds one back: a tile linked to a number its reader is not sent shows the `gone` state, and a `follow` field with nothing to offer is not asked. The same tile on the wall and on a parent's phone can so show two different things.
 
 A linked tile should say three things, as the basic tiles do: what it is linked to (its label, when it has no title of its own), where that lives (`place`, as the hint) and how it is going (`status`, as a `GoalStatus`). `goalStanding` gives the sentence under a figure: "52% of the limit used".
 
@@ -107,7 +107,7 @@ A linked tile should say three things, as the basic tiles do: what it is linked 
 | Cannot | Show an amount. Money publishes shares only (how far, never how much), on purpose |
 | Cannot | Link to a date, a list or a person's things. A metric is one figure against a target |
 | Can | Give a linked number to some of the family: a parent sets who sees the category in Admin, Visibility, and the server sends it to them and nobody else |
-| Cannot | Tell a reader that a tile is linked to something they may not see. The tile falls back to what was typed in, by design: a reader learns nothing about what they were not shown |
+| Cannot | Tell a reader that a tile is linked to something they may not see. The tile draws the `gone` state, the same as for a number that was closed: a reader cannot tell the two apart, so learns nothing about what they were not shown |
 
 ## Narrowing a tile to some people
 
