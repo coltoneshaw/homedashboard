@@ -7,6 +7,7 @@ import {
   IconHomeCheck,
   IconHomeExclamation,
   IconDoor,
+  IconDoorExit,
   IconLock,
   IconMinus,
   IconMoon,
@@ -18,6 +19,7 @@ import {
   IconTemperature,
   IconVideoOff,
 } from '@tabler/icons-react';
+import { useMediaQuery } from '@mantine/hooks';
 import { useSearchParams } from 'react-router';
 import {
   Badge,
@@ -233,34 +235,57 @@ function PinMarked({ children }: { children: string }) {
   );
 }
 
-function ControlRow({
+/**
+A lock or the garage as a small tile of its own, drawn the way a wall dashboard
+does: the picture, what it is, and its state. Coral when it is not as it should be.
+*/
+function ControlTile({
   icon,
   title,
   status,
   action,
+  isFine,
 }: {
   icon: typeof IconDoor;
   title: string;
   status: string;
   action: string;
+  isFine: boolean;
 }) {
   return (
-    <Panel kind="lane" p="sm">
-      <Group wrap="nowrap" gap="md">
-        <Icon of={icon} size="xl" />
-        <Stack gap={0} flex={1}>
+    <Tile label={title} size="1x1" color={isFine ? statusColors.good : statusColors.bad}>
+      <Stack gap="xs" flex={1} justify="space-between" mih={0}>
+        <Group gap="sm" wrap="nowrap">
+          <Icon of={icon} size="xl" />
           <Text kind="strong" size="lg">
-            {title}
-          </Text>
-          <Text size="sm" tone="quiet">
             {status}
           </Text>
-        </Stack>
-        <Button kind="quiet">
+        </Group>
+        <Button kind="quiet" size="sm">
           <PinMarked>{action}</PinMarked>
         </Button>
+      </Stack>
+    </Tile>
+  );
+}
+
+function HeatTile() {
+  return (
+    <Tile label="Heat" hint="A parent's PIN to change" size="2x1">
+      <Group wrap="nowrap" gap="md" flex={1} align="center">
+        <Icon of={IconTemperature} size="xl" />
+        <Stack gap={0} flex={1} miw={0}>
+          <Title order={2} fz="xl">
+            68°
+          </Title>
+          <Text size="sm" tone="quiet">
+            Heating to 70°
+          </Text>
+        </Stack>
+        <IconButton label="Cooler (needs a PIN)" icon={IconMinus} />
+        <IconButton label="Warmer (needs a PIN)" icon={IconPlus} />
       </Group>
-    </Panel>
+    </Tile>
   );
 }
 
@@ -273,26 +298,45 @@ function lightsSummary(on: number, total: number) {
 /**
 One light as a card to tap, the way Home Assistant draws it: the whole card is
 the control. On is filled warm with a lit bulb and how bright; off is soft and
-quiet. Press and hold (or the brightness bar) sets how bright.
+quiet. Every card is one line tall, so a row of them always lines up.
 */
 function LightCard({ name, isOn, level }: { name: string; isOn: boolean; level: number }) {
+  const isPhone = useMediaQuery('(max-width: 48em)');
   return (
-    <UnstyledButton aria-label={`${name}, ${isOn ? 'on' : 'off'}`} aria-pressed={isOn}>
-      <Panel kind={isOn ? 'accent' : 'lane'} p="sm">
-        <Stack gap="xs">
-          <Icon
-            of={isOn ? IconBulb : IconBulbOff}
-            size="lg"
-            {...(isOn ? {} : { tone: 'quiet' as const })}
-          />
-          <Stack gap={0}>
-            <Text kind="strong" size="sm">
-              {name}
-            </Text>
-            <Text size="xs" {...(isOn ? {} : { tone: 'quiet' as const })}>
-              {isOn ? `On, ${level}%` : 'Off'}
-            </Text>
-          </Stack>
+    <UnstyledButton
+      aria-label={`${name}, ${isOn ? 'on' : 'off'}`}
+      aria-pressed={isOn}
+      style={{ display: 'block', height: '100%' }}
+    >
+      <Panel kind={isOn ? 'accent' : 'lane'} p={isPhone ? 'xs' : 'sm'} h="100%">
+        <Stack gap="xs" h="100%" {...(isPhone ? {} : { justify: 'space-between' as const })}>
+          <Group gap="xs" wrap="nowrap" h={isPhone ? '100%' : undefined}>
+            <Icon
+              of={isOn ? IconBulb : IconBulbOff}
+              size={isPhone ? 'lg' : 'xl'}
+              {...(isOn ? {} : { tone: 'quiet' as const })}
+            />
+            {isPhone ? (
+              <Stack gap={0} miw={0} flex={1}>
+                <Text kind="strong" size="sm" lineClamp={2}>
+                  {name}
+                </Text>
+                <Text size="xs" {...(isOn ? {} : { tone: 'quiet' as const })}>
+                  {isOn ? `On, ${level}%` : 'Off'}
+                </Text>
+              </Stack>
+            ) : null}
+          </Group>
+          {isPhone ? null : (
+            <Stack gap={0} miw={0}>
+              <Text kind="strong" size="sm" lineClamp={1}>
+                {name}
+              </Text>
+              <Text size="xs" {...(isOn ? {} : { tone: 'quiet' as const })}>
+                {isOn ? `On, ${level}%` : 'Off'}
+              </Text>
+            </Stack>
+          )}
         </Stack>
       </Panel>
     </UnstyledButton>
@@ -300,21 +344,31 @@ function LightCard({ name, isOn, level }: { name: string; isOn: boolean; level: 
 }
 
 function RoomLights({ room }: { room: (typeof sampleRoomLights)[number] }) {
+  const isPhone = useMediaQuery('(max-width: 48em)');
   const onCount = room.lights.filter((light) => light.isOn).length;
   return (
-    <Stack gap="xs">
-      <Group justify="space-between" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap">
-          <Text kind="strong">{room.room}</Text>
-          <Text size="sm" tone="quiet">
+    <Stack gap="xs" mih={0} h="100%">
+      <Group justify="space-between" wrap="nowrap" gap="xs">
+        <Stack gap={0} miw={0}>
+          <Text kind="strong" lineClamp={1}>
+            {room.room}
+          </Text>
+          <Text size="xs" tone="quiet">
             {lightsSummary(onCount, room.lights.length)}
           </Text>
-        </Group>
-        <Button kind="quiet" size="sm">
-          {onCount > 0 ? 'Turn off' : 'Turn on'}
-        </Button>
+        </Stack>
+        <Box style={{ flexShrink: 0 }}>
+          <Button kind="quiet" size="sm">
+            {onCount > 0 ? 'All off' : 'All on'}
+          </Button>
+        </Box>
       </Group>
-      <SimpleGrid cols={3} spacing="xs">
+      <SimpleGrid
+        cols={{ base: 2, sm: 1 }}
+        spacing="xs"
+        flex={1}
+        style={isPhone ? undefined : { gridTemplateRows: 'repeat(3, 1fr)' }}
+      >
         {room.lights.map((light, index) => (
           <LightCard
             key={light.name}
@@ -329,81 +383,81 @@ function RoomLights({ room }: { room: (typeof sampleRoomLights)[number] }) {
 }
 
 function HousePageBody({ checks }: { checks: readonly Check[] }) {
+  const isPhone = useMediaQuery('(max-width: 48em)');
+  const isGarageFine = checks[1]?.isFine ?? true;
+  const isDoorFine = checks[0]?.isFine ?? true;
   return (
-    <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fit">
+    <TileGrid columns={{ base: 2, md: 4 }} wallColumns={6} rows="fit">
       <GlanceTile checks={checks} size="2x1" />
-      <Tile label="Doors, garage, heat" hint="A parent's PIN to change" size="2x2">
-        <Stack gap="sm">
-          <ControlRow icon={IconDoor} title="Front door" status="Locked" action="Unlock" />
-          <ControlRow
-            icon={IconCarGarage}
-            title="Garage"
-            status={checks[1]?.isFine ? 'Shut' : 'Open for 40 minutes'}
-            action={checks[1]?.isFine ? 'Open' : 'Close'}
-          />
-          <Panel kind="lane" p="sm">
-            <Group wrap="nowrap" gap="md">
-              <Icon of={IconTemperature} size="xl" />
-              <Stack gap={0} flex={1}>
-                <Text kind="strong" size="lg">
-                  68° inside
-                </Text>
-                <Text size="sm" tone="quiet">
-                  Heating to 70°
-                </Text>
-              </Stack>
-              <IconButton label="Cooler (needs a PIN)" icon={IconMinus} />
-              <IconButton label="Warmer (needs a PIN)" icon={IconPlus} />
-              <Icon of={IconLock} size="sm" tone="quiet" />
-            </Group>
-          </Panel>
-        </Stack>
+      <ControlTile
+        icon={isDoorFine ? IconDoor : IconDoorExit}
+        title="Back door"
+        status={isDoorFine ? 'Locked' : 'Unlocked'}
+        action={isDoorFine ? 'Unlock' : 'Lock'}
+        isFine={isDoorFine}
+      />
+      <ControlTile
+        icon={IconCarGarage}
+        title="Garage"
+        status={isGarageFine ? 'Shut' : 'Open'}
+        action={isGarageFine ? 'Open' : 'Close'}
+        isFine={isGarageFine}
+      />
+      <HeatTile />
+      <Tile
+        label="Lights"
+        hint="4 on right now"
+        size="3x2"
+        actions={
+          <Button kind="quiet" size="sm">
+            All off
+          </Button>
+        }
+      >
+        <SimpleGrid cols={{ base: 1, sm: 4 }} spacing="sm" flex={1}>
+          {sampleRoomLights.map((room) => (
+            <RoomLights key={room.room} room={room} />
+          ))}
+        </SimpleGrid>
       </Tile>
-      <Tile label="Scenes" hint="One tap sets the house" size="2x1">
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <Tile label="Scenes" hint="One tap sets the house" size="3x1">
+        <SimpleGrid cols={2} spacing="sm" flex={1} style={{ alignContent: 'center' }}>
           {sampleScenes.map((name, index) => (
             <Button
               key={name}
               kind="quiet"
-              leftSection={<Icon of={sceneIcons[index] ?? IconPower} />}
+              size={isPhone ? 'md' : 'xl'}
+              {...(isPhone ? {} : { leftSection: <Icon of={sceneIcons[index] ?? IconPower} /> })}
             >
               {name}
             </Button>
           ))}
         </SimpleGrid>
       </Tile>
-      <Tile
-        label="Lights"
-        hint="4 on right now"
-        size="2x2"
-        actions={<Button kind="quiet">All off</Button>}
-      >
-        <Stack gap="sm">
-          {sampleRoomLights.map((room) => (
-            <RoomLights key={room.room} room={room} />
-          ))}
-        </Stack>
-      </Tile>
-      <Tile label="Speakers" hint="1 playing" size="2x1">
-        <Stack gap="xs">
+      <Tile label="Speakers" hint="1 playing" size={isPhone ? '2x1' : '1x1'}>
+        <Stack gap="xs" flex={1} justify="space-around">
           {sampleSpeakers.map((speaker) => (
-            <Group key={speaker.room} justify="space-between" wrap="nowrap">
-              <Text kind="strong">{speaker.room}</Text>
-              <Text tone="quiet">{speaker.track}</Text>
+            <Group key={speaker.room} justify="space-between" wrap="nowrap" gap="xs">
+              <Text kind="strong" size="sm" lineClamp={1}>
+                {speaker.room}
+              </Text>
+              <Text size="sm" tone="quiet" lineClamp={1}>
+                {speaker.isPlaying ? speaker.track : 'Quiet'}
+              </Text>
             </Group>
           ))}
         </Stack>
       </Tile>
       <Tile label="Cameras" hint="No pictures yet" size="2x1">
-        <SimpleGrid cols={{ base: 2, sm: 4 }} spacing="sm">
+        <SimpleGrid cols={2} spacing="xs" flex={1} style={{ gridAutoRows: '1fr' }}>
           {sampleCameras.map((camera) => (
-            <Panel key={camera} kind="contrast" p="md">
-              <Stack gap="xs" align="center">
-                <Icon of={IconVideoOff} size="lg" />
-                <Text kind="strong" size="sm">
+            <Panel key={camera} kind="contrast" p="xs" h="100%">
+              <Group gap="xs" wrap="nowrap" h="100%" justify="center">
+                <Icon of={IconVideoOff} />
+                <Text kind="strong" size="sm" lineClamp={1}>
                   {camera}
                 </Text>
-              </Stack>
+              </Group>
             </Panel>
           ))}
         </SimpleGrid>
