@@ -5,7 +5,7 @@ Some of what the dashboard keeps is not for the whole family: a parent's own cal
 ## The rule
 
 - **The parents see everything.** A parent signed in, or a service token with the admin scope.
-- **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy; kid lock, or giving the kids PINs, is what closes that.
+- **A child who has signed in** sees what is for everyone and what names them: by their PIN, or at the wall by tapping their face when they have no PIN (`POST /session/face`, `docs/api.md` section 3). A tapped face proves nothing about who is standing there, so until that child has a PIN, what is shown to them alone is tidiness, not secrecy. Kid lock stops a tapped face from changing things, but face sign-in still works on a locked wall, so only giving each kid a PIN closes it for reading.
 - **The wall with nobody signed in**, and any other token, sees only what is for everyone. It is the screen a visitor reads.
 
 Who a thing is for is the nearest rule above it. A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.

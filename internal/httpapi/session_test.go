@@ -523,6 +523,52 @@ func TestAFaceEndsTheParentWhoWasHere(t *testing.T) {
 	}
 }
 
+// A face only checks the role when the session opens, and the session reads
+// the role from the person's row on every request. Making the kid a parent
+// must end the face session, or a tapped face becomes a parent without a PIN.
+func TestARoleChangeEndsAFaceSession(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+	if s := getSession(t, wall); s.Kind != "pin" || s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("after the kid's face: %+v", s)
+	}
+
+	in := wire.PersonInput{
+		Name: kid.Name, Initial: kid.Initial, Color: kid.Color, Role: auth.RoleParent,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+
+	if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil || s.CanAdmin {
+		t.Fatalf("the face session after the kid was made a parent: %+v", s)
+	}
+	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, "/api/v1/people/details", nil), http.StatusForbidden)
+}
+
+// A change that is not to who someone is leaves their session alone.
+func TestANameChangeKeepsAFaceSession(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+
+	in := wire.PersonInput{
+		Name: kid.Name + " Jr", Initial: kid.Initial, Color: kid.Color, Role: kid.Role,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+
+	if s := getSession(t, wall); s.Kind != "pin" || s.PersonID == nil || *s.PersonID != kid.ID {
+		t.Fatalf("the face session after a new name: %+v", s)
+	}
+}
+
 func TestAKidSignedInByFaceArrangesTheirOwnPage(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)

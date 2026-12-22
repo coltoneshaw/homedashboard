@@ -275,6 +275,12 @@ func TestWhosePINRules(t *testing.T) {
 	// She can do all of it herself.
 	asHaley := ts.AsPerson(t, haley.ID)
 	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, "/api/v1/people/"+itoa(haley.ID), haleyInput()), http.StatusOK)
+	// A new sign-in name is a new way to be her, so like a new PIN it signs
+	// her out everywhere, this screen included.
+	if s := getSession(t, asHaley); s.Kind != "device" {
+		t.Fatalf("after changing her sign-in name she should be signed out: %+v", s)
+	}
+	asHaley = ts.AsPerson(t, haley.ID)
 	apitest.WantStatus(t, apitest.Do(t, asHaley, http.MethodPut, pinPath(haley.ID), wire.SetPin{PIN: "9876"}), http.StatusNoContent)
 	// A new PIN signs her out everywhere, this screen included.
 	if s := getSession(t, asHaley); s.Kind != "device" {
