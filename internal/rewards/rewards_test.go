@@ -65,7 +65,6 @@ func TestOnlyAParentManagesRewardsAndStars(t *testing.T) {
 		name, method, path string
 		body               any
 	}{
-		{"list rewards", http.MethodGet, "/api/v1/rewards", nil},
 		{"add a reward", http.MethodPost, "/api/v1/rewards", wire.RewardInput{Title: "x", Cost: 5}},
 		{"get the rules", http.MethodGet, "/api/v1/stars/rules", nil},
 		{"change the rules", http.MethodPut, "/api/v1/stars/rules", wire.StarRules{StarsPerWeeklyJob: 1, StarsPerMonthlyJob: 3, SpinCost: 20}},
@@ -123,7 +122,7 @@ func TestChangeOrderAndRemoveRewards(t *testing.T) {
 			apitest.WantStatus(t, resp, tt.status)
 		})
 	}
-	list := apitest.Decode[wire.Rewards](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/rewards", nil))
+	list := apitest.Decode[wire.RewardShop](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/rewards", nil))
 	got := make([]int64, 0, len(list.Rewards))
 	for _, r := range list.Rewards {
 		got = append(got, r.ID)
@@ -136,7 +135,7 @@ func TestChangeOrderAndRemoveRewards(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/rewards/"+itoa(ids[1]), nil), http.StatusNotFound)
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/rewards/"+itoa(ids[1]),
 		wire.RewardInput{Title: "Gone", Cost: 1}), http.StatusNotFound)
-	list = apitest.Decode[wire.Rewards](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/rewards", nil))
+	list = apitest.Decode[wire.RewardShop](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/rewards", nil))
 	if len(list.Rewards) != 2 {
 		t.Fatalf("%d rewards after a remove, want 2", len(list.Rewards))
 	}

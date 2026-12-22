@@ -2646,12 +2646,81 @@ export interface RewardInput {
   isOnWheel: boolean;
 }
 /**
- * Reward is a reward as a parent sees it in Admin.
+ * Reward is a reward in the shop and in Admin.
  */
 export interface Reward {
   id: number /* int64 */;
   RewardInput: RewardInput;
   sortOrder: number /* int */;
+  /**
+   * LastGot is when it was last chosen and not given back, absent when it
+   * never was. Only the shop fills it in.
+   */
+  lastGot?: RewardGot;
+}
+/**
+ * RewardGot is the last time a reward was chosen.
+ */
+export interface RewardGot {
+  at: string /* RFC3339 */;
+  /**
+   * PersonID is who chose it, absent when nobody was named.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * RewardShop is the answer to opening the shop: what the family can spend,
+ * what is on offer and what a spin costs.
+ */
+export interface RewardShop {
+  balance: number /* int */;
+  spinCost: number /* int */;
+  rewards: Reward[];
+  /**
+   * LastRedemption is the newest choice, given back or not.
+   */
+  lastRedemption?: Redemption;
+}
+/**
+ * RewardChoice is the request body for buying a reward or spinning the
+ * wheel. Signed in, the signed-in person is who chose and this is ignored.
+ * At the bare wall it names a face, or nobody.
+ */
+export interface RewardChoice {
+  personId?: number /* int64 */;
+}
+/**
+ * Redemption is one reward chosen with stars, by buying it or by the spin.
+ */
+export interface Redemption {
+  id: number /* int64 */;
+  kind: 'buy' | 'spin';
+  rewardId: number /* int64 */;
+  /**
+   * Title is the reward's, as it is now.
+   */
+  title: string;
+  /**
+   * Cost is what was paid then.
+   */
+  cost: number /* int */;
+  personId?: number /* int64 */;
+  at: string /* RFC3339 */;
+  isRefunded: boolean;
+}
+/**
+ * RedemptionResult is the answer to buying or spinning: what was chosen
+ * and what is left in the bank.
+ */
+export interface RedemptionResult {
+  redemption: Redemption;
+  starBalance: number /* int */;
+}
+/**
+ * Redemptions is the answer to listing what was chosen, newest first.
+ */
+export interface Redemptions {
+  redemptions: Redemption[];
 }
 /**
  * Rewards is the answer to listing rewards: the active ones, in order.

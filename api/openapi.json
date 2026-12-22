@@ -5546,6 +5546,89 @@
         ],
         "type": "object"
       },
+      "Redemption": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cost": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isRefunded": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "buy",
+              "spin"
+            ],
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rewardId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "rewardId",
+          "title",
+          "cost",
+          "at",
+          "isRefunded"
+        ],
+        "type": "object"
+      },
+      "RedemptionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "redemption": {
+            "$ref": "#/components/schemas/Redemption"
+          },
+          "starBalance": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "redemption",
+          "starBalance"
+        ],
+        "type": "object"
+      },
+      "Redemptions": {
+        "additionalProperties": false,
+        "properties": {
+          "redemptions": {
+            "items": {
+              "$ref": "#/components/schemas/Redemption"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "redemptions"
+        ],
+        "type": "object"
+      },
       "Reward": {
         "additionalProperties": false,
         "properties": {
@@ -5566,6 +5649,9 @@
           "isOnWheel": {
             "type": "boolean"
           },
+          "lastGot": {
+            "$ref": "#/components/schemas/RewardGot"
+          },
           "sortOrder": {
             "format": "int64",
             "type": "integer"
@@ -5582,6 +5668,35 @@
           "title",
           "cost",
           "isOnWheel"
+        ],
+        "type": "object"
+      },
+      "RewardChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "description": "Who chose, from the faces. Leave out to skip.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RewardGot": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at"
         ],
         "type": "object"
       },
@@ -5632,6 +5747,37 @@
         },
         "required": [
           "ids"
+        ],
+        "type": "object"
+      },
+      "RewardShop": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lastRedemption": {
+            "$ref": "#/components/schemas/Redemption"
+          },
+          "rewards": {
+            "items": {
+              "$ref": "#/components/schemas/Reward"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "spinCost": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "balance",
+          "spinCost",
+          "rewards"
         ],
         "type": "object"
       },
@@ -12207,14 +12353,14 @@
     },
     "/rewards": {
       "get": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
-        "operationId": "list-rewards",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe bank's balance, what a spin costs, the active rewards in order and the last choice.",
+        "operationId": "get-reward-shop",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Rewards"
+                  "$ref": "#/components/schemas/RewardShop"
                 }
               }
             },
@@ -12242,7 +12388,7 @@
             "serviceToken": []
           }
         ],
-        "summary": "The rewards, in order",
+        "summary": "The reward shop",
         "tags": [
           "Rewards"
         ],
@@ -12360,6 +12506,187 @@
         "x-module": "chores",
         "x-topics": [
           "chores"
+        ]
+      }
+    },
+    "/rewards/redemptions": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "list-redemptions",
+        "parameters": [
+          {
+            "description": "How many, newest first.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "How many, newest first.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Redemptions"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What was chosen, newest first",
+        "tags": [
+          "Rewards"
+        ],
+        "x-module": "chores"
+      }
+    },
+    "/rewards/redemptions/{id}/refund": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPuts the stars back in the bank. Answers 409 when it was already given back.",
+        "operationId": "refund-redemption",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Redemption"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Give a choice back",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.refunded",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "stars"
+        ]
+      }
+    },
+    "/rewards/spin": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe server picks the reward, from those on the wheel; the caller cannot choose it. Answers 409 when the bank holds too few stars or nothing is on the wheel.",
+        "operationId": "spin-wheel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Spin the wheel",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.reward_chosen",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "stars"
         ]
       }
     },
@@ -12485,6 +12812,78 @@
         "x-module": "chores",
         "x-topics": [
           "chores"
+        ]
+      }
+    },
+    "/rewards/{id}/buy": {
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nWho chose is the signed-in person; at the bare wall the body may name a face or nobody. Answers 409 when the bank holds too few stars.",
+        "operationId": "buy-reward",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Buy a reward with stars",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.reward_chosen",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "stars"
         ]
       }
     },
