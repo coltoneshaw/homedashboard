@@ -2,9 +2,12 @@ package money_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/auth"
@@ -61,9 +64,10 @@ func values(a home.GoalAnswer) map[string]int64 {
 	return out
 }
 
-// An account's balance is worked back from today's, a debt reads as its
+// The balance offer holds the contract (P8.3 adds the spending offer to
+// this test). An account's balance is worked back from today's, a debt reads as its
 // size, and a closed account is missing and never an error.
-func TestTheBalanceOfferHoldsTheContract(t *testing.T) {
+func TestMoneyOffersHoldTheContract(t *testing.T) {
 	t.Parallel()
 	o := newOffers(t)
 	ctx := context.WithoutCancel(t.Context())
@@ -326,5 +330,132 @@ func TestOfferChoicesAreOnlyWhatTheReaderSees(t *testing.T) {
 		if strings.ContainsAny(c.Value+c.Label+c.Group, "0123456789") && c.Value != "a-one" {
 			t.Errorf("a choice holds a figure: %+v", c)
 		}
+	}
+}
+
+// A balance is today's less what came after each day, over a table of worlds.
+func TestABalanceIsWorkedBackFromTransactions(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	d := o.today
+	for _, a := range []money.Account{
+		{Ref: "a-flat", Name: "Flat", Kind: source.AccountSavings, BalanceMilli: 400_000},
+		{Ref: "a-split", Name: "Split", Kind: source.AccountChecking, BalanceMilli: 900_000},
+		{Ref: "a-card", Name: "Card", Kind: source.AccountCreditCard, BalanceMilli: -300_000},
+		{Ref: "a-credit", Name: "Credit", Kind: source.AccountCreditCard, BalanceMilli: 50_000},
+		{Ref: "a-edit", Name: "Edit", Kind: source.AccountChecking, BalanceMilli: 1_000_000},
+		{Ref: "a-shut", Name: "Shut", Kind: source.AccountChecking, Closed: true},
+	} {
+		if err := money.SaveAccount(ctx, o.env.DB, &a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A split counts once: its own row, not its lines.
+	o.save(t, money.Transaction{Ref: "s1", AccountRef: "a-split", On: d, AmountMilli: 100_000})
+	o.save(t, money.Transaction{Ref: "s1a", ParentRef: "s1", AccountRef: "a-split", On: d, AmountMilli: 60_000, CategoryRef: "c1"})
+	o.save(t, money.Transaction{Ref: "s1b", ParentRef: "s1", AccountRef: "a-split", On: d, AmountMilli: 40_000, CategoryRef: "c2"})
+	// A card paid down: it was owed 500, 300 now.
+	o.save(t, money.Transaction{Ref: "p1", AccountRef: "a-card", On: d.AddDays(-1), AmountMilli: 200_000})
+	// A row from before the kept year changes nothing asked for.
+	o.save(t, money.Transaction{Ref: "old", AccountRef: "a-flat", On: d.AddDays(-800), AmountMilli: 77_000})
+	o.save(t, money.Transaction{Ref: "e1", AccountRef: "a-edit", On: d.AddDays(-1), AmountMilli: 100_000})
+
+	read := func(ref string, from, to dates.Date) home.GoalAnswer {
+		t.Helper()
+		ask := home.GoalAsk{Picked: home.GoalPicked{"account": {ref}}, People: []int64{0}, From: from, To: to}
+		got, err := o.balance.Read(ctx, ask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	day := func(n int) string { return "day:" + d.AddDays(n).String() }
+	for _, tc := range []struct {
+		name string
+		ref  string
+		want map[string]int64
+	}{
+		{"a split counts once", "a-split", map[string]int64{day(-1): 800_000, day(0): 900_000}},
+		{"no transactions is flat", "a-flat", map[string]int64{day(-2): 400_000, day(-1): 400_000, day(0): 400_000}},
+		{"an owed account falls as it is paid", "a-card", map[string]int64{day(-2): 500_000, day(-1): 300_000, day(0): 300_000}},
+		{"an owed account in credit is below zero", "a-credit", map[string]int64{day(-1): -50_000, day(0): -50_000}},
+	} {
+		from := d.AddDays(-len(tc.want) + 1)
+		got := read(tc.ref, from, d)
+		if v := values(got); len(v) != len(tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, v, tc.want)
+		} else {
+			for ref, w := range tc.want {
+				if v[ref] != w {
+					t.Errorf("%s: %s is %d, want %d", tc.name, ref, v[ref], w)
+				}
+			}
+		}
+	}
+
+	// A corrected transaction changes every day from its date on and adds no ref.
+	before := read("a-edit", d.AddDays(-2), d)
+	o.save(t, money.Transaction{Ref: "e1", AccountRef: "a-edit", On: d.AddDays(-1), AmountMilli: 250_000})
+	after := read("a-edit", d.AddDays(-2), d)
+	b, a := values(before), values(after)
+	if len(a) != len(b) {
+		t.Errorf("a correction changed the refs: %v then %v", b, a)
+	}
+	if a[day(-2)] != 750_000 || a[day(-1)] != 1_000_000 || a[day(0)] != 1_000_000 || b[day(-2)] != 900_000 {
+		t.Errorf("a corrected transaction: %v then %v", b, a)
+	}
+
+	// A day before keptSince gives nothing; the range starts where it is kept.
+	kept, err := o.balance.Since(ctx, home.GoalPicked{"account": {"a-flat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := read("a-flat", kept.AddDays(-2), d)
+	if len(got.Readings) == 0 || got.Readings[0].On != kept {
+		t.Errorf("first reading %+v, want %s", got.Readings, kept)
+	}
+	for _, r := range got.Readings {
+		if r.On.Before(kept) {
+			t.Errorf("a reading before keptSince: %s", r.On)
+		}
+	}
+	if early := read("a-flat", kept.AddDays(-30), kept.AddDays(-10)); len(early.Readings) != 0 {
+		t.Errorf("days before keptSince gave %d readings", len(early.Readings))
+	}
+
+	// A closed account and a deleted one are missing, with no readings.
+	for _, ref := range []string{"a-shut", "a-deleted"} {
+		if got := read(ref, d.AddDays(-1), d); got.State.State != home.GoalSourceMissing || len(got.Readings) != 0 {
+			t.Errorf("%s: %+v", ref, got)
+		}
+	}
+}
+
+// The check says Invalid to a pick that is not one account, and refuses
+// before the budget has been read whole.
+func TestTheBalanceCheckInvalidAndRefused(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	if err := money.SaveAccount(ctx, o.env.DB, &money.Account{Ref: "a1", Name: "One", Kind: source.AccountSavings}); err != nil {
+		t.Fatal(err)
+	}
+	for name, picked := range map[string]home.GoalPicked{
+		"none": {}, "two": {"account": {"a1", "a2"}},
+	} {
+		_, err := o.balance.Check(ctx, picked)
+		var he huma.StatusError
+		if !errors.As(err, &he) || he.GetStatus() != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %v, want an invalid error", name, err)
+		}
+	}
+	// A budget never read whole: refused, not invalid.
+	fresh := moduletest.New(t)
+	offer := money.New(fresh.Modules.Deps().For("money")).GoalOffers()[0]
+	_, err := offer.Check(ctx, home.GoalPicked{"account": {"a1"}})
+	var refused home.Refused
+	if !errors.As(err, &refused) {
+		t.Errorf("an unread budget: %v, want a refusal", err)
 	}
 }
