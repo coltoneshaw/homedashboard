@@ -31,9 +31,14 @@
     border-color: transparent;
   }
 
+  /* A dashed place sits on whatever tile it is in, so it reads in that tile's colours, dark or light. */
   &[data-variant='dashed'] {
+    --mantine-color-text: inherit;
+    --mantine-color-dimmed: inherit;
+
     background: transparent;
     border-style: dashed;
+    border-color: color-mix(in srgb, currentcolor 45%, transparent);
   }
 
   /* A group has no surface of its own: only what is inside it shows. */
