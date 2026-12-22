@@ -11,6 +11,7 @@ What a panel is, inside a tile or a page.
 - surface: raised from its tile; the thing that is on or playing.
 - accent: the one that is on, in the family's colour.
 - contrast: dark, for a picture or a camera.
+- glass: dark and see-through, a card over a photo.
 - fill: tinted, to hold a group together.
 - lane: one column or row among several alike.
 - dashed: a place where something could go.
@@ -24,6 +25,7 @@ type PanelKind =
   | 'accent'
   | 'contrast'
   | 'night'
+  | 'glass'
   | 'fill'
   | 'lane'
   | 'dashed'
@@ -48,6 +50,7 @@ const looks: Record<PanelKind, MantinePaperProperties> = {
   accent: { variant: 'accent' },
   contrast: { variant: 'contrast' },
   night: { variant: 'night' },
+  glass: { variant: 'glass' },
   fill: { variant: 'fill' },
   lane: { variant: 'lane' },
   dashed: { variant: 'dashed' },

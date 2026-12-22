@@ -277,6 +277,11 @@ export const todayMarkMaxPx = 12;
 The outline of a bar or segment: thin, so the fill still shows inside 6px.
 */
 export const barLinePx = 1;
+
+/**
+How much a dark glass card blurs the photo behind it.
+*/
+export const glassBlurPx = 14;
 /**
 The heavy weight of a progress bar, for a screen where the bar is the picture, like
 a kid's spending pace (Colton, 22 December). A part asks for it with `weight="thick"`;
