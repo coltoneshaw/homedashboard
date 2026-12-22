@@ -92,7 +92,19 @@ const (
 // Without the variable nothing is refused here: kit reads a stand-in's
 // connection as needing to be made again and never sends its token to the
 // real system.
+//
+// A database with migrations still to apply holds no connection to read (the
+// table may not exist yet, as on a first start with MIGRATE_ON_START), so
+// nothing is refused here and Serve asks again once the schema is current.
 func refuseRealConnections(ctx context.Context, cfg config.Config, db *store.DB) error {
+	if cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
+		return nil
+	}
+	if pending, err := db.HasPending(ctx); err != nil {
+		return fmt.Errorf("app: check for a stand-in's connections: %w", err)
+	} else if pending {
+		return nil
+	}
 	for _, in := range []struct{ key, name, variable, mock string }{
 		{ynabKey, "YNAB", "MOCK_YNAB_URL", cfg.MockYNABURL},
 		{googleKey, "Google Calendar", "MOCK_GOOGLE_URL", cfg.MockGoogleURL},
@@ -122,6 +134,9 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 	runtime, err := outside.NewRuntime(version, cfg.SealKey)
 	if err != nil {
 		runtime, _ = outside.NewRuntime(version, "")
+	}
+	if cfg.MockPublicURL != "" && cfg.MockYNABURL == "" && cfg.MockGoogleURL == "" {
+		log.Warn("MOCK_PUBLIC_URL is set but neither MOCK_YNAB_URL nor MOCK_GOOGLE_URL is: it does nothing", "to", cfg.MockPublicURL)
 	}
 	if cfg.MockYNABURL != "" {
 		for _, address := range []string{"https://api.ynab.com", "https://app.ynab.com"} {
@@ -294,6 +309,9 @@ func Serve(ctx context.Context, cfg config.Config, version string, log *slog.Log
 	}
 	defer a.Close()
 	if err := a.EnsureSchema(ctx); err != nil {
+		return err
+	}
+	if err := refuseRealConnections(ctx, cfg, a.DB); err != nil {
 		return err
 	}
 	var lc net.ListenConfig

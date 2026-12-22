@@ -1,13 +1,14 @@
 import { defineWidget, noSettings } from '@/shared/board';
-import { MyGoalsTile } from '../MyGoalsTile';
-import { noBudget } from './noBudget';
+import { MyGoalsPreview, MyGoalsTile } from '../MyGoalsTile';
+import { noGoals } from './noGoals';
 
 export const myGoalsWidget = defineWidget({
   id: 'goals.mine',
   name: 'My goals',
-  sizes: ['2x3', '3x3', '2x2', '1x3'],
+  sizes: ['2x1', '1x1', '2x2'],
   isPersonal: true,
   parse: noSettings,
-  emptyState: noBudget,
+  emptyState: noGoals,
+  Preview: MyGoalsPreview,
   Component: MyGoalsTile,
 });

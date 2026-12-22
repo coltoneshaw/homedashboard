@@ -244,7 +244,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
-        docker-build docker-run docker-down clean
+        docker-build docker-run docker-down compose-smoke smoke-guard clean
 
 help: ## List targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -470,6 +470,47 @@ build: ui-build ## Build bin/homedashboard and bin/homedashboard-migrate (fronte
 
 build-linux: ui-build ## Cross-build linux/amd64 into bin/linux-amd64/
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/linux-amd64/ ./cmd/...
+
+# The deploy stack, built from this checkout and driven end to end over HTTP
+# (internal/composesmoke): up with the staging overlay, first-boot setup code,
+# a claimed second device, YNAB and Google through the stand-ins, a restart,
+# down -v. It needs Docker, is not in `make check` and runs in CI as its own
+# job.
+#
+# It runs under a project of its own and on ports the kernel gives it. The
+# guard below refuses, with or without WORKER, a SMOKE_PROJECT that does not
+# start with homedashboard-smoke- (so never the deploy stack's
+# homedashboard-deploy, the dev database's homedashboard or the test
+# database's homedashboard-test) or has anything but lower-case letters,
+# digits and hyphens, and a SMOKE_PORT or SMOKE_MOCK_PORT that is not a port,
+# is one of the stacks' own (8080, 8501, 5173, 5432, 5450, 8590) or is the
+# other's. COMPOSE_PROJECT_NAME from outside is dropped: the test names the
+# project itself with -p. Left empty, the project is homedashboard-smoke- and
+# a random suffix, and the ports are free ones.
+#
+# The checks are make functions ending in $(error), written into the recipe
+# of compose-smoke itself, so -n, -k, -j and -o cannot run the command
+# without them. smoke-guard runs them early.
+SMOKE_PROJECT   ?=
+SMOKE_PORT      ?=
+SMOKE_MOCK_PORT ?=
+override SMOKE_PROJECT   := $(SMOKE_PROJECT)
+override SMOKE_PORT      := $(SMOKE_PORT)
+override SMOKE_MOCK_PORT := $(SMOKE_MOCK_PORT)
+override SMOKE_OWN_PORTS := 8080 8501 5173 5432 5450 8590
+smoke-check = $(strip \
+  $(if $(SMOKE_PROJECT),$(if $(and $(call exact,$(SMOKE_PROJECT)),$(filter homedashboard-smoke-%,$(SMOKE_PROJECT)),$(if $(call drop-chars,$(SMOKE_PROJECT),$(LOWER) $(DIGITS) -),,yes),$(if $(word 41,$(call spread,$(SMOKE_PROJECT),$(LOWER) $(DIGITS) -)),,yes)),,$(error SMOKE_PROJECT must start with homedashboard-smoke- and hold only lower-case letters, digits and hyphens (at most 40 characters), got '$(SMOKE_PROJECT)'. It is never the deploy stack's name. Unset it for a random one))) \
+  $(if $(SMOKE_PORT),$(if $(call is-port,$(SMOKE_PORT)),,$(error SMOKE_PORT is not a port number, got '$(SMOKE_PORT)'. Unset it for a free one))) \
+  $(if $(SMOKE_MOCK_PORT),$(if $(call is-port,$(SMOKE_MOCK_PORT)),,$(error SMOKE_MOCK_PORT is not a port number, got '$(SMOKE_MOCK_PORT)'. Unset it for a free one))) \
+  $(if $(filter $(SMOKE_OWN_PORTS),$(SMOKE_PORT) $(SMOKE_MOCK_PORT)),$(error SMOKE_PORT and SMOKE_MOCK_PORT cannot be one of $(SMOKE_OWN_PORTS), which other stacks use. Unset them for free ports)) \
+  $(if $(and $(SMOKE_PORT),$(filter $(SMOKE_PORT),$(SMOKE_MOCK_PORT))),$(error SMOKE_PORT and SMOKE_MOCK_PORT are the same port)))
+
+smoke-guard:
+	@$(smoke-check)
+
+compose-smoke: smoke-guard ## The deploy stack end to end: first boot, claim, connect, restart (needs Docker; own project and free ports)
+	@$(smoke-check)env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE COMPOSE_SMOKE_PROJECT='$(SMOKE_PROJECT)' COMPOSE_SMOKE_PORT='$(SMOKE_PORT)' COMPOSE_SMOKE_MOCK_PORT='$(SMOKE_MOCK_PORT)' \
+	  go test -tags composesmoke -count=1 -timeout 15m -v ./internal/composesmoke/
 
 docker-build: ## Build the container image ($(IMAGE))
 	docker build --build-arg VERSION=$(VERSION) -t $(IMAGE) .

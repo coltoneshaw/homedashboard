@@ -23,7 +23,10 @@ services:
     image: ${MOCK_IMAGE:-homedashboard-mock:latest}
     restart: unless-stopped
     ports:
-      - "${MOCK_PORT:-8501}:8501"
+      # Loopback by default: the sign-in page approves itself, so it is not
+      # offered to the network. MOCK_BIND=0.0.0.0 to reach it from another
+      # machine, or put a proxy in front.
+      - "${MOCK_BIND:-127.0.0.1}:${MOCK_PORT:-8501}:8501"
     read_only: true
     security_opt:
       - no-new-privileges:true

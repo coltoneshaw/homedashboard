@@ -436,7 +436,7 @@
         },
         {
           "id": "goals.kept",
-          "name": "Goals behind the PIN",
+          "name": "Kept goals",
           "sizes": [
             "1x1",
             "2x1"
@@ -451,10 +451,9 @@
           "id": "goals.mine",
           "name": "My goals",
           "sizes": [
-            "2x3",
-            "3x3",
-            "2x2",
-            "1x3"
+            "2x1",
+            "1x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
