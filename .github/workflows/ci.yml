@@ -19,19 +19,6 @@ concurrency:
 jobs:
   go:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
-        env:
-          POSTGRES_USER: homedashboard
-          POSTGRES_PASSWORD: homedashboard
-          POSTGRES_DB: homedashboard
-        ports: ["5440:5432"]
-        options: >-
-          --health-cmd "pg_isready -U homedashboard -d homedashboard"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v7
 
@@ -45,8 +32,9 @@ jobs:
           path: .tools
           key: tools-${{ runner.os }}-${{ hashFiles('Makefile', 'go.mod') }}
 
-      # fmt-check, vet, lint, types-check, and test (race) against the service
-      # database, including the migration round trip with rows in the tables.
+      # fmt-check, vet, lint, types-check, and test (race). make test starts
+      # the same in-memory test Postgres it starts on a laptop (compose.yaml,
+      # test-db), including for the migration round trip with rows in the tables.
       - run: make ci-go
 
       - run: make vuln

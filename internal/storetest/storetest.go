@@ -7,10 +7,16 @@
 // template is shared by every package's tests and every run, and is rebuilt
 // by whoever first notices the migrations changed.
 //
-// TEST_DATABASE_URL must point at a Postgres the tests may create databases
-// on. The Makefile sets it to the compose database (`make db-up`) and CI to its
-// service container. When it is unset the test FAILS rather than skips: a
-// silent skip reports green for a suite that never ran.
+// TEST_DATABASE_URL must point at a test Postgres: the compose service
+// test-db, which `make test` starts, here and in CI. Without WORKER that is
+// one server every checkout shares; a worker has one of its own. Each test's
+// database is its own, named for when it was made, and a run sweeps away what
+// a killed run left behind (sweep). A test refuses any server whose
+// cluster_name is not exactly the one TEST_DB_CLUSTER names (DefaultCluster
+// when unset), so it can never make its databases on the dev server and the
+// family's data, nor on another worker's test server.
+// When it is unset the test FAILS rather than skips: a silent skip reports
+// green for a suite that never ran.
 package storetest
 
 import (
@@ -20,6 +26,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -52,15 +60,139 @@ func OpenUnmigrated(t *testing.T) *store.DB {
 	return openScratch(t, clock.System(), "")
 }
 
-// adminURL is the Postgres the tests may create databases on.
+// DefaultCluster is the cluster_name of the shared test server (compose.yaml,
+// test-db). A worker's own server is named DefaultCluster + "-w<N>", and the
+// Makefile hands that name to the tests in TEST_DB_CLUSTER. A server whose
+// name is not the expected one is not one the tests may use.
+const DefaultCluster = "homedashboard-test"
+
+// wantCluster is the cluster_name the tests expect, from the value of
+// TEST_DB_CLUSTER: DefaultCluster when it is empty.
+func wantCluster(env string) string {
+	if env == "" {
+		return DefaultCluster
+	}
+	return env
+}
+
+// isTestServer refuses unless got, the server's cluster_name, is exactly
+// want. want itself must name a test server, DefaultCluster or a name that
+// starts with DefaultCluster + "-", so a stray TEST_DB_CLUSTER cannot declare
+// some other server one.
+func isTestServer(got, want string) error {
+	if want != DefaultCluster && !strings.HasPrefix(want, DefaultCluster+"-") {
+		return fmt.Errorf("TEST_DB_CLUSTER is %q, which does not name a test server (want %q or %q followed by a suffix): "+
+			"use `make test`, or export TEST_DB_CLUSTER as the Makefile does", want, DefaultCluster, DefaultCluster+"-")
+	}
+	if got != want {
+		return fmt.Errorf("TEST_DATABASE_URL is not the test server it should be (cluster_name %q, want %q): "+
+			"the tests make and drop databases, and will not do it on a server that may hold real data or another worker's tests. "+
+			"Use `make test`, or export TEST_DATABASE_URL and TEST_DB_CLUSTER as the Makefile does (make ports)", got, want)
+	}
+	return nil
+}
+
+var (
+	checkOnce sync.Once
+	errCheck  error
+)
+
+// scratchPrefix starts the name of every test's database; the Unix time it
+// was made follows, then a random part.
+const scratchPrefix = "test_"
+
+// staleAfter is how old a test database must be before a run takes it for
+// one a killed run left behind. No test runs this long, and every checkout
+// shares the server, so anything younger may be another run's.
+const staleAfter = 2 * time.Hour
+
+// adminURL is the Postgres the tests may create databases on, once it has
+// said it is a test server.
 func adminURL(t *testing.T) string {
 	t.Helper()
 	admin := os.Getenv("TEST_DATABASE_URL")
 	if admin == "" {
-		t.Fatal("TEST_DATABASE_URL is not set: run `make db-up` and use `make test`, " +
-			"or export it to a Postgres the tests may create databases on")
+		t.Fatal("TEST_DATABASE_URL is not set: use `make test`, " +
+			"or start the test server with `make test-db-up` and export TEST_DATABASE_URL and TEST_DB_CLUSTER as the Makefile does")
+	}
+	checkOnce.Do(func() {
+		if errCheck = checkTestServer(admin); errCheck == nil {
+			errCheck = sweep(admin, time.Now())
+		}
+	})
+	if errCheck != nil {
+		t.Fatal(errCheck)
 	}
 	return admin
+}
+
+// sweep drops the test databases a killed run left behind: those made more
+// than staleAfter ago that nobody is connected to. Templates are kept: one
+// built from other migrations may be another checkout's.
+func sweep(admin string, now time.Time) error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		return fmt.Errorf("connect to TEST_DATABASE_URL: %w", err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	rows, err := conn.Query(ctx, `
+		SELECT datname FROM pg_database d
+		WHERE datname LIKE 'test\_%'
+		  AND NOT EXISTS (SELECT 1 FROM pg_stat_activity a WHERE a.datname = d.datname)`)
+	if err != nil {
+		return fmt.Errorf("list test databases: %w", err)
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("list test databases: %w", err)
+	}
+	for _, name := range names {
+		made, ok := madeAt(name)
+		if !ok || now.Sub(made) < staleAfter {
+			continue
+		}
+		// Without FORCE: a run that has connected since keeps its database,
+		// and the refusal is not an error; the next sweep tries again.
+		_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize())
+	}
+	return nil
+}
+
+// madeAt reads the time a test database was made from its name; false for
+// a name that does not hold one.
+func madeAt(name string) (time.Time, bool) {
+	rest, ok := strings.CutPrefix(name, scratchPrefix)
+	if !ok {
+		return time.Time{}, false
+	}
+	stamp, _, ok := strings.Cut(rest, "_")
+	if !ok {
+		return time.Time{}, false
+	}
+	secs, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return time.Unix(secs, 0), true
+}
+
+// checkTestServer refuses a server that is not a test server: the dev
+// database, or anything else a stray TEST_DATABASE_URL points at.
+func checkTestServer(admin string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		return fmt.Errorf("connect to TEST_DATABASE_URL: %w (is `make test-db-up` running?)", err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	var cluster string
+	if err := conn.QueryRow(ctx, `SELECT current_setting('cluster_name')`).Scan(&cluster); err != nil {
+		return fmt.Errorf("ask TEST_DATABASE_URL what it is: %w", err)
+	}
+	return isTestServer(cluster, wantCluster(os.Getenv("TEST_DB_CLUSTER")))
 }
 
 // urlFor is the admin URL pointed at another database on the same server.
@@ -94,7 +226,7 @@ func template(t *testing.T) string {
 		errTemplate = buildTemplate(admin, templateName, func(database string) string { return urlFor(t, admin, database) })
 	})
 	if errTemplate != nil {
-		t.Fatalf("build the template database: %v (is `make db-up` running?)", errTemplate)
+		t.Fatalf("build the template database: %v (is `make test-db-up` running?)", errTemplate)
 	}
 	return templateName
 }
@@ -155,13 +287,13 @@ func openScratch(t *testing.T, clk clock.Clock, from string) *store.DB {
 	t.Helper()
 	admin := adminURL(t)
 
-	name := "test_" + randomSuffix(t)
+	name := scratchPrefix + strconv.FormatInt(time.Now().Unix(), 10) + "_" + randomSuffix(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 
 	conn, err := pgx.Connect(ctx, admin)
 	if err != nil {
-		t.Fatalf("connect to TEST_DATABASE_URL: %v (is `make db-up` running?)", err)
+		t.Fatalf("connect to TEST_DATABASE_URL: %v (is `make test-db-up` running?)", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	create := "CREATE DATABASE " + pgx.Identifier{name}.Sanitize()

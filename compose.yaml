@@ -1,19 +1,15 @@
-# Local development database, and nothing else: the server runs on the host
-# under air, because rebuilding a container per edit is friction with no
-# payoff. The deployable stack (app + database) is deploy/compose.yml.
+# Local development database, and the tests' own Postgres: the server runs on
+# the host under air, because rebuilding a container per edit is friction
+# with no payoff. The deployable stack (app + database) is deploy/compose.yml.
 name: homedashboard
 
 services:
   db:
-    image: postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_USER: homedashboard
       POSTGRES_PASSWORD: homedashboard
       POSTGRES_DB: homedashboard
-    # Several checkouts share this one server, and each `make test` opens a
-    # scratch database per test with a pool of its own, under -race. The
-    # default of 100 connections runs out when a few of them overlap.
-    command: postgres -c max_connections=400
     ports:
       # Loopback only: a dev database with a hardcoded password has no business
       # on 0.0.0.0. The host port dodges a system Postgres (see DB_PORT in the
@@ -29,6 +25,39 @@ services:
       timeout: 3s
       retries: 20
       start_period: 2s
+
+  # The tests' Postgres, never the one above, started by `make test` as a
+  # compose project of its own, so nothing done to the dev database touches
+  # it and nothing a test does can reach the dev data. Without WORKER it is
+  # one server shared by every checkout (project homedashboard-test, port
+  # 5450); a worker gets its own (homedashboard-test-w<N>, 5460+N), named and
+  # numbered by the Makefile. Each test makes a database of its own on it and
+  # drops it (internal/storetest). It keeps everything in memory and skips
+  # every flush: a crash or a restart loses only test databases, and it
+  # starts empty. cluster_name is how storetest knows it is the test server
+  # it was told to use (TEST_DB_CLUSTER); it refuses any other.
+  test-db:
+    profiles: [test]
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_USER: homedashboard
+      POSTGRES_PASSWORD: homedashboard
+      POSTGRES_DB: homedashboard
+    # Each test opens a scratch database with a pool of its own, under -race;
+    # the default of 100 connections runs out.
+    command: >-
+      postgres -c cluster_name=${TEST_DB_CLUSTER:-homedashboard-test} -c max_connections=400
+      -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    tmpfs:
+      - /var/lib/postgresql
+    ports:
+      - "127.0.0.1:${TEST_DB_PORT:-5450}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U homedashboard -d homedashboard"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+      start_period: 1s
 
 volumes:
   pgdata:
