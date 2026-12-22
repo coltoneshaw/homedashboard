@@ -448,10 +448,11 @@ worker-guard:
 # -j and -o cannot run the command without it.
 # MAKEFLAGS=HOUSEHOLD_OK=yes in the environment would give HOUSEHOLD_OK the
 # origin "command line", so a top-level make (MAKELEVEL 0) refuses it. Read at
-# parse time, before make rewrites MAKEFLAGS. The db-recreate sub-make has
+# parse time from make's own starting environment (/proc, Linux), because newer
+# make versions export the command-line variables back to $(shell) as MAKEFLAGS. The db-recreate sub-make has
 # MAKELEVEL 1 and legitimately inherits a command-line opt-in.
 ifeq ($(MAKELEVEL),0)
-ifneq ($(findstring HOUSEHOLD_OK,$(shell printenv MAKEFLAGS)),)
+ifneq ($(findstring HOUSEHOLD_OK,$(shell tr '\0' '\n' < /proc/$$PPID/environ 2>/dev/null | grep -a '^MAKEFLAGS=')),)
 $(error HOUSEHOLD_OK is in the MAKEFLAGS environment variable. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only)
 endif
 endif
