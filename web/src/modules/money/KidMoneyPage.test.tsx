@@ -59,6 +59,17 @@ describe('KidMoneyPage', () => {
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
   });
 
+  it('draws one filled cell per day left on the Days left tile', async () => {
+    const kid = { ...moneyKid(), daysLeft: 11 };
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => kid },
+    });
+    const row = await screen.findByRole('img', { name: '11 days left this month: 11 of 11' });
+    expect(row.children).toHaveLength(11);
+    for (const cell of row.children) expect(cell).toHaveAttribute('data-filled');
+  });
+
   it('scales the left-over bars to the highest month', async () => {
     renderModule(moneyModule, {
       at: AT,

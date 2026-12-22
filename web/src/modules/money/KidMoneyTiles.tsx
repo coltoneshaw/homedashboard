@@ -3,7 +3,6 @@ import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import { Badge, barMaxPx, BigNumber, MarkRow, PaceBar, Ring, Segments, Text } from '@/shared/ds';
-import { addDays } from '@/lib/dates';
 import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
 import { monthName } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
@@ -23,13 +22,6 @@ function nextMonthFirst(day: string): string {
   const next = monthIndexOf(day) + 1;
   const month = String((next % 12) + 1).padStart(2, '0');
   return `${String(Math.floor(next / 12))}-${month}-01`;
-}
-
-/**
-How many days the month of a day has.
-*/
-function daysInMonth(day: string): number {
-  return Number(addDays(nextMonthFirst(day), -1).slice(8, 10));
 }
 
 const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
@@ -320,14 +312,13 @@ export function KidDaysLeftTile() {
       {...NO_SPENDING}
     >
       {(data) => {
-        const total = Math.max(data.daysLeft, daysInMonth(today));
         return (
           <Stack gap="sm" flex={1} justify="space-between">
             <BigNumber big={String(data.daysLeft)} small="to go" />
             <Segments
               size="sm"
-              total={total}
-              filled={Math.min(data.daysLeft, total)}
+              total={data.daysLeft}
+              filled={data.daysLeft}
               label={`${data.daysLeft} days left this month`}
               {...(color ? { color } : {})}
             />
