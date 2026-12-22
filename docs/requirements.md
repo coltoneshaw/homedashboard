@@ -18,10 +18,10 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 |---|---|---|
 | D-1 | The budget is mid-migration from YNAB to Actual. Build against YNAB first, behind a provider interface so Actual can replace it | Decided |
 | D-2 | Todoist is no longer in use. Tasks must be easy for the whole family and must not need extra subscriptions | Decided |
-| D-3 | Tasks are built into the dashboard's own database, with optional Google Tasks sync later | Proposed |
+| D-3 | Tasks are built into the dashboard's own database, with optional Google Tasks sync later | Decided |
 | D-4 | Apple Reminders is skipped (no server API) | Proposed |
 | D-5 | Built from the owner's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
-| D-7 | The existing `household` Go app (kids' Plex review queue) is pulled into this dashboard as a module | Decided |
+| D-7 | The existing `household` Go app (kids' Plex review queue) is not moved into this dashboard. Its review queue starts empty (MOV-5) | Decided |
 | D-8 | Hostname is supplied at deploy time (placeholder `home.example.com` in the repo) | Decided |
 | D-6 | First deliverable is a plan, no code until it is agreed | Decided |
 
@@ -187,7 +187,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| TDY-1 | Today is one board of widgets the whole family shares. It does not change layout by time of day and there is no Today per person | 22 December | Decided |
+| TDY-1 | Today is one board of widgets the whole family shares. The board is fixed: it does not change layout by time of day, and there is no Today per person. A widget may carry its own show times (a tile that shows only at set days and hours, COL-119) | 22 December | Decided |
 | TDY-2 | A parent's own page also shows what is waiting on them as a parent | 22 December | Decided |
 | TDY-3 | A parent can make, name and remove their own boards for the 28th | 22 December | Decided |
 
