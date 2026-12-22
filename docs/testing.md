@@ -13,6 +13,8 @@ How this project is tested, what each kind of test is for, and where a new one g
 | Schemes | both | yes | the rules themselves: every table, query, migration, catalogue entry and theme |
 | Browser | `make ui-e2e` | CI only | what only the real binary in a real browser shows |
 
+While working, `make ui-test-changed` runs only the frontend tests that import what this branch changed against origin/main. It is not the gate: `make ui-test` runs everything.
+
 ## 2. Go
 
 - Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbors do not matter.
