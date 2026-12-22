@@ -38,6 +38,17 @@ describe('RowList', () => {
     expect(screen.getByText('And 3 more')).toBeVisible();
   });
 
+  it('does not count a row left out by a condition', () => {
+    const hasCar = Number('0') > 0;
+    renderUi(
+      <RowList label="Pots" total={3}>
+        <ListRow name="Holiday" />
+        {hasCar && <ListRow name="Car" />}
+      </RowList>,
+    );
+    expect(screen.getByText('And 2 more')).toBeVisible();
+  });
+
   it('says nothing more when every row is shown', () => {
     renderUi(
       <RowList label="Pots" total={1}>

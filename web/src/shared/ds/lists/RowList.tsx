@@ -28,7 +28,7 @@ The list in a list tile, and "And N more" under it when rows were left out.
 Pass the rows that fit (see rowsForSize) and the full count as `total`.
 */
 export function RowList({ label, total, children, isSpread = false }: RowListProperties) {
-  const hidden = total === undefined ? 0 : total - Children.count(children);
+  const hidden = total === undefined ? 0 : total - Children.toArray(children).length;
   return (
     <>
       <Stack

@@ -374,7 +374,7 @@ export function DesignPage() {
               use="The rows of a list tile: a name, a detail, a value at the end, and 'And N more' when the tile is too small for them all. rowsForSize says how many fit; countOf says '1 transaction' or '3 transactions'."
             >
               <RowList label="Pots" total={5}>
-                {['Holiday', 'Car'].slice(0, rowsForSize('2x1', [2, 7, 11])).map((name, index) => (
+                {['Holiday', 'Car'].slice(0, rowsForSize('2x1', [3, 7, 11])).map((name, index) => (
                   <ListRow
                     key={name}
                     name={name}

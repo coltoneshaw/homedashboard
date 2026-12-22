@@ -1,4 +1,4 @@
-import { Box, Group, Stack } from '@mantine/core';
+import { Box, Group } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Text } from '../base/Text';
 
@@ -8,7 +8,7 @@ interface ListRowProperties {
   */
   name: string;
   /**
-  A smaller line under the name.
+  Quiet words beside the value; hidden on the narrowest screens.
   */
   detail?: string;
   /**
@@ -29,15 +29,15 @@ export function ListRow({ name, detail, value, children }: ListRowProperties) {
   return (
     <Box role="listitem">
       <Group justify="space-between" wrap="nowrap" gap="sm">
-        <Stack gap={0}>
-          <Text kind="strong">{name}</Text>
+        <Text kind="strong">{name}</Text>
+        <Group gap="sm" wrap="nowrap">
           {detail ? (
-            <Text size="sm" tone="quiet">
+            <Text size="sm" tone="quiet" visibleFrom="xs">
               {detail}
             </Text>
           ) : null}
-        </Stack>
-        {value}
+          {value}
+        </Group>
       </Group>
       {children}
     </Box>
