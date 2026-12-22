@@ -31,6 +31,26 @@ describe('a board that counts its own columns', () => {
     expect(css).toMatch(rule);
   });
 
+  // The rule at each width must leave out a board whose most is lower than its columns.
+  it.each([
+    [4, 79, false],
+    [4, 95, false],
+    [5, 95, false],
+    [5, 79, true],
+    [6, 95, true],
+    [3, 63, false],
+    [3, 47, true],
+    [1, 31, false],
+  ])('a board that takes at most %i, at %iem, gets the wider rule: %s', (most, width, applies) => {
+    const rule = new RegExp(
+      String.raw`@container board \(min-width: ${width}em\)\s*\{\s*([^{]*)\{`,
+    ).exec(css);
+    const selector = rule?.[1] ?? '';
+    const listed = [...selector.matchAll(/\[data-most='(\d)'\]/g)].map((m) => Number(m[1]));
+    const reached = selector.includes(':not(') ? !listed.includes(most) : listed.includes(most);
+    expect(reached).toBe(applies);
+  });
+
   it('never makes a row shorter than one unit', () => {
     const block = /\.grid\[data-fill\]\[data-rows='fit'\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(block).toMatch(/grid-auto-rows:\s*minmax\(\s*var\(--tile-unit\),/);
