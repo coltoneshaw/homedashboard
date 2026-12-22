@@ -2,7 +2,6 @@ import { IconWallet } from '@tabler/icons-react';
 import { defineModule } from '@/shared/board';
 import { moneyMetrics } from './metrics';
 import { MoneyAdmin } from './MoneyAdmin';
-import { KidMoneyPage } from './KidMoneyPage';
 import { MoneyPage } from './MoneyPage';
 import {
   approvalsWidget,
@@ -30,10 +29,7 @@ export const moneyModule = defineModule({
   id: 'money',
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
-  routes: [
-    { path: '/money', Component: MoneyPage },
-    { path: '/money/kid/:personId', Component: KidMoneyPage },
-  ],
+  routes: [{ path: '/money', Component: MoneyPage }],
   widgets: [
     budgetWidget,
     approvalsWidget,

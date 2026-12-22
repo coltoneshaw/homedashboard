@@ -1,13 +1,14 @@
-import { screen, within } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetBoards } from '@/shared/board';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { moneyKid } from '@/test/wireFixtures';
+import { moneyBudget, moneyKid, session } from '@/test/wireFixtures';
 import { moneyModule } from './module';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
-const AT = '/money/kid/3';
+const AT = '/money';
+const asFi = () => session({ kind: 'pin', canAdmin: false, role: 'kid', personId: 3 });
 
 function wordsOnScreen(): string {
   const copy = document.body.cloneNode(true) as HTMLElement;
@@ -23,8 +24,8 @@ function kidWithout(...left: ('goal' | 'spending' | 'family')[]) {
   const { goal, spending, ...rest } = kid;
   return {
     ...rest,
-    ...(left.includes('goal') ? {} : { goal }),
-    ...(left.includes('spending') ? {} : { spending }),
+    ...(!left.includes('goal') && { goal }),
+    ...(!left.includes('spending') && { spending }),
     family: left.includes('family') ? [] : rest.family,
   };
 }
@@ -35,7 +36,10 @@ describe('KidMoneyPage', () => {
   });
 
   it("draws Fi's own goal, spending money and the family's goals as shares and words", async () => {
-    renderModule(moneyModule, { at: AT, api: { 'GET /money/kid': () => moneyKid() } });
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
     expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(screen.getByText('Done around Jul')).toBeVisible();
@@ -50,7 +54,10 @@ describe('KidMoneyPage', () => {
   });
 
   it('scales the left-over bars to the highest month', async () => {
-    renderModule(moneyModule, { at: AT, api: { 'GET /money/kid': () => moneyKid() } });
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
     const nov = await screen.findByRole('img', { name: 'Nov: 8 percent kept' });
     const oct = screen.getByRole('img', { name: 'Oct: 15 percent kept' });
     // The highest month is the tallest it gets; the other is in proportion.
@@ -59,7 +66,10 @@ describe('KidMoneyPage', () => {
   });
 
   it('never shows an amount, a "Show the numbers" button or a sibling or budget', async () => {
-    renderModule(moneyModule, { at: AT, api: { 'GET /money/kid': () => moneyKid() } });
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
     await screen.findByText('A little behind');
     expect(wordsOnScreen()).not.toMatch(currency);
     expect(screen.queryByRole('button', { name: /show the numbers/i })).toBeNull();
@@ -70,6 +80,7 @@ describe('KidMoneyPage', () => {
     renderModule(moneyModule, {
       at: AT,
       api: {
+        'GET /session': asFi,
         'GET /money/kid': () => kidWithout('goal', 'spending', 'family'),
       },
     });
@@ -83,7 +94,7 @@ describe('KidMoneyPage', () => {
   it('draws what the server sent when the kid has only a goal', async () => {
     renderModule(moneyModule, {
       at: AT,
-      api: { 'GET /money/kid': () => kidWithout('spending') },
+      api: { 'GET /session': asFi, 'GET /money/kid': () => kidWithout('spending') },
     });
     expect(await screen.findByText('A little behind')).toBeVisible();
     expect(screen.getAllByText('No spending money yet').length).toBeGreaterThan(0);
@@ -92,7 +103,7 @@ describe('KidMoneyPage', () => {
   it('says the tiles did not load when the server fails, without a raw error', async () => {
     renderModule(moneyModule, {
       at: AT,
-      api: { 'GET /money/kid': () => refuse(500, 'The disk is on fire') },
+      api: { 'GET /session': asFi, 'GET /money/kid': () => refuse(500, 'The disk is on fire') },
     });
     const found = await screen.findAllByText('This did not load');
     expect(found.length).toBeGreaterThan(0);
@@ -103,7 +114,7 @@ describe('KidMoneyPage', () => {
     renderModule(moneyModule, {
       who: 'wall',
       at: AT,
-      api: { 'GET /money/kid': () => refuse(403, 'Fi only') },
+      api: { 'GET /session': asFi, 'GET /money/kid': () => refuse(403, 'Fi only') },
     });
     const found = await screen.findAllByText('Not shown here');
     expect(found.length).toBeGreaterThan(0);
@@ -111,9 +122,21 @@ describe('KidMoneyPage', () => {
     expect(wordsOnScreen()).not.toContain('Fi only');
   });
 
-  it('names nobody for an address that is not a kid', async () => {
-    renderModule(moneyModule, { at: '/money/kid/1', api: { 'GET /money/kid': () => moneyKid() } });
-    const page = await screen.findByText('Nobody here by that name');
-    expect(within(page.closest('main') ?? document.body).queryByText('A little behind')).toBeNull();
+  it("keeps the parents' Money page for a parent and never asks for a kid's read", async () => {
+    const asked: string[] = [];
+    renderModule(moneyModule, {
+      at: AT,
+      api: {
+        'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+        'GET /money/kid': () => {
+          asked.push('kid');
+          return moneyKid();
+        },
+        'GET /money/budget': () => moneyBudget(),
+      },
+    });
+    expect(await screen.findByRole('list', { name: 'Budget by category' })).toBeVisible();
+    expect(asked).toEqual([]);
+    expect(screen.queryByText('A little behind')).toBeNull();
   });
 });

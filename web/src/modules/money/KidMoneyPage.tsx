@@ -1,5 +1,5 @@
-import { Link, useParams } from 'react-router';
-import { BoardPage, Page, useFamily } from '@/shared/board';
+import { Link } from 'react-router';
+import { BoardPage, useFamily } from '@/shared/board';
 import type { Placement } from '@/shared/board';
 import { Button, PersonAvatar } from '@/shared/ds';
 
@@ -25,32 +25,22 @@ A kid's own Money screen: only their own saving goal and spending money and
 the family's shared goals, in percentages and words. The server decides what
 is sent; this page draws all of it and hides none.
 */
-export function KidMoneyPage() {
-  const { personId } = useParams();
+export function KidMoneyPage({ personId }: { personId: number }) {
   const { people } = useFamily();
-  const kid = people.find((person) => String(person.id) === personId && person.isKid);
-  if (!kid) {
-    return (
-      <Page title="Nobody here by that name">
-        <Button component={Link} to="/today">
-          Back to Today
-        </Button>
-      </Page>
-    );
-  }
+  const kid = people.find((person) => person.id === personId);
   return (
     <BoardPage
-      key={kid.id}
-      board={`money.kid.${kid.id}`}
+      key={personId}
+      board={`money.kid.${String(personId)}`}
       defaults={defaults}
-      title={`${kid.name}'s money`}
-      lead={<PersonAvatar name={kid.name} color={kid.color} size="xl" />}
+      title={`${kid?.name ?? 'My'}'s money`}
+      {...(kid ? { lead: <PersonAvatar name={kid.name} color={kid.color} size="xl" /> } : {})}
       actions={
         <Button component={Link} to="/today">
           Back to Today
         </Button>
       }
-      personId={kid.id}
+      personId={personId}
     />
   );
 }
