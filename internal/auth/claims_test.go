@@ -15,26 +15,31 @@ func TestClientIPReadsForwardedForFromTheRight(t *testing.T) {
 		c.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("10.42.0.0/16")}
 	})
 	for _, tc := range []struct {
-		name, remote, forwarded, want string
+		name, remote, want string
+		forwarded []string
 	}{
-		{"no proxy, the peer", "203.0.113.5:4000", "198.51.100.1", "203.0.113.5"},
-		{"a proxy with no header", proxyAddr, "", "10.42.0.7"},
-		{"one entry", proxyAddr, "198.51.100.1", "198.51.100.1"},
-		{"the client wrote a first entry", proxyAddr, "1.2.3.4, 198.51.100.1", "198.51.100.1"},
-		{"a proxy chain", proxyAddr, "198.51.100.1, 10.42.0.9", "198.51.100.1"},
-		{"the client wrote and a chain follows", proxyAddr, "1.2.3.4, 198.51.100.1, 10.42.0.9, 10.42.0.8", "198.51.100.1"},
-		{"only proxies", proxyAddr, "10.42.0.3, 10.42.0.9", "10.42.0.3"},
-		{"not an address", proxyAddr, "198.51.100.1, nonsense", "10.42.0.7"},
-		{"v4 in v6", proxyAddr, "::ffff:198.51.100.1", "198.51.100.1"},
-		{"v6", proxyAddr, "2001:db8::1", "2001:db8::1"},
+		{"no proxy, the peer", "203.0.113.5:4000", "203.0.113.5", []string{"198.51.100.1"}},
+		{"a proxy with no header", proxyAddr, "10.42.0.7", nil},
+		{"one entry", proxyAddr, "198.51.100.1", []string{"198.51.100.1"}},
+		{"the client wrote a first entry", proxyAddr, "198.51.100.1", []string{"1.2.3.4, 198.51.100.1"}},
+		{"a proxy chain", proxyAddr, "198.51.100.1", []string{"198.51.100.1, 10.42.0.9"}},
+		{"the client wrote and a chain follows", proxyAddr, "198.51.100.1", []string{"1.2.3.4, 198.51.100.1, 10.42.0.9, 10.42.0.8"}},
+		{"only proxies", proxyAddr, "10.42.0.3", []string{"10.42.0.3, 10.42.0.9"}},
+		{"not an address", proxyAddr, "10.42.0.7", []string{"198.51.100.1, nonsense"}},
+		{"v4 in v6", proxyAddr, "198.51.100.1", []string{"::ffff:198.51.100.1"}},
+		{"two lines, the client first", proxyAddr, "198.51.100.1", []string{"1.2.3.4", "198.51.100.1"}},
+		{"two lines, a spoofed first line and a chain", proxyAddr, "198.51.100.1", []string{"9.9.9.9, 8.8.8.8", "198.51.100.1, 10.42.0.9"}},
+		{"two lines, only proxies", proxyAddr, "10.42.0.3", []string{"10.42.0.3", "10.42.0.9"}},
+		{"two lines from an untrusted peer", "203.0.113.5:4000", "203.0.113.5", []string{"1.2.3.4", "5.6.7.8"}},
+		{"v6", proxyAddr, "2001:db8::1", []string{"2001:db8::1"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			header := func(name string) string {
+			header := func(name string) []string {
 				if name == "X-Forwarded-For" {
 					return tc.forwarded
 				}
-				return ""
+				return nil
 			}
 			if got := f.svc.ClientIP(tc.remote, header); got != tc.want {
 				t.Fatalf("ClientIP = %q, want %q", got, tc.want)

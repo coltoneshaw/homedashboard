@@ -214,9 +214,10 @@ func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, er
 // trusted proxy, the one it is forwarding for. A proxy appends the address it
 // saw to X-Forwarded-For, and everything before that is whatever the client
 // wrote, so the list is read from the right and the first address that is not
-// a trusted proxy is the client. A list of nothing but proxies is the
+// a trusted proxy is the client. Every X-Forwarded-For line counts, joined in
+// order, because a proxy may add a line of its own instead of appending. A list of nothing but proxies is the
 // leftmost of them; one with an entry that is not an address is the peer's.
-func (s *Service) ClientIP(remoteAddr string, header func(name string) string) string {
+func (s *Service) ClientIP(remoteAddr string, header func(name string) []string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
 		host = remoteAddr
@@ -224,7 +225,7 @@ func (s *Service) ClientIP(remoteAddr string, header func(name string) string) s
 	if header == nil || !s.trusted(remoteAddr) {
 		return host
 	}
-	entries := strings.Split(header("X-Forwarded-For"), ",")
+	entries := strings.Split(strings.Join(header("X-Forwarded-For"), ","), ",")
 	var leftmost string
 	for i := len(entries) - 1; i >= 0; i-- {
 		addr, err := netip.ParseAddr(strings.TrimSpace(entries[i]))

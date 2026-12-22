@@ -1,0 +1,285 @@
+package chores
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+const (
+	eventTicked   = ID + ".ticked"
+	eventUnticked = ID + ".unticked"
+
+	// starSource is what the ledger says the stars are for.
+	starSource = "chore"
+
+	spentSentence = "Those stars are already spent."
+	laterSentence = "Only a parent can undo this now."
+)
+
+// registerTickRoutes wires the wall's reads and writes.
+func (s *Service) registerTickRoutes(api huma.API) {
+	huma.Register(api, kit.Op("get-chores", http.MethodGet, "/chores", "The jobs for a week", "Chores", auth.CapWall,
+		kit.Describe("Each person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.")),
+		s.getBoard)
+	huma.Register(api, kit.Op("tick-chore", http.MethodPut, "/chores/jobs/{id}/done", "Tick a job", "Chores", auth.CapWall,
+		kit.Describe("Somebody has to be signed in. A kid ticks their own jobs and grabs for themselves; a parent may tick any "+
+			"job and name who did a grab. Ticking a job that is done answers it as it is."),
+		kit.Tells(eventTicked, ID, "todos", "stars")), s.tickJobRoute)
+	huma.Register(api, kit.Op("untick-chore", http.MethodDelete, "/chores/jobs/{id}/done", "Un-tick a job", "Chores", auth.CapWall,
+		kit.Describe("The same day, by the person who got the stars or a parent. Answers 409 when the stars are spent."),
+		kit.Tells(eventUnticked, ID, "todos", "stars")), s.untickJobRoute)
+}
+
+// change is what a tick or an un-tick did.
+type change struct {
+	item  wire.ChoreItem
+	added int
+}
+
+// itemOn draws one job for date from what is stored now.
+func (s *Service) itemOn(ctx context.Context, j *job, date dates.Date) (wire.ChoreItem, error) {
+	from, to := window(date)
+	ticks, err := listTicks(ctx, s.deps.DB, j.ID, from, to)
+	if err != nil {
+		return wire.ChoreItem{}, fmt.Errorf("chores: %w", err)
+	}
+	return itemFor(j, date, ticks), nil
+}
+
+// findTick is the tick that makes a job done on date, nil when it is not.
+func (s *Service) findTick(ctx context.Context, q store.Querier, j *job, date dates.Date) (*tick, error) {
+	from, to := window(date)
+	ticks, err := listTicks(ctx, q, j.ID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("chores: %w", err)
+	}
+	t := currentTick(j, date, ticks)
+	if t == nil {
+		return nil, nil
+	}
+	found := *t
+	return &found, nil
+}
+
+// asIs answers a tick or an un-tick that has nothing to change.
+func (s *Service) asIs(ctx context.Context, j *job, date dates.Date) (change, error) {
+	item, err := s.itemOn(ctx, j, date)
+	return change{item: item}, err
+}
+
+// tickJob marks a job done for date's period and earns its stars for whoever
+// gets them. A job that is done already is answered as it is.
+func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named int64) (change, error) {
+	j, err := getJob(ctx, s.deps.DB, id)
+	if err != nil {
+		return change{}, fmt.Errorf("chores: %w", err)
+	}
+	if j.PersonID != nil {
+		named = 0
+	}
+	doneBy, enteredBy, err := kit.DoneBy(ctx, s.deps.DB, named)
+	if err != nil {
+		return change{}, err
+	}
+	credit := doneBy
+	if j.PersonID != nil {
+		credit = *j.PersonID
+		if err := kit.ActFor(ctx, credit); err != nil {
+			return change{}, err
+		}
+	}
+	period := periodStart(&j, date)
+	if t, err := s.findTick(ctx, s.deps.DB, &j, date); err != nil || t != nil {
+		if err != nil {
+			return change{}, err
+		}
+		return s.asIs(ctx, &j, date)
+	}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		entry, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+			Kind: "earn", Amount: j.Stars, PersonID: &credit, Source: starSource,
+			SourceRef: fmt.Sprintf("%d-%s", j.ID, period),
+		})
+		if err != nil {
+			return err
+		}
+		_, err = insertTick(ctx, tx, tick{
+			JobID: j.ID, PeriodStart: period, PersonID: credit, TickedByID: &enteredBy, TickedOn: date, StarEntryID: entry.ID,
+		}, s.deps.Clock.Now())
+		return err
+	})
+	switch {
+	case errors.Is(err, store.ErrConflict):
+		// Two taps at once: the other one made the tick.
+		return s.asIs(ctx, &j, date)
+	case err != nil:
+		return change{}, fmt.Errorf("chores: tick job %d: %w", j.ID, err)
+	}
+	item, err := s.itemOn(ctx, &j, date)
+	return change{item: item, added: j.Stars}, err
+}
+
+// untickJob takes a tick back and the stars it earned. A job that is not done
+// is answered as it is.
+func (s *Service) untickJob(ctx context.Context, id int64, date dates.Date) (change, error) {
+	j, err := getJob(ctx, s.deps.DB, id)
+	if err != nil {
+		return change{}, fmt.Errorf("chores: %w", err)
+	}
+	if _, _, err := kit.DoneBy(ctx, s.deps.DB, 0); err != nil {
+		return change{}, err
+	}
+	t, err := s.findTick(ctx, s.deps.DB, &j, date)
+	if err != nil {
+		return change{}, err
+	}
+	if t == nil {
+		return s.asIs(ctx, &j, date)
+	}
+	if err := kit.ActFor(ctx, t.PersonID); err != nil {
+		return change{}, err
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return change{}, fmt.Errorf("chores: %w", err)
+	}
+	if t.TickedOn != local.Today && !auth.From(ctx).Parent() {
+		return change{}, kit.Refuse(laterSentence)
+	}
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		if err := deleteTick(ctx, tx, t.ID); err != nil {
+			return err
+		}
+		_, err := s.deps.DB.StarsApplyTx(ctx, tx, store.StarEntry{
+			Kind: "undo", Amount: -t.Stars, PersonID: &t.PersonID, Source: starSource,
+			SourceRef: fmt.Sprintf("%d-%s", j.ID, t.PeriodStart), ReversesID: &t.StarEntryID,
+		})
+		return err
+	})
+	if errors.Is(err, store.ErrNotFound) {
+		// Someone else took the tick back first.
+		return s.asIs(ctx, &j, date)
+	}
+	if err = kit.When(err, store.ErrInsufficientStars, spentSentence); err != nil {
+		return change{}, fmt.Errorf("chores: untick job %d: %w", j.ID, err)
+	}
+	item, err := s.itemOn(ctx, &j, date)
+	return change{item: item, added: -t.Stars}, err
+}
+
+// tickDate reads the date a tick is for, and what today is.
+func (s *Service) tickDate(ctx context.Context, requested string) (dates.Date, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return dates.Date{}, fmt.Errorf("chores: %w", err)
+	}
+	return kit.TickDate(requested, local.Today, auth.From(ctx))
+}
+
+type tickInput struct {
+	ID   int64                `path:"id" minimum:"1" doc:"The id of the job."`
+	Date string               `query:"date" format:"date" doc:"The day to tick for. Today unless a parent asks otherwise."`
+	Body *wire.ChoreTickInput `required:"false"`
+}
+
+type untickInput struct {
+	ID   int64  `path:"id" minimum:"1" doc:"The id of the job."`
+	Date string `query:"date" format:"date" doc:"The day to un-tick for. Today unless a parent asks otherwise."`
+}
+
+type tickOutput struct{ Body wire.ChoreTickResult }
+
+func (s *Service) result(ctx context.Context, c change) (*tickOutput, error) {
+	balance, err := s.deps.DB.StarsBalance(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("chores: %w", err))
+	}
+	return &tickOutput{Body: wire.ChoreTickResult{Item: c.item, StarsAdded: c.added, StarBalance: balance}}, nil
+}
+
+func (s *Service) tickJobRoute(ctx context.Context, in *tickInput) (*tickOutput, error) {
+	date, err := s.tickDate(ctx, in.Date)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	var named int64
+	if in.Body != nil && in.Body.PersonID != nil {
+		named = *in.Body.PersonID
+	}
+	c, err := s.tickJob(ctx, in.ID, date, named)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return s.result(ctx, c)
+}
+
+func (s *Service) untickJobRoute(ctx context.Context, in *untickInput) (*tickOutput, error) {
+	date, err := s.tickDate(ctx, in.Date)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	c, err := s.untickJob(ctx, in.ID, date)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return s.result(ctx, c)
+}
+
+// SetDone ticks or un-ticks a chore for the to-do list: the same tick as the
+// route's, so Today and the person pages share it. A parent doing a grab here
+// is the one who did it.
+func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bool, _ auth.Principal) (home.TodoChange, error) {
+	jobID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || jobID < 1 {
+		return home.TodoChange{}, fmt.Errorf("chores: todo %q: %w", id, store.ErrNotFound)
+	}
+	var c change
+	if done {
+		c, err = s.tickJob(ctx, jobID, on, 0)
+	} else {
+		c, err = s.untickJob(ctx, jobID, on)
+	}
+	if err != nil {
+		return home.TodoChange{}, err
+	}
+	j, err := getJob(ctx, s.deps.DB, jobID)
+	if err != nil {
+		return home.TodoChange{}, fmt.Errorf("chores: %w", err)
+	}
+	// The to-do route tells nobody for a source, so the source does, as the
+	// chores routes do.
+	event := eventTicked
+	if !done {
+		event = eventUnticked
+	}
+	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
+	return home.TodoChange{Todo: toTodo(&j, &c.item), StarsAdded: c.added}, nil
+}
+
+// toTodo is a job as the to-do list shows it.
+func toTodo(j *job, item *wire.ChoreItem) home.Todo {
+	who := int64(0)
+	switch {
+	case j.PersonID != nil:
+		who = *j.PersonID
+	case item.CreditID != nil:
+		who = *item.CreditID
+	}
+	return home.Todo{
+		Source: "chore", ID: strconv.FormatInt(j.ID, 10), Title: j.Title, PersonID: who, Done: item.IsDone,
+		Due: item.Due, Cadence: j.Cadence, Stars: j.Stars, Note: j.Note, DayPart: j.DayPart, Order: j.SortOrder,
+	}
+}

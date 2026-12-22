@@ -24,22 +24,22 @@ func (s *Service) registerContainerWrites(api huma.API) {
 		"Make a container", tag, auth.CapParent,
 		kit.Describe("Makes a container at the end of those beside it, at the top or inside another. Refused (409) "+
 			"inside one that is put away, and (422) past four levels."),
-		kit.Status(http.StatusCreated), kit.Tells("goal.changed", "goals")), s.createGoalContainer)
+		kit.Status(http.StatusCreated), kit.Tells("goals.container.created", moduleID)), s.createGoalContainer)
 	huma.Register(api, kit.Op("update-goal-container", http.MethodPatch, "/goal-containers/{id}",
 		"Change a container", tag, auth.CapParent,
 		kit.Describe("Changes what is sent: name, note, question, dates and place among its siblings. Writing a "+
 			"new note records who wrote it and the day. A container does not move."),
-		kit.Tells("goal.changed", "goals")), s.updateGoalContainer)
+		kit.Tells("goals.container.changed", moduleID)), s.updateGoalContainer)
 	huma.Register(api, kit.Op("put-away-goal-container", http.MethodPut, "/goal-containers/{id}/put-away",
 		"Put a container away", tag, auth.CapParent,
 		kit.Describe("Puts a container away with everything in it, as of today. Refused (422) while a goal is "+
 			"still running inside it, and (409) when it is already put away."),
-		kit.Tells("goal.changed", "goals")), s.putAwayGoalContainer)
+		kit.Tells("goals.container.put_away", moduleID)), s.putAwayGoalContainer)
 	huma.Register(api, kit.Op("restore-goal-container", http.MethodDelete, "/goal-containers/{id}/put-away",
 		"Bring a container back", tag, auth.CapParent,
 		kit.Describe("Brings a container back. Its goals stay as they are. Refused (409) when it is not put away "+
 			"itself, or while a container above it is put away."),
-		kit.Tells("goal.changed", "goals")), s.restoreGoalContainer)
+		kit.Tells("goals.container.restored", moduleID)), s.restoreGoalContainer)
 }
 
 type containerOutput struct {
@@ -203,14 +203,27 @@ func (s *Service) putAwayGoalContainer(ctx context.Context, in *containerPathInp
 	if _, away := v.tree.PutAwayOn(c.ID); away {
 		return nil, kit.Fail(ctx, s.deps.Log, kit.Refuse("That container is already put away."))
 	}
-	open, err := countOpenGoalsIn(ctx, s.deps.DB, v.tree.Under(c.ID))
+	// The count and the stamp are one step, and the container is held against
+	// any goal made inside it meanwhile.
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		held, err := lockContainerWrite(ctx, tx, c.ID)
+		if err != nil {
+			return err
+		}
+		if !held.PutAwayOn.IsZero() {
+			return kit.Refuse("That container is already put away.")
+		}
+		open, err := countOpenGoalsIn(ctx, tx, v.tree.Under(c.ID))
+		if err != nil {
+			return err
+		}
+		if open > 0 {
+			return kit.Invalid("A goal is still running in there. Close it first.")
+		}
+		_, err = stampContainerPutAway(ctx, tx, c.ID, v.today, s.deps.DB.Now())
+		return err
+	})
 	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: put away container %d: %w", c.ID, err))
-	}
-	if open > 0 {
-		return nil, kit.Fail(ctx, s.deps.Log, kit.Invalid("A goal is still running in there. Close it first."))
-	}
-	if _, err := stampContainerPutAway(ctx, s.deps.DB, c.ID, v.today, s.deps.DB.Now()); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("goals: put away container %d: %w", c.ID, err))
 	}
 	return s.containerAnswer(ctx, c.ID)

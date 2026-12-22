@@ -62,6 +62,13 @@ type ClaimFull struct {
 	RetryAt time.Time
 }
 
+// claimNetwork is the SQL for the network an address counts as: itself for
+// IPv4, its /64 for IPv6, as auth.SameNetwork has it. One client with a /64
+// has every address in it, so the per-address cap counts the whole.
+func claimNetwork(addr string) string {
+	return "network(set_masklen(" + addr + ", CASE family(" + addr + ") WHEN 6 THEN 64 ELSE 32 END))"
+}
+
 // claimLockKey is the advisory lock that makes counting codes and adding one
 // a single step.
 const claimLockKey = "device_claims"
@@ -97,7 +104,7 @@ func (db *DB) DeviceClaimAddTx(
 		}, `SELECT count(*), min(expires_at) FROM device_claims WHERE claimed_at IS NULL AND expires_at > $1`+where,
 			append([]any{now}, args...)...)
 	}
-	mine, err := count("count claims from an address", ` AND asked_from = $2`, p.AskedFrom)
+	mine, err := count("count claims from an address", ` AND `+claimNetwork("asked_from")+` = `+claimNetwork("$2::inet"), p.AskedFrom)
 	if err != nil {
 		return DeviceClaim{}, nil, err
 	}

@@ -480,6 +480,127 @@ export interface ChoreJobs {
 export interface ChoreJobOrder {
   ids: number /* int64 */[];
 }
+/**
+ * ChoreItem is one job as the wall shows it for one date: in its own period
+ * (the day, the week or the month), done or not.
+ */
+export interface ChoreItem {
+  /**
+   * ID is the job's id.
+   */
+  id: number /* int64 */;
+  title: string;
+  note: string;
+  /**
+   * Cadence is how often the job comes round.
+   */
+  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  stars: number /* int */;
+  dayPart: 'morning' | 'anytime' | 'evening';
+  sortOrder: number /* int */;
+  /**
+   * Due says how pressing it is: late, today, later this week, or this month.
+   */
+  due: 'late' | 'today' | 'later' | 'month';
+  /**
+   * DueOn is the day it is due, when it has one.
+   */
+  dueOn?: string;
+  isDone: boolean;
+  /**
+   * DoneOn is the day it was ticked.
+   */
+  doneOn?: string;
+  /**
+   * TickID is the tick that marks it done.
+   */
+  tickId?: number /* int64 */;
+  /**
+   * CreditID is who got the stars: the owner, or whoever did a grab.
+   */
+  creditId?: number /* int64 */;
+  /**
+   * WeekDone is a daily job's seven days, Monday to Sunday.
+   */
+  weekDone?: boolean[];
+}
+/**
+ * ChorePerson is one person's jobs and week.
+ */
+export interface ChorePerson {
+  personId: number /* int64 */;
+  starsThisWeek: number /* int */;
+  /**
+   * DoneSoFar and DueSoFar are "6 of 7": a daily job counts once a day, up
+   * to the date asked for.
+   */
+  doneSoFar: number /* int */;
+  dueSoFar: number /* int */;
+  leftThisWeek: number /* int */;
+  jobs: ChoreItem[];
+}
+/**
+ * ChoreFamily is the family's week in two numbers and its stars.
+ */
+export interface ChoreFamily {
+  doneSoFar: number /* int */;
+  dueSoFar: number /* int */;
+  starsThisWeek: number /* int */;
+}
+/**
+ * ChoreDayDone is how many jobs one person ticked on a day.
+ */
+export interface ChoreDayDone {
+  personId: number /* int64 */;
+  count: number /* int */;
+}
+/**
+ * ChoreDay is one day of the week and what was ticked on it.
+ */
+export interface ChoreDay {
+  date: string;
+  done: ChoreDayDone[];
+}
+/**
+ * ChoresBoard is the answer from GET /chores.
+ */
+export interface ChoresBoard {
+  date: string;
+  weekStart: string;
+  weekEnd: string;
+  monthStart: string;
+  family: ChoreFamily;
+  people: ChorePerson[];
+  /**
+   * Grabs are the jobs up for grabs: open, and done in this period.
+   */
+  grabs: ChoreItem[];
+  /**
+   * Days is Monday to Sunday.
+   */
+  days: ChoreDay[];
+}
+/**
+ * ChoreTickInput is the request body for ticking a job.
+ */
+export interface ChoreTickInput {
+  /**
+   * PersonID is who did a grab, when a parent names them. Everyone else
+   * is themselves.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * ChoreTickResult is the answer to ticking or un-ticking a job.
+ */
+export interface ChoreTickResult {
+  item: ChoreItem;
+  /**
+   * StarsAdded is negative when an un-tick took stars back.
+   */
+  starsAdded: number /* int */;
+  starBalance: number /* int */;
+}
 
 //////////
 // source: claims.go
@@ -881,8 +1002,8 @@ export interface GoalAsk {
    */
   isTickable: boolean;
   /**
-   * TodoID is the to-do this ask is on the list as; left out until goals
-   * send to-dos.
+   * TodoID is the to-do this ask is on the list as; left out when it is on
+   * none, such as an ask on a shared number.
    */
   todoId?: string;
 }
@@ -2572,6 +2693,89 @@ export interface PillarList {
 }
 
 //////////
+// source: rewards.go
+
+/**
+ * RewardInput is the request body for adding or changing a reward. The
+ * bounds mirror the CHECKs on rewards.
+ */
+export interface RewardInput {
+  title: string;
+  detail?: string;
+  /**
+   * Cost is the price in stars.
+   */
+  cost: number /* int */;
+  /**
+   * IsOnWheel puts the reward among those the spin can give.
+   */
+  isOnWheel: boolean;
+}
+/**
+ * Reward is a reward as a parent sees it in Admin.
+ */
+export interface Reward {
+  id: number /* int64 */;
+  RewardInput: RewardInput;
+  sortOrder: number /* int */;
+}
+/**
+ * Rewards is the answer to listing rewards: the active ones, in order.
+ */
+export interface Rewards {
+  rewards: Reward[];
+}
+/**
+ * RewardOrder is the request body for ordering rewards: every active
+ * reward's id once, in the order wanted.
+ */
+export interface RewardOrder {
+  ids: number /* int64 */[];
+}
+/**
+ * StarRules is what a new job starts with and what a spin costs. A job's own
+ * stars are set on the job.
+ */
+export interface StarRules {
+  starsPerWeeklyJob: number /* int */;
+  starsPerMonthlyJob: number /* int */;
+  spinCost: number /* int */;
+}
+/**
+ * StarAdjust is the request body for putting stars in the bank or taking
+ * them out by hand.
+ */
+export interface StarAdjust {
+  /**
+   * Amount is what to add, or take out when negative.
+   */
+  amount: number /* int */;
+  note: string;
+}
+/**
+ * StarEntry is one line of the star ledger.
+ */
+export interface StarEntry {
+  id: number /* int64 */;
+  kind: 'earn' | 'undo' | 'spend' | 'spin' | 'refund' | 'adjust';
+  amount: number /* int */;
+  /**
+   * PersonID is who it was for, absent for the family as a whole.
+   */
+  personId?: number /* int64 */;
+  source: string;
+  note: string;
+  reversesId?: number /* int64 */;
+  at: string /* RFC3339 */;
+}
+/**
+ * StarLedger is the answer to listing the ledger: newest first.
+ */
+export interface StarLedger {
+  entries: StarEntry[];
+}
+
+//////////
 // source: session.go
 
 /**
@@ -2756,11 +2960,11 @@ export interface Todo {
    */
   helperIds: number /* int64 */[];
   done: boolean;
-  due: 'today' | 'later' | 'month';
+  due: 'late' | 'today' | 'later' | 'month';
   /**
    * Cadence is set for chores.
    */
-  cadence?: 'weekly' | 'monthly';
+  cadence?: 'daily' | 'weekly' | 'monthly' | 'once';
   /**
    * Stars is what ticking it earns; zero for anything but a chore.
    */

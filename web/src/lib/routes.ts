@@ -22,6 +22,9 @@ import type {
   ChoreJobInput,
   ChoreJobOrder,
   ChoreJobs,
+  ChoreTickInput,
+  ChoreTickResult,
+  ChoresBoard,
   ConnectionStateList,
   Device,
   DeviceClaim,
@@ -79,6 +82,10 @@ import type {
   PersonInput,
   PersonList,
   PillarList,
+  Reward,
+  RewardInput,
+  RewardOrder,
+  Rewards,
   ScreenLock,
   Session,
   SetPin,
@@ -86,7 +93,11 @@ import type {
   SettingsInput,
   Sounds,
   SoundsInput,
+  StarAdjust,
   StarBank,
+  StarEntry,
+  StarLedger,
+  StarRules,
   StartFaceSession,
   StartPinSession,
   StockQuotes,
@@ -115,11 +126,14 @@ export interface Routes {
   'PUT /calendar/feeds/{id}': { path: { id: number }; body: CalendarFeedInput; response: CalendarFeed };
   'GET /calendar/sounds': { response: Sounds };
   'PUT /calendar/sounds': { body: SoundsInput; response: Sounds };
+  'GET /chores': { query?: { date?: string }; response: ChoresBoard };
   'GET /chores/jobs': { response: ChoreJobs };
   'POST /chores/jobs': { body: ChoreJobInput; response: ChoreJob };
   'PUT /chores/jobs/order': { body: ChoreJobOrder; response: ChoreJobs };
   'DELETE /chores/jobs/{id}': { path: { id: number }; response: void };
   'PUT /chores/jobs/{id}': { path: { id: number }; body: ChoreJobInput; response: ChoreJob };
+  'DELETE /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; response: ChoreTickResult };
+  'PUT /chores/jobs/{id}/done': { path: { id: number }; query?: { date?: string }; body: ChoreTickInput; response: ChoreTickResult };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
   'POST /devices/claims': { body: DeviceClaimInput; response: Device };
@@ -184,6 +198,11 @@ export interface Routes {
   'DELETE /people/{id}/pin': { path: { id: number }; response: void };
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
+  'GET /rewards': { response: Rewards };
+  'POST /rewards': { body: RewardInput; response: Reward };
+  'PUT /rewards/order': { body: RewardOrder; response: Rewards };
+  'DELETE /rewards/{id}': { path: { id: number }; response: void };
+  'PUT /rewards/{id}': { path: { id: number }; body: RewardInput; response: Reward };
   'GET /session': { response: Session };
   'GET /session/claim': { response: DeviceClaimState };
   'POST /session/claim': { response: DeviceClaim };
@@ -196,6 +215,10 @@ export interface Routes {
   'GET /settings': { response: Settings };
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
+  'POST /stars/adjust': { body: StarAdjust; response: StarEntry };
+  'GET /stars/ledger': { query?: { limit?: number }; response: StarLedger };
+  'GET /stars/rules': { response: StarRules };
+  'PUT /stars/rules': { body: StarRules; response: StarRules };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
@@ -232,6 +255,8 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /chores/jobs/order': ['chores'],
   'DELETE /chores/jobs/{id}': ['chores'],
   'PUT /chores/jobs/{id}': ['chores'],
+  'DELETE /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
+  'PUT /chores/jobs/{id}/done': ['chores', 'todos', 'stars'],
   'POST /devices': ['devices'],
   'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
@@ -241,11 +266,11 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PATCH /goal-containers/{id}': ['goals'],
   'DELETE /goal-containers/{id}/put-away': ['goals'],
   'PUT /goal-containers/{id}/put-away': ['goals'],
-  'DELETE /goal-entries/{id}': ['goals'],
+  'DELETE /goal-entries/{id}': ['goals', 'todos'],
   'POST /goals': ['goals'],
   'PATCH /goals/{id}': ['goals'],
-  'POST /goals/{id}/entries': ['goals'],
-  'PUT /goals/{id}/steps/{stepId}': ['goals'],
+  'POST /goals/{id}/entries': ['goals', 'todos'],
+  'PUT /goals/{id}/steps/{stepId}': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],
   'POST /integrations/{key}/check': ['integrations'],
@@ -264,9 +289,15 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}': ['people'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
+  'POST /rewards': ['chores'],
+  'PUT /rewards/order': ['chores'],
+  'DELETE /rewards/{id}': ['chores'],
+  'PUT /rewards/{id}': ['chores'],
   'POST /session/claim/finish': ['devices'],
   'PUT /session/lock': ['session'],
   'PUT /settings': ['settings', 'session'],
+  'POST /stars/adjust': ['stars'],
+  'PUT /stars/rules': ['stars', 'chores'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],

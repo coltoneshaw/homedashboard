@@ -128,6 +128,7 @@ Environment only, read in `internal/config`:
 | `WAIT_FOR_MIGRATIONS` | `false` (`true` under `make dev`) | Wait for pending migrations to be applied instead of refusing to start |
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
 | `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
+| `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for 5s first, so keep the cluster grace period above both |
 | `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
 | `AUTH_SSO_ENABLED` | `false` | Honor the sign-in proxy's headers (see below) |
 | `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs the proxy connects from |

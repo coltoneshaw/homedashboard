@@ -118,7 +118,7 @@ func TestLogEntryWritesWhatItWasGiven(t *testing.T) {
 	if got.EnteredAt != w.env.Clock.Now().UTC().Format("2006-01-02T15:04:05Z07:00") {
 		t.Errorf("enteredAt is %q, want the clock's now", got.EnteredAt)
 	}
-	if want := []string{"goals.entry.logged: goals"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 
@@ -214,7 +214,7 @@ func TestVoidTakesAnEntryOutOfTheCount(t *testing.T) {
 	if len(list.Entries) != 1 || !list.Entries[0].IsVoided {
 		t.Errorf("the list holds %+v, want the one entry, voided", list.Entries)
 	}
-	if want := []string{"goals.entry.logged: goals", "goals.entry.voided: goals"}; !slices.Equal(published(), want) {
+	if want := []string{"goals.entry.logged: goals,todos", "goals.entry.voided: goals,todos"}; !slices.Equal(published(), want) {
 		t.Errorf("published %q, want %q", published(), want)
 	}
 }

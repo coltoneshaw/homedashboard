@@ -129,11 +129,12 @@ func LeftCounts(ctx context.Context, d Deps, today dates.Date, viewer auth.Princ
 	return CountLeft(todos), nil
 }
 
-// CountLeft counts, per person, the todos that are not done and due today.
+// CountLeft counts, per person, the todos that are not done and due today or
+// overdue.
 func CountLeft(todos []Todo) map[int64]int {
 	left := map[int64]int{}
 	for i := range todos {
-		if !todos[i].Done && todos[i].Due == DueToday {
+		if !todos[i].Done && (todos[i].Due == DueToday || todos[i].Due == DueLate) {
 			left[todos[i].PersonID]++
 		}
 	}

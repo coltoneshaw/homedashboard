@@ -37,3 +37,90 @@ type ChoreJobs struct {
 type ChoreJobOrder struct {
 	IDs []int64 `json:"ids" maxItems:"500" minimum:"1"`
 }
+
+// ChoreItem is one job as the wall shows it for one date: in its own period
+// (the day, the week or the month), done or not.
+type ChoreItem struct {
+	// ID is the job's id.
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	Note  string `json:"note"`
+	// Cadence is how often the job comes round.
+	Cadence   string `json:"cadence" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
+	Stars     int    `json:"stars"`
+	DayPart   string `json:"dayPart" enum:"morning,anytime,evening" tstype:"'morning' | 'anytime' | 'evening'"`
+	SortOrder int    `json:"sortOrder"`
+	// Due says how pressing it is: late, today, later this week, or this month.
+	Due string `json:"due" enum:"late,today,later,month" tstype:"'late' | 'today' | 'later' | 'month'"`
+	// DueOn is the day it is due, when it has one.
+	DueOn  *string `json:"dueOn,omitempty" format:"date"`
+	IsDone bool    `json:"isDone"`
+	// DoneOn is the day it was ticked.
+	DoneOn *string `json:"doneOn,omitempty" format:"date"`
+	// TickID is the tick that marks it done.
+	TickID *int64 `json:"tickId,omitempty"`
+	// CreditID is who got the stars: the owner, or whoever did a grab.
+	CreditID *int64 `json:"creditId,omitempty"`
+	// WeekDone is a daily job's seven days, Monday to Sunday.
+	WeekDone []bool `json:"weekDone,omitempty" minItems:"7" maxItems:"7"`
+}
+
+// ChorePerson is one person's jobs and week.
+type ChorePerson struct {
+	PersonID      int64 `json:"personId"`
+	StarsThisWeek int   `json:"starsThisWeek"`
+	// DoneSoFar and DueSoFar are "6 of 7": a daily job counts once a day, up
+	// to the date asked for.
+	DoneSoFar    int         `json:"doneSoFar"`
+	DueSoFar     int         `json:"dueSoFar"`
+	LeftThisWeek int         `json:"leftThisWeek"`
+	Jobs         []ChoreItem `json:"jobs"`
+}
+
+// ChoreFamily is the family's week in two numbers and its stars.
+type ChoreFamily struct {
+	DoneSoFar     int `json:"doneSoFar"`
+	DueSoFar      int `json:"dueSoFar"`
+	StarsThisWeek int `json:"starsThisWeek"`
+}
+
+// ChoreDayDone is how many jobs one person ticked on a day.
+type ChoreDayDone struct {
+	PersonID int64 `json:"personId"`
+	Count    int   `json:"count"`
+}
+
+// ChoreDay is one day of the week and what was ticked on it.
+type ChoreDay struct {
+	Date string         `json:"date" format:"date"`
+	Done []ChoreDayDone `json:"done"`
+}
+
+// ChoresBoard is the answer from GET /chores.
+type ChoresBoard struct {
+	Date       string        `json:"date" format:"date"`
+	WeekStart  string        `json:"weekStart" format:"date"`
+	WeekEnd    string        `json:"weekEnd" format:"date"`
+	MonthStart string        `json:"monthStart" format:"date"`
+	Family     ChoreFamily   `json:"family"`
+	People     []ChorePerson `json:"people"`
+	// Grabs are the jobs up for grabs: open, and done in this period.
+	Grabs []ChoreItem `json:"grabs"`
+	// Days is Monday to Sunday.
+	Days []ChoreDay `json:"days"`
+}
+
+// ChoreTickInput is the request body for ticking a job.
+type ChoreTickInput struct {
+	// PersonID is who did a grab, when a parent names them. Everyone else
+	// is themselves.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+}
+
+// ChoreTickResult is the answer to ticking or un-ticking a job.
+type ChoreTickResult struct {
+	Item ChoreItem `json:"item"`
+	// StarsAdded is negative when an un-tick took stars back.
+	StarsAdded  int `json:"starsAdded"`
+	StarBalance int `json:"starBalance"`
+}

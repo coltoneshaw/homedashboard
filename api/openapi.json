@@ -586,6 +586,161 @@
         ],
         "type": "object"
       },
+      "ChoreDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreDayDone"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "done"
+        ],
+        "type": "object"
+      },
+      "ChoreDayDone": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "count"
+        ],
+        "type": "object"
+      },
+      "ChoreFamily": {
+        "additionalProperties": false,
+        "properties": {
+          "doneSoFar": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dueSoFar": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsThisWeek": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "doneSoFar",
+          "dueSoFar",
+          "starsThisWeek"
+        ],
+        "type": "object"
+      },
+      "ChoreItem": {
+        "additionalProperties": false,
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "once"
+            ],
+            "type": "string"
+          },
+          "creditId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dayPart": {
+            "enum": [
+              "morning",
+              "anytime",
+              "evening"
+            ],
+            "type": "string"
+          },
+          "doneOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "due": {
+            "enum": [
+              "late",
+              "today",
+              "later",
+              "month"
+            ],
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isDone": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stars": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "tickId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "weekDone": {
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 7,
+            "minItems": 7,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "note",
+          "cadence",
+          "stars",
+          "dayPart",
+          "sortOrder",
+          "due",
+          "isDone"
+        ],
+        "type": "object"
+      },
       "ChoreJob": {
         "additionalProperties": false,
         "properties": {
@@ -750,6 +905,144 @@
         },
         "required": [
           "jobs"
+        ],
+        "type": "object"
+      },
+      "ChorePerson": {
+        "additionalProperties": false,
+        "properties": {
+          "doneSoFar": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dueSoFar": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "leftThisWeek": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsThisWeek": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personId",
+          "starsThisWeek",
+          "doneSoFar",
+          "dueSoFar",
+          "leftThisWeek",
+          "jobs"
+        ],
+        "type": "object"
+      },
+      "ChoreTickInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ChoreTickResult": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ChoreItem"
+          },
+          "starBalance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "starsAdded": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "item",
+          "starsAdded",
+          "starBalance"
+        ],
+        "type": "object"
+      },
+      "ChoresBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "format": "date",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "family": {
+            "$ref": "#/components/schemas/ChoreFamily"
+          },
+          "grabs": {
+            "items": {
+              "$ref": "#/components/schemas/ChoreItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "monthStart": {
+            "format": "date",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ChorePerson"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "weekEnd": {
+            "format": "date",
+            "type": "string"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "weekStart",
+          "weekEnd",
+          "monthStart",
+          "family",
+          "people",
+          "grabs",
+          "days"
         ],
         "type": "object"
       },
@@ -5364,6 +5657,113 @@
         ],
         "type": "object"
       },
+      "Reward": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "format": "int64",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "detail": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isOnWheel": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sortOrder",
+          "title",
+          "cost",
+          "isOnWheel"
+        ],
+        "type": "object"
+      },
+      "RewardInput": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "format": "int64",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "detail": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "isOnWheel": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "cost",
+          "isOnWheel"
+        ],
+        "type": "object"
+      },
+      "RewardOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 500,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "Rewards": {
+        "additionalProperties": false,
+        "properties": {
+          "rewards": {
+            "items": {
+              "$ref": "#/components/schemas/Reward"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rewards"
+        ],
+        "type": "object"
+      },
       "Schedule": {
         "additionalProperties": false,
         "properties": {
@@ -5746,6 +6146,27 @@
         ],
         "type": "object"
       },
+      "StarAdjust": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "maximum": 500,
+            "minimum": -500,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "note"
+        ],
+        "type": "object"
+      },
       "StarBank": {
         "additionalProperties": false,
         "properties": {
@@ -5784,6 +6205,75 @@
         ],
         "type": "object"
       },
+      "StarEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "earn",
+              "undo",
+              "spend",
+              "spin",
+              "refund",
+              "adjust"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reversesId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "amount",
+          "source",
+          "note",
+          "at"
+        ],
+        "type": "object"
+      },
+      "StarLedger": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/StarEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
       "StarLight": {
         "additionalProperties": false,
         "properties": {
@@ -5792,6 +6282,36 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "StarRules": {
+        "additionalProperties": false,
+        "properties": {
+          "spinCost": {
+            "format": "int64",
+            "maximum": 200,
+            "minimum": 5,
+            "multipleOf": 5,
+            "type": "integer"
+          },
+          "starsPerMonthlyJob": {
+            "format": "int64",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "starsPerWeeklyJob": {
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starsPerWeeklyJob",
+          "starsPerMonthlyJob",
+          "spinCost"
+        ],
         "type": "object"
       },
       "StartFaceSession": {
@@ -6022,8 +6542,10 @@
         "properties": {
           "cadence": {
             "enum": [
+              "daily",
               "weekly",
-              "monthly"
+              "monthly",
+              "once"
             ],
             "type": "string"
           },
@@ -6032,6 +6554,7 @@
           },
           "due": {
             "enum": [
+              "late",
               "today",
               "later",
               "month"
@@ -7172,6 +7695,63 @@
         ]
       }
     },
+    "/chores": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEach person's jobs, what is up for grabs and the week so far. A parent may ask for another day's week.",
+        "operationId": "get-chores",
+        "parameters": [
+          {
+            "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "Any day of the week to show. Today when left out; only a parent may ask for another.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoresBoard"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The jobs for a week",
+        "tags": [
+          "Chores"
+        ],
+        "x-module": "chores"
+      }
+    },
     "/chores/jobs": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
@@ -7452,6 +8032,163 @@
         "x-module": "chores",
         "x-topics": [
           "chores"
+        ]
+      }
+    },
+    "/chores/jobs/{id}/done": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe same day, by the person who got the stars or a parent. Answers 409 when the stars are spent.",
+        "operationId": "untick-chore",
+        "parameters": [
+          {
+            "description": "The id of the job.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the job.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The day to un-tick for. Today unless a parent asks otherwise.",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "The day to un-tick for. Today unless a parent asks otherwise.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTickResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Un-tick a job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.unticked",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "stars"
+        ]
+      },
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSomebody has to be signed in. A kid ticks their own jobs and grabs for themselves; a parent may tick any job and name who did a grab. Ticking a job that is done answers it as it is.",
+        "operationId": "tick-chore",
+        "parameters": [
+          {
+            "description": "The id of the job.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the job.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The day to tick for. Today unless a parent asks otherwise.",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "The day to tick for. Today unless a parent asks otherwise.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChoreTickInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChoreTickResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tick a job",
+        "tags": [
+          "Chores"
+        ],
+        "x-event": "chores.ticked",
+        "x-module": "chores",
+        "x-topics": [
+          "chores",
+          "todos",
+          "stars"
         ]
       }
     },
@@ -8107,7 +8844,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.created",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8235,7 +8972,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.changed",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8381,7 +9118,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.restored",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8441,7 +9178,7 @@
         "tags": [
           "Goals"
         ],
-        "x-event": "goal.changed",
+        "x-event": "goals.container.put_away",
         "x-module": "goals",
         "x-topics": [
           "goals"
@@ -8590,7 +9327,8 @@
         "x-event": "goals.entry.voided",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -9169,7 +9907,8 @@
         "x-event": "goals.entry.logged",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -9253,13 +9992,14 @@
         "x-event": "goals.step.set",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
     "/health": {
       "get": {
-        "description": "Open to anyone.\n\nThe build version and whether the database answers. Answers 503 with the same body when a dependency is down, so a monitor can read the reason.",
+        "description": "Open to anyone.\n\nThe build version and whether the database answers. Answers 503 with the same body when a dependency is down or the server is shutting down, so a monitor can read the reason.",
         "operationId": "get-health",
         "responses": {
           "200": {
@@ -11686,6 +12426,289 @@
         ]
       }
     },
+    "/rewards": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "list-rewards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rewards"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The rewards, in order",
+        "tags": [
+          "Rewards"
+        ],
+        "x-module": "chores"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "add-reward",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reward"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a reward",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
+    "/rewards/order": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nEvery active reward's id once, else 422.",
+        "operationId": "order-rewards",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rewards"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put the rewards in order",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
+    "/rewards/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nArchives the reward: what was already chosen keeps pointing at it.",
+        "operationId": "remove-reward",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a reward",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "change-reward",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RewardInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reward"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a reward",
+        "tags": [
+          "Rewards"
+        ],
+        "x-event": "chores.changed",
+        "x-module": "chores",
+        "x-topics": [
+          "chores"
+        ]
+      }
+    },
     "/session": {
       "get": {
         "description": "Open to anyone.\n\nAlso renews the device cookie, so an enrolled screen that is opened now and then stays enrolled.",
@@ -12280,6 +13303,225 @@
         "summary": "The family's star bank",
         "tags": [
           "Stars"
+        ]
+      }
+    },
+    "/stars/adjust": {
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAnswers 409 when taking out more than the bank holds.",
+        "operationId": "adjust-stars",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarAdjust"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarEntry"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add or take out stars by hand",
+        "tags": [
+          "Stars"
+        ],
+        "x-event": "stars.adjusted",
+        "x-module": "chores",
+        "x-topics": [
+          "stars"
+        ]
+      }
+    },
+    "/stars/ledger": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "list-star-ledger",
+        "parameters": [
+          {
+            "description": "How many entries, newest first.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "description": "How many entries, newest first.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarLedger"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The star ledger, newest first",
+        "tags": [
+          "Stars"
+        ],
+        "x-module": "chores"
+      }
+    },
+    "/stars/rules": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.",
+        "operationId": "get-star-rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRules"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The star rules",
+        "tags": [
+          "Stars"
+        ],
+        "x-module": "chores"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe stars a new weekly or monthly job starts with, and what a spin costs. A job's own stars are set on the job.",
+        "operationId": "change-star-rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarRules"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change the star rules",
+        "tags": [
+          "Stars"
+        ],
+        "x-event": "stars.rules_changed",
+        "x-module": "chores",
+        "x-topics": [
+          "stars",
+          "chores"
         ]
       }
     },

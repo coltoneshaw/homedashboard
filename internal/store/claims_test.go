@@ -15,8 +15,8 @@ import (
 func hash(s string) string { return strings.Repeat(s, 64)[:64] }
 
 func init() {
-	// 00043_device_claims.sql: a claim, and a parent's count of wrong codes.
-	registerRoundTrip("43_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
+	// 00044_device_claims.sql: a claim, and a parent's count of wrong codes.
+	registerRoundTrip("44_device_claims", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		alex, err := db.PersonCreate(ctx, store.PersonParams{
 			Name: "Claimant", Initial: "C", Color: "#9ec9ff", Role: "parent", SortOrder: 41, Active: true,
@@ -86,6 +86,27 @@ func TestClaimCapsAreCountedFromTheTable(t *testing.T) {
 	clk.Advance(11 * time.Minute)
 	if full, err := addClaim(t, db, "6", "203.0.113.1", caps); err != nil || full != nil {
 		t.Fatalf("after they lapsed: %v %v", full, err)
+	}
+}
+
+func TestClaimCapCountsAnIPv6AddressAsItsSlash64(t *testing.T) {
+	t.Parallel()
+	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
+	caps := store.ClaimCaps{PerAddress: 2, House: 50}
+	for _, step := range []struct {
+		code, ip string
+		full     bool
+	}{
+		{"1", "2001:db8:1:2::1", false},
+		{"2", "2001:db8:1:2:aaaa::9", false},
+		{"3", "2001:db8:1:2:bbbb::7", true},
+		{"4", "2001:db8:1:3::1", false},
+		{"5", "203.0.113.1", false},
+	} {
+		full, err := addClaim(t, db, step.code, step.ip, caps)
+		if err != nil || (full != nil) != step.full {
+			t.Fatalf("%s from %s: full %v, err %v", step.code, step.ip, full, err)
+		}
 	}
 }
 
