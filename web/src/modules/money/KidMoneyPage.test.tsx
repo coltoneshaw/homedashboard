@@ -125,7 +125,7 @@ describe('KidMoneyPage', () => {
     const used = await screen.findAllByText('All used up');
     expect(used.length).toBeGreaterThan(0);
     expect(
-      used.some((node) => node.closest('[data-layout]')?.getAttribute('data-layout') === 'stacked'),
+      used.some((node) => node.closest<HTMLElement>('[data-layout]')?.dataset.layout === 'stacked'),
     ).toBe(true);
     expect(screen.queryByText(/each day and it lasts/)).toBeNull();
     expect(screen.queryByText('Less than 1%')).toBeNull();
