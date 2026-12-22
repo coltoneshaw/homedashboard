@@ -82,7 +82,7 @@ export function Dock({
   const measure = useCallback(() => {
     const row = itemsReference.current;
     if (!row) return;
-    setHasMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+    setHasMore(row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
   }, []);
   useEffect(() => {
     measure();
