@@ -115,6 +115,31 @@ const DefaultDrainDelay = 5 * time.Second
 // ErrNoDatabaseURL is returned when DATABASE_URL is unset.
 var ErrNoDatabaseURL = errors.New("config: DATABASE_URL is required")
 
+// Migrate is what the schema command needs: the database and how to log.
+// Nothing else, so an init container that only migrates is not handed, or
+// refused for lacking, the app's secrets.
+type Migrate struct {
+	// DatabaseURL is the Postgres DSN. Required.
+	DatabaseURL string
+	// LogFormat is "text" or "json".
+	LogFormat string
+}
+
+// MigrateFromEnv reads and validates only what homedashboard-migrate uses.
+func MigrateFromEnv() (Migrate, error) {
+	m := Migrate{
+		DatabaseURL: os.Getenv("DATABASE_URL"),
+		LogFormat:   getenv("LOG_FORMAT", "text"),
+	}
+	if m.DatabaseURL == "" {
+		return Migrate{}, ErrNoDatabaseURL
+	}
+	if m.LogFormat != "text" && m.LogFormat != "json" {
+		return Migrate{}, fmt.Errorf("config: LOG_FORMAT must be text or json, got %q", m.LogFormat)
+	}
+	return m, nil
+}
+
 // FromEnv reads and validates the configuration.
 func FromEnv() (Config, error) {
 	cfg := Config{

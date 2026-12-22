@@ -292,3 +292,49 @@ func TestFromEnvDrainDelay(t *testing.T) {
 		})
 	}
 }
+
+func TestMigrateFromEnv(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr error
+		wantMsg string
+		wantFmt string
+	}{
+		{name: "database only", wantFmt: "text"},
+		{
+			name:    "sso on without a proxy secret",
+			env:     map[string]string{"AUTH_SSO_ENABLED": "true", "AUTH_SSO_PROXY_SECRET": ""},
+			wantFmt: "text",
+		},
+		{name: "json logs", env: map[string]string{"LOG_FORMAT": "json"}, wantFmt: "json"},
+		{name: "missing database", env: map[string]string{"DATABASE_URL": ""}, wantErr: ErrNoDatabaseURL},
+		{name: "bad log format", env: map[string]string{"LOG_FORMAT": "xml"}, wantMsg: "LOG_FORMAT"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			m, err := MigrateFromEnv()
+			switch {
+			case tt.wantErr != nil:
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("want %v, got %v", tt.wantErr, err)
+				}
+			case tt.wantMsg != "":
+				if err == nil || !strings.Contains(err.Error(), tt.wantMsg) {
+					t.Fatalf("want error with %q, got %v", tt.wantMsg, err)
+				}
+			default:
+				if err != nil {
+					t.Fatal(err)
+				}
+				if m.DatabaseURL != "postgres://x" || m.LogFormat != tt.wantFmt {
+					t.Fatalf("got %+v", m)
+				}
+			}
+		})
+	}
+}
