@@ -264,6 +264,8 @@ func New(deps home.Deps) *Registry {
 			Pages: []Page{
 				{Path: "/design"},
 				{Path: "/design/widgets", Key: "widgets", Name: "Widget playground", Under: "/design"},
+				{Path: "/design/mockups/tile-states", Key: "tile-states", Name: "Tile states mockup", Under: "/design"},
+				{Path: "/design/mockups/phone", Key: "phone", Name: "Phone mockup", Under: "/design"},
 			},
 		},
 		{
