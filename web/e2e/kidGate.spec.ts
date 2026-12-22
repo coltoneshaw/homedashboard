@@ -56,7 +56,7 @@ for (const size of sizes) {
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.goto(`/money?kid=${await fiId(page)}`);
     await expect(page.getByRole('dialog').getByText("Fi's PIN")).toBeVisible();
-    await expect(page.getByText('Fi, tap your PIN to open your money')).toBeVisible();
+    await expect(page.getByText('Tap your PIN to open your money')).toBeVisible();
     // The page's frame is behind the ask, dimmed, with none of Fi's money on it.
     await expect(page.getByRole('heading', { name: "Fi's money" })).toBeAttached();
     await expect(page.getByRole('link', { name: 'Back to everyone' })).toBeAttached();
