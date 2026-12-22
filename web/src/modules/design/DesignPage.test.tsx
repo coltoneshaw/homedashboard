@@ -12,6 +12,7 @@ describe('DesignPage', () => {
       'WeekStrip',
       'MonthGrid',
       'TickRow',
+      'RowList',
       'PaceBar',
       'Ladder',
       'Dock',

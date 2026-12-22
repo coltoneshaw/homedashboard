@@ -75,6 +75,56 @@ export interface BoardInput {
    */
   grid?: BoardGrid;
 }
+/**
+ * MadeBoard is a board a parent made, as the dock and Admin list it.
+ */
+export interface MadeBoard {
+  /**
+   * Key is the board's address, /boards/{key}. The server picks it from the
+   * name when the board is made and it never changes after a rename.
+   */
+  key: string;
+  /**
+   * Name is what the dock and the page title show.
+   */
+  name: string;
+  /**
+   * MadeBy is the id of the parent who made it; left out when that person
+   * has since left the family or a token made it.
+   */
+  madeBy?: number /* int64 */;
+  /**
+   * MadeAt is when it was made.
+   */
+  madeAt: string /* RFC3339 */;
+}
+/**
+ * MadeBoardList is the response of GET /api/v1/made-boards: the boards a
+ * parent made that whoever asked may see, in the order they were made.
+ */
+export interface MadeBoardList {
+  boards: MadeBoard[];
+}
+/**
+ * MadeBoardInput is the body of POST /api/v1/made-boards.
+ */
+export interface MadeBoardInput {
+  /**
+   * Name is trimmed, and is 1 to 40 characters.
+   */
+  name: string;
+  /**
+   * Everyone shows the new board to the whole family. Left false, it is
+   * for the parents alone until a parent says otherwise in Admin.
+   */
+  everyone: boolean;
+}
+/**
+ * MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
+ */
+export interface MadeBoardRename {
+  name: string;
+}
 
 //////////
 // source: calendar.go
@@ -134,6 +184,28 @@ export interface CalendarEvent {
    * Changing or removing it leaves the others alone.
    */
   isRepeating: boolean;
+  /**
+   * Sources are the calendars the event is on, by person then feed. Always
+   * at least one for an event of a calendar; two or more when the same
+   * event is on several calendars and was merged into one. Empty for a
+   * date another feature contributes.
+   */
+  sources: CalendarEventSource[];
+}
+/**
+ * CalendarEventSource is one calendar an event is on.
+ */
+export interface CalendarEventSource {
+  feedId: number /* int64 */;
+  /**
+   * FeedName is the calendar's name, or "Busy" for a calendar that shows
+   * only its times.
+   */
+  feedName: string;
+  /**
+   * PersonID is whose calendar it is; left out for the family's.
+   */
+  personId?: number /* int64 */;
 }
 /**
  * CalendarEventDetail is one event with all its calendar says about it, the
@@ -606,8 +678,10 @@ export interface MoneyCategory {
    */
   kind: 'limit' | 'pot';
   /**
-   * Percent is how much of this month's limit is used (100 or more is
-   * over), or how far along a pot is.
+   * Percent is how far along a pot is, or how much of a limit is used:
+   * of what there was to spend this month (what is still available and
+   * what has been spent), how much has been spent. 100 is exactly used up
+   * and more is over: only a limit with money left is under 100.
    */
   percent: number /* int */;
   /**
@@ -642,6 +716,149 @@ export interface MoneyBudget {
    * month nor a target, is not among them.
    */
   categories: MoneyCategory[];
+  /**
+   * Groups are the budget's groups that hold a limit the reader may see,
+   * each as how much of those limits is used together, in the budget's
+   * order.
+   */
+  groups: MoneyGroup[];
+  /**
+   * Total is every limit the reader may see, together: how much of the
+   * month's spending money is used. Left out when they may see none.
+   */
+  total?: MoneyGroup;
+}
+/**
+ * MoneyGroup is several limits taken together, as a share, never an amount:
+ * a group of the budget, or all of it.
+ */
+export interface MoneyGroup {
+  /**
+   * ID is "money.group.<the budget's own id>" for a group, and
+   * "money.budget" for the whole budget.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is MoneyCategory.Percent for its limits added together: 100
+   * is exactly used up, and more is over.
+   */
+  percent: number /* int */;
+  /**
+   * Months is the year that is kept, the oldest first and this month
+   * last, over the same categories.
+   */
+  months: MoneyMonth[];
+}
+/**
+ * MoneyComing is the answer from GET /api/v1/money/coming: what is
+ * scheduled in the next days, by who is paid and when. Never an amount.
+ */
+export interface MoneyComing {
+  /**
+   * Until is the last day it looks at, YYYY-MM-DD.
+   */
+  until: string;
+  /**
+   * Items are the soonest first. Empty when nothing is coming, or the
+   * reader may not see what is scheduled.
+   */
+  items: MoneyComingItem[];
+}
+/**
+ * MoneyComingItem is one scheduled transaction.
+ */
+export interface MoneyComingItem {
+  /**
+   * ID is the budget app's own id for it.
+   */
+  id: string;
+  /**
+   * Payee is who is paid, or who pays when IsIncome.
+   */
+  payee: string;
+  /**
+   * On is the day it next comes, YYYY-MM-DD.
+   */
+  on: string;
+  /**
+   * Category is the category it is in; "" for a split or a transfer.
+   */
+  category: string;
+  /**
+   * Every is how often it comes.
+   */
+  every: 'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other';
+  /**
+   * IsIncome says money comes in rather than goes out.
+   */
+  isIncome: boolean;
+}
+/**
+ * MoneyReview is the answer from GET /api/v1/money/review: how much in the
+ * budget app waits for a parent, as counts.
+ */
+export interface MoneyReview {
+  /**
+   * Unapproved is how many transactions wait to be approved.
+   */
+  unapproved: number /* int */;
+  /**
+   * Uncategorized is how many transactions, or lines of a split, in an
+   * account on the budget have no category yet.
+   */
+  uncategorized: number /* int */;
+  /**
+   * App names the budget app they are in, and Link is where a parent
+   * opens the budget in it with LinkLabel on the button. All three are ""
+   * until the budget has been read.
+   */
+  app: string;
+  link: string;
+  linkLabel: string;
+}
+/**
+ * MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+ * category of this month, and whether it is spending money or builds up.
+ */
+export interface MoneyCategoryKinds {
+  categories: MoneyCategoryKind[];
+}
+/**
+ * MoneyCategoryKind is one category as a parent sorts it: spending money
+ * (a limit on a screen) or money that builds up (a pot), and why.
+ */
+export interface MoneyCategoryKind {
+  /**
+   * ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  group: string;
+  /**
+   * Is is what it is on the screens: what a parent chose, or else what
+   * its target makes it.
+   */
+  is: 'spending' | 'building';
+  /**
+   * ByTarget is what its target makes it, and Target says why in words.
+   */
+  byTarget: 'spending' | 'building';
+  target: string;
+  /**
+   * Chosen is what a parent said it is, or target when they left it to
+   * what its target makes it.
+   */
+  chosen: 'target' | 'spending' | 'building';
+}
+/**
+ * MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+ */
+export interface MoneyCategoryKindInput {
+  /**
+   * Kind is spending, building, or target to leave it to its target.
+   */
+  kind: 'target' | 'spending' | 'building';
 }
 
 //////////

@@ -19,8 +19,10 @@ type MoneyCategory struct {
 	// Kind is limit for money set aside to be spent this month, and pot for
 	// a balance being built up or a debt being paid down.
 	Kind string `json:"kind" enum:"limit,pot" tstype:"'limit' | 'pot'"`
-	// Percent is how much of this month's limit is used (100 or more is
-	// over), or how far along a pot is.
+	// Percent is how far along a pot is, or how much of a limit is used:
+	// of what there was to spend this month (what is still available and
+	// what has been spent), how much has been spent. 100 is exactly used up
+	// and more is over: only a limit with money left is under 100.
 	Percent int `json:"percent" minimum:"0" maximum:"999"`
 	// Months is the year that is kept, the oldest month first and this
 	// month last. A month the category had no limit or target in is left out.
@@ -43,4 +45,98 @@ type MoneyBudget struct {
 	// order. A category the budget hides, or one with neither a limit this
 	// month nor a target, is not among them.
 	Categories []MoneyCategory `json:"categories"`
+	// Groups are the budget's groups that hold a limit the reader may see,
+	// each as how much of those limits is used together, in the budget's
+	// order.
+	Groups []MoneyGroup `json:"groups"`
+	// Total is every limit the reader may see, together: how much of the
+	// month's spending money is used. Left out when they may see none.
+	Total *MoneyGroup `json:"total,omitempty"`
+}
+
+// MoneyGroup is several limits taken together, as a share, never an amount:
+// a group of the budget, or all of it.
+type MoneyGroup struct {
+	// ID is "money.group.<the budget's own id>" for a group, and
+	// "money.budget" for the whole budget.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Percent is MoneyCategory.Percent for its limits added together: 100
+	// is exactly used up, and more is over.
+	Percent int `json:"percent" minimum:"0" maximum:"999"`
+	// Months is the year that is kept, the oldest first and this month
+	// last, over the same categories.
+	Months []MoneyMonth `json:"months"`
+}
+
+// MoneyComing is the answer from GET /api/v1/money/coming: what is
+// scheduled in the next days, by who is paid and when. Never an amount.
+type MoneyComing struct {
+	// Until is the last day it looks at, YYYY-MM-DD.
+	Until string `json:"until" format:"date"`
+	// Items are the soonest first. Empty when nothing is coming, or the
+	// reader may not see what is scheduled.
+	Items []MoneyComingItem `json:"items"`
+}
+
+// MoneyComingItem is one scheduled transaction.
+type MoneyComingItem struct {
+	// ID is the budget app's own id for it.
+	ID string `json:"id"`
+	// Payee is who is paid, or who pays when IsIncome.
+	Payee string `json:"payee"`
+	// On is the day it next comes, YYYY-MM-DD.
+	On string `json:"on" format:"date"`
+	// Category is the category it is in; "" for a split or a transfer.
+	Category string `json:"category"`
+	// Every is how often it comes.
+	Every string `json:"every" enum:"once,daily,weekly,every_other_week,twice_a_month,every_4_weeks,monthly,every_other_month,every_3_months,every_4_months,twice_a_year,yearly,every_other_year,other" tstype:"'once' | 'daily' | 'weekly' | 'every_other_week' | 'twice_a_month' | 'every_4_weeks' | 'monthly' | 'every_other_month' | 'every_3_months' | 'every_4_months' | 'twice_a_year' | 'yearly' | 'every_other_year' | 'other'"`
+	// IsIncome says money comes in rather than goes out.
+	IsIncome bool `json:"isIncome"`
+}
+
+// MoneyReview is the answer from GET /api/v1/money/review: how much in the
+// budget app waits for a parent, as counts.
+type MoneyReview struct {
+	// Unapproved is how many transactions wait to be approved.
+	Unapproved int `json:"unapproved" minimum:"0"`
+	// Uncategorized is how many transactions, or lines of a split, in an
+	// account on the budget have no category yet.
+	Uncategorized int `json:"uncategorized" minimum:"0"`
+	// App names the budget app they are in, and Link is where a parent
+	// opens the budget in it with LinkLabel on the button. All three are ""
+	// until the budget has been read.
+	App       string `json:"app"`
+	Link      string `json:"link"`
+	LinkLabel string `json:"linkLabel"`
+}
+
+// MoneyCategoryKinds is the answer from GET /api/v1/money/categories: each
+// category of this month, and whether it is spending money or builds up.
+type MoneyCategoryKinds struct {
+	Categories []MoneyCategoryKind `json:"categories"`
+}
+
+// MoneyCategoryKind is one category as a parent sorts it: spending money
+// (a limit on a screen) or money that builds up (a pot), and why.
+type MoneyCategoryKind struct {
+	// ID is its id under Admin, Visibility: "money.category.<the budget's own id>".
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Group string `json:"group"`
+	// Is is what it is on the screens: what a parent chose, or else what
+	// its target makes it.
+	Is string `json:"is" enum:"spending,building" tstype:"'spending' | 'building'"`
+	// ByTarget is what its target makes it, and Target says why in words.
+	ByTarget string `json:"byTarget" enum:"spending,building" tstype:"'spending' | 'building'"`
+	Target   string `json:"target"`
+	// Chosen is what a parent said it is, or target when they left it to
+	// what its target makes it.
+	Chosen string `json:"chosen" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
+}
+
+// MoneyCategoryKindInput is the body of PUT /api/v1/money/categories/{ref}/kind.
+type MoneyCategoryKindInput struct {
+	// Kind is spending, building, or target to leave it to its target.
+	Kind string `json:"kind" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
 }
