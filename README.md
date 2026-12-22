@@ -128,7 +128,8 @@ Environment only, read in `internal/config`:
 | `WAIT_FOR_MIGRATIONS` | `false` (`true` under `make dev`) | Wait for pending migrations to be applied instead of refusing to start |
 | `PIN_IDLE_TIMEOUT` | `5m` | A PIN session nobody has touched ends after this |
 | `PIN_MAX_AGE` | `30m` | A PIN session ends after this whatever happens |
-| `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for 5s first, so keep the cluster grace period above both |
+| `DRAIN_DELAY` | `5s` | How long readiness answers 503 after SIGTERM before the listener closes, from `0` to `1m`. `0` skips it (the dev targets set it) |
+| `SHUTDOWN_TIMEOUT` | `15s` | How long requests in flight get to finish after SIGTERM, from `1s` to `5m`. Readiness answers 503 for `DRAIN_DELAY` first, so keep the cluster grace period above both |
 | `CLOCK_FIXED` | (unset) | An RFC 3339 instant the server's clock is stopped at. Development and screenshots only |
 | `AUTH_SSO_ENABLED` | `false` | Honor the sign-in proxy's headers (see below) |
 | `AUTH_TRUSTED_PROXIES` | (unset) | Comma-separated addresses or CIDRs the proxy connects from |
@@ -330,11 +331,11 @@ For sign-in through Authentik later, set up the two routes in "Sign-in through A
 
 ### First boot
 
-Add a parent with `kubectl exec` before the ingress is open to anyone:
+Add a parent with `kubectl exec` as soon as the pod is ready. The route is on the LAN entry point only, so the window before it is the household's own network. The command asks for the PIN, so it never sits in the exec request, which the API server's audit log can keep:
 
 ```bash
-kubectl -n homedashboard exec deploy/homedashboard -- \
-  /usr/local/bin/homedashboard parent add Sam --pin 2468
+kubectl -n homedashboard exec -it deploy/homedashboard -- \
+  /usr/local/bin/homedashboard parent add Sam
 kubectl -n homedashboard exec deploy/homedashboard -- \
   /usr/local/bin/homedashboard device add "Living room wall"
 ```

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -288,7 +289,9 @@ func TestHealthIsDegradedWhenTheDatabaseIsGone(t *testing.T) {
 	// database back.
 	apitest.WantStatus(t, apitest.Do(t, ts.Anonymous(), http.MethodGet, "/healthz", nil), http.StatusOK)
 	// And anything that needs the database is a 500 that says nothing.
-	resp = apitest.Do(t, ts.Anonymous(), http.MethodGet, "/api/v1/session", nil)
+	holder := ts.Anonymous()
+	holder.SetCookie(auth.DeviceCookieName, "hdd_anything")
+	resp = apitest.Do(t, holder, http.MethodGet, "/api/v1/session", nil)
 	if got := apitest.WantProblem(t, resp, http.StatusInternalServerError); got != "internal error" {
 		t.Fatalf("detail %q", got)
 	}

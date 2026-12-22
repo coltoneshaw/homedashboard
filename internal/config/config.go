@@ -46,6 +46,11 @@ type Config struct {
 	// drain. SHUTDOWN_TIMEOUT sets it; keep the orchestrator's grace period above
 	// it plus the drain.
 	ShutdownTimeout time.Duration
+	// DrainDelay is how long readiness answers 503 after SIGTERM before the
+	// listener closes, so a cluster stops routing here first. DRAIN_DELAY sets
+	// it; 0 skips the drain, which the development loop does so a restart is
+	// not held up.
+	DrainDelay time.Duration
 
 	// PublicURL is the address people reach the app at, used in enroll links
 	// and QR codes. Defaults to http:// and the listen address.
@@ -99,8 +104,41 @@ const (
 	MaxShutdownTimeout = 5 * time.Minute
 )
 
+// MaxDrainDelay is the longest DRAIN_DELAY. Past a minute the drain would use
+// up any grace period an orchestrator gives.
+const MaxDrainDelay = time.Minute
+
+// DefaultDrainDelay is long enough for a cluster to see the failing readiness
+// probe and stop routing to the pod.
+const DefaultDrainDelay = 5 * time.Second
+
 // ErrNoDatabaseURL is returned when DATABASE_URL is unset.
 var ErrNoDatabaseURL = errors.New("config: DATABASE_URL is required")
+
+// Migrate is what the schema command needs: the database and how to log.
+// Nothing else, so an init container that only migrates is not handed, or
+// refused for lacking, the app's secrets.
+type Migrate struct {
+	// DatabaseURL is the Postgres DSN. Required.
+	DatabaseURL string
+	// LogFormat is "text" or "json".
+	LogFormat string
+}
+
+// MigrateFromEnv reads and validates only what homedashboard-migrate uses.
+func MigrateFromEnv() (Migrate, error) {
+	m := Migrate{
+		DatabaseURL: os.Getenv("DATABASE_URL"),
+		LogFormat:   getenv("LOG_FORMAT", "text"),
+	}
+	if m.DatabaseURL == "" {
+		return Migrate{}, ErrNoDatabaseURL
+	}
+	if m.LogFormat != "text" && m.LogFormat != "json" {
+		return Migrate{}, fmt.Errorf("config: LOG_FORMAT must be text or json, got %q", m.LogFormat)
+	}
+	return m, nil
+}
 
 // FromEnv reads and validates the configuration.
 func FromEnv() (Config, error) {
@@ -151,6 +189,9 @@ func FromEnv() (Config, error) {
 	if cfg.ShutdownTimeout < MinShutdownTimeout || cfg.ShutdownTimeout > MaxShutdownTimeout {
 		return Config{}, fmt.Errorf("config: SHUTDOWN_TIMEOUT must be between %s and %s, got %s",
 			MinShutdownTimeout, MaxShutdownTimeout, cfg.ShutdownTimeout)
+	}
+	if cfg.DrainDelay, err = parseDrainDelay(); err != nil {
+		return Config{}, err
 	}
 	if cfg.PinIdleTimeout, err = parseDuration("PIN_IDLE_TIMEOUT", 5*time.Minute); err != nil {
 		return Config{}, err
@@ -216,6 +257,23 @@ func parseDuration(key string, fallback time.Duration) (time.Duration, error) {
 	}
 	if d <= 0 {
 		return 0, fmt.Errorf("config: %s must be positive, got %s", key, raw)
+	}
+	return d, nil
+}
+
+// parseDrainDelay reads DRAIN_DELAY. Unlike the other durations, 0 is allowed:
+// it means no drain.
+func parseDrainDelay() (time.Duration, error) {
+	raw := os.Getenv("DRAIN_DELAY")
+	if raw == "" {
+		return DefaultDrainDelay, nil
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("config: DRAIN_DELAY: %w", err)
+	}
+	if d < 0 || d > MaxDrainDelay {
+		return 0, fmt.Errorf("config: DRAIN_DELAY must be between 0s and %s, got %s", MaxDrainDelay, d)
 	}
 	return d, nil
 }

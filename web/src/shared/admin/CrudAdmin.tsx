@@ -42,7 +42,10 @@ interface CrudAdminProperties<Row extends { id: string }> {
   rowActions?: (row: Row) => ReactNode;
   onAdd: (row: Row) => void;
   onSave: (row: Row) => void;
-  onRemove: (id: string) => void;
+  /**
+  Left out, a row cannot be removed here: a goal is closed, not deleted.
+  */
+  onRemove?: (id: string) => void;
   children?: ReactNode;
 }
 
@@ -107,14 +110,16 @@ export function CrudAdmin<Row extends { id: string }>({
               }}
               icon={IconPencil}
             />
-            <IconButton
-              kind="soft-danger"
-              label={`Remove ${nameOf(row)}`}
-              onClick={() => {
-                setRemoving(row);
-              }}
-              icon={IconTrash}
-            />
+            {onRemove && (
+              <IconButton
+                kind="soft-danger"
+                label={`Remove ${nameOf(row)}`}
+                onClick={() => {
+                  setRemoving(row);
+                }}
+                icon={IconTrash}
+              />
+            )}
           </>
         )}
       />
@@ -155,7 +160,7 @@ export function CrudAdmin<Row extends { id: string }>({
         title={removing ? `Remove ${nameOf(removing)}?` : 'Remove'}
         confirmLabel="Remove"
         onConfirm={() => {
-          if (removing) onRemove(removing.id);
+          if (removing) onRemove?.(removing.id);
         }}
       >
         This cannot be undone.

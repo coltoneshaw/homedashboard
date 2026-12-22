@@ -5,8 +5,9 @@ kind: IngressRoute
 metadata:
   name: homedashboard
 spec:
-  # Placeholder: the cluster's internal HTTPS entry point.
-  entryPoints: [websecure]
+  # Placeholder: the cluster's internal HTTPS entry point. Not a real one, so
+  # applying the base alone fails instead of exposing the app.
+  entryPoints: [internal-websecure]
   routes:
     # Placeholder: the overlay sets the real host.
     - match: Host(`dashboard.example.com`)

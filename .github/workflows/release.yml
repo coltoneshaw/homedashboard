@@ -118,9 +118,10 @@ jobs:
       # format, lint (zero warnings), typecheck, unit tests, dead code, build.
       - run: make ci-web
 
-  # The image that ships, linux/amd64, stamped with the tag, saved as a
-  # tarball for publish to push. Read-only and no caches: a cache another
-  # workflow wrote could put its contents into what is published.
+  # The image that ships, for linux/amd64 and linux/arm64 (the Raspberry Pi),
+  # stamped with the tag, saved as one OCI tarball for publish to push.
+  # Read-only and no caches: a cache another workflow wrote could put its
+  # contents into what is published.
   image:
     needs: tag
     runs-on: ubuntu-latest
@@ -145,6 +146,12 @@ jobs:
           POSTGRES_PASSWORD: ci-parse-only
         run: docker compose -f deploy/compose.yml config --quiet
 
+      # Only to run the arm64 image's version check below. The build itself
+      # cross-compiles and emulates nothing.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build and save the image
@@ -155,18 +162,27 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           set -euo pipefail
-          docker buildx build --no-cache --load \
-            --platform linux/amd64 \
+          mkdir -p dist
+          tarball="dist/homedashboard-$TAG.oci.tar"
+          docker buildx build --no-cache --provenance=false \
+            --platform linux/amd64,linux/arm64 \
             --build-arg "VERSION=$TAG" \
             --label "org.opencontainers.image.source=$SOURCE" \
             --label "org.opencontainers.image.revision=$REVISION" \
             --label "org.opencontainers.image.version=$TAG" \
-            -t "$IMAGE:$TAG" .
-          got=$(docker run --rm "$IMAGE:$TAG" version)
-          [ "$got" = "$TAG" ] || { echo "::error::the image's version says '$got', want $TAG"; exit 1; }
-          mkdir -p dist
-          docker save "$IMAGE:$TAG" | gzip -1 > "dist/homedashboard-$TAG-linux-amd64.tar.gz"
-          sum=$(sha256sum "dist/homedashboard-$TAG-linux-amd64.tar.gz" | cut -d' ' -f1)
+            -t "$IMAGE:$TAG" --output "type=oci,dest=$tarball" .
+          # Run each platform's image out of the tarball that ships, not a
+          # second build of it.
+          for arch in amd64 arm64; do
+            skopeo copy --quiet --override-os linux --override-arch "$arch" \
+              "oci-archive:$tarball" "docker-archive:$RUNNER_TEMP/$arch.tar:homedashboard-check:$arch"
+            docker load --quiet < "$RUNNER_TEMP/$arch.tar"
+            built=$(docker image inspect --format '{{.Architecture}}' "homedashboard-check:$arch")
+            [ "$built" = "$arch" ] || { echo "::error::the $arch image is for '$built'"; exit 1; }
+            got=$(docker run --rm --platform "linux/$arch" "homedashboard-check:$arch" version)
+            [ "$got" = "$TAG" ] || { echo "::error::the $arch image's version says '$got', want $TAG"; exit 1; }
+          done
+          sum=$(sha256sum "$tarball" | cut -d' ' -f1)
           echo "tarball-sha256=$sum" >> "$GITHUB_OUTPUT"
           ls -l dist
 
@@ -176,7 +192,7 @@ jobs:
           name: release-image
           path: dist/
           retention-days: 1
-          compression-level: 0 # already gzip
+          compression-level: 0 # its layers are already gzip
           if-no-files-found: error
 
   # The only job that can write. It waits for the gate and the build, checks
@@ -211,17 +227,18 @@ jobs:
           cd dist
           # Against the checksum the image job reported, not a file in the artifact.
           [ -n "$WANT_SHA256" ] || { echo "::error::the image job reported no digest"; exit 1; }
-          echo "$WANT_SHA256  homedashboard-$TAG-linux-amd64.tar.gz" | sha256sum -c -
+          echo "$WANT_SHA256  homedashboard-$TAG.oci.tar" | sha256sum -c -
           [ "$(find . -mindepth 1 | wc -l)" = 1 ] || { echo "::error::the artifact holds more than the tarball"; exit 1; }
           draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
           if [ "$draft" != true ]; then
             echo "::error::$TAG is already published; a published release cannot change"; exit 1
           fi
-          docker load < "homedashboard-$TAG-linux-amd64.tar.gz"
-          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          docker push "$IMAGE:$TAG"
-          ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG")
-          docker logout ghcr.io
+          printf '%s' "$GH_TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
+          # Both platforms under one tag and one digest.
+          skopeo copy --all --preserve-digests --digestfile "$RUNNER_TEMP/digest" \
+            "oci-archive:homedashboard-$TAG.oci.tar" "docker://$IMAGE:$TAG"
+          skopeo logout ghcr.io
+          ref="$IMAGE@$(cat "$RUNNER_TEMP/digest")"
           notes=$(gh release view "$TAG" --json body --jq .body)
           { printf '%s\n\n## Image\n\n' "$notes"; echo "\`$ref\`"; } > notes.md
           gh release edit "$TAG" --notes-file notes.md --draft=false --latest
