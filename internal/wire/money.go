@@ -95,6 +95,64 @@ type MoneyBudget struct {
 	// see as a share of what the reader's limits spent together, the biggest
 	// first. Empty when nothing was spent.
 	Went []MoneyWentShare `json:"went"`
+	// Goals are the savings goals the reader may see (a pot with a target),
+	// each with when it is due, when it will be done at the rate it is
+	// being fed and what a month adds against what a month needs. Empty when
+	// they may see none. Amounts only for a parent.
+	Goals []MoneyGoal `json:"goals"`
+	// BiggestDays are up to five days of this month on which the most was
+	// spent, the biggest first, each with what it went on. Empty when
+	// nothing was spent. Amounts only for a parent.
+	BiggestDays []MoneyBigDay `json:"biggestDays"`
+}
+
+// MoneyGoal is one savings goal and its pace, as shares of its target.
+type MoneyGoal struct {
+	// ID is "money.category.<the budget's own id>".
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Percent is how far toward the target, 0 to 100.
+	Percent int `json:"percent" minimum:"0" maximum:"100"`
+	// Due is the first day of the month it is meant to be reached by. Left
+	// out when the goal has no date.
+	Due *string `json:"due,omitempty" format:"date"`
+	// Forecast is the first day of the month it is done at the rate of the
+	// months kept. Left out when it is already done or is not growing.
+	Forecast *string `json:"forecast,omitempty" format:"date"`
+	// LateMonths is how many months after Due the Forecast falls: negative
+	// when it comes early, 0 when on time. Left out unless there is both.
+	LateMonths *int `json:"lateMonths,omitempty" minimum:"-240" maximum:"240"`
+	// AddsPercent is what a month adds now, as a share of the target: the
+	// average over the months kept, never below 0.
+	AddsPercent int `json:"addsPercent" minimum:"0" maximum:"100"`
+	// NeedsPercent is what each month from now to Due must add, as a share
+	// of the target, to be on time. Left out when there is no Due or the
+	// goal is already done.
+	NeedsPercent *int `json:"needsPercent,omitempty" minimum:"0" maximum:"100"`
+	// AddsCents and NeedsCents are the same two in money, in whole cents.
+	// Absent unless the reader is a parent.
+	AddsCents  *int64 `json:"addsCents,omitempty"`
+	NeedsCents *int64 `json:"needsCents,omitempty"`
+}
+
+// MoneyBigDay is one of the days this month on which the most was spent.
+type MoneyBigDay struct {
+	// Day is the day of the month, 1 to 31.
+	Day int `json:"day" minimum:"1" maximum:"31"`
+	// Percent is the day as a share of the month's busiest day (MoneyDay.Percent).
+	Percent int `json:"percent" minimum:"1" maximum:"100"`
+	// Categories are what it went on, the most spent first, at most three.
+	Categories []MoneyBigDayCategory `json:"categories"`
+	// SpentCents is what was spent that day, in whole cents. Absent unless
+	// the reader is a parent.
+	SpentCents *int64 `json:"spentCents,omitempty"`
+}
+
+// MoneyBigDayCategory is a category a day's money went on.
+type MoneyBigDayCategory struct {
+	// ID is "money.category.<the budget's own id>".
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // MoneyDay is how much was spent on one day of this month, as a share.
@@ -129,6 +187,15 @@ type MoneySavings struct {
 	// in whole cents. Absent unless the reader is a parent.
 	SavedCents  *int64 `json:"savedCents,omitempty"`
 	TargetCents *int64 `json:"targetCents,omitempty"`
+	// NeededOfTarget is the share of those targets the pots would hold at
+	// the end of that month to be on time for the dates they are due: each
+	// pot with a due date climbs in a straight line from the first month
+	// kept to its target, and one without a date needs only what it holds.
+	// Left out when the pots have no target.
+	NeededOfTarget *int `json:"neededOfTarget,omitempty" minimum:"0" maximum:"100"`
+	// NeededCents is that in money, in whole cents. Absent unless the
+	// reader is a parent.
+	NeededCents *int64 `json:"neededCents,omitempty"`
 }
 
 // MoneyWentShare is one category's share of this month's spending.
@@ -138,6 +205,10 @@ type MoneyWentShare struct {
 	Name string `json:"name"`
 	// Percent is a whole number; the shares of one answer add up to 100.
 	Percent int `json:"percent" minimum:"1" maximum:"100"`
+	// LastMonthPercent is the same share for last month, over the same
+	// categories: 0 when nothing was spent in it last month. Left out when
+	// nothing at all was spent last month, so there is nothing to compare.
+	LastMonthPercent *int `json:"lastMonthPercent,omitempty" minimum:"0" maximum:"100"`
 }
 
 // MoneyGroup is several limits taken together, as a share (and a parent also gets the amounts):

@@ -10,6 +10,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -160,6 +161,7 @@ func (s *Service) pullMonth(
 				BudgetedMilli: c.BudgetedMilli, SpentMilli: c.SpentMilli, BalanceMilli: c.BalanceMilli,
 				TargetKind: c.Target.Kind, TargetMilli: max(c.Target.AmountMilli, 0),
 				TargetPercent: min(max(c.Target.Percent, 0), 100), TargetEvery: min(max(c.Target.EveryMonths, 0), 120),
+				TargetDue: dueOf(c.Target),
 				SortOrder: order,
 			}
 			was, had := before[c.Ref]
@@ -595,4 +597,12 @@ func (l *ledger) scheduled(ctx context.Context) error {
 		return fmt.Errorf("money: keep scheduled: %w", err)
 	}
 	return nil
+}
+
+// dueOf is the month a target is due, nil when it has no date.
+func dueOf(t source.Target) *dates.Date {
+	if t.Due.IsZero() {
+		return nil
+	}
+	return kit.Ptr(t.Due.MonthStart())
 }

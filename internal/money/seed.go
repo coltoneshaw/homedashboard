@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -25,6 +26,8 @@ type sampleLimit struct {
 type samplePot struct {
 	ref, name string
 	target    int64
+	// due is how many months from this one the target is meant to be reached by.
+	due       int
 	held      []int64
 	thisMonth int64
 }
@@ -59,12 +62,12 @@ var sampleLimits = []sampleLimit{
 
 var samplePots = []samplePot{
 	{
-		ref: "s-emergency", name: "Emergency fund", target: 10_000_000,
+		ref: "s-emergency", name: "Emergency fund", target: 10_000_000, due: 8,
 		held:      []int64{6_900_000, 6_400_000, 5_800_000, 5_300_000, 4_700_000, 4_100_000, 3_600_000, 3_000_000, 2_400_000, 1_800_000, 1_200_000},
 		thisMonth: 500_000,
 	},
 	{
-		ref: "s-camp", name: "Summer camp", target: 2_400_000,
+		ref: "s-camp", name: "Summer camp", target: 2_400_000, due: 6,
 		held: []int64{1_500_000, 1_250_000, 1_000_000, 750_000, 500_000, 250_000}, thisMonth: 250_000,
 	},
 }
@@ -140,7 +143,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 			c := category{
 				Ref: p.ref, Month: this.AddMonths(-back), GroupRef: "sg-saving", Group: "Saving", Name: p.name,
 				BalanceMilli: balance, SortOrder: order, TargetKind: source.TargetBalance, TargetMilli: p.target,
-				TargetPercent: int(min(balance*100/p.target, 100)),
+				TargetPercent: int(min(balance*100/p.target, 100)), TargetDue: kit.Ptr(this.AddMonths(p.due)),
 			}
 			if back == 0 {
 				c.BudgetedMilli = p.thisMonth

@@ -29,6 +29,8 @@ const noBudget = {
     spending: [],
     savings: [],
     went: [],
+    goals: [],
+    biggestDays: [],
   }),
 };
 

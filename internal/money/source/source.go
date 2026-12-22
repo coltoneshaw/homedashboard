@@ -109,6 +109,9 @@ type Target struct {
 	// or more often, 12 for a year, 0 when it does not repeat or the app
 	// does not say.
 	EveryMonths int
+	// Due is the first day of the month a balance is to be reached by; the
+	// zero Date when the target has no date.
+	Due dates.Date
 }
 
 // IsSinking reports whether a spending target falls due less often than

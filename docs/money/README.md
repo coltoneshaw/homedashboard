@@ -66,7 +66,7 @@ internal/money          the sync (sync.go), the tables (queries.go), the screens
 | Thing | Words |
 |---|---|
 | Account kind | `checking`, `savings`, `cash`, `credit_card`, `line_of_credit`, `mortgage`, `loan`, `investment`, `other_asset`, `other_liability`. Owed: card, line of credit, mortgage, loan, other liability (`AccountKind.IsOwed`) |
-| Category target | `''` none, `spend` (planned spending), `set_aside` (a set amount each month), `balance`, `balance_by` (by a date), `debt`. The last three are pots, the rest limits (`TargetKind.IsPot`). With how many months apart it falls due (`EveryMonths`, 0 when it does not repeat or the app does not say) |
+| Category target | `''` none, `spend` (planned spending), `set_aside` (a set amount each month), `balance`, `balance_by` (by a date), `debt`. The last three are pots, the rest limits (`TargetKind.IsPot`). With how many months apart it falls due (`EveryMonths`, 0 when it does not repeat or the app does not say), and for a `balance_by` target the month it is due (`Due`, migration `00039`) |
 | Frequency | `once`, `daily`, `weekly`, `every_other_week`, `twice_a_month`, `every_4_weeks`, `monthly`, `every_other_month`, `every_3_months`, `every_4_months`, `twice_a_year`, `yearly`, `every_other_year`, `other` |
 | Cleared | `uncleared`, `cleared`, `reconciled` |
 | Amounts | whole thousandths of the currency (`_milli`): YNAB's unit; Actual's cents times ten |
@@ -107,7 +107,7 @@ Today each category is a metric. Phase 2 adds each **group** (a group's share is
 
 | Route | Status | Answers |
 |---|---|---|
-| `GET /money/budget` | built | The month's categories as shares, with a year of months each; plus `spending` (each day so far as a share of the busiest day, with a level 0-4), `savings` (each month's pots as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending, adding to 100). All three only over what the reader may see |
+| `GET /money/budget` | built | The month's categories as shares, with a year of months each; plus `spending` (each day so far as a share of the busiest day, with a level 0-4), `savings` (each month's pots as a share of the highest month and of their targets) and `went` (each limit's share of the month's spending, adding to 100, with `lastMonthPercent`); plus `goals` (each pot with a target: `due`, `forecast`, `lateMonths`, `addsPercent`, `needsPercent`) and `biggestDays` (the five costliest days and what each went on), and `savings` months carry `neededOfTarget`, the share each had to hold to be on time. All of them only over what the reader may see; amounts (`neededCents`, `addsCents`, `needsCents`, `spentCents` on a big day) only to a parent |
 | `GET /money/budget` `groups`, `total` | built | Each group, and the whole budget, as a share over only the limits the reader is sent |
 | `GET /money/coming` | built | Scheduled in the next N days: payee, day, category name, never an amount |
 | `GET /money/review` | built | Counts: waiting for approval, without a category; the app's link |

@@ -1125,12 +1125,28 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
       { day: 3, percent: 100, level: 4 },
     ],
     savings: [
-      { month: '2026-11-01', ofHighest: 90, ofTarget: 38 },
-      { month: '2026-12-01', ofHighest: 100, ofTarget: 42 },
+      { month: '2026-11-01', ofHighest: 90, ofTarget: 38, neededOfTarget: 40 },
+      { month: '2026-12-01', ofHighest: 100, ofTarget: 42, neededOfTarget: 46 },
     ],
     went: [
-      { id: 'money.category.c-groceries', name: 'Groceries', percent: 70 },
-      { id: 'money.category.c-eating', name: 'Eating out', percent: 30 },
+      { id: 'money.category.c-groceries', name: 'Groceries', percent: 70, lastMonthPercent: 64 },
+      { id: 'money.category.c-eating', name: 'Eating out', percent: 30, lastMonthPercent: 36 },
+    ],
+    goals: [
+      {
+        id: 'money.category.c-camp',
+        name: 'Summer camp',
+        percent: 42,
+        due: '2027-06-01',
+        forecast: '2027-08-01',
+        lateMonths: 2,
+        addsPercent: 6,
+        needsPercent: 8,
+      },
+    ],
+    biggestDays: [
+      { day: 3, percent: 100, categories: [{ id: 'money.category.c-groceries', name: 'Groceries' }] },
+      { day: 1, percent: 40, categories: [{ id: 'money.category.c-eating', name: 'Eating out' }] },
     ],
     ...overrides,
   };
