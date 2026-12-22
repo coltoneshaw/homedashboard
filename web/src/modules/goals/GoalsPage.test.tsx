@@ -34,6 +34,15 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('button', { name: /Add goal/ })).not.toBeInTheDocument();
   });
 
+  it("puts Our year on the main page, and not on a person's", async () => {
+    const { unmount } = renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
+    expect(await screen.findByText('Our year', { selector: 'h2' })).toBeVisible();
+    unmount();
+    renderModule(goalsModule, { at: '/goals/3', api: goalsStubs() });
+    expect(await screen.findByRole('heading', { name: "Fi's goals" })).toBeVisible();
+    expect(screen.queryByText('Our year', { selector: 'h2' })).not.toBeInTheDocument();
+  });
+
   it("asks for one person's goals on their page", async () => {
     const asked: string[] = [];
     renderModule(goalsModule, {
