@@ -1,0 +1,172 @@
+package kit
+
+import (
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/clock"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
+)
+
+// rotatingSystem is an outside system whose refresh token is good once: using
+// the current one gives a new one, and anything else is refused.
+type rotatingSystem struct {
+	mu      sync.Mutex
+	current string
+	issued  int
+	// arrived and release, when set, hold the next refresh after the system
+	// has accepted it and before it answers.
+	arrived chan struct{}
+	release chan struct{}
+}
+
+func (s *rotatingSystem) set(current string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current = current
+}
+
+func (s *rotatingSystem) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	s.mu.Lock()
+	ok := r.PostForm.Get("refresh_token") == s.current
+	var next string
+	if ok {
+		s.issued++
+		next = fmt.Sprintf("refresh-%d", s.issued)
+		s.current = next
+	}
+	arrived, release := s.arrived, s.release
+	s.arrived, s.release = nil, nil
+	s.mu.Unlock()
+	if !ok {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	if arrived != nil {
+		close(arrived)
+		<-release
+	}
+	_, _ = fmt.Fprintf(w, `{"access_token":"access-%d","refresh_token":%q,"expires_in":3600}`, s.issued, next)
+}
+
+type rotateWorld struct {
+	d       home.Deps
+	system  *rotatingSystem
+	account store.IntegrationAccount
+	access  func(t *testing.T) error
+}
+
+func newRotateWorld(t *testing.T) *rotateWorld {
+	t.Helper()
+	system := &rotatingSystem{current: "refresh-0"}
+	server := httptest.NewServer(system)
+	t.Cleanup(server.Close)
+	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
+	db := storetest.OpenAt(t, clk)
+	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
+	runtime, err := outside.NewRuntime("test", key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := home.Deps{DB: db, Clock: clk, Outside: runtime}
+	person, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := runtime.Seal(whose("ynab", person.ID), outside.NewSecret("refresh-0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	account, err := db.IntegrationAccountSave(t.Context(), "ynab", person.ID, sealed, "read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	integration := &home.Integration{Key: "ynab", OAuth: &outside.OAuth{TokenURL: server.URL}}
+	conn := outside.NewConn("ynab", nil, outside.SecretsOf(map[string]map[string]string{
+		"ynab": {"CLIENT_ID": "id", "CLIENT_SECRET": "shh"},
+	}), runtime.Client())
+	get := accessFor(d, integration, conn, account.ID)
+	w := &rotateWorld{d: d, system: system, account: account}
+	w.access = func(t *testing.T) error {
+		t.Helper()
+		_, err := get(t.Context(), true)
+		return err
+	}
+	return w
+}
+
+// stored is the refresh token the database holds now, opened.
+func (w *rotateWorld) stored(t *testing.T) string {
+	t.Helper()
+	accounts, err := w.d.DB.IntegrationAccounts(t.Context(), "ynab")
+	if err != nil || len(accounts) != 1 {
+		t.Fatalf("accounts: %d, %v", len(accounts), err)
+	}
+	secret, err := w.d.Outside.Open(whose("ynab", w.account.PersonID), accounts[0].Sealed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return secret.Reveal()
+}
+
+func TestARefreshInFlightDoesNotOverwriteAReconnect(t *testing.T) {
+	t.Parallel()
+	w := newRotateWorld(t)
+	w.system.arrived, w.system.release = make(chan struct{}), make(chan struct{})
+	arrived, release := w.system.arrived, w.system.release
+	done := make(chan error, 1)
+	go func() { done <- w.access(t) }()
+	<-arrived
+
+	// The parent connects again while the refresh is out.
+	sealed, err := w.d.Outside.Seal(whose("ynab", w.account.PersonID), outside.NewSecret("grant-2"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.d.DB.IntegrationAccountSave(t.Context(), "ynab", w.account.PersonID, sealed, "read"); err != nil {
+		t.Fatal(err)
+	}
+	w.system.set("grant-2")
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("access after a reconnect: %v", err)
+	}
+	// The new grant was used and its replacement kept: the old refresh's
+	// answer did not land over it.
+	if got := w.stored(t); got != "refresh-2" {
+		t.Fatalf("stored token is %q, want the one after the reconnect's (refresh-2)", got)
+	}
+}
+
+func TestTwoRefreshesAtOnceKeepTheNewestToken(t *testing.T) {
+	t.Parallel()
+	w := newRotateWorld(t)
+	const callers = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, callers)
+	for range callers {
+		wg.Go(func() { errs <- w.access(t) })
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("a refresh failed: %v", err)
+		}
+	}
+	w.system.mu.Lock()
+	want := w.system.current
+	w.system.mu.Unlock()
+	if got := w.stored(t); got != want {
+		t.Fatalf("stored token is %q, the system's newest is %q", got, want)
+	}
+}

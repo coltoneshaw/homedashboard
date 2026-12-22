@@ -64,10 +64,16 @@ func (db *DB) IntegrationAccountSave(ctx context.Context, key string, personID i
 }
 
 // IntegrationAccountRotate replaces a connection's sealed refresh token,
-// for a system that gives a new one each time the old one is used.
-func (db *DB) IntegrationAccountRotate(ctx context.Context, id int64, sealed string) error {
-	return ExecOne(ctx, db, fmt.Sprintf("rotate integration account %d", id), `
-		UPDATE integration_accounts SET refresh_token_sealed = $2, updated_at = $3 WHERE id = $1`, id, sealed, db.Now())
+// for a system that gives a new one each time the old one is used. It lands
+// only while the row still holds replaces, the token the refresh was made
+// from: the check is in the UPDATE, so a reconnect or another refresh that
+// wrote first is never written over. landed is false then (and when the
+// connection is gone), and the caller uses what is stored.
+func (db *DB) IntegrationAccountRotate(ctx context.Context, id int64, replaces, sealed string) (landed bool, err error) {
+	n, err := ExecCount(ctx, db, fmt.Sprintf("rotate integration account %d", id), `
+		UPDATE integration_accounts SET refresh_token_sealed = $3, updated_at = $4
+		WHERE id = $1 AND refresh_token_sealed = $2`, id, replaces, sealed, db.Now())
+	return n == 1, err
 }
 
 // IntegrationAccountChecked records an attempt to reach an outside system as
