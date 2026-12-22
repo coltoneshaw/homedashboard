@@ -1232,6 +1232,57 @@
         ],
         "type": "object"
       },
+      "GoalContainerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalInput"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "isSeenByMoreAccepted": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "parentId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "seenBy": {
+            "$ref": "#/components/schemas/GoalSeenBy"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "GoalContainerList": {
         "additionalProperties": false,
         "properties": {
@@ -1251,6 +1302,25 @@
         "required": [
           "containers",
           "isMoreForParents"
+        ],
+        "type": "object"
+      },
+      "GoalContainerPutAwayInput": {
+        "additionalProperties": false,
+        "properties": {
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPutAwayChoice"
+            },
+            "maxItems": 200,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "goals"
         ],
         "type": "object"
       },
@@ -1794,6 +1864,175 @@
         ],
         "type": "object"
       },
+      "GoalInput": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate": {
+            "enum": [
+              "latest",
+              "best"
+            ],
+            "type": "string"
+          },
+          "audience": {
+            "enum": [
+              "people",
+              "household"
+            ],
+            "type": "string"
+          },
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "effectiveOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "frame": {
+            "enum": [
+              "by_date",
+              "year",
+              "repeating",
+              "open"
+            ],
+            "type": "string"
+          },
+          "isCatchUp": {
+            "type": "boolean"
+          },
+          "isSeenByMoreAccepted": {
+            "type": "boolean"
+          },
+          "isStepsOrdered": {
+            "type": "boolean"
+          },
+          "isStreakKept": {
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPersonInput"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "seenBy": {
+            "$ref": "#/components/schemas/GoalSeenBy"
+          },
+          "shortTitle": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GoalStepInput"
+            },
+            "maxItems": 100,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/GoalTargetInput"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "shared",
+              "each"
+            ],
+            "type": "string"
+          },
+          "typeKey": {
+            "pattern": "^[a-z][a-z0-9_]{1,30}(\\.[a-z][a-z0-9_]{1,30})?$",
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/GoalUnit"
+          },
+          "unownedEntries": {
+            "enum": [
+              "give",
+              "leave"
+            ],
+            "type": "string"
+          },
+          "unownedToPersonId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "typeKey",
+          "frame",
+          "startOn",
+          "audience",
+          "tracking"
+        ],
+        "type": "object"
+      },
       "GoalList": {
         "additionalProperties": false,
         "properties": {
@@ -1914,6 +2153,74 @@
         ],
         "type": "object"
       },
+      "GoalPaceChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "shareMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rhythm",
+          "shareMilli",
+          "sentence"
+        ],
+        "type": "object"
+      },
+      "GoalPaceOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "canCatchUp": {
+            "type": "boolean"
+          },
+          "chosen": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "isAsked": {
+            "type": "boolean"
+          },
+          "rhythms": {
+            "items": {
+              "$ref": "#/components/schemas/GoalPaceChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isAsked",
+          "rhythms",
+          "canCatchUp"
+        ],
+        "type": "object"
+      },
       "GoalPerson": {
         "additionalProperties": false,
         "properties": {
@@ -1943,6 +2250,32 @@
         ],
         "type": "object"
       },
+      "GoalPersonInput": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "support"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "role"
+        ],
+        "type": "object"
+      },
       "GoalPoint": {
         "additionalProperties": false,
         "properties": {
@@ -1968,6 +2301,33 @@
         "required": [
           "on",
           "valueMilli"
+        ],
+        "type": "object"
+      },
+      "GoalPutAwayChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "goalId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "goalId"
         ],
         "type": "object"
       },
@@ -2337,6 +2697,36 @@
         ],
         "type": "object"
       },
+      "GoalStepInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "isGate": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "weekOf": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
       "GoalStreak": {
         "additionalProperties": false,
         "properties": {
@@ -2359,6 +2749,29 @@
           "best",
           "label"
         ],
+        "type": "object"
+      },
+      "GoalTargetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "startMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "GoalTrack": {
@@ -5636,9 +6049,120 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nA container at the end of its siblings. With goals, each is made inside it in the same transaction: a heading with one goal for each. One bad goal and nothing is written. seenBy, when sent, is who sees it from the first moment.",
+        "operationId": "create-goal-container",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalContainerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a container",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
       }
     },
     "/goal-containers/{id}": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly one that holds nothing and never held a goal; anything else is put away instead.",
+        "operationId": "delete-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a container made by mistake",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
+      },
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nOne container, the containers and goals directly in it, and how each stands. A container the reader may not see is not found.",
         "operationId": "get-goal-container",
@@ -5694,6 +6218,76 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe whole input again, without goals and seenBy. A new parent moves it with everything inside; a move that would show anything to more people is refused unless isSeenByMoreAccepted.",
+        "operationId": "update-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalContainerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change or move a container",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goal-containers/{id}/entries": {
@@ -5778,6 +6372,140 @@
           "Goals"
         ],
         "x-module": "goals"
+      }
+    },
+    "/goal-containers/{id}/put-away": {
+      "delete": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nClears the put-away; refused while a container above it is put away.",
+        "operationId": "restore-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Bring a container back",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nPuts a container away, for one with no open goal anywhere inside it.",
+        "operationId": "put-away-goal-container",
+        "parameters": [
+          {
+            "description": "The container's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The container's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalContainerPutAwayInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalContainer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Put a container away",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
       }
     },
     "/goal-entries": {
@@ -6061,6 +6789,130 @@
         "x-module": "goals"
       }
     },
+    "/goal-pace": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nWhat the form's \"Keep pace by\" shows for a goal as it is being stated. It reads no table.",
+        "operationId": "get-goal-pace",
+        "parameters": [
+          {
+            "description": "The type being stated.",
+            "explode": false,
+            "in": "query",
+            "name": "typeKey",
+            "required": true,
+            "schema": {
+              "description": "The type being stated.",
+              "pattern": "^[a-z][a-z0-9_]{1,30}(\\.[a-z][a-z0-9_]{1,30})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Its time frame.",
+            "explode": false,
+            "in": "query",
+            "name": "frame",
+            "required": true,
+            "schema": {
+              "description": "Its time frame.",
+              "enum": [
+                "by_date",
+                "year",
+                "repeating",
+                "open"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "How often it repeats, for a repeating goal.",
+            "explode": false,
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "description": "How often it repeats, for a repeating goal.",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day it starts; left out, today.",
+            "explode": false,
+            "in": "query",
+            "name": "startOn",
+            "schema": {
+              "description": "The day it starts; left out, today.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day it is due.",
+            "explode": false,
+            "in": "query",
+            "name": "dueOn",
+            "schema": {
+              "description": "The day it is due.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The amount to reach, in thousandths.",
+            "explode": false,
+            "in": "query",
+            "name": "targetMilli",
+            "schema": {
+              "description": "The amount to reach, in thousandths.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalPaceOffer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What keeping pace would ask",
+        "tags": [
+          "Goals"
+        ],
+        "x-module": "goals"
+      }
+    },
     "/goal-series/{id}": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe newest goal of the series that the reader may see, closed or archived ones included: what a tile keyed by the series reads. span says how far each track's history reaches.",
@@ -6288,6 +7140,64 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe goal, its people, tracks and steps in one call, live at once, in a container that is not put away. With no container given it goes in the family's one container, which the server makes if there is none. seenBy, when sent, is who sees it from the first moment.",
+        "operationId": "create-goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals",
+          "todos",
+          "calendar"
+        ]
       }
     },
     "/goals/{id}": {
