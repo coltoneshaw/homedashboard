@@ -45,6 +45,15 @@ describe('ClockTile', () => {
     ).toBeVisible();
   });
 
+  it('counts daylight left from sunrise when the sun is not up yet', async () => {
+    // The sample moment is 10:05; sunrise at noon and sunset at 4:21 pm.
+    stubApi({
+      'GET /sun': () => ({ ...sun, sunrise: '2026-12-14T18:00:00Z' }),
+    });
+    renderUi(<ClockTile settings={settings} size="1x2" />);
+    expect(await screen.findByText('Daylight left: 4 hr 21 min')).toBeVisible();
+  });
+
   it('adds the month with today marked when three across and two down', async () => {
     renderUi(<ClockTile settings={settings} size="3x2" />);
     expect(await screen.findByRole('grid', { name: 'December 2026' })).toBeVisible();
