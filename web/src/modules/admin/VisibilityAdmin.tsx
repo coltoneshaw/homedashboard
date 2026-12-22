@@ -12,7 +12,6 @@ import { useFamily, useRegistry } from '@/shared/board';
 import type { FamilyPerson } from '@/shared/board';
 import {
   Button,
-  Callout,
   Dialog,
   Form,
   Icon,
@@ -25,7 +24,7 @@ import {
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
-import { isSameAudience, useSetVisibility, useVisibility } from './useVisibility';
+import { useSetVisibility, useVisibility } from './useVisibility';
 import type { Audience } from './useVisibility';
 import classes from './VisibilityAdmin.module.css';
 
@@ -92,8 +91,7 @@ function Mark({ seen, kids }: MarkProperties) {
 Who sees what. Every module lists what it keeps that can be shown to some of
 the family and not the rest, as it arranges it: the calendars, the budget's
 groups and the categories in each. The parents see everything. A line is
-marked with who else sees it only where that differs from the line it is
-under, because what a line is given, everything under it has. The server
+marked with who else sees it, and "From" the line above where that line decides. The server
 answers every screen by these rules: what a child may not see is never sent
 to them.
 */
@@ -129,13 +127,15 @@ export function VisibilityAdmin() {
 
   const edited = things.filter((thing) => editing?.ids.includes(thing.id));
   const close = () => {
+    set.reset();
     setEditing(undefined);
   };
 
   const branch = (thing: VisibleThing, depth: number) => {
     const under = things.filter((each) => each.parent === thing.id);
     const isOpen = open.includes(thing.id);
-    const seen = visibility.seen(thing);
+    const seen = thing.effective;
+    const from = things.find((each) => each.id === thing.inheritedFrom);
     return (
       <Stack key={thing.id} gap={0} role="treeitem" aria-label={thing.name} aria-expanded={isOpen}>
         <Group justify="space-between" gap="sm" wrap="nowrap" pl={depth === 0 ? 0 : 'lg'}>
@@ -160,9 +160,12 @@ export function VisibilityAdmin() {
             ) : null}
           </Group>
           <Group gap="sm" wrap="nowrap">
-            {isSameAudience(seen, visibility.above(thing)) ? null : (
-              <Mark seen={seen} kids={kids} />
-            )}
+            {thing.inheritedFrom ? (
+              <Text size="sm" tone="quiet">
+                {`From ${from?.name ?? thing.inheritedFrom}`}
+              </Text>
+            ) : null}
+            <Mark seen={seen} kids={kids} />
             {isPicking ? (
               <Checkbox
                 aria-label={`Pick ${thing.name}`}
@@ -241,11 +244,6 @@ export function VisibilityAdmin() {
           </Button>
         )}
       </Group>
-      {set.error ? (
-        <Callout kind="error" title="That was not saved">
-          {set.error.message}
-        </Callout>
-      ) : null}
       <QueryState query={visibility.query} errorTitle="Could not load who sees what">
         {() => (
           <>
@@ -289,14 +287,33 @@ export function VisibilityAdmin() {
               setEditing({ ...editing, answer });
             }}
             onSubmit={(answer) => {
-              const next = audienceOf(answer);
-              for (const thing of edited)
-                set.give(thing.id, next, isSameAudience(next, visibility.inherited(thing)));
-              close();
-              setPicked(undefined);
+              void set.give(editing.ids, audienceOf(answer)).then((isDone) => {
+                if (!isDone) return;
+                close();
+                setPicked(undefined);
+              });
             }}
+            isBusy={set.isBusy}
+            error={set.error?.message}
             onCancel={close}
           />
+        ) : null}
+        {edited.some((thing) => thing.rule) ? (
+          <Button
+            kind="quiet"
+            disabled={set.isBusy}
+            onClick={() => {
+              void set
+                .clear(edited.filter((thing) => thing.rule).map((thing) => thing.id))
+                .then((isDone) => {
+                  if (!isDone) return;
+                  close();
+                  setPicked(undefined);
+                });
+            }}
+          >
+            Use the page&apos;s setting
+          </Button>
         ) : null}
       </Dialog>
     </Stack>
