@@ -4862,8 +4862,21 @@
           "id": {
             "type": "string"
           },
+          "isPersonNeeded": {
+            "type": "boolean"
+          },
           "note": {
             "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "personId": {
             "format": "int64",
@@ -4895,7 +4908,9 @@
           "done",
           "due",
           "stars",
-          "note"
+          "note",
+          "isPersonNeeded",
+          "ownerIds"
         ],
         "type": "object"
       },
@@ -11052,6 +11067,18 @@
               "format": "date",
               "type": "string"
             }
+          },
+          {
+            "description": "Who ticked it, for a to-do that needs a person. Left out when nobody was named.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Who ticked it, for a to-do that needs a person. Left out when nobody was named.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -11136,6 +11163,18 @@
               "description": "The local date to tick for. Today unless a parent asks otherwise.",
               "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "description": "Who ticked it, for a to-do that needs a person. Left out when nobody was named.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Who ticked it, for a to-do that needs a person. Left out when nobody was named.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],

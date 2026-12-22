@@ -72,6 +72,12 @@ The capability settles whether the caller may use the endpoint. Two questions in
 
 The person is a field of the write that needs it (`personId`); no header says who is here. On a locked screen a kid's write comes back as the parent's with the kid named, so it is written down as the kid's, entered by the parent.
 
+### The to-do list
+
+`PUT` and `DELETE /api/v1/todos/{source}/{id}/done` take an optional `personId` query value, beside `date`: who ticked it. It is `0`, left out, when the request names nobody, and a chore still ticks that way. The platform does not read it itself; only the source knows whether its to-do needs a person, so a source whose to-do has `isPersonNeeded` reads it through `kit.DoneBy`, and the others ignore it. The source publishes its own event, as before.
+
+A to-do on the wire carries two more fields. `isPersonNeeded` says a tick must be somebody's: the list asks "Who is it?" first, and a screen with nobody signed in is refused with "Tap your face first." `ownerIds` (never null, empty for a to-do with one person) are the people it belongs to equally, in family order: any of them completes it. When it is set, `personId` is the first of them and only places the row. `GET /todos?personId=` keeps a to-do when that person is its `personId` or is in `ownerIds`; the left counts count an undone to-do due today once for each owner.
+
 ## 4. Payloads
 
 - JSON, camelCase keys.

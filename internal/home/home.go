@@ -146,6 +146,13 @@ type Todo struct {
 	DayPart int
 	// Order is the source's own order within a person and day part.
 	Order int
+	// NeedsPerson says a tick must be somebody's: the list asks who it is
+	// before it ticks, and a screen with nobody signed in is refused.
+	NeedsPerson bool
+	// OwnerIDs are the people it belongs to equally; any of them completes
+	// it. When set, PersonID is the first of them in family order and only
+	// places the row; whose it is is read from OwnerIDs.
+	OwnerIDs []int64
 }
 
 // TodoChange is the answer to ticking or un-ticking a todo.
@@ -162,9 +169,11 @@ type TodoSource interface {
 	// Todos lists the source's todos for a date, done ones included.
 	Todos(ctx context.Context, q TodoQuery) ([]Todo, error)
 	// SetDone ticks or un-ticks one todo and publishes the source's own
-	// event. An unknown id is store.ErrNotFound; a rule that says no is a
-	// Refused.
-	SetDone(ctx context.Context, id string, on dates.Date, done bool, by auth.Principal) (TodoChange, error)
+	// event. personID is who the screen named, or 0 when the request named
+	// nobody; a source whose to-do sets NeedsPerson reads it through
+	// kit.DoneBy, the others ignore it. An unknown id is store.ErrNotFound; a
+	// rule that says no is a Refused.
+	SetDone(ctx context.Context, id string, on dates.Date, done bool, personID int64, by auth.Principal) (TodoChange, error)
 }
 
 // Event is one thing on the calendar, already expanded from any repeat.

@@ -46,7 +46,7 @@ func ListTodos(ctx context.Context, d Deps, q TodoQuery, source string) ([]Todo,
 			return nil, fmt.Errorf("home: list %s todos: %w", src.Key(), err)
 		}
 		for i := range todos {
-			if q.PersonID != 0 && todos[i].PersonID != q.PersonID {
+			if q.PersonID != 0 && !ownedBy(&todos[i], q.PersonID) {
 				continue
 			}
 			out = append(out, todos[i])
@@ -62,6 +62,12 @@ func ListTodos(ctx context.Context, d Deps, q TodoQuery, source string) ([]Todo,
 		)
 	})
 	return out, nil
+}
+
+// ownedBy says whether a to-do is the person's: theirs by PersonID, or one of
+// the equal owners it belongs to.
+func ownedBy(t *Todo, person int64) bool {
+	return t.PersonID == person || slices.Contains(t.OwnerIDs, person)
 }
 
 // orderOf puts anything the map does not know after everything it does.
@@ -104,7 +110,7 @@ func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
 // SetTodoDone ticks or un-ticks one todo through the source that owns it. An
 // unknown source is store.ErrNotFound.
 func SetTodoDone(
-	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, by auth.Principal,
+	ctx context.Context, d Deps, source, id string, on dates.Date, done bool, personID int64, by auth.Principal,
 ) (TodoChange, error) {
 	live, err := liveSources(ctx, d)
 	if err != nil {
@@ -112,7 +118,7 @@ func SetTodoDone(
 	}
 	for _, src := range live {
 		if src.Key() == source {
-			return src.SetDone(ctx, id, on, done, by)
+			return src.SetDone(ctx, id, on, done, personID, by)
 		}
 	}
 	return TodoChange{}, fmt.Errorf("home: todo source %q: %w", source, store.ErrNotFound)
@@ -129,12 +135,20 @@ func LeftCounts(ctx context.Context, d Deps, today dates.Date, viewer auth.Princ
 	return CountLeft(todos), nil
 }
 
-// CountLeft counts, per person, the todos that are not done and due today.
+// CountLeft counts, per person, the todos that are not done and due today. A
+// to-do of equal owners counts once for each of them.
 func CountLeft(todos []Todo) map[int64]int {
 	left := map[int64]int{}
 	for i := range todos {
-		if !todos[i].Done && todos[i].Due == DueToday {
+		if todos[i].Done || todos[i].Due != DueToday {
+			continue
+		}
+		if len(todos[i].OwnerIDs) == 0 {
 			left[todos[i].PersonID]++
+			continue
+		}
+		for _, owner := range todos[i].OwnerIDs {
+			left[owner]++
 		}
 	}
 	return left

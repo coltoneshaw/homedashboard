@@ -12,6 +12,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -24,6 +25,11 @@ type fakeTodos struct {
 	refuse  string
 	queries []home.TodoQuery
 	ticks   []fakeTick
+	// people, when set, makes a to-do that needs a person read who ticked it
+	// through kit.DoneBy, as a source that has such a to-do does.
+	people kit.PeopleReader
+	// named is whose tick the source last read.
+	named int64
 }
 
 type fakeTick struct {
@@ -40,8 +46,17 @@ func (f *fakeTodos) Todos(_ context.Context, q home.TodoQuery) ([]home.Todo, err
 	return f.todos, nil
 }
 
-func (f *fakeTodos) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal) (home.TodoChange, error) {
+func (f *fakeTodos) SetDone(ctx context.Context, id string, on dates.Date, done bool, personID int64, by auth.Principal) (home.TodoChange, error) {
 	f.ticks = append(f.ticks, fakeTick{id, on.String(), done, by.Kind})
+	for i := range f.todos {
+		if f.todos[i].ID == id && f.todos[i].NeedsPerson && f.people != nil {
+			who, _, err := kit.DoneBy(ctx, f.people, personID)
+			if err != nil {
+				return home.TodoChange{}, err
+			}
+			f.named = who
+		}
+	}
 	if f.refuse != "" && !done {
 		return home.TodoChange{}, home.Refused{Msg: f.refuse}
 	}
@@ -341,5 +356,60 @@ func TestStarBank(t *testing.T) {
 		case want != 0 && (light.PersonID == nil || *light.PersonID != want):
 			t.Errorf("light %d: %v, want %d", i, light.PersonID, want)
 		}
+	}
+}
+
+func TestATodoThatNeedsAPersonIsRefusedFromABareScreen(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	colton := ts.Person(t, "Colton")
+	src := &fakeTodos{key: "goal", people: ts.DB, todos: []home.Todo{
+		{Source: "goal", ID: "1", Title: "Read", PersonID: colton.ID, NeedsPerson: true, Due: home.DueToday},
+	}}
+	ts.Src.Todos = []home.TodoSource{src}
+	wall := ts.AsDevice(t)
+
+	for _, path := range []string{"", "?personId=" + itoa(colton.ID)} {
+		resp := apitest.Do(t, wall, http.MethodPut, "/api/v1/todos/goal/1/done"+path, nil)
+		if got := apitest.WantProblem(t, resp, http.StatusConflict); got != "Tap your face first." {
+			t.Fatalf("from a bare screen%s: %q", path, got)
+		}
+	}
+	if src.named != 0 || src.todos[0].Done {
+		t.Fatalf("it ticked: %+v named %d", src.todos[0], src.named)
+	}
+}
+
+func TestAParentTicksForANamedKid(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	philip := ts.Person(t, "Philip")
+	src := &fakeTodos{key: "goal", people: ts.DB, todos: []home.Todo{
+		{Source: "goal", ID: "1", Title: "Read", PersonID: philip.ID, NeedsPerson: true, Due: home.DueToday},
+	}}
+	ts.Src.Todos = []home.TodoSource{src}
+
+	resp := apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/todos/goal/1/done?personId="+itoa(philip.ID), nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.TodoResult](t, resp)
+	if src.named != philip.ID || !got.Todo.Done || !got.Todo.IsPersonNeeded {
+		t.Fatalf("named %d, answer %+v", src.named, got.Todo)
+	}
+}
+
+func TestATodoWithoutTheFlagTicksAsBefore(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	colton := ts.Person(t, "Colton")
+	src := &fakeTodos{key: "chore", people: ts.DB, todos: []home.Todo{
+		{Source: "chore", ID: "1", Title: "Bins", PersonID: colton.ID, Due: home.DueToday},
+	}}
+	ts.Src.Todos = []home.TodoSource{src}
+
+	resp := apitest.Do(t, ts.AsDevice(t), http.MethodPut, "/api/v1/todos/chore/1/done", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.TodoResult](t, resp)
+	if !got.Todo.Done || got.Todo.IsPersonNeeded || got.Todo.OwnerIDs == nil || len(got.Todo.OwnerIDs) != 0 {
+		t.Fatalf("answer %+v", got.Todo)
 	}
 }

@@ -38,6 +38,10 @@ func toWireTodo(t *home.Todo) wire.Todo {
 	out := wire.Todo{
 		Source: t.Source, ID: t.ID, Title: t.Title, PersonID: t.PersonID, HelperIDs: t.HelperIDs,
 		Done: t.Done, Due: t.Due, Stars: t.Stars, Note: t.Note,
+		IsPersonNeeded: t.NeedsPerson, OwnerIDs: t.OwnerIDs,
+	}
+	if out.OwnerIDs == nil {
+		out.OwnerIDs = []int64{}
 	}
 	if out.HelperIDs == nil {
 		out.HelperIDs = []int64{}
@@ -99,9 +103,10 @@ func (s *Server) listTodos(ctx context.Context, in *listTodosInput) (*todosOutpu
 }
 
 type todoDoneInput struct {
-	Source string `path:"source" enum:"chore,task,mealPrep,goal" doc:"Which feature the todo comes from."`
-	ID     string `path:"id" pattern:"^[0-9]+(-[0-9]+)*$" doc:"The source's own id for the todo."`
-	Date   string `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
+	Source   string `path:"source" enum:"chore,task,mealPrep,goal" doc:"Which feature the todo comes from."`
+	ID       string `path:"id" pattern:"^[0-9]+(-[0-9]+)*$" doc:"The source's own id for the todo."`
+	Date     string `query:"date" format:"date" doc:"The local date to tick for. Today unless a parent asks otherwise."`
+	PersonID int64  `query:"personId" minimum:"1" doc:"Who ticked it, for a to-do that needs a person. Left out when nobody was named."`
 }
 
 type todoResultOutput struct {
@@ -143,7 +148,7 @@ func (s *Server) setTodoDone(ctx context.Context, in *todoDoneInput, done bool) 
 	if err != nil {
 		return nil, err
 	}
-	change, err := home.SetTodoDone(ctx, s.home, in.Source, in.ID, date, done, by)
+	change, err := home.SetTodoDone(ctx, s.home, in.Source, in.ID, date, done, in.PersonID, by)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}

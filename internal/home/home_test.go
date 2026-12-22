@@ -44,7 +44,7 @@ func (f *fakeSource) Todos(_ context.Context, q home.TodoQuery) ([]home.Todo, er
 	return f.todos, f.err
 }
 
-func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal) (home.TodoChange, error) {
+func (f *fakeSource) SetDone(_ context.Context, id string, on dates.Date, done bool, _ int64, by auth.Principal) (home.TodoChange, error) {
 	f.changes = append(f.changes, fakeChange{id, on, done, by})
 	for _, t := range f.todos {
 		if t.ID == id {
@@ -221,7 +221,7 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 	by := auth.Principal{Kind: auth.KindPIN, PersonID: f.colton.ID, Role: "parent"}
 	on := dates.MustParse("2026-12-14")
 
-	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, by)
+	change, err := home.SetTodoDone(t.Context(), f.deps, "chore", "4-1", on, true, 0, by)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,10 +232,10 @@ func TestSetTodoDoneGoesToItsSource(t *testing.T) {
 		t.Fatalf("chores got %+v, tasks got %+v", chores.changes, tasks.changes)
 	}
 
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "chore", "nope", on, true, 0, by); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown id: %v", err)
 	}
-	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(t.Context(), f.deps, "pets", "1", on, true, 0, by); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown source: %v", err)
 	}
 }
@@ -269,6 +269,32 @@ func TestLeftCounts(t *testing.T) {
 
 	if got := home.CountLeft(nil); len(got) != 0 {
 		t.Errorf("CountLeft(nil) = %v", got)
+	}
+}
+
+// TestATodoOfEqualOwners: a to-do that belongs to Alex and Jo equally is in
+// the list asked for either, counted left for both, and listed once for all.
+func TestATodoOfEqualOwners(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	alex, jo := f.colton.ID, f.philip.ID
+	f.deps.Src.Todos = []home.TodoSource{&fakeSource{key: "goal", todos: []home.Todo{{
+		Source: "goal", ID: "9", Title: "Read together", PersonID: alex, OwnerIDs: []int64{alex, jo},
+		NeedsPerson: true, Due: home.DueToday,
+	}}}}
+	for _, who := range []int64{alex, jo} {
+		got, err := home.ListTodos(t.Context(), f.deps, home.TodoQuery{PersonID: who}, "")
+		if err != nil || len(got) != 1 {
+			t.Fatalf("for %d: %v, %v", who, got, err)
+		}
+	}
+	all, err := home.ListTodos(t.Context(), f.deps, home.TodoQuery{}, "")
+	if err != nil || len(all) != 1 {
+		t.Fatalf("for everyone: %v, %v", all, err)
+	}
+	left := home.CountLeft(all)
+	if left[alex] != 1 || left[jo] != 1 || len(left) != 2 {
+		t.Fatalf("left: %v", left)
 	}
 }
 
@@ -549,7 +575,7 @@ func TestSwitchedOffModulesHaveNoTodos(t *testing.T) {
 	if err != nil || left[f.colton.ID] != 1 {
 		t.Fatalf("left with chores off: %v, %v", left, err)
 	}
-	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, by); !errors.Is(err, store.ErrNotFound) {
+	if _, err := home.SetTodoDone(ctx, f.deps, "chore", "4-1", on, true, 0, by); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("ticking a switched-off module's todo: %v, want ErrNotFound", err)
 	}
 

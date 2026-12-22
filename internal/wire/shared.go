@@ -16,6 +16,11 @@ type Todo struct {
 	// Stars is what ticking it earns; zero for anything but a chore.
 	Stars int    `json:"stars"`
 	Note  string `json:"note"`
+	// IsPersonNeeded says a tick must be somebody's: ask who it is first.
+	IsPersonNeeded bool `json:"isPersonNeeded"`
+	// OwnerIDs are the people it belongs to equally; any of them completes
+	// it. Empty for a to-do with one person.
+	OwnerIDs []int64 `json:"ownerIds"`
 }
 
 // TodoList is the answer from GET /api/v1/todos.

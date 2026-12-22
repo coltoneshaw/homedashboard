@@ -321,7 +321,7 @@ func (leftSource) Key() string { return "chore" }
 
 func (s leftSource) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return s.todos, nil }
 
-func (leftSource) SetDone(context.Context, string, dates.Date, bool, auth.Principal) (home.TodoChange, error) {
+func (leftSource) SetDone(context.Context, string, dates.Date, bool, int64, auth.Principal) (home.TodoChange, error) {
 	return home.TodoChange{}, nil
 }
 
