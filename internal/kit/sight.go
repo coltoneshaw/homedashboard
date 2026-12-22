@@ -106,3 +106,29 @@ func (s Sight) answer(may bool) bool {
 	}
 	return may
 }
+
+// Show writes a new thing's first rule inside the transaction that makes the
+// thing, so no reader sees it between the create and the rule. It writes and
+// never reads. Changing a rule afterwards is Admin's.
+//
+// audience is store.AudienceEveryone, AudiencePeople or AudienceParents;
+// anything else is Invalid, and so is AudiencePeople naming nobody. A person
+// who does not exist is store.ErrReferenced: the caller gives it a sentence
+// with When.
+func Show(ctx context.Context, tx store.Tx, thing, audience string, personIDs []int64) error {
+	switch audience {
+	case store.AudienceEveryone, store.AudienceParents:
+		personIDs = nil
+	case store.AudiencePeople:
+		if len(personIDs) == 0 {
+			return fmt.Errorf("kit: show: %w", Invalid("Pick who can see this."))
+		}
+	default:
+		return fmt.Errorf("kit: show: %w", Invalid("Pick who can see this."))
+	}
+	err := store.VisibilityPutTx(ctx, tx, store.VisibilityRule{Thing: thing, Audience: audience, PersonIDs: personIDs})
+	if err != nil {
+		return fmt.Errorf("kit: show: %w", err)
+	}
+	return nil
+}

@@ -40,28 +40,34 @@ func (db *DB) VisibilityList(ctx context.Context) ([]VisibilityRule, error) {
 // people named are kept only for AudiencePeople. ErrReferenced when one of
 // them does not exist.
 func (db *DB) VisibilityPut(ctx context.Context, rule VisibilityRule) error {
-	return db.InTx(ctx, func(tx Tx) error {
-		err := Exec(ctx, tx, "put visibility rule", `
-			INSERT INTO visibility_rules (thing, audience, updated_at) VALUES ($1, $2, $3)
-			ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = EXCLUDED.updated_at`,
-			rule.Thing, rule.Audience, db.Now())
+	return db.InTx(ctx, func(tx Tx) error { return VisibilityPutTx(ctx, tx, rule) })
+}
+
+// VisibilityPutTx is VisibilityPut inside a transaction the caller owns, so a
+// new thing and its first rule commit together. A Tx carries no clock, so the
+// rule is stamped with the transaction's own now(), which is what the column
+// holds when nothing else is said.
+func VisibilityPutTx(ctx context.Context, tx Tx, rule VisibilityRule) error {
+	err := Exec(ctx, tx, "put visibility rule", `
+		INSERT INTO visibility_rules (thing, audience) VALUES ($1, $2)
+		ON CONFLICT (thing) DO UPDATE SET audience = EXCLUDED.audience, updated_at = now()`,
+		rule.Thing, rule.Audience)
+	if err != nil {
+		return err
+	}
+	err = Exec(ctx, tx, "clear visibility people", `DELETE FROM visibility_people WHERE thing_key = $1`, rule.Thing)
+	if err != nil || rule.Audience != AudiencePeople {
+		return err
+	}
+	for _, id := range rule.PersonIDs {
+		err := Exec(ctx, tx, "put visibility person", `
+			INSERT INTO visibility_people (thing_key, person_id) VALUES ($1, $2)
+			ON CONFLICT (thing_key, person_id) DO NOTHING`, rule.Thing, id)
 		if err != nil {
 			return err
 		}
-		err = Exec(ctx, tx, "clear visibility people", `DELETE FROM visibility_people WHERE thing_key = $1`, rule.Thing)
-		if err != nil || rule.Audience != AudiencePeople {
-			return err
-		}
-		for _, id := range rule.PersonIDs {
-			err := Exec(ctx, tx, "put visibility person", `
-				INSERT INTO visibility_people (thing_key, person_id) VALUES ($1, $2)
-				ON CONFLICT (thing_key, person_id) DO NOTHING`, rule.Thing, id)
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // VisibilityDelete forgets the rule for a thing, so it is seen by whoever its
