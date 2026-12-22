@@ -78,6 +78,7 @@ export { FacePicker } from './people/FacePicker';
 export { WhoDialog } from './people/WhoDialog';
 export { PersonAvatar } from './people/PersonAvatar';
 export { PersonCard } from './people/PersonCard';
+export { MoreForParents } from './people/MoreForParents';
 export { PinPad } from './people/PinPad';
 
 // Tasks.

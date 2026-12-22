@@ -39,6 +39,7 @@ import {
   PeriodLabel,
   PeriodNav,
   PersonCard,
+  MoreForParents,
   PinPad,
   presets,
   RewardTile,
@@ -929,6 +930,12 @@ export function DesignPage() {
               use="A parent PIN, after tapping your face. Only how many digits are typed is shown."
             >
               <PinPad onComplete={() => undefined} />
+            </Specimen>
+            <Specimen
+              name="MoreForParents"
+              use="One quiet line at the foot of a list when something was left out for this reader. It says there is more, never how much or what."
+            >
+              <MoreForParents onAsk={() => undefined} />
             </Specimen>
           </Tile>
           <Tile label="When there is nothing to show">

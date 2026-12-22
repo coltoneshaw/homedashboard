@@ -25,7 +25,6 @@ function nextMonthFirst(day: string): string {
 }
 
 const tick = { fontSize: 'var(--mantine-font-size-sm)', fill: 'currentColor' };
-const INITIALS = 'JFMAMJJASOND';
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
 
 /**
@@ -167,10 +166,14 @@ export function KidSpendingTile() {
   );
 }
 
+function streakCaption(streak: number, isAddedThisMonth: boolean): string {
+  if (!isAddedThisMonth) return `Add some this month to make it ${streak + 1}`;
+  return streak === 1 ? 'Added this month' : `Added each of the last ${streak} months`;
+}
+
 export function KidStreakTile() {
   const money = useKidMoney();
   const color = useKidColor();
-  const { today } = useNow();
   return (
     <WidgetTile
       label="Saving streak"
@@ -181,14 +184,11 @@ export function KidStreakTile() {
       {(data) => {
         const goal = goalOf(data);
         if (!goal) return null;
-        const last = goal.lastSix.length - 1;
-        const marks = goal.lastSix.map((isDone, index) => {
-          const at = monthIndexOf(today) - (last - index);
-          return {
-            label: INITIALS.charAt(((at % 12) + 12) % 12),
-            state: isDone ? ('done' as const) : ('missed' as const),
-          };
-        });
+        const marks = goal.lastSix.map((isDone) => ({
+          label: '',
+          state: isDone ? ('done' as const) : ('open' as const),
+        }));
+        const caption = streakCaption(goal.streak, goal.lastSix.at(-1) === true);
         return (
           <Stack gap="sm" flex={1} justify="space-between">
             <BigNumber
@@ -198,13 +198,10 @@ export function KidStreakTile() {
             <MarkRow
               marks={marks}
               label="The last six months, added or not"
+              variant="pills"
               {...(color ? { color } : {})}
             />
-            <Text size="sm">
-              {goal.lastSix.at(-1) === true
-                ? `Added each of the last ${goal.streak} months`
-                : `Add some this month to make it ${goal.streak + 1}`}
-            </Text>
+            <Text size="sm">{caption}</Text>
           </Stack>
         );
       }}

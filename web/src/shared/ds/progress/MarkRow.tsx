@@ -27,7 +27,8 @@ interface MarkRowProperties {
   */
   color?: string;
   /**
-  pills: a thin pill per mark with its letter written beneath, not inside.
+  pills: a thin pill per mark with its letter written beneath, not inside. A mark
+  with an empty label gets no letter, for a row that must never read as a score.
   */
   variant?: 'boxes' | 'pills';
 }
@@ -60,9 +61,11 @@ export function MarkRow({ marks, label, color, variant = 'boxes' }: MarkRowPrope
           // Marks have no identity but their position.
           <Box key={index} className={pick(classes, 'column')}>
             <Box className={pick(classes, 'pill')} data-part="pill" data-state={mark.state} />
-            <Box className={pick(classes, 'letter')} data-part="letter" data-state={mark.state}>
-              {mark.label}
-            </Box>
+            {mark.label ? (
+              <Box className={pick(classes, 'letter')} data-part="letter" data-state={mark.state}>
+                {mark.label}
+              </Box>
+            ) : undefined}
           </Box>
         ) : (
           <Box key={index} className={pick(classes, 'mark')} data-state={mark.state}>
