@@ -72,7 +72,7 @@ describe('SoundHost', () => {
       await screen.findByRole('status', { name: 'Coming up: Piano with Winston' }),
     ).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
-    expect(screen.getByText('Sound off')).toBeVisible();
+    expect(screen.getByText('Sound off until touched')).toBeVisible();
     expect(played.count).toBe(0);
   });
 
@@ -116,6 +116,27 @@ describe('SoundHost', () => {
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
     await new Promise((r) => setTimeout(r, 50));
     expect(played.count).toBe(0);
+  });
+
+  it('Got it is remembered across a reload', async () => {
+    serve();
+    const first = ui();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Got it: Piano with Winston' }),
+    );
+    first.unmount();
+    lockAudio();
+    ui();
+    await screen.findByText('Tap anywhere to turn on sound');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Winston' })).toBeNull();
+  });
+
+  it('muted: no Tap anywhere card', async () => {
+    serve({ muted: true });
+    ui();
+    await screen.findByRole('status', { name: 'Coming up: Piano with Winston' });
+    expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
   });
 
   it('muted says so in the header', async () => {

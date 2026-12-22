@@ -23,6 +23,7 @@ type PanelKind =
   | 'surface'
   | 'accent'
   | 'contrast'
+  | 'night'
   | 'fill'
   | 'lane'
   | 'dashed'
@@ -46,6 +47,7 @@ const looks: Record<PanelKind, MantinePaperProperties> = {
   surface: { variant: 'surface' },
   accent: { variant: 'accent' },
   contrast: { variant: 'contrast' },
+  night: { variant: 'night' },
   fill: { variant: 'fill' },
   lane: { variant: 'lane' },
   dashed: { variant: 'dashed' },

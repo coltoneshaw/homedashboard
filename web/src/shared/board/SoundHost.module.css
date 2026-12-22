@@ -1,11 +1,39 @@
-/* The strip the cards sit in lets taps through to the screen; only the cards take them. */
-.host {
-  pointer-events: none;
+/* One short row across the screen, in the page's flow so it covers no tile. */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+  min-width: 0;
 }
 
-.card {
-  pointer-events: auto;
-  width: min(100%, calc(var(--mantine-spacing-xl) * 40));
+.lead {
+  flex: none;
+}
+
+.text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.when {
+  flex: none;
+}
+
+.action {
+  flex: none;
+}
+
+/* On a phone the row wraps and Got it takes the whole width. */
+@media (max-width: 48em) {
+  .text {
+    flex: 1 1 100%;
+  }
+
+  .action {
+    flex: 1 1 100%;
+  }
 }
 
 /* A thin frame at the very edge: it never reaches the clock or the badge in the header. */

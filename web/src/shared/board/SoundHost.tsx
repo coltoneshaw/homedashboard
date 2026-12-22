@@ -1,21 +1,9 @@
-import { Affix, Box, Group, Stack } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import { IconBell, IconBellOff, IconVolume, IconVolumeOff } from '@tabler/icons-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { dayIn } from '@/lib/dates';
+import { Badge, Button, Icon, Panel, pick, soundBorder, Text } from '@/shared/ds';
 import {
-  Badge,
-  Button,
-  fitToScreen,
-  Icon,
-  Panel,
-  pick,
-  soundBasis,
-  soundBorder,
-  soundSize,
-  Text,
-} from '@/shared/ds';
-import {
-  CountdownRing,
   dueChimes,
   isRinging,
   canSound as isSoundAllowed,
@@ -23,6 +11,7 @@ import {
   unlockAudio,
   useIsUnlocked,
   useChimeEvents,
+  useGotChimes,
   useSounds,
   useTick,
   useTimers,
@@ -31,7 +20,6 @@ import classes from './SoundHost.module.css';
 import { useSession } from './useSession';
 
 const SAMPLE_ZONE = 'America/Chicago';
-const display = 'var(--mantine-font-family-headings)';
 
 /**
 The small mark in the header that says whether the wall can sound. Nothing
@@ -51,7 +39,7 @@ export function SoundChip() {
   if (!isUnlocked) {
     return (
       <Badge tone="attention" size="lg" leftSection={<Icon of={IconVolumeOff} size="xs" />}>
-        Sound off
+        Sound off until touched
       </Badge>
     );
   }
@@ -94,7 +82,7 @@ export function SoundHost() {
   // Only the day is needed, so it is worked out once a minute, not on every render.
   const today = useMemo(() => dayIn(new Date(minute), timezone), [minute, timezone]);
   const timers = useTimers();
-  const [got, setGot] = useState<ReadonlySet<string>>(new Set());
+  const { isGot, markGot } = useGotChimes();
   const sounded = useRef(new Set<string>());
 
   const hasChimes = sounds.data?.calendars.some((feed) => feed.chime) === true;
@@ -105,7 +93,7 @@ export function SoundHost() {
   const isAllowed = isSoundAllowed(sounds.data, isUnlocked);
   const chimes =
     sounds.data && events.data
-      ? dueChimes(events.data.events, sounds.data, now).filter((chime) => !got.has(chime.key))
+      ? dueChimes(events.data.events, sounds.data, now).filter((chime) => !isGot(chime.key))
       : [];
   const ringing = timers.filter((timer) => isRinging(timer, now));
 
@@ -131,7 +119,7 @@ export function SoundHost() {
     };
   }, [isRinging_, isAllowed]);
 
-  const isShowUnlock = !isUnlocked && sounds.data !== undefined;
+  const isShowUnlock = sounds.data !== undefined && !isUnlocked && !sounds.data.muted;
   if (!isRinging_ && !isShowUnlock && chimes.length === 0) return null;
   return (
     <>
@@ -142,103 +130,70 @@ export function SoundHost() {
           data-testid="alarm-frame"
         />
       ) : null}
-      <Affix
-        position={{ top: 96, left: 0, right: 0 }}
-        zIndex={900}
-        className={pick(classes, 'host')}
-      >
-        <Stack gap="md" align="center" p="md">
+      {isShowUnlock || chimes.length > 0 ? (
+        <Stack gap="sm" data-testid="sound-banners">
           {chimes.map((chime) => (
             <Panel
               key={chime.key}
               kind="fill"
-              p="xl"
-              shadow="md"
+              px="lg"
+              py="sm"
               role="status"
               aria-label={`Coming up: ${chime.title}`}
-              className={pick(classes, 'card')}
+              className={pick(classes, 'banner')}
               style={{
-                border: `${soundBorder.callout} solid var(--mantine-color-yellow-6)`,
+                border: `${soundBorder.banner} solid var(--mantine-color-yellow-6)`,
                 background: 'var(--mantine-color-yellow-1)',
               }}
             >
-              <Group wrap="wrap" gap="md" align="center">
-                <CountdownRing
-                  left={`${Math.max(1, Math.ceil((chime.startsAt - now) / 60_000))} min`}
-                  share={(chime.startsAt - now) / (chime.minutesBefore * 60_000)}
-                  label="Until the event"
-                />
-                <Stack gap="xs" style={{ flex: soundBasis.text, minWidth: 0 }}>
-                  <Group gap="sm">
-                    <Icon of={IconBell} tone="attention" />
-                    <Text kind="strong" size="lg">
-                      Coming up
-                    </Text>
-                  </Group>
-                  <Text
-                    kind="strong"
-                    style={{
-                      fontFamily: display,
-                      fontSize: fitToScreen(soundSize.headline, 0.3),
-                      lineHeight: 1,
-                    }}
-                  >
-                    {chime.title}
-                  </Text>
-                  <Text size="xl">
-                    {chime.timeLabel}.{isAllowed ? '' : ' Shown without a sound.'}
-                  </Text>
-                </Stack>
-                <Button
-                  kind="primary"
-                  size="xl"
-                  fullWidth
-                  style={{ flex: soundBasis.action }}
-                  aria-label={`Got it: ${chime.title}`}
-                  onClick={() => {
-                    setGot(new Set([...got, chime.key]));
-                  }}
-                >
-                  Got it
-                </Button>
-              </Group>
+              <Icon of={IconBell} tone="attention" />
+              <Text kind="strong" size="lg" className={pick(classes, 'lead')}>
+                Coming up
+              </Text>
+              <Text kind="strong" size="lg" truncate="end" className={pick(classes, 'text')}>
+                {chime.title}
+              </Text>
+              <Text size="lg" className={pick(classes, 'when')}>
+                {chime.timeLabel}
+                {chime.leaveLabel ? `, leave by ${chime.leaveLabel}` : ''}
+                {isAllowed ? '' : '. Shown without a sound.'}
+              </Text>
+              <Button
+                kind="primary"
+                size="lg"
+                className={pick(classes, 'action')}
+                aria-label={`Got it: ${chime.title}`}
+                onClick={() => {
+                  markGot(chime.key);
+                }}
+              >
+                Got it
+              </Button>
             </Panel>
           ))}
           {isShowUnlock ? (
             <Panel
               kind="fill"
-              p="xl"
-              shadow="md"
+              px="lg"
+              py="sm"
               role="status"
-              className={pick(classes, 'card')}
-              style={{ border: `${soundBorder.callout} dashed var(--mantine-color-blue-6)` }}
+              className={pick(classes, 'banner')}
+              style={{ border: `${soundBorder.banner} dashed var(--mantine-color-blue-6)` }}
               onClick={() => {
                 unlockAudio();
               }}
             >
-              <Group wrap="wrap" gap="md" align="center">
-                <Icon of={IconVolumeOff} size="xl" />
-                <Stack gap="xs" style={{ flex: soundBasis.text, minWidth: 0 }}>
-                  <Text
-                    kind="strong"
-                    style={{
-                      fontFamily: display,
-                      fontSize: fitToScreen(soundSize.notice, 0.4),
-                      lineHeight: 1,
-                    }}
-                  >
-                    Tap anywhere to turn on sound
-                  </Text>
-                  <Text size="xl">
-                    This screen cannot play sound until someone touches it. Until then every chime
-                    and alarm shows here instead, so nothing is missed.
-                  </Text>
-                </Stack>
-              </Group>
+              <Icon of={IconVolumeOff} />
+              <Text kind="strong" size="lg" className={pick(classes, 'lead')}>
+                Tap anywhere to turn on sound
+              </Text>
+              <Text size="lg" truncate="end" className={pick(classes, 'text')}>
+                Until then every chime and alarm shows here instead.
+              </Text>
             </Panel>
           ) : null}
         </Stack>
-      </Affix>
+      ) : null}
     </>
   );
 }
