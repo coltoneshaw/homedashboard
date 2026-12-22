@@ -387,11 +387,23 @@ export function KidLastTile() {
       {(data) => {
         const spending = spendingOf(data);
         if (!spending) return null;
-        const perDay = Math.max(1, Math.floor(spending.left / Math.max(data.daysLeft, 1)));
+        if (spending.left <= 0) {
+          return (
+            <Stack gap="sm" flex={1} justify="space-between">
+              <BigNumber big={spending.words} />
+            </Stack>
+          );
+        }
+        const perDay = Math.floor(spending.left / Math.max(data.daysLeft, 1));
+        const small = perDay < 1;
         return (
           <Stack gap="sm" flex={1} justify="space-between">
-            <BigNumber big={`${perDay}%`} small="a day" />
-            <Text size="md">{`Use about ${perDay}% of your spending money each day and it lasts to the end of the month`}</Text>
+            <BigNumber big={small ? 'Less than 1%' : `${perDay}%`} small="a day" />
+            <Text size="md">
+              {small
+                ? 'Use less than 1% of your spending money each day and it lasts to the end of the month'
+                : `Use about ${perDay}% of your spending money each day and it lasts to the end of the month`}
+            </Text>
           </Stack>
         );
       }}

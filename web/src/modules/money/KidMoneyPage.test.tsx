@@ -91,6 +91,53 @@ describe('KidMoneyPage', () => {
     expect(screen.getAllByText('A parent can give you a goal in Admin.').length).toBeGreaterThan(0);
   });
 
+  it('says less than 1% a day when the share left is under 1% a day', async () => {
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => moneyKid() },
+    });
+    expect(await screen.findByText('Less than 1%')).toBeVisible();
+    expect(screen.queryByText(/Use about/)).toBeNull();
+    expect(
+      screen.getByText(
+        'Use less than 1% of your spending money each day and it lasts to the end of the month',
+      ),
+    ).toBeVisible();
+  });
+
+  it('shows the server words and no daily share when nothing is left', async () => {
+    const kid = moneyKid();
+    renderModule(moneyModule, {
+      at: AT,
+      api: {
+        'GET /session': asFi,
+        'GET /money/kid': () => ({
+          ...kid,
+          spending: { ...kid.spending!, left: 0, words: 'All used up' },
+        }),
+      },
+    });
+    expect((await screen.findAllByText('All used up')).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/each day and it lasts/)).toBeNull();
+    expect(screen.queryByText('Less than 1%')).toBeNull();
+  });
+
+  it('shows a whole share a day when at least 1% a day is left', async () => {
+    const kid = moneyKid();
+    renderModule(moneyModule, {
+      at: AT,
+      api: {
+        'GET /session': asFi,
+        'GET /money/kid': () => ({ ...kid, spending: { ...kid.spending!, left: 51 } }),
+      },
+    });
+    expect(
+      await screen.findByText(
+        'Use about 3% of your spending money each day and it lasts to the end of the month',
+      ),
+    ).toBeVisible();
+  });
+
   it('draws what the server sent when the kid has only a goal', async () => {
     renderModule(moneyModule, {
       at: AT,
