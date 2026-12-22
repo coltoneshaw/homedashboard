@@ -27,6 +27,7 @@ func signedIn(t *testing.T, account string) *client {
 	server := httptest.NewServer(google.New(func() time.Time { return apitest.Now }))
 	t.Cleanup(server.Close)
 	c := &client{t: t, server: server}
+	c.start(account, "http://wall.test/back")
 	resp := c.form(url.Values{
 		"grant_type": {"authorization_code"}, "code": {google.CodeFor(account)}, "redirect_uri": {"http://wall.test/back"},
 		"client_id": {google.ClientID}, "client_secret": {google.ClientSecret},
@@ -275,5 +276,24 @@ func TestTheStandInRefuses(t *testing.T) {
 		if resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusUnauthorized {
 			t.Fatalf("%s answered %d", name, resp.StatusCode)
 		}
+	}
+}
+
+// start signs the account in, as the browser does, saying where to send it back.
+func (c *client) start(account, redirect string) {
+	c.t.Helper()
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	req, err := http.NewRequestWithContext(c.t.Context(), http.MethodGet,
+		c.server.URL+"/o/oauth2/v2/auth?response_type=code&client_id="+google.ClientID+"&account="+account+"&redirect_uri="+url.QueryEscape(redirect), http.NoBody)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	resp, err := noFollow.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusFound {
+		c.t.Fatalf("sign-in answered %d", resp.StatusCode)
 	}
 }

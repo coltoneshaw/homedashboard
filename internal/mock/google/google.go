@@ -56,6 +56,9 @@ type Mock struct {
 	mu sync.Mutex
 	// access is each account's current access token: the one given last.
 	access map[string]string
+	// sentTo is the redirect_uri each account's sign-in was started with,
+	// which its code must be traded with.
+	sentTo map[string]string
 	issued int
 	// calendars is every calendar by id, and seq counts the changes made to
 	// events, so a read can ask for what is newer than it saw.
@@ -68,7 +71,7 @@ type Mock struct {
 // New is a stand-in Google Calendar whose events are dated from the day now
 // gives.
 func New(now func() time.Time) http.Handler {
-	m := &Mock{now: now, mux: http.NewServeMux(), access: map[string]string{}}
+	m := &Mock{now: now, mux: http.NewServeMux(), access: map[string]string{}, sentTo: map[string]string{}}
 	m.seed(now())
 	m.mux.HandleFunc("GET /o/oauth2/v2/auth", m.authorize)
 	m.mux.HandleFunc("POST /token", m.token)
@@ -126,6 +129,9 @@ func (m *Mock) authorize(w http.ResponseWriter, r *http.Request) {
 		_ = chooser.Execute(w, choices)
 		return
 	}
+	m.mu.Lock()
+	m.sentTo[who] = q.Get("redirect_uri")
+	m.mu.Unlock()
 	got := back.Query()
 	got.Set("code", CodeFor(who))
 	if state := q.Get("state"); state != "" {
@@ -155,7 +161,7 @@ func (m *Mock) token(w http.ResponseWriter, r *http.Request) {
 	switch grant {
 	case "authorization_code":
 		who = strings.TrimPrefix(r.PostForm.Get("code"), "mock-code-")
-		if r.PostForm.Get("code") != CodeFor(who) || r.PostForm.Get("redirect_uri") == "" {
+		if r.PostForm.Get("code") != CodeFor(who) || m.sentTo[who] == "" || r.PostForm.Get("redirect_uri") != m.sentTo[who] {
 			who = ""
 		}
 	case "refresh_token":
