@@ -3,11 +3,11 @@ import { Badge } from '../base/Badge';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
 import { pick } from '../internal/pick';
-import { useFitting } from '../internal/useFitting';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
-import { MoreLine } from './MoreLine';
-import classes from './fit.module.css';
+import classes from '../layout/fit.module.css';
 
 interface GroceryItem {
   id: string;
@@ -34,15 +34,23 @@ interface GroceryListProperties {
   Sends the list to a phone.
   */
   onSend?: () => void;
+  /**
+  Opens the whole list. With it, a list that does not fit says how many are left and leads there.
+  */
+  onOpen?: () => void;
 }
 
 /**
 The grocery list as one list. Each thing carries a pill for the store it
 usually comes from, and says which meal it is for. Tapping a row ticks it off.
 */
-export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListProperties) {
+export function GroceryList({ items, onToggle, onAdd, onSend, onOpen }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    items.map((item) => item.id).join('|'),
+    onOpen !== undefined,
+  );
   const count = shown ?? items.length;
   return (
     <Tile
@@ -80,7 +88,9 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
                 : {})}
             />
           ))}
-          {count < items.length ? <MoreLine count={items.length - count} /> : null}
+          {onOpen && count < items.length ? (
+            <MoreLine count={items.length - count} onOpen={onOpen} />
+          ) : null}
         </SimpleGrid>
       )}
       {onAdd || onSend ? (

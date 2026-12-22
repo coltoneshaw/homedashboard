@@ -3,12 +3,12 @@ import { Button } from '../base/Button';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
-import { useFitting } from '../internal/useFitting';
+import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
 import { PersonAvatar } from '../people/PersonAvatar';
+import fit from '../layout/fit.module.css';
 import { MealPicture } from './MealPicture';
 import classes from './DinnerBlock.module.css';
-import fit from './fit.module.css';
 
 interface DinnerBlockProperties {
   /**
@@ -58,6 +58,7 @@ export function DinnerBlock({
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     `${title ?? ''}${sides.join(',')}${facts.join(',')}`,
+    false,
   );
   const extras = [
     sides.length > 0 ? (

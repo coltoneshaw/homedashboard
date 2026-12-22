@@ -116,8 +116,8 @@ export { MealCard } from './meals/MealCard';
 export { MealSheet } from './meals/MealSheet';
 export { MealWeek } from './meals/MealWeek';
 export { FitGrid } from './meals/FitGrid';
-export { MoreLine } from './meals/MoreLine';
-export { useFitting } from './internal/useFitting';
+export { MoreLine } from './layout/MoreLine';
+export { useFitting } from './layout/useFitting';
 
 // Rewards: what stars are for.
 export { RewardTile } from './rewards/RewardTile';

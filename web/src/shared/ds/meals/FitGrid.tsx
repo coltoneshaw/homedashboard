@@ -1,6 +1,7 @@
 import { Box } from '@mantine/core';
 import type { ReactNode, Ref } from 'react';
 import { pick } from '../internal/pick';
+import room from '../layout/fit.module.css';
 import classes from './fit.module.css';
 
 /**
@@ -19,7 +20,7 @@ export function FitGrid({
   return (
     <Box
       ref={ref}
-      className={`${pick(classes, 'room')} ${pick(classes, 'cards')}`}
+      className={`${pick(room, 'room')} ${pick(classes, 'cards')}`}
       mod={{ compact: isCompact }}
     >
       {children}

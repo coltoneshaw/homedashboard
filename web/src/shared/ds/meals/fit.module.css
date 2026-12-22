@@ -1,14 +1,6 @@
 /*
-A list that takes the room its tile has left and shows what fits (useFitting):
-it never grows its tile, and what does not fit is left out, not cut.
+The meals-only rules of a list that fits its tile (useFitting, in layout).
 */
-.room {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-  align-content: start;
-}
-
 /* The words of a one-line card: they take what room there is and wrap. */
 .name {
   flex: 0 1 auto;

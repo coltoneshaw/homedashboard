@@ -6,10 +6,10 @@ import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Notice } from '../layout/Notice';
 import { pick } from '../internal/pick';
-import { useFitting } from '../internal/useFitting';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
-import { MoreLine } from './MoreLine';
-import classes from './fit.module.css';
+import classes from '../layout/fit.module.css';
 import { StockAdder } from './StockAdder';
 
 interface StockItem {
@@ -63,6 +63,7 @@ export function StockList({
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     items.map((item) => `${item.id}${item.count}`).join('|'),
+    onOpen !== undefined,
   );
   const count = shown ?? items.length;
   return (
@@ -101,7 +102,9 @@ export function StockList({
               </Group>
             </Panel>
           ))}
-          {count < items.length ? <MoreLine count={items.length - count} /> : null}
+          {onOpen && count < items.length ? (
+            <MoreLine count={items.length - count} onOpen={onOpen} />
+          ) : null}
         </Stack>
       )}
       {onAdd ? (

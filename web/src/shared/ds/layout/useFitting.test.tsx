@@ -1,0 +1,108 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { DinnerBlock } from '../meals/DinnerBlock';
+import { GroceryList } from '../meals/GroceryList';
+import { MealWeek } from '../meals/MealWeek';
+
+/*
+jsdom has no layout. These stand in for one: every box is `box` tall, and
+the nth child of a box is 40 tall and sits under the ones before it.
+*/
+const row = 40;
+
+function layout(box: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(box);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const place = this.parentElement ? [...this.parentElement.children].indexOf(this) : -1;
+    const bottom = place < 0 ? box : (place + 1) * row;
+    return { top: 0, bottom, height: row } as DOMRect;
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((weekday, index) => ({
+  date: `2026-12-${14 + index}`,
+  weekday,
+  dinner: { title: `Dinner ${weekday}` },
+}));
+
+describe('a list in a tile that cannot grow', () => {
+  // Rows are 40 tall. With the line, one place goes to it.
+  it.each([
+    { box: 0, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
+    { box: 400, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
+    { box: 200, shown: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], more: null },
+    { box: 160, shown: ['Mon', 'Tue', 'Wed'], more: '+2 more' },
+    { box: 80, shown: ['Mon'], more: '+4 more' },
+    { box: 40, shown: ['Mon'], more: '+4 more' },
+  ])('MealWeek in $box shows $shown and $more', ({ box, shown, more }) => {
+    layout(box);
+    renderUi(<MealWeek days={days} onOpen={() => undefined} />);
+    for (const weekday of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
+      const row = screen.queryByText(`Dinner ${weekday}`);
+      if (shown.includes(weekday)) expect(row).toBeVisible();
+      else expect(row).toBeNull();
+    }
+    if (more) expect(screen.getByRole('button', { name: more })).toBeVisible();
+    else expect(screen.queryByText(/more$/)).toBeNull();
+  });
+
+  it('leaves the line out where there is nowhere to go', () => {
+    layout(160);
+    renderUi(<MealWeek days={days} />);
+    expect(screen.queryByText(/more$/)).toBeNull();
+    expect(screen.getByText('Dinner Mon')).toBeVisible();
+    expect(screen.queryByText('Dinner Fri')).toBeNull();
+  });
+
+  it('opens what holds the rest from the line', async () => {
+    layout(160);
+    const onOpen = vi.fn();
+    renderUi(<MealWeek days={days} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('button', { name: '+2 more' }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+
+  it('GroceryList says how many are left and leads to the list', async () => {
+    layout(80);
+    const onOpen = vi.fn();
+    const items = ['Milk', 'Eggs', 'Rice', 'Beans'].map((name) => ({
+      id: name,
+      name,
+      isGot: false,
+    }));
+    renderUi(<GroceryList items={items} onToggle={() => undefined} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('button', { name: /more$/ }));
+    expect(onOpen).toHaveBeenCalled();
+  });
+});
+
+describe('Dinner tonight in a short tile', () => {
+  // Extras are 40 tall each: the sides, then the facts. None is cut.
+  it.each([
+    { box: 0, sides: true, facts: true },
+    { box: 100, sides: true, facts: true },
+    { box: 60, sides: true, facts: false },
+    { box: 20, sides: false, facts: false },
+  ])('with $box of room: sides $sides, facts $facts, Recipe always', ({ box, sides, facts }) => {
+    layout(box);
+    renderUi(
+      <DinnerBlock
+        title="Fajitas"
+        sides={['Rice']}
+        facts={['30 minutes']}
+        onRecipe={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Recipe' })).toBeVisible();
+    expect(screen.queryByText('with Rice') !== null).toBe(sides);
+    expect(screen.queryByText('30 minutes') !== null).toBe(facts);
+  });
+});

@@ -18,8 +18,16 @@ A box that has not been given a height shows all of them.
 `levels` is how many ways there are to draw one thing, roomiest first: a
 list that does not fit at level 0 is tried at level 1 before anything is left
 out. `signature` changes when what is drawn does, so the fit is worked out again.
+
+`hasMore` says whether the caller draws a "+N more" line (MoreLine): if so one
+place is held back for it and at least one thing is kept. If not, nothing is
+held back and none may fit, so nothing is ever cut.
 */
-export function useFitting<Element extends HTMLElement>(levels: number, signature: string) {
+export function useFitting<Element extends HTMLElement>(
+  levels: number,
+  signature: string,
+  hasMore = true,
+) {
   const reference = useRef<Element>(null);
   const [state, setFit] = useState<Fit>({ signature, level: 0, shown: null });
   // What is drawn changed: start again, measuring everything.
@@ -55,8 +63,13 @@ export function useFitting<Element extends HTMLElement>(levels: number, signatur
             .length;
     if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
     else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
-    // One place goes to the line that says how many are left out.
-    else setFit({ signature, level: fit.level, shown: Math.max(1, fitting - 1) });
-  }, [fit.level, fit.shown, fit.signature, levels, signature]);
+    // With a line that says how many are left out, one place goes to it.
+    else
+      setFit({
+        signature,
+        level: fit.level,
+        shown: hasMore ? Math.max(1, fitting - 1) : fitting,
+      });
+  }, [fit.level, fit.shown, fit.signature, hasMore, levels, signature]);
   return { ref: reference, level: fit.level, shown: fit.shown };
 }

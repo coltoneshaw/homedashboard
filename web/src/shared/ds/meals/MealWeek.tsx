@@ -4,10 +4,10 @@ import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
-import { useFitting } from '../internal/useFitting';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
-import { MoreLine } from './MoreLine';
-import classes from './fit.module.css';
+import classes from '../layout/fit.module.css';
 
 interface MealDay {
   date: string;
@@ -48,6 +48,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
     days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
+    onOpen !== undefined,
   );
   const count = shown ?? days.length;
   return (
@@ -88,7 +89,9 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
             <Box key={day.date}>{row}</Box>
           );
         })}
-        {count < days.length ? <MoreLine count={days.length - count} /> : null}
+        {onOpen && count < days.length ? (
+          <MoreLine count={days.length - count} onOpen={onOpen} />
+        ) : null}
       </Stack>
       {onPlan ? (
         <Group mt="auto">

@@ -92,7 +92,14 @@ export function DinnerCardsTile() {
               />
             );
           })}
-          {count < week.length ? <MoreLine count={week.length - count} /> : null}
+          {count < week.length ? (
+            <MoreLine
+              count={week.length - count}
+              onOpen={() => {
+                open(DINNER_SHEET, week[count]?.date ?? '');
+              }}
+            />
+          ) : null}
         </FitGrid>
       </Tile>
       <OffBoard>
