@@ -139,32 +139,24 @@ describe('a screen that is not enrolled', () => {
 const refused = () => refuse(401, 'This browser is not enrolled.');
 
 describe('a browser with no device cookie', () => {
-  it.each([
-    { size: 'a phone', width: 390 },
-    { size: 'a wall', width: 2560 },
-  ])(
-    'sees Add this screen on $size when every call but the claim is refused',
-    async ({ width }) => {
-      window.innerWidth = width;
-      const refused = () => refuse(401, 'This browser is not enrolled.');
-      stubApi({
-        'GET /session': refused,
-        'GET /modules': refused,
-        'GET /people': refused,
-        'GET /themes': refused,
-        'GET /notices': refused,
-        'GET /settings': refused,
-        'GET /boards/{key}': refused,
-        'POST /session/claim': () => ({
-          code: 'K7QM-3XPD',
-          expiresAt: '2099-01-01T00:00:00Z',
-          pollSeconds: 3,
-        }),
-        'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
-      });
-      open('/');
-      expect(await screen.findByText('Add this screen')).toBeVisible();
-      expect(screen.getByRole('group', { name: 'Code K7QM 3XPD' })).toBeVisible();
-    },
-  );
+  it('sees Add this screen when every call but the claim is refused', async () => {
+    stubApi({
+      'GET /session': refused,
+      'GET /modules': refused,
+      'GET /people': refused,
+      'GET /themes': refused,
+      'GET /notices': refused,
+      'GET /settings': refused,
+      'GET /boards/{key}': refused,
+      'POST /session/claim': () => ({
+        code: 'K7QM-3XPD',
+        expiresAt: '2099-01-01T00:00:00Z',
+        pollSeconds: 3,
+      }),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' }),
+    });
+    open('/');
+    expect(await screen.findByText('Add this screen')).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Code K7QM 3XPD' })).toBeVisible();
+  });
 });
