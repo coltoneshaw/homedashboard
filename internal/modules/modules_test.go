@@ -174,6 +174,9 @@ func TestNewConnectsWhatTheServicesOffer(t *testing.T) {
 	if err := home.ValidGoalOffers(src.GoalOffers, src.Integrations); err != nil {
 		t.Errorf("goal offers: %v", err)
 	}
+	if src.Modules == nil {
+		t.Error("Src.Modules is not set")
+	}
 	if registry.Deps().Src != src {
 		t.Error("the registry does not share the sources it was given")
 	}

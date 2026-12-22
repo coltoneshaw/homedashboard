@@ -343,6 +343,7 @@ func (r *Registry) connect() {
 			}
 		}
 	}
+	src.Modules = r
 	*r.deps.Src = src
 }
 

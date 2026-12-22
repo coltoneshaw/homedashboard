@@ -33,6 +33,7 @@ A service is a struct built from `home.Deps` (the store, the clock, the bus, the
 | Open screens to read again | `deps.Bus.Publish` with a topic | `water` |
 | To appear on Today, the calendar, the to-do list | an interface from `internal/home` | (the table in `docs/api.md`, section 7) |
 | A number that can become a goal | `GoalOffers() []home.GoalOffer` | `GoalOffers`, `readWaterings` (`offer.go`) |
+| To know whether another module is switched on | `kit.ModuleOn(ctx, deps, id)`; with no list to ask (a service built alone in a test) every module is on | `internal/kit/moduleon.go` |
 
 What the platform does for you, so do not do it yourself:
 

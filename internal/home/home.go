@@ -99,6 +99,17 @@ type Sources struct {
 	Dinners      DinnerSource
 	Chores       ChoreSource
 	Year         YearSource
+	// Modules says which modules are switched on. modules.New sets it to the
+	// registry; it is nil for a service built alone in a test.
+	Modules Modules
+}
+
+// Modules says which modules are switched on. The registry in
+// internal/modules is the one that answers.
+type Modules interface {
+	// Enabled says whether a module is on. A core module always is. A
+	// module that is not in the list is not on.
+	Enabled(ctx context.Context, id string) (bool, error)
 }
 
 // The values of Todo.Due.
