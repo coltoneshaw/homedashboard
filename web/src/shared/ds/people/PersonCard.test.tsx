@@ -5,15 +5,15 @@ import { renderUi } from '@/test/renderUi';
 import { samplePeople } from '../fixtures/peopleFixtures';
 import { PersonCard } from './PersonCard';
 
-const philip = samplePeople[2];
+const fi = samplePeople[2];
 
 describe('PersonCard', () => {
   it('counts what is left and ticks a job', async () => {
     const onToggle = vi.fn();
     renderUi(
       <PersonCard
-        name={philip.name}
-        color={philip.color}
+        name={fi.name}
+        color={fi.color}
         todos={[
           { id: 'bed', title: 'Make my bed', isDone: true },
           { id: 'dogs', title: 'Feed the dogs', isDone: false },
@@ -31,8 +31,8 @@ describe('PersonCard', () => {
   it('says so when everything is done', () => {
     renderUi(
       <PersonCard
-        name={philip.name}
-        color={philip.color}
+        name={fi.name}
+        color={fi.color}
         todos={[{ id: 'bed', title: 'Make my bed', isDone: true }]}
         onToggle={vi.fn()}
       />,

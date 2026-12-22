@@ -42,7 +42,7 @@ export function PhoneMockup() {
         <Tile label="Dinner" tone="sun" hint="Tonight">
           <Stack gap="xs">
             <Title order={2}>Tacos</Title>
-            <Text tone="quiet">Haley is cooking</Text>
+            <Text tone="quiet">Jo is cooking</Text>
           </Stack>
         </Tile>
         <ComingUp days={days} />

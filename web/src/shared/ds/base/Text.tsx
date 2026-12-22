@@ -1,5 +1,7 @@
 import { createPolymorphicComponent, Text as MantineText } from '@mantine/core';
 import type { TextProps as MantineTextProperties } from '@mantine/core';
+import { phoneRoleClass } from '../theme/phoneRole';
+import type { PhoneRole } from '../theme/phoneRole';
 
 /**
 How heavy the words are.
@@ -41,10 +43,25 @@ interface TextProperties extends Omit<
 > {
   kind?: TextKind;
   tone?: TextTone;
+  /**
+  What the words are on a phone. Left out, body text takes the body role; a label
+  always takes the label role.
+  */
+  phone?: Extract<PhoneRole, 'itemName'>;
 }
 
-function KindOfText({ kind = 'body', tone = 'plain', ...rest }: TextProperties) {
-  return <MantineText {...kinds[kind]} {...tones[tone]} {...rest} />;
+function KindOfText({ kind = 'body', tone = 'plain', phone, className, ...rest }: TextProperties) {
+  // A part that sets its own size (`size`) keeps it; one without takes its role.
+  const role = phone ?? (kind === 'label' || rest.size !== undefined ? undefined : 'body');
+  const own = role ? phoneRoleClass(role) : undefined;
+  return (
+    <MantineText
+      {...kinds[kind]}
+      {...tones[tone]}
+      {...rest}
+      className={[own, className].filter(Boolean).join(' ') || undefined}
+    />
+  );
 }
 
 /**

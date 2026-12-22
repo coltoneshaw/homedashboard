@@ -86,8 +86,13 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 		got.Savings[0].Month != this.AddMonths(-2).String() {
 		t.Fatalf("savings over time: %+v", got.Savings)
 	}
-	if regexp.MustCompile(`\d{5,}|200000|milli`).Match(body) {
-		t.Fatalf("an amount in the answer: %s", body)
+	// A parent is sent the money behind each day and each month, in cents.
+	if day(2).SpentCents == nil || *day(2).SpentCents != 20_000 || *day(9).SpentCents != 5_000 || *day(1).SpentCents != 0 ||
+		got.Savings[0].SavedCents == nil || *got.Savings[0].SavedCents != 50_000 || *got.Savings[2].TargetCents != 200_000 {
+		t.Fatalf("the amounts behind the shapes: %s", body)
+	}
+	if regexp.MustCompile(`milli`).Match(body) {
+		t.Fatalf("a thousandth in the answer: %s", body)
 	}
 
 	// The wall is sent none of it until a parent gives it something.
@@ -97,10 +102,10 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 	}
 
 	// Only the pocket money is given to a child, and it has nothing spent.
-	philip := env.Person(t, "Philip").ID
+	fi := env.Person(t, "Fi").ID
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/money.category.c-eating",
-		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philip}}), http.StatusOK)
-	child, _ := read(env.AsPerson(t, philip))
+		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}}), http.StatusOK)
+	child, _ := read(env.AsPerson(t, fi))
 	if len(child.Went) != 1 || child.Went[0].Name != "Eating out" || child.Went[0].Percent != 100 ||
 		child.Spending[4].Percent != 100 || child.Spending[1].Percent != 0 || len(child.Savings) != 0 {
 		t.Fatalf("a child is sent only what they were given: %+v", child)

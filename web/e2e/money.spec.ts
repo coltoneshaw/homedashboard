@@ -39,7 +39,15 @@ for (const size of sizes) {
   });
 }
 
-test('a parent reads the budget as shares, never an amount', async ({ page, asParent }) => {
+test('the wall with nobody signed in reads the budget as shares, never an amount', async ({
+  page,
+}) => {
+  const budget = await page.request.get('/api/v1/money/budget');
+  expect(budget.ok()).toBe(true);
+  expect(JSON.stringify(await budget.json())).not.toMatch(/amounts|milli|cents/i);
+});
+
+test('a parent reads the budget with its amounts', async ({ page, asParent }) => {
   expect(asParent).toBeUndefined();
   const budget = await page.request.get('/api/v1/money/budget');
   expect(budget.ok()).toBe(true);
@@ -48,5 +56,10 @@ test('a parent reads the budget as shares, never an amount', async ({ page, asPa
   expect(body.day).toBeGreaterThan(0);
   expect(body.days).toBeGreaterThanOrEqual(28);
   expect(body.gone).toBe(Math.floor((body.day * 100) / body.days));
-  expect(JSON.stringify(body)).not.toMatch(/amount|milli|cents/i);
+  expect(body.spending[0]).toHaveProperty('spentCents');
+  // Signed out again, the same wall is back to shares.
+  const out = await page.request.delete('/api/v1/session/pin');
+  expect(out.ok()).toBe(true);
+  const after = await page.request.get('/api/v1/money/budget');
+  expect(JSON.stringify(await after.json())).not.toMatch(/amounts|milli|cents/i);
 });

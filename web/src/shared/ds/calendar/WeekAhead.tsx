@@ -40,7 +40,7 @@ interface AheadDay {
     text: string;
     colors: readonly string[];
     /**
-    Who it is for when it is on two calendars: "Colton + Haley", in plain
+    Who it is for when it is on two calendars: "Alex + Jo", in plain
     text after the title.
     */
     names?: string;
@@ -50,7 +50,7 @@ interface AheadDay {
 interface AheadSpan {
   id: string;
   /**
-  "Colton away"
+  "Alex away"
   */
   title: string;
   color: string;

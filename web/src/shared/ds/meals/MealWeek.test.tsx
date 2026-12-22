@@ -44,19 +44,19 @@ describe('DaySchedule', () => {
         people={[
           {
             id: 1,
-            name: 'Philip',
+            name: 'Fi',
             color: 'grape',
             events: [{ id: 'bjj', title: 'BJJ', start: 1020, end: 1050 }],
           },
-          { id: 2, name: 'Winston', color: 'pink', events: [] },
+          { id: 2, name: 'Wren', color: 'pink', events: [] },
         ]}
         fromHour={7}
         toHour={21}
         now={605}
       />,
     );
-    expect(screen.getByRole('heading', { name: 'Philip' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Winston' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Fi' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Wren' })).toBeVisible();
     expect(screen.getByText('BJJ 5:00')).toBeVisible();
   });
 });

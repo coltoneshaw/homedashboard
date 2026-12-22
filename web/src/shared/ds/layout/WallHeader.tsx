@@ -52,7 +52,7 @@ export function WallHeader({ time, period, date, pills, aside }: WallHeaderPrope
       {preset?.decoration === 'lights' ? <Lights /> : null}
       <Group justify="space-between" align="center" gap="lg">
         <Group gap="lg" align="center" wrap="nowrap">
-          <Title order={1} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <Title order={1} phone="pageTitle" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
             {time}
             {period ? ' ' : null}
             {period ? (
@@ -62,7 +62,9 @@ export function WallHeader({ time, period, date, pills, aside }: WallHeaderPrope
             ) : null}
           </Title>
           <Stack gap="xs" align="flex-start">
-            <Title order={3}>{date}</Title>
+            <Title order={3} phone="itemName">
+              {date}
+            </Title>
             {preset?.banner ? (
               <Badge size="lg" color="banner">
                 {preset.banner.greeting}

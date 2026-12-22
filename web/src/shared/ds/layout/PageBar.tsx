@@ -58,7 +58,9 @@ export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageB
               ))}
             </Breadcrumbs>
           ) : null}
-          <Title order={2}>{title}</Title>
+          <Title order={2} phone="pageTitle">
+            {title}
+          </Title>
         </Stack>
         {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
       </Group>

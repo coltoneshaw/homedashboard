@@ -40,7 +40,7 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,13 +92,13 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 
 	// A run that says whose account it is names it, and one that does not
 	// leaves the name alone.
-	if err := db.IntegrationAccountChecked(ctx, first.ID, "", "colton@example.test"); err != nil {
+	if err := db.IntegrationAccountChecked(ctx, first.ID, "", "alex@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.IntegrationAccountChecked(ctx, first.ID, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Label != "colton@example.test" || got[0].Failures != 0 {
+	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Label != "alex@example.test" || got[0].Failures != 0 {
 		t.Fatalf("after it was named: %+v, %v", got, err)
 	}
 
@@ -125,7 +125,7 @@ func TestTheLog(t *testing.T) {
 	clk := clock.Fixed(time.Date(2026, 12, 14, 16, 5, 0, 0, time.UTC))
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	parent, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}
