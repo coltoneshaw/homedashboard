@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { request } from '@playwright/test';
+import { family, pins } from './family';
 
 /**
 Fills the scratch database with the sample family before the first test. The
@@ -8,7 +10,7 @@ can put that cookie on its browser. It runs after the server is up, so the
 tables are there. With no binary (a run against a server someone else
 started) it does nothing, and `wall` tests need E2E_DEVICE_TOKEN given.
 */
-export default function seed() {
+export default async function seed() {
   const binary = process.env['E2E_BIN'];
   if (!binary || process.env['E2E_BASE_URL']) return;
   const printed = execFileSync(binary, ['seed'], {
