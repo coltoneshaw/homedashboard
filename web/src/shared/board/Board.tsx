@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import type { Day } from '@/lib/dates';
 import { DayStrip, TileFrameContext, TileGrid } from '@/shared/ds';
-import type { TileFrame } from '@/shared/ds';
+import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import { FrameContext } from './frame';
@@ -122,11 +122,15 @@ export function Board({
   const shown = shownAt(items, now.today, now.minutes, isArranging);
   const bars = items
     .filter((placement) => placement.schedule && registry.widget(placement.widget))
-    .map((placement) => ({
-      id: placement.id,
-      label: registry.widget(placement.widget)?.name ?? placement.id,
-      runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
-    }));
+    .map((placement): DayStripBar => {
+      const widget = registry.widget(placement.widget);
+      return {
+        id: placement.id,
+        label: widget?.name ?? placement.id,
+        ...(widget?.tone && { tone: widget.tone }),
+        runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
+      };
+    });
   const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];

@@ -3,7 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
 import type { Schedule } from '@/lib/wire';
-import type { TileSize } from '@/shared/ds';
+import type { DayStripTone, TileSize } from '@/shared/ds';
 
 /**
 What the server answers when the family has nothing yet, route by route,
@@ -58,6 +58,10 @@ export interface WidgetProperties<Settings> {
 }
 
 interface WidgetSpec<Settings> {
+  /**
+  The tone of the tile, so its bar on the arranging day strip matches it.
+  */
+  tone?: DayStripTone;
   /**
   "module.name": `goals.goal`.
   */
@@ -168,6 +172,7 @@ A widget as the board sees it, with its settings type folded away.
 */
 export interface Widget {
   id: string;
+  tone?: DayStripTone;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
   isRepeatable: boolean;
@@ -212,6 +217,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
   return {
     id: spec.id,
     name: spec.name,
+    ...(spec.tone && { tone: spec.tone }),
     sizes: spec.sizes,
     isRepeatable: spec.isRepeatable ?? false,
     ...(spec.emptyState && { emptyState: spec.emptyState }),
