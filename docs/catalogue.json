@@ -1484,6 +1484,18 @@
       "hasAttention": false
     },
     {
+      "id": "idle",
+      "name": "Idle photos",
+      "pages": [],
+      "widgets": [],
+      "sheets": [],
+      "goalOffers": [],
+      "goalTemplates": [],
+      "hasMetrics": false,
+      "admin": [],
+      "hasAttention": false
+    },
+    {
       "id": "design",
       "name": "Design system",
       "pages": [

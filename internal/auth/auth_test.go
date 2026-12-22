@@ -1200,7 +1200,11 @@ func TestAFaceIsRefused(t *testing.T) {
 			if token != "" || sess.ID != 0 {
 				t.Fatalf("a refusal opened a session: %+v", sess)
 			}
-			got := f.resolve(t, auth.Request{DeviceToken: tc.token, PinToken: here}).Principal
+			id, err := f.svc.Resolve(ctx, auth.Request{DeviceToken: tc.token, PinToken: here})
+			if err != nil {
+				t.Fatalf("Resolve: %v", err)
+			}
+			got := id.Principal
 			if got.Kind != auth.KindPIN || got.PersonID != parentWithPIN.ID {
 				t.Fatalf("the session already open after a refusal: %+v", got)
 			}

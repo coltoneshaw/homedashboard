@@ -82,6 +82,8 @@ func (s *Server) streamEvents(ctx context.Context, _ *struct{}, send sse.Sender)
 		select {
 		case <-ctx.Done():
 			return
+		case <-s.streamsEnd:
+			return
 		case e, open := <-changes:
 			if !open {
 				// The bus dropped this stream for falling behind. Ending the

@@ -12,14 +12,47 @@
   height: var(--mantine-font-size-lg);
 }
 
+/*
+Narrow, the days scroll sideways inside the tile. The edge that has more
+beyond it fades, so it reads as meant to scroll.
+*/
 .scroll {
   flex: 1;
   min-width: 0;
   overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--mantine-color-body), transparent) left /
+      var(--mantine-spacing-xl) 100% no-repeat local,
+    linear-gradient(to left, var(--mantine-color-body), transparent) right /
+      var(--mantine-spacing-xl) 100% no-repeat local,
+    linear-gradient(to right, var(--mantine-color-gray-3), transparent) left /
+      var(--mantine-spacing-xs) 100% no-repeat scroll,
+    linear-gradient(to left, var(--mantine-color-gray-3), transparent) right /
+      var(--mantine-spacing-xs) 100% no-repeat scroll;
 }
 
 .week {
   min-width: calc(var(--mantine-spacing-xl) * 40);
+  height: 100%;
+}
+
+/* The lines of the week take the room under the days, and each day shows what fits. */
+.row[data-lines] {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.lines {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.allLines {
+  min-height: 0;
+}
+
+.words {
+  overflow-wrap: anywhere;
 }
 
 /* Every row shares the same seven columns, so a bar lines up with the days it covers. */

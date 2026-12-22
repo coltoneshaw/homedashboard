@@ -8,8 +8,8 @@ It is always drawn when something is left out; with `onOpen` it is a button to w
 */
 export function MoreLine({ count, onOpen }: { count: number; onOpen?: () => void }) {
   const line = (
-    <Panel kind="lane" radius="sm" px="sm" py="xs">
-      <Text tone="quiet">{`+${count} more`}</Text>
+    <Panel kind="lane" radius="sm" px="sm" py="calc(var(--mantine-spacing-xs) / 4)">
+      <Text size="sm" tone="quiet">{`+${count} more`}</Text>
     </Panel>
   );
   return onOpen ? (

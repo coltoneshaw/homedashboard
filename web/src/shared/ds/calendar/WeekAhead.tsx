@@ -11,7 +11,9 @@ import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
 import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
 import { Tile } from '../layout/Tile';
+import { useFitting } from '../layout/useFitting';
 import { PersonDots } from '../people/PersonDots';
 import classes from './WeekAhead.module.css';
 
@@ -72,8 +74,9 @@ interface WeekAheadProperties {
   */
   spans?: readonly AheadSpan[];
   /**
-  How many lines a day gets. When there are more things than that, the last
-  line becomes "+2 more", so the panel keeps its height.
+  The most lines a day gets, when there is room. A day that has more than
+  fit says "+2 more" in place of the last line. Left out, a day shows as
+  many as its room holds.
   */
   maxLines?: number;
   /**
@@ -95,6 +98,62 @@ const skies = {
 } as const;
 
 /**
+One day's things, as many as its column has room for. The rest are "+N more".
+*/
+function DayLines({
+  lines,
+  left,
+  onPick,
+  onOpen,
+}: {
+  lines: AheadDay['lines'];
+  left: number;
+  onPick?: (id: string) => void;
+  onOpen?: () => void;
+}) {
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    lines.map((line) => line.id).join('|'),
+    true,
+  );
+  // With nowhere for "+N more" to lead, a day shows every line and its tile grows to hold them.
+  const isFitting = onOpen !== undefined;
+  const count = isFitting ? (shown ?? lines.length) : lines.length;
+  const more = lines.length - count + left;
+  return (
+    <Stack gap={0} px="xs" ref={ref} className={pick(classes, isFitting ? 'lines' : 'allLines')}>
+      {lines.slice(0, count).map((line) => (
+        <Group
+          key={line.id}
+          gap="xs"
+          wrap="nowrap"
+          align="flex-start"
+          {...(onPick && {
+            component: UnstyledButton,
+            onClick: () => {
+              onPick(line.id);
+            },
+          })}
+        >
+          <PersonDots colors={line.colors} />
+          <Stack gap={0} miw={0}>
+            <Text size="sm" className={pick(classes, 'words')}>
+              {line.text}
+            </Text>
+            {line.names === undefined ? null : (
+              <Text size="xs" tone="quiet" className={pick(classes, 'words')}>
+                {line.names}
+              </Text>
+            )}
+          </Stack>
+        </Group>
+      ))}
+      {more > 0 ? <MoreLine count={more} {...(onOpen ? { onOpen } : {})} /> : null}
+    </Stack>
+  );
+}
+
+/**
 The weather and the week together: what it is like now, then seven days
 with each day's forecast and what is on. Anything that lasts whole days,
 like someone being away, is a bar across those days.
@@ -103,7 +162,7 @@ export function WeekAhead({
   now,
   days,
   spans = [],
-  maxLines = 2,
+  maxLines,
   onOpen,
   onPick,
 }: WeekAheadProperties) {
@@ -117,8 +176,8 @@ export function WeekAhead({
     })
     .filter((bar) => bar.isInWeek && bar.length > 0);
   return (
-    <Tile label="This week" {...(onOpen ? { onOpen } : {})}>
-      <Group gap="lg" wrap="nowrap" align="stretch">
+    <Tile label="This week" isGrowing={onOpen === undefined} {...(onOpen ? { onOpen } : {})}>
+      <Group gap="lg" wrap="nowrap" align="stretch" flex={1} mih={0}>
         {now && NowIcon ? (
           <>
             <Stack gap={0} justify="center" className={pick(classes, 'now')}>
@@ -212,42 +271,15 @@ export function WeekAhead({
                 })}
               </Box>
             ) : null}
-            <Box className={pick(classes, 'row')}>
+            <Box className={pick(classes, 'row')} {...(onOpen ? { 'data-lines': true } : {})}>
               {days.map((day) => (
-                <Stack key={day.date} gap={0} px="xs">
-                  {day.lines
-                    .slice(0, day.lines.length > maxLines ? maxLines - 1 : maxLines)
-                    .map((line) => (
-                      <Group
-                        key={line.id}
-                        gap="xs"
-                        wrap="nowrap"
-                        {...(onPick && {
-                          component: UnstyledButton,
-                          onClick: () => {
-                            onPick(line.id);
-                          },
-                        })}
-                      >
-                        <PersonDots colors={line.colors} />
-                        <Stack gap={0} miw={0}>
-                          <Text size="sm" truncate>
-                            {line.text}
-                          </Text>
-                          {line.names === undefined ? null : (
-                            <Text size="xs" tone="quiet" truncate>
-                              {line.names}
-                            </Text>
-                          )}
-                        </Stack>
-                      </Group>
-                    ))}
-                  {day.lines.length > maxLines ? (
-                    <Text size="sm" tone="quiet">
-                      {`+${day.lines.length - maxLines + 1} more`}
-                    </Text>
-                  ) : null}
-                </Stack>
+                <DayLines
+                  key={day.date}
+                  lines={maxLines === undefined ? day.lines : day.lines.slice(0, maxLines)}
+                  left={maxLines === undefined ? 0 : Math.max(0, day.lines.length - maxLines)}
+                  {...(onPick ? { onPick } : {})}
+                  {...(onOpen ? { onOpen } : {})}
+                />
               ))}
             </Box>
           </Stack>

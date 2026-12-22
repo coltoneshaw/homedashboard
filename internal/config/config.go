@@ -43,13 +43,15 @@ type Config struct {
 	// applied, and a server that stopped then stays down.
 	WaitForMigrations bool
 	// ShutdownTimeout bounds how long in-flight requests get to finish after the
-	// drain. SHUTDOWN_TIMEOUT sets it; keep the orchestrator's grace period above
-	// it plus the drain.
+	// drain. SHUTDOWN_TIMEOUT sets it; keep the stop grace period above it
+	// plus the drain.
 	ShutdownTimeout time.Duration
 	// DrainDelay is how long readiness answers 503 after SIGTERM before the
-	// listener closes, so a cluster stops routing here first. DRAIN_DELAY sets
-	// it; 0 skips the drain, which the development loop does so a restart is
-	// not held up.
+	// listener closes, so a load balancer or orchestrator stops routing here
+	// first. DRAIN_DELAY sets it. It is 0 by default: a single container has
+	// nothing to wait for. A deployment behind an orchestrator sets it (the
+	// Kubernetes manifests do) and gives the container a stop grace period
+	// above it plus ShutdownTimeout.
 	DrainDelay time.Duration
 
 	// PublicURL is the address people reach the app at, used in enroll links
@@ -118,9 +120,9 @@ const (
 // up any grace period an orchestrator gives.
 const MaxDrainDelay = time.Minute
 
-// DefaultDrainDelay is long enough for a cluster to see the failing readiness
-// probe and stop routing to the pod.
-const DefaultDrainDelay = 5 * time.Second
+// DefaultDrainDelay is no drain. Behind an orchestrator, set DRAIN_DELAY long
+// enough for it to see the failing readiness probe and stop routing here.
+const DefaultDrainDelay time.Duration = 0
 
 // ErrNoDatabaseURL is returned when DATABASE_URL is unset.
 var ErrNoDatabaseURL = errors.New("config: DATABASE_URL is required")

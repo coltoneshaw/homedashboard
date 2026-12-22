@@ -3,7 +3,9 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -259,12 +261,19 @@ func (s *Server) setPersonPin(ctx context.Context, in *setPersonPinInput) (*stru
 	if err != nil {
 		return nil, err
 	}
-	if err := s.auth.SetPIN(ctx, target.ID, in.Body.PIN); err != nil {
+	if err := s.auth.SetPINBy(ctx, auth.From(ctx), target.ID, in.Body.PIN); err != nil {
 		if errors.Is(err, auth.ErrInvalidPIN) {
 			return nil, huma.Error422UnprocessableEntity("A PIN is 4 to 8 digits.")
 		}
 		if errors.Is(err, auth.ErrPinTaken) {
 			return nil, huma.Error409Conflict("Someone else already has that PIN. Pick another.")
+		}
+		if pinErr, ok := errors.AsType[*auth.PinError](err); ok {
+			seconds := int(math.Ceil(pinErr.RetryAfter.Seconds()))
+			return nil, huma.ErrorWithHeaders(
+				huma.Error429TooManyRequests(pinErr.Message()),
+				http.Header{"Retry-After": {strconv.Itoa(seconds)}},
+			)
 		}
 		return nil, kit.Fail(ctx, s.log, err)
 	}

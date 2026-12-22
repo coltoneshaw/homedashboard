@@ -90,10 +90,44 @@ func (s *Server) visibility(ctx context.Context) (*visibilityOutput, error) {
 			})
 		}
 	}
+	byID := make(map[string]store.VisibilityRule, len(rules))
 	for _, r := range rules {
+		byID[r.Thing] = r
 		out.Rules = append(out.Rules, wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: r.PersonIDs})
 	}
+	parents := make(map[string]string, len(out.Things))
+	for i := range out.Things {
+		parents[out.Things[i].ID] = out.Things[i].Parent
+	}
+	for i := range out.Things {
+		t := &out.Things[i]
+		e := kit.Resolve(byID, t.IsOpen, chainOf(parents, t.ID)...)
+		t.Effective = wire.VisibilityAudience{Audience: e.Audience, PersonIDs: nonNil(e.PersonIDs)}
+		if r, ok := byID[t.ID]; ok {
+			t.Rule = &wire.VisibilityRule{Thing: r.Thing, Audience: r.Audience, PersonIDs: nonNil(r.PersonIDs)}
+		} else {
+			t.InheritedFrom = e.From
+		}
+	}
 	return &visibilityOutput{Body: out}, nil
+}
+
+// chainOf is a thing's id and then the id of each thing it is in, nearest
+// first: the chain kit.Sight.Can is asked about. A parent that is not listed
+// ends it, and so does a cycle.
+func chainOf(parents map[string]string, id string) []string {
+	chain := []string{id}
+	for p := parents[id]; p != "" && len(chain) <= len(parents); p = parents[p] {
+		chain = append(chain, p)
+	}
+	return chain
+}
+
+func nonNil(ids []int64) []int64 {
+	if ids == nil {
+		return []int64{}
+	}
+	return ids
 }
 
 func (s *Server) getVisibility(ctx context.Context, _ *struct{}) (*visibilityOutput, error) {

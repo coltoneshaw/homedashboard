@@ -5,7 +5,7 @@ import type { VisibilityRule, VisibleThing } from '@/lib/wire';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { VisibilityAdmin } from './VisibilityAdmin';
 
-const things: VisibleThing[] = [
+const bare: Omit<VisibleThing, 'effective'>[] = [
   { id: 'calendar.feeds', name: 'Calendars', module: 'calendar', isOpen: true },
   {
     id: 'calendar.feed.1',
@@ -38,6 +38,12 @@ const things: VisibleThing[] = [
     isOpen: false,
   },
 ];
+
+// What the server says is in force; these have no rules, so the thing's own isOpen.
+const things: VisibleThing[] = bare.map((t) => ({
+  ...t,
+  effective: { audience: t.isOpen ? 'everyone' : 'parents', personIds: [] },
+}));
 
 /**
 A server that keeps who sees what the way the real one does.

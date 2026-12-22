@@ -47,6 +47,8 @@ func foundationSeedCore(ctx context.Context, t *testing.T, db *store.DB) {
 		INSERT INTO pin_throttle (device_id, failures, locked_until, updated_at)
 		SELECT d.id, 5, $2, $1 FROM devices d WHERE d.token_hash = 'hash-live'`, at, at.Add(time.Minute))
 	foundationExec(ctx, t, db, `
+		INSERT INTO pin_probe (asker, failures, locked_until, updated_at) VALUES ('device:1', 5, $2, $1)`, at, at.Add(time.Minute))
+	foundationExec(ctx, t, db, `
 		INSERT INTO api_tokens (name, token_hash, scope, last_used_at, created_at)
 		VALUES ('Home Assistant', 'token-hash', 'write', $1, $1)`, at)
 	foundationExec(ctx, t, db, `

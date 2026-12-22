@@ -27,6 +27,24 @@ type VisibleThing struct {
 	// IsOpen is who sees it when no rule covers it: true for the whole
 	// family, false for the parents alone.
 	IsOpen bool `json:"isOpen"`
+	// Rule is the rule this thing has of its own; left out when it has none.
+	Rule *VisibilityRule `json:"rule,omitempty"`
+	// Effective is who the server will show it to: the nearest rule on it
+	// and the things it is in, and with none, IsOpen. It is the answer
+	// every module's reads apply, so a screen draws it and works out nothing.
+	Effective VisibilityAudience `json:"effective"`
+	// InheritedFrom is the id of the thing whose rule decides Effective;
+	// left out when the thing's own rule does, or when no rule does.
+	InheritedFrom string `json:"inheritedFrom,omitempty"`
+}
+
+// VisibilityAudience is who a thing is for.
+type VisibilityAudience struct {
+	// Audience is everyone (the whole family), people (the parents and
+	// those named) or parents (the parents alone).
+	Audience string `json:"audience" enum:"everyone,people,parents" tstype:"'everyone' | 'people' | 'parents'"`
+	// PersonIDs are who is named, for people; empty otherwise.
+	PersonIDs []int64 `json:"personIds"`
 }
 
 // Visibility is the response of GET /api/v1/visibility: everything the

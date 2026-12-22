@@ -5,6 +5,7 @@ import { choresModule } from '@/modules/chores/module';
 import { designModule } from '@/modules/design/module';
 import { goalsModule } from '@/modules/goals/module';
 import { houseModule } from '@/modules/house/module';
+import { idleModule } from '@/modules/idle/module';
 import { meModule } from '@/modules/me/module';
 import { mealsModule } from '@/modules/meals/module';
 import { moneyModule } from '@/modules/money/module';
@@ -28,6 +29,7 @@ export const modules: readonly Module[] = [
   moneyModule,
   meModule,
   basicsModule,
+  idleModule,
   designModule,
   adminModule,
 ];

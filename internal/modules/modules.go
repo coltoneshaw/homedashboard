@@ -41,6 +41,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/feeds"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/idle"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/money"
@@ -285,6 +286,10 @@ func New(deps home.Deps) *Registry {
 		{
 			ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress, news headlines and stock prices.",
 			Services: []any{feeds.New(deps.For("basics"))},
+		},
+		{
+			ID: "idle", Name: "Idle photos", About: "A collage of photos on the wall when nobody is touching it.",
+			Services: []any{idle.New(deps.For("idle"))},
 		},
 		{
 			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.",

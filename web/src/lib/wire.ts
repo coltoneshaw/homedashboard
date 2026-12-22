@@ -1870,6 +1870,86 @@ export interface GoalStepSet {
 }
 
 //////////
+// source: idle.go
+
+/**
+ * IdlePhoto is one picture the idle wall may show. The bytes are not here:
+ * the wall asks for them at URL, in the size its slot needs.
+ */
+export interface IdlePhoto {
+  /**
+   * ID names the photo for good, in a form that is safe in an address.
+   */
+  id: string;
+  /**
+   * Shape says which slot it may go in: a photo only goes in a slot of its own shape.
+   */
+  shape: 'wide' | 'tall' | 'square';
+  /**
+   * Width and Height are the original's, in pixels, so a slot can be sized before the image is in.
+   */
+  width: number /* int */;
+  height: number /* int */;
+  /**
+   * Color is the photo's dominant color, "#rrggbb": the slot's background until the image is in and during the fade.
+   */
+  color: string;
+  /**
+   * URL is where the bytes are. Add ?size=small, medium or large.
+   */
+  url: string;
+}
+/**
+ * IdleSettings is what a parent sets for the idle wall.
+ */
+export interface IdleSettings {
+  /**
+   * Album is the name of the album the photos come from.
+   */
+  album: string;
+  /**
+   * SlotSeconds is how often one slot changes to a new photo.
+   */
+  slotSeconds: number /* int */;
+  /**
+   * BigSlotMinutes is how often the big slot changes.
+   */
+  bigSlotMinutes: number /* int */;
+  /**
+   * FadeSeconds is how long a change takes.
+   */
+  fadeSeconds: number /* int */;
+  /**
+   * Shuffle plays the photos in a random order, none twice until all were shown. Off plays them in the album's order.
+   */
+  shuffle: boolean;
+}
+/**
+ * IdlePhotos is the response of GET /api/v1/idle/photos: what the idle wall
+ * shows now.
+ */
+export interface IdlePhotos {
+  /**
+   * State is what the wall draws: the sample set while no photo service is
+   * connected, the album's photos, an album with nothing in it, or no album
+   * the reader may see.
+   */
+  state: 'placeholder' | 'photos' | 'empty' | 'notFound';
+  /**
+   * Photos is every photo of the album, none for empty and notFound.
+   */
+  photos: IdlePhoto[];
+  /**
+   * Settings are the album's name and the pace of the rotation.
+   */
+  settings: IdleSettings;
+  /**
+   * Version changes when the set of photos does.
+   */
+  version: string;
+}
+
+//////////
 // source: log.go
 
 /**
@@ -3805,6 +3885,35 @@ export interface VisibleThing {
    * family, false for the parents alone.
    */
   isOpen: boolean;
+  /**
+   * Rule is the rule this thing has of its own; left out when it has none.
+   */
+  rule?: VisibilityRule;
+  /**
+   * Effective is who the server will show it to: the nearest rule on it
+   * and the things it is in, and with none, IsOpen. It is the answer
+   * every module's reads apply, so a screen draws it and works out nothing.
+   */
+  effective: VisibilityAudience;
+  /**
+   * InheritedFrom is the id of the thing whose rule decides Effective;
+   * left out when the thing's own rule does, or when no rule does.
+   */
+  inheritedFrom?: string;
+}
+/**
+ * VisibilityAudience is who a thing is for.
+ */
+export interface VisibilityAudience {
+  /**
+   * Audience is everyone (the whole family), people (the parents and
+   * those named) or parents (the parents alone).
+   */
+  audience: 'everyone' | 'people' | 'parents';
+  /**
+   * PersonIDs are who is named, for people; empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * Visibility is the response of GET /api/v1/visibility: everything the

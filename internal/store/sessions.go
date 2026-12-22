@@ -147,3 +147,47 @@ func (db *DB) PinThrottleClear(ctx context.Context) error {
 func (db *DB) PinThrottleClearTx(ctx context.Context, tx Tx) error {
 	return Exec(ctx, tx, "clear pin throttle", `DELETE FROM pin_throttle`)
 }
+
+// PinProbe is how many "that PIN is taken" answers an asker has had when
+// setting PINs, and until when they are locked out.
+type PinProbe struct {
+	Asker       string
+	Failures    int
+	LockedUntil *time.Time
+	UpdatedAt   time.Time
+}
+
+// PinProbeLockTx returns the probe row for an asker, creating it when there
+// is none, and holds it locked until the transaction ends.
+func (db *DB) PinProbeLockTx(ctx context.Context, tx Tx, asker string) (PinProbe, error) {
+	err := Exec(ctx, tx, "lock pin probe", `
+		INSERT INTO pin_probe (asker, failures, updated_at) VALUES ($1, 0, $2)
+		ON CONFLICT (asker) DO NOTHING`, asker, db.Now())
+	if err != nil {
+		return PinProbe{}, err
+	}
+	scan := func(row Row) (PinProbe, error) {
+		p := PinProbe{Asker: asker}
+		err := row.Scan(&p.Failures, &p.LockedUntil, &p.UpdatedAt)
+		return p, err
+	}
+	return QueryOne(ctx, tx, "lock pin probe", scan,
+		`SELECT failures, locked_until, updated_at FROM pin_probe WHERE asker = $1 FOR UPDATE`, asker)
+}
+
+// PinProbeSaveTx stores the count and the lock for an asker.
+func (db *DB) PinProbeSaveTx(ctx context.Context, tx Tx, p PinProbe) error {
+	return Exec(ctx, tx, "save pin probe", `
+		UPDATE pin_probe SET failures = $2, locked_until = $3, updated_at = $4 WHERE asker = $1`,
+		p.Asker, p.Failures, p.LockedUntil, db.Now())
+}
+
+// pinSetLockKey is the advisory lock every PIN change takes, so that "nobody
+// else has this PIN" cannot change between the check and the save.
+const pinSetLockKey = "pins"
+
+// PinSetLockTx takes the lock that orders PIN changes, until the transaction
+// ends.
+func (db *DB) PinSetLockTx(ctx context.Context, tx Tx) error {
+	return Exec(ctx, tx, "lock pin set", `SELECT pg_advisory_xact_lock(hashtext($1))`, pinSetLockKey)
+}

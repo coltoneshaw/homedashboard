@@ -3782,6 +3782,131 @@
         ],
         "type": "object"
       },
+      "IdlePhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "height": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Opaque and stable for as long as it is the same photo.",
+            "type": "string"
+          },
+          "shape": {
+            "enum": [
+              "wide",
+              "tall",
+              "square"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "Add ?size=small|medium|large.",
+            "type": "string"
+          },
+          "width": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "shape",
+          "width",
+          "height",
+          "color",
+          "url"
+        ],
+        "type": "object"
+      },
+      "IdlePhotos": {
+        "additionalProperties": false,
+        "properties": {
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/IdlePhoto"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/IdleSettings"
+          },
+          "state": {
+            "enum": [
+              "placeholder",
+              "photos",
+              "empty",
+              "notFound"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "The same while the photos are the same, so a screen can skip a redraw.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "photos",
+          "settings",
+          "version"
+        ],
+        "type": "object"
+      },
+      "IdleSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "album": {
+            "description": "The album's name. Default Dashboard.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "bigSlotMinutes": {
+            "description": "Default 5.",
+            "format": "int64",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "fadeSeconds": {
+            "description": "Default 2.",
+            "format": "int64",
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shuffle": {
+            "description": "Default true.",
+            "type": "boolean"
+          },
+          "slotSeconds": {
+            "description": "Default 10.",
+            "format": "int64",
+            "maximum": 300,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "album",
+          "slotSeconds",
+          "bigSlotMinutes",
+          "fadeSeconds",
+          "shuffle"
+        ],
+        "type": "object"
+      },
       "Integration": {
         "additionalProperties": false,
         "properties": {
@@ -7234,6 +7359,34 @@
         ],
         "type": "object"
       },
+      "VisibilityAudience": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "people",
+              "parents"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "VisibilityInput": {
         "additionalProperties": false,
         "properties": {
@@ -7297,7 +7450,13 @@
       "VisibleThing": {
         "additionalProperties": false,
         "properties": {
+          "effective": {
+            "$ref": "#/components/schemas/VisibilityAudience"
+          },
           "id": {
+            "type": "string"
+          },
+          "inheritedFrom": {
             "type": "string"
           },
           "isOpen": {
@@ -7311,13 +7470,17 @@
           },
           "parent": {
             "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/VisibilityRule"
           }
         },
         "required": [
           "id",
           "name",
           "module",
-          "isOpen"
+          "isOpen",
+          "effective"
         ],
         "type": "object"
       },
@@ -10938,6 +11101,244 @@
         "summary": "Service health",
         "tags": [
           "System"
+        ]
+      }
+    },
+    "/idle/photos": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery photo of the album the reader may see, with its shape, so the wall can fill its slots. `placeholder` while no photo service is connected, `photos`, `empty` for an album with nothing in it, `notFound` for no album, or one the reader may not see.",
+        "operationId": "get-idle-photos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdlePhotos"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The photos the idle wall shows",
+        "tags": [
+          "Idle"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/idle/photos/{id}/image": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nSized for the slot with `size`. Carries an ETag and answers a conditional request with 304. A photo that is not in the album, or that the reader may not see, is 404.",
+        "operationId": "get-idle-photo-image",
+        "parameters": [
+          {
+            "description": "The photo's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The photo's id.",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How big: 480, 1280 or 2400 pixels on the long edge.",
+            "explode": false,
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "default": "medium",
+              "description": "How big: 480, 1280 or 2400 pixels on the long edge.",
+              "enum": [
+                "small",
+                "medium",
+                "large"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag the screen already has.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag the screen already has.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The screen's copy is current"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The bytes of one idle photo",
+        "tags": [
+          "Idle"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/idle/settings": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.",
+        "operationId": "get-idle-settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdleSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The idle wall's settings",
+        "tags": [
+          "Idle"
+        ],
+        "x-module": "idle"
+      },
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces all of them.",
+        "operationId": "put-idle-settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdleSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdleSettings"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Set the idle wall's album and pace",
+        "tags": [
+          "Idle"
+        ],
+        "x-event": "idle.settings.updated",
+        "x-module": "idle",
+        "x-topics": [
+          "idle"
         ]
       }
     },
@@ -15758,7 +16159,8 @@
           "calendar",
           "chores",
           "goals",
-          "money"
+          "money",
+          "idle"
         ]
       },
       "put": {
@@ -15831,7 +16233,8 @@
           "calendar",
           "chores",
           "goals",
-          "money"
+          "money",
+          "idle"
         ]
       }
     },

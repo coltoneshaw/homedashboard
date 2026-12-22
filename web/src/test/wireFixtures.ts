@@ -51,6 +51,9 @@ import type {
   GoalEntryList,
   GoalEntryLog,
   Health,
+  IdlePhoto,
+  IdlePhotos,
+  IdleSettings,
   CalendarEvent,
   CalendarEventDetail,
   CalendarFeed,
@@ -139,6 +142,62 @@ and the screenshots are laid out around.
 const NOW = '2026-12-14T16:05:00Z';
 const TODAY = '2026-12-14';
 const VERSION = 'test';
+
+// ── Idle photos ─────────────────────────────────────
+
+export function idleSettings(overrides: Partial<IdleSettings> = {}): IdleSettings {
+  return {
+    album: 'Dashboard',
+    slotSeconds: 10,
+    bigSlotMinutes: 5,
+    fadeSeconds: 2,
+    shuffle: true,
+    ...overrides,
+  };
+}
+
+const IDLE_SIZES = {
+  wide: { width: 2400, height: 1500 },
+  tall: { width: 1500, height: 2400 },
+  square: { width: 1800, height: 1800 },
+} as const;
+
+/**
+One photo, a wide one unless `shape` says otherwise. The id is `sample-01`
+unless `id` names it.
+*/
+export function idlePhoto(overrides: Partial<IdlePhoto> = {}): IdlePhoto {
+  const id = overrides.id ?? 'sample-01';
+  const shape = overrides.shape ?? 'wide';
+  return {
+    id,
+    shape,
+    ...IDLE_SIZES[shape],
+    color: '#9bd0f5',
+    url: `/api/v1/idle/photos/${id}/image`,
+    ...overrides,
+  };
+}
+
+/**
+The sample set as the server sends it before a photo service is connected:
+nine wide, six tall and nine square.
+*/
+export function idlePhotos(overrides: Partial<IdlePhotos> = {}): IdlePhotos {
+  const cycle = ['wide', 'square', 'tall', 'square', 'wide', 'tall', 'square', 'wide'] as const;
+  return {
+    state: 'placeholder',
+    photos: Array.from({ length: 24 }, (_, n) =>
+      idlePhoto({
+        shape: cycle[n % cycle.length] ?? 'wide',
+        id: `sample-${String(n + 1).padStart(2, '0')}`,
+      }),
+    ),
+    settings: idleSettings(),
+    version: 'sample',
+    ...overrides,
+  };
+}
 
 // ── System ──────────────────────────────────────────
 

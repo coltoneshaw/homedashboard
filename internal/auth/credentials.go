@@ -31,19 +31,114 @@ func MayChangeCredentials(by Principal, target store.Person) bool {
 }
 
 // SetPIN gives a person a new PIN, signs them out everywhere and forgets
-// every wrong guess. It is ErrPinTaken when someone else has that PIN.
+// every wrong guess. It is ErrPinTaken when someone else has that PIN. It is
+// for the host (the command line, seeding), where nobody is asking: a
+// request goes through SetPINBy.
 func (s *Service) SetPIN(ctx context.Context, personID int64, pin string) error {
+	return s.setPIN(ctx, "", personID, pin)
+}
+
+// SetPINBy is SetPIN for a request. Every ErrPinTaken is counted against the
+// asker before the PINs are looked at, with the rule of a wrong PIN: five in
+// a row lock them out, and a *PinError with Refused says so. Without the
+// count, "someone else has that PIN" would tell a parent which PINs are in
+// use, one try at a time.
+func (s *Service) SetPINBy(ctx context.Context, by Principal, personID int64, pin string) error {
+	return s.setPIN(ctx, askerKey(by), personID, pin)
+}
+
+// askerKey names who is asking: the device they are on, else the person,
+// else (a service token) one shared key.
+func askerKey(by Principal) string {
+	switch {
+	case by.DeviceID != 0:
+		return fmt.Sprintf("device:%d", by.DeviceID)
+	case by.PersonID != 0:
+		return fmt.Sprintf("person:%d", by.PersonID)
+	default:
+		return "other"
+	}
+}
+
+func (s *Service) setPIN(ctx context.Context, asker string, personID int64, pin string) error {
 	if !ValidPIN(pin) {
 		return ErrInvalidPIN
 	}
+	refund := func(context.Context) error { return nil }
+	if asker != "" {
+		var err error
+		if refund, err = s.countProbe(ctx, asker); err != nil {
+			return err
+		}
+	}
+	// The hashing in pinFree runs with no row locked, so one asker's tries
+	// do not queue behind each other.
 	if err := s.pinFree(ctx, personID, pin); err != nil {
+		return err
+	}
+	if err := refund(ctx); err != nil {
 		return err
 	}
 	hash, err := HashPIN(pin, s.cfg.Params)
 	if err != nil {
 		return err
 	}
-	return s.storePinHash(ctx, personID, &hash)
+	return s.storePinHash(ctx, personID, &hash, pin)
+}
+
+// countProbe counts one try against the asker before the PIN is checked, and
+// is a *PinError with Refused when they are locked out. The try is counted as
+// taken; the returned function takes it back when the PIN turned out free.
+// Counted tries include the ones in flight, so parallel tries cannot pass the
+// limit.
+func (s *Service) countProbe(ctx context.Context, asker string) (func(context.Context) error, error) {
+	var pinErr *PinError
+	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		p, err := s.db.PinProbeLockTx(ctx, tx, asker)
+		if err != nil {
+			return err
+		}
+		now := s.clk.Now()
+		if p.LockedUntil != nil && p.LockedUntil.After(now) {
+			pinErr = &PinError{Locked: true, Refused: true, RetryAfter: p.LockedUntil.Sub(now)}
+			return nil
+		}
+		if now.Sub(p.UpdatedAt) > pinLockMax {
+			p.Failures = 0
+		}
+		p.Failures++
+		p.LockedUntil = nil
+		if lock := lockFor(p.Failures); lock > 0 {
+			until := now.Add(lock)
+			p.LockedUntil = &until
+		}
+		return s.db.PinProbeSaveTx(ctx, tx, p)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("auth: count pin try: %w", err)
+	}
+	if pinErr != nil {
+		return nil, pinErr
+	}
+	return func(ctx context.Context) error {
+		err := s.db.InTx(ctx, func(tx store.Tx) error {
+			p, err := s.db.PinProbeLockTx(ctx, tx, asker)
+			if err != nil {
+				return err
+			}
+			if p.Failures > 0 {
+				p.Failures--
+			}
+			if p.Failures < pinTries {
+				p.LockedUntil = nil
+			}
+			return s.db.PinProbeSaveTx(ctx, tx, p)
+		})
+		if err != nil {
+			return fmt.Errorf("auth: give back pin try: %w", err)
+		}
+		return nil
+	}, nil
 }
 
 // pinFree is ErrPinTaken when anyone but personID already has the PIN,
@@ -53,6 +148,22 @@ func (s *Service) pinFree(ctx context.Context, personID int64, pin string) error
 	if err != nil {
 		return fmt.Errorf("auth: check pin: %w", err)
 	}
+	return pinTaken(people, personID, pin)
+}
+
+// pinFreeTx is pinFree read through the transaction that holds the pins lock.
+// A read on a second connection would wait on the pool while every other PIN
+// change holds a connection waiting for the lock, and with a small pool
+// nobody gets through.
+func (s *Service) pinFreeTx(ctx context.Context, tx store.Tx, personID int64, pin string) error {
+	people, err := s.db.PeopleListTx(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("auth: check pin: %w", err)
+	}
+	return pinTaken(people, personID, pin)
+}
+
+func pinTaken(people []store.Person, personID int64, pin string) error {
 	for i := range people {
 		if people[i].ID == personID || people[i].PinHash == nil {
 			continue
@@ -70,15 +181,28 @@ func (s *Service) pinFree(ctx context.Context, personID int64, pin string) error
 
 // ClearPIN removes a person's PIN and signs them out everywhere.
 func (s *Service) ClearPIN(ctx context.Context, personID int64) error {
-	return s.storePinHash(ctx, personID, nil)
+	return s.storePinHash(ctx, personID, nil, "")
 }
 
 // storePinHash saves the PIN, ends the person's sessions and forgets the
 // wrong guesses in one transaction. If any step fails none of them is kept,
 // so a PIN is never saved while the old sessions stay open. The throttle
 // clear is inside it so a saved PIN never leaves a screen locked by guesses.
-func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string) error {
+//
+// A new PIN (hash set, pin its plain text) takes the lock that orders PIN
+// changes and is checked free again under it: two PINs set at once to the
+// same value both passed the check before either was saved, and a PIN then
+// said who was there for two people.
+func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string, pin string) error {
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		if hash != nil {
+			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
+				return err
+			}
+			if err := s.pinFreeTx(ctx, tx, personID, pin); err != nil {
+				return err
+			}
+		}
 		if err := s.db.PersonSetPinHashTx(ctx, tx, personID, hash); err != nil {
 			return err
 		}

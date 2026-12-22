@@ -624,6 +624,124 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 	}
 }
 
+// A request in flight when the stop comes is not canceled: it commits and
+// answers. The event streams end as soon as the drain is over, without
+// waiting for it, and Run returns once the request has finished.
+func TestRunLetsARequestInFlightFinish(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	endDrain := make(chan time.Time)
+	a.drainWait = func(time.Duration) <-chan time.Time { return endDrain }
+	started := make(chan struct{})
+	release := make(chan struct{})
+	a.wrap = func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/slow" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			close(started)
+			<-release
+			if err := r.Context().Err(); err != nil {
+				http.Error(w, "canceled: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if err := a.DB.Ping(r.Context()); err != nil {
+				http.Error(w, "write failed: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	_, code, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := a.Auth.EnrolDevice(t.Context(), code, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx, ln, "test") }()
+	base := "http://" + ln.Addr().String()
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+
+	slow := make(chan int, 1)
+	go func() {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/slow", http.NoBody)
+		if err != nil {
+			slow <- -1
+			return
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			slow <- -1
+			return
+		}
+		_ = resp.Body.Close()
+		slow <- resp.StatusCode
+	}()
+	<-started
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+"/api/v1/events", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.AddCookie(&http.Cookie{Name: "hd_device", Value: token})
+	events, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = events.Body.Close() })
+	buf := make([]byte, 64)
+	if n, err := events.Body.Read(buf); err != nil || !strings.Contains(string(buf[:n]), "hello") {
+		t.Fatalf("the stream's first bytes: %q %v", buf[:n], err)
+	}
+
+	stop()
+	// During the drain the stream is still open.
+	streamEnded := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(io.Discard, events.Body)
+		close(streamEnded)
+	}()
+	select {
+	case <-streamEnded:
+		t.Fatal("the stream ended during the drain")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(endDrain)
+	select {
+	case <-streamEnded:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stream did not end after the drain")
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("Run returned %v with a request still in flight", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(release)
+	if got := <-slow; got != http.StatusNoContent {
+		t.Fatalf("the request in flight answered %d, want 204", got)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run returned %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the request finished")
+	}
+}
+
 func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
 	t.Parallel()
 	const password = "s3cret-pass"
