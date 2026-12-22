@@ -242,10 +242,10 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 	ts := newTestServer(t)
 	apitest.WantStatus(t, apitest.Do(t, ts.AsDevice(t), http.MethodGet, "/api/v1/integrations", nil), http.StatusForbidden)
 	list := apitest.Decode[wire.IntegrationList](t, apitest.Do(t, ts.AsParent(t), http.MethodGet, "/api/v1/integrations", nil))
-	keys := make([]string, 0, 9)
+	keys := make([]string, 0, 10)
 	for _, i := range list.Integrations {
 		keys = append(keys, i.Key)
-		if i.Key == "google_calendar" || i.Key == "budget" {
+		if i.Key == "google_calendar" || i.Key == "ynab" {
 			if i.State != "needs_setup" || i.Module == "" || len(i.MissingEnv) != 2 || !i.IsPerPerson || !i.CanSync {
 				t.Errorf("%s is built: %+v", i.Key, i)
 			}
@@ -259,7 +259,7 @@ func TestIntegrationsListsWhatIsPlanned(t *testing.T) {
 			t.Errorf("%s: state %q, module %q, detail %q", i.Key, i.State, i.Module, i.Detail)
 		}
 	}
-	want := []string{"google_calendar", "budget", "home_assistant", "gmail", "immich", "strava", "plex_seerr", "voice", "authentik"}
+	want := []string{"google_calendar", "ynab", "home_assistant", "gmail", "actual", "immich", "strava", "plex_seerr", "voice", "authentik"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys %v", keys)
 	}

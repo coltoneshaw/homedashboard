@@ -71,6 +71,7 @@ import type {
   LivePing,
   MoneyBudget,
   MoneyCategory,
+  MoneyGroup,
   MoneyMonth,
   Person,
   PersonDetail,
@@ -1054,7 +1055,7 @@ export function moneyCategory(overrides: Partial<MoneyCategory> = {}): MoneyCate
 }
 
 /**
-December as a parent is sent it: three limits, one of them reached, and a pot.
+December as a parent is sent it: three limits, one of them over, and a pot.
 */
 export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
   return {
@@ -1090,6 +1091,29 @@ export function moneyBudget(overrides: Partial<MoneyBudget> = {}): MoneyBudget {
         months: [moneyMonth({ month: '2026-11-01', percent: 39 }), moneyMonth({ percent: 42 })],
       }),
     ],
+    groups: [
+      moneyGroup(),
+      moneyGroup({
+        id: 'money.group.g-kids',
+        name: 'Kids',
+        percent: 72,
+        months: [moneyMonth({ percent: 72 })],
+      }),
+    ],
+    total: moneyGroup({ id: 'money.budget', name: 'The whole budget', percent: 61 }),
+    ...overrides,
+  };
+}
+
+/**
+Several limits together: Everyday, a little over half used.
+*/
+function moneyGroup(overrides: Partial<MoneyGroup> = {}): MoneyGroup {
+  return {
+    id: 'money.group.g-everyday',
+    name: 'Everyday',
+    percent: 58,
+    months: [moneyMonth({ month: '2026-11-01', percent: 95 }), moneyMonth({ percent: 58 })],
     ...overrides,
   };
 }
