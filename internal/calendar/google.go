@@ -64,9 +64,10 @@ func (s *Service) Integrations() []home.Integration {
 			// access, and only reliably when it asks the person again.
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},
 		},
-		Check: s.check,
-		Holds: &home.Holdings{Label: "Calendars", List: s.holds, Open: s.heldEvents},
-		Sync:  &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
+		Check:  s.check,
+		Sample: s.holdsSample,
+		Holds:  &home.Holdings{Label: "Calendars", List: s.holds, Open: s.heldEvents},
+		Sync:   &home.Sync{Every: 15 * time.Minute, WatchedEvery: time.Minute, Run: s.pull},
 	}}
 }
 
@@ -276,6 +277,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	var report home.SyncReport
 	local, err := home.LocalNow(ctx, s.deps)
 	if err != nil {
+		return report, fmt.Errorf("calendar: pull: %w", err)
+	}
+	// What a seed wrote is not this account's: it goes before the first real
+	// calendar comes in, so sample and real never mix.
+	if _, err := deleteSampleFeeds(ctx, s.deps.DB); err != nil {
 		return report, fmt.Errorf("calendar: pull: %w", err)
 	}
 	mine, err := s.pullFeeds(ctx, conn, &report)
