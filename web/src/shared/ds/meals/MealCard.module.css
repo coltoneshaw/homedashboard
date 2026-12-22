@@ -53,6 +53,8 @@ It is one set of parts moved about, so the same things show at every size.
   z-index: 1;
   align-self: end;
   min-width: 0;
+  /* The same room above the last row on every card. */
+  padding-top: var(--mantine-spacing-xs);
 }
 
 /* A day with no dinner has no picture: its words, then the way to pick one. */

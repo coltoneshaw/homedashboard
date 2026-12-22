@@ -5,8 +5,8 @@ short last row's cards share its width, so there is no gap at the end.
 */
 .week {
   container: week / inline-size;
-  /* Room at the top and right for the count on each card's corner. */
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm) 0 0;
+  /* Room at the top and right for the whole count dot on each card's corner. */
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-md) 0 0;
 }
 
 .days {

@@ -98,7 +98,9 @@ export function MealCard({
   }
   const words = (
     <Stack gap={0}>
-      <Title order={4}>{meal.title}</Title>
+      <Title order={4} lineClamp={2}>
+        {meal.title}
+      </Title>
       {meal.sides && meal.sides.length > 0 ? (
         <Text size="sm">with {meal.sides.join(', ')}</Text>
       ) : null}
