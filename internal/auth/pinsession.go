@@ -107,6 +107,24 @@ func (s *Service) whose(ctx context.Context, pin string) (*store.Person, error) 
 // With parentOnly a PIN that is right but not a parent's opens nothing and
 // is ErrNotParent. A wrong PIN or a lock is a *PinError.
 func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool) (string, store.PinSession, error) {
+	return s.startPIN(ctx, deviceID, pin, parentOnly, 0)
+}
+
+// ErrNoPIN is returned by StartPINFor when the named person has no PIN set.
+// Nothing was guessed, so it does not count toward the lock.
+var ErrNoPIN = errors.New("auth: that person has no PIN set")
+
+// StartPINFor opens a PIN session for one named person, and only that person's
+// PIN opens it. A PIN that is right but someone else's counts as wrong, with
+// the same count, tries left and lock as StartPIN. A person with no PIN set is
+// ErrNoPIN; one who is not there, or is no longer active, is store.ErrNotFound.
+// A locked device answers with the lock first, whoever is named.
+func (s *Service) StartPINFor(ctx context.Context, deviceID, personID int64, pin string) (string, store.PinSession, error) {
+	return s.startPIN(ctx, deviceID, pin, false, personID)
+}
+
+// startPIN is StartPIN and StartPINFor; forPerson is 0 when the PIN says who.
+func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
 	var (
 		token  string
 		sess   store.PinSession
@@ -124,9 +142,26 @@ func (s *Service) StartPIN(ctx context.Context, deviceID int64, pin string, pare
 			return nil
 		}
 
+		if forPerson != 0 {
+			named, err := s.db.PersonGet(ctx, forPerson)
+			if err != nil {
+				return err
+			}
+			if !named.Active {
+				return store.ErrNotFound
+			}
+			if named.PinHash == nil {
+				return ErrNoPIN
+			}
+		}
+
 		person, err := s.whose(ctx, pin)
 		if err != nil {
 			return err
+		}
+		if forPerson != 0 && person != nil && person.ID != forPerson {
+			// Right, but not theirs: a guess like any other.
+			person = nil
 		}
 		if person == nil {
 			th.Failures++

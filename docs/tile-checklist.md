@@ -22,6 +22,15 @@ A reviewer ticks each line against the tile, not against the module. A line that
 - [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
 - [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
 
+### Colton's four standing widget rules (22 December)
+
+Source: the design-gate skill. Parts and values: `phoneTypePx`, `barMaxPx`, `todayMarkMaxPx` in `web/src/shared/ds/theme/tokens.ts`; `Segments`, `PaceBar`, `CategoryBars`, `ListRow` and `RowList` in `@/shared/ds`.
+
+- [ ] **1. Phone type is small and stays in its box.** At 390 px: page title 24, widget title or row name 16, big number 22, body 14, label 11 (`phoneTypePx`, drawn by the shared text parts, never a size of your own). Long text ends in an ellipsis, nothing overlaps, the bottom bar is one row, and a tile is no taller than it needs to be. *Machine:* no text overflow at 390 px, in `web/e2e/phoneFit.spec.ts` (jsdom cannot measure); a screen a tile appears on is added to its `pages` list. *Human:* the type sizes, overlap and tile height, on the phone screenshot.
+- [ ] **2. Progress bars are thin.** Bar, track and segment 6 px at most (`barMaxPx`), today mark 12 px at most (`todayMarkMaxPx`), on wall and phone. Any other solid dark band is one line of text plus small padding. Use `Segments`, `PaceBar` and `CategoryBars`, which already hold the caps. *Machine:* `tileChecklist.test.tsx`, "progress weight", reads the bar stylesheets. A new bar part is added to that list. *Human:* any other dark band.
+- [ ] **3. Widgets are curated and full.** Each size is a chosen view that fills its space with useful facts. A large empty area is a fault: add the next fact or drop that size. A legend or explanation goes behind an info button or on the opened screen. *Human only*: the reviewer ticks it against the size sheet and the screenshots.
+- [ ] **4. Widgets are small.** Most are 1x1, 2x1 or 2x2. A default size (the first in `sizes`) above half the wall (more than 9 of the 6 by 3 cells) needs a reason on its size sheet. *Machine:* `tileChecklist.test.tsx` fails any widget whose first size is above half the wall. A known exception is listed in `largeDefaultSizeTasks` there with its task id; it is never allowed by loosening the check. *Human:* that a page is many small widgets, and the reason on the sheet.
+
 ## 3. Settings
 
 - [ ] Settings are `fieldSettings` fields, or a hand-written `parse` plus `Settings` panel when a field cannot say it.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -94,10 +95,14 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 	return nil
 }
 
-// DeviceAdd enrols a device and returns it with its token. The token is
-// shown once; only its hash is stored.
+// EnrolCodeLife is how long an enrol link works.
+const EnrolCodeLife = time.Hour
+
+// DeviceAdd adds a device and returns it with an enrol code, shown once. The
+// device starts with a token nobody is shown, so it cannot be reached until
+// the code is redeemed. Only hashes are stored.
 func (s *Service) DeviceAdd(ctx context.Context, p store.DeviceParams) (store.Device, string, error) {
-	token, err := NewDeviceToken()
+	hidden, err := NewDeviceToken()
 	if err != nil {
 		return store.Device{}, "", err
 	}
@@ -107,24 +112,59 @@ func (s *Service) DeviceAdd(ctx context.Context, p store.DeviceParams) (store.De
 	if p.ColorScheme == "" {
 		p.ColorScheme = "auto"
 	}
-	p.TokenHash = HashToken(token)
+	p.TokenHash = HashToken(hidden)
 	device, err := s.db.DeviceCreate(ctx, p)
 	if err != nil {
 		return store.Device{}, "", fmt.Errorf("auth: add device: %w", err)
 	}
-	return device, token, nil
+	code, err := s.newEnrolCode(ctx, device.ID)
+	if err != nil {
+		return store.Device{}, "", err
+	}
+	return device, code, nil
 }
 
-// DeviceRotate gives a device a new token. The old one stops working at
-// once, along with any PIN session on the device.
+func (s *Service) newEnrolCode(ctx context.Context, deviceID int64) (string, error) {
+	code, err := newToken(enrolPrefix)
+	if err != nil {
+		return "", err
+	}
+	if err := s.db.DeviceEnrolCodeAdd(ctx, deviceID, HashToken(code), s.clk.Now().Add(EnrolCodeLife)); err != nil {
+		return "", fmt.Errorf("auth: add enrol code: %w", err)
+	}
+	return code, nil
+}
+
+// DeviceRotate cuts a device off and returns a new enrol code for it. The old
+// token stops working at once, along with any PIN session on the device; the
+// device is reachable again when the code is redeemed.
 func (s *Service) DeviceRotate(ctx context.Context, deviceID int64) (store.Device, string, error) {
+	hidden, err := NewDeviceToken()
+	if err != nil {
+		return store.Device{}, "", err
+	}
+	device, err := s.db.DeviceSetTokenHash(ctx, deviceID, HashToken(hidden))
+	if err != nil {
+		return store.Device{}, "", fmt.Errorf("auth: rotate device token: %w", err)
+	}
+	code, err := s.newEnrolCode(ctx, deviceID)
+	if err != nil {
+		return store.Device{}, "", err
+	}
+	return device, code, nil
+}
+
+// EnrolDevice redeems an enrol code: the device gets a new token, returned
+// here, and the code never works again. store.ErrNotFound for any code that
+// is unknown, used, expired or whose device is gone.
+func (s *Service) EnrolDevice(ctx context.Context, code string) (store.Device, string, error) {
 	token, err := NewDeviceToken()
 	if err != nil {
 		return store.Device{}, "", err
 	}
-	device, err := s.db.DeviceSetTokenHash(ctx, deviceID, HashToken(token))
+	device, err := s.db.DeviceEnrolRedeem(ctx, HashToken(code), HashToken(token))
 	if err != nil {
-		return store.Device{}, "", fmt.Errorf("auth: rotate device token: %w", err)
+		return store.Device{}, "", err
 	}
 	return device, token, nil
 }

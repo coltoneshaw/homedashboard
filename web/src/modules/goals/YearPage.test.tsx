@@ -36,6 +36,6 @@ describe('YearPage', () => {
     expect(screen.getByText('Weekly reset')).toBeVisible();
     expect(screen.getByText('Next: Dec 20')).toBeVisible();
     expect(screen.getByText('0 of 6 sessions')).toBeVisible();
-    expect(screen.getByText('Italy')).toBeVisible();
+    expect(screen.getByText('Camping trip')).toBeVisible();
   });
 });

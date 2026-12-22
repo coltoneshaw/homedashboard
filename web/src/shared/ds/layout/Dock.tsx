@@ -127,8 +127,8 @@ export function Dock({
     words = forName === undefined ? hereName : `${hereName} for ${forName}`;
   return (
     <Panel component="nav" aria-label="Screens" p="sm" shadow="md" radius="xl">
-      <Group justify="space-between" gap="sm">
-        <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')} maw="100%">
+      <Group justify="space-between" gap="sm" wrap="nowrap" className={pick(classes, 'bar')}>
+        <Group gap="xs" wrap="nowrap" className={pick(classes, 'items')}>
           {items.map((item) => (
             <UnstyledButton
               key={item.to}
@@ -145,7 +145,7 @@ export function Dock({
               >
                 <Stack gap={0} align="center">
                   <Icon of={item.icon} className={pick(classes, 'icon')} />
-                  <Text size="sm" kind="strong" inherit={false}>
+                  <Text size="sm" kind="strong" inherit={false} className={pick(classes, 'label')}>
                     {item.label}
                   </Text>
                 </Stack>
@@ -175,7 +175,7 @@ export function Dock({
             Read to me
           </Button>
         </Group>
-        <Group gap="sm" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap" className={pick(classes, 'faces')}>
           <Text size="sm" kind="strong" visibleFrom="lg">
             {words}
           </Text>

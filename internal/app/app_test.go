@@ -281,7 +281,7 @@ func TestSeedCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hdd_", "Alex  1234", "Jo  4321", "Living room wall"} {
+	for _, want := range []string{"Seeded the sample family", "http://wall.test/enroll#hde_", "Alex  1234", "Jo  4321", "Living room wall"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("seed printed %q, which lacks %q", out, want)
 		}
@@ -400,7 +400,11 @@ func TestEnsureSchema(t *testing.T) {
 func TestRunServesAndShutsDown(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	_, token, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	_, code, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := a.Auth.EnrolDevice(t.Context(), code)
 	if err != nil {
 		t.Fatal(err)
 	}

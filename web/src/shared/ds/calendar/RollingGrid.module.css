@@ -42,6 +42,8 @@
 }
 
 .title {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -53,13 +55,56 @@
   border: var(--wall-border-width) solid currentcolor;
   border-radius: var(--mantine-radius-xl);
   background: var(--mantine-color-body);
+  font-size: var(--mantine-font-size-xs);
   font-weight: 700;
-  letter-spacing: 0.1em;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
 }
 
-/* A narrow cell (the phone) has room for the title or the tag, not both. */
+/* The title wraps (two lines at most) so it reads in full on a laptop. */
+.title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.dot {
+  display: none;
+  flex-shrink: 0;
+  width: 0.75em;
+  height: 0.75em;
+  border: var(--wall-border-width) solid currentcolor;
+  border-radius: 50%;
+  background-image: linear-gradient(90deg, var(--half-from) 50%, var(--half-to) 50%);
+}
+
+/* A cell too narrow for the tag beside the title: the tag drops under it. */
+@container (max-width: 12em) {
+  .event {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .title {
+    flex-basis: 100%;
+  }
+}
+
+/* The phone cell: a two-colour dot marks a merged event, kept inside the cell. */
 @container (max-width: 7em) {
   .tag {
     display: none;
   }
+
+  .dot {
+    display: inline-block;
+  }
+}
+
+/* "Jan" under the 1: where a new month starts. */
+.month {
+  line-height: 1;
 }

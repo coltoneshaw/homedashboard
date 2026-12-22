@@ -18,7 +18,7 @@ def today():
         '<div style="display:flex;gap:10px"><button style="height:48px;padding:0 20px;border-radius:999px;border:0;background:#fff;color:@INK@;font-size:19px;font-weight:800">Recipe</button><button style="height:48px;padding:0 20px;border-radius:999px;border:2px solid #fff;background:none;color:#fff;font-size:19px;font-weight:800">Send to phone</button></div></div>')
     DAYS=[('Mon','14',[('BJJ 5:00','pk')],'Chicken fajitas','30 minutes',0,1),('Tue','15',[('Appointment 4:30','p')],'Crock pot pulled pork','Start it by 9:00 am',1,0),('Wed','16',[('Alex away','c'),('BJJ 5:00','pk')],'Pasta bake','45 minutes',0,0),
           ('Thu','17',[('Alex away','c')],'Leftovers','Nothing to cook',0,0),('Fri','18',[('Early dismissal','pk'),('Alex home','c'),('Family fun night','f')],'Pizza and a movie','Order by 5:30',0,0),
-          ('Sat','19',[('Garcias overnight','f')],'Burgers with the Garcias','Buy buns Saturday',1,0),('Sun','20',[('Cookie baking 12:00','f'),('Weekly reset','f')],'Not planned yet','Pick at the reset',1,0)]
+          ('Sat','19',[('Friends overnight','f')],'Burgers with friends','Buy buns Saturday',1,0),('Sun','20',[('Cookie baking 12:00','f'),('Weekly reset','f')],'Not planned yet','Pick at the reset',1,0)]
     cols=''
     for d,n,items,din,prep,flag,on in DAYS:
         its=''.join('<span style="display:flex;align-items:center;gap:6px;height:30px;flex-shrink:0;font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden">'+dots(ks,14)+t+'</span>' for t,ks in items)

@@ -41,7 +41,7 @@ export const samplePersonDays: readonly {
       { id: 'c-gym', title: 'Gym', start: at(6, 30), end: at(7, 15) },
       { id: 'c-pickup', title: 'School pickup', start: at(15), end: at(15, 30) },
       { id: 'c-dinner', title: 'Dinner, chicken fajitas', start: at(18) },
-      { id: 'c-bulls', title: 'Bulls game', start: at(19), end: at(21, 30) },
+      { id: 'c-game', title: 'Game', start: at(19), end: at(21, 30) },
     ],
   },
   {

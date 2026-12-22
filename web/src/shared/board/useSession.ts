@@ -115,3 +115,22 @@ export function useSessionFollowsRefusals() {
     };
   }, [client]);
 }
+
+/**
+Enrols this browser as the device an enrol link names, then asks the server
+who the screen is now: everything fetched before was fetched as nobody, so
+all of it is fetched again. The token is a credential: it goes in the body
+and nowhere else.
+*/
+export function useEnrollDevice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) => {
+      await api('POST /session/device', { body: { token } });
+      client.setQueryData(qk.session.all(), await api('GET /session'));
+      await client.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
+      });
+    },
+  });
+}
