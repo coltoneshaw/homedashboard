@@ -117,7 +117,7 @@ function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewP
           ) : null}
           {entries.slice(0, 5).map((entry) => (
             <Text key={entry.id} size="sm">
-              {`${entry.note === '' ? goal.shortTitle : entry.note}, ${shortDay(entry.on)}`}
+              {[entry.note, shortDay(entry.on)].filter((part) => part !== '').join(', ')}
             </Text>
           ))}
         </Stack>
