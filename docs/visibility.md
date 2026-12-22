@@ -57,7 +57,7 @@ A page and what it shows are separate things. Hiding the Money page from a child
 
 The wall with nobody signed in is everyone, so what is for the parents is not on it; at most a list says, in one quiet line, that there is more for the parents (`Kept`, above). The key at the top of every wall screen is how a parent says they are there (`ParentButton`): their PIN makes the screen theirs, with every page and every category, until they tap it again or the PIN runs out from nobody touching the screen. On a phone signed in through the proxy, a person is already who they are.
 
-A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and whoever the PIN belongs to is then here, with the same session the key gives. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
+A parent's own face in the dock is a second way in: it opens a PIN pad titled with their name, and only their PIN opens it: anyone else's PIN, the other parent's included, is a wrong guess that counts toward tries left and the lock. The session it gives is the same one the key gives, and the key (which names no one) still takes any parent's PIN. Either way their face is ringed, and Done or the key again signs them out. A parent who is here and taps a kid's face acts for that kid without a PIN; they are never the other parent without that parent's PIN (`docs/modules.md`, "Who is here").
 
 ## What is under it today
 
