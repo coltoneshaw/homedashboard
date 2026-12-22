@@ -31,6 +31,7 @@ export function YearPage() {
 
   return (
     <Page
+      isSample
       status={
         <>
           <Badge tone="plain" size="lg" visibleFrom="md">
