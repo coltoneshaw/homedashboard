@@ -363,6 +363,7 @@ describe('the bases', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /Day/ }), '2026-12-24');
     await userEvent.tab();
     const [hours, minutes] = screen.getAllByRole('spinbutton');
+    if (!hours || !minutes) throw new Error('The time has no hour and minute boxes');
     await userEvent.type(hours, '09');
     await userEvent.type(minutes, '30');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
