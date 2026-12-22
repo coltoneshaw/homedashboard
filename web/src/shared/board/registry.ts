@@ -20,6 +20,11 @@ export interface Registry {
   with the name of what to connect. Their placements are kept in the layout.
   */
   waiting: ReadonlyMap<string, readonly string[]>;
+  /**
+  The widgets that draw seeded sample rows because their connection is off and
+  holds nothing else, by id. A page that carries one says it is sample.
+  */
+  samples: ReadonlySet<string>;
 }
 
 /**
@@ -29,6 +34,7 @@ mistake that would otherwise show the wrong tile, so it throws.
 export function createRegistry(
   modules: readonly Module[],
   waiting: ReadonlyMap<string, readonly string[]> = new Map(),
+  samples: ReadonlySet<string> = new Set(),
 ): Registry {
   const widgets = modules.flatMap((module) => module.widgets ?? []);
   const sheets = modules.flatMap((module) => module.sheets ?? []);
@@ -50,6 +56,7 @@ export function createRegistry(
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     widget: (id) => byId.get(id),
     waiting,
+    samples,
   };
 }
 

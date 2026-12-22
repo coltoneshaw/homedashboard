@@ -355,7 +355,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
 }
 
 export function connectionState(overrides: Partial<ConnectionState> = {}): ConnectionState {
-  return { key: 'ynab', name: 'YNAB', state: 'connected', ...overrides };
+  return { key: 'ynab', name: 'YNAB', state: 'connected', sample: false, ...overrides };
 }
 
 export function connectionStateList(

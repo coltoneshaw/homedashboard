@@ -26,7 +26,7 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	for _, who := range []string{"Alex", "Jo", "Jo health"} {
 		person := env.P(strings.TrimSuffix(who, " health"))
 		health := who != strings.TrimSuffix(who, " health")
-		f, err := createFeed(ctx, env.DB, &feed{Ref: "sample-" + who, Name: who}, now)
+		f, err := createFeed(ctx, env.DB, &feed{Ref: samplePrefix + who, Name: who}, now)
 		if err != nil {
 			return fmt.Errorf("calendar: seed: %w", err)
 		}

@@ -565,6 +565,9 @@
           "name": {
             "type": "string"
           },
+          "sample": {
+            "type": "boolean"
+          },
           "state": {
             "enum": [
               "planned",
@@ -580,7 +583,8 @@
         "required": [
           "key",
           "name",
-          "state"
+          "state",
+          "sample"
         ],
         "type": "object"
       },

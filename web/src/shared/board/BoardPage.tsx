@@ -6,6 +6,7 @@ import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
 import type { BoardGrid } from './boardStore';
 import { Page } from './Page';
+import { useRegistry } from './registry';
 import { isOn } from './schedule';
 import { useNow } from './useNow';
 import type { Placement } from './widget';
@@ -71,6 +72,10 @@ export function BoardPage({
   const [isArranging, setIsArranging] = useState(false);
   const layout = useBoardLayout(board, { defaults, ...(grid && { grid }) });
   const now = useNow();
+  const { samples } = useRegistry();
+  // A page that carries a tile drawing seeded rows says they are sample.
+  const isSampleHere =
+    frame.isSample === true || layout.items.some((each) => samples.has(each.widget));
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
   // A whole board whose times are off is not on the wall, though a parent can still arrange it.
@@ -87,6 +92,7 @@ export function BoardPage({
   return (
     <Page
       {...frame}
+      isSample={isSampleHere}
       {...(header
         ? { header: header(arrange) }
         : {

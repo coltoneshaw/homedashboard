@@ -225,9 +225,36 @@ func (s *Server) listConnectionStates(ctx context.Context, _ *struct{}) (*connec
 	}
 	out := &connectionStatesOutput{Body: wire.ConnectionStateList{States: make([]wire.ConnectionState, 0, len(list.Integrations))}}
 	for i := range list.Integrations {
-		out.Body.States = append(out.Body.States, wire.ConnectionState{Key: list.Integrations[i].Key, Name: list.Integrations[i].Name, State: list.Integrations[i].State})
+		state := wire.ConnectionState{Key: list.Integrations[i].Key, Name: list.Integrations[i].Name, State: list.Integrations[i].State}
+		if !isOn(state.State) {
+			sample, err := s.holdsSample(ctx, state.Key)
+			if err != nil {
+				return nil, err
+			}
+			state.Sample = sample
+		}
+		out.Body.States = append(out.Body.States, state)
 	}
 	return out, nil
+}
+
+// isOn is whether a connection is set up: the wall's own reading of it.
+func isOn(state string) bool {
+	return state == kit.IntegrationReady || state == kit.IntegrationConnected || state == kit.IntegrationFailing
+}
+
+// holdsSample is whether the module of an integration holds only seeded rows.
+func (s *Server) holdsSample(ctx context.Context, key string) (bool, error) {
+	for i := range s.home.Src.Integrations {
+		if d := &s.home.Src.Integrations[i]; d.Key == key && d.Sample != nil {
+			held, err := d.Sample(ctx)
+			if err != nil {
+				return false, kit.Fail(ctx, s.log, err)
+			}
+			return held, nil
+		}
+	}
+	return false, nil
 }
 
 // integrationList is every integration of a module that is on, then what is planned.
