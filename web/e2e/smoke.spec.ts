@@ -52,8 +52,8 @@ wall('a parent sees the integrations, the logs and the calendars', async ({ page
   await page.goto('/admin/logs?level=error');
   await expect(page.getByText('Nothing matches.')).toBeVisible();
   await page.goto('/admin/calendar');
-  // The seeded family has one calendar each for its two parents. Calendars
+  // The seeded family has three calendars: one each for its two parents and a health one. They
   // are named when seeded, before the house personas rename the people.
-  await expect(page.getByRole('rowheader')).toHaveCount(2);
+  await expect(page.getByRole('rowheader')).toHaveCount(3);
   await expect(page.getByText('No calendars yet.')).toHaveCount(0);
 });
