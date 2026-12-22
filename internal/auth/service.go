@@ -78,6 +78,8 @@ type Service struct {
 	cfg Config
 	// setup is the live setup code, in memory only.
 	setup *setupState
+	// gate counts PIN guesses being hashed, per device.
+	gate *pinGate
 }
 
 // New builds a Service. Zero values in cfg get the defaults.
@@ -94,7 +96,7 @@ func New(db *store.DB, clk clock.Clock, log *slog.Logger, cfg Config) *Service {
 	if cfg.Params == (Params{}) {
 		cfg.Params = DefaultParams
 	}
-	return &Service{db: db, clk: clk, log: log, cfg: cfg, setup: newSetupState()}
+	return &Service{db: db, clk: clk, log: log, cfg: cfg, setup: newSetupState(), gate: newPinGate()}
 }
 
 // PinIdleTimeout is how long a PIN session lasts without input.
