@@ -19,6 +19,8 @@ name: Release PR
 on:
   push:
     branches: [main]
+  # The merge queue starts this after each merge: its token's merges start no push workflows.
+  workflow_dispatch:
 
 permissions: {}
 
