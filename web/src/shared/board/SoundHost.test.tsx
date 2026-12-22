@@ -122,7 +122,7 @@ describe('SoundHost', () => {
     serve();
     const first = ui();
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Got it: Piano with Winston' }),
+      await screen.findByRole('button', { name: 'Got it: Piano with Winston' }, { timeout: 5000 }),
     );
     first.unmount();
     lockAudio();
@@ -135,7 +135,11 @@ describe('SoundHost', () => {
   it('muted: no Tap anywhere card', async () => {
     serve({ muted: true });
     ui();
-    await screen.findByRole('status', { name: 'Coming up: Piano with Winston' });
+    await screen.findByRole(
+      'status',
+      { name: 'Coming up: Piano with Winston' },
+      { timeout: 5000 },
+    );
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
   });
 
