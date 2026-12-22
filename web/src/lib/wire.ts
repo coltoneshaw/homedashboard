@@ -2093,6 +2093,17 @@ export interface Settings {
    */
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * PlaceSet says a household place has been entered. Anyone signed in may
+   * read it; the Clock gets its sunrise and sunset from GET /sun.
+   */
+  placeSet: boolean;
+  /**
+   * Latitude and Longitude are the household's place in degrees. They are
+   * sent to a parent only (for the Admin form), and are null when not set.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 /**
  * SettingsInput is the request body for PUT /api/v1/settings. The bounds
@@ -2104,6 +2115,16 @@ export interface SettingsInput {
   resetWeekday: number /* int */;
   dinnerTime: string;
   idleSeconds: number /* int */;
+  /**
+   * Latitude and Longitude are both given or both left out. Left out, the
+   * stored place is kept.
+   */
+  latitude?: number | null;
+  longitude?: number | null;
+  /**
+   * ClearPlace removes the stored place. It cannot be sent with a place.
+   */
+  clearPlace?: boolean;
 }
 /**
  * ScreenLock is the request body for PUT /api/v1/session/lock.
@@ -2707,4 +2728,26 @@ export interface Weather {
    * Days are the days after today, soonest first.
    */
   days: WeatherDay[];
+}
+/**
+ * Sun is the answer from GET /api/v1/sun: sunrise and sunset today for the
+ * household's place, for the Clock's daylight bar.
+ */
+export interface Sun {
+  /**
+   * Configured is false until a parent enters the household's place in
+   * Admin: every other field is then empty and the bar is not drawn.
+   */
+  configured: boolean;
+  /**
+   * Sunrise and Sunset are today's, in the household's zone. They are zero
+   * when Polar is set.
+   */
+  sunrise: string /* RFC3339 */;
+  sunset: string /* RFC3339 */;
+  /**
+   * Polar is left out on an ordinary day, "day" when the sun does not set and
+   * "night" when it does not rise.
+   */
+  polar?: 'day' | 'night';
 }
