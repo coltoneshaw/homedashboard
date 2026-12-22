@@ -60,6 +60,8 @@ import type {
   IntegrationHeld,
   IntegrationHeldList,
   IntegrationInput,
+  ConnectionState,
+  ConnectionStateList,
   IntegrationList,
   LogEntry,
   LogActor,
@@ -349,6 +351,16 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     accounts: [],
     ...overrides,
   };
+}
+
+export function connectionState(overrides: Partial<ConnectionState> = {}): ConnectionState {
+  return { key: 'ynab', name: 'YNAB', state: 'connected', ...overrides };
+}
+
+export function connectionStateList(
+  overrides: Partial<ConnectionStateList> = {},
+): ConnectionStateList {
+  return { states: [connectionState()], ...overrides };
 }
 
 export function integrationList(overrides: Partial<IntegrationList> = {}): IntegrationList {

@@ -17,7 +17,7 @@ const both = () =>
     id: 'a.both',
     name: 'Both',
     sizes: ['1x1'],
-    needs: ['b'],
+    needsModules: ['b'],
     parse: noSettings,
     Component: () => null,
   });

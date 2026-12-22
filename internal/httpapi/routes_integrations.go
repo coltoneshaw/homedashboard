@@ -25,6 +25,11 @@ import (
 func (s *Server) registerIntegrations(api huma.API) {
 	huma.Register(api, kit.Op("list-integrations", http.MethodGet, "/integrations",
 		"Outside systems and whether each is connected", "Integrations", auth.CapParent), s.listIntegrations)
+	huma.Register(api, kit.Op("list-connection-states", http.MethodGet, "/integrations/states",
+		"Whether each outside system is on, for the wall", "Integrations", auth.CapWall,
+		kit.Describe("The same state as the list Admin reads (the same code builds it), cut to the key, the name and the "+
+			"state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the "+
+			"widgets of a system that is planned, needs_setup or needs_connecting.")), s.listConnectionStates)
 	huma.Register(api, kit.Op("set-integration", http.MethodPut, "/integrations/{key}", "Set an outside system up",
 		"Integrations", auth.CapParent,
 		kit.Describe("A value for each of its fields. Its secrets are not set here: they are environment variables "+
@@ -201,21 +206,47 @@ func toWireAccount(i *home.Integration, a *store.IntegrationAccount) wire.Integr
 }
 
 func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integrationsOutput, error) {
+	list, err := s.integrationList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &integrationsOutput{Body: list}, nil
+}
+
+type connectionStatesOutput struct {
+	Body wire.ConnectionStateList
+}
+
+// listConnectionStates is the list Admin reads, cut to key, name and state.
+func (s *Server) listConnectionStates(ctx context.Context, _ *struct{}) (*connectionStatesOutput, error) {
+	list, err := s.integrationList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &connectionStatesOutput{Body: wire.ConnectionStateList{States: make([]wire.ConnectionState, 0, len(list.Integrations))}}
+	for i := range list.Integrations {
+		out.Body.States = append(out.Body.States, wire.ConnectionState{Key: list.Integrations[i].Key, Name: list.Integrations[i].Name, State: list.Integrations[i].State})
+	}
+	return out, nil
+}
+
+// integrationList is every integration of a module that is on, then what is planned.
+func (s *Server) integrationList(ctx context.Context) (wire.IntegrationList, error) {
 	kept, err := s.db.Integrations(ctx)
 	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
+		return wire.IntegrationList{}, kit.Fail(ctx, s.log, err)
 	}
 	accounts, err := s.db.IntegrationAccounts(ctx, "")
 	if err != nil {
-		return nil, kit.Fail(ctx, s.log, err)
+		return wire.IntegrationList{}, kit.Fail(ctx, s.log, err)
 	}
 	declared := s.home.Src.Integrations
-	out := &integrationsOutput{Body: wire.IntegrationList{Integrations: make([]wire.Integration, 0, len(declared))}}
+	out := wire.IntegrationList{Integrations: make([]wire.Integration, 0, len(declared))}
 	built := map[string]bool{}
 	for i := range declared {
 		on, err := s.mods.Enabled(ctx, declared[i].Module)
 		if err != nil {
-			return nil, kit.Fail(ctx, s.log, err)
+			return wire.IntegrationList{}, kit.Fail(ctx, s.log, err)
 		}
 		built[declared[i].Key] = true
 		if !on {
@@ -226,13 +257,13 @@ func (s *Server) listIntegrations(ctx context.Context, _ *struct{}) (*integratio
 		if !ok {
 			row = store.Integration{Key: declared[i].Key}
 		}
-		out.Body.Integrations = append(out.Body.Integrations, s.toWireIntegration(ctx, &declared[i], &row, accounts))
+		out.Integrations = append(out.Integrations, s.toWireIntegration(ctx, &declared[i], &row, accounts))
 	}
 	for _, p := range home.PlannedIntegrations() {
 		if built[p.Key] {
 			continue
 		}
-		out.Body.Integrations = append(out.Body.Integrations, wire.Integration{
+		out.Integrations = append(out.Integrations, wire.Integration{
 			Key: p.Key, Name: p.Name, Detail: p.Detail, State: kit.IntegrationPlanned,
 			MissingEnv: []string{}, Fields: []wire.IntegrationField{}, Accounts: []wire.IntegrationAccount{},
 			Holds: []wire.IntegrationHeld{},

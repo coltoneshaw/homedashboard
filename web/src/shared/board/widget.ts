@@ -138,13 +138,22 @@ interface WidgetSpec<Settings> {
   its own module is off. It is about the switch only: a module whose page
   is kept from the reader is still on.
   */
-  needs?: readonly string[];
+  needsModules?: readonly string[];
   /**
   The notice types that are this tile's own, such as `house.doorbell`. What
   is up of those types is added to the tile's coral count. Name a type only
   when the tile does not already count the same things itself.
   */
   notices?: readonly string[];
+  /**
+  The outside systems it reads, by the key of the integration a module
+  declares (`docs/integrations.md`). With none of them on (not set up, or
+  not connected) the widget is left out of the gallery and skipped on the
+  wall, and its place is kept. A widget fed by several shows when any one is
+  on. One that is on but failing keeps its widgets: the tile shows the error.
+  Leave out for a widget that needs no outside system.
+  */
+  needs?: readonly string[];
   /**
   The panel a parent changes this tile's settings in, while arranging,
   shown beside the tile itself. It is
@@ -215,6 +224,10 @@ export interface Widget {
   /**
   The ids of other modules that must be on for it to be offered. Empty for most.
   */
+  needsModules: readonly string[];
+  /**
+  The integration keys it reads; with none on it is left out. Empty for most.
+  */
   needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
@@ -250,6 +263,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     ...(subject !== undefined && { subject }),
     isPersonal: subject === 'person',
     isParentsOnly: spec.isParentsOnly ?? false,
+    needsModules: spec.needsModules ?? [],
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),

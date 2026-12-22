@@ -71,7 +71,7 @@ export const designModule = defineModule({
       id: 'design.needs',
       name: 'Needs Money',
       sizes: ['1x1', '2x1'],
-      needs: ['money'],
+      needsModules: ['money'],
       Component: NeedsTile,
     }),
   ],

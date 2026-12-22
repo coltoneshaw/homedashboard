@@ -59,7 +59,7 @@ describe('modules', () => {
     for (const module of modules) {
       const widgets = module.widgets ?? [];
       for (const widget of widgets) {
-        for (const needed of widget.needs) {
+        for (const needed of widget.needsModules) {
           // Its own module being on is already what lets it be drawn at all.
           expect(needed, widget.id).not.toBe(module.id);
           expect(ids.has(needed), `${widget.id} needs ${needed}`).toBe(true);

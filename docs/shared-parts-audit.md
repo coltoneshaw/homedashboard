@@ -12,7 +12,7 @@ Verdicts: **Reusable** as it is, **Fix** needed, **Missing**.
 | `fieldSettings` (text, textarea, number, select, switch, follow, people) | Reusable | Parser falls back per field. No field for a date or a choice list that is fetched. |
 | `WidgetTile` states: loading, error with retry, empty | Reusable | Same on every tile through `query`. |
 | `WidgetTile` actions, `isForParents` PIN | Reusable | Tested on the wall and off it. |
-| `Notice kind="not-connected"` | Fix | The notice exists, but `WidgetTile` has no way to ask for it. House and Movies draw it by hand inside a bare `Tile` (`HouseTiles.tsx`, `MoviesTiles.tsx`), as a separate sample-content tile. Every module with an outside key will copy that. |
+| `Notice kind="not-connected"` | Changed 22 December | A tile no longer draws it: a widget of a connection that is off is hidden (`needs`, `docs/modules.md` section 7). The notice is now the page-level one when every tile is hidden. Original finding: the notice exists, but `WidgetTile` has no way to ask for it. House and Movies draw it by hand inside a bare `Tile` (`HouseTiles.tsx`, `MoviesTiles.tsx`), as a separate sample-content tile. Every module with an outside key will copy that. |
 | Locked and not-shown states | Fixed (COL-158, PR #84) | The API client knows a 423 (`lib/api.ts`), and `useAskParent` handles the PIN for actions. Nothing in `WidgetTile` draws a tile that is locked, so a locked read falls into the generic error state. |
 | `isParentsOnly` | Fix | Only decides what the gallery offers (`ArrangeButton.tsx`). It does not hide or lock a placed tile. The server is the real gate, which is right, but the tile has no shared way to show "needs a parent". |
 | `useFollowed` | Fix | Returns a value or `undefined`. A tile cannot tell loading from failed from "nothing linked", so it cannot draw the shared states for a linked tile. |
@@ -50,7 +50,7 @@ Ten widgets: `budget`, `left`, `pots`, `category`, `coming`, `review`, `year`, `
 | 2. Sizes | Partly. `pots` and `coming` use a rows-to-count table and "And N more". `left`, `category` and `review` ignore `size`, so a `3x1` or `1x1` is the same layout squeezed. Not drawn at each size in any test. |
 | 3. Settings | Mostly pass. `year` and `left` use `follow`. `category` has a hand `parse` and no panel, which is fine because it is chosen by `useChoices`. `year` with a link that vanishes shows "Nothing picked yet", which is the wrong words for "gone". |
 | 4. Loading, error, empty | Pass for `budget`, `left`, `pots`, `category`, `coming`, `review`. Fail for `year`: built from `useFollowed`, so it has no loading or error. `review` has no `isEmpty`; it says "All caught up" in the body instead, which is acceptable. |
-| 4. Not connected | **Fail on every tile.** All read YNAB through the money service, but if no budget key is in, the tiles show the generic error or an empty budget. Plan rule: ships as "not connected yet". |
+| 4. Not connected | **Replaced 22 December: the tiles are hidden while the connection is off (`needs`), so this row no longer applies.** Original finding: fail on every tile. All read YNAB through the money service, but if no budget key is in, the tiles show the generic error or an empty budget. Plan rule: ships as "not connected yet". |
 | 4. Not shown to this reader | Pass for `category` and `left` ("Not shown here", "Nothing to show"). `pots` and `coming` say "No pots / Nothing scheduled", which hides the difference between none and not allowed. |
 | 5. Locked behind PIN | Partly. `approvals`, `decided`, `checkin` are `isParentsOnly` and the page is `isParentsBoard`. No test of a kid or a locked wall seeing these tiles. `budget`, `left` and the rest are not parents-only; the server filters by `kit.Sees`. |
 | 6. Gallery | **Fail on all ten.** None gives `Preview`, and all fetch. The gallery will fetch the real budget and draw the family's own categories. |
@@ -60,7 +60,7 @@ Ten widgets: `budget`, `left`, `pots`, `category`, `coming`, `review`, `year`, `
 
 ## Gaps, each a task for Gary to hand out
 
-1. **`WidgetTile` not-connected state.** A prop (for example `notConnected: { title, detail, action }`) or a rule that a query error code of "not connected" draws the shared notice. Move House and Movies onto it. Blocks Money checklist section 4.
+1. **`WidgetTile` not-connected state. Dropped 22 December: a widget of a connection that is off is hidden, not drawn with a notice.** A prop (for example `notConnected: { title, detail, action }`) or a rule that a query error code of "not connected" draws the shared notice. Move House and Movies onto it. Blocks Money checklist section 4.
 2. **`WidgetTile` locked and not-shown state (fixed by PR #84).** One shared way for a 423 or 403 read to draw "needs a parent" or "not shown here" instead of the error. Blocks section 5.
 3. **`useFollowed` returns a state.** Loading, failed, nothing linked, gone, value. `year` then draws through the shared states.
 4. **A list-row part in `ds` with a rows-by-size helper.** Replaces the hand-built lists in Pots, Coming up, Approvals and the other modules' lists. Also the "count and noun" helper.
@@ -72,5 +72,5 @@ Ten widgets: `budget`, `left`, `pots`, `category`, `coming`, `review`, `year`, `
 
 ## Open questions
 
-- Should a tile that is not connected still be offered in the gallery? Proposal: yes, with the not-connected notice in its preview, so a parent can arrange the board before the key arrives.
+- Answered 22 December: a tile whose connection is off is not offered in the gallery (hidden from the wall and the gallery).
 - Is "not shown here" for a hidden category the final wording? It matches the visibility rule but is a design wording call for Tracy.
