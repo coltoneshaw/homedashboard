@@ -19,18 +19,9 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 - Squash only: the repository allows nothing else, and the squashed commit takes the pull request's title.
 - Every CI check is green first. A red check is fixed on the branch, never merged around.
 - `gh pr merge <n> --squash`.
+- An ordinary pull request is squash-merged by whoever gives its last needed review, in the same run, once `go`, `web`, `image` and `e2e` are green. No label is needed.
 
-## Queue a PR
-
-Instead of merging by hand, add the `queue` label to a pull request once its reviews are recorded. The queue (`.github/workflows/merge-queue.yml`) never decides readiness; the owner or steward does.
-
-- It takes queued pull requests one at a time, oldest label first, and only while `go`, `web`, `image` and `e2e` are green on main.
-- It updates the branch from main and squash-merges when `go`, `web`, `image` and `e2e` pass in the pull request's own checks (the same ones the ruleset counts, not other runs on the commit). The update is a bot push, so GitHub holds the pull request's CI run as `action_required`; the queue approves that run through the API with the workflow token, no extra secret. If it cannot approve, the PR leaves the queue with that reason; then update the branch yourself (`PUT /pulls/{n}/update-branch` with your credentials), wait for green, and requeue. The pull request title is the commit title. It then starts CI and the release PR update on main.
-- A dry run (Actions, Merge queue, Run workflow, `dry_run` and `gate_pr`) reports a pull request's gate without changing anything. It runs when a label is added, after CI runs, every 10 minutes, or by hand (Actions, Merge queue, Run workflow).
-
-A comment starting "left the queue:" means the label was removed and the PR was skipped: a conflict with main, a failed or timed-out check (named), a held CI run it could not approve, a fork PR, or a refused merge. Fix it and add the label again.
-
-To pull a PR out, remove the `queue` label. Do this before pushing to its branch.
+The merge queue is disabled. Do not add a `queue` label.
 
 ## 3. Release
 
@@ -65,7 +56,8 @@ Only a published release is deployed, by its tag or the digest in its notes, nev
 
 ## Rules for agents
 
-- Merge a pull request, the release pull request included, only when a person asked for it in the task.
+- Squash-merge an ordinary pull request when you give its last needed review and `go`, `web`, `image` and `e2e` are green, with no label.
+- Merge the release pull request only when Colton asks for it.
 - Never push to main, and never push, move or delete a `v*` tag.
 - Never skip or weaken a failing check to get a release out.
 - Changes to the workflows or this path need Colton's approval.
