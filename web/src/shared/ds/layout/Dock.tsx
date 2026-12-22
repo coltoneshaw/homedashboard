@@ -227,7 +227,7 @@ export function Dock({
           })}
           <Popover position="top-end" shadow="md" withinPortal>
             <Popover.Target>
-              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />}>
+              <Button size="lg" kind="quiet" leftSection={<Icon of={IconUsers} />} visibleFrom="sm">
                 Pages
               </Button>
             </Popover.Target>
@@ -251,7 +251,13 @@ export function Dock({
           </Popover>
           {forId === undefined || here === undefined ? null : (
             <>
-              <Button size="lg" kind="soft" component={Link} to={faces.href(forId)}>
+              <Button
+                size="lg"
+                kind="soft"
+                component={Link}
+                to={faces.href(forId)}
+                visibleFrom="sm"
+              >
                 My page
               </Button>
               <Button size="lg" kind="primary" onClick={here.onDone}>
