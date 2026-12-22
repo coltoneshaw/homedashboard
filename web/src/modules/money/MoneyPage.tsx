@@ -26,7 +26,12 @@ export function MoneyPage() {
 
 function OwnMoneyPage() {
   const { today } = useNow();
-  const session = useSession().data;
+  const asked = useSession();
+  // Nothing is drawn until the server says who is here, as at a kid's PIN:
+  // drawing the parents' board first would ask for it, and for the budget,
+  // from a kid's own phone.
+  if (asked.isPending) return null;
+  const session = asked.data;
   // A kid, on their own phone or after their own PIN at the wall, is sent
   // their own Money screen: the server sends the kid's read to nobody else.
   if (session?.role === 'kid' && session.personId !== undefined)

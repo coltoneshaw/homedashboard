@@ -10,6 +10,6 @@ export const family = [
 ] as const;
 
 /**
-The seed's PINs: Alex's (a parent), and Jo's (the second parent). Fi has none.
+The seed's PINs: Alex's (a parent), Jo's (the second parent) and Fi's (a kid).
 */
-export const pins = { parent: '1234', secondParent: '4321' } as const;
+export const pins = { parent: '1234', secondParent: '4321', kid: '2580' } as const;

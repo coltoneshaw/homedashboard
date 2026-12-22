@@ -11,6 +11,7 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core';
+import { DateInput, TimePicker } from '@mantine/dates';
 import { IconCheck } from '@tabler/icons-react';
 import { useId, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
@@ -50,6 +51,17 @@ interface WordsField<Values> extends Shown<Values> {
   is being filled in (the ones nobody else has). Left out, any colour can be.
   */
   swatches?: readonly string[] | ((draft: Values) => readonly string[]);
+}
+
+interface MomentField<Values> extends Shown<Values> {
+  /**
+  A day (`YYYY-MM-DD`) or a time of day (`HH:MM`, 24 hour), as plain strings.
+  */
+  kind: 'date' | 'time';
+  key: KeysOf<Values, string>;
+  label: string;
+  description?: string;
+  isRequired?: boolean;
 }
 
 interface ChoiceField<Values> extends Shown<Values> {
@@ -111,6 +123,7 @@ an answer wrong.
 */
 export type FormField<Values> =
   | WordsField<Values>
+  | MomentField<Values>
   | ChoiceField<Values>
   | NumberField<Values>
   | SwitchField<Values>
@@ -155,6 +168,17 @@ function problemWith<Values>(field: FormField<Values>, value: unknown): string |
       if (words === '') return field.isRequired ? `${field.label} is needed` : undefined;
       if (field.pattern && !field.pattern.test(words)) return field.patternError ?? 'Check this';
       return undefined;
+    }
+    case 'date':
+    case 'time': {
+      const text = typeof value === 'string' ? value : '';
+      if (text === '') return field.isRequired ? `${field.label} is needed` : undefined;
+      const isRight =
+        field.kind === 'date'
+          ? /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(Date.parse(`${text}T00:00`))
+          : /^([01]\d|2[0-3]):[0-5]\d$/.test(text);
+      if (isRight) return undefined;
+      return field.kind === 'date' ? 'Pick a day' : 'Pick a time';
     }
     case 'number': {
       const isInRange = typeof value === 'number' && value >= field.min && value <= field.max;
@@ -323,6 +347,37 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
             disallowInput: true,
             closeOnColorSwatchClick: true,
           })}
+          value={words}
+          error={error}
+          onChange={write}
+        />
+      );
+    }
+    case 'date': {
+      return (
+        <DateInput
+          label={field.label}
+          description={field.description}
+          required={field.isRequired === true}
+          valueFormat="ddd D MMM YYYY"
+          clearable={field.isRequired !== true}
+          popoverProps={{ withinPortal: true }}
+          value={words === '' ? null : words}
+          error={error}
+          onChange={(next) => {
+            write(next ?? '');
+          }}
+        />
+      );
+    }
+    case 'time': {
+      return (
+        <TimePicker
+          label={field.label}
+          description={field.description}
+          required={field.isRequired === true}
+          clearable={field.isRequired !== true}
+          withDropdown
           value={words}
           error={error}
           onChange={write}
