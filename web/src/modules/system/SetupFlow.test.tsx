@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
@@ -13,11 +14,24 @@ async function typeCode() {
 }
 
 function open(onBack = () => undefined) {
-  renderUi(<SetupFlow onBack={onBack} />, { surface: 'admin' });
+  renderUi(
+    <Routes>
+      <Route path="/" element={<SetupFlow onBack={onBack} />} />
+      <Route path="/admin/devices" element={<p>Devices page</p>} />
+      <Route path="/today" element={<p>Today page</p>} />
+    </Routes>,
+    { surface: 'admin' },
+  );
 }
 
-const tooMany = (seconds: string) =>
-  Response.json({ detail: 'Slow down.' }, { status: 429, headers: { 'Retry-After': seconds } });
+async function fillExisting() {
+  await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
+  await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+  await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+}
+
+const tooMany = () =>
+  Response.json({ detail: 'Slow down.' }, { status: 429, headers: { 'Retry-After': '720' } });
 
 describe('first time setup', () => {
   it.each([
@@ -49,7 +63,7 @@ describe('first time setup', () => {
     },
     {
       case: 'too many tries',
-      answer: () => tooMany('720'),
+      answer: () => tooMany(),
       says: 'Too many tries. Try again in 12 min.',
     },
   ])('says $case in plain words', async ({ answer, says }) => {
@@ -104,18 +118,128 @@ describe('first time setup', () => {
     expect(sent).toEqual([{ setupCode: CODE, pin: '1111', deviceName: 'Hall', kind: 'wall' }]);
   });
 
-  it('says to get a new code once the server has killed this one', async () => {
+  it('offers a new code, and no retry, after five wrong PINs', async () => {
+    let tries = 0;
     stubApi({
       'POST /session/setup/check': () => ({ firstParent: 'existing' }),
-      'POST /session/setup': () => refuse(404, 'That code does not work.'),
+      'POST /session/setup': () => {
+        tries += 1;
+        return refuse(401, 'Wrong PIN.');
+      },
+    });
+    open();
+    await typeCode();
+    for (let index = 0; index < 5; index += 1) {
+      await fillExisting();
+      if (index === 4) continue;
+      expect(await screen.findByText('Wrong PIN.')).toBeVisible();
+      await userEvent.clear(screen.getByLabelText(/Screen name/));
+    }
+    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(tries).toBe(5);
+    expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Parent PIN/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /Setup code/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Get a new code' }));
+    expect(screen.getByRole('textbox', { name: /Setup code/ })).toHaveValue('');
+  });
+
+  it('treats a 429 on the finish step as a dead code', async () => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => tooMany(),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
+  });
+
+  it('clears the PIN after a wrong one and the code after going back', async () => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => refuse(401, 'Wrong PIN.'),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    expect(await screen.findByText('Wrong PIN.')).toBeVisible();
+    expect(screen.getByLabelText(/Parent PIN/)).toHaveValue('');
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(screen.getByRole('textbox', { name: /Setup code/ })).toHaveValue('');
+  });
+
+  it.each([
+    { status: 409, sentence: 'This screen is already set up.' },
+    { status: 422, sentence: 'Pick a PIN with 4 to 8 digits.' },
+  ])('shows the server sentence for a $status', async ({ status, sentence }) => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => refuse(status, sentence),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    expect(await screen.findByText(sentence)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Set up' })).toBeVisible();
+  });
+
+  it('sends kind browser when Browser is picked', async () => {
+    let sent: unknown;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': ({ body }) => {
+        sent = body;
+        return session({ kind: 'pin', canAdmin: true });
+      },
     });
     open();
     await typeCode();
     await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
     await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /Kind/ }), 'Browser');
     await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
-    expect(await screen.findByText(/Get a new one from the server log/)).toBeVisible();
-    expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sent).toMatchObject({ kind: 'browser' });
+  });
+
+  it('does not send twice while the first try is pending', async () => {
+    let sends = 0;
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => {
+        sends += 1;
+        return session({ kind: 'pin', canAdmin: true });
+      },
+    });
+    open();
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    const button = screen.getByRole('button', { name: 'Set up' });
+    await userEvent.click(button);
+    await userEvent.click(button);
+    expect(await screen.findByText('Hall is set up')).toBeVisible();
+    expect(sends).toBe(1);
+  });
+
+  it.each([
+    { button: 'Add a device', page: 'Devices page' },
+    { button: 'Open the wall', page: 'Today page' },
+  ])('$button goes to its page once the session is kept', async ({ button, page }) => {
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => session({ kind: 'pin', canAdmin: true }),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true }),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    await userEvent.click(await screen.findByRole('button', { name: button }));
+    expect(await screen.findByText(page)).toBeVisible();
   });
 
   it('goes back to the code screen', async () => {

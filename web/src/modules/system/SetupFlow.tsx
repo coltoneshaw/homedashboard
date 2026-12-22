@@ -12,7 +12,7 @@ import { Frame } from './ClaimFrame';
 import { useCheckSetup, useFinishSetup } from './useSetup';
 
 const TOO_MANY = 429;
-const NOT_FOUND = 404;
+const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 
 interface CodeDraft {
@@ -66,7 +66,7 @@ const existingParentFields: readonly FormField<ParentDraft>[] = [
 ];
 
 const DEAD_CODE =
-  'That code is used up. Get a new one from the server log: it prints on the hour and when the server starts.';
+  'That code is used up. A new one prints in the server log, on the hour and when the server starts.';
 
 /**
 A refusal of the setup code in plain words. A 429 says how long to wait.
@@ -171,13 +171,31 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   });
   const [done, setDone] = useState<Session>();
   const [deadCode, setDeadCode] = useState(false);
+  const [wrongPins, setWrongPins] = useState(0);
 
   if (done !== undefined) return <Done session={done} name={parent.deviceName} />;
 
+  if (deadCode) {
+    return (
+      <Frame foot={<Back onBack={onBack} />}>
+        <Card>
+          <Text mb="lg">{DEAD_CODE}</Text>
+          <Button
+            size="lg"
+            onClick={() => {
+              setDeadCode(false);
+            }}
+          >
+            Get a new code
+          </Button>
+        </Card>
+      </Frame>
+    );
+  }
+
   if (next === undefined) {
     let error: string | undefined;
-    if (deadCode) error = DEAD_CODE;
-    else if (check.error instanceof ApiError && check.error.status === TOO_MANY)
+    if (check.error instanceof ApiError && check.error.status === TOO_MANY)
       error = waitWords(check.error);
     else if (check.error) error = 'That code does not work.';
     return (
@@ -186,13 +204,9 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
           <Form
             fields={codeFields}
             value={code}
-            onChange={(draft) => {
-              setDeadCode(false);
-              setCode(draft);
-            }}
+            onChange={setCode}
             onSubmit={(draft) => {
               if (check.isPending) return;
-              setDeadCode(false);
               check.mutate(draft.setupCode, {
                 onSuccess: (answer) => {
                   setNext(answer.firstParent);
@@ -210,18 +224,22 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     );
   }
 
+  const emptyCode = () => {
+    setCode({ setupCode: '' });
+    setParent((was) => ({ ...was, pin: '' }));
+    setWrongPins(0);
+  };
+
   let error: string | undefined;
-  if (finish.error instanceof ApiError) {
-    if (finish.error.status === TOO_MANY) error = waitWords(finish.error);
-    else if (finish.error.status === UNAUTHORIZED) error = 'Wrong PIN.';
-    else error = finish.error.message;
-  }
+  if (finish.error instanceof ApiError)
+    error = finish.error.status === UNAUTHORIZED ? 'Wrong PIN.' : finish.error.message;
   return (
     <Frame
       foot={
         <Back
           onBack={() => {
             finish.reset();
+            emptyCode();
             setNext(undefined);
           }}
         />
@@ -243,14 +261,20 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
                 kind: draft.kind === 'browser' ? 'browser' : 'wall',
               },
               {
-                onSuccess: setDone,
+                onSuccess: (answer) => {
+                  setParent((was) => ({ ...was, pin: '' }));
+                  setCode({ setupCode: '' });
+                  setDone(answer);
+                },
                 onError: (failed) => {
-                  // Five wrong PINs and the server kills the code: the next
-                  // answer for it is the one 404.
-                  if (!(failed instanceof ApiError && failed.status === NOT_FOUND)) {
-                    return;
-                  }
-
+                  setParent((was) => ({ ...was, pin: '' }));
+                  const status = failed instanceof ApiError ? failed.status : 0;
+                  const tries = status === UNAUTHORIZED ? wrongPins + 1 : wrongPins;
+                  setWrongPins(tries);
+                  // Five wrong PINs kill the code, and the sixth try meets the
+                  // address limit first: a 429 here is the same dead code.
+                  if (status !== TOO_MANY && tries < PIN_TRIES) return;
+                  emptyCode();
                   setDeadCode(true);
                   setNext(undefined);
                   finish.reset();
