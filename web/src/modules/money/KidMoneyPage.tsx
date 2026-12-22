@@ -1,7 +1,8 @@
+import { IconArrowLeft } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { BoardPage, useFamily } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import { Button, PersonAvatar } from '@/shared/ds';
+import { Button, Icon, PersonAvatar } from '@/shared/ds';
 
 /**
 What a kid's Money screen starts with, as drawn: their goal as a ring, their
@@ -36,8 +37,8 @@ export function KidMoneyPage({ personId }: { personId: number }) {
       title={`${kid?.name ?? 'My'}'s money`}
       {...(kid ? { lead: <PersonAvatar name={kid.name} color={kid.color} size="xl" /> } : {})}
       actions={
-        <Button component={Link} to="/today">
-          Back to Today
+        <Button component={Link} to="/today" kind="quiet" leftSection={<Icon of={IconArrowLeft} />}>
+          Back to everyone
         </Button>
       }
       personId={personId}
