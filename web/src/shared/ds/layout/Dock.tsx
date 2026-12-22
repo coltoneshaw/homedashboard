@@ -242,7 +242,7 @@ export function Dock({
     const faceBoxes = [...(facesReference.current?.querySelectorAll('button[data-size]') ?? [])]
       .map((face) => boxOf(face))
       .filter((box) => box.right > box.left);
-    const isTouching = step < DOCK_STEPS.facesInWho && areFacesTouching(faceBoxes, 2);
+    const isTouching = step < DOCK_STEPS.facesInWho && areFacesTouching(faceBoxes, 0);
     if (step < DOCK_LAST_STEP && (isTouching || isCrowded || room < needs)) {
       setStep(step + 1);
       return;

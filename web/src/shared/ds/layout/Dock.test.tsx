@@ -405,3 +405,45 @@ describe('Dock faces', () => {
     stub.mockRestore();
   });
 });
+
+// Faces 55 wide, one pixel apart, as they are at every step with room: close, but never over each other.
+function stubClosePacked() {
+  return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: Element,
+  ) {
+    const faceButton = this.closest('button[data-size]');
+    const faces = faceButton?.parentElement;
+    if (faceButton && faces) {
+      const index = [...faces.children].indexOf(faceButton);
+      return DOMRect.fromRect({ x: index * 56, width: 55, height: 48 });
+    }
+    return DOMRect.fromRect({ width: 0, height: 0 });
+  });
+}
+
+describe('Dock with room', () => {
+  const people = [
+    ['signed out', {}],
+    ['a parent', { personId: 11 }],
+    ['a kid', { personId: 13 }],
+  ] as const;
+  it.each(
+    [1440, 1280, 1100, 1024].flatMap((width) =>
+      people.map(([who, here]) => [who, here, width] as const),
+    ),
+  )(
+    '%s at %i: all four faces, the voice buttons and Pages stay, nothing under Who',
+    (_who, here, _width) => {
+      const stub = stubClosePacked();
+      renderDock({ here });
+      expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
+      for (const name of ['Alex', 'Jo', 'Finn', 'Wren']) {
+        expect(screen.getByRole('button', { name })).toBeInTheDocument();
+      }
+      expect(screen.getByRole('button', { name: 'Talk to me' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Read to me' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Pages' })).toBeInTheDocument();
+      stub.mockRestore();
+    },
+  );
+});
