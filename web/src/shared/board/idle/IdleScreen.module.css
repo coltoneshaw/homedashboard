@@ -97,13 +97,13 @@
 }
 
 .time {
-  font-size: 4.6vw;
+  --text-fz: 4.6vw;
   font-weight: 800;
   line-height: 1;
 }
 
 .date {
-  font-size: 1.6vw;
+  --text-fz: 1.6vw;
 }
 
 .corner-bottom-left {
@@ -148,16 +148,26 @@
 }
 
 .bigTime {
-  font-size: 15vw;
+  --text-fz: 11vw;
   font-weight: 800;
   line-height: 1;
 }
 
 .bigDate {
-  font-size: 2.8vw;
+  --text-fz: 2.8vw;
 }
 
 .card {
-  width: min(100%, 40vw);
-  flex: 0 1 40vw;
+  width: min(100%, 36vw);
+  flex: 0 1 36vw;
+}
+
+.cardTitle {
+  font-size: 3vw;
+  line-height: 1.15;
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.cardText {
+  --text-fz: 1.7vw;
 }

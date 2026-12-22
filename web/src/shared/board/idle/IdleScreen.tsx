@@ -47,10 +47,10 @@ function Collage({ photos, pace }: { photos: readonly Photo[]; pace: Pace }) {
         className={`${pick(classes, 'clock')} ${pick(classes, `corner-${cornerAt(now.minutes)}`)}`}
         radius="lg"
       >
-        <Text className={pick(classes, 'time')} component="div" size="inherit">
+        <Text className={pick(classes, 'time')} component="div">
           {now.time}
         </Text>
-        <Text className={pick(classes, 'date')} component="div" size="inherit">
+        <Text className={pick(classes, 'date')} component="div">
           {now.date}
         </Text>
       </Panel>
@@ -75,10 +75,10 @@ function NoPhotos({
   return (
     <>
       <div className={pick(classes, 'bigClock')}>
-        <Text className={pick(classes, 'bigTime')} component="div" size="inherit">
+        <Text className={pick(classes, 'bigTime')} component="div">
           {now.time}
         </Text>
-        <Text className={pick(classes, 'bigDate')} component="div" size="inherit" tone="quiet">
+        <Text className={pick(classes, 'bigDate')} component="div" tone="quiet">
           {now.date}
         </Text>
       </div>
