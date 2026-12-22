@@ -1,6 +1,7 @@
+import { IconArrowLeft } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useFamily } from '@/shared/board';
-import { Button, PersonAvatar } from '@/shared/ds';
+import { Button, Icon, PersonAvatar } from '@/shared/ds';
 
 /**
 What the kid's Money page is framed with: their title and face, and the way
@@ -13,7 +14,7 @@ export function useKidFrame(personId: number) {
     title: `${kid?.name ?? 'My'}'s money`,
     ...(kid && { lead: <PersonAvatar name={kid.name} color={kid.color} size="xl" /> }),
     actions: (
-      <Button component={Link} to="/today">
+      <Button component={Link} to="/today" kind="quiet" leftSection={<Icon of={IconArrowLeft} />}>
         Back to everyone
       </Button>
     ),

@@ -2,9 +2,11 @@ package kit
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Whose something is, and who is asking. kit.Op has already decided whether
@@ -25,6 +27,13 @@ import (
 //   - A service token acts for anyone its scope lets it reach.
 //
 // Something private is narrower, and is OnlyOwner.
+//
+// When a write is somebody's act (a logged run, a tick that earns stars), it
+// asks DoneBy instead, which is stricter: somebody has to be signed in to be
+// written down, a kid is always themselves, and a parent may name anyone,
+// with the parent kept as who entered it. ActFor remains the question for
+// changing a person's thing; a module that asks DoneBy may still ask ActFor
+// or its own rule after it.
 
 // Actor returns the person who is signed in on this request, and false for
 // the wall with nobody signed in or a service token. It is who to write
@@ -56,6 +65,68 @@ func ActFor(ctx context.Context, personID int64) error {
 		return nil
 	}
 	return home.ErrForbidden
+}
+
+// The sentences DoneBy refuses with: the kit's own, so every module that
+// asks it answers the same way and none words them again.
+const (
+	tapYourFace  = "Tap your face first."
+	linkSignIn   = "Link this sign-in to a person in Admin to log."
+	personIsGone = "That person is not here any more."
+)
+
+// PeopleReader is what DoneBy asks about a named person. *store.DB is one.
+type PeopleReader interface {
+	PersonGet(ctx context.Context, id int64) (store.Person, error)
+}
+
+// DoneBy answers who to write down for something personID is said to have
+// done: who did it, and who entered it. personID is a field of the write
+// that needs it; 0 names nobody. The answers, checked in this order:
+//
+//   - A service token: home.ErrForbidden (403). There is no person to write
+//     down.
+//   - A screen with nobody signed in, or nobody at all: refused with "Tap
+//     your face first."
+//   - A proxy sign-in linked to no person, parent or kid: refused with "Link
+//     this sign-in to a person in Admin to log."
+//   - A signed-in kid: the kid and the kid, whoever is named.
+//   - A signed-in parent: themselves for 0; otherwise the named person, with
+//     the parent as who entered it. A person who is not active is refused,
+//     and nobody's id is store.ErrNotFound (404).
+//
+// Only the parent's case reads people. A parent may name the other parent:
+// that a parent is never the other parent without their PIN is the shell's
+// rule about acting, not this one.
+//
+//	doneBy, enteredBy, err := kit.DoneBy(ctx, s.deps.DB, in.Body.PersonID)
+//	if err != nil {
+//		return nil, kit.Fail(ctx, s.deps.Log, err)
+//	}
+func DoneBy(ctx context.Context, people PeopleReader, personID int64) (doneBy, enteredBy int64, err error) {
+	p := auth.From(ctx)
+	switch {
+	case p.Kind == auth.KindService:
+		return 0, 0, home.ErrForbidden
+	case p.Kind == auth.KindSSO && p.PersonID == 0:
+		return 0, 0, Refuse(linkSignIn)
+	case p.Kind != auth.KindPIN && p.Kind != auth.KindSSO || p.PersonID == 0:
+		// A device, nobody, or anything else that names no one signed in.
+		return 0, 0, Refuse(tapYourFace)
+	case p.Role != auth.RoleParent:
+		// A kid, and anyone whose role is not a parent's, is themselves.
+		return p.PersonID, p.PersonID, nil
+	case personID == 0:
+		return p.PersonID, p.PersonID, nil
+	}
+	person, err := people.PersonGet(ctx, personID)
+	if err != nil {
+		return 0, 0, fmt.Errorf("kit: who did it: %w", err)
+	}
+	if !person.Active {
+		return 0, 0, Refuse(personIsGone)
+	}
+	return person.ID, p.PersonID, nil
 }
 
 // OnlyOwner says whether this request may see or change something private
