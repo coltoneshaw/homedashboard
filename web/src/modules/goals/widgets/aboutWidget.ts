@@ -13,7 +13,7 @@ export const aboutWidget = defineWidget({
   sizes: ['1x1', '2x1'],
   parse: parseOneGoal,
   useChoices: () => useOneGoalChoices('goals.about', '1x1', () => true),
-  emptyState: noBudget,
+  emptyState: { ...noBudget, 'GET /goal-types': () => ({ types: [] }) },
   Preview: AboutPreview,
   Component: AboutTile,
 });
