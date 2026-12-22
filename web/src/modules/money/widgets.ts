@@ -3,7 +3,9 @@ import {
   BudgetTile,
   BudgetUsedTile,
   DaysLeftTile,
+  SavingsTile,
   SpendCalendarTile,
+  WentTile,
   YearSoFarTile,
 } from './MoneyTiles';
 import type { YearSettings } from './MoneyTiles';
@@ -54,4 +56,20 @@ export const spendCalendarWidget = defineWidget({
   sizes: ['2x2'],
   parse: noSettings,
   Component: SpendCalendarTile,
+});
+
+export const wentWidget = defineWidget({
+  id: 'money.went',
+  name: 'Where the money went',
+  sizes: ['2x1'],
+  parse: noSettings,
+  Component: WentTile,
+});
+
+export const savingsWidget = defineWidget({
+  id: 'money.savings',
+  name: 'All savings',
+  sizes: ['2x1'],
+  parse: noSettings,
+  Component: SavingsTile,
 });

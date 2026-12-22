@@ -7,7 +7,9 @@ import {
   budgetUsedWidget,
   budgetWidget,
   daysLeftWidget,
+  savingsWidget,
   spendCalendarWidget,
+  wentWidget,
   yearSoFarWidget,
 } from './widgets';
 
@@ -21,7 +23,15 @@ export const moneyModule = defineModule({
   name: 'Money',
   nav: { to: '/money', label: 'Money', icon: IconWallet },
   routes: [{ path: '/money', Component: MoneyPage }],
-  widgets: [budgetUsedWidget, daysLeftWidget, budgetWidget, spendCalendarWidget, yearSoFarWidget],
+  widgets: [
+    budgetUsedWidget,
+    daysLeftWidget,
+    budgetWidget,
+    spendCalendarWidget,
+    wentWidget,
+    savingsWidget,
+    yearSoFarWidget,
+  ],
   metrics: moneyMetrics,
   admin: [
     {

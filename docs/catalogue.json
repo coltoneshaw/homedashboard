@@ -695,6 +695,30 @@
           "notices": []
         },
         {
+          "id": "money.went",
+          "name": "Where the money went",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "money.savings",
+          "name": "All savings",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
           "id": "money.year",
           "name": "How the year is going",
           "sizes": [

@@ -39,6 +39,8 @@ describe('modules', () => {
       'money.days',
       'money.budget',
       'money.spending',
+      'money.went',
+      'money.savings',
       'money.year',
     ]);
     expect(widgets).toHaveLength(open.length);

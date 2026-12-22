@@ -1,3 +1,4 @@
+import { AreaChart, DonutChart } from '@mantine/charts';
 import { Box, Group, Stack } from '@mantine/core';
 import { useFollowed, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
@@ -263,6 +264,107 @@ export function SpendCalendarTile() {
           label={`Spending on each of the first ${data.day} days of the month`}
         />
       )}
+    </WidgetTile>
+  );
+}
+
+const SLICE_COLORS = ['blue.6', 'orange.5', 'teal.6', 'grape.5', 'yellow.5', 'gray.5'] as const;
+
+/**
+Where the money went: each category's share of the month's spending as a
+donut, the biggest four named beside it. Shares only, never an amount.
+*/
+export function WentTile() {
+  const budget = useBudget();
+  return (
+    <WidgetTile
+      label="Where the money went"
+      owner="family"
+      query={budget}
+      isEmpty={(data) => data.went.length === 0}
+      emptyTitle="No spending to show"
+      emptyDetail="A parent says who sees each part of the budget under Visibility."
+    >
+      {(data) => {
+        const slices = data.went.map((share, index) => ({
+          name: share.name,
+          value: share.percent,
+          color: SLICE_COLORS[index % SLICE_COLORS.length] ?? 'gray.5',
+        }));
+        return (
+          <Group gap="lg" wrap="nowrap" align="center" flex={1}>
+            <DonutChart
+              size="calc(var(--mantine-spacing-xl) * 4)"
+              thickness={20}
+              strokeWidth={0}
+              withTooltip={false}
+              chartLabel="Spent"
+              data={slices}
+            />
+            <Stack gap="xs" flex={1} miw={0}>
+              {slices.slice(0, 4).map((slice) => (
+                <Group key={slice.name} gap="xs" wrap="nowrap">
+                  <Box
+                    w="var(--mantine-spacing-xs)"
+                    h="var(--mantine-spacing-xs)"
+                    style={{
+                      borderRadius: '50%',
+                      background: `var(--mantine-color-${slice.color.replace('.', '-')})`,
+                    }}
+                  />
+                  <Text size="sm" kind="strong" flex={1}>
+                    {slice.name}
+                  </Text>
+                  <Text size="sm">{`${slice.value}%`}</Text>
+                </Group>
+              ))}
+            </Stack>
+          </Group>
+        );
+      }}
+    </WidgetTile>
+  );
+}
+
+/**
+All savings, month by month, as a line: each month's savings as a share of
+the best month. Shares only, never an amount.
+*/
+export function SavingsTile() {
+  const budget = useBudget();
+  return (
+    <WidgetTile
+      label="All savings"
+      owner="family"
+      query={budget}
+      isEmpty={(data) => data.savings.length === 0}
+      emptyTitle="No savings to show"
+      emptyDetail="A parent says who sees each part of the budget under Visibility."
+    >
+      {(data) => {
+        const last = data.savings.at(-1);
+        return (
+          <Stack gap="xs" flex={1} mih={0}>
+            {last?.ofTarget === undefined ? null : (
+              <Text size="sm" kind="strong">{`${last.ofTarget}% of the way to every goal`}</Text>
+            )}
+            <AreaChart
+              h="100%"
+
+              data={data.savings}
+              dataKey="month"
+              series={[{ name: 'ofHighest', label: 'Saved', color: 'teal.6' }]}
+              curveType="natural"
+              unit="%"
+              withDots={false}
+              withTooltip={false}
+              withYAxis={false}
+              gridAxis="none"
+              tickLine="none"
+            />
+          </Stack>
+        );
+      }}
     </WidgetTile>
   );
 }
