@@ -39,7 +39,7 @@ So a rule on "Calendars" covers every calendar with none of its own, and a rule 
 
 3. **Test it.** Give the thing to one child and read it as the wall, as that child, as another child and as a parent (`internal/calendar/calendar_test.go`, `internal/money/read_test.go`).
 
-4. **Say who sees a new thing, in the same transaction.** A module that asks "Who sees it" when something is created calls `kit.Show(ctx, tx, thing, audience, personIDs)` inside the create's `InTx`, so no reader sees the thing before its rule. `audience` is `store.AudienceEveryone`, `AudiencePeople` (with at least one person) or `AudienceParents`; anything else is `kit.Invalid`, and a person who does not exist is `store.ErrReferenced`, which the module gives a sentence with `kit.When`. `Show` only writes. Changing the rule later is Admin's.
+4. **Say who sees a new thing, in the same transaction.** A module that asks "Who sees it" when something is created calls `kit.Show(ctx, tx, thing, audience, personIDs)` inside the create's `InTx`, so no reader sees the thing before its rule. `audience` is `store.AudienceEveryone`, `AudiencePeople` (with at least one person) or `AudienceParents`; anything else is `kit.Invalid`, and a person who does not exist is `store.ErrReferenced`, which the module gives a sentence with `kit.When`. `Show` only writes, and only a first rule: a thing that already has one is `store.ErrConflict` and keeps it. Changing the rule later is Admin's.
 
 A module never reads `visibility_rules` and never writes this rule again.
 

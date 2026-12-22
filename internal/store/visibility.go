@@ -56,8 +56,30 @@ func VisibilityPutTx(ctx context.Context, tx Tx, rule VisibilityRule) error {
 		return err
 	}
 	err = Exec(ctx, tx, "clear visibility people", `DELETE FROM visibility_people WHERE thing_key = $1`, rule.Thing)
-	if err != nil || rule.Audience != AudiencePeople {
+	if err != nil {
 		return err
+	}
+	return visibilityPeopleTx(ctx, tx, rule)
+}
+
+// VisibilityAddTx writes a thing's first rule inside a transaction the caller
+// owns, and never replaces one: ErrConflict when the thing already has a rule,
+// so a repeated or mistaken call cannot change who sees what. ErrReferenced
+// when a person named does not exist.
+func VisibilityAddTx(ctx context.Context, tx Tx, rule VisibilityRule) error {
+	err := Exec(ctx, tx, "add visibility rule", `
+		INSERT INTO visibility_rules (thing, audience) VALUES ($1, $2)`,
+		rule.Thing, rule.Audience)
+	if err != nil {
+		return err
+	}
+	return visibilityPeopleTx(ctx, tx, rule)
+}
+
+// visibilityPeopleTx writes the people a rule names, only for AudiencePeople.
+func visibilityPeopleTx(ctx context.Context, tx Tx, rule VisibilityRule) error {
+	if rule.Audience != AudiencePeople {
+		return nil
 	}
 	for _, id := range rule.PersonIDs {
 		err := Exec(ctx, tx, "put visibility person", `

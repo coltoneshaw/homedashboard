@@ -210,3 +210,21 @@ func TestShowRefusesWhatIsNotAnAudience(t *testing.T) {
 		t.Errorf("a refused Show left rules: %+v", rules)
 	}
 }
+
+func TestShowNeverReplacesARule(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	if err := db.VisibilityPut(t.Context(), store.VisibilityRule{Thing: "test.set", Audience: store.AudienceParents}); err != nil {
+		t.Fatal(err)
+	}
+	err := db.InTx(t.Context(), func(tx store.Tx) error {
+		return kit.Show(t.Context(), tx, "test.set", store.AudienceEveryone, nil)
+	})
+	if !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("err = %v, want ErrConflict", err)
+	}
+	rules, err := db.VisibilityList(t.Context())
+	if err != nil || len(rules) != 1 || rules[0].Audience != store.AudienceParents {
+		t.Fatalf("rules after a refused Show: %+v, %v", rules, err)
+	}
+}
