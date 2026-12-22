@@ -7796,7 +7796,8 @@
         "x-event": "calendar.event_changed",
         "x-module": "calendar",
         "x-topics": [
-          "calendar"
+          "calendar",
+          "today"
         ]
       }
     },
@@ -7861,7 +7862,8 @@
         "x-event": "calendar.event_changed",
         "x-module": "calendar",
         "x-topics": [
-          "calendar"
+          "calendar",
+          "today"
         ]
       },
       "get": {
@@ -7997,7 +7999,8 @@
         "x-event": "calendar.event_changed",
         "x-module": "calendar",
         "x-topics": [
-          "calendar"
+          "calendar",
+          "today"
         ]
       }
     },
@@ -8113,7 +8116,8 @@
         "x-event": "calendar.feed_changed",
         "x-module": "calendar",
         "x-topics": [
-          "calendar"
+          "calendar",
+          "today"
         ]
       }
     },
@@ -8370,7 +8374,8 @@
         "x-event": "chores.changed",
         "x-module": "chores",
         "x-topics": [
-          "chores"
+          "chores",
+          "todos"
         ]
       }
     },
@@ -8428,7 +8433,8 @@
         "x-event": "chores.changed",
         "x-module": "chores",
         "x-topics": [
-          "chores"
+          "chores",
+          "todos"
         ]
       }
     },
@@ -8483,7 +8489,8 @@
         "x-event": "chores.changed",
         "x-module": "chores",
         "x-topics": [
-          "chores"
+          "chores",
+          "todos"
         ]
       },
       "put": {
@@ -8553,7 +8560,8 @@
         "x-event": "chores.changed",
         "x-module": "chores",
         "x-topics": [
-          "chores"
+          "chores",
+          "todos"
         ]
       }
     },
@@ -9745,7 +9753,8 @@
         "x-event": "goals.container.created",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -9873,7 +9882,8 @@
         "x-event": "goals.container.changed",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -10019,7 +10029,8 @@
         "x-event": "goals.container.restored",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       },
       "put": {
@@ -10079,7 +10090,8 @@
         "x-event": "goals.container.put_away",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -10511,7 +10523,8 @@
         "x-event": "goals.goal.created",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -10639,7 +10652,8 @@
         "x-event": "goals.goal.changed",
         "x-module": "goals",
         "x-topics": [
-          "goals"
+          "goals",
+          "todos"
         ]
       }
     },
@@ -12204,7 +12218,8 @@
         ],
         "x-event": "module.updated",
         "x-topics": [
-          "modules"
+          "modules",
+          "todos"
         ]
       }
     },
@@ -14505,7 +14520,16 @@
         "x-event": "settings.updated",
         "x-topics": [
           "settings",
-          "session"
+          "session",
+          "basics",
+          "today",
+          "calendar",
+          "chores",
+          "stars",
+          "meals",
+          "goals",
+          "todos",
+          "themes"
         ]
       }
     },
@@ -15392,7 +15416,9 @@
         ],
         "x-topics": [
           "todos",
-          "stars"
+          "stars",
+          "chores",
+          "goals"
         ]
       },
       "put": {
@@ -15477,7 +15503,9 @@
         ],
         "x-topics": [
           "todos",
-          "stars"
+          "stars",
+          "chores",
+          "goals"
         ]
       }
     },
@@ -15726,7 +15754,11 @@
         "x-event": "visibility.updated",
         "x-topics": [
           "visibility",
-          "modules"
+          "modules",
+          "calendar",
+          "chores",
+          "goals",
+          "money"
         ]
       },
       "put": {
@@ -15795,7 +15827,11 @@
         "x-event": "visibility.updated",
         "x-topics": [
           "visibility",
-          "modules"
+          "modules",
+          "calendar",
+          "chores",
+          "goals",
+          "money"
         ]
       }
     },

@@ -331,6 +331,13 @@ func (r *Registry) connect() {
 					src.TodoModule[v.Key()] = m.ID
 				}
 			}
+			if v, ok := svc.(home.DayBound); ok {
+				for _, topic := range v.DayTopics() {
+					if !slices.Contains(src.DayTopics, topic) {
+						src.DayTopics = append(src.DayTopics, topic)
+					}
+				}
+			}
 			if v, ok := svc.(home.DateContributor); ok {
 				src.Contributors = append(src.Contributors, v)
 			}

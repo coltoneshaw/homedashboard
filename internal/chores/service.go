@@ -25,3 +25,7 @@ func New(deps home.Deps) *Service { return &Service{deps: deps} }
 func (s *Service) Pairings(context.Context, dates.Date) ([]home.Pairing, bool, error) {
 	return nil, false, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"chores"} }

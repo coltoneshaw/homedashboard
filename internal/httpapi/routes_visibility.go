@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -20,11 +21,11 @@ func (s *Server) registerVisibility(api huma.API) {
 			"with none, the thing's own isOpen.")),
 		s.getVisibility)
 	huma.Register(api, kit.Op("put-visibility", http.MethodPut, "/visibility/{thing}", "Say who may see a thing", "Visibility",
-		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", "visibility", "modules")),
+		auth.CapParent, kit.Describe("Replaces the rule the thing had."), kit.Tells("visibility.updated", s.visibilityTopics()...)),
 		s.putVisibility)
 	huma.Register(api, kit.Op("delete-visibility", http.MethodDelete, "/visibility/{thing}",
 		"Put a thing back to who sees it by default", "Visibility", auth.CapParent,
-		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", "visibility", "modules")),
+		kit.Status(http.StatusNoContent), kit.Tells("visibility.updated", s.visibilityTopics()...)),
 		s.deleteVisibility)
 }
 
@@ -114,4 +115,17 @@ func (s *Server) deleteVisibility(ctx context.Context, in *visibilityThing) (*st
 		return nil, kit.Fail(ctx, s.log, err)
 	}
 	return nil, nil
+}
+
+// visibilityTopics are what a rule change tells: the rules and the modules'
+// pages, and every module that lists things (home.Visibles), because what
+// each reads for someone follows the rule. A module's topic is its id.
+func (s *Server) visibilityTopics() []string {
+	topics := []string{"visibility", "modules"}
+	for _, from := range s.mods.Deps().Src.Visibles {
+		if !slices.Contains(topics, from.Module) {
+			topics = append(topics, from.Module)
+		}
+	}
+	return topics
 }

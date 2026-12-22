@@ -233,3 +233,7 @@ func (s *Service) deleteRun(ctx context.Context, in *runKey) (*struct{}, error) 
 	}
 	return nil, nil
 }
+
+// DayTopics are what an open screen reads again when the day changes
+// (home.DayBound).
+func (s *Service) DayTopics() []string { return []string{"themes"} }
