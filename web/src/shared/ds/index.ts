@@ -39,6 +39,11 @@ export { rowsForSize } from './lists/rowsForSize';
 export { countOf } from './lists/countOf';
 export { CategoryBars } from './lists/CategoryBars';
 
+// Navigation: choosing a view and stepping through time in a page header.
+export { PeriodLabel } from './nav/PeriodLabel';
+export { PeriodNav } from './nav/PeriodNav';
+export { ViewSwitcher } from './nav/ViewSwitcher';
+
 // Layout: the frame of a screen.
 export { pick } from './internal/pick';
 export { Sheet } from './layout/Sheet';

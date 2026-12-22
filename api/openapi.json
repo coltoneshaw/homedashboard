@@ -116,6 +116,9 @@
           },
           "key": {
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -163,6 +166,9 @@
               "array",
               "null"
             ]
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           }
         },
         "required": [
@@ -177,6 +183,9 @@
             "maxLength": 120,
             "minLength": 1,
             "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/Schedule"
           },
           "settings": {},
           "size": {
@@ -1751,8 +1760,35 @@
             "format": "date",
             "type": "string"
           },
+          "savings": {
+            "items": {
+              "$ref": "#/components/schemas/MoneySavings"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "spending": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyDay"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "total": {
             "$ref": "#/components/schemas/MoneyGroup"
+          },
+          "went": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyWentShare"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1761,7 +1797,10 @@
           "days",
           "gone",
           "categories",
-          "groups"
+          "groups",
+          "spending",
+          "savings",
+          "went"
         ],
         "type": "object"
       },
@@ -1966,6 +2005,35 @@
         ],
         "type": "object"
       },
+      "MoneyDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "int64",
+            "maximum": 31,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "level": {
+            "format": "int64",
+            "maximum": 4,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "percent",
+          "level"
+        ],
+        "type": "object"
+      },
       "MoneyGroup": {
         "additionalProperties": false,
         "properties": {
@@ -2048,6 +2116,55 @@
           "app",
           "link",
           "linkLabel"
+        ],
+        "type": "object"
+      },
+      "MoneySavings": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "type": "string"
+          },
+          "ofHighest": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ofTarget": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "ofHighest"
+        ],
+        "type": "object"
+      },
+      "MoneyWentShare": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "percent": {
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "percent"
         ],
         "type": "object"
       },
@@ -2515,6 +2632,31 @@
         },
         "required": [
           "pillars"
+        ],
+        "type": "object"
+      },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "replaceWith": {
+            "type": "string"
+          },
+          "whileOff": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours"
         ],
         "type": "object"
       },

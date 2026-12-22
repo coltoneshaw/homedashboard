@@ -32,6 +32,34 @@ export interface BoardItem {
    * as given; the widget reads it back through its own parser.
    */
   settings?: unknown;
+  /**
+   * Schedule is when the tile shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
+}
+/**
+ * Schedule says when a tile, or a whole board, shows, in the household's local
+ * time. A tile or board with none is always shown. A refused schedule is a 400
+ * with a plain message: not 7 days, a mask past 24 bits, no hours at all, a
+ * replaceWith that is missing, the tile itself, not on the board or replacing
+ * the tile that replaces it.
+ */
+export interface Schedule {
+  /**
+   * Hours is 7 masks, Monday first. Bit 0 of a mask is 00:00 to 01:00, bit
+   * 23 is 23:00 to 24:00.
+   */
+  hours: number /* int */[];
+  /**
+   * WhileOff is "closeUp" (the other tiles fill the space) or "replace".
+   * Left out on a board's schedule, which has only hours.
+   */
+  whileOff?: string;
+  /**
+   * ReplaceWith is the id of another tile on the same board. Required when
+   * WhileOff is "replace", and left out otherwise.
+   */
+  replaceWith?: string;
 }
 /**
  * BoardGrid is a board's grid of square cells: how many go across the screen
@@ -58,6 +86,11 @@ export interface Board {
    */
   grid?: BoardGrid;
   /**
+   * Schedule is when the whole board shows (its hours only). Left out, it
+   * is always shown.
+   */
+  schedule?: Schedule;
+  /**
    * CanArrange says whether whoever asked may arrange this board: a parent
    * any board, and a person their own page unless a parent has locked it.
    * A screen offers arranging only when it is true.
@@ -74,6 +107,10 @@ export interface BoardInput {
    * Grid is the board's grid of squares. Left out, the board has none.
    */
   grid?: BoardGrid;
+  /**
+   * Schedule is when the whole board shows. Left out, it is always shown.
+   */
+  schedule?: Schedule;
 }
 /**
  * MadeBoard is a board a parent made, as the dock and Admin list it.
@@ -852,6 +889,78 @@ export interface MoneyBudget {
    * month's spending money is used. Left out when they may see none.
    */
   total?: MoneyGroup;
+  /**
+   * Spending is each day of the month so far as a share of the month's
+   * busiest day, over the limits the reader may see. Every day from the
+   * 1st to today is in it, a day with nothing spent too. Never an amount.
+   */
+  spending: MoneyDay[];
+  /**
+   * Savings is the pots the reader may see, added up, at the end of each
+   * month that is kept: the oldest month first and this month last. Empty
+   * when they may see no pot. Never a balance.
+   */
+  savings: MoneySavings[];
+  /**
+   * Went is where this month's spending went: each limit the reader may
+   * see as a share of what the reader's limits spent together, the biggest
+   * first. Empty when nothing was spent.
+   */
+  went: MoneyWentShare[];
+}
+/**
+ * MoneyDay is how much was spent on one day of this month, as a share.
+ */
+export interface MoneyDay {
+  /**
+   * Day is the day of the month, 1 to 31.
+   */
+  day: number /* int */;
+  /**
+   * Percent is the day as a share of the month's busiest day so far: 100
+   * for that day, 0 for a day with nothing spent.
+   */
+  percent: number /* int */;
+  /**
+   * Level is Percent in five steps for a shade: 0 nothing spent, 1 up to
+   * a quarter of the busiest day, 2 up to half, 3 up to three quarters,
+   * 4 the rest.
+   */
+  level: number /* int */;
+}
+/**
+ * MoneySavings is the savings at the end of one month, as shares.
+ */
+export interface MoneySavings {
+  /**
+   * Month is the first day of the month, YYYY-MM-DD.
+   */
+  month: string;
+  /**
+   * OfHighest is the savings as a share of their highest month that is
+   * kept: 100 for the highest.
+   */
+  ofHighest: number /* int */;
+  /**
+   * OfTarget is the savings as a share of the targets of the same pots in
+   * that month; 100 is every target met and it is not above 100. Left out
+   * when the pots have no target.
+   */
+  ofTarget?: number /* int */;
+}
+/**
+ * MoneyWentShare is one category's share of this month's spending.
+ */
+export interface MoneyWentShare {
+  /**
+   * ID is "money.category.<the budget's own id>", as MoneyCategory.ID.
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is a whole number; the shares of one answer add up to 100.
+   */
+  percent: number /* int */;
 }
 /**
  * MoneyGroup is several limits taken together, as a share, never an amount:

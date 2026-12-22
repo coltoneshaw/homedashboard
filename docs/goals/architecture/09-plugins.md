@@ -95,7 +95,7 @@ For savings and for debt. Declared in a **new** file, `internal/money/offers.go`
 | `For` | Household. An account is nobody's. |
 | `Fields` | `account`: kind one, required. |
 | `Hand` | `GoalHandNone`. No typed balance and no "add an amount": the budget is the only place the number is kept. The service refuses a hand entry and the tile draws no log control. |
-| `Audience` | `GoalAudienceParents`. A prefill; the person making the goal may widen it. |
+| `Audience` | `GoalAudienceParents`, with `AudienceLocked`: a rule, not a prefill. Nobody may widen it; real amounts go to parents only ([the Money README](../../money/README.md), sections 1 and 8; COL-298). |
 | `CatchUp` | False. A level has no catch-up. |
 | `Integration` | `Budget`. The goal cannot be made while the budget is not connected, because `Choices` has nothing to list and `Check` refuses. |
 | `Open` | Label "Open in YNAB", the budget app's address. The label is the offer's word; Goals never writes it. |
@@ -147,7 +147,7 @@ balance at end of day D = balance_milli today
 | `Frames`, `Periods` | Repeating; a week or a month. Both are worked out by Goals from the same daily readings. |
 | `Fields` | `categories`: kind many. `group`: kind one. Neither is required by itself; `Check` requires exactly one of the two to be filled. |
 | `Hand` | `GoalHandNone`. |
-| `Audience` | `GoalAudienceParents`. |
+| `Audience` | `GoalAudienceParents`, with `AudienceLocked`, as the balance offer. |
 | `CatchUp` | False. A limit is not caught up. |
 | `Integration` | `Budget`. |
 | `Open` | As 1.4. |

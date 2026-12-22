@@ -185,8 +185,14 @@ type GoalOffer struct {
 
 	// Audience is what the form's "Who sees it" starts on: "" for the form's
 	// own default, GoalAudienceParents for "Parents only". A prefill, never
-	// a rule: the person making the goal may change it.
+	// a rule: the person making the goal may change it, unless AudienceLocked.
 	Audience string
+	// AudienceLocked makes Audience a rule and not a prefill: a goal made
+	// from the offer is seen by parents only, and Goals refuses to make or
+	// widen it beyond them. It needs Audience GoalAudienceParents, and an
+	// offer whose unit is money must set it: real amounts go to a parent
+	// and nobody else (docs/money/README.md).
+	AudienceLocked bool
 	// CatchUp says the goal's catch-up switch may be shown. True only for an
 	// amount (Counting sum). The switch itself is off until a parent turns it on.
 	CatchUp bool
@@ -410,6 +416,12 @@ func goalWordsFault(o GoalOffer) string {
 	}
 	if o.Audience != "" && o.Audience != GoalAudienceParents {
 		return fmt.Sprintf("the audience %q is not a known one", o.Audience)
+	}
+	if o.AudienceLocked && o.Audience != GoalAudienceParents {
+		return "a locked audience must be parents"
+	}
+	if o.Unit.Kind == "money" && !o.AudienceLocked {
+		return "an amount of money must lock its audience to parents"
 	}
 	return ""
 }

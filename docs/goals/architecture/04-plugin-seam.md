@@ -119,8 +119,13 @@ type GoalOffer struct {
 
 	// Audience is what the form's "Who sees it" starts on: "" for the form's
 	// own default, GoalAudienceParents for "Parents only". A prefill, never
-	// a rule: the person making the goal may change it.
+	// a rule: the person making the goal may change it, unless AudienceLocked.
 	Audience string
+	// AudienceLocked makes Audience a rule: a goal made from the offer is
+	// seen by parents only and cannot be widened. Needs Audience
+	// GoalAudienceParents; an offer whose unit is money must set it
+	// (COL-298; docs/money/README.md, sections 1 and 8).
+	AudienceLocked bool
 	// CatchUp says the goal's catch-up switch may be shown. True only for an
 	// amount (Counting sum). The switch itself is off until a parent turns it on.
 	CatchUp bool
