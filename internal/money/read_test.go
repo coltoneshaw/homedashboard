@@ -157,3 +157,28 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 		t.Fatalf("the renamed group as Admin lists it: %+v", listed.Things)
 	}
 }
+
+// What the budget says depends on who asks, so no browser may keep it: every
+// answer, the refusal too, says no-store.
+func TestTheBudgetIsNeverCached(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	for _, tc := range []struct {
+		name   string
+		client *apitest.Client
+		status int
+	}{
+		{"a parent", env.AsParent(t), http.StatusOK},
+		{"the wall", env.AsDevice(t), http.StatusOK},
+		{"nobody signed in", env.Anonymous(), http.StatusUnauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := apitest.Do(t, tc.client, http.MethodGet, "/api/v1/money/budget", nil)
+			defer func() { _ = resp.Body.Close() }()
+			apitest.WantStatus(t, resp, tc.status)
+			if cc := resp.Header.Get("Cache-Control"); cc != "no-store" {
+				t.Fatalf("Cache-Control = %q, want no-store", cc)
+			}
+		})
+	}
+}

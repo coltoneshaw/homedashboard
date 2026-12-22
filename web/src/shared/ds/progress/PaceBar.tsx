@@ -26,13 +26,7 @@ Used for "reach a number" and "stay under" goals. It never shows an amount.
 export function PaceBar({ value, pace, label, color, size = 'md' }: PaceBarProperties) {
   return (
     <Box className={pick(classes, 'root')}>
-      <Progress
-        value={value}
-        size={size}
-        aria-label={label}
-        classNames={{ root: pick(classes, 'bar') }}
-        {...(color ? { color } : {})}
-      />
+      <Progress value={value} size={size} aria-label={label} {...(color ? { color } : {})} />
       {pace === undefined ? null : (
         <Box
           className={pick(classes, 'pace')}

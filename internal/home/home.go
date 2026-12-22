@@ -175,6 +175,11 @@ type Event struct {
 	Title                              string
 	Start, End                         time.Time
 	AllDay, Family, Masked, ShowInWeek bool
+	// Health is true for an event of a calendar a parent marked as health: its
+	// words are already left out. Location is where it is, empty when the
+	// words were left out.
+	Health   bool
+	Location string
 	// Editable is true for a stored entry that may be changed or removed;
 	// Repeating for one occurrence of something that repeats.
 	Editable, Repeating bool

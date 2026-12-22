@@ -116,6 +116,10 @@ The work must be safe to run again and should change only what differs, so `Chan
 | `POST /integrations/{key}/authorize` | begins connecting the signed-in parent (section 6) |
 | `DELETE /integrations/{key}/accounts/{personId}` | forgets a parent's connection |
 
+| `GET /integrations/states` | any reader: each integration's key, name and state, built by the same code as the list above. The wall uses it to hide the widgets of a connection that is off (`docs/modules.md` section 7) |
+
+A widget names the integration keys it needs (`needs` in `defineWidget`). Money names `ynab` and `actual`, and shows when either is on.
+
 There is no endpoint that takes or returns a secret.
 
 **A module that is switched off uses nothing.** Its integrations leave the list, every endpoint above answers 404 for them, the job rests without asking the system anything, and a failure notice that was up comes down. What was read, the settings and the connections are kept, so switching it back on picks up where it was. All of that is the platform's (`declared` in `routes_integrations.go`, `whileOn` in the registry): a module never checks its own switch.

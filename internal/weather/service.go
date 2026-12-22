@@ -99,6 +99,25 @@ func (s *Service) Routes(api huma.API) {
 		"The weather reading", "Weather", auth.CapWall,
 		kit.Describe("Everything the weather tile shows. With no source, connected is false and the rest is empty.")),
 		s.get)
+	huma.Register(api, kit.Op("get-sun", http.MethodGet, "/sun",
+		"Sunrise and sunset today", "Weather", auth.CapWall,
+		kit.Describe("For the Clock's daylight bar, from the place a parent entered in Admin. With none, configured is false and the rest is empty.")),
+		s.sun)
+}
+
+type sunOutput struct{ Body wire.Sun }
+
+func (s *Service) sun(ctx context.Context, _ *struct{}) (*sunOutput, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	st := local.Settings
+	if st.Latitude == nil || st.Longitude == nil {
+		return &sunOutput{}, nil
+	}
+	t := SunTimes(*st.Latitude, *st.Longitude, local.Today, local.Loc)
+	return &sunOutput{Body: wire.Sun{Configured: true, Sunrise: t.Rise, Sunset: t.Set, Polar: t.Polar}}, nil
 }
 
 type output struct{ Body wire.Weather }

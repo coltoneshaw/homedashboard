@@ -2,8 +2,11 @@ import { rem } from '@mantine/core';
 import type { CSSVariablesResolver } from '@mantine/core';
 import {
   ACTIVE_SHADE,
+  barLinePx,
+  barMaxPx,
   borderPx,
   chalk,
+  controlPx,
   daylightNight,
   FILL_SHADE,
   fonts,
@@ -11,6 +14,7 @@ import {
   rootFontSize,
   focusRingPx,
   surfaces,
+  todayMarkMaxPx,
   touchPx,
 } from './tokens';
 
@@ -39,6 +43,11 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
     variables: {
       '--wall-root-font-size': rootFontSize,
       '--wall-border-width': rem(borderPx),
+      // Real px, not rem: the wall raises the root font size and a bar must not grow with it.
+      '--wall-bar-line': `${barLinePx}px`,
+      '--wall-bar-sm': `${controlPx.progress.sm}px`,
+      '--wall-bar-max': `${barMaxPx}px`,
+      '--wall-today-max': `${todayMarkMaxPx}px`,
       '--wall-touch': rem(touchPx),
       '--wall-focus-ring': rem(focusRingPx),
       '--wall-on-fill': surfaces.onFill,
