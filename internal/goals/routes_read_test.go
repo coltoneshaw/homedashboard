@@ -265,8 +265,8 @@ func TestTheHintIsOneBit(t *testing.T) {
 		t.Error("a parent was told there is more for the parents")
 	}
 	path := fmt.Sprintf("/api/v1/goals?containerId=%d", open.ID)
-	if read[wire.GoalList](t, w.wall(t), path).IsMoreForParents {
-		t.Error("asked only about a container the hidden goal is not in, the wall was told there is more")
+	if !read[wire.GoalList](t, w.wall(t), path).IsMoreForParents {
+		t.Error("asked only about a container the hidden goal is not in, the wall was not told there is more: the hint follows the reader's filters")
 	}
 }
 
@@ -689,5 +689,71 @@ func TestATrackCarriesItsFacts(t *testing.T) {
 	d := byID[countdown.Goal.ID]
 	if len(d.Tracks) != 0 || d.DaysLeft == nil || *d.DaysLeft != 124 {
 		t.Errorf("countdown: %d tracks, days left %v; want none and 124", len(d.Tracks), d.DaysLeft)
+	}
+}
+
+func TestAnEarlierRepeatTheReaderCannotSeeIsLeftOut(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	daily := goals.With(func(g *goals.GoalRow) { g.Period, g.Rhythm = "day", "day" })
+	jan := dates.New(2027, 1, 1)
+	shown, kept := goals.AContainer(t, w.db), goals.AContainer(t, w.db)
+	earlier := goals.AHabit(t, w.db, daily, goals.PlacedIn(kept), goals.StartingOn(dates.New(2026, 10, 5)),
+		goals.ClosedOn(jan, "reached"), goals.Target(quantity.Whole(1)))
+	repeat := goals.AHabit(t, w.db, append(again(earlier, "repeat", jan), daily, goals.PlacedIn(shown), goals.Target(quantity.Whole(1)))...)
+	for day := dates.New(2026, 10, 5); day.Before(jan); day = day.AddDays(1) {
+		goals.Logged(t, w.db, earlier.Tracks[0], day, quantity.Whole(1))
+	}
+	for day := jan; !day.After(march10); day = day.AddDays(1) {
+		goals.Logged(t, w.db, repeat.Tracks[0], day, quantity.Whole(1))
+	}
+	w.forParents(t, goals.ContainerThing(kept.ID))
+
+	series := fmt.Sprintf("/api/v1/goal-series/%d?span=all", earlier.Goal.ID)
+	one := fmt.Sprintf("/api/v1/goals/%d", repeat.Goal.ID)
+	parent, wall := w.parent(t), w.wall(t)
+
+	if got := firstOn(read[wire.Goal](t, parent, series).Tracks[0].Series); got >= jan.String() {
+		t.Fatalf("a parent's series starts %s, want it to reach back before %s", got, jan)
+	}
+	if got := firstOn(read[wire.Goal](t, wall, series).Tracks[0].Series); got < jan.String() {
+		t.Errorf("the wall's series reaches back to %s, through a goal it cannot see", got)
+	}
+	streak := func(c *apitest.Client) int {
+		st := read[wire.Goal](t, c, one).Tracks[0].Streak
+		if st == nil {
+			t.Fatal("the track has no streak")
+		}
+		return st.Count
+	}
+	if p, k := streak(parent), streak(wall); k >= p {
+		t.Errorf("the wall's streak is %d and a parent's %d: the hidden goal's windows were carried", k, p)
+	}
+}
+
+func TestMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	open, hidden := goals.AContainer(t, w.db), goals.AContainer(t, w.db)
+	goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn))
+	goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("In private"), goals.ForEach(w.alex))
+	w.forParents(t, goals.ContainerThing(hidden.ID))
+	wall, parent := w.wall(t), w.parent(t)
+
+	for _, q := range []string{
+		"",
+		fmt.Sprintf("?personId=%d", w.finn.ID),
+		fmt.Sprintf("?personId=%d", w.wren.ID),
+		"?state=closed",
+		"?state=done",
+		fmt.Sprintf("?containerId=%d", open.ID),
+		"?from=2026-01-01&to=2026-02-01",
+	} {
+		if !read[wire.GoalList](t, wall, "/api/v1/goals"+q).IsMoreForParents {
+			t.Errorf("list-goals%s: the wall is not told there is more for the parents", q)
+		}
+		if read[wire.GoalList](t, parent, "/api/v1/goals"+q).IsMoreForParents {
+			t.Errorf("list-goals%s: a parent is told there is more", q)
+		}
 	}
 }
