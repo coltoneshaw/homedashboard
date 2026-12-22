@@ -243,11 +243,14 @@ export function resetGoals() {
 /**
 The family's goals, shared by every screen until the Goals endpoints
 exist: they last while the app is open and start again on reload.
+While `isFollowing` is false nothing a goal follows is asked for (a sheet
+kept mounted on every screen but not open), and a followed goal is drawn
+from what is already known.
 */
-export function useGoals() {
+export function useGoals(isFollowing = true) {
   const now = useNow();
   const stored = useSyncExternalStore(subscribe, () => state.goals);
-  const metrics = useFollowable();
+  const metrics = useFollowable(isFollowing);
   const linkOf = (linkId: string | undefined) => metrics.find((metric) => metric.id === linkId);
   return {
     goals: withGroups(withLinks(goalsOn(stored, now.today), metrics)),

@@ -16,7 +16,9 @@ lists the goals under it, each a tap away.
 */
 export function GoalSheetView({ subject, onClose }: SheetProperties) {
   const { people: family } = useFamily();
-  const { goals, links, linkOf, update, remove, log } = useGoals();
+  // The sheet stays mounted on every screen, a kid's own included: it asks
+  // for what goals follow (the Money budget, say) only while it is open.
+  const { goals, links, linkOf, update, remove, log } = useGoals(subject !== undefined);
   const { open: openSheet } = useOpenSheet();
   const [isEditing, setIsEditing] = useState(false);
   const open = goals.find((goal) => goal.id === subject);

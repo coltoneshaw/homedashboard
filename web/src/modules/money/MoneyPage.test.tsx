@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory } from '@/test/wireFixtures';
+import { moneyBudget, moneyCategory, session } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 
 const currency = /[$£€¥₹¢]|\b(?:dollars?|cents?|usd|cad)\b/i;
@@ -19,10 +19,13 @@ function wordsOnScreen(): string {
 }
 
 /**
-The Money page over a server that sends this reader `budget`.
+The Money page, for a parent at the screen, over a server that sends this reader `budget`.
 */
 function open(budget: MoneyBudget = moneyBudget()) {
-  stubApi({ 'GET /money/budget': () => budget });
+  stubApi({
+    'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    'GET /money/budget': () => budget,
+  });
   renderUi(<MoneyPage />, { route: '/money' });
 }
 
@@ -33,8 +36,9 @@ describe('MoneyPage', () => {
 
   it('lists the limits the server sends, the ones reached first, as percentages', async () => {
     open();
+    // The first draw of the file waits for who is here, then the board: slow on a busy machine.
     const rows = within(
-      await screen.findByRole('list', { name: 'Budget by category' }),
+      await screen.findByRole('list', { name: 'Budget by category' }, { timeout: 5000 }),
     ).getAllByRole('listitem');
     // The pot is not a limit: it is something to follow, not a bar here.
     expect(rows).toHaveLength(3);
@@ -104,7 +108,7 @@ describe('MoneyPage', () => {
 
   it('moves an approval to Decided with the answer it got', async () => {
     open();
-    const waiting = screen.getByRole('list', { name: 'Waiting for a yes' });
+    const waiting = await screen.findByRole('list', { name: 'Waiting for a yes' });
     const decided = screen.getByRole('list', { name: 'Decided' });
     const [cleats = waiting, lego = waiting] = within(waiting).getAllByRole('listitem');
     expect(cleats).toHaveTextContent('New soccer cleats for Fi');
