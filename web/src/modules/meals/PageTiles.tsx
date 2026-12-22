@@ -1,10 +1,10 @@
 import { SimpleGrid } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { OffBoard, useOpenSheet } from '@/shared/board';
+import { OffBoard, useNow, useOpenSheet } from '@/shared/board';
 import { DinnerPicker, GroceryList, MealCard, StockList, Tile } from '@/shared/ds';
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
-import { dinnerOptions, sampleMeals } from './mealsFixtures';
+import { dinnerOptions, mealWeekFor } from './mealsFixtures';
 import { groceryItems, toBuyCount } from './sheetMeal';
 import { useStock } from './stockStore';
 import { useDinnerPlan } from './useDinnerPlan';
@@ -17,11 +17,13 @@ export function DinnerCardsTile() {
   const { have: done, tick: toggle } = useHave();
   const { open } = useOpenSheet();
   const plan = useDinnerPlan();
+  const { today } = useNow();
+  const week = mealWeekFor(today);
   return (
     <>
       <Tile tone="group" name="The week's dinners">
         <SimpleGrid cols={{ base: 1, xs: 2, md: 4, xl: 7 }} spacing="md">
-          {sampleMeals.map((slot) => {
+          {week.map((slot) => {
             if (!('meal' in slot)) {
               const picked = plan.planned[slot.date];
               const change = () => {
@@ -47,11 +49,11 @@ export function DinnerCardsTile() {
               <MealCard
                 key={slot.date}
                 day={slot.day}
-                isToday={'isToday' in slot}
+                isToday={slot.isToday}
                 meal={{
                   title: meal.title,
                   note: meal.note,
-                  toBuy: toBuyCount(slot.date, done),
+                  toBuy: toBuyCount(today, slot.date, done),
                   ...('photo' in meal && { photo: meal.photo }),
                   ...('sides' in meal && { sides: meal.sides }),
                   ...('cook' in meal && { cook: meal.cook }),
@@ -75,7 +77,7 @@ export function DinnerCardsTile() {
           {...(plan.planning === undefined
             ? {}
             : {
-                day: sampleMeals.find((slot) => slot.date === plan.planning)?.day ?? 'that day',
+                day: week.find((slot) => slot.date === plan.planning)?.day ?? 'that day',
               })}
           options={dinnerOptions}
           stock={plan.stock}

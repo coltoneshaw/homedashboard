@@ -4,17 +4,18 @@ import pastaBake from '@/shared/sample/pictures/pastaBake.svg';
 import pizza from '@/shared/sample/pictures/pizza.svg';
 import pulledPork from '@/shared/sample/pictures/pulledPork.svg';
 import { samplePeople } from '@/shared/ds';
+import { inWeekOf } from '@/shared/sample/sampleWeek';
+import type { Day } from '@/lib/dates';
 
 const [alex, jo] = samplePeople;
 
 /**
 A week of dinners, with drawn pictures standing in until recipes carry their own.
 */
-export const sampleMeals = [
+const writtenMeals = [
   {
     date: '2026-12-14',
     day: 'Mon 14',
-    isToday: true,
     meal: {
       title: 'Chicken fajitas',
       photo: fajitas,
@@ -73,6 +74,24 @@ export const sampleMeals = [
   { date: '2026-12-20', day: 'Sun 20' },
 ] as const;
 
+/**
+The dinners as the week that holds `today`: each with its day and whether
+it is today, so "tonight" is always the one the week list gives for today.
+*/
+export function mealWeekFor(today: Day) {
+  return writtenMeals.map((slot) => {
+    const date = inWeekOf(slot.date, today);
+    const weekday = slot.day.split(' ', 1)[0];
+    return { ...slot, date, day: `${weekday} ${Number(date.slice(8))}`, isToday: date === today };
+  });
+}
+
+/**
+The dinners with their days left as written, for what needs only the
+shape of the week.
+*/
+export const sampleMeals = writtenMeals;
+
 export const sampleFreezer = [
   { id: 'f-chili', name: 'Chili', count: 2 },
   { id: 'f-soup', name: 'Chicken soup', count: 1 },
@@ -95,7 +114,7 @@ const traderJoes = "Trader Joe's";
 /**
 What each dinner needs and how to make it, by date.
 */
-export const sampleRecipes: Readonly<Record<string, SampleRecipe>> = {
+const writtenRecipes: Readonly<Record<string, SampleRecipe>> = {
   '2026-12-14': {
     when: 'Tonight',
     ingredients: [
@@ -192,6 +211,21 @@ export const sampleRecipes: Readonly<Record<string, SampleRecipe>> = {
     ],
   },
 };
+
+/**
+What each dinner needs and how to make it, by the date it falls on in the
+week that holds `today`.
+*/
+export function recipesFor(today: Day): Readonly<Record<string, SampleRecipe>> {
+  return Object.fromEntries(
+    Object.entries(writtenRecipes).map(([date, recipe]) => [inWeekOf(date, today), recipe]),
+  );
+}
+
+/**
+Every recipe, for what does not care which day it is on.
+*/
+export const sampleRecipes = Object.values(writtenRecipes);
 
 /**
 Things on the grocery list that are not for a dinner.

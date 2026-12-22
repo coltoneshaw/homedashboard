@@ -1,3 +1,4 @@
+import { Box } from '@mantine/core';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useNavigate } from 'react-router';
@@ -11,6 +12,7 @@ import { useNotices } from './useNotices';
 import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import { SampleNote } from './SampleNote';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
@@ -104,7 +106,18 @@ function Slot({
   };
   return (
     <FrameContext value={frame}>
-      <TileFrameContext value={place}>{widget.render(frame.placement)}</TileFrameContext>
+      <TileFrameContext value={place}>
+        {widget.isSample ? (
+          <Box pos="relative" h="100%">
+            {widget.render(frame.placement)}
+            <Box pos="absolute" bottom={4} left={8} style={{ pointerEvents: 'none' }}>
+              <SampleNote />
+            </Box>
+          </Box>
+        ) : (
+          widget.render(frame.placement)
+        )}
+      </TileFrameContext>
     </FrameContext>
   );
 }

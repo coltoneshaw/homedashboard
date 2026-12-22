@@ -34,6 +34,12 @@ export function ChoresPage() {
     left: [...person.weekly, ...person.monthly].filter((chore) => !chore.isDone).length,
   }));
   return (
-    <BoardPage board="chores" defaults={defaults} title="Chores · this week" people={people} />
+    <BoardPage
+      board="chores"
+      defaults={defaults}
+      title="Chores · this week"
+      people={people}
+      isSample
+    />
   );
 }
