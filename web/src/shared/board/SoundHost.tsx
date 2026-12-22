@@ -51,7 +51,10 @@ export function SoundChip() {
 }
 
 /**
-The first touch anywhere turns sound on; until then the cards say so.
+The first touch anywhere turns sound on; until then the cards say so. It waits
+for the click, not the press: the card goes away the moment sound is on, and the
+page below moves up, so unlocking on the press would make the tap miss the tile
+it was meant for.
 */
 function useUnlockOnTouch(isUnlocked: boolean) {
   useEffect(() => {
@@ -59,11 +62,11 @@ function useUnlockOnTouch(isUnlocked: boolean) {
     const unlock = () => {
       unlockAudio();
     };
-    addEventListener('pointerdown', unlock);
-    addEventListener('keydown', unlock);
+    addEventListener('click', unlock, true);
+    addEventListener('keydown', unlock, true);
     return () => {
-      removeEventListener('pointerdown', unlock);
-      removeEventListener('keydown', unlock);
+      removeEventListener('click', unlock, true);
+      removeEventListener('keydown', unlock, true);
     };
   }, [isUnlocked]);
 }

@@ -110,28 +110,36 @@ describe('SoundHost', () => {
     expect(played.count).toBe(0);
   });
 
+  it('the card stays until the click, so a tap on a tile is not moved out from under it', async () => {
+    serve();
+    ui();
+    await screen.findByText('Tap anywhere to turn on sound');
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    });
+    expect(screen.getByText('Tap anywhere to turn on sound')).toBeVisible();
+    await userEvent.click(document.body);
+    expect(await screen.findByText('Sound on')).toBeVisible();
+  });
+
   it('Got it is remembered across a reload', async () => {
     serve();
     const first = ui();
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Got it: Piano with Winston' }, { timeout: 5000 }),
+      await screen.findByRole('button', { name: 'Got it: Piano with Wren' }, { timeout: 5000 }),
     );
     first.unmount();
     lockAudio();
     ui();
     await screen.findByText('Tap anywhere to turn on sound');
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Winston' })).toBeNull();
+    expect(screen.queryByRole('status', { name: 'Coming up: Piano with Wren' })).toBeNull();
   });
 
   it('muted: no Tap anywhere card', async () => {
     serve({ muted: true });
     ui();
-    await screen.findByRole(
-      'status',
-      { name: 'Coming up: Piano with Winston' },
-      { timeout: 5000 },
-    );
+    await screen.findByRole('status', { name: 'Coming up: Piano with Wren' }, { timeout: 5000 });
     expect(screen.queryByText('Tap anywhere to turn on sound')).toBeNull();
   });
 
