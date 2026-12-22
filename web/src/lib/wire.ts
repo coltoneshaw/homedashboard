@@ -462,9 +462,8 @@ export interface ChoreJobInput {
 /**
  * ChoreJob is a chore job as a parent sees it in Admin.
  */
-export interface ChoreJob {
+export interface ChoreJob extends ChoreJobInput {
   id: number /* int64 */;
-  ChoreJobInput: ChoreJobInput;
   sortOrder: number /* int */;
 }
 /**
@@ -739,9 +738,8 @@ export interface ChoreTripInput {
 /**
  * ChoreTrip is a trip as a parent sees it.
  */
-export interface ChoreTrip {
+export interface ChoreTrip extends ChoreTripInput {
   id: number /* int64 */;
-  ChoreTripInput: ChoreTripInput;
   createdBy?: number /* int64 */;
 }
 /**
@@ -2870,9 +2868,8 @@ export interface RewardInput {
 /**
  * Reward is a reward in the shop and in Admin.
  */
-export interface Reward {
+export interface Reward extends RewardInput {
   id: number /* int64 */;
-  RewardInput: RewardInput;
   sortOrder: number /* int */;
   /**
    * LastGot is when it was last chosen and not given back, absent when it
