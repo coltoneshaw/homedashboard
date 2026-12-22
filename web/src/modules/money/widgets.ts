@@ -15,11 +15,26 @@ import type { YearSettings } from './MoneyTiles';
 // goals module's own `goals.goal` tile, placed there by id: Money declares
 // none of them.
 
+const nothingSpent = {
+  'GET /money/budget': () => ({
+    month: '2026-12-01',
+    day: 1,
+    days: 31,
+    gone: 3,
+    categories: [],
+    groups: [],
+    spending: [],
+    savings: [],
+    went: [],
+  }),
+};
+
 export const budgetUsedWidget = defineWidget({
   id: 'money.used',
   name: 'Budget used',
   sizes: ['1x1'],
   parse: noSettings,
+  emptyState: nothingSpent,
   Component: BudgetUsedTile,
 });
 
@@ -28,6 +43,7 @@ export const daysLeftWidget = defineWidget({
   name: 'Days left',
   sizes: ['1x1'],
   parse: noSettings,
+  emptyState: nothingSpent,
   Component: DaysLeftTile,
 });
 
@@ -36,19 +52,7 @@ export const budgetWidget = defineWidget({
   name: "This month's budget",
   sizes: ['2x2', '2x3', '3x2', '1x3'],
   parse: noSettings,
-  emptyState: {
-    'GET /money/budget': () => ({
-      month: '2026-12-01',
-      day: 1,
-      days: 31,
-      gone: 3,
-      categories: [],
-      groups: [],
-      spending: [],
-      savings: [],
-      went: [],
-    }),
-  },
+  emptyState: nothingSpent,
   Component: BudgetTile,
 });
 
@@ -68,6 +72,7 @@ export const spendCalendarWidget = defineWidget({
   name: 'Spending day by day',
   sizes: ['2x2'],
   parse: noSettings,
+  emptyState: nothingSpent,
   Component: SpendCalendarTile,
 });
 
@@ -76,6 +81,7 @@ export const wentWidget = defineWidget({
   name: 'Where the money went',
   sizes: ['2x1'],
   parse: noSettings,
+  emptyState: nothingSpent,
   Component: WentTile,
 });
 
@@ -84,5 +90,6 @@ export const savingsWidget = defineWidget({
   name: 'All savings',
   sizes: ['2x1'],
   parse: noSettings,
+  emptyState: nothingSpent,
   Component: SavingsTile,
 });
