@@ -24,7 +24,7 @@ const defaultPingEvery = 20 * time.Second
 func (s *Server) registerSystem(api huma.API) {
 	huma.Register(api, kit.Op("get-health", http.MethodGet, "/health", "Service health", "System", auth.CapPublic,
 		kit.Describe("The build version and whether the database answers. Answers 503 with the same body when a "+
-			"dependency is down, so a monitor can read the reason.")),
+			"dependency is down or the server is shutting down, so a monitor can read the reason.")),
 		s.getHealth)
 
 	// Three distinct Go types on purpose: huma names an event by the Go type
@@ -49,6 +49,11 @@ func (s *Server) getHealth(ctx context.Context, _ *struct{}) (*healthOutput, err
 	out := &healthOutput{
 		Status: http.StatusOK,
 		Body:   wire.Health{Status: "ok", Version: s.version, Database: "ok"},
+	}
+	if s.draining.Load() {
+		out.Status = http.StatusServiceUnavailable
+		out.Body.Status = "draining"
+		return out, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
