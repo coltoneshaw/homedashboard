@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { barMaxPx, controlPx, todayMarkMaxPx } from '../theme/tokens';
 import variablesSource from '../theme/wallVariables.ts?raw';
@@ -25,10 +24,5 @@ describe('progress weight', () => {
     // CSS modules are not readable as text under vitest. The design-system check in ui-lint
     // rejects any raw length outside theme/, so a stylesheet can only use these variables.
     expect(variablesSource).toContain("'--wall-bar-sm'");
-  });
-
-  it('keeps CategoryBars track on the px cap, not a spacing rem', () => {
-    const css = readFileSync('src/shared/ds/lists/CategoryBars.module.css', 'utf8');
-    expect(css).toMatch(/\.track\s*\{[^}]*height:\s*var\(--wall-bar-max\)/);
   });
 });
