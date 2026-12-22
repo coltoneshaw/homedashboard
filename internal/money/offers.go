@@ -54,6 +54,7 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		Hand:        home.GoalHandNone,
 		Audience:    home.GoalAudienceParents,
 		Integration: ynab.Key,
+		Open:        openBudget,
 		Check:       s.checkAccount,
 		Since:       s.since,
 		Read:        s.readBalance,
@@ -75,11 +76,21 @@ func (s *Service) GoalOffers() []home.GoalOffer {
 		Hand:        home.GoalHandNone,
 		Audience:    home.GoalAudienceParents,
 		Integration: ynab.Key,
+		Open:        openBudget,
 		Check:       s.checkSpending,
 		Since:       s.since,
 		Read:        s.readSpending,
 	}}
 }
+
+// openBudget is where the budget is kept up: the budget app's front address,
+// with no deep link.
+func openBudget(home.GoalPicked) (label, url string) {
+	return "Open in YNAB", "https://app.ynab.com"
+}
+
+// isOwed says whether a kind of account is owed on, by kind and not by sign.
+func isOwed(kind source.AccountKind) bool { return slices.Contains(owed, kind) }
 
 // since is the oldest day a transaction is kept for: the first day of the
 // month a year before this one. When the ledger has never been read whole,
@@ -117,7 +128,7 @@ func (s *Service) accountChoices(ctx context.Context) ([]home.GoalChoice, error)
 			continue
 		}
 		group := "Held"
-		if slices.Contains(owed, a.Kind) {
+		if isOwed(a.Kind) {
 			group = "Owed"
 		}
 		out = append(out, home.GoalChoice{Value: a.Ref, Label: a.Name, Group: group, Thing: accountThing(a.Ref)})
@@ -218,7 +229,7 @@ func (s *Service) readBalance(ctx context.Context, ask home.GoalAsk) (home.GoalA
 	readings := make([]home.GoalReading, 0, to.Sub(from)+1)
 	for day := to; !day.Before(from); day = day.AddDays(-1) {
 		value := level
-		if slices.Contains(owed, a.Kind) {
+		if isOwed(a.Kind) {
 			value = -level
 		}
 		readings = append(readings, home.GoalReading{Ref: "day:" + day.String(), On: day, Value: quantity.Quantity(value)})

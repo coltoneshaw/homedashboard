@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
@@ -69,3 +70,6 @@ func SaveWholeRead(ctx context.Context, db *store.DB, kind, app, budget string) 
 	at := db.Now()
 	return saveRead(ctx, db, kind, read{App: app, Budget: budget, Cursor: "1", FilledAt: &at}, at)
 }
+
+// IsOwed is isOwed, for the tests.
+func IsOwed(kind source.AccountKind) bool { return isOwed(kind) }

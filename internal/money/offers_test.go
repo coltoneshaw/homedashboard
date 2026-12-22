@@ -2,6 +2,7 @@ package money_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
@@ -213,6 +214,53 @@ func TestNoGoalIsMadeBeforeTheBudgetIsRead(t *testing.T) {
 		picked := home.GoalPicked{"account": {"a"}, "categories": {"c"}}
 		if _, err := offer.Check(t.Context(), picked); err == nil {
 			t.Errorf("%s: a goal can be made before the budget is read", offer.Key)
+		}
+	}
+}
+
+// Every kind of account the budget app lists is owed or held, and an unknown
+// kind is held.
+func TestWhichAccountsAreOwed(t *testing.T) {
+	t.Parallel()
+	for kind, want := range map[source.AccountKind]bool{
+		source.AccountChecking: false, source.AccountSavings: false, source.AccountCash: false,
+		source.AccountInvestment: false, source.AccountOtherAsset: false, "something_new": false,
+		source.AccountCreditCard: true, source.AccountLineOfCredit: true, source.AccountMortgage: true,
+		source.AccountLoan: true, source.AccountOtherLiability: true,
+	} {
+		if got := money.IsOwed(kind); got != want {
+			t.Errorf("%s owed is %v, want %v", kind, got, want)
+		}
+	}
+}
+
+// No reading, state sentence or choice carries a payee, memo or name.
+func TestAReadingCarriesNoNames(t *testing.T) {
+	t.Parallel()
+	o := newOffers(t)
+	ctx := context.WithoutCancel(t.Context())
+	if err := money.SaveAccount(ctx, o.env.DB, &money.Account{Ref: "a1", Name: "Zebra Account", Kind: source.AccountSavings, BalanceMilli: 500_000}); err != nil {
+		t.Fatal(err)
+	}
+	o.save(t, money.Transaction{
+		Ref: "t1", AccountRef: "a1", On: o.today, AmountMilli: 10_000, CategoryRef: "c1",
+		PayeeName: "Quokka Payee", Memo: "Narwhal memo", CategoryName: "Yak Category",
+	})
+	ask := home.GoalAsk{Picked: home.GoalPicked{"account": {"a1"}}, People: []int64{0}, From: o.today.AddDays(-2), To: o.today}
+	got, err := o.balance.Read(ctx, ask)
+	if err != nil || len(got.Readings) == 0 {
+		t.Fatalf("read: %+v, %v", got, err)
+	}
+	text := got.State.Detail
+	for _, r := range got.Readings {
+		text += r.Ref
+		if r.Detail != nil {
+			t.Errorf("a reading carries detail: %+v", r)
+		}
+	}
+	for _, name := range []string{"Zebra", "Quokka", "Narwhal", "Yak"} {
+		if strings.Contains(text, name) {
+			t.Errorf("a reading carries %q", name)
 		}
 	}
 }
