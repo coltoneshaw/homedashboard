@@ -1,0 +1,179 @@
+package chores
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// ID is the module's id, and the topic its screens read again.
+const ID = "chores"
+
+const eventChanged = ID + ".changed"
+
+// dayParts maps the wire's words to home.DayPart*.
+var dayParts = []string{home.DayPartMorning: "morning", home.DayPartAnytime: "anytime", home.DayPartEvening: "evening"}
+
+// Routes are the parents' endpoints for the jobs.
+func (s *Service) Routes(api huma.API) {
+	huma.Register(api, kit.Op("list-chore-jobs", http.MethodGet, "/chores/jobs", "The chore jobs, in order",
+		"Chores", auth.CapParent), s.listJobs)
+	huma.Register(api, kit.Op("add-chore-job", http.MethodPost, "/chores/jobs", "Add a chore job",
+		"Chores", auth.CapParent, kit.Status(http.StatusCreated), kit.Tells(eventChanged, ID)), s.addJob)
+	// Registered before the {id} routes so the path is never read as an id.
+	huma.Register(api, kit.Op("order-chore-jobs", http.MethodPut, "/chores/jobs/order", "Put the chore jobs in order",
+		"Chores", auth.CapParent, kit.Describe("Every active job's id once, else 422."), kit.Tells(eventChanged, ID)), s.orderJobs)
+	huma.Register(api, kit.Op("change-chore-job", http.MethodPut, "/chores/jobs/{id}", "Change a chore job",
+		"Chores", auth.CapParent, kit.Tells(eventChanged, ID)), s.changeJob)
+	huma.Register(api, kit.Op("remove-chore-job", http.MethodDelete, "/chores/jobs/{id}", "Remove a chore job",
+		"Chores", auth.CapParent, kit.Status(http.StatusNoContent),
+		kit.Describe("Archives the job: its ticks and stars stay."), kit.Tells(eventChanged, ID)), s.removeJob)
+}
+
+func toWireJob(j *job) wire.ChoreJob {
+	part := "anytime"
+	if j.DayPart >= 0 && j.DayPart < len(dayParts) {
+		part = dayParts[j.DayPart]
+	}
+	return wire.ChoreJob{
+		ID: j.ID, SortOrder: j.SortOrder,
+		ChoreJobInput: wire.ChoreJobInput{
+			Title: j.Title, Note: j.Note, Cadence: j.Cadence, PersonID: j.PersonID,
+			Stars: j.Stars, DayPart: part, DueWeekday: j.DueWeekday, DueOn: kit.DatePtr(j.DueOn),
+		},
+	}
+}
+
+// jobFrom checks the rules the validation tags cannot say and makes the row.
+func jobFrom(in wire.ChoreJobInput) (job, error) {
+	if in.DueWeekday != nil && in.Cadence != "weekly" {
+		return job{}, kit.Invalid("Only a weekly job has a day it is due.")
+	}
+	if in.DueOn != nil && in.Cadence != "once" {
+		return job{}, kit.Invalid("Only a one-off job has a day it is due.")
+	}
+	if in.Cadence == "once" && in.PersonID != nil {
+		return job{}, kit.Invalid("A one-off job is up for grabs, so it has no one.")
+	}
+	var dueOn *dates.Date
+	if in.DueOn != nil {
+		d, err := kit.ParseDate("dueOn", *in.DueOn)
+		if err != nil {
+			return job{}, err
+		}
+		dueOn = &d
+	}
+	return job{
+		DueOn: dueOn,
+		Title: in.Title, Note: in.Note, Cadence: in.Cadence, PersonID: in.PersonID, Stars: in.Stars,
+		DayPart: slices.Index(dayParts, in.DayPart), DueWeekday: in.DueWeekday,
+	}, nil
+}
+
+type jobsOutput struct{ Body wire.ChoreJobs }
+
+type jobOutput struct{ Body wire.ChoreJob }
+
+func (s *Service) wireJobs(ctx context.Context) (wire.ChoreJobs, error) {
+	rows, err := listJobs(ctx, s.deps.DB)
+	if err != nil {
+		return wire.ChoreJobs{}, fmt.Errorf("chores: %w", err)
+	}
+	out := wire.ChoreJobs{Jobs: make([]wire.ChoreJob, 0, len(rows))}
+	for i := range rows {
+		out.Jobs = append(out.Jobs, toWireJob(&rows[i]))
+	}
+	return out, nil
+}
+
+func (s *Service) listJobs(ctx context.Context, _ *struct{}) (*jobsOutput, error) {
+	out, err := s.wireJobs(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &jobsOutput{Body: out}, nil
+}
+
+type addJobInput struct{ Body wire.ChoreJobInput }
+
+func (s *Service) addJob(ctx context.Context, in *addJobInput) (*jobOutput, error) {
+	j, err := jobFrom(in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	made, err := createJob(ctx, s.deps.DB, j, s.deps.Clock.Now())
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrReferenced, "That person is not in the family."))
+	}
+	return &jobOutput{Body: toWireJob(&made)}, nil
+}
+
+type changeJobInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The id of the thing."`
+	Body wire.ChoreJobInput
+}
+
+func (s *Service) changeJob(ctx context.Context, in *changeJobInput) (*jobOutput, error) {
+	j, err := jobFrom(in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	made, err := updateJob(ctx, s.deps.DB, in.ID, j, s.deps.Clock.Now())
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, kit.When(err, store.ErrReferenced, "That person is not in the family."))
+	}
+	return &jobOutput{Body: toWireJob(&made)}, nil
+}
+
+func (s *Service) removeJob(ctx context.Context, in *kit.IDPath) (*struct{}, error) {
+	if err := archiveJob(ctx, s.deps.DB, in.ID, s.deps.Clock.Now()); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
+}
+
+type orderJobsInput struct{ Body wire.ChoreJobOrder }
+
+func (s *Service) orderJobs(ctx context.Context, in *orderJobsInput) (*jobsOutput, error) {
+	at := s.deps.Clock.Now()
+	err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		rows, err := listJobs(ctx, tx)
+		if err != nil {
+			return err
+		}
+		want := slices.Clone(in.Body.IDs)
+		have := make([]int64, 0, len(rows))
+		for i := range rows {
+			have = append(have, rows[i].ID)
+		}
+		slices.Sort(want)
+		slices.Sort(have)
+		if !slices.Equal(want, have) {
+			return kit.Invalid("Give every job once.")
+		}
+		for i, id := range in.Body.IDs {
+			if err := setJobOrder(ctx, tx, id, i+1, at); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	out, err := s.wireJobs(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &jobsOutput{Body: out}, nil
+}
