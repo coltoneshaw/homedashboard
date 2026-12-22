@@ -203,7 +203,7 @@ export const headingPx = { h1: 56, h2: 36, h3: 26, h4: 20, h5: 16, h6: 14 } as c
 /**
 Type sizes in px for a phone 390 wide, by role (itemName: a widget's title or a list row's name). Below the phone breakpoint the shared
 text parts draw these instead of the sizes above. Moving a role is one edit, here.
-Colton, 22 December: phone text was too big.
+The owner, 22 December: phone text was too big.
 */
 export const phoneTypePx = {
   pageTitle: 24,

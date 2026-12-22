@@ -4,7 +4,7 @@ Living document. Requirements are logged as they come up, then mapped to phases 
 
 Status key: **Decided** (agreed), **Proposed** (suggested, not confirmed), **Open** (needs an answer).
 
-Where this file and Colton's 22 December answers disagree, the answers win (rows marked 22 December). The interview rounds in section 5 stay as a record.
+Where this file and the owner's 22 December answers disagree, the answers win (rows marked 22 December). The interview rounds in section 5 stay as a record.
 
 Sources: `spec` = the original "2027 Family Home Dashboard" write-up, `interview` = answers given in conversation.
 
@@ -20,9 +20,9 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | D-2 | Todoist is no longer in use. Tasks must be easy for the whole family and must not need extra subscriptions | Decided |
 | D-3 | Tasks are built into the dashboard's own database, with optional Google Tasks sync later | Proposed |
 | D-4 | Apple Reminders is skipped (no server API) | Proposed |
-| D-5 | Built from Colton's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
+| D-5 | Built from the owner's `go-mantine-homedashboard` template: Go API (huma) and a React + Mantine UI shipped as one binary, with Postgres | Decided |
 | D-7 | The existing `household` Go app (kids' Plex review queue) is pulled into this dashboard as a module | Decided |
-| D-8 | Hostname is `home.silverhollow.xyz` | Decided |
+| D-8 | Hostname is supplied at deploy time (placeholder `home.example.com` in the repo) | Decided |
 | D-6 | First deliverable is a plan, no code until it is agreed | Decided |
 
 ## 3. Requirements
@@ -159,7 +159,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | MEA-7 | The grocery list exports as simple lists grouped by store | interview | Decided |
 | MEA-10 | Items remember their usual store (e.g. toilet paper at Costco, other things at Trader Joe's), and the list is grouped by store. Start simple and refine the grouping over time | interview | Decided |
 | MEA-5 | Accommodates work travel and busy evenings | spec | Decided |
-| MEA-6 | Recipes come from Mealie on Colton's cluster. Crouton is left behind | 22 December | Decided |
+| MEA-6 | Recipes come from Mealie on the owner's cluster. Crouton is left behind | 22 December | Decided |
 | MEA-20 | A meal can carry prep steps with a lead time (crock pot: start by 9 am; thaw the night before). Steps show on Today and the week plan on the right day, and can be assigned to a person as a task | interview | Decided |
 | MEA-21 | Today shows the whole week's dinners under the week plan | interview | Decided |
 
@@ -167,7 +167,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 
 | ID | Requirement | Source | Status |
 |---|---|---|---|
-| FIN-1 | Pull budget data from YNAB only, on made-up data until Colton's key is in. Actual Budget is not in the first version | 22 December | Decided |
+| FIN-1 | Pull budget data from YNAB only, on made-up data until the owner's key is in. Actual Budget is not in the first version | 22 December | Decided |
 | FIN-2 | Home screen shows visuals only (e.g. bar charts), no real amounts | interview | Decided |
 | FIN-3 | A PIN is required to see actual numbers | interview | Decided |
 | FIN-4 | Show YNAB transactions. Approving them from the dashboard is out of the first version and comes after 28 December | 22 December | Deferred |
@@ -269,7 +269,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 - Evaluate Mealie as the recipe platform, including whether Crouton recipes can be moved across (MEA-6).
 - Where the repo and image builds live: GitHub (as the template is set up) or Gitea and Woodpecker (as the cluster apps are).
 - Which integrations live in the server and which in n8n (PLT-8).
-- Access away from home through the external ingress: leaning yes, Colton still deciding.
+- Access away from home through the external ingress: leaning yes, the owner still deciding.
 - Authentik group and permission design (PRO-9).
 - Whether the Mac mini can AirDrop on request (MEA-9).
 
@@ -283,15 +283,15 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 | App conventions | bjw-s `app-template` HelmRelease, iSCSI PVC, VolSync backups, SOPS secrets, non-root containers, pinned image tags | Follow `beekeeper/docs/ADDING-AN-APP.md` |
 | Ingress and auth | Traefik internal (LAN) with Authentik forward-auth; Traefik external needs a device certificate | Phones and laptops get SSO for free. The kiosk needs its own way in |
 | Database | CloudNativePG operator in use by several apps | Postgres is available the standard way |
-| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.silverhollow.xyz`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
+| Local AI | Ollama on an AMD RX 7900 XTX (24 GB) behind LiteLLM at `api.example.com`. Local models: Llama 3.1 8B, Qwen 2.5 14B, Qwen Coder 14B, Qwen Vision 7B, an embedding model | Language model is ready to use through LiteLLM |
 | Local AI limits | One model loaded at a time, one request at a time; idle models unload after 10 minutes | First voice request after idle will be slow while the model loads |
 | Speech-to-text | Nothing deployed (no Whisper or similar found) | Must be added for the mic feature |
 | AI roadmap | Cluster notes say the AI stack is due to be rearchitected | Talk to LiteLLM only, never to Ollama directly, so the change doesn't break the dashboard |
-| Home Assistant | HAOS virtual machine at `ha.silverhollow.xyz`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
+| Home Assistant | HAOS virtual machine at `ha.example.com`, Zigbee2MQTT with 25 devices, areas and floors set up, a Linkplay integration present | Use the HA WebSocket and REST APIs with a long-lived token |
 | Photos | Immich running, about 22k assets; iCloud stays primary and Immich is the independent copy | Use the Immich API with a read-only key |
-| Budget | Actual Budget deployed at `actual.silverhollow.xyz`; YNAB still in use with an API key | Both are reachable |
+| Budget | Actual Budget deployed at `actual.example.com`; YNAB still in use with an API key | Both are reachable |
 | Notifications | ntfy running | Candidate for pushing recipes and reminders to phones |
-| Existing dashboard | `household` Go app at `household.silverhollow.xyz` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
+| Existing dashboard | `household` Go app at `household.example.com` (kids' Plex review queue), described at the time as something to extend | Decide whether this project replaces it, absorbs it or sits beside it |
 
 ## 6. Interview log
 

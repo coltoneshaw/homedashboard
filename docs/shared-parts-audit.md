@@ -36,7 +36,7 @@ Verdicts: **Reusable** as it is, **Fix** needed, **Missing**.
 
 ## The design library (`docs/design`)
 
-- The boards are the 14 December drafts. **Money, Calendar, Meals, House, Movies, the adult personal page, the PIN pad, the idle collage and the phone are not drawn** (`docs/design/README.md`). The Money screen has no approved design to check against. Tracy has to draw it, and the design-gate skill says it goes to Colton before it is called done.
+- The boards are the 14 December drafts. **Money, Calendar, Meals, House, Movies, the adult personal page, the PIN pad, the idle collage and the phone are not drawn** (`docs/design/README.md`). The Money screen has no approved design to check against. Tracy has to draw it, and the design-gate skill says it goes to the owner before it is called done.
 - The README says nothing is built yet, which is stale: `/design` and `/design/widgets` are live. Small wording fix, not done here.
 - Tile states (not connected, locked, error) are not drawn in any board. Checklist section 4 and 5 describe them in words only; Tracy should add one state sheet.
 

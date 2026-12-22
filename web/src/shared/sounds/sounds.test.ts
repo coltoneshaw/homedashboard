@@ -18,11 +18,11 @@ describe('dueChimes', () => {
     expect(dueChimes([event], sounds(), at('2026-12-14T23:00:00Z'))).toEqual([]);
   });
   it('is quiet for a calendar that is off, and reads the feed from the event sources', () => {
-    const haleys = calendarEvent({ sources: [{ feedId: 2, feedName: 'Haley' }] });
-    expect(dueChimes([haleys], sounds(), at('2026-12-14T22:57:00Z'))).toEqual([]);
+    const jos = calendarEvent({ sources: [{ feedId: 2, feedName: 'Jo' }] });
+    expect(dueChimes([jos], sounds(), at('2026-12-14T22:57:00Z'))).toEqual([]);
     const both = calendarEvent({
       sources: [
-        { feedId: 2, feedName: 'Haley' },
+        { feedId: 2, feedName: 'Jo' },
         { feedId: 1, feedName: 'Family' },
       ],
     });

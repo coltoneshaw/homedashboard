@@ -17,6 +17,11 @@ describe('ResetPage', () => {
     expect(screen.getByRole('progressbar', { name: /^Fi: \d of \d jobs done$/ })).toBeVisible();
   });
 
+  it('says it is sample content', () => {
+    renderUi(<ResetPage />, { route: '/goals/reset' });
+    expect(screen.getByText('This is sample content')).toBeVisible();
+  });
+
   it('checks in on a shared goal from the list', async () => {
     renderUi(<ResetPage />, { route: '/goals/reset' });
     expect(screen.getByText('8 weeks since the last one')).toBeVisible();
