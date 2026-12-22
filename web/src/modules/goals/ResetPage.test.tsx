@@ -1,7 +1,8 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderUi } from '@/test/renderUi';
+import { choresStubs } from '@/test/choresHousehold';
+import { renderUi, stubApi } from '@/test/renderUi';
 import { resetGoals } from './goalsStore';
 import { ResetPage } from './ResetPage';
 
@@ -10,11 +11,12 @@ describe('ResetPage', () => {
     resetGoals();
   });
 
-  it('looks back at the week person by person', () => {
+  it('looks back at the week from the chores board', async () => {
+    stubApi(choresStubs());
     renderUi(<ResetPage />, { route: '/goals/reset' });
     expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeVisible();
-    expect(screen.getByText('jobs done')).toBeVisible();
-    expect(screen.getByRole('progressbar', { name: /^Fi: \d of \d jobs done$/ })).toBeVisible();
+    expect(await screen.findByText('done so far')).toBeVisible();
+    expect(screen.getByText('7 of 9')).toBeVisible();
   });
 
   it('says it is sample content', () => {
