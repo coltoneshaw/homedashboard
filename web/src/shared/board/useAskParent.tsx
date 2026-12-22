@@ -13,12 +13,14 @@ was never enrolled run it at once: the server is what refuses anyone else.
 */
 export function useAskParent(purpose: string): {
   ask: (run: () => void) => void;
+  isLocked: boolean;
   gate: ReactNode;
 } {
   const session = useSession();
   const [waiting, setWaiting] = useState<{ run: () => void }>();
   const isLocked = session.data?.authenticated === true && !session.data.canAdmin;
   return {
+    isLocked,
     ask: (run) => {
       if (isLocked) setWaiting({ run });
       else run();

@@ -223,6 +223,13 @@ func (s *Service) goals(ctx context.Context, v *view, f goalFilter) ([]*scoredGo
 // askSight asks the reader's Sight about every goal there is, unfiltered, so
 // its Kept answer does not change with what the reader asked for.
 func (s *Service) askSight(ctx context.Context, v *view) error {
+	return s.askSightAbout(ctx, v, nil)
+}
+
+// askSightAbout asks the reader's Sight about every goal there is that keep
+// accepts (all of them when keep is nil), whatever range or person the
+// reader asked for.
+func (s *Service) askSightAbout(ctx context.Context, v *view, keep func(goalRow) bool) error {
 	places, err := s.series(ctx, v)
 	if err != nil {
 		return err
@@ -232,6 +239,9 @@ func (s *Service) askSight(ctx context.Context, v *view) error {
 		return err
 	}
 	for id := range all {
+		if keep != nil && !keep(all[id]) {
+			continue
+		}
 		v.seen(places[id].SeriesID, all[id].ContainerID)
 	}
 	return nil

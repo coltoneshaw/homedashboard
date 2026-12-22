@@ -40,6 +40,8 @@ const shell: Record<string, () => unknown> = {
   }),
   'GET /modules': () => ({ modules: [] }),
   'GET /people': () => ({ people: [] }),
+  // Which connections are on: the board hides tiles whose connection is off.
+  'GET /integrations/states': () => ({ states: [] }),
   // Nothing saved: the module's own parser gives its defaults.
   'GET /modules/{id}/settings': () => ({ settings: null }),
 };

@@ -5,14 +5,10 @@
 
 .pace {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 50%;
+  height: var(--wall-today-max);
+  transform: translateY(-50%);
   left: var(--pace-left);
   width: var(--wall-border-width);
   background: var(--mantine-color-text);
-}
-
-/* Inside a filling GoalDrawing the bar thickens with its tile. */
-.root .bar {
-  height: var(--drawing-bar, var(--progress-size));
 }

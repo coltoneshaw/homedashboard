@@ -15,7 +15,7 @@ func TestNotices(t *testing.T) {
 	ts := newTestServer(t)
 	wall := ts.AsDevice(t)
 	events := ts.Published(t)
-	philip := ts.Person(t, "Philip").ID
+	fi := ts.Person(t, "Fi").ID
 
 	list := func() []wire.Notice {
 		t.Helper()
@@ -52,10 +52,10 @@ func TestNotices(t *testing.T) {
 	}
 
 	jobs := wire.NoticeInput{
-		Type: "chores.left", Kind: "standing", Level: "attention", PersonID: &philip, Title: "3 jobs left", Count: 3,
+		Type: "chores.left", Kind: "standing", Level: "attention", PersonID: &fi, Title: "3 jobs left", Count: 3,
 	}
 	mine := apitest.Decode[wire.Notice](t, apitest.Do(t, wall, http.MethodPost, "/api/v1/notices", jobs))
-	if mine.PersonID == nil || *mine.PersonID != philip || mine.Count != 3 || mine.Module != "chores" {
+	if mine.PersonID == nil || *mine.PersonID != fi || mine.Count != 3 || mine.Module != "chores" {
 		t.Fatalf("a person's notice: %+v", mine)
 	}
 	events()

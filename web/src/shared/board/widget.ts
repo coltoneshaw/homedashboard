@@ -3,7 +3,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { Route } from '@/lib/api';
 import type { Routes } from '@/lib/routes';
 import type { Schedule } from '@/lib/wire';
-import type { TileSize } from '@/shared/ds';
+import type { DayStripTone, TileSize } from '@/shared/ds';
 
 /**
 What the server answers when the family has nothing yet, route by route,
@@ -58,6 +58,10 @@ export interface WidgetProperties<Settings> {
 }
 
 interface WidgetSpec<Settings> {
+  /**
+  The tone of the tile, so its bar on the arranging day strip matches it.
+  */
+  tone?: DayStripTone;
   /**
   "module.name": `goals.goal`.
   */
@@ -130,6 +134,15 @@ interface WidgetSpec<Settings> {
   */
   notices?: readonly string[];
   /**
+  The outside systems it reads, by the key of the integration a module
+  declares (`docs/integrations.md`). With none of them on (not set up, or
+  not connected) the widget is left out of the gallery and skipped on the
+  wall, and its place is kept. A widget fed by several shows when any one is
+  on. One that is on but failing keeps its widgets: the tile shows the error.
+  Leave out for a widget that needs no outside system.
+  */
+  needs?: readonly string[];
+  /**
   The panel a parent changes this tile's settings in, while arranging,
   shown beside the tile itself. It is
   given the settings as `parse` read them and calls `onChange` with the new
@@ -168,6 +181,7 @@ A widget as the board sees it, with its settings type folded away.
 */
 export interface Widget {
   id: string;
+  tone?: DayStripTone;
   name: string;
   sizes: readonly [TileSize, ...TileSize[]];
   isRepeatable: boolean;
@@ -189,6 +203,7 @@ export interface Widget {
   fields: readonly { key: string; label: string; kind: string }[];
   isPersonal: boolean;
   isParentsOnly: boolean;
+  needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
   render: (placement: Placement) => ReactNode;
@@ -212,6 +227,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
   return {
     id: spec.id,
     name: spec.name,
+    ...(spec.tone && { tone: spec.tone }),
     sizes: spec.sizes,
     isRepeatable: spec.isRepeatable ?? false,
     ...(spec.emptyState && { emptyState: spec.emptyState }),
@@ -219,6 +235,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
     isPersonal: spec.isPersonal ?? false,
     isParentsOnly: spec.isParentsOnly ?? false,
+    needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),
     render: (placement) =>

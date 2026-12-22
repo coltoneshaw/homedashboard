@@ -44,7 +44,7 @@ A wall-mounted, touch-first family dashboard in the living room that also works 
 | DEV-11 | A bottom dock holds navigation, voice and faces, so the kids can reach them | design | Proposed |
 | DEV-12 | No more than four blocks on a wall screen; anything more goes on its own page | interview ("very crammed") | Proposed |
 | DEV-13 | Visual style: bright outlined blocks with a day timeline ("Blocks + timeline"). Colour means a person; yellow means the whole family | interview | Decided |
-| DEV-8 | Degrades gracefully when an integration is unavailable | spec | Decided |
+| DEV-8 | Degrades gracefully when an integration is unavailable. A widget of a connection that is off or never set up is hidden from the wall and the gallery (22 December); one that is on but failing keeps its tile and shows the error notice | spec | Decided |
 
 ### Profiles and access
 
@@ -115,7 +115,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | CHR-4 | One shared family reward: everyone's chores fill the same weekly and monthly progress | interview | Decided |
 | CHR-5 | Configurable reward thresholds | spec | Decided |
 | CHR-6 | Rotating parent/child teams | spec | Decided |
-| CHR-7 | Travel mode when Colton is away | spec | Decided |
+| CHR-7 | Travel mode when Alex is away | spec | Decided |
 | CHR-20 | Reward progress is shown as stars: every job ticked lights a star in that person's colour; stars are banked as a family (CHR-22) | interview | Proposed |
 | CHR-21 | Parents keep a reward menu in Admin. The family either picks from the menu or spins a wheel of the same rewards. A spin costs 20 stars. There is no weekly limit and no parent swap; the 14 December proposal of one spin a week with a parent swap is closed | 22 December | Decided |
 | CHR-22 | Each reward has its own star price, so bigger rewards take longer to earn. Stars go into one family bank and carry over from week to week; the family spends or saves them together. Spin cost and star-per-job values are set in Admin | interview | Decided |
@@ -203,7 +203,7 @@ Note: the interview said the dashboard "needs to be inadvice and show a photo co
 | GOL-6 | Health and habit tracking | spec | Decided |
 | GOL-7 | Progress is logged by tapping or speaking, and synced automatically where possible: YNAB for savings, Strava for runs and workouts, Home Assistant sensors for anything HA tracks | interview | Decided, Strava first |
 | GOL-8 | A parent can set a big goal with a deadline (e.g. run a marathon by March) and break it into smaller goals assigned to each week | interview | Decided |
-| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Colton can feed himself | interview | Decided |
+| GOL-10 | Strength workouts from StrongLifts. No known API; start with tap or voice logging and a generic import endpoint Alex can feed himself | interview | Decided |
 | GOL-11 | Six kinds of goal, each drawn and scored differently: reach a number, keep a rhythm, follow a plan, stay under, make time, look forward. Defined in `how-we-use-it.md` | interview | Proposed |
 | GOL-15 | Every goal belongs to one of three pillars (financial, physical, relational health) under the year's word and guiding question; an "Our year" screen shows them | 2027 plan | Decided |
 | GOL-16 | Each person has their own goals; the Goals screen shows shared goals, then one column per person | interview | Decided |
@@ -298,7 +298,7 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 1:** YNAB first. Todoist dropped; tasks must be subscription-free and family-friendly. Plan before code. Stack details to follow.
 - **2026-12-14, round 2:** Added admin console, kids' face tiles with personal dashboards, idle photo mode, darkness sensing, mic and built-in AI, local GPU vision, parent task assignment, Home Assistant, weather, PIN-gated finances with visual-only home view, YNAB transaction approval, family goal tracking.
 - **2026-12-14, round 3:** Tap a face for a normal dashboard, PIN only as a step-up for admin and finances. AI fully local. "Seeing stuff" meant speech understanding, so no camera or vision. Photos from Immich.
-- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Colton's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
+- **2026-12-14, round 4:** Mic button, no wake word. GPU unknown for now. Gmail surfaces action items, travel and deliveries; Alex's Google calendars shown everywhere. Goals: big goal broken into weekly sub-goals, logged by tap or voice and synced from YNAB, Strava or Apple Health, and Home Assistant.
 - **2026-12-14, round 5:** Dark room: dim then sleep, driven by Home Assistant light and presence sensors. Home Assistant covers status, quick controls, scenes, cameras and doorbell. Strava is the first fitness source.
 - **2026-12-14, round 6:** Chores count immediately. One shared family reward. Grocery list built in, with export. Weather from Home Assistant. StrongLifts and Crouton to be pulled in. Flights arrive through Google Calendar via Flighty.
 - **2026-12-14, round 7:** Immich already running. Four profiles to start. Both parents' Gmail and calendars. Local AI reuses the existing cluster stack. New: send recipes to phones; control the speaker network. Cluster surveyed and logged in section 5.
@@ -310,8 +310,8 @@ What the dashboard can integrate with or must fit into. Read-only survey; nothin
 - **2026-12-14, round 13:** Stack settled: the `go-mantine-homedashboard` template.
 - **2026-12-14, round 14:** UI designs drafted for approval before coding. First draft rejected as ugly; three visual directions drawn. Goals need distinct types. Designs should use real calendar and YNAB data.
 - **2026-12-14, round 15:** Liked the Blocks style and the timeline; earlier drafts too crammed. Redrawn for a 27-inch screen with a dock and fewer, larger blocks. Goal kinds and the usage model written up in `how-we-use-it.md`.
-- **2026-12-14, round 16:** Today can hold more; likes the dock; likes the goal system; each person has their own goals; bring the Year of Intentional Living in. Shared the 2027 plan folder in Drive. Second child is Winston.
-- **2026-12-14, round 17:** Screen is a 27-inch 4K Pisichen (3840 x 2160, 163 PPI, 10-point touch). Today should show quick tasks per kid, basic goals, a clearer week plan, the week's meals, and advance prep steps for meals. Text still feels small. Both boys do BJJ; half marathon is Haley's, Colton may join.
+- **2026-12-14, round 16:** Today can hold more; likes the dock; likes the goal system; each person has their own goals; bring the Year of Intentional Living in. Shared the 2027 plan folder in Drive. Second child is Wren.
+- **2026-12-14, round 17:** Screen is a 27-inch 4K Pisichen (3840 x 2160, 163 PPI, 10-point touch). Today should show quick tasks per kid, basic goals, a clearer week plan, the week's meals, and advance prep steps for meals. Text still feels small. Both boys do BJJ; half marathon is Jo's, Alex may join.
 - **2026-12-14, round 18:** Liked the timeline layout; all wall screens move to the 2560 x 1440 layout so they are less busy. Wants seasonal theme overlays (Christmas, Valentine's, Easter, etc.).
 - **2026-12-14, round 19:** Wants the chore reward metric to be more fun: a predefined list of rewards to pick from, or a wheel to spin.
 - **2026-12-14, round 20:** Likes the stars and wheel. Rewards should cost different numbers of stars; think the system through more. Needs a read-aloud button for the kids. Rewards must be easy to edit in Admin.

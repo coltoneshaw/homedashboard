@@ -408,7 +408,7 @@ export const sampleGoals: readonly Goal[] = [
     log: [],
   },
   {
-    id: 'g-philip-time',
+    id: 'g-fi-time',
     parentId: 'g-relational',
     title: 'One-on-one time',
     pillar: 'Relational',
@@ -429,7 +429,7 @@ export const sampleGoals: readonly Goal[] = [
     log: [{ id: 'l-bike-1', when: 'Last month', text: 'Finished Balance' }],
   },
   {
-    id: 'g-winston-time',
+    id: 'g-wren-time',
     parentId: 'g-relational',
     title: 'One-on-one time',
     pillar: 'Relational',

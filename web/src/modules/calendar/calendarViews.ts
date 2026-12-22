@@ -42,7 +42,7 @@ function whoOf(event: CalendarEvent, people: readonly FamilyPerson[]): readonly 
 }
 
 /**
-"Colton + Haley", for the week and the sheet. Nothing unless it is on two
+"Alex + Jo", for the week and the sheet. Nothing unless it is on two
 calendars and is for more than one person.
 */
 function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
@@ -51,7 +51,7 @@ function namesOf(event: CalendarEvent, people: readonly FamilyPerson[]): string 
 }
 
 /**
-"C H", for the month's light tag.
+"A J", for the month's light tag.
 */
 function tagOf(event: CalendarEvent, people: readonly FamilyPerson[]): string | undefined {
   const who = whoOf(event, people);

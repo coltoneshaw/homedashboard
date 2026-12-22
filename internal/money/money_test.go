@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	"github.com/coltoneshaw/homedashboard/internal/money/source"
 	"github.com/coltoneshaw/homedashboard/internal/money/ynab"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -226,7 +228,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	env := moduletest.New(t, api, app, apitest.WithSecrets(map[string]map[string]string{
 		ynab.Key: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret},
 	}))
-	colton := env.AsParent(t)
+	alex := env.AsParent(t)
 	if got := find(t, env); got.State != "needs_connecting" || !got.IsPerPerson || len(got.Accounts) != 0 || got.NextSyncAt != nil {
 		t.Fatalf("set up, nobody connected: %+v", got)
 	}
@@ -243,11 +245,11 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 
 	// Connected: the parent comes back with a code, it is traded, and the
 	// month is read into the module's table at once.
-	if to := apitest.Authorize(t, colton, ynab.Key, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
+	if to := apitest.Authorize(t, alex, ynab.Key, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
 		t.Fatalf("sent on to %q", to)
 	}
 	connected := find(t, env)
-	if connected.State != "connected" || len(connected.Accounts) != 1 || connected.Accounts[0].PersonID != colton.PersonID ||
+	if connected.State != "connected" || len(connected.Accounts) != 1 || connected.Accounts[0].PersonID != alex.PersonID ||
 		connected.Accounts[0].State != "connected" || !connected.NextSyncAt.Equal(apitest.Now.Add(time.Hour)) {
 		t.Fatalf("after connecting: %+v", connected)
 	}
@@ -544,7 +546,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	facts := first.Fields
 	if runs[0].Kind != "check" || runs[0].Level != "error" || runs[0].Code != "upstream_revoked" || first.Kind != "sync" ||
 		facts["fetched"] != "11" || facts["changed"] != "10" ||
-		first.PersonID == nil || *first.PersonID != colton.PersonID || calls == 0 ||
+		first.PersonID == nil || *first.PersonID != alex.PersonID || calls == 0 ||
 		first.Calls[len(first.Calls)-1].Request != "GET api.ynab.com/v1/plans/family/scheduled_transactions" {
 		t.Fatalf("the log: %+v", runs)
 	}
@@ -568,10 +570,10 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 	fake.set(func(f *fakeYNAB) { f.revoked = false })
 	// (A session does not outlive the hours this test has skipped, so each
 	// later request signs in afresh.)
-	haley := env.AsPerson(t, env.Person(t, "Haley").ID)
-	apitest.Authorize(t, haley, ynab.Key, "a-code")
+	jo := env.AsPerson(t, env.Person(t, "Jo").ID)
+	apitest.Authorize(t, jo, ynab.Key, "a-code")
 	back := find(t, env)
-	if back.State != "connected" || back.Failures != 0 || len(back.Accounts) != 1 || back.Accounts[0].PersonID != haley.PersonID {
+	if back.State != "connected" || back.Failures != 0 || len(back.Accounts) != 1 || back.Accounts[0].PersonID != jo.PersonID {
 		t.Fatalf("after connecting again: %+v", back)
 	}
 	if up := notices(); len(up) != 0 {
@@ -580,7 +582,7 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 
 	// A parent can forget the connection, and only a parent may sync.
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPost, "/api/v1/integrations/ynab/sync", nil), http.StatusForbidden)
-	gone := apitest.Do(t, env.AsParent(t), http.MethodDelete, fmt.Sprintf("/api/v1/integrations/ynab/accounts/%d", haley.PersonID), nil)
+	gone := apitest.Do(t, env.AsParent(t), http.MethodDelete, fmt.Sprintf("/api/v1/integrations/ynab/accounts/%d", jo.PersonID), nil)
 	apitest.WantStatus(t, gone, http.StatusOK)
 	if got := apitest.Decode[wire.Integration](t, gone); got.State != "needs_connecting" || len(got.Accounts) != 0 {
 		t.Fatalf("after disconnecting: %+v", got)
@@ -622,5 +624,87 @@ func TestTwoRefreshesAtOnceTradeTheTokenOnce(t *testing.T) {
 	defer fake.mu.Unlock()
 	if !slices.Equal(fake.tokenCalls, []string{"authorization_code", "refresh_token"}) {
 		t.Fatalf("token calls: %v", fake.tokenCalls)
+	}
+}
+
+// authorizations is how many connecting questions are out.
+func authorizations(t *testing.T, env *apitest.Env) int64 {
+	t.Helper()
+	n, err := store.QueryOne(context.WithoutCancel(t.Context()), env.DB, "count authorizations", store.Value[int64],
+		`SELECT count(*) FROM integration_authorizations`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func connectedBudget(t *testing.T) *apitest.Env {
+	t.Helper()
+	fake := &fakeYNAB{status: http.StatusOK}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	return moduletest.New(t, apitest.WithOutside("https://api.ynab.com", server.URL), apitest.WithOutside("https://app.ynab.com", server.URL),
+		apitest.WithSecrets(map[string]map[string]string{ynab.Key: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret}}))
+}
+
+// The budget is the household's and a parent's: a parent cannot connect it
+// under a child's profile, and nothing is stored when they try.
+func TestTheBudgetIsNotConnectedForAChild(t *testing.T) {
+	t.Parallel()
+	env := connectedBudget(t)
+	kai, err := env.DB.PersonCreate(t.Context(), store.PersonParams{
+		Name: "Kai", Initial: "K", Color: "#12b886", Role: "kid", SortOrder: 9, Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", map[string]any{"personId": kai.ID})
+	apitest.WantStatus(t, resp, http.StatusConflict)
+	if n := authorizations(t, env); n != 0 {
+		t.Fatalf("%d authorizations were kept for a child", n)
+	}
+	accounts, err := env.DB.IntegrationAccounts(t.Context(), ynab.Key)
+	if err != nil || len(accounts) != 0 {
+		t.Fatalf("accounts after refusing: %v, %v", accounts, err)
+	}
+}
+
+// A connecting link finished from a browser that did not begin it, or with
+// the wrong cookie, connects nothing.
+func TestAConnectingLinkNeedsTheBrowserThatBegan(t *testing.T) {
+	t.Parallel()
+	env := connectedBudget(t)
+	begun := apitest.Do(t, env.AsParent(t), http.MethodPost, "/api/v1/integrations/ynab/authorize", struct{}{})
+	apitest.WantStatus(t, begun, http.StatusOK)
+	sent, err := url.Parse(apitest.Decode[struct {
+		URL string `json:"url"`
+	}](t, begun).URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := sent.Query().Get("state")
+	var cookie *http.Cookie
+	for _, c := range begun.Cookies() {
+		if c.Name == "hd_oauth" {
+			cookie = c
+		}
+	}
+	if cookie == nil || !cookie.HttpOnly || cookie.Path != "/api/v1/integrations/" || cookie.MaxAge != 600 ||
+		cookie.SameSite != http.SameSiteLaxMode || cookie.Secure {
+		t.Fatalf("the cookie: %+v", cookie)
+	}
+	failed := apitest.PublicURL + "/admin/integrations?failed=ynab"
+	for name, browser := range map[string]string{"no cookie": "", "wrong cookie": "not-the-one"} {
+		if to := apitest.CallbackFrom(t, env, ynab.Key, state, browser, "a-code"); to != failed {
+			t.Fatalf("%s: sent on to %q", name, to)
+		}
+	}
+	accounts, err := env.DB.IntegrationAccounts(t.Context(), ynab.Key)
+	if err != nil || len(accounts) != 0 {
+		t.Fatalf("accounts after a bad callback: %v, %v", accounts, err)
+	}
+	// The link is still good for the browser that began.
+	if to := apitest.CallbackFrom(t, env, ynab.Key, state, cookie.Value, "a-code"); to != apitest.PublicURL+"/admin/integrations?connected=ynab" {
+		t.Fatalf("the right browser was sent on to %q", to)
 	}
 }
