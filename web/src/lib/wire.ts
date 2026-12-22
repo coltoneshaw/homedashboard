@@ -3805,6 +3805,35 @@ export interface VisibleThing {
    * family, false for the parents alone.
    */
   isOpen: boolean;
+  /**
+   * Rule is the rule this thing has of its own; left out when it has none.
+   */
+  rule?: VisibilityRule;
+  /**
+   * Effective is who the server will show it to: the nearest rule on it
+   * and the things it is in, and with none, IsOpen. It is the answer
+   * every module's reads apply, so a screen draws it and works out nothing.
+   */
+  effective: VisibilityAudience;
+  /**
+   * InheritedFrom is the id of the thing whose rule decides Effective;
+   * left out when the thing's own rule does, or when no rule does.
+   */
+  inheritedFrom?: string;
+}
+/**
+ * VisibilityAudience is who a thing is for.
+ */
+export interface VisibilityAudience {
+  /**
+   * Audience is everyone (the whole family), people (the parents and
+   * those named) or parents (the parents alone).
+   */
+  audience: 'everyone' | 'people' | 'parents';
+  /**
+   * PersonIDs are who is named, for people; empty otherwise.
+   */
+  personIds: number /* int64 */[];
 }
 /**
  * Visibility is the response of GET /api/v1/visibility: everything the

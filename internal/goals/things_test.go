@@ -1,6 +1,7 @@
 package goals_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -40,7 +41,10 @@ func TestThingsListTheTree(t *testing.T) {
 		t.Fatalf("Goals lists %d things, want %d: %+v", len(mine), len(want), mine)
 	}
 	for i := range want {
-		if mine[i] != want[i] {
+		// What is listed is what the module says; who it is for is the
+		// platform's, and the platform's tests hold it.
+		mine[i].Effective = wire.VisibilityAudience{}
+		if !reflect.DeepEqual(mine[i], want[i]) {
 			t.Errorf("thing %d is %+v, want %+v", i, mine[i], want[i])
 		}
 	}

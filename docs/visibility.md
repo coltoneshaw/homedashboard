@@ -10,6 +10,8 @@ Some of what the dashboard keeps is not for the whole family: a parent's own cal
 
 Who a thing is for is the nearest rule above it. A module lists its things as a tree (`home.Thing`, each with the `Parent` it is in), and a rule is one of three answers kept under a thing's id: `everyone`, `people` (the children named) or `parents`. To decide about a thing, look for a rule on it, then on the thing it is in, and so on up. With no rule anywhere above it, the thing's own `Open` says: true for the whole family, false for the parents alone.
 
+`GET /visibility` says what is in force and does not leave it to the screen: each thing carries its own `rule` (if any), its `effective` audience and, when a rule above decides, `inheritedFrom`. `kit.Resolve` is the one function behind that and `Sight.Can`. A `PUT` always writes the rule it is given, even one equal to what is inherited, which is how a parent pins a child; `DELETE` goes back to inheriting.
+
 So a rule on "Calendars" covers every calendar with none of its own, and a rule on one calendar wins over it.
 
 ## Making a module's things visible

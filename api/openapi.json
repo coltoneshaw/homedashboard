@@ -7234,6 +7234,34 @@
         ],
         "type": "object"
       },
+      "VisibilityAudience": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "everyone",
+              "people",
+              "parents"
+            ],
+            "type": "string"
+          },
+          "personIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "audience",
+          "personIds"
+        ],
+        "type": "object"
+      },
       "VisibilityInput": {
         "additionalProperties": false,
         "properties": {
@@ -7297,7 +7325,13 @@
       "VisibleThing": {
         "additionalProperties": false,
         "properties": {
+          "effective": {
+            "$ref": "#/components/schemas/VisibilityAudience"
+          },
           "id": {
+            "type": "string"
+          },
+          "inheritedFrom": {
             "type": "string"
           },
           "isOpen": {
@@ -7311,13 +7345,17 @@
           },
           "parent": {
             "type": "string"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/VisibilityRule"
           }
         },
         "required": [
           "id",
           "name",
           "module",
-          "isOpen"
+          "isOpen",
+          "effective"
         ],
         "type": "object"
       },
