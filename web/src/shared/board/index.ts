@@ -35,6 +35,7 @@ export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { ParentOnly } from './ParentOnly';
 export { useEnrollDevice, useSession } from './useSession';
+export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';
 export type { Placement, WidgetProperties } from './widget';

@@ -25,7 +25,7 @@ declare module '@mantine/core' {
 
   // eslint-disable-next-line unicorn/name-replacements -- augments Mantine's own interface, whose name is fixed
   export interface PaperProps {
-    variant?: 'surface' | 'accent' | 'contrast' | 'fill' | 'lane' | 'dashed' | 'group';
+    variant?: 'surface' | 'accent' | 'contrast' | 'night' | 'fill' | 'lane' | 'dashed' | 'group';
   }
 
   // eslint-disable-next-line unicorn/name-replacements -- augments Mantine's own interface, whose name is fixed

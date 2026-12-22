@@ -179,7 +179,7 @@ export function TimerTile() {
 
   if (ringing) {
     return (
-      <WidgetTile label="Timer" emphasis="lead">
+      <WidgetTile label="Timer" emphasis="alarm">
         <Stack gap="md" align="center" justify="center" h="100%" role="alert">
           <Group gap="sm">
             <Icon of={IconAlarm} tone="attention" />
