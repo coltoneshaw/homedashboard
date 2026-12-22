@@ -55,7 +55,7 @@ and the streak; 2x1 adds the days of the window and what is still asked;
 2x2 adds the last windows, the last entries and the best streak. Also what
 the gallery shows, with made-up content.
 */
-export function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewProperties) {
+function GoalTileView({ goal, track, size, entries = [], onOpen }: GoalTileViewProperties) {
   const { people } = useFamily();
   const owners = people.filter((person) => goal.ownerIds.includes(person.id));
   const [only] = owners;
