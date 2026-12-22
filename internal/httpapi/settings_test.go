@@ -79,3 +79,46 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("stored settings after the refusals: %+v", st)
 	}
 }
+
+func TestSettingsPlace(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	parent := ts.AsParent(t)
+	wall := ts.AsDevice(t)
+
+	lat, lon := 40.0, -90.0
+	in := wire.SettingsInput{
+		Timezone: "America/Chicago", ResetWeekday: 7, DinnerTime: "18:00", IdleSeconds: 90,
+		Latitude: &lat, Longitude: &lon,
+	}
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
+
+	// A parent reads the place back; a wall is only told one is set.
+	got := apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+	if !got.PlaceSet || got.Latitude == nil || *got.Latitude != 40 || *got.Longitude != -90 {
+		t.Fatalf("parent read: %+v", got)
+	}
+	got = apitest.Decode[wire.Settings](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/settings", nil))
+	if !got.PlaceSet || got.Latitude != nil || got.Longitude != nil {
+		t.Fatalf("wall read must not carry the coordinates: %+v", got)
+	}
+
+	// A save that leaves the place out keeps it.
+	in.Latitude, in.Longitude = nil, nil
+	in.IdleSeconds = 120
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
+	got = apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+	if !got.PlaceSet || got.IdleSeconds != 120 || *got.Latitude != 40 {
+		t.Fatalf("place lost by a save that left it out: %+v", got)
+	}
+
+	// Clearing is asked for, and cannot come with a place.
+	in.ClearPlace, in.Latitude, in.Longitude = true, &lat, &lon
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusUnprocessableEntity)
+	in.Latitude, in.Longitude = nil, nil
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/settings", in), http.StatusOK)
+	got = apitest.Decode[wire.Settings](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/settings", nil))
+	if got.PlaceSet || got.Latitude != nil {
+		t.Fatalf("place not cleared: %+v", got)
+	}
+}

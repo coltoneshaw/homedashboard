@@ -8,6 +8,8 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/seed"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/weather"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
@@ -64,7 +66,7 @@ func TestSunTimesAcrossADSTChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const lat, lon = 41.88, -87.63 // Chicago
+	lat, lon := seed.SamplePlace.Latitude, seed.SamplePlace.Longitude
 	// The clocks went forward on 2026-03-08: the day before is CST, the day
 	// after is CDT, and sunrise jumps by about an hour on the wall.
 	before := weather.SunTimes(lat, lon, dates.MustParse("2026-03-07"), loc)
@@ -76,14 +78,46 @@ func TestSunTimesAcrossADSTChange(t *testing.T) {
 			t.Errorf("got %s, want about %02d:%02d", got.Format("2006-01-02 15:04 MST"), h, m)
 		}
 	}
-	near(before.Rise, 6, 18)
-	near(before.Set, 17, 47)
-	near(after.Rise, 7, 14)
-	near(after.Set, 18, 49)
+	near(before.Rise, 6, 24)
+	near(before.Set, 17, 58)
+	near(after.Rise, 7, 21)
+	near(after.Set, 19, 0)
 	if _, off := after.Rise.Zone(); off != -5*3600 {
 		t.Errorf("after the change the zone offset is %d", off)
 	}
 	if p := weather.SunTimes(80, 0, dates.MustParse("2026-06-21"), time.UTC).Polar; p != "day" {
 		t.Errorf("midsummer at 80N: %q", p)
+	}
+}
+
+func TestSunIsNotConfiguredUntilAParentEntersAPlace(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/sun", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	if got := apitest.Decode[wire.Sun](t, resp); got.Configured || !got.Sunrise.IsZero() {
+		t.Fatalf("expected an empty, not configured answer, got %+v", got)
+	}
+}
+
+func TestSunServesTodayForTheStoredPlace(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	st, err := env.DB.SettingsGet(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lat, lon := seed.SamplePlace.Latitude, seed.SamplePlace.Longitude
+	if _, err := env.DB.SettingsUpdate(t.Context(), store.SettingsParams{
+		Timezone: st.Timezone, ResetWeekday: st.ResetWeekday, DinnerTime: st.DinnerTime,
+		IdleSeconds: st.IdleSeconds, Latitude: &lat, Longitude: &lon,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resp := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/sun", nil)
+	apitest.WantStatus(t, resp, http.StatusOK)
+	got := apitest.Decode[wire.Sun](t, resp)
+	if !got.Configured || got.Polar != "" || !got.Sunrise.Before(got.Sunset) {
+		t.Fatalf("expected sunrise before sunset, got %+v", got)
 	}
 }
