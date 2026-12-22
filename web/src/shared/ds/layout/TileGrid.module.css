@@ -136,10 +136,9 @@ and gap that fits, up to the most the board takes.
 }
 
 /*
-A row is never shorter than the unit the tiles were drawn at, so what is in
-a tile is never squeezed out of it. It grows with its cells up to a bit
-over one unit, and on a screen that does not scroll the rows share what
-height is left inside that range. A board taller than the screen scrolls.
+Where the tiles stack, a row is never shorter than the unit the tiles were
+drawn at, so what is in a tile is never squeezed out of it, and it grows with
+its cells up to a bit over one unit. The page scrolls.
 */
 .grid[data-fill][data-rows='fit'] {
   grid-auto-rows: minmax(
@@ -153,11 +152,53 @@ height is left inside that range. A board taller than the screen scrolls.
   grid-auto-rows: minmax(var(--tile-unit), min-content);
 }
 
-@media (min-width: 75em) {
-  .room[data-rows='fit'] {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
+.grid[data-fill] {
+  position: relative;
+}
+
+/* One unit tall and one cell wide, never seen: what the grid reads them from. */
+.unit {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  width: var(--tile-cell);
+  height: var(--tile-unit);
+}
+
+/*
+On a window wider than tall (boardFit.ts FIT_QUERY) the board takes the room
+between the header and the dock and no more. The grid's rows are worked out
+to fill it (--row-fit); a board with more rows than fit scrolls inside it,
+coming to rest on a whole row, so the dock never cuts a tile. The edge round
+it is room for a tile's count, which sits over its corner.
+*/
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  .room[data-board] {
+    --room-edge: var(--mantine-spacing-sm);
+
+    flex: 1 1 0;
+    width: auto;
+    min-height: 0;
+    margin: calc(var(--room-edge) * -1);
+    padding: var(--room-edge);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y mandatory;
+    scroll-padding-block: var(--room-edge);
+    scrollbar-width: thin;
+  }
+
+  .grid[data-fill] > * {
+    scroll-snap-align: start;
+  }
+
+  .grid[data-fill][data-fitted] {
+    grid-auto-rows: var(--row-fit);
+  }
+
+  /* A tile as tall as its content still gets its height: that row grows, and the board scrolls if it must. */
+  .grid[data-fill][data-fitted]:has(> [data-grows]) {
+    grid-auto-rows: minmax(var(--row-fit), min-content);
   }
 }
 

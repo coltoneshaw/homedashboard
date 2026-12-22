@@ -128,11 +128,11 @@ export function Screen({ children, people, ...frame }: Frame) {
       <WallScreen
         nav={dock}
         preset={preset}
+        status={<SoundChip />}
         tools={
           <>
             <UpdateButton />
             <NumbersEye />
-            <SoundChip />
             <SchemeToggle />
             <ParentButton />
             <LockButton />

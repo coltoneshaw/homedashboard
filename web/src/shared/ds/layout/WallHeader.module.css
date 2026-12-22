@@ -1,0 +1,6 @@
+/* The greeting does not fit beside the clock on the narrowest phones: the lights still say it. */
+@media (max-width: 23em) {
+  .greeting {
+    display: none;
+  }
+}

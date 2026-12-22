@@ -1,0 +1,59 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderUi } from '@/test/renderUi';
+import { Button } from '../base/Button';
+import { HeaderRow } from './HeaderRow';
+
+// jsdom lays nothing out: every control is 120px wide, the row this wide.
+function widths(row: number) {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(row);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function draw() {
+  renderUi(
+    <HeaderRow
+      room={10}
+      lead={<h1>Goals</h1>}
+      tools={
+        <>
+          <Button>Add goal</Button>
+          <Button>Arrange</Button>
+        </>
+      }
+    />,
+  );
+}
+
+describe('HeaderRow', () => {
+  it.each([
+    ['a wide window keeps the controls in the row', 1400, false],
+    ['a narrow one folds them under More', 320, true],
+  ])('%s', (_name, row, isFolded) => {
+    widths(row);
+    draw();
+    expect(screen.queryByRole('button', { name: 'More' }) !== null).toBe(isFolded);
+    // Folded and closed, the controls are not there to reach until More is tapped.
+    expect(screen.queryByRole('button', { name: 'Arrange' }) === null).toBe(isFolded);
+  });
+
+  it('More opens the controls and Escape closes them', async () => {
+    widths(320);
+    draw();
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: 'More' })).toContainElement(
+      screen.getByRole('button', { name: 'Add goal' }),
+    );
+    await userEvent.keyboard('{Escape}');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveFocus();
+  });
+});

@@ -5,6 +5,7 @@ import { IconButton } from '../base/IconButton';
 import { Title } from '../base/Title';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
+import { HeaderRow } from './HeaderRow';
 import { useHeaderTools } from './headerTools';
 import classes from './PageBar.module.css';
 
@@ -34,47 +35,48 @@ interface PageBarProperties {
 The top of an inner screen: where you are, the way back, and what you can do here.
 */
 export function PageBar({ title, onBack, crumbs = [], controls, actions }: PageBarProperties) {
-  const tools = useHeaderTools();
+  const shell = useHeaderTools();
   return (
-    <Group
-      justify="space-between"
-      align="center"
-      gap="lg"
-      className={controls ? pick(classes, 'stacked') : undefined}
-    >
-      <Group
-        gap="md"
-        wrap="nowrap"
-        miw={0}
-        className={controls ? pick(classes, 'stacked') : undefined}
-      >
-        {onBack ? (
-          <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
-        ) : null}
-        <Stack gap={0} miw={0}>
-          {crumbs.length > 0 ? (
-            <Breadcrumbs component="nav" aria-label="You are in" separator="›">
-              {crumbs.map((crumb) => (
-                <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
-                  <Text size="sm" tone="quiet" truncate="end">
-                    {crumb.label}
-                  </Text>
-                </UnstyledButton>
-              ))}
-            </Breadcrumbs>
+    <HeaderRow
+      room={onBack ? 12 : 9}
+      lead={
+        <Group
+          gap="md"
+          wrap="nowrap"
+          miw={0}
+          className={controls ? pick(classes, 'stacked') : undefined}
+        >
+          {onBack ? (
+            <IconButton kind="quiet" size="lg" label="Back" onClick={onBack} icon={IconArrowLeft} />
           ) : null}
-          <Title order={2} phone="pageTitle" lineClamp={1}>
-            {title}
-          </Title>
-        </Stack>
-        {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
-      </Group>
-      {actions || tools ? (
-        <Group gap="sm">
-          {actions}
-          {tools}
+          <Stack gap={0} miw={0}>
+            {crumbs.length > 0 ? (
+              <Breadcrumbs component="nav" aria-label="You are in" separator="›">
+                {crumbs.map((crumb) => (
+                  <UnstyledButton key={crumb.label} onClick={crumb.onOpen}>
+                    <Text size="sm" tone="quiet" truncate="end">
+                      {crumb.label}
+                    </Text>
+                  </UnstyledButton>
+                ))}
+              </Breadcrumbs>
+            ) : null}
+            <Title order={2} phone="pageTitle" lineClamp={1}>
+              {title}
+            </Title>
+          </Stack>
+          {controls ? <div className={pick(classes, 'controls')}>{controls}</div> : null}
         </Group>
-      ) : null}
-    </Group>
+      }
+      status={shell.status}
+      tools={
+        actions || shell.tools ? (
+          <>
+            {actions}
+            {shell.tools}
+          </>
+        ) : undefined
+      }
+    />
   );
 }

@@ -56,6 +56,48 @@ last tile sits wholly above the fade.
   }
 }
 
+/*
+On a window wider than tall (boardFit.ts FIT_QUERY) the screen is exactly as
+tall as the window and the dock sits in its flow at the bottom, so a board
+has the room between the header and the dock to fit its rows into. A part
+of the page that holds a board takes that room. A screen with more on it
+than fits and no board scrolls inside the window, under the dock, which
+holds to the window's bottom; its room is only the fade.
+*/
+@media (orientation: landscape) and (min-width: 56.25em) and (min-height: 35em) {
+  .screen {
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .screen > :has([data-board]) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .room {
+    height: var(
+      --dock-fade
+    ) !important; /* beats the measured height set inline for the fixed band */
+    margin-top: 0;
+  }
+
+  .band {
+    position: sticky;
+    margin-top: auto;
+    padding-inline: 0;
+  }
+
+  /* A board ends above the dock and never runs under it: no room and no fade. */
+  .screen:has([data-board]) .room,
+  .screen:has([data-board]) .band::before {
+    display: none;
+  }
+}
+
 /* On the wall the screen is exactly as tall as the glass, so a fitted board has a height to share out. A screen with more on it than fits scrolls inside the glass, under the dock, which holds to the glass's bottom. */
 @media (min-width: 120em) {
   .screen {

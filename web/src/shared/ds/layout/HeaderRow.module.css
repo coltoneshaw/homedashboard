@@ -1,0 +1,57 @@
+/* One row, never two: the lead shrinks, the controls fold. */
+.row {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+.lead {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.status,
+.more {
+  flex: none;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.tools > * {
+  flex: none;
+}
+
+/*
+Folded, the controls are a small panel under More. It stays laid out while
+closed (only hidden), so the row can still tell how wide the controls are
+and unfold them when the window grows.
+*/
+.row[data-folded] .tools {
+  position: absolute;
+  top: calc(100% + var(--mantine-spacing-xs));
+  right: 0;
+  z-index: var(--mantine-z-index-popover);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  width: max-content;
+  max-width: 100%;
+  padding: var(--mantine-spacing-sm);
+  visibility: hidden;
+  background: var(--mantine-color-body);
+  border: var(--wall-border-width) solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: var(--mantine-shadow-md);
+}
+
+.row[data-folded] .tools[data-open] {
+  visibility: visible;
+}

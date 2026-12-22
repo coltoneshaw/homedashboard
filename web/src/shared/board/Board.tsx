@@ -290,7 +290,22 @@ export function Board({
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : { most, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+          : {
+              most,
+              rows: rows === 'fit' ? 'fit' : 'fixed',
+              ...(canAdd && {
+                spare: (
+                  <AddSquare
+                    onOpen={() => {
+                      setIsPicking(true);
+                    }}
+                  />
+                ),
+              }),
+              sizes: shown
+                .filter((placement) => registry.widget(placement.widget))
+                .map((placement) => placement.size),
+            })}
       >
         {shown.map((placement) => {
           const index = items.indexOf(placement);
@@ -307,7 +322,7 @@ export function Board({
             />
           ) : null;
         })}
-        {canAdd ? (
+        {canAdd && layout.grid ? (
           <AddSquare
             onOpen={() => {
               setIsPicking(true);

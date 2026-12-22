@@ -63,17 +63,17 @@ function ui() {
 }
 
 describe('SoundHost', () => {
-  it('before any touch shows the unlock card and the chime as a picture only', async () => {
+  it('before any touch says a tap turns sound on and shows the chime as a picture only', async () => {
     serve();
     ui();
     expect(await screen.findByText('Tap anywhere to turn on sound')).toBeVisible();
     expect(await screen.findByRole('status', { name: 'Coming up: Piano with Wren' })).toBeVisible();
     expect(screen.getByText(/Shown without a sound/)).toBeVisible();
-    expect(screen.getByText('Sound off until touched')).toBeVisible();
+    expect(screen.getByRole('status', { name: 'Tap anywhere to turn on sound' })).toBeVisible();
     expect(played.count).toBe(0);
   });
 
-  it('after a touch the unlock card goes and the chime sounds once', async () => {
+  it('after a touch the pill says sound is on and the chime sounds once', async () => {
     serve();
     ui();
     await screen.findByText('Tap anywhere to turn on sound');

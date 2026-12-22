@@ -13,6 +13,7 @@
 //   --pin   LAYOUT_PIN     a parent's PIN, default 1234 (the seed's Alex)
 //   --out   LAYOUT_OUT     the folder for report.json and report.txt
 //   --widths 2560,1920      override the widths
+//   --heights 600,1080      override the heights of the wide windows
 //   --pages /today,/money   override the pages (skips the GET /modules walk)
 //   --strict               exit 1 if any fault is found
 //
@@ -34,6 +35,17 @@
 //     (or of the screen's own scroll area on the wall), the dock's box is not
 //     fully inside the window. Checked at every width and again at two short
 //     heights, 600 and 700.
+//
+// Then, on windows wider than tall (16:9 at each of --heights), where a
+// board fits its window between the header and the dock:
+//  7. sliced: at the top and at every place the board comes to rest as it
+//     scrolls, a tile is partly under the dock, the window's bottom or the
+//     edge of the board's room, cut inside one of its rows. A tile of two or
+//     three rows cut on a row line (whole rows show) is listed apart, as
+//     "runs past the fold". A tile taller than the room is left out.
+//  8. unreachable: scrolled toward it as far as everything holding it goes,
+//     a tile still starts below what shows.
+//  9. header: the screen's header is taller than a fifth of the window.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -63,6 +75,10 @@ const widths = opt(
   '2560,1920,1600,1440,1280,1100,1024,900,768,600,480,390',
 )
   .split(',')
+  .map(Number);
+const heights = opt('heights', 'LAYOUT_HEIGHTS', '600,700,800,900,1080,1440')
+  .split(',')
+  .filter(Boolean)
   .map(Number);
 const heightFor = (width) => (width >= 1920 ? 1080 : width >= 1024 ? 800 : 844);
 if (!base || !code) {
@@ -237,6 +253,12 @@ function measure() {
     }
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
     else window.scrollTo(0, document.documentElement.scrollHeight);
+    // A board that fits its window scrolls inside its own room: that to its end too.
+    const holders = [];
+    for (let n = tiles[0].parentElement; n && n !== scroller; n = n.parentElement) {
+      if (/(auto|scroll)/.test(style(n).overflowY)) holders.push(n);
+    }
+    for (const el of holders) el.scrollTop = el.scrollHeight;
     const d = box(dock);
     const last = tiles.reduce((best, el) => (box(el).bottom > box(best).bottom ? el : best));
     const l = box(last);
@@ -245,6 +267,7 @@ function measure() {
     if (across > 2 && down > 2) {
       add(nameOf(last), `covered by the dock by ${px(down)}px at the end of the page`);
     }
+    for (const el of holders) el.scrollTop = 0;
     if (scroller) scroller.scrollTop = 0;
     window.scrollTo(0, 0);
   }
@@ -285,6 +308,134 @@ function measureDock() {
   if (scroller) scroller.scrollTop = 0;
   window.scrollTo(0, 0);
   return faults;
+}
+
+// Runs in the page on a wide window. Returns the fold faults as { tile, fault } rows.
+async function measureFold() {
+  const faults = [];
+  const add = (tile, fault) => faults.push({ tile, fault });
+  const box = (el) => el.getBoundingClientRect();
+  const px = (n) => Math.round(n);
+  const settle = () => new Promise((done) => setTimeout(done, 200));
+  const tiles = [...document.querySelectorAll('[class*="_tile_"]')].filter(
+    (el) => el.querySelector(':scope > *') && box(el).height > 0,
+  );
+  const nameOf = (tile) => {
+    const text =
+      (tile.innerText || '')
+        .split('\n')
+        .map((line) => line.trim())
+        .find((line) => line && !/^\d+$/.test(line)) ?? '';
+    return `#${tiles.indexOf(tile) + 1} ${text.slice(0, 40) || '(no text)'}`;
+  };
+
+  // 9. the header against the window
+  const header = document.querySelector('[data-screen-header]');
+  if (header) {
+    const tall = box(header).height;
+    if (tall > innerHeight / 5) {
+      add('(header)', `header ${px(tall)}px is over a fifth of the ${innerHeight}px window`);
+    }
+  }
+  if (tiles.length === 0) return { faults, tiles: 0 };
+
+  // What scrolls the tiles: the board's room, a screen that scrolls, or the page.
+  const scrolls = (el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+  let scroller = document.scrollingElement;
+  for (let n = tiles[0].parentElement; n && n !== document.body; n = n.parentElement) {
+    if (scrolls(n) && n.scrollHeight > n.clientHeight + 1) {
+      scroller = n;
+      break;
+    }
+  }
+  const room = document.querySelector('[data-board]');
+  const dock = document.querySelector('nav[aria-label="Screens"]');
+  const edge = (el) => {
+    const s = getComputedStyle(el);
+    return {
+      top: Number.parseFloat(s.paddingTop) || 0,
+      bottom: Number.parseFloat(s.paddingBottom) || 0,
+    };
+  };
+  const shows = () => {
+    let top = 0;
+    let bottom = innerHeight;
+    if (dock) bottom = Math.min(bottom, box(dock).top);
+    if (room && scrolls(room)) {
+      const r = box(room);
+      const pad = edge(room);
+      top = Math.max(top, r.top + pad.top);
+      bottom = Math.min(bottom, r.bottom - pad.bottom);
+    }
+    return { top, bottom };
+  };
+  // Is this line across a tile where one of its grid's rows ends? A tile of
+  // two or three rows can run past the fold on a row line: whole rows show.
+  const isRowLine = (tile, y) => {
+    const grid = tile.parentElement;
+    const s = getComputedStyle(grid);
+    if (!/grid/.test(s.display)) return false;
+    const gap = Number.parseFloat(s.rowGap) || 0;
+    let at = box(grid).top + (Number.parseFloat(s.paddingTop) || 0);
+    for (const track of s.gridTemplateRows.split(' ')) {
+      at += Number.parseFloat(track) || 0;
+      if (y >= at - 3 && y <= at + gap + 3) return true;
+      at += gap;
+    }
+    return false;
+  };
+  const check = (where) => {
+    const { top, bottom } = shows();
+    for (const tile of tiles) {
+      const r = box(tile);
+      if (r.height > bottom - top + 2) continue;
+      const isSeen = r.bottom > top + 2 && r.top < bottom - 2;
+      const isWhole = r.top >= top - 2 && r.bottom <= bottom + 2;
+      if (!isSeen || isWhole) continue;
+      const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+      const cut = r.bottom > bottom + 2 ? bottom : top;
+      if (isRowLine(tile, cut)) {
+        add(
+          nameOf(tile),
+          `runs past the fold on a row line ${where}: ${px(seen)} of ${px(r.height)}px show`,
+        );
+      } else {
+        add(nameOf(tile), `sliced at rest ${where}: ${px(seen)} of ${px(r.height)}px show`);
+      }
+    }
+  };
+
+  // 7. sliced at the top and wherever it comes to rest
+  scroller.scrollTo(0, 0);
+  await settle();
+  check('at the top');
+  for (let step = 0; step < 40; step++) {
+    const before = scroller.scrollTop;
+    const { top, bottom } = shows();
+    scroller.scrollBy(0, Math.max(1, bottom - top - 4));
+    await settle();
+    if (scroller.scrollTop <= before) break;
+    check(`scrolled ${px(scroller.scrollTop)}px`);
+  }
+
+  // 8. unreachable: scrolled as far toward it as everything holding it goes,
+  // a tile that still starts below what shows
+  // Snapping decides where a board rests, not what it can reach: off while this looks.
+  const free = document.createElement('style');
+  free.textContent = '* { scroll-snap-type: none !important; }';
+  document.head.append(free);
+  for (const tile of tiles) {
+    tile.scrollIntoView({ block: 'end' });
+    await settle();
+    const { bottom } = shows();
+    const r = box(tile);
+    if (r.top > bottom - 2) {
+      add(nameOf(tile), `unreachable: ${px(r.top - bottom)}px below what shows`);
+    }
+  }
+  free.remove();
+  scroller.scrollTo(0, 0);
+  return { faults, tiles: tiles.length };
 }
 
 const rows = [];
@@ -359,6 +510,10 @@ try {
       try {
         await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
         await page.waitForTimeout(1000);
+        // Two frames more, so what is measured is what was laid out after the last change.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
         const found = await page.evaluate(measure);
         for (const f of await page.evaluate(measureDock)) found.faults.push(f);
         if (found.tiles === 0) {
@@ -394,6 +549,32 @@ try {
       await short.close();
     }
   }
+
+  // The wide windows: a board fits between the header and the dock.
+  for (const height of heights) {
+    const width = Math.round((height * 16) / 9);
+    const context = await browser.newContext({ storageState: state, viewport: { width, height } });
+    const page = await context.newPage();
+    for (const path of pages) {
+      try {
+        await page.goto(`${base}${path}`, { waitUntil: 'networkidle', timeout: 20000 });
+        await page.waitForTimeout(400);
+        // Two frames more, so what is measured is what was laid out after the last change.
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        const found = await page.evaluate(measureFold);
+        for (const f of found.faults) rows.push({ page: path, width: `${width}x${height}`, ...f });
+      } catch (error) {
+        errors.push({
+          page: path,
+          width: `${width}x${height}`,
+          error: String(error).split('\n')[0],
+        });
+      }
+    }
+    await context.close();
+  }
 } finally {
   await browser.close();
 }
@@ -411,7 +592,15 @@ const kindOf = (fault) =>
         ? 'truncated'
         : fault.startsWith('scrolls sideways')
           ? 'sideways'
-          : 'dock';
+          : fault.startsWith('sliced at rest')
+            ? 'sliced'
+            : fault.startsWith('runs past the fold')
+              ? 'runs past on a row line'
+              : fault.startsWith('unreachable')
+                ? 'unreachable'
+                : fault.startsWith('header')
+                  ? 'header'
+                  : 'dock';
 const byKind = {};
 const byWidth = {};
 for (const r of unique) {
@@ -421,6 +610,7 @@ for (const r of unique) {
 const report = {
   base,
   widths,
+  heights,
   pages: pagesSeen,
   total: unique.length,
   byKind,
@@ -441,6 +631,10 @@ const lines = [
       .join(', ') || 'none'
   }`,
   `by width: ${widths.map((w) => `${w}:${byWidth[w] ?? 0}`).join(' ')}`,
+  `wide windows: ${heights
+    .map((h) => `${Math.round((h * 16) / 9)}x${h}`)
+    .map((w) => `${w}:${byWidth[w] ?? 0}`)
+    .join(' ')}`,
   ...(errors.length ? [`pages that did not load: ${errors.length}`] : []),
   '',
   `${cell('page', 22)} ${cell('width', 5)} ${cell('tile', 34)} fault`,
@@ -449,6 +643,6 @@ const lines = [
   ),
 ];
 writeFileSync(join(outDir, 'report.txt'), `${lines.join('\n')}\n`);
-console.log(lines.slice(0, 4 + (errors.length ? 1 : 0)).join('\n'));
+console.log(lines.slice(0, 5 + (errors.length ? 1 : 0)).join('\n'));
 console.log(`report: ${join(outDir, 'report.json')} and report.txt`);
 if (strict && unique.length > 0) process.exit(1);
