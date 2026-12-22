@@ -770,7 +770,7 @@ func (s *Service) Key() string { return "goal" }
 func (s *Service) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
 
 // SetDone ticks or un-ticks a goal week item.
-func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal) (home.TodoChange, error) {
+func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ int64, _ auth.Principal) (home.TodoChange, error) {
 	return home.TodoChange{}, fmt.Errorf("goals: todo %q: %w", id, store.ErrNotFound)
 }
 

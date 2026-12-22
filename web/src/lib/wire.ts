@@ -2121,6 +2121,15 @@ export interface Todo {
    */
   stars: number /* int */;
   note: string;
+  /**
+   * IsPersonNeeded says a tick must be somebody's: ask who it is first.
+   */
+  isPersonNeeded: boolean;
+  /**
+   * OwnerIDs are the people it belongs to equally; any of them completes
+   * it. Empty for a to-do with one person.
+   */
+  ownerIds: number /* int64 */[];
 }
 /**
  * TodoList is the answer from GET /api/v1/todos.
