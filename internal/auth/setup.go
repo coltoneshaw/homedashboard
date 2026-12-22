@@ -33,6 +33,11 @@ const (
 	SetupAddressWindow = 15 * time.Minute
 	// SetupCodeTries wrong codes, from anywhere, kill the live code.
 	SetupCodeTries = 20
+	// SetupPINTries wrong PINs for an existing parent, from anywhere, kill the
+	// live code. A wrong PIN after a right code is a sharper signal than a
+	// blind code guess, so the cap is small. There is no screen yet, so there
+	// is no per-screen PIN throttle to count against: the code is the throttle.
+	SetupPINTries = 5
 	// SetupEvery is how often the server looks again at whether to print a
 	// code.
 	SetupEvery = time.Minute
@@ -68,6 +73,8 @@ var (
 	ErrSetupWrongPIN = errors.New("auth: wrong PIN")
 	// ErrSetupName is a first parent with no name.
 	ErrSetupName = errors.New("auth: a parent needs a name")
+	// ErrSetupDeviceName is a screen with no name.
+	ErrSetupDeviceName = errors.New("auth: a screen needs a name")
 	// ErrSetupPersonTaken and ErrSetupDeviceTaken are a name someone or some
 	// screen already has.
 	ErrSetupPersonTaken = errors.New("auth: someone already has that name")
@@ -87,6 +94,10 @@ type setupState struct {
 	// until it lapses and a fresh one is issued.
 	dead  bool
 	wrong int
+	// wrongPINs counts PINs tried against the live code, reserved before the
+	// PIN is looked at so that guesses made at once cannot all slip under the
+	// cap.
+	wrongPINs int
 	// dummy is compared against when there is no live code, so how long an
 	// answer takes does not say whether one exists.
 	dummy [sha256.Size]byte
@@ -125,7 +136,7 @@ func (st *setupState) live(now time.Time) bool {
 func (st *setupState) forget() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	st.issued, st.dead, st.wrong = false, false, 0
+	st.issued, st.dead, st.wrong, st.wrongPINs = false, false, 0, 0
 	st.hash = [sha256.Size]byte{}
 }
 
@@ -143,7 +154,7 @@ func (st *setupState) issue(now time.Time) (code string, until time.Time, ok boo
 		return "", time.Time{}, false, err
 	}
 	st.hash = sha256.Sum256([]byte(raw))
-	st.issued, st.dead, st.wrong = true, false, 0
+	st.issued, st.dead, st.wrong, st.wrongPINs = true, false, 0, 0
 	st.expires = now.Add(SetupCodeLife)
 	return raw, st.expires, true, nil
 }
@@ -178,12 +189,52 @@ func (st *setupState) fail(now time.Time, addr netip.Addr) {
 	st.count(now, setupKey(addr), false)
 }
 
+// reservePIN counts a PIN try before the PIN is looked at, against the
+// address and the live code. False when the code is not live or this try is
+// past the cap: the code is then dead. refundPIN gives the try back when the
+// PIN turns out right; failPIN settles a wrong one.
+func (st *setupState) reservePIN(now time.Time, addr netip.Addr) bool {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	key := setupKey(addr)
+	if !st.live(now) {
+		st.count(now, key, false)
+		return false
+	}
+	st.wrongPINs++
+	st.count(now, key, false)
+	if st.wrongPINs > SetupPINTries {
+		st.dead = true
+		return false
+	}
+	return true
+}
+
+// refundPIN takes back a reserved try whose PIN was right.
+func (st *setupState) refundPIN(now time.Time, addr netip.Addr) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.wrongPINs = max(st.wrongPINs-1, 0)
+	if w := st.window(now, setupKey(addr)); w != nil {
+		w.failures = max(w.failures-1, 0)
+	}
+}
+
+// failPIN settles a reserved try as wrong: the code dies at SetupPINTries.
+func (st *setupState) failPIN() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.wrongPINs >= SetupPINTries {
+		st.dead = true
+	}
+}
+
 // spend ends the live code: it worked once.
 func (st *setupState) spend() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.hash = [sha256.Size]byte{}
-	st.issued, st.dead, st.wrong = false, false, 0
+	st.issued, st.dead, st.wrong, st.wrongPINs = false, false, 0, 0
 }
 
 // window returns the address's current window, nil when it has none or it ran
@@ -356,6 +407,9 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 	if err := s.setupGate(ctx, addr, in.Code); err != nil {
 		return SetupResult{}, err
 	}
+	if strings.TrimSpace(in.DeviceName) == "" {
+		return SetupResult{}, ErrSetupDeviceName
+	}
 	mode, err := s.SetupModeNow(ctx)
 	if err != nil {
 		return SetupResult{}, err
@@ -367,14 +421,19 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 	)
 	switch mode {
 	case SetupExistingParent:
+		now := s.clk.Now()
+		if !s.setup.reservePIN(now, addr) {
+			return SetupResult{}, ErrSetupNotFound
+		}
 		whose, err := s.whose(ctx, in.PIN)
 		if err != nil {
 			return SetupResult{}, fmt.Errorf("auth: setup: %w", err)
 		}
 		if whose == nil || whose.Role != RoleParent {
-			s.setup.fail(s.clk.Now(), addr)
+			s.setup.failPIN()
 			return SetupResult{}, ErrSetupWrongPIN
 		}
+		s.setup.refundPIN(now, addr)
 		existing = whose
 	default:
 		if strings.TrimSpace(in.Name) == "" {

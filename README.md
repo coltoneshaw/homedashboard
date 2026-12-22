@@ -68,7 +68,7 @@ Setup code: K7QM-3XPD-HR4T. Works once, until 19:05. Open https://dashboard.exam
 
 In a container that line is the boot log (`docker compose logs app`, or `kubectl logs` under Kubernetes); run as a binary it is the terminal. Open the address in a browser, choose "First time?" and type the code. On a fresh install you then name yourself and pick a PIN, which makes the first parent; if a parent with a PIN already exists, or every screen was removed later, you type that parent's PIN instead. The browser becomes a screen and you land signed in, ready to add the others in Admin.
 
-The code is made by the binary and kept in memory only, hashed. It is never written to a log handler, the database, an error or a response, so the one line above is the only place it exists. It works once and for an hour; a restart prints a new one and kills the old. It cannot exist while any screen is enrolled, and one printed before a screen was added is refused afterward. Guessing is limited to 5 wrong codes per address in 15 minutes, and 20 wrong codes in all kill the code until the next one is printed.
+The code is made by the binary and kept in memory only, hashed. It is never written to a log handler, the database, an error or a response, so the one line above is the only place it exists. It works once and for an hour; a restart prints a new one and kills the old. It cannot exist while any screen is enrolled, and one printed before a screen was added is refused afterward. Guessing is limited to 5 wrong codes per address in 15 minutes, 20 wrong codes in all kill the code until the next one is printed, and so do 5 wrong parent PINs.
 
 **Two commands on the host** make the first parent and screen without a code:
 

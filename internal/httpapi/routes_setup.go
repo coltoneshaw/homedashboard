@@ -89,6 +89,8 @@ func (s *Server) finishSetup(ctx context.Context, in *struct{ Body wire.SetupInp
 		return nil, huma.Error401Unauthorized("Wrong PIN.")
 	case errors.Is(err, auth.ErrSetupName):
 		return nil, kit.Invalid("Name cannot be blank.")
+	case errors.Is(err, auth.ErrSetupDeviceName):
+		return nil, kit.Invalid("The screen needs a name.")
 	case errors.Is(err, auth.ErrInvalidPIN):
 		return nil, kit.Invalid("A PIN is 4 to 8 digits.")
 	case errors.Is(err, auth.ErrPinTaken):

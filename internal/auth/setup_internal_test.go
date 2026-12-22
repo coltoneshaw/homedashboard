@@ -171,3 +171,34 @@ func TestSetupAddressTableIsBounded(t *testing.T) {
 		t.Fatalf("%d addresses held", len(st.addrs))
 	}
 }
+
+func TestSetupPINReservations(t *testing.T) {
+	t.Parallel()
+	a := netip.MustParseAddr("203.0.113.1")
+	st, code := issued(t)
+	for i := range SetupPINTries {
+		if !st.reservePIN(setupT0, netip.AddrFrom4([4]byte{10, 0, 0, byte(i)})) {
+			t.Fatalf("try %d was refused before the cap", i)
+		}
+		st.failPIN()
+	}
+	// The cap is reached: the code is dead, a right code from anywhere too.
+	if right, _ := st.try(setupT0, a, code); right {
+		t.Fatal("a code with five wrong PINs still works")
+	}
+	if st.reservePIN(setupT0, a) {
+		t.Fatal("a try was allowed on a dead code")
+	}
+
+	// A right PIN is given back, so it does not count toward the cap.
+	st, _ = issued(t)
+	for range 3 * SetupPINTries {
+		if !st.reservePIN(setupT0, a) {
+			t.Fatal("a right PIN used up the cap")
+		}
+		st.refundPIN(setupT0, a)
+	}
+	if st.wrongPINs != 0 {
+		t.Fatalf("wrongPINs %d", st.wrongPINs)
+	}
+}

@@ -317,6 +317,75 @@ func TestSetupWrongPINsCountTowardTheAddress(t *testing.T) {
 	}
 }
 
+// killedByPINs sets up a household with a parent who has a PIN, prints a
+// code, and sends wrong PINs from as many addresses as the cap, so the code
+// is dead.
+func killedByPINs(t *testing.T, w *setupWorld) string {
+	t.Helper()
+	if err := w.Auth.SetPIN(t.Context(), w.Person(t, "Alex").ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	code := w.mustPrint(t)
+	for i := range auth.SetupPINTries {
+		in := firstParentInput(code)
+		in.PIN = "1111"
+		apitest.WantStatus(t, finishSetup(t, browser(w.testServer, fmt.Sprintf("10.2.0.%d", i+1)), in), http.StatusUnauthorized)
+	}
+	return code
+}
+
+func TestWrongPINsFromManyAddressesKillTheCode(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	code := killedByPINs(t, w)
+	// A right PIN from a fresh address is refused: the code is dead, with the
+	// same 404 as any wrong code.
+	in := firstParentInput(code)
+	in.PIN = "2468"
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "192.0.2.50"), in), http.StatusNotFound)
+	apitest.WantStatus(t, checkSetup(t, browser(w.testServer, "192.0.2.51"), code), http.StatusNotFound)
+	if devices, _ := w.DB.DeviceList(t.Context()); len(devices) != 0 {
+		t.Fatalf("a dead code made a device: %+v", devices)
+	}
+	// It stays dead until it lapses; then a fresh code works with the right PIN.
+	if again, _ := w.print(t); again != "" {
+		t.Fatal("a fresh code was printed before the dead one lapsed")
+	}
+	w.Clock.Advance(auth.SetupCodeLife)
+	fresh := w.mustPrint(t)
+	in.SetupCode = fresh
+	apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "192.0.2.52"), in), http.StatusCreated)
+}
+
+func TestWrongPINsAtOnceCannotSlipUnderTheCap(t *testing.T) {
+	t.Parallel()
+	w := newSetupWorld(t)
+	if err := w.Auth.SetPIN(t.Context(), w.Person(t, "Alex").ID, "2468"); err != nil {
+		t.Fatal(err)
+	}
+	code := w.mustPrint(t)
+	const tries = 16
+	statuses := make([]int, tries)
+	var wg sync.WaitGroup
+	for i := range tries {
+		wg.Go(func() {
+			in := firstParentInput(code)
+			in.PIN = fmt.Sprintf("%04d", 1000+i)
+			statuses[i] = finishSetup(t, browser(w.testServer, fmt.Sprintf("10.3.0.%d", i+1)), in).StatusCode
+		})
+	}
+	wg.Wait()
+	wrong := 0
+	for _, s := range statuses {
+		if s == http.StatusUnauthorized {
+			wrong++
+		}
+	}
+	if wrong > auth.SetupPINTries {
+		t.Fatalf("%d wrong PINs were looked at, the cap is %d: %v", wrong, auth.SetupPINTries, statuses)
+	}
+}
+
 func TestSetupAnswersAreUniform(t *testing.T) {
 	t.Parallel()
 	type answer struct {
@@ -355,6 +424,7 @@ func TestSetupAnswersAreUniform(t *testing.T) {
 			apitest.WantStatus(t, finishSetup(t, browser(w.testServer, "198.51.100.1"), firstParentInput(code)), http.StatusCreated)
 			return code
 		}},
+		{"a code killed by wrong PINs", killedByPINs},
 		{"a dead code", func(t *testing.T, w *setupWorld) string {
 			code := w.mustPrint(t)
 			for i := range auth.SetupCodeTries {
@@ -514,6 +584,7 @@ func TestSetupFieldsAfterTheCode(t *testing.T) {
 		{"no name for a new parent", func(in *wire.SetupInput) { in.Name = "" }, http.StatusUnprocessableEntity},
 		{"a PIN that is not digits", func(in *wire.SetupInput) { in.PIN = "12ab" }, http.StatusUnprocessableEntity},
 		{"a kind that is not one", func(in *wire.SetupInput) { in.Kind = "phone" }, http.StatusUnprocessableEntity},
+		{"a screen name of spaces", func(in *wire.SetupInput) { in.DeviceName = "   " }, http.StatusUnprocessableEntity},
 		{"a code too short", func(in *wire.SetupInput) { in.SetupCode = "K7QM" }, http.StatusUnprocessableEntity},
 		{"all good", func(*wire.SetupInput) {}, http.StatusCreated},
 	} {
