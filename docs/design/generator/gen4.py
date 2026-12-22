@@ -8,7 +8,7 @@ def today():
         g+=f('<a href="[[href]]" style="grid-row:[[r]];grid-column:1;display:flex;align-items:center;gap:14px;height:100px">[[av]]<span style="display:flex;flex-direction:column;gap:2px"><span style="@FD@font-size:30px;font-weight:700;line-height:1.1">[[n]]</span><span style="font-size:19px;font-weight:700;color:@MUTE@">[[sub]]</span></span></a>',href=href,r=r+2,av=av(l,'@'+k+'@',68),n=n,sub=sub)
         g+=f('<span style="grid-row:[[r]];grid-column:2 / span 14;height:100px;border-radius:22px;background:@BG@"></span>',r=r+2)
     EV='<span style="grid-row:[[r]];grid-column:[[c]] / span [[sp]];height:78px;box-sizing:border-box;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:0 12px;border:[[bw]] solid @INK@;border-radius:16px;background:[[bg]];line-height:1.15;overflow:hidden;white-space:nowrap"><span style="font-size:21px;font-weight:800">[[t]]</span><span style="font-size:18px;font-weight:700">[[tm]]</span></span>'
-    for r,c,sp,t,tm,bg,bw in [(0,10,2,'Pickup','3:00','@c@','3px'),(0,15,1,'Bulls','8:00','@c@','3px'),(1,3,2,'Drop-off','8:15','@h@','3px'),(1,7,2,'Run · 3 miles','12:00','@h@','3px'),
+    for r,c,sp,t,tm,bg,bw in [(0,10,2,'Pickup','3:00','@c@','3px'),(0,15,1,'Game','8:00','@c@','3px'),(1,3,2,'Drop-off','8:15','@h@','3px'),(1,7,2,'Run · 3 miles','12:00','@h@','3px'),
                               (2,3,7,'School','8:00 to 3:00','#fff','2px'),(2,12,1,'BJJ','5:00','@p@','3px'),(3,3,7,'School','8:00 to 3:00','#fff','2px'),(3,12,1,'BJJ','5:00','@k@','3px')]:
         g+=f(EV,r=r+2,c=c,sp=sp,t=t,tm=tm,bg=bg,bw=bw)
     g+='<span style="grid-row:2 / span 4;grid-column:13 / span 2;align-self:stretch;box-sizing:border-box;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:3px solid @INK@;border-radius:22px;background:@f@"><span style="@FD@font-size:32px;font-weight:700">Dinner</span><span style="font-size:20px;font-weight:800">at 6:00</span></span>'
@@ -17,7 +17,7 @@ def today():
         '<div style="display:flex;align-items:center;justify-content:space-between;height:28px"><span style="@LABEL@">Everyone\'s day</span><span style="font-size:19px;font-weight:700;color:@MUTE@">Red line is now · tap a face for your own day</span></div>'+g+'</div>')
     DAYS=[('Mon','14',[('BJJ 5:00','pk')],'Chicken fajitas','30 minutes',0,1),('Tue','15',[('Appointment 4:30','p')],'Crock pot pulled pork','Start by 9 am',1,0),('Wed','16',[('Alex away','c'),('BJJ 5:00','pk')],'Pasta bake','45 minutes',0,0),
           ('Thu','17',[('Alex away','c')],'Leftovers','Nothing to cook',0,0),('Fri','18',[('Early dismissal','pk'),('Alex home','c'),('Family fun night','f')],'Pizza and a movie','Order by 5:30',0,0),
-          ('Sat','19',[('Garcias overnight','f')],'Burgers with the Garcias','Buy buns',1,0),('Sun','20',[('Cookies 12:00','f'),('Weekly reset','f')],'Not planned yet','Pick at reset',1,0)]
+          ('Sat','19',[('Friends overnight','f')],'Burgers with friends','Buy buns',1,0),('Sun','20',[('Cookies 12:00','f'),('Weekly reset','f')],'Not planned yet','Pick at reset',1,0)]
     cols=''
     for d,n,items,din,prep,flag,on in DAYS:
         its=''.join('<span style="display:flex;align-items:center;gap:6px;height:32px;flex-shrink:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden">'+dots(ks,14)+t+'</span>' for t,ks in items)
