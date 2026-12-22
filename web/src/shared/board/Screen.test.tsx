@@ -136,6 +136,6 @@ describe('Screen and the notices', () => {
     // What Bo has left today, and the one notice that is Bo's.
     expect(await screen.findByRole('link', { name: "Bo's day" })).toHaveTextContent('3');
     expect(screen.getByRole('link', { name: "Ada's day" })).toBeVisible();
-    expect(screen.queryByRole('link', { name: "Colton's day" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: "Alex's day" })).not.toBeInTheDocument();
   });
 });

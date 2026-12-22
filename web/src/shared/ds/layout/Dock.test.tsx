@@ -34,7 +34,7 @@ describe('Dock', () => {
 
   it('links each face to that person', () => {
     renderDock();
-    expect(screen.getByRole('link', { name: "Philip's day" })).toHaveAttribute('href', '/me/3');
+    expect(screen.getByRole('link', { name: "Fi's day" })).toHaveAttribute('href', '/me/3');
   });
 
   it('toggles reading aloud and starts talking', async () => {

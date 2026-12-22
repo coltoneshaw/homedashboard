@@ -9,7 +9,7 @@ spec:
       database: homedashboard
       owner: homedashboard
   storage:
-    # Placeholder: confirm the storage class and capacity with Colton.
+    # Placeholder: confirm the storage class and capacity with Alex.
     size: 10Gi
   # Backup placeholder: choose beekeeper's approved object store and CNPG
   # Barman Cloud plugin, then provide destination, credentials, retention,

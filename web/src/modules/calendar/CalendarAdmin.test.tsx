@@ -21,7 +21,7 @@ describe('CalendarAdmin', () => {
     expect(family).toHaveTextContent('Family');
     expect(family).toHaveTextContent('Everyone');
     expect(family).toHaveTextContent('Everything');
-    expect(family).toHaveTextContent('Colton');
+    expect(family).toHaveTextContent('Alex');
     expect(family).toHaveTextContent('88');
     expect(family).toHaveTextContent('Allowed');
     expect(work).toHaveTextContent('Hidden');

@@ -15,9 +15,9 @@ const madeBoards = "/api/v1/made-boards"
 func TestMadeBoardsFollowVisibility(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	philip, winston := ts.Person(t, "Philip"), ts.Person(t, "Winston")
+	fi, wren := ts.Person(t, "Fi"), ts.Person(t, "Wren")
 	parent, wall := ts.AsParent(t), ts.AsDevice(t)
-	kid, other := ts.AsPerson(t, philip.ID), ts.AsPerson(t, winston.ID)
+	kid, other := ts.AsPerson(t, fi.ID), ts.AsPerson(t, wren.ID)
 
 	// Making is a parent's alone.
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "Garden"}), http.StatusForbidden)
@@ -71,7 +71,7 @@ func TestMadeBoardsFollowVisibility(t *testing.T) {
 
 	// Give it to one child.
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/board.garden-plans",
-		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philip.ID}}), http.StatusOK)
+		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi.ID}}), http.StatusOK)
 	if got := list(kid); !slices.Equal(got, []string{"garden-plans"}) {
 		t.Fatalf("the named child: %v", got)
 	}
@@ -148,8 +148,8 @@ func TestMadeBoardEveryoneAtMakeTime(t *testing.T) {
 func TestRemovingABoardLeavesOtherDataAlone(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	philip := ts.Person(t, "Philip")
-	parent, kid := ts.AsParent(t), ts.AsPerson(t, philip.ID)
+	fi := ts.Person(t, "Fi")
+	parent, kid := ts.AsParent(t), ts.AsPerson(t, fi.ID)
 	a := apitest.Decode[wire.MadeBoard](t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "One", Everyone: true}))
 	b := apitest.Decode[wire.MadeBoard](t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: "Two", Everyone: true}))
 	in := wire.BoardInput{Items: []wire.BoardItem{{ID: "chores.mine", Widget: "chores.mine", Size: "2x2"}}}
