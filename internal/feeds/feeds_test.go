@@ -142,3 +142,34 @@ func TestSymbolsAreCleanedAndChecked(t *testing.T) {
 		t.Fatalf("empty: %+v", q)
 	}
 }
+
+func TestSwitchingToTheSampleDoesNotServeTheOldProvidersAnswer(t *testing.T) {
+	t.Parallel()
+	p := &stand{}
+	env := start(t, []source.News{p}, []source.Quotes{p})
+	n := get[wire.NewsHeadlines](t, env, "/api/v1/news/headlines?source=local&count=1", http.StatusOK)
+	if n.Headlines[0].Title != "One local" {
+		t.Fatalf("news: %+v", n)
+	}
+	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/modules/basics/settings",
+		map[string]any{"settings": map[string]any{"sample": true}}), http.StatusOK)
+	n = get[wire.NewsHeadlines](t, env, "/api/v1/news/headlines?source=local&count=1", http.StatusOK)
+	if n.Headlines[0].Title == "One local" {
+		t.Fatalf("the old provider's answer was served: %+v", n)
+	}
+}
+
+func TestQuotesAreCachedPerSymbol(t *testing.T) {
+	t.Parallel()
+	p := &stand{}
+	env := start(t, nil, []source.Quotes{p})
+	get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=AAPL,VTI", http.StatusOK)
+	get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=VTI,AAPL", http.StatusOK)
+	if got := p.calls.Load(); got != 1 {
+		t.Fatalf("%d calls, want 1", got)
+	}
+	q := get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=AAPL,KO", http.StatusOK)
+	if got := p.calls.Load(); got != 2 || len(q.Quotes) != 2 {
+		t.Fatalf("%d calls, %+v", got, q)
+	}
+}

@@ -17,6 +17,12 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 )
 
+// What a caller sends is not to be trusted. The feed id and the symbols come
+// from a tile's query, whoever is signed in can set them, and a provider
+// must treat them as plain text: encode them as query values or path
+// segments of a fixed host, and never build a host, a scheme or a path of
+// its own from them.
+
 // Headline is one story.
 type Headline struct {
 	// Title is the story's own headline.

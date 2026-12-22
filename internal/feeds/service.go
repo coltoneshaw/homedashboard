@@ -18,7 +18,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -83,7 +82,7 @@ type Service struct {
 	sample sample
 
 	newsCache   cache[[]source.Headline]
-	quotesCache cache[[]source.Quote]
+	quotesCache cache[source.Quote]
 }
 
 // New builds the service over the providers there are. None is built yet:
@@ -156,7 +155,7 @@ func (s *Service) getHeadlines(ctx context.Context, in *headlinesInput) (*headli
 		count = headlinesDefault
 	}
 	out := wire.NewsHeadlines{Source: feed, Headlines: []wire.NewsHeadline{}}
-	p, conn, err := s.pickNews(ctx, set)
+	p, conn, ns, err := s.pickNews(ctx, set)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -164,7 +163,7 @@ func (s *Service) getHeadlines(ctx context.Context, in *headlinesInput) (*headli
 		return &headlinesOutput{Body: out}, nil
 	}
 	out.Connected = true
-	got, at, stale, err := s.newsCache.get(ctx, s.deps.Clock.Now(), newsFresh, feed, func(ctx context.Context) ([]source.Headline, error) {
+	got, at, stale, err := s.newsCache.get(ctx, s.deps.Clock.Now(), newsFresh, ns+"|"+feed, func(ctx context.Context) ([]source.Headline, error) {
 		return p.Headlines(ctx, conn, feed, headlinesKept)
 	})
 	if err != nil {
@@ -203,7 +202,7 @@ func (s *Service) getQuotes(ctx context.Context, in *quotesInput) (*quotesOutput
 		}
 	}
 	out := wire.StockQuotes{Quotes: []wire.StockQuote{}}
-	p, conn, err := s.pickQuotes(ctx, set)
+	p, conn, ns, err := s.pickQuotes(ctx, set)
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
@@ -214,12 +213,34 @@ func (s *Service) getQuotes(ctx context.Context, in *quotesInput) (*quotesOutput
 	if len(symbols) == 0 {
 		return &quotesOutput{Body: out}, nil
 	}
-	key := strings.Join(symbols, ",")
-	got, at, stale, err := s.quotesCache.get(ctx, s.deps.Clock.Now(), quotesFresh, key, func(ctx context.Context) ([]source.Quote, error) {
-		return p.Quotes(ctx, conn, symbols)
+	// Each symbol is cached on its own, so the keys are real tickers.
+	keys := make([]string, len(symbols))
+	for i, sym := range symbols {
+		keys[i] = ns + "|" + sym
+	}
+	byKey, at, stale, err := s.quotesCache.getMany(ctx, s.deps.Clock.Now(), quotesFresh, keys, func(ctx context.Context, missing []string) (map[string]source.Quote, error) {
+		asked := make([]string, len(missing))
+		for i, k := range missing {
+			asked[i] = strings.TrimPrefix(k, ns+"|")
+		}
+		quotes, err := p.Quotes(ctx, conn, asked)
+		if err != nil {
+			return nil, err
+		}
+		m := make(map[string]source.Quote, len(quotes))
+		for _, q := range quotes {
+			m[ns+"|"+q.Symbol] = q
+		}
+		return m, nil
 	})
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	got := make([]source.Quote, 0, len(symbols))
+	for _, k := range keys {
+		if q, ok := byKey[k]; ok {
+			got = append(got, q)
+		}
 	}
 	out.Stale = stale
 	if !at.IsZero() {
@@ -276,80 +297,46 @@ func round(v float64, places int) float64 {
 }
 
 // pickNews finds the provider to ask: the sample when it is on, else the
-// first that is set up. nil when none is.
-func (s *Service) pickNews(ctx context.Context, set Settings) (source.News, *outside.Conn, error) {
+// first that is set up. nil when none is. The string names the pick, so
+// the cache never serves one provider's answer for another.
+func (s *Service) pickNews(ctx context.Context, set Settings) (source.News, *outside.Conn, string, error) {
 	if set.Sample {
-		return s.sample, nil, nil
+		return s.sample, nil, "sample", nil
 	}
 	for _, p := range s.news {
 		i, ok := p.Integration()
 		if !ok {
-			return p, nil, nil
+			return p, nil, fmt.Sprintf("%T", p), nil
 		}
 		conn, err := kit.Connect(ctx, s.deps, i.Key)
 		if errors.Is(err, outside.ErrNotConfigured) {
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, "", err
 		}
-		return p, conn, nil
+		return p, conn, i.Key, nil
 	}
-	return nil, nil, nil
+	return nil, nil, "", nil
 }
 
-func (s *Service) pickQuotes(ctx context.Context, set Settings) (source.Quotes, *outside.Conn, error) {
+func (s *Service) pickQuotes(ctx context.Context, set Settings) (source.Quotes, *outside.Conn, string, error) {
 	if set.Sample {
-		return s.sample, nil, nil
+		return s.sample, nil, "sample", nil
 	}
 	for _, p := range s.quotes {
 		i, ok := p.Integration()
 		if !ok {
-			return p, nil, nil
+			return p, nil, fmt.Sprintf("%T", p), nil
 		}
 		conn, err := kit.Connect(ctx, s.deps, i.Key)
 		if errors.Is(err, outside.ErrNotConfigured) {
 			continue
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, "", err
 		}
-		return p, conn, nil
+		return p, conn, i.Key, nil
 	}
-	return nil, nil, nil
-}
-
-// cache keeps the last good answer for each key. One read at a time per
-// cache, so a wall of screens asking at once makes one call to the provider.
-type cache[T any] struct {
-	mu      sync.Mutex
-	entries map[string]entry[T]
-}
-
-type entry[T any] struct {
-	value T
-	at    time.Time
-}
-
-// get returns the cached answer when it is younger than fresh, else asks
-// fetch. When fetch fails and there is an older answer, that is returned as
-// stale; with none the error is.
-func (c *cache[T]) get(ctx context.Context, now time.Time, fresh time.Duration, key string, fetch func(context.Context) (T, error)) (value T, at time.Time, stale bool, err error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if e, ok := c.entries[key]; ok && now.Sub(e.at) < fresh {
-		return e.value, e.at, false, nil
-	}
-	v, err := fetch(ctx)
-	if err != nil {
-		if e, ok := c.entries[key]; ok {
-			return e.value, e.at, true, nil
-		}
-		return value, at, false, err
-	}
-	if c.entries == nil {
-		c.entries = map[string]entry[T]{}
-	}
-	c.entries[key] = entry[T]{value: v, at: now}
-	return v, now, false, nil
+	return nil, nil, "", nil
 }
