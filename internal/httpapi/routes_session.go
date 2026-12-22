@@ -30,7 +30,7 @@ func (s *Server) registerSession(api huma.API) {
 		kit.Describe("Redeems the code from an enrol link, which works once and for an hour, and sets the `hd_device` cookie to a new token of its own. A used, expired or unknown code all answer the same 401."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.enrollDevice)
 
-	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
+	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in with a PIN",
 		"Session", auth.CapWall, kit.EvenLocked(),
 		kit.Describe("Nobody says who they are first: no two people share a PIN, so the PIN says it. Only on an "+
 			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, "+

@@ -56,6 +56,13 @@ func (s *Service) pull(ctx context.Context, app source.App, key string, conn *ou
 	if err != nil {
 		return report, fmt.Errorf("money: pull budget: %w", err)
 	}
+	if len(reads) == 0 {
+		// A budget with months and no read of any app is what a seed wrote:
+		// it goes before the first real month comes in.
+		if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error { return deleteEverything(ctx, tx) }); err != nil {
+			return report, fmt.Errorf("money: forget the sample budget: %w", err)
+		}
+	}
 	for _, r := range reads {
 		if r.App != key || r.Budget != id {
 			if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error { return deleteEverything(ctx, tx) }); err != nil {
@@ -605,4 +612,15 @@ func dueOf(t source.Target) *dates.Date {
 		return nil
 	}
 	return kit.Ptr(t.Due.MonthStart())
+}
+
+// holdsSample says whether the budget kept is the sample one: it has months
+// and no app was ever read for it.
+func (s *Service) holdsSample(ctx context.Context) (bool, error) {
+	months, err := listMonths(ctx, s.deps.DB)
+	if err != nil || len(months) == 0 {
+		return false, err
+	}
+	reads, err := listReads(ctx, s.deps.DB)
+	return len(reads) == 0, err
 }

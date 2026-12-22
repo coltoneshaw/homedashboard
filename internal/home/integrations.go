@@ -43,6 +43,11 @@ type Integration struct {
 	// Holds is what it has brought in so far, for Admin to list beside it.
 	// Nil when there is nothing to list.
 	Holds *Holdings
+	// Sample says whether the module holds only the rows a seed wrote for
+	// it, none from this system. While the connection is off and it says so,
+	// the wall shows those rows and marks them as sample. Nil for a module
+	// that has none.
+	Sample func(ctx context.Context) (bool, error)
 	// Module is the id of the module that declared it. The registry fills
 	// it in.
 	Module string

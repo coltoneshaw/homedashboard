@@ -15,6 +15,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -1089,5 +1090,72 @@ func TestEventsAreWrittenToGoogle(t *testing.T) {
 	show("Family", "busy")
 	if got := about(dinner().EntryID); got.Location+got.Notes+got.Link != "" || len(got.Guests) != 0 || got.Event.Title != "Busy" {
 		t.Fatalf("a calendar that shows only its times said more: %+v", got)
+	}
+}
+
+// The events answer says which parents' Google calendars are missing: one
+// who never connected, one who is connected, and one whose connection has
+// failed. It says nothing else about them.
+func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	ctx := t.Context()
+	alex, jo := env.Person(t, "Alex").ID, env.Person(t, "Jo").ID
+	read := func() (wire.CalendarEventList, string) {
+		t.Helper()
+		resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/calendar/events", nil)
+		apitest.WantStatus(t, resp, http.StatusOK)
+		raw, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list wire.CalendarEventList
+		if err := json.Unmarshal(raw, &list); err != nil {
+			t.Fatal(err)
+		}
+		return list, string(raw)
+	}
+	want := func(label string, got []wire.CalendarNotConnected, expect ...wire.CalendarNotConnected) {
+		t.Helper()
+		if !slices.Equal(got, append([]wire.CalendarNotConnected{}, expect...)) {
+			t.Fatalf("%s: %+v, want %+v", label, got, expect)
+		}
+	}
+
+	list, _ := read()
+	want("nobody connected", list.NotConnected,
+		wire.CalendarNotConnected{PersonID: alex, Reason: "never"},
+		wire.CalendarNotConnected{PersonID: jo, Reason: "never"})
+
+	connect := func(person int64) store.IntegrationAccount {
+		t.Helper()
+		a, err := env.DB.IntegrationAccountSave(ctx, calendar.Google, person, "sealed-secret-value", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	connect(alex)
+	jAccount := connect(jo)
+	if list, _ = read(); len(list.NotConnected) != 0 {
+		t.Fatalf("both connected: %+v", list.NotConnected)
+	}
+
+	if err := env.DB.IntegrationAccountChecked(ctx, jAccount.ID, "It needs connecting again.", "jo@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	list, raw := read()
+	want("Jo lost", list.NotConnected, wire.CalendarNotConnected{PersonID: jo, Reason: "lost"})
+	for _, secret := range []string{"sealed-secret-value", "example.test", "connecting again"} {
+		if strings.Contains(raw, secret) {
+			t.Fatalf("the answer carries %q: %s", secret, raw)
+		}
+	}
+
+	if err := env.DB.IntegrationAccountChecked(ctx, jAccount.ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ = read(); len(list.NotConnected) != 0 {
+		t.Fatalf("recovered: %+v", list.NotConnected)
 	}
 }

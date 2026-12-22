@@ -63,7 +63,8 @@ export function useSessionEnds() {
 }
 
 /**
-Signs in whoever the PIN belongs to on this screen. Everything this screen
+Signs in with a PIN on this screen: the person in `personId` if the input
+names one (only their own PIN opens it), otherwise whoever the PIN belongs to. Everything this screen
 holds was fetched as someone else, so all of it is fetched again.
 */
 export function useStartPin() {
