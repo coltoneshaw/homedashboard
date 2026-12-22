@@ -69,7 +69,7 @@ describe('the person tile on the Chores page', () => {
       renderModule(choresModule, {
         at: '/chores',
         who,
-        ...(who === 'kid' ? { personId: 3 } : {}),
+        ...(who === 'kid' && { personId: 3 }),
         api: {
           ...stubs,
           'POST /session/face': () => {
