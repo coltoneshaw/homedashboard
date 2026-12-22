@@ -510,11 +510,12 @@ func TestRunServesAndShutsDown(t *testing.T) {
 
 // On a stop, readiness answers 503 and the listener stays open for the drain,
 // liveness stays 200, and only then does the listener close. It waits in real
-// time: the drain is a real wait, kept short here.
+// time: the test ends the drain itself, so no load can end it early.
 func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
-	a.DrainDelay = 400 * time.Millisecond
+	endDrain := make(chan time.Time)
+	a.drainWait = func(time.Duration) <-chan time.Time { return endDrain }
 	var lc net.ListenConfig
 	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -525,12 +526,15 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 	go func() { done <- a.Run(ctx, ln, "test") }()
 	base := "http://" + ln.Addr().String()
 
+	// One connection per request: a kept-alive connection the client opened
+	// and never used would make Shutdown wait out its five second grace.
+	client := &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 	status := func(path string) (int, error) {
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, http.NoBody)
 		if err != nil {
 			return 0, err
 		}
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			return 0, err
 		}
@@ -560,6 +564,10 @@ func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
 	if code, err := status("/healthz"); err != nil || code != http.StatusOK {
 		t.Fatalf("liveness during the drain: %d %v", code, err)
 	}
+	if code, err := status("/api/v1/health"); err != nil || code != http.StatusServiceUnavailable {
+		t.Fatalf("readiness during the drain: %d %v", code, err)
+	}
+	close(endDrain)
 
 	select {
 	case err := <-done:
