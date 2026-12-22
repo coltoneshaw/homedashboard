@@ -6,6 +6,7 @@ import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goalList, goalRollup } from '@/test/wireFixtures';
+import { GoalSheetView } from './GoalSheetView';
 import { MyGoalsFor, MyGoalsTile, MyGoalsView } from './MyGoalsTile';
 
 const opened = vi.hoisted(() => vi.fn<(id: string, subject: string) => void>());
@@ -103,13 +104,21 @@ describe('goals the server sends', () => {
     expect(screen.queryByText(/goals/i)).toBeNull();
   });
 
-  it('opens the sheet with the real goal id when a goal is tapped', async () => {
-    stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ goals }) });
-    renderUi(<MyGoalsFor personId={1} size="2x1" />);
+  it('opens the sheet on the goal series, which then shows that goal', async () => {
+    const [books, walk] = goals;
+    if (!books || !walk) throw new Error('fixture has goals');
+    const later = { ...walk, id: 77, seriesId: 2 };
+    stubApi({ ...goalsStubs(), 'GET /goals': () => goalList({ goals: [books, later] }) });
+    const first = renderUi(<MyGoalsFor personId={1} size="2x1" />);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Open Walk three times a week' }),
     );
-    expect(opened).toHaveBeenCalledWith('goals.goal', String(goals[1]?.id));
+    expect(opened).toHaveBeenCalledWith('goals.goal', '2');
+    first.unmount();
+    const subject = opened.mock.calls.at(-1)?.[1];
+    renderUi(<GoalSheetView subject={subject} onClose={vi.fn()} />);
+    expect(await screen.findByText('About this goal')).toBeVisible();
+    expect(screen.queryByText('No such goal')).toBeNull();
   });
 
   it('says so when goals cannot be read', async () => {

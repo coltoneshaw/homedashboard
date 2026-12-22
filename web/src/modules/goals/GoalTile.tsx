@@ -136,7 +136,7 @@ function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
         ? {}
         : {
             onOpen: () => {
-              open(GOAL_SHEET, String(goal.id));
+              open(GOAL_SHEET, String(goal.seriesId));
             },
           })}
     />

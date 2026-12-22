@@ -188,7 +188,7 @@ export function MyGoalsFor({ personId, size }: { personId: number; size: TileSiz
             personId={personId}
             size={size}
             onOpen={(goal) => {
-              open(GOAL_SHEET, String(goal.id));
+              open(GOAL_SHEET, String(goal.seriesId));
             }}
           />
           {/* A 1x1 has no room for it, unless the goals shown are none: then nothing else gives the way to the PIN. */}
