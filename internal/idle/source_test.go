@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
-	"strings"
 	"testing"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -151,13 +150,20 @@ func TestPlaceholderImagesHaveTheirSize(t *testing.T) {
 	}
 }
 
-func TestLabelsNeedOnlyTheFontWeHave(t *testing.T) {
+// No two of the 24 are the same picture.
+func TestPlaceholdersAreAllDifferent(t *testing.T) {
 	t.Parallel()
+	p := NewPlaceholders()
+	seen := map[string]string{}
 	for n := range placeholderCount {
-		for _, r := range fmt.Sprintf("SAMPLE %02d %s", n+1, shapeWord(placeholderPhoto(n))) {
-			if _, ok := glyphs[r]; !ok && !strings.ContainsRune(" ", r) {
-				t.Errorf("no glyph for %q", r)
-			}
+		id := placeholderPhoto(n).ID
+		img, err := p.Image(t.Context(), id, Small)
+		if err != nil {
+			t.Fatal(err)
 		}
+		if other, dup := seen[string(img.Bytes)]; dup {
+			t.Errorf("%s and %s are the same picture", id, other)
+		}
+		seen[string(img.Bytes)] = id
 	}
 }
