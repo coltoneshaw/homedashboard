@@ -592,11 +592,11 @@ func TestTheBudgetIsReadFromYNAB(t *testing.T) {
 func TestTwoRefreshesAtOnceTradeTheTokenOnce(t *testing.T) {
 	t.Parallel()
 	fake := &fakeYNAB{status: http.StatusOK}
-	ynab := httptest.NewServer(fake)
-	t.Cleanup(ynab.Close)
-	env := moduletest.New(t, apitest.WithOutside("https://api.ynab.com", ynab.URL), apitest.WithOutside("https://app.ynab.com", ynab.URL),
-		apitest.WithSecrets(map[string]map[string]string{money.Budget: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret}}))
-	apitest.Authorize(t, env.AsParent(t), money.Budget, "a-code")
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+	env := moduletest.New(t, apitest.WithOutside("https://api.ynab.com", server.URL), apitest.WithOutside("https://app.ynab.com", server.URL),
+		apitest.WithSecrets(map[string]map[string]string{ynab.Key: {"CLIENT_ID": clientID, "CLIENT_SECRET": clientSecret}}))
+	apitest.Authorize(t, env.AsParent(t), ynab.Key, "a-code")
 	env.Clock.Advance(3 * time.Hour)
 
 	parent := env.AsParent(t)
@@ -607,7 +607,7 @@ func TestTwoRefreshesAtOnceTradeTheTokenOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/integrations/budget/fields/budget/choices", nil)
+			resp := apitest.Do(t, parent, http.MethodGet, "/api/v1/integrations/ynab/fields/budget/choices", nil)
 			statuses <- resp.StatusCode
 		}()
 	}
