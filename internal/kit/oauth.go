@@ -163,7 +163,7 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 func accessFor(
 	d home.Deps, integration *home.Integration, base *outside.Conn, accountID int64,
 ) func(ctx context.Context, fresh bool) (outside.Secret, error) {
-	key, oauth := integration.Key, integration.OAuth
+	key := integration.Key
 	return func(ctx context.Context, fresh bool) (outside.Secret, error) {
 		now := d.Clock.Now()
 		if !fresh {
@@ -181,68 +181,96 @@ func accessFor(
 				return token, nil
 			}
 		}
-		// Read the row again: another run may have rotated the token.
-		accounts, err := d.DB.IntegrationAccounts(ctx, key)
-		if err != nil {
-			return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
-		}
-		for i := range accounts {
-			if accounts[i].ID != accountID {
+		// A reconnect can write the row while a refresh is out. Then the
+		// refresh's answer is dropped and the stored token is used instead.
+		for range 3 {
+			token, again, err := refreshOnce(ctx, d, integration, base, accountID)
+			if err != nil {
+				return outside.Secret{}, err
+			}
+			if again {
 				continue
-			}
-			owner := whose(key, accounts[i].PersonID)
-			sealedNow := accounts[i].Sealed
-			if held, ok := d.Outside.Rotated(accountID, accounts[i].Sealed); ok {
-				// A replacement that could not be saved last time.
-				sealedNow = held
-			}
-			refresh, err := d.Outside.Open(owner, sealedNow)
-			if err != nil {
-				return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
-			}
-			token, err := base.HTTP.Refresh(ctx, oauth, base.Secret("CLIENT_ID"), base.Secret("CLIENT_SECRET"), refresh)
-			if err != nil {
-				return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
-			}
-			if token.Refresh.IsSet() && token.Refresh.Reveal() != refresh.Reveal() {
-				sealed, err := d.Outside.Seal(owner, token.Refresh)
-				if err != nil {
-					return outside.Secret{}, fmt.Errorf("kit: token for %s: %w", key, err)
-				}
-				// The old token is spent. If the save fails, keep the new one
-				// in memory for the next refresh to use and save, and still
-				// give back the access token that was just bought.
-				if err := saveRotated(ctx, d, accountID, sealed); err != nil {
-					d.Outside.HoldRotated(accountID, accounts[i].Sealed, sealed)
-					if d.Log != nil {
-						Log(ctx, d.Log).Error("a rotated refresh token could not be saved; holding it in memory",
-							"integration", key, "account", accountID, "error", err)
-					}
-				} else {
-					d.Outside.DropRotated(accountID)
-				}
-			} else if _, held := d.Outside.Rotated(accountID, accounts[i].Sealed); held {
-				if err := saveRotated(ctx, d, accountID, sealedNow); err == nil {
-					d.Outside.DropRotated(accountID)
-				}
 			}
 			d.Outside.HoldAccess(accountID, token.Access, now.Add(token.Lasts-accessMargin))
 			return token.Access, nil
 		}
-		return outside.Secret{}, fmt.Errorf("kit: token for %s: the connection is gone: %w", key, outside.ErrRevoked)
+		return outside.Secret{}, fmt.Errorf("kit: token for %s: the connection kept changing: %w", key, outside.ErrUnreachable)
 	}
 }
 
+// refreshOnce reads the account's stored refresh token and trades it. again
+// is set when the row was rewritten during the trade (a reconnect): what the
+// trade gave is dropped, and the caller trades the stored token instead.
+func refreshOnce(
+	ctx context.Context, d home.Deps, integration *home.Integration, base *outside.Conn, accountID int64,
+) (token outside.Token, again bool, err error) {
+	key, oauth := integration.Key, integration.OAuth
+	// Read the row again: another run may have rotated the token.
+	accounts, err := d.DB.IntegrationAccounts(ctx, key)
+	if err != nil {
+		return token, false, fmt.Errorf("kit: token for %s: %w", key, err)
+	}
+	for i := range accounts {
+		if accounts[i].ID != accountID {
+			continue
+		}
+		owner := whose(key, accounts[i].PersonID)
+		stored := accounts[i].Sealed
+		sealedNow := stored
+		if held, ok := d.Outside.Rotated(accountID, stored); ok {
+			// A replacement that could not be saved last time.
+			sealedNow = held
+		}
+		refresh, err := d.Outside.Open(owner, sealedNow)
+		if err != nil {
+			return token, false, fmt.Errorf("kit: token for %s: %w", key, err)
+		}
+		token, err = base.HTTP.Refresh(ctx, oauth, base.Secret("CLIENT_ID"), base.Secret("CLIENT_SECRET"), refresh)
+		if err != nil {
+			return token, false, fmt.Errorf("kit: token for %s: %w", key, err)
+		}
+		next := sealedNow
+		if token.Refresh.IsSet() && token.Refresh.Reveal() != refresh.Reveal() {
+			if next, err = d.Outside.Seal(owner, token.Refresh); err != nil {
+				return token, false, fmt.Errorf("kit: token for %s: %w", key, err)
+			}
+		} else if sealedNow == stored {
+			return token, false, nil
+		}
+		// The old token is spent. It is saved only over the value it was
+		// read from. If the save fails, keep the new one in memory for the
+		// next refresh to use and save, and still give back the access
+		// token that was just bought.
+		landed, err := saveRotated(ctx, d, accountID, stored, next)
+		switch {
+		case err != nil:
+			d.Outside.HoldRotated(accountID, stored, next)
+			if d.Log != nil {
+				Log(ctx, d.Log).Error("a rotated refresh token could not be saved; holding it in memory",
+					"integration", key, "account", accountID, "error", err)
+			}
+		case !landed:
+			// Reconnected (or removed) meanwhile: the row is not what this
+			// refresh began from.
+			d.Outside.DropRotated(accountID)
+			return token, true, nil
+		default:
+			d.Outside.DropRotated(accountID)
+		}
+		return token, false, nil
+	}
+	return token, false, fmt.Errorf("kit: token for %s: the connection is gone: %w", key, outside.ErrRevoked)
+}
+
 // saveRotated saves a replacement refresh token, trying a few times.
-func saveRotated(ctx context.Context, d home.Deps, accountID int64, sealed string) error {
-	var err error
+func saveRotated(ctx context.Context, d home.Deps, accountID int64, replaces, sealed string) (landed bool, err error) {
 	for range 3 {
-		if err = d.DB.IntegrationAccountRotate(ctx, accountID, sealed); err == nil {
-			return nil
+		if landed, err = d.DB.IntegrationAccountRotate(ctx, accountID, replaces, sealed); err == nil {
+			return landed, nil
 		}
 		if ctx.Err() != nil {
 			break
 		}
 	}
-	return err
+	return false, err
 }

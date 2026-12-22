@@ -86,8 +86,15 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 	if err != nil || again.ID != first.ID || again.Sealed != "sealed-2" || again.Failures != 0 || again.CheckedAt != nil {
 		t.Fatalf("connected again: %+v, %v", again, err)
 	}
-	if err := db.IntegrationAccountRotate(ctx, first.ID, "sealed-3"); err != nil {
-		t.Fatal(err)
+	if landed, err := db.IntegrationAccountRotate(ctx, first.ID, "sealed-2", "sealed-3"); err != nil || !landed {
+		t.Fatalf("rotate from what is stored: %v, %v", landed, err)
+	}
+	// A rotate made from a token that is no longer the stored one does not land.
+	if landed, err := db.IntegrationAccountRotate(ctx, first.ID, "sealed-2", "sealed-4"); err != nil || landed {
+		t.Fatalf("rotate from a stale token: %v, %v", landed, err)
+	}
+	if got, err = db.IntegrationAccounts(ctx, "google_calendar"); err != nil || got[0].Sealed != "sealed-3" {
+		t.Fatalf("after a stale rotate: %+v, %v", got, err)
 	}
 
 	// A run that says whose account it is names it, and one that does not
