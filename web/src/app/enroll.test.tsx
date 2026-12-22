@@ -136,6 +136,8 @@ describe('a screen that is not enrolled', () => {
   });
 });
 
+const refused = () => refuse(401, 'This browser is not enrolled.');
+
 describe('a browser with no device cookie', () => {
   it.each([
     { size: 'a phone', width: 390 },
