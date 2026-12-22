@@ -128,6 +128,11 @@ interface WidgetSpec<Settings> {
   */
   isParentsOnly?: boolean;
   /**
+  The tile still runs on sample content: a tick or a choice on it does not
+  stick. It says so in one line (`SampleNote`) until its module reads real data.
+  */
+  isSample?: boolean;
+  /**
   The notice types that are this tile's own, such as `house.doorbell`. What
   is up of those types is added to the tile's coral count. Name a type only
   when the tile does not already count the same things itself.
@@ -203,6 +208,7 @@ export interface Widget {
   fields: readonly { key: string; label: string; kind: string }[];
   isPersonal: boolean;
   isParentsOnly: boolean;
+  isSample: boolean;
   needs: readonly string[];
   notices: readonly string[];
   useChoices: () => readonly WidgetChoice[];
@@ -235,6 +241,7 @@ export function defineWidget<Settings>(spec: WidgetSpec<Settings>): Widget {
     fields: (spec.fields ?? []).map(({ key, label, kind }) => ({ key, label, kind })),
     isPersonal: spec.isPersonal ?? false,
     isParentsOnly: spec.isParentsOnly ?? false,
+    isSample: spec.isSample ?? false,
     needs: spec.needs ?? [],
     notices: spec.notices ?? [],
     useChoices: spec.useChoices ?? (() => once),

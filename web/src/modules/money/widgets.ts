@@ -57,6 +57,7 @@ export const yearSoFarWidget = defineWidget({
 
 export const approvalsWidget = defineWidget({
   id: 'money.approvals',
+  isSample: true,
   needs: BUDGET,
   name: 'Waiting for a yes',
   sizes: ['2x1', '2x2', '1x2'],
@@ -67,6 +68,7 @@ export const approvalsWidget = defineWidget({
 
 export const decidedWidget = defineWidget({
   id: 'money.decided',
+  isSample: true,
   needs: BUDGET,
   name: 'Decided',
   sizes: ['2x1', '2x2', '1x2'],
@@ -77,6 +79,7 @@ export const decidedWidget = defineWidget({
 
 export const checkInWidget = defineWidget({
   id: 'money.checkin',
+  isSample: true,
   needs: BUDGET,
   name: 'Monthly check-in',
   sizes: ['2x1', '1x1', '3x1'],

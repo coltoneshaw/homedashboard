@@ -7,6 +7,7 @@ import { WeekTile } from './WeekTile';
 
 export const tonightWidget = defineWidget({
   id: TONIGHT_TILE,
+  isSample: true,
   name: 'Dinner tonight',
   sizes: ['2x1', '1x1', '2x2'],
   parse: noSettings,
@@ -15,6 +16,7 @@ export const tonightWidget = defineWidget({
 
 export const weekWidget = defineWidget({
   id: WEEK_TILE,
+  isSample: true,
   name: 'Dinners this week',
   sizes: ['1x1', '1x2', '2x1'],
   parse: noSettings,
