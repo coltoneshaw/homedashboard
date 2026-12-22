@@ -426,6 +426,62 @@ export interface CalendarFeedInput {
 }
 
 //////////
+// source: chores.go
+
+/**
+ * ChoreJobInput is the request body for adding or changing a chore job.
+ * The bounds mirror the CHECKs on chore_jobs.
+ */
+export interface ChoreJobInput {
+  title: string;
+  note?: string;
+  /**
+   * Cadence is how often the job comes round: each day ticked earns its
+   * stars. A one-off is done once and then gone; only a grab can be one.
+   */
+  cadence: 'daily' | 'weekly' | 'monthly' | 'once';
+  /**
+   * PersonID is who does it. Left out, the job is up for grabs.
+   */
+  personId?: number /* int64 */;
+  /**
+   * Stars is what one tick earns.
+   */
+  stars: number /* int */;
+  dayPart: 'morning' | 'anytime' | 'evening';
+  /**
+   * DueWeekday is the day a weekly job is due, Monday 1 to Sunday 7. A job
+   * of any other cadence cannot have one.
+   */
+  dueWeekday?: number /* int */;
+  /**
+   * DueOn is the day a one-off is due. Optional, and only a one-off has one.
+   */
+  dueOn?: string;
+}
+/**
+ * ChoreJob is a chore job as a parent sees it in Admin.
+ */
+export interface ChoreJob {
+  id: number /* int64 */;
+  ChoreJobInput: ChoreJobInput;
+  sortOrder: number /* int */;
+}
+/**
+ * ChoreJobs is the answer to listing jobs: the active ones, in order.
+ */
+export interface ChoreJobs {
+  jobs: ChoreJob[];
+}
+/**
+ * ChoreJobOrder is the request body for ordering jobs: every active job's id
+ * once, in the order wanted.
+ */
+export interface ChoreJobOrder {
+  ids: number /* int64 */[];
+}
+
+//////////
 // source: devices.go
 
 /**
