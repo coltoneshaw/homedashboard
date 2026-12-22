@@ -199,7 +199,7 @@ export function Dock({
           </Button>
         </Group>
         <Group gap="sm" wrap="nowrap" className={pick(classes, 'faces')}>
-          <Text size="sm" kind="strong" visibleFrom="lg">
+          <Text size="sm" kind="strong" visibleFrom="xl">
             {words}
           </Text>
           {people.map((person) => {
