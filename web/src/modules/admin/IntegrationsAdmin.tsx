@@ -142,9 +142,11 @@ account it turned out to be, how it is doing, and a way to forget it.
 function Accounts({
   integration,
   onConnect,
+  isConnecting,
 }: {
   integration: Integration;
   onConnect: (personId: number) => void;
+  isConnecting: boolean;
 }) {
   const people = useAdminPeople();
   const disconnect = useDisconnectIntegration();
@@ -178,6 +180,7 @@ function Accounts({
                   kind="soft"
                   size="compact-sm"
                   aria-label={`Connect ${nameOf(account.personId)} again`}
+                  loading={isConnecting}
                   onClick={() => {
                     onConnect(account.personId);
                   }}
@@ -285,10 +288,12 @@ do next: connect an account, set it up, or read it now.
 function Actions({
   integration,
   onConnect,
+  isConnecting,
   error,
 }: {
   integration: Integration;
   onConnect: (personId?: number) => void;
+  isConnecting: boolean;
   error: string | undefined;
 }) {
   const check = useCheckIntegration();
@@ -318,6 +323,7 @@ function Actions({
           <Button
             kind={isUnconnected ? 'primary' : 'quiet'}
             disabled={!isSetUp}
+            loading={isConnecting}
             onClick={() => {
               onConnect();
             }}
@@ -397,6 +403,7 @@ function IntegrationRow({ integration }: { integration: Integration }) {
   const family = useFamily();
   const [isAsking, setIsAsking] = useState(false);
   const connect = (personId: number) => {
+    if (authorize.isPending) return;
     authorize.mutate(
       { key: integration.key, personId },
       {
@@ -430,7 +437,12 @@ function IntegrationRow({ integration }: { integration: Integration }) {
             <Text tone="quiet">{integration.detail}</Text>
             <Health integration={integration} />
           </Stack>
-          <Actions integration={integration} onConnect={begin} error={authorize.error?.message} />
+          <Actions
+            integration={integration}
+            onConnect={begin}
+            isConnecting={authorize.isPending}
+            error={authorize.error?.message}
+          />
         </Group>
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
@@ -449,7 +461,7 @@ function IntegrationRow({ integration }: { integration: Integration }) {
             </Stack>
           </Callout>
         ) : null}
-        <Accounts integration={integration} onConnect={begin} />
+        <Accounts integration={integration} onConnect={begin} isConnecting={authorize.isPending} />
         <Holds integration={integration} />
       </Stack>
       <WhoDialog

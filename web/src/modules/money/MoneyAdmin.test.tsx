@@ -2,8 +2,10 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { MoneyCategoryKind } from '@/lib/wire';
+import { refuse } from '@/test/stubApi';
 import { renderAdmin } from '@/test/renderModule';
 import { moneyCategoryKind } from '@/test/wireFixtures';
+import { holdWrites } from '@/test/holdWrites';
 import { moneyModule } from './module';
 
 const escrow = moneyCategoryKind({
@@ -114,5 +116,34 @@ describe('MoneyAdmin', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('cell', { name: 'A parent' })).toBeVisible();
     expect(saved).toEqual([['c-rainy', { kind: 'building' }]]);
+  });
+
+  it('two quick taps on Save send one request, and the refusal is gone when it opens again', async () => {
+    let saves = 0;
+    const rainy = moneyCategoryKind({
+      id: 'money.category.c-rainy',
+      name: 'Rainy day',
+      target: 'No target',
+    });
+    renderAdmin(moneyModule, 'money', {
+      api: {
+        'GET /money/categories': () => ({ categories: [rainy] }),
+        'PUT /money/categories/{ref}/kind': () => {
+          saves += 1;
+          return saves === 1 ? refuse(422, 'Not that one') : { categories: [rainy] };
+        },
+      },
+    });
+    const { release } = holdWrites();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Rainy day' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Rainy day' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    release();
+    expect(await dialog.findByText('Not that one')).toBeVisible();
+    expect(saves).toBe(1);
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Rainy day' }));
+    expect(screen.queryByText('Not that one')).toBeNull();
   });
 });

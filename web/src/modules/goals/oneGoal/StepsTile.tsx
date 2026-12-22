@@ -37,12 +37,23 @@ interface StepsViewProperties {
   Ticks the step to do now. Left out, there is no button.
   */
   onTick?: (step: GoalStep) => void;
+  /**
+  True while a tick is on its way: the button waits.
+  */
+  isBusy?: boolean;
 }
 
 /**
 Which step of how many, as a thin strip, the one to do now and its tick; with room every step by name with when it was done.
 */
-export function StepsView({ goal, size, today, doneOn, onTick }: StepsViewProperties) {
+export function StepsView({
+  goal,
+  size,
+  today,
+  doneOn,
+  onTick,
+  isBusy = false,
+}: StepsViewProperties) {
   const steps = goal.steps.filter((step) => !step.isGate);
   const done = steps.filter((step) => step.isDone).length;
   const current = nowOf(goal);
@@ -64,6 +75,7 @@ export function StepsView({ goal, size, today, doneOn, onTick }: StepsViewProper
         kind="family"
         size="sm"
         leftSection={<Icon of={IconPlus} />}
+        loading={isBusy}
         onClick={() => {
           onTick(current);
         }}
@@ -199,10 +211,12 @@ function Loaded({
       goal={goal}
       size={size}
       today={today}
+      isBusy={tick.isPending}
       doneOn={doneOnOf(entries.data?.entries ?? [])}
       {...(!isArranging && track.can.canLog
         ? {
             onTick: (step: GoalStep) => {
+              if (tick.isPending) return;
               tick.mutate({ id: goal.id, stepId: step.id, isDone: true });
             },
           }

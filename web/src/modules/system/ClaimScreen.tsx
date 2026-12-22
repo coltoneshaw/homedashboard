@@ -17,6 +17,7 @@ import {
   ThemedMantine,
   Title,
 } from '@/shared/ds';
+import { useCopy } from '@/shared/ui/useCopy';
 import { Frame } from './ClaimFrame';
 import { SetupFlow } from './SetupFlow';
 import { useClaimState, useStartClaim } from './useClaim';
@@ -52,53 +53,6 @@ function Code({ code }: { code: string }) {
       ))}
     </Group>
   );
-}
-
-const COPIED_FOR = 2000;
-
-/**
-Puts text on the clipboard: the browser's API where it has one, a hidden
-field and the old copy command where it does not (a screen on plain http).
-Says it copied for a moment. The code is not a secret; the cookie is.
-*/
-function useCopy(text: string) {
-  const [isCopied, setIsCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-    },
-    [],
-  );
-  const copy = async () => {
-    let isDone: boolean;
-    try {
-      await navigator.clipboard.writeText(text);
-      isDone = true;
-    } catch {
-      const field = document.createElement('textarea');
-      field.value = text;
-      field.setAttribute('readonly', '');
-      field.style.position = 'fixed';
-      field.style.opacity = '0';
-      document.body.append(field);
-      field.select();
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the fallback for a page the clipboard API refuses
-        isDone = document.execCommand('copy');
-      } catch {
-        isDone = false;
-      }
-      field.remove();
-    }
-    if (!isDone) return;
-    setIsCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setIsCopied(false);
-    }, COPIED_FOR);
-  };
-  return { isCopied, copy };
 }
 
 /**
@@ -174,6 +128,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
   const asked = useRef(false);
 
   const ask = () => {
+    if (start.isPending) return;
     setBlocked(undefined);
     finish.reset();
     start.mutate(undefined, {
@@ -272,7 +227,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
         <Text size="xl" tone="quiet">
           {start.error.message}
         </Text>
-        <Button size="xl" onClick={ask}>
+        <Button size="xl" loading={start.isPending} onClick={ask}>
           New code
         </Button>
       </Frame>
@@ -289,13 +244,21 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
         <Title order={1} ta="center">
           Code ran out
         </Title>
-        <Button size="xl" onClick={ask}>
+        <Button size="xl" loading={start.isPending} onClick={ask}>
           New code
         </Button>
       </Frame>
     );
   } else {
-    body = <Live code={held.code} left={minutesLeft(expiresAt - now)} onNew={ask} foot={foot} />;
+    body = (
+      <Live
+        code={held.code}
+        left={minutesLeft(expiresAt - now)}
+        onNew={ask}
+        isBusy={start.isPending}
+        foot={foot}
+      />
+    );
   }
 
   return <ThemedMantine surface={everyday}>{body}</ThemedMantine>;
@@ -308,11 +271,13 @@ function Live({
   code,
   left,
   onNew,
+  isBusy,
   foot,
 }: {
   code: string;
   left: string;
   onNew: () => void;
+  isBusy: boolean;
   foot: ReactNode;
 }) {
   const { isCopied, copy } = useCopy(code);
@@ -332,7 +297,7 @@ function Live({
         >
           Copy code
         </Button>
-        <Button kind="quiet" size="xl" onClick={onNew}>
+        <Button kind="quiet" size="xl" loading={isBusy} onClick={onNew}>
           New code
         </Button>
         <Text size="sm" role="status" tone="quiet" miw="4rem">

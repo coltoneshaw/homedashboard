@@ -45,7 +45,7 @@ describe('KidMoneyGate', () => {
         },
       },
     });
-    expect(await screen.findByText(/, tap your PIN to open your money/)).toBeVisible();
+    expect(await screen.findByText(/Tap your PIN to open your money/)).toBeVisible();
     expect(board).not.toHaveBeenCalled();
     expect(kidMoney).not.toHaveBeenCalled();
     // The page's frame is behind the ask, with none of the kid's tiles in it.
@@ -76,7 +76,7 @@ describe('KidMoneyGate', () => {
         'POST /session/pin': () => refuse(401, 'Wrong PIN. 4 tries left.'),
       },
     });
-    await screen.findByText(/tap your PIN/);
+    await screen.findByText(/Tap your PIN/);
     await tap('0000');
     expect(await screen.findByText('Wrong PIN. 4 tries left.')).toBeVisible();
     expect(board).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe('KidMoneyGate', () => {
         'POST /session/pin': () => refuse(409, 'That person has no PIN yet.'),
       },
     });
-    await screen.findByText(/tap your PIN/);
+    await screen.findByText(/Tap your PIN/);
     await tap('1111');
     expect(
       await screen.findByText(/has no PIN yet. Ask a parent to set one in Admin./),
@@ -108,6 +108,6 @@ describe('KidMoneyGate', () => {
       },
     });
     expect(await screen.findByRole('heading', { name: /money/i })).toBeVisible();
-    expect(screen.queryByText(/tap your PIN/)).toBeNull();
+    expect(screen.queryByText(/Tap your PIN/)).toBeNull();
   });
 });
