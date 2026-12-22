@@ -40,7 +40,7 @@ const tiles = [
   'Budget used',
   'Days left',
   'Where the money went',
-  "This month's budget",
+  'Against the limits',
   'All savings',
   'Spending day by day',
 ];

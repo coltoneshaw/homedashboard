@@ -1,0 +1,212 @@
+import { AreaChart } from '@mantine/charts';
+import { Box, Flex, Stack } from '@mantine/core';
+import { WidgetTile } from '@/shared/board';
+import type { WidgetProperties } from '@/shared/board';
+import { Badge, Figure, limitFill, pick, seriesColour, Text, tileSpan, Title } from '@/shared/ds';
+import { addDays } from '@/lib/dates';
+import type { MoneyBudget } from '@/lib/wire';
+import { Cents, formatCents } from './amounts';
+import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
+import { isOverLimit, monthName } from './budgetWords';
+import classes from './Money.module.css';
+import { FAINT, INK, TICK } from './colors';
+import { Big, ThinBar } from './parts';
+import { useBudget } from './useBudget';
+
+/**
+How the whole budget is going against the month, in words.
+*/
+function totalWords(used: number, gone: number): string {
+  if (used >= 100) return 'Nothing left this month';
+  return used > gone ? 'Ahead of the month' : 'Behind the month';
+}
+
+function headline(data: MoneyBudget) {
+  const used = data.total?.percent ?? 0;
+  const money = totalCents(data);
+  const isAhead = used > data.gone;
+  return (
+    <Stack gap="sm" justify="space-between" h="100%">
+      <Big value={`${used}%`} small="used" />
+      <Stack gap="xs">
+        <Flex justify="space-between">
+          <Text size="sm">
+            {money ? (
+              <Figure value={`${formatCents(money.spent)} of ${formatCents(money.limit)}`} />
+            ) : (
+              'Today'
+            )}
+          </Text>
+          {money ? <Text size="sm">Today</Text> : null}
+        </Flex>
+        <ThinBar
+          value={used}
+          color={limitFill(used)}
+          marks={[{ at: data.gone, color: 'currentColor' }]}
+          label={`Budget ${used} percent used, ${data.gone} percent of the month gone`}
+        />
+      </Stack>
+      <Box>
+        <Badge size="md" tone={isAhead ? 'attention' : 'plain'}>
+          {totalWords(used, data.gone)}
+        </Badge>
+      </Box>
+    </Stack>
+  );
+}
+
+function remaining(data: MoneyBudget) {
+  const used = data.total?.percent ?? 0;
+  const left = Math.max(0, 100 - used);
+  const toGo = daysToGo(data);
+  const money = totalCents(data);
+  const leftCents = money ? Math.max(0, money.limit - money.spent) : 0;
+  const perDayShare = `${Math.round((left / toGo) * 10) / 10}%`;
+  const perDayAmount = money ? <Cents cents={leftCents / toGo} /> : perDayShare;
+  const perDay = toGo === 0 ? undefined : perDayAmount;
+  return (
+    <Stack gap="md" justify="space-around" flex={1}>
+      <Stack gap={0}>
+        <Title order={3}>{money ? <Cents cents={leftCents} /> : `${left}%`}</Title>
+        <Text size="md">{`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}</Text>
+      </Stack>
+      {perDay === undefined ? null : (
+        <Stack gap={0}>
+          <Title order={3}>{perDay}</Title>
+          <Text size="md">a day keeps to the budget</Text>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+function MonthLine({ data }: { data: MoneyBudget }) {
+  const points = climb(data);
+  if (points.length === 0) return null;
+  const top = Math.max(100, ...points.map((point) => point.spent));
+  return (
+    <Box flex={1} mih={0}>
+      <AreaChart
+        h="100%"
+        data={points}
+        dataKey="day"
+        series={[
+          { name: 'spent', label: 'Spent', color: seriesColour.spent },
+          { name: 'pace', label: 'Even pace', color: seriesColour.pace },
+        ]}
+        curveType="monotone"
+        strokeWidth={3}
+        fillOpacity={0.35}
+        withDots={false}
+        withTooltip={false}
+        withYAxis={false}
+        gridAxis="none"
+        tickLine="none"
+        textColor="currentColor"
+        xAxisProps={{ tick: TICK, ticks: [1, 10, 20], tickMargin: 6 }}
+        yAxisProps={{ domain: [0, top] }}
+      />
+    </Box>
+  );
+}
+
+/**
+How much of the month's spending money is used, on a dark tile: a big
+percentage, and a thin bar with a mark where today is. A bigger tile adds
+what is left and a day's share of it, and the month as a line against an
+even pace with where it ends at this rate. A parent sees amounts in place of
+shares.
+*/
+export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
+  const budget = useBudget();
+  const { cols, rows } = tileSpan(size);
+  return (
+    <WidgetTile
+      label="Budget used"
+      emphasis="lead"
+      query={budget}
+      isEmpty={(data) => data.total === undefined}
+      emptyTitle="No budget to show"
+      emptyDetail="A parent says who sees each part of the budget under Visibility."
+      info="The dark mark on the bar is today. The line is the month so far; the faint line is an even pace."
+    >
+      {(data) => {
+        if (cols === 1) return headline(data);
+        const projected = projectedPercent(data.total?.percent ?? 0, data.gone);
+        const money = totalCents(data);
+        return (
+          <Stack flex={1} gap="lg" mih={0}>
+            <Flex gap="xl" align="stretch" flex={rows === 1 ? 1 : undefined}>
+              <Box flex={1}>{headline(data)}</Box>
+              <Box flex={1} style={{ display: 'flex' }}>
+                {remaining(data)}
+              </Box>
+            </Flex>
+            {rows === 1 ? null : (
+              <>
+                <MonthLine data={data} />
+                {projected === undefined ? null : (
+                  <Text size="md">
+                    {'At this rate the month ends at '}
+                    <Text span kind="strong" inherit>
+                      {money ? (
+                        <Figure value={formatCents((money.limit * projected) / 100)} />
+                      ) : (
+                        `${projected}%`
+                      )}
+                    </Text>
+                  </Text>
+                )}
+              </>
+            )}
+          </Stack>
+        );
+      }}
+    </WidgetTile>
+  );
+}
+
+/**
+The days left in the month: the number, the month as thin marks, when it
+starts again and what is already over its limit. Shows no amounts.
+*/
+export function DaysLeftTile() {
+  const budget = useBudget();
+  return (
+    <WidgetTile label="Days left" owner="family" query={budget}>
+      {(data) => {
+        const over = data.categories.filter(
+          (category) => category.kind === 'limit' && isOverLimit(category),
+        ).length;
+        const next = monthName(addDays(data.month, data.days));
+        return (
+          <Stack gap="sm" flex={1} justify="space-between">
+            <Big value={String(daysToGo(data))} small="days to go" />
+            <Box
+              className={pick(classes, 'days')}
+              role="img"
+              aria-label={`${data.day} of ${data.days} days gone`}
+              style={{ gridTemplateColumns: `repeat(${data.days}, 1fr)` }}
+            >
+              {Array.from({ length: data.days }, (_, index) => (
+                <Box
+                  key={index}
+                  className={pick(classes, 'day')}
+                  style={{ background: index < data.day ? INK : FAINT }}
+                />
+              ))}
+            </Box>
+            <Stack gap="xs">
+              <Text size="sm">{`Starts again on 1 ${next}`}</Text>
+              <Text size="sm" kind="strong">
+                {over === 0
+                  ? 'No category over its limit'
+                  : `${over} ${over === 1 ? 'category' : 'categories'} over ${over === 1 ? 'its' : 'their'} limit`}
+              </Text>
+            </Stack>
+          </Stack>
+        );
+      }}
+    </WidgetTile>
+  );
+}

@@ -742,7 +742,9 @@
           "id": "money.used",
           "name": "Budget used",
           "sizes": [
-            "1x1"
+            "1x1",
+            "2x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -764,12 +766,11 @@
         },
         {
           "id": "money.budget",
-          "name": "This month's budget",
+          "name": "Against the limits",
           "sizes": [
             "2x2",
-            "2x3",
-            "3x2",
-            "1x3"
+            "2x1",
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -781,7 +782,9 @@
           "id": "money.spending",
           "name": "Spending day by day",
           "sizes": [
-            "2x2"
+            "2x2",
+            "2x1",
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -793,7 +796,9 @@
           "id": "money.went",
           "name": "Where the money went",
           "sizes": [
-            "2x1"
+            "2x1",
+            "1x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -805,7 +810,8 @@
           "id": "money.savings",
           "name": "All savings",
           "sizes": [
-            "2x1"
+            "2x1",
+            "1x1"
           ],
           "isRepeatable": false,
           "settings": [],
