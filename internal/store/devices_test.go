@@ -31,7 +31,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	if wall.IdleSeconds != nil || wall.LastSeenAt != nil || !wall.CreatedAt.Equal(foundationAt) {
 		t.Fatalf("new device: %+v", wall)
 	}
-	phone := foundationDevice(t, db, "Colton's phone", "hash-phone")
+	phone := foundationDevice(t, db, "Alex's phone", "hash-phone")
 
 	if _, err := db.DeviceCreate(ctx, store.DeviceParams{
 		Name: "Living room wall", Kind: "wall", LayoutMode: "auto", ColorScheme: "auto", TokenHash: "hash-other",
@@ -116,7 +116,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 	clk := clock.Fixed(foundationAt)
 	db := storetest.OpenAt(t, clk)
 	ctx := t.Context()
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
 	wall := foundationDevice(t, db, "Living room wall", "hash-wall")
 
 	open := func(tokenHash string) store.PinSession {
@@ -125,7 +125,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		err := db.InTx(ctx, func(tx store.Tx) error {
 			var err error
 			sess, err = db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
-				TokenHash: tokenHash, DeviceID: wall.ID, PersonID: colton.ID,
+				TokenHash: tokenHash, DeviceID: wall.ID, PersonID: alex.ID,
 				ExpiresAt: clk.Now().Add(30 * time.Minute),
 			})
 			return err
@@ -179,7 +179,7 @@ func TestPinSessionsAndThrottle(t *testing.T) {
 		t.Fatal("PinSessionEndForDeviceTx left the session open")
 	}
 	open("pin-3")
-	if err := db.PinSessionEndForPerson(ctx, colton.ID); err != nil {
+	if err := db.PinSessionEndForPerson(ctx, alex.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := db.PinSessionByTokenHash(ctx, "pin-3"); got.EndedAt == nil {
@@ -298,11 +298,11 @@ func TestAForeignKeyRefusalIsErrReferenced(t *testing.T) {
 	t.Parallel()
 	db := storetest.OpenAt(t, clock.Fixed(foundationAt))
 	ctx := t.Context()
-	colton := foundationPerson(t, db, "Colton", "parent", 1)
+	alex := foundationPerson(t, db, "Alex", "parent", 1)
 
 	err := db.InTx(ctx, func(tx store.Tx) error {
 		_, err := db.PinSessionCreateTx(ctx, tx, store.PinSessionParams{
-			TokenHash: "pin-orphan", DeviceID: 999_999, PersonID: colton.ID,
+			TokenHash: "pin-orphan", DeviceID: 999_999, PersonID: alex.ID,
 			ExpiresAt: foundationAt.Add(time.Hour),
 		})
 		return err

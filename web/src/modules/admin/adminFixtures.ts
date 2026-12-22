@@ -39,14 +39,14 @@ export const startingAdmin: AdminState = {
     { id: 'd-wall', name: 'Kitchen wall', kind: 'Wall', lastSeen: 'Just now', isRevoked: false },
     {
       id: 'd-laptop',
-      name: 'Colton’s laptop',
+      name: 'Alex’s laptop',
       kind: 'Laptop',
       lastSeen: 'Today, 8:12 am',
       isRevoked: false,
     },
     {
       id: 'd-phone',
-      name: 'Haley’s phone',
+      name: 'Jo’s phone',
       kind: 'Phone',
       lastSeen: 'Yesterday',
       isRevoked: false,
