@@ -3,12 +3,22 @@ import { Box, Flex, Stack } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, Figure, limitFill, pick, seriesColour, Text, tileSpan, Title } from '@/shared/ds';
+import {
+  Badge,
+  Figure,
+  limitFill,
+  pick,
+  seriesColour,
+  Text,
+  tileSpan,
+  Title,
+  useIsNumbersHidden,
+} from '@/shared/ds';
 import { addDays } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
-import { isOverLimit, monthName } from './budgetWords';
+import { axisWords, isOverLimit, monthName } from './budgetWords';
 import classes from './Money.module.css';
 import { FAINT, INK, TICK } from './colors';
 import { Big, ThinBar } from './parts';
@@ -102,6 +112,7 @@ all of it, in dollars for a parent and in shares otherwise. Light lines across
 carry the eye from the axis to the line.
 */
 function MonthLine({ data, isCompact = false }: { data: MoneyBudget; isCompact?: boolean }) {
+  const isHidden = useIsNumbersHidden();
   const points = climb(data);
   if (points.length === 0) return null;
   const top = Math.max(100, ...points.map((point) => point.spent));
@@ -132,8 +143,7 @@ function MonthLine({ data, isCompact = false }: { data: MoneyBudget; isCompact?:
           tick: TICK,
           width: money ? (isCompact ? 56 : 64) : 44,
           tickMargin: 6,
-          tickFormatter: (percent: number) =>
-            money ? formatCents((money.limit * percent) / 100) : `${percent}%`,
+          tickFormatter: (percent: number) => axisWords(percent, money?.limit, isHidden),
         }}
       />
     </Box>

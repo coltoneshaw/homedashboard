@@ -179,8 +179,9 @@ const DONUT_2X2 = 150;
 
 /**
 Where the money went: each category's share of the month's spending as a
-donut. The smallest size names the biggest share; the wide one the biggest
-four; the big one every share as a row. A parent sees amounts in place of shares.
+donut. The smallest size names the biggest share; the wide one every share
+with its percent and amount; the big one every share as a row. A parent sees
+amounts in place of shares.
 */
 export function WentTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();

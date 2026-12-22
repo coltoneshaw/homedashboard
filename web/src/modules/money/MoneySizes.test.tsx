@@ -66,6 +66,43 @@ function parentBudget(): MoneyBudget {
   };
 }
 
+/**
+Six shares of the month's spending, with a limit and what was spent for each when the reader is a parent.
+*/
+function sixShares(isParent: boolean): MoneyBudget {
+  const plain = moneyBudget({ day: 20, gone: 65 });
+  const rows = [
+    { percent: 40, spentCents: 50_000 },
+    { percent: 25, spentCents: 20_000 },
+    { percent: 15, spentCents: 12_000 },
+    { percent: 10, spentCents: 9000 },
+    { percent: 6, spentCents: 6000 },
+    { percent: 4, spentCents: 3000 },
+  ];
+  const categories = plain.categories.slice(0, 1).flatMap((template) =>
+    rows.map((row, index) => ({
+      ...template,
+      id: `money.category.c${index + 1}`,
+      name: `Cat ${index + 1}`,
+      ...(isParent && { amounts: { spentCents: row.spentCents, limitCents: 100_000 } }),
+    })),
+  );
+  return {
+    ...plain,
+    categories,
+    went: rows.map((row, index) => ({
+      id: `money.category.c${index + 1}`,
+      name: `Cat ${index + 1}`,
+      percent: row.percent,
+      lastMonthPercent: 10,
+    })),
+  };
+}
+
+function isAfter(first: Node, second: Node): boolean {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
 function draw(widget: (typeof SHEET)[number][0], size: (typeof SHEET)[number][1][number]) {
   return renderUi(<>{widget.render({ id: widget.id, widget: widget.id, size })}</>, {
     route: '/money',
@@ -137,7 +174,7 @@ describe('the Money tiles at each size on the size sheet', () => {
     expect(screen.queryByText(/A darker square is a bigger day/)).toBeNull();
   });
 
-  it('names the biggest share at 1x1, four at 2x1 and every share at 2x2', async () => {
+  it('names the biggest share at 1x1, every share at 2x1 and 2x2', async () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     const small = draw(wentWidget, '1x1');
     expect(await screen.findByText('Groceries 70%')).toBeVisible();
@@ -171,5 +208,48 @@ describe('the Money tiles at each size on the size sheet', () => {
     expect(await screen.findByText('$600')).toBeVisible();
     expect(screen.getByText(/this month/)).toHaveTextContent('$600 this month');
     expect(screen.getByText('$3,600 of $8,000')).toBeVisible();
+  });
+
+  it.each([
+    ['a parent', parentBudget, 'Ahead of the month', ['$354', '$32']],
+    [
+      'a reader sent no amounts',
+      () => moneyBudget({ day: 20, gone: 65 }),
+      'Behind the month',
+      ['39%', '3.5%'],
+    ],
+  ] as const)(
+    'draws the budget used at 2x1 for %s with the month word and the stats',
+    async (_who, budget, month, figures) => {
+      stubApi({ 'GET /money/budget': budget });
+      draw(budgetUsedWidget, '2x1');
+      expect(await screen.findAllByText(month)).toHaveLength(1);
+      for (const figure of figures) expect(screen.getByText(figure)).toBeVisible();
+      expect(screen.getByText('left for 11 days')).toBeVisible();
+      expect(screen.getByText('a day keeps to the budget')).toBeVisible();
+    },
+  );
+
+  it.each([
+    ['a parent', true, ['$500', '$200', '$120', '$90', '$60', '$30']],
+    ['a reader sent no amounts', false, ['40%', '25%', '15%', '10%', '6%', '4%']],
+  ] as const)('lists all six shares at 2x1 for %s', async (_who, isParent, words) => {
+    stubApi({ 'GET /money/budget': () => sixShares(isParent) });
+    draw(wentWidget, '2x1');
+    for (const word of words) expect(await screen.findByText(word)).toBeVisible();
+    expect(screen.getByText('Cat 6')).toBeVisible();
+  });
+
+  it.each([
+    ['1x1', 'Up 4 points this month'],
+    ['2x1', 'Up 4 points this month'],
+  ] as const)('puts the savings step in the label row at %s', async (size, step) => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    draw(savingsWidget, size);
+    const badge = await screen.findByText(step);
+    expect(screen.getAllByText(step)).toHaveLength(1);
+    // In the row of the label, so before the figure that starts the body of the tile.
+    expect(isAfter(screen.getByText('All savings'), badge)).toBe(true);
+    expect(isAfter(badge, screen.getByText('saved'))).toBe(true);
   });
 });
