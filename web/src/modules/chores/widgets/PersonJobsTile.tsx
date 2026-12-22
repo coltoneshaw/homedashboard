@@ -3,7 +3,16 @@ import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
 import { useFamily } from '@/shared/board';
-import { Callout, PersonAvatar, Text, Tile, Title, rowsForSize, tileSpan } from '@/shared/ds';
+import {
+  Callout,
+  PersonAvatar,
+  Text,
+  Tile,
+  Title,
+  personColours,
+  rowsForSize,
+  tileSpan,
+} from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useChoresBoard } from '../api/useChoresBoard';
@@ -248,5 +257,7 @@ function noop() {
 The tile with made-up jobs, for the gallery.
 */
 export function PersonJobsPreview() {
-  return <PersonJobs name="Fi" color="#9be7b8" person={made} size="2x1" onTick={noop} />;
+  return (
+    <PersonJobs name="Fi" color={personColours[2].value} person={made} size="2x1" onTick={noop} />
+  );
 }
