@@ -2,7 +2,7 @@ import { Box, Group, Stack, UnstyledButton } from '@mantine/core';
 import { MoreForParentsLine, useFamily, useFrame, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
 import type { Goal, GoalRollup } from '@/lib/wire';
-import { Badge, countOf, Text, Title, pick } from '@/shared/ds';
+import { Badge, countOf, Figure, Text, Title, pick } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import { useGoalList } from './api/useGoalList';
 import { GOAL_SHEET } from './goalsBoard';
@@ -55,7 +55,7 @@ function GoalRow({
       </Text>
       {detail === '' ? null : (
         <Text size="sm" tone="quiet">
-          {detail}
+          <Figure>{detail}</Figure>
         </Text>
       )}
     </Stack>
@@ -124,7 +124,9 @@ export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsVi
     const next = tracks.find((track) => track.ask)?.ask;
     return (
       <Stack gap="sm">
-        <Title order={2}>{countOf(goals.length, 'goal')}</Title>
+        <Title order={2}>
+          <Figure>{countOf(goals.length, 'goal')}</Figure>
+        </Title>
         {rollup.label === '' ? null : (
           <Group>
             <Badge tone={rollupTones[rollup.tone]}>{rollup.label}</Badge>
@@ -136,7 +138,9 @@ export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsVi
             <Text size="sm" tone="quiet">
               Next
             </Text>
-            <Text kind="strong">{next.short}</Text>
+            <Text kind="strong">
+              <Figure>{next.short}</Figure>
+            </Text>
           </Stack>
         ) : null}
       </Stack>
@@ -152,7 +156,7 @@ export function MyGoalsView({ goals, rollup, personId, size, onOpen }: MyGoalsVi
       ))}
       {more > 0 ? (
         <Text size="sm" tone="quiet">
-          {`${String(more)} more`}
+          <Figure>{`${String(more)} more`}</Figure>
         </Text>
       ) : null}
     </Stack>
@@ -187,8 +191,10 @@ export function MyGoalsFor({ personId, size }: { personId: number; size: TileSiz
               open(GOAL_SHEET, String(goal.id));
             }}
           />
-          {/* A 1x1 has no room for it: the kept tile, or a bigger one, says it. */}
-          <MoreForParentsLine isMore={list.isMoreForParents && size !== '1x1'} />
+          {/* A 1x1 has no room for it, unless the goals shown are none: then nothing else gives the way to the PIN. */}
+          <MoreForParentsLine
+            isMore={list.isMoreForParents && (size !== '1x1' || list.goals.length === 0)}
+          />
         </>
       )}
     </WidgetTile>

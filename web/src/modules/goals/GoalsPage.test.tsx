@@ -119,7 +119,7 @@ describe('GoalsPage', () => {
       at: '/goals',
       api: { ...goalsStubs(), 'GET /goals': () => goalList({ goals: [], isMoreForParents: true }) },
     });
-    expect(await screen.findByText('More goals for the parents')).toBeVisible();
+    expect(await screen.findByRole('button', { name: /More for parents/ })).toBeVisible();
   });
 
   it('lets a parent arrange the main page', async () => {

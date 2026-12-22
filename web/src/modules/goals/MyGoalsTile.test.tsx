@@ -4,7 +4,7 @@ import { goalsHousehold, goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
 import { goalList, goalRollup } from '@/test/wireFixtures';
-import { MyGoalsFor, MyGoalsView } from './MyGoalsTile';
+import { MyGoalsFor, MyGoalsTile, MyGoalsView } from './MyGoalsTile';
 
 const { goals } = goalsHousehold();
 const rollup = goalRollup({ label: 'All on track', tone: 'good' });
@@ -40,16 +40,58 @@ describe('MyGoalsView', () => {
 
 describe('goals the server sends', () => {
   it.each([
-    { name: 'a flag shows the line', isMore: true, line: 1 },
-    { name: 'no flag, no line', isMore: false, line: 0 },
-  ])('$name', async ({ isMore, line }) => {
+    {
+      name: 'a parent: every goal and no flag, so no line',
+      sent: goals,
+      isMore: false,
+      size: '2x1' as const,
+      line: 0,
+      hidden: [],
+    },
+    {
+      name: 'a kid: the flag is on, so the line, and no kept title',
+      sent: goals.slice(0, 2),
+      isMore: true,
+      size: '2x1' as const,
+      line: 1,
+      hidden: ['Book the ferry', 'Pick the holiday'],
+    },
+    {
+      name: 'a kid at 1x1 with every goal kept: the line is the way to the PIN',
+      sent: [],
+      isMore: true,
+      size: '1x1' as const,
+      line: 1,
+      hidden: ['Book the ferry'],
+    },
+    {
+      name: 'a kid at 1x1 with goals shown: the kept tile carries the line',
+      sent: goals.slice(0, 2),
+      isMore: true,
+      size: '1x1' as const,
+      line: 0,
+      hidden: ['Book the ferry'],
+    },
+  ])('$name', async ({ sent, isMore, size, line, hidden }) => {
     stubApi({
       ...goalsStubs(),
-      'GET /goals': () => goalList({ goals, isMoreForParents: isMore }),
+      'GET /goals': () => goalList({ goals: sent, isMoreForParents: isMore }),
     });
-    renderUi(<MyGoalsFor personId={1} size="2x1" />);
-    expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
+    renderUi(<MyGoalsFor personId={1} size={size} />);
+    expect(
+      await screen.findByText(
+        size === '1x1' ? `${String(sent.length)} goals` : 'Read twelve books',
+      ),
+    ).toBeVisible();
     expect(screen.queryAllByRole('button', { name: /More for parents/ })).toHaveLength(line);
+    for (const title of hidden) expect(screen.queryByText(title)).toBeNull();
+  });
+
+  it('draws nothing on a bare wall with no person', () => {
+    stubApi({ ...goalsStubs() });
+    renderUi(<MyGoalsTile size="2x1" settings={{}} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText(/goals/i)).toBeNull();
   });
 
   it('says so when goals cannot be read', async () => {
