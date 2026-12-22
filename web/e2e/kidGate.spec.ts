@@ -66,3 +66,45 @@ for (const size of sizes) {
     expect(money).toEqual([]);
   });
 }
+
+/**
+Every family-budget and board read the page asks for, by path, from now on.
+*/
+function watchReads(page: Page) {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/money/budget' || path.startsWith('/api/v1/boards/')) asked.push(path);
+  });
+  return asked;
+}
+
+test("Fi's own Money page at the wall asks only for her board, never the budget", async ({
+  page,
+}) => {
+  const id = await fiId(page);
+  const asked = watchReads(page);
+  await page.goto(`/money?kid=${String(id)}`);
+  const pad = page.getByRole('dialog');
+  for (const digit of pins.kid) await pad.getByRole('button', { name: digit }).click();
+  await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+});
+
+test("Fi's own Money page on her phone asks only for her board, never the budget", async ({
+  page,
+}) => {
+  const id = await fiId(page);
+  const signedIn = await page.request.post('/api/v1/session/pin', {
+    data: { pin: pins.kid, personId: id },
+  });
+  expect(signedIn.ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asked = watchReads(page);
+  await page.goto('/money');
+  await expect(page.getByRole('heading', { name: "Fi's money" })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked).toEqual([`/api/v1/boards/money.kid.${String(id)}`]);
+  await page.request.delete('/api/v1/session/pin');
+});
