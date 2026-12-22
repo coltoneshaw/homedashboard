@@ -91,21 +91,28 @@ describe('goal offers and templates', () => {
     expect(registry.goalOffer('a.gone')).toBeUndefined();
   });
 
-  it('refuses two goal offers for one type', () => {
-    const twice = [
-      defineModule({ id: 'a', name: 'A', goalOffers: [offer('a.miles')] }),
-      defineModule({ id: 'b', name: 'B', goalOffers: [offer('a.miles')] }),
-    ];
-    expect(() => createRegistry(twice)).toThrow('Two goal offers are called "a.miles"');
-  });
-
-  it('refuses two templates with one id', () => {
-    const twice = defineModule({
-      id: 'a',
-      name: 'A',
-      goalTemplates: [template('a.run'), template('a.run')],
-    });
-    expect(() => createRegistry([twice])).toThrow('Two goal templates are called "a.run"');
+  it.each([
+    {
+      name: 'goal offers for one type',
+      modules: [
+        defineModule({ id: 'a', name: 'A', goalOffers: [offer('a.miles')] }),
+        defineModule({ id: 'b', name: 'B', goalOffers: [offer('a.miles')] }),
+      ],
+      message: 'Two goal offers are called "a.miles"',
+    },
+    {
+      name: 'templates with one id',
+      modules: [
+        defineModule({
+          id: 'a',
+          name: 'A',
+          goalTemplates: [template('a.run'), template('a.run')],
+        }),
+      ],
+      message: 'Two goal templates are called "a.run"',
+    },
+  ])('refuses two $name', ({ modules, message }) => {
+    expect(() => createRegistry(modules)).toThrow(message);
   });
 
   it('says what is wrong with a template', () => {

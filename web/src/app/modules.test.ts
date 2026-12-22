@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRegistry, templateProblems } from '@/shared/board';
+import { createRegistry, templateProblems, type Module } from '@/shared/board';
 import { offerModule } from '@/test/offerModule';
 import { modules } from './modules';
 
@@ -79,21 +79,22 @@ describe('modules', () => {
     }
   });
 
-  it('names every goal offer and template after its module', () => {
+  it.each([
+    {
+      name: 'goal offer',
+      key: (module: Module) => (module.goalOffers ?? []).map((each) => each.type),
+    },
+    {
+      name: 'goal template',
+      key: (module: Module) => (module.goalTemplates ?? []).map((each) => each.id),
+    },
+  ])('names every $name after its module', ({ key }) => {
     for (const module of modules) {
-      const offers = module.goalOffers ?? [];
-      const templates = module.goalTemplates ?? [];
-      for (const each of offers) expect(each.type.startsWith(`${module.id}.`)).toBe(true);
-      for (const each of templates) expect(each.id.startsWith(`${module.id}.`)).toBe(true);
+      for (const name of key(module)) expect(name.startsWith(`${module.id}.`)).toBe(true);
     }
   });
 
-  it('gives every template a type of its own module or a built-in', () => {
-    expect(templateProblems(modules).filter((each) => each.includes(' makes '))).toEqual([]);
-    expect(templateProblems([...modules, offerModule])).toEqual([]);
-  });
-
-  it("puts on every template's board only widgets some module brings, at a size they allow", () => {
+  it('gives every template a type of its own module or a built-in, and puts on its board only widgets some module brings, at a size they allow', () => {
     expect(templateProblems(modules)).toEqual([]);
     expect(templateProblems([...modules, offerModule])).toEqual([]);
   });
