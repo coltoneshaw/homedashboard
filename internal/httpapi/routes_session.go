@@ -33,7 +33,8 @@ func (s *Server) registerSession(api huma.API) {
 	huma.Register(api, kit.Op("start-pin-session", http.MethodPost, "/session/pin", "Sign in whoever the PIN belongs to",
 		"Session", auth.CapWall, kit.EvenLocked(),
 		kit.Describe("Nobody says who they are first: no two people share a PIN, so the PIN says it. Only on an "+
-			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. Answers 401 for "+
+			"enrolled device: a PIN never works without a device token. Sets the `hd_pin` cookie. With `personId`, "+
+			"only that person's PIN opens it: anyone else's is wrong, and 409 says that person has no PIN. Answers 401 for "+
 			"a PIN that is nobody's, 403 for a right one that is not a parent's when `parentOnly` is set, and "+
 			"429, with Retry-After, while the device is locked out after five wrong in a row."), kit.Quiet("who a screen is changes nothing another screen shows")),
 		s.startPinSession)
@@ -148,7 +149,22 @@ func (s *Server) startPinSession(ctx context.Context, in *startPinSessionInput) 
 		return nil, huma.Error403Forbidden("A PIN only works on an enrolled screen.")
 	}
 
-	token, sess, err := s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
+	var (
+		token string
+		sess  store.PinSession
+		err   error
+	)
+	if in.Body.PersonID != 0 {
+		token, sess, err = s.auth.StartPINFor(ctx, id.Device.ID, in.Body.PersonID, in.Body.PIN)
+	} else {
+		token, sess, err = s.auth.StartPIN(ctx, id.Device.ID, in.Body.PIN, in.Body.ParentOnly)
+	}
+	if errors.Is(err, auth.ErrNoPIN) {
+		return nil, huma.Error409Conflict("That person has no PIN yet. A parent can set one in Admin.")
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, huma.Error404NotFound("That person is not here.")
+	}
 	if errors.Is(err, auth.ErrNotParent) {
 		return nil, huma.Error403Forbidden("That is not a parent's PIN.")
 	}

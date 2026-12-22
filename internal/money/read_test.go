@@ -124,18 +124,20 @@ func TestTheBudgetIsSentToWhoMaySeeIt(t *testing.T) {
 	// of them is nearer, and wins.
 	rule("money.group.g-everyday", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Eating out", "Groceries")
-	want("the child", env.AsPerson(t, fi), "Eating out", "Fi's pocket money", "Groceries")
-	want("another child", env.AsPerson(t, wren), "Eating out", "Groceries")
+	// A child is sent only what names them: what is for everyone is the
+	// family's, and a child reads the family's goals from GET /money/kid.
+	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
+	want("another child", env.AsPerson(t, wren))
 	rule("money.category.c-eating", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "Groceries")
-	want("the child", env.AsPerson(t, fi), "Fi's pocket money", "Groceries")
+	want("the child", env.AsPerson(t, fi), "Fi's pocket money")
 	want("a parent", parent, all...)
 
 	// The whole budget given to everyone still leaves what a nearer rule
 	// holds back.
 	rule("money.budget", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "Groceries", "Summer camp")
-	want("another child", env.AsPerson(t, wren), "Groceries", "Summer camp")
+	want("another child", env.AsPerson(t, wren))
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/money.budget", nil), http.StatusNoContent)
 
 	// A group renamed in the budget is the same group: its rule stays, and
@@ -233,7 +235,6 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 	for name, c := range map[string]*apitest.Client{
 		"the family view": env.AsDevice(t),
 		"a locked wall":   locked,
-		"a child":         env.AsPerson(t, fi),
 		"a reading token": env.AsService(t, "read"),
 		"a writing token": env.AsService(t, "write"),
 	} {
@@ -241,6 +242,12 @@ func TestAmountsAreSentToAParentOnly(t *testing.T) {
 		if len(got.Categories) != 3 || amountWords.MatchString(raw) {
 			t.Fatalf("%s is sent an amount (%d categories): %s", name, len(got.Categories), raw)
 		}
+	}
+
+	// A child is sent the categories that name them, and here none does:
+	// the whole budget given to everyone is the family's, not theirs.
+	if raw, got := body(env.AsPerson(t, fi)); len(got.Categories) != 0 || len(got.Groups) != 0 || amountWords.MatchString(raw) {
+		t.Fatalf("a child is sent the family's budget: %s", raw)
 	}
 
 	// A parent is sent them, in whole cents.
