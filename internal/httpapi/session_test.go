@@ -646,3 +646,51 @@ func TestAFailedSessionEndKeepsTheOldPin(t *testing.T) {
 		t.Fatalf("the session after a failed save: %+v", s)
 	}
 }
+
+// Saving the change and ending the sessions are one commit. If ending the
+// sessions fails, the new role is not kept, so the same save can be tried
+// again and still ends them.
+func TestAFailedSessionEndKeepsTheOldRole(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	_, kids := family(t, ts)
+	kid := kids[0]
+	wall := ts.AsDevice(t)
+	apitest.WantStatus(t, face(t, wall, kid.ID), http.StatusOK)
+
+	ctx := t.Context()
+	if err := store.Exec(ctx, ts.Server.db, "break ending sessions", `
+		CREATE FUNCTION refuse_session_end() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'no ending sessions'; END $$;
+		CREATE TRIGGER refuse_session_end BEFORE UPDATE ON pin_sessions
+		FOR EACH ROW EXECUTE FUNCTION refuse_session_end()`); err != nil {
+		t.Fatal(err)
+	}
+
+	in := wire.PersonInput{
+		Name: kid.Name, Initial: kid.Initial, Color: kid.Color, Role: auth.RoleParent,
+		SortOrder: kid.SortOrder, Active: true,
+	}
+	put := func() int {
+		return apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in).StatusCode
+	}
+	if code := put(); code < 500 {
+		t.Fatalf("a save whose session end failed: status %d", code)
+	}
+	got, err := ts.Server.db.PersonGet(ctx, kid.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Role != kid.Role {
+		t.Fatalf("the role after a failed session end: %q, want %q", got.Role, kid.Role)
+	}
+
+	// Mend it: the same save now works and ends the session.
+	if err := store.Exec(ctx, ts.Server.db, "mend ending sessions", `DROP TRIGGER refuse_session_end ON pin_sessions`); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, apitest.Do(t, ts.AsParent(t), http.MethodPut, "/api/v1/people/"+itoa(kid.ID), in), http.StatusOK)
+	if s := getSession(t, wall); s.Kind != "device" || s.PersonID != nil {
+		t.Fatalf("the face session after the retry: %+v", s)
+	}
+}
