@@ -35,7 +35,8 @@ export function GoalSheetView({ subject, onClose }: SheetProperties) {
         {...(open
           ? {
               goal: {
-                ...wireOf(open),
+                goal: wireOf(open).goal,
+                track: wireOf(open).track,
                 owners: family.filter((person) => open.ownerIds.includes(person.id)),
                 display: wireDisplay(displayOf(open)),
                 ...(open.why && { why: open.why }),

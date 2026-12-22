@@ -9,7 +9,11 @@ A sample goal as the server would send it, so the parts that draw wire goals
 can draw the sample screens until they read real data. Goes with the sample
 stores.
 */
-export function wireOf(goal: Goal): { goal: WireGoal; track: GoalTrack } {
+export function wireOf(goal: Goal): {
+  goal: WireGoal;
+  track: GoalTrack;
+  parts: readonly { id: string; title: string; status: GoalStatusName }[];
+} {
   const { progress } = goal;
   const percent = goalPercent(progress);
   const pace = goalPace(progress);
@@ -81,7 +85,7 @@ export function wireOf(goal: Goal): { goal: WireGoal; track: GoalTrack } {
     ),
     can: { canManage: false, canLogByHand: false },
   };
-  return { goal: wire, track };
+  return { goal: wire, track, parts: progress.kind === 'group' ? progress.parts : [] };
 }
 
 /**

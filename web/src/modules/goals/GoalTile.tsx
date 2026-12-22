@@ -55,6 +55,7 @@ export function GoalTile({ settings }: WidgetProperties<{ goalId: string }>) {
         <GoalDrawing
           goal={wire.goal}
           track={wire.track}
+          parts={wire.parts}
           isFilling
           display={wireDisplay(display)}
           {...(only && owners.length === 1 ? { color: only.color } : {})}

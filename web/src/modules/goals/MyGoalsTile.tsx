@@ -55,7 +55,8 @@ export function MyGoalsTile() {
           return (
             <GoalCard
               key={goal.id}
-              {...wire}
+              goal={wire.goal}
+              track={wire.track}
               owners={owners}
               {...(goal.progress.kind === 'countdown'
                 ? {}
