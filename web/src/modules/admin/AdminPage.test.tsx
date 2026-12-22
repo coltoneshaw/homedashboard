@@ -29,7 +29,7 @@ describe('AdminPage', () => {
       '/today',
     );
     const menu = screen.getByRole('navigation', { name: 'Admin sections' });
-    expect(within(menu).getAllByRole('link')).toHaveLength(18);
+    expect(within(menu).getAllByRole('link')).toHaveLength(19);
     // The family first, then what the modules bring, then the dashboard's own.
     expect(
       within(menu)
