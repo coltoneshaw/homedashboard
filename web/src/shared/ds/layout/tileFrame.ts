@@ -20,6 +20,12 @@ export interface TileFrame {
   */
   noticed?: number;
   /**
+  A short mark the board puts on the tile, such as that it shows sample
+  content. It sits at the end of the tile's label row, or in its top right
+  corner over the padding when the tile has no label, and takes no height.
+  */
+  mark?: ReactNode;
+  /**
   The tile has a schedule: its times in words, and whether it is off right
   now. Only drawn while arranging, where an off tile stays on the page dashed.
   */

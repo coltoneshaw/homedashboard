@@ -1,9 +1,8 @@
-import { Box } from '@mantine/core';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
+import { Badge, Button, DayStrip, Notice, TileFrameContext, TileGrid, tileSpan } from '@/shared/ds';
 import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { AddSquare } from './AddSquare';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
@@ -14,7 +13,6 @@ import { useNotices } from './useNotices';
 import type { BoardSubject, Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
-import { SampleNote } from './SampleNote';
 import { ScheduleDialog } from './ScheduleDialog';
 import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
@@ -50,10 +48,10 @@ interface BoardProperties {
   */
   rows?: 'fit' | 'unit';
   /**
-  How many cells across, by screen width, for a board laid out for a
-  particular grid. The wall is always six.
+  The most cells across. The board fits as many as its own width holds,
+  up to this many: six is the wall.
   */
-  columns?: ComponentProps<typeof TileGrid>['columns'];
+  most?: ComponentProps<typeof TileGrid>['most'];
   /**
   Tiles the page thinks belong on this board, with their settings: the
   first group of the gallery the "Add a widget" square opens.
@@ -122,6 +120,14 @@ function Slot({
         },
       }),
     ...(noticed > 0 && { noticed }),
+    // A short mark in the tile's label row, so it takes no room from what the tile shows.
+    ...(widget.isSample && {
+      mark: (
+        <Badge tone="plain" data-testid="sample-mark">
+          Sample
+        </Badge>
+      ),
+    }),
     ...(frame.isArranging && {
       arranging: {
         drag,
@@ -132,21 +138,7 @@ function Slot({
   };
   return (
     <FrameContext value={frame}>
-      <TileFrameContext value={place}>
-        {widget.isSample ? (
-          // The note has its own row under the tile, so it never sits on content.
-          <Box h="100%" style={{ display: 'flex', flexDirection: 'column' }}>
-            <Box data-testid="sample-tile" style={{ flex: 1, minHeight: 0 }}>
-              {widget.render(frame.placement)}
-            </Box>
-            <Box data-testid="sample-note" pt="xs" style={{ flex: 'none' }}>
-              <SampleNote />
-            </Box>
-          </Box>
-        ) : (
-          widget.render(frame.placement)
-        )}
-      </TileFrameContext>
+      <TileFrameContext value={place}>{widget.render(frame.placement)}</TileFrameContext>
     </FrameContext>
   );
 }
@@ -207,7 +199,7 @@ export function Board({
   subject,
   personId,
   rows = 'unit',
-  columns = { base: 1, sm: 2, md: 3, xl: 4 },
+  most = 4,
   suggests,
   isFixed = false,
   palette,
@@ -306,11 +298,7 @@ export function Board({
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : {
-              columns,
-              wallColumns: 6,
-              rows: rows === 'fit' ? 'fit' : 'fixed',
-            })}
+          : { most, rows: rows === 'fit' ? 'fit' : 'fixed' })}
       >
         {shown.map((placement) => {
           const index = items.indexOf(placement);
