@@ -61,6 +61,9 @@ type ChoreItem struct {
 	TickID *int64 `json:"tickId,omitempty"`
 	// CreditID is who got the stars: the owner, or whoever did a grab.
 	CreditID *int64 `json:"creditId,omitempty"`
+	// HandedFrom is who the job belongs to, when a trip handed it to the person
+	// it is shown under.
+	HandedFrom *int64 `json:"handedFrom,omitempty"`
 	// WeekDone is a daily job's seven days, Monday to Sunday.
 	WeekDone []bool `json:"weekDone,omitempty" minItems:"7" maxItems:"7"`
 }
@@ -191,4 +194,37 @@ type ChoreTick struct {
 // ChoreTicks is the answer to listing done jobs, newest first.
 type ChoreTicks struct {
 	Ticks []ChoreTick `json:"ticks"`
+}
+
+// ChoreTripJob is one of the traveler's jobs a trip deals with.
+type ChoreTripJob struct {
+	JobID int64 `json:"jobId" minimum:"1"`
+	// StandInID is who does the job while the traveler is away and earns its
+	// stars. Left out, the job is excused.
+	StandInID *int64 `json:"standInId,omitempty" minimum:"1"`
+}
+
+// ChoreTripInput is the request body for adding or changing a trip.
+type ChoreTripInput struct {
+	// PersonID is who is away. Left out, the whole family is.
+	PersonID *int64 `json:"personId,omitempty" minimum:"1"`
+	Title    string `json:"title,omitempty" maxLength:"60"`
+	// FirstDay and LastDay are the days away, both included. At most 61 days.
+	FirstDay string `json:"firstDay" format:"date"`
+	LastDay  string `json:"lastDay" format:"date"`
+	// Jobs are the traveler's jobs the trip excuses or hands over. A trip for
+	// the family excuses every job on its days and names none.
+	Jobs []ChoreTripJob `json:"jobs" maxItems:"100"`
+}
+
+// ChoreTrip is a trip as a parent sees it.
+type ChoreTrip struct {
+	ID int64 `json:"id"`
+	ChoreTripInput
+	CreatedBy *int64 `json:"createdBy,omitempty"`
+}
+
+// ChoreTrips is the answer to listing trips, earliest first.
+type ChoreTrips struct {
+	Trips []ChoreTrip `json:"trips"`
 }

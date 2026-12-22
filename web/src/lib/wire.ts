@@ -520,6 +520,11 @@ export interface ChoreItem {
    */
   creditId?: number /* int64 */;
   /**
+   * HandedFrom is who the job belongs to, when a trip handed it to the person
+   * it is shown under.
+   */
+  handedFrom?: number /* int64 */;
+  /**
    * WeekDone is a daily job's seven days, Monday to Sunday.
    */
   weekDone?: boolean[];
@@ -699,6 +704,117 @@ export interface ChoreTick {
  */
 export interface ChoreTicks {
   ticks: ChoreTick[];
+}
+/**
+ * ChoreTripJob is one of the traveler's jobs a trip deals with.
+ */
+export interface ChoreTripJob {
+  jobId: number /* int64 */;
+  /**
+   * StandInID is who does the job while the traveler is away and earns its
+   * stars. Left out, the job is excused.
+   */
+  standInId?: number /* int64 */;
+}
+/**
+ * ChoreTripInput is the request body for adding or changing a trip.
+ */
+export interface ChoreTripInput {
+  /**
+   * PersonID is who is away. Left out, the whole family is.
+   */
+  personId?: number /* int64 */;
+  title?: string;
+  /**
+   * FirstDay and LastDay are the days away, both included. At most 61 days.
+   */
+  firstDay: string;
+  lastDay: string;
+  /**
+   * Jobs are the traveler's jobs the trip excuses or hands over. A trip for
+   * the family excuses every job on its days and names none.
+   */
+  jobs: ChoreTripJob[];
+}
+/**
+ * ChoreTrip is a trip as a parent sees it.
+ */
+export interface ChoreTrip {
+  id: number /* int64 */;
+  ChoreTripInput: ChoreTripInput;
+  createdBy?: number /* int64 */;
+}
+/**
+ * ChoreTrips is the answer to listing trips, earliest first.
+ */
+export interface ChoreTrips {
+  trips: ChoreTrip[];
+}
+
+//////////
+// source: claims.go
+
+/**
+ * DeviceClaim is the answer from POST /api/v1/session/claim: the code a
+ * screen shows. Its secret is a cookie, never in a body.
+ */
+export interface DeviceClaim {
+  /**
+   * Code is shown as two groups of four: K7QM-3XPD.
+   */
+  code: string;
+  expiresAt: string /* RFC3339 */;
+  /**
+   * PollSeconds is how often the waiting screen asks GET /session/claim.
+   */
+  pollSeconds: number /* int */;
+}
+/**
+ * DeviceClaimState is the answer from GET /api/v1/session/claim.
+ */
+export interface DeviceClaimState {
+  /**
+   * State is waiting for a parent, claimed and ready to finish, or gone: no
+   * claim, a lapsed one and a finished one all look alike.
+   */
+  state: 'waiting' | 'claimed' | 'gone';
+  /**
+   * ExpiresAt is absent when the claim is gone.
+   */
+  expiresAt?: string /* RFC3339 */;
+}
+/**
+ * DeviceClaimCheckInput is the request body for POST /api/v1/devices/claims/check.
+ */
+export interface DeviceClaimCheckInput {
+  /**
+   * Code is what the parent typed; case, spaces and dashes do not matter.
+   */
+  code: string;
+}
+/**
+ * DeviceClaimPreview is what a parent sees of a screen before claiming it.
+ */
+export interface DeviceClaimPreview {
+  /**
+   * Browser is what the screen asked with: "Chrome on Android".
+   */
+  browser: string;
+  askedAt: string /* RFC3339 */;
+  expiresAt: string /* RFC3339 */;
+  /**
+   * SameNetwork is false when the screen asked from another network than the
+   * parent's. The address itself is never sent.
+   */
+  sameNetwork: boolean;
+}
+/**
+ * DeviceClaimInput is the request body for POST /api/v1/devices/claims.
+ */
+export interface DeviceClaimInput {
+  code: string;
+  name: string;
+  kind: 'wall' | 'browser';
 }
 
 //////////
@@ -1736,6 +1852,13 @@ export interface GoalChange {
   floorMilli?: number /* int64 */;
   dueOn?: string;
   /**
+   * OwnerIDs and SupportIDs, when sent, are the whole list for that role:
+   * who is left off stays in the history, and their entries keep their name.
+   * A goal for people keeps at least one owner; a household goal has none.
+   */
+  ownerIds?: number /* int64 */[];
+  supportIds?: number /* int64 */[];
+  /**
    * State closed needs an Outcome. State active opens a closed goal again.
    */
   state?: 'active' | 'closed';
@@ -2745,12 +2868,81 @@ export interface RewardInput {
   isOnWheel: boolean;
 }
 /**
- * Reward is a reward as a parent sees it in Admin.
+ * Reward is a reward in the shop and in Admin.
  */
 export interface Reward {
   id: number /* int64 */;
   RewardInput: RewardInput;
   sortOrder: number /* int */;
+  /**
+   * LastGot is when it was last chosen and not given back, absent when it
+   * never was. Only the shop fills it in.
+   */
+  lastGot?: RewardGot;
+}
+/**
+ * RewardGot is the last time a reward was chosen.
+ */
+export interface RewardGot {
+  at: string /* RFC3339 */;
+  /**
+   * PersonID is who chose it, absent when nobody was named.
+   */
+  personId?: number /* int64 */;
+}
+/**
+ * RewardShop is the answer to opening the shop: what the family can spend,
+ * what is on offer and what a spin costs.
+ */
+export interface RewardShop {
+  balance: number /* int */;
+  spinCost: number /* int */;
+  rewards: Reward[];
+  /**
+   * LastRedemption is the newest choice, given back or not.
+   */
+  lastRedemption?: Redemption;
+}
+/**
+ * RewardChoice is the request body for buying a reward or spinning the
+ * wheel. Signed in, the signed-in person is who chose and this is ignored.
+ * At the bare wall it names a face, or nobody.
+ */
+export interface RewardChoice {
+  personId?: number /* int64 */;
+}
+/**
+ * Redemption is one reward chosen with stars, by buying it or by the spin.
+ */
+export interface Redemption {
+  id: number /* int64 */;
+  kind: 'buy' | 'spin';
+  rewardId: number /* int64 */;
+  /**
+   * Title is the reward's, as it is now.
+   */
+  title: string;
+  /**
+   * Cost is what was paid then.
+   */
+  cost: number /* int */;
+  personId?: number /* int64 */;
+  at: string /* RFC3339 */;
+  isRefunded: boolean;
+}
+/**
+ * RedemptionResult is the answer to buying or spinning: what was chosen
+ * and what is left in the bank.
+ */
+export interface RedemptionResult {
+  redemption: Redemption;
+  starBalance: number /* int */;
+}
+/**
+ * Redemptions is the answer to listing what was chosen, newest first.
+ */
+export interface Redemptions {
+  redemptions: Redemption[];
 }
 /**
  * Rewards is the answer to listing rewards: the active ones, in order.

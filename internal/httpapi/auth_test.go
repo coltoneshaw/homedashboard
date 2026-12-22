@@ -187,7 +187,7 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 			switch {
 			case want != 0 && got != want:
 				t.Errorf("%s: status %d, want %d", label, got, want)
-			case want == 0 && got == http.StatusUnauthorized:
+			case want == 0 && got == http.StatusUnauthorized && !unauthorizedInHandler(o.op.OperationID):
 				t.Errorf("%s: status 401, but the caller has the capability", label)
 			case want == 0 && got == http.StatusForbidden && !forbiddenInHandler(o.op.OperationID, caller.p):
 				t.Errorf("%s: status 403, but the caller has the capability", label)
@@ -214,7 +214,16 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 func forbiddenInHandler(operationID string, p auth.Principal) bool {
 	return operationID == "start-pin-session" && p.Kind == auth.KindService ||
 		// A kid's Money is for a kid signed in as themselves, and no one else.
-		operationID == "get-money-kid" && !p.Kid()
+		operationID == "get-money-kid" && !p.Kid() ||
+		// Spending stars is for the wall and the people at it: a token has no
+		// hand there.
+		(operationID == "buy-reward" || operationID == "spin-wheel") && p.Kind == auth.KindService
+}
+
+// unauthorizedInHandler lists the 401s that come from a handler's own rule: a
+// claim is finished with its own secret, and every failure is the same 401.
+func unauthorizedInHandler(operationID string) bool {
+	return operationID == "finish-device-claim"
 }
 
 func TestRefusalsSayWhy(t *testing.T) {

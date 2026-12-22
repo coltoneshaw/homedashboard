@@ -174,3 +174,53 @@ func TestAPersonLeftOutOfTheRaceHasNoPlaceOrTotal(t *testing.T) {
 		})
 	}
 }
+
+// A trip in the week: Fi is away Monday and Tuesday with a weekly job and a
+// daily job. Wednesday the board is read, after Fi is back.
+func TestTheRaceWithATripInTheWeek(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		jobs func(weekly, daily int64, w *world) []wire.ChoreTripJob
+		// What each person's number is on Wednesday, as done and due.
+		fi, wren [2]int
+		// Whether Wren ticks the weekly job while Fi is away.
+		wrenTicks bool
+		// Wren's stars this week.
+		wrenStars int
+	}{
+		{"excused", func(weekly, daily int64, _ *world) []wire.ChoreTripJob {
+			return []wire.ChoreTripJob{excuse(weekly), excuse(daily)}
+		}, [2]int{0, 2}, [2]int{0, 0}, false, 0},
+		{"handed over and done by the stand-in", func(weekly, daily int64, w *world) []wire.ChoreTripJob {
+			return []wire.ChoreTripJob{handTo(weekly, w.wrenID), excuse(daily)}
+		}, [2]int{0, 2}, [2]int{1, 1}, true, 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWorld(t)
+			weekly := w.owned(t, w.fiID, "weekly", 3)
+			daily := w.owned(t, w.fiID, "daily", 2)
+			w.trip(t, away(w.fiID, "2026-12-14", "2026-12-15", tt.jobs(weekly, daily, w)...), http.StatusCreated)
+			if tt.wrenTicks {
+				tick(t, w.wren, weekly, "", nil, http.StatusOK)
+			}
+			w.advance(t, 2*day)
+
+			b := w.board(t, w.parent, "")
+			for _, p := range b.People {
+				switch p.PersonID {
+				case w.fiID:
+					if [2]int{p.DoneSoFar, p.DueSoFar} != tt.fi {
+						t.Fatalf("Fi = %+v, want %v", p, tt.fi)
+					}
+				case w.wrenID:
+					if [2]int{p.DoneSoFar, p.DueSoFar} != tt.wren || *p.StarsThisWeek != tt.wrenStars {
+						t.Fatalf("Wren = %+v, want %v with %d stars", p, tt.wren, tt.wrenStars)
+					}
+				}
+			}
+		})
+	}
+}

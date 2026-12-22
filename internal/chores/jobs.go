@@ -27,6 +27,7 @@ var dayParts = []string{home.DayPartMorning: "morning", home.DayPartAnytime: "an
 // Routes are the wall's reading and ticking, and the parents' endpoints for the jobs.
 func (s *Service) Routes(api huma.API) {
 	s.registerTickRoutes(api)
+	s.registerTripRoutes(api)
 	huma.Register(api, kit.Op("list-chore-jobs", http.MethodGet, "/chores/jobs", "The chore jobs, in order",
 		"Chores", auth.CapParent), s.listJobs)
 	huma.Register(api, kit.Op("add-chore-job", http.MethodPost, "/chores/jobs", "Add a chore job",

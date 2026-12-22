@@ -57,7 +57,13 @@ func (s *Service) itemOn(ctx context.Context, j *job, date dates.Date) (wire.Cho
 	if err != nil {
 		return wire.ChoreItem{}, fmt.Errorf("chores: %w", err)
 	}
-	return itemFor(j, date, ticks), nil
+	item := itemFor(j, date, ticks)
+	d, err := s.dutyOn(ctx, j, date)
+	if err != nil {
+		return wire.ChoreItem{}, err
+	}
+	item.HandedFrom = d.handedFrom()
+	return item, nil
 }
 
 // findTick is the tick that makes a job done on date, nil when it is not.
@@ -95,9 +101,18 @@ func (s *Service) tickJob(ctx context.Context, id int64, date dates.Date, named 
 	if err != nil {
 		return change{}, err
 	}
+	d, err := s.dutyOn(ctx, &j, date)
+	if err != nil {
+		return change{}, err
+	}
+	if d.excused {
+		return change{}, kit.Refuse(excusedSentence)
+	}
 	credit := doneBy
 	if j.PersonID != nil {
-		credit = *j.PersonID
+		// The stars go to whoever has the job that day: its owner, or the
+		// stand-in a trip handed it to. Only they or a parent may tick it.
+		credit = d.who
 		if err := kit.ActFor(ctx, credit); err != nil {
 			return change{}, err
 		}
@@ -267,6 +282,10 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 	if err != nil {
 		return home.TodoChange{}, fmt.Errorf("chores: %w", err)
 	}
+	d, err := s.dutyOn(ctx, &j, on)
+	if err != nil {
+		return home.TodoChange{}, err
+	}
 	// The to-do route tells nobody for a source, so the source does, as the
 	// chores routes do.
 	event := eventTicked
@@ -274,16 +293,13 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		event = eventUnticked
 	}
 	s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "stars"}})
-	return home.TodoChange{Todo: toTodo(&j, &c.item), StarsAdded: c.added}, nil
+	return home.TodoChange{Todo: toTodo(&j, &c.item, d.who), StarsAdded: c.added}, nil
 }
 
 // toTodo is a job as the to-do list shows it.
-func toTodo(j *job, item *wire.ChoreItem) home.Todo {
-	who := int64(0)
-	switch {
-	case j.PersonID != nil:
-		who = *j.PersonID
-	case item.CreditID != nil:
+func toTodo(j *job, item *wire.ChoreItem, owner int64) home.Todo {
+	who := owner
+	if who == 0 && item.CreditID != nil {
 		who = *item.CreditID
 	}
 	return home.Todo{

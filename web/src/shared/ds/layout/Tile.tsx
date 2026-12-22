@@ -124,6 +124,87 @@ export function Tile({
   const surface = isOff ? 'dashed' : owned;
   const count = ownCount + (frame?.noticed ?? 0);
   const size = frame?.size ?? ownSize;
+  const mark = frame?.mark;
+  const panel = (
+    <Panel
+      p={tone === 'group' && !color ? 0 : 'lg'}
+      miw={0}
+      h="100%"
+      kind={surface}
+      // On a board the surface is the tile's box: what does not fit is cut at its edge
+      // and never drawn over the next tile or the note under it.
+      {...(frame && { className: pick(classes, 'placed') })}
+      {...(color && !isOff ? { bg: color } : {})}
+      {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
+    >
+      {/* What is inside a tile is not in the board's place; only the tile is. */}
+      <TileFrameContext value={undefined}>
+        <Stack gap="md" h="100%" miw={0}>
+          {label ? (
+            <Group justify="space-between" wrap="nowrap" miw={0}>
+              <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
+                {label}
+              </Text>
+              <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
+                {hint ? (
+                  <Text size="sm" tone="quiet" truncate="end">
+                    {hint}
+                  </Text>
+                ) : null}
+                {info ? (
+                  <Popover position="bottom-end" withArrow>
+                    <Popover.Target>
+                      <IconButton
+                        kind="ghost"
+                        my="calc(var(--mantine-spacing-sm) * -1)"
+                        label={`What the marks on ${name} mean`}
+                        icon={IconInfoCircle}
+                      />
+                    </Popover.Target>
+                    <Popover.Dropdown>{info}</Popover.Dropdown>
+                  </Popover>
+                ) : null}
+                {actions}
+                {frame?.when ? (
+                  <Badge
+                    tone={frame.when.isOff ? 'plain' : 'family'}
+                    size="lg"
+                    leftSection={
+                      <Icon of={frame.when.isOff ? IconClockOff : IconClock} size="xs" />
+                    }
+                  >
+                    {frame.when.words}
+                  </Badge>
+                ) : null}
+                {onOpen ? (
+                  // Kept, and switched off, while arranging: a tile is the same size either way.
+                  <IconButton
+                    disabled={arranging !== undefined}
+                    kind="ghost"
+                    my="calc(var(--mantine-spacing-sm) * -1)"
+                    label={`Open ${name} full screen`}
+                    onClick={onOpen}
+                    icon={IconArrowsMaximize}
+                  />
+                ) : null}
+              </Group>
+            </Group>
+          ) : null}
+          {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
+          {arranging ? (
+            // What is in a tile being arranged is not for pressing: the whole tile is the handle.
+            <Box className={pick(classes, 'inert')} inert>
+              {children}
+            </Box>
+          ) : (
+            children
+          )}
+          {arranging?.controls(name)}
+          {arranging?.corner(name)}
+        </Stack>
+      </TileFrameContext>
+    </Panel>
+  );
   return (
     <Indicator
       color="coral"
@@ -142,81 +223,9 @@ export function Tile({
         : {})}
       {...arranging?.drag}
     >
-      <Panel
-        p={tone === 'group' && !color ? 0 : 'lg'}
-        miw={0}
-        h="100%"
-        kind={surface}
-        {...(color && !isOff ? { bg: color } : {})}
-        {...(isRaised && tone !== 'dark' && tone !== 'night' ? { shadow: 'md' } : {})}
-      >
-        {/* What is inside a tile is not in the board's place; only the tile is. */}
-        <TileFrameContext value={undefined}>
-          <Stack gap="md" h="100%" miw={0}>
-            {label ? (
-              <Group justify="space-between" wrap="nowrap" miw={0}>
-                <Text kind="label" phone="itemName" truncate="end" miw={0} flex="1 1 0">
-                  {label}
-                </Text>
-                <Group gap="sm" wrap="nowrap" flex="0 1 auto" miw={0}>
-                  {hint ? (
-                    <Text size="sm" tone="quiet" truncate="end">
-                      {hint}
-                    </Text>
-                  ) : null}
-                  {info ? (
-                    <Popover position="bottom-end" withArrow>
-                      <Popover.Target>
-                        <IconButton
-                          kind="ghost"
-                          my="calc(var(--mantine-spacing-sm) * -1)"
-                          label={`What the marks on ${name} mean`}
-                          icon={IconInfoCircle}
-                        />
-                      </Popover.Target>
-                      <Popover.Dropdown>{info}</Popover.Dropdown>
-                    </Popover>
-                  ) : null}
-                  {actions}
-                  {frame?.when ? (
-                    <Badge
-                      tone={frame.when.isOff ? 'plain' : 'family'}
-                      size="lg"
-                      leftSection={
-                        <Icon of={frame.when.isOff ? IconClockOff : IconClock} size="xs" />
-                      }
-                    >
-                      {frame.when.words}
-                    </Badge>
-                  ) : null}
-                  {onOpen ? (
-                    // Kept, and switched off, while arranging: a tile is the same size either way.
-                    <IconButton
-                      disabled={arranging !== undefined}
-                      kind="ghost"
-                      my="calc(var(--mantine-spacing-sm) * -1)"
-                      label={`Open ${name} full screen`}
-                      onClick={onOpen}
-                      icon={IconArrowsMaximize}
-                    />
-                  ) : null}
-                </Group>
-              </Group>
-            ) : null}
-            {count > 0 ? <VisuallyHidden>{`${count} ${countLabel}`}</VisuallyHidden> : null}
-            {arranging ? (
-              // What is in a tile being arranged is not for pressing: the whole tile is the handle.
-              <Box className={pick(classes, 'inert')} inert>
-                {children}
-              </Box>
-            ) : (
-              children
-            )}
-            {arranging?.controls(name)}
-            {arranging?.corner(name)}
-          </Stack>
-        </TileFrameContext>
-      </Panel>
+      {panel}
+      {/* On the tile's top edge, outside its box: it takes no room from the title or the content. */}
+      {mark ? <Box className={pick(classes, 'mark')}>{mark}</Box> : null}
     </Indicator>
   );
 }

@@ -55,6 +55,11 @@ type Config struct {
 	SSOGroupsHeader string
 	SSOParentGroup  string
 
+	// ClaimRefuseOtherNetwork refuses a claim from a screen that asked from
+	// another network than the parent's. Off, it is allowed and the parent is
+	// shown a warning first: a grandparent's tablet can be set up by phone.
+	ClaimRefuseOtherNetwork bool
+
 	// PinIdleTimeout ends a PIN session nobody has touched.
 	PinIdleTimeout time.Duration
 	// PinMaxAge ends a PIN session whatever happens.
@@ -205,20 +210,38 @@ func (s *Service) resolveSSO(ctx context.Context, r Request) (Identity, bool, er
 	return Identity{Principal: p}, true, nil
 }
 
-// ClientIP is the address a request came from: the peer's, or the one a
-// trusted proxy says it is forwarding for.
-func (s *Service) ClientIP(remoteAddr string, header func(name string) string) string {
+// ClientIP is the address a request came from: the peer's, or, behind a
+// trusted proxy, the one it is forwarding for. A proxy appends the address it
+// saw to X-Forwarded-For, and everything before that is whatever the client
+// wrote, so the list is read from the right and the first address that is not
+// a trusted proxy is the client. Every X-Forwarded-For line counts, joined in
+// order, because a proxy may add a line of its own instead of appending. A list of nothing but proxies is the
+// leftmost of them; one with an entry that is not an address is the peer's.
+func (s *Service) ClientIP(remoteAddr string, header func(name string) []string) string {
 	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
 		host = remoteAddr
 	}
-	if header != nil && s.trusted(remoteAddr) {
-		first, _, _ := strings.Cut(header("X-Forwarded-For"), ",")
-		if addr, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
-			return addr.Unmap().String()
+	if header == nil || !s.trusted(remoteAddr) {
+		return host
+	}
+	entries := strings.Split(strings.Join(header("X-Forwarded-For"), ","), ",")
+	var leftmost string
+	for i := len(entries) - 1; i >= 0; i-- {
+		addr, err := netip.ParseAddr(strings.TrimSpace(entries[i]))
+		if err != nil {
+			return host
+		}
+		addr = addr.Unmap()
+		leftmost = addr.String()
+		if !s.trustedAddr(addr) {
+			return leftmost
 		}
 	}
-	return host
+	if leftmost == "" {
+		return host
+	}
+	return leftmost
 }
 
 func (s *Service) trusted(remoteAddr string) bool {
@@ -230,7 +253,10 @@ func (s *Service) trusted(remoteAddr string) bool {
 	if err != nil {
 		return false
 	}
-	addr = addr.Unmap()
+	return s.trustedAddr(addr.Unmap())
+}
+
+func (s *Service) trustedAddr(addr netip.Addr) bool {
 	for _, prefix := range s.cfg.TrustedProxies {
 		if prefix.Contains(addr) {
 			return true

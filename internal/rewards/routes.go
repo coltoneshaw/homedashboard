@@ -26,8 +26,6 @@ const (
 
 // Routes are the parents' endpoints for rewards, star rules and the ledger.
 func (s *Service) Routes(api huma.API) {
-	huma.Register(api, kit.Op("list-rewards", http.MethodGet, "/rewards", "The rewards, in order",
-		"Rewards", auth.CapParent), s.list)
 	huma.Register(api, kit.Op("add-reward", http.MethodPost, "/rewards", "Add a reward",
 		"Rewards", auth.CapParent, kit.Status(http.StatusCreated), kit.Tells(eventChanged, ID)), s.add)
 	// Registered before the {id} routes so the path is never read as an id.
@@ -38,6 +36,8 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("remove-reward", http.MethodDelete, "/rewards/{id}", "Remove a reward",
 		"Rewards", auth.CapParent, kit.Status(http.StatusNoContent),
 		kit.Describe("Archives the reward: what was already chosen keeps pointing at it."), kit.Tells(eventChanged, ID)), s.remove)
+
+	s.spendRoutes(api)
 
 	huma.Register(api, kit.Op("get-star-rules", http.MethodGet, "/stars/rules", "The star rules",
 		"Stars", auth.CapParent), s.getRules)
@@ -77,14 +77,6 @@ func (s *Service) wireList(ctx context.Context) (wire.Rewards, error) {
 		out.Rewards = append(out.Rewards, toWire(&rows[i]))
 	}
 	return out, nil
-}
-
-func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
-	out, err := s.wireList(ctx)
-	if err != nil {
-		return nil, kit.Fail(ctx, s.deps.Log, err)
-	}
-	return &listOutput{Body: out}, nil
 }
 
 type addInput struct{ Body wire.RewardInput }

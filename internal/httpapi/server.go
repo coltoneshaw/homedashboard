@@ -224,7 +224,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		// client was sent, so a person can report it and it can be found.
 		id := requestID()
 		w.Header().Set("X-Request-Id", id)
-		r = r.WithContext(kit.WithClientIP(kit.WithRequestID(r.Context(), id), s.auth.ClientIP(r.RemoteAddr, r.Header.Get)))
+		r = r.WithContext(kit.WithClientIP(kit.WithRequestID(r.Context(), id), s.auth.ClientIP(r.RemoteAddr, r.Header.Values)))
 		elapsed := clock.Stopwatch()
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r)
