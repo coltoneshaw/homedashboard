@@ -464,7 +464,14 @@ worker-guard:
 # It does not look at MAKELEVEL, which the environment can set too. No sub-make
 # runs a guarded target, so none needs an inherited opt-in.
 override household-env-pattern = ^(GNU)?MAKEFLAGS=[[:space:]]*[^-=\\[:space:]]*[eE]|^(GNU)?MAKEFLAGS=([^[:space:]]*[[:space:]]+)*(--|[^[:space:]]*[=\\][^[:space:]]*|-[^-[:space:]]*[eE][^[:space:]]*|--e[^[:space:]]*)([[:space:]].*)?$$|^MAKEFILES=.
-override household-in-env = $(strip $(shell grep -azqE '$(household-env-pattern)' /proc/$$PPID/environ 2>/dev/null && echo yes))
+# The read runs once, at parse time, in /bin/sh with fixed flags and an absolute
+# grep: bash's startup file and function variables, make's shell flags and PATH
+# in the environment cannot make it report nothing. SHELL goes back to bash
+# straight after.
+override SHELL := /bin/sh
+override .SHELLFLAGS := -c
+override household-in-env := $(strip $(shell /usr/bin/grep -azqE '$(household-env-pattern)' /proc/$$PPID/environ 2>/dev/null && echo yes))
+override SHELL := /bin/bash
 override household-check = $(if $(household-in-env),$(error The environment sets make up to skip this check: MAKEFLAGS or GNUMAKEFLAGS has a variable assignment, --, an eval, the environment-overrides flag or a backslash, or MAKEFILES is set. Unset it: the opt-in is HOUSEHOLD_OK=yes on the make command line only))$(if $(or $(WORKER),$(and $(findstring command line,$(origin HOUSEHOLD_OK)),$(filter yes,$(HOUSEHOLD_OK)))),,$(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(DEV_DB)),$(error make $(1) refuses the household's database '$(HOUSEHOLD_DB)'. Use a worktree's own DEV_DB or WORKER=N; the owner can pass HOUSEHOLD_OK=yes on the command line)) \
   $(if $(filter-out file,$(origin DATABASE_URL)),$(error make $(1) refuses a DATABASE_URL from outside make, from the $(origin DATABASE_URL): migrate-down and seed connect to it, not to DEV_DB. Unset it, or the owner can pass HOUSEHOLD_OK=yes on the command line))))

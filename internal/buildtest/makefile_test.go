@@ -286,6 +286,31 @@ func TestHouseholdOptIn(t *testing.T) {
 			t.Fatalf("%s must not let the command line redefine the guard:\n%s", d.name, out)
 		}
 	}
+	// The environment must not be able to make the /proc check report nothing:
+	// variables that bash or make read when they start a shell, with an
+	// assignment in MAKEFLAGS that would otherwise be refused.
+	quiet := t.TempDir()
+	if err := os.WriteFile(filepath.Join(quiet, "rc"), []byte("grep() { return 1; }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(quiet, "grep"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, quietEnv := range [][]string{
+		{"BASH_ENV=" + filepath.Join(quiet, "rc")},
+		{"SHELLOPTS=noexec"},
+		{"BASH_FUNC_grep%%=() { return 1; }"},
+		{".SHELLFLAGS=-n -c"},
+		{"PATH=" + quiet + ":" + os.Getenv("PATH")},
+	} {
+		for _, d := range destructive {
+			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
+			env := append([]string{"MAKEFLAGS=HOUSEHOLD_OK=yes"}, quietEnv...)
+			if out, err := runMake(t, env, args...); err == nil || !strings.Contains(out, "The environment sets make up to skip this check") {
+				t.Fatalf("%s with %q must be refused (err=%v):\n%s", d.name, env, err, out)
+			}
+		}
+	}
 	// From the environment it is not accepted.
 	if out, err := runMake(t, []string{"HOUSEHOLD_OK=yes"}, "migrate-down", "DEV_DB=homedashboard"); err == nil {
 		t.Fatalf("HOUSEHOLD_OK from the environment must not count:\n%s", out)
