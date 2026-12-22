@@ -96,3 +96,22 @@ func TestATokenErrorThatEchoesWhatWasSentIsNotKept(t *testing.T) {
 		})
 	}
 }
+
+func TestAHeldRotatedTokenIsDroppedOnceTheRowWasRewritten(t *testing.T) {
+	t.Parallel()
+	r, err := NewRuntime("test", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.HoldRotated(7, "sealed-old", "sealed-held")
+	if got, ok := r.Rotated(7, "sealed-old"); !ok || got != "sealed-held" {
+		t.Fatalf("while the row is unchanged: %q, %v", got, ok)
+	}
+	// A reconnect wrote the row: the held token belongs to the old grant.
+	if got, ok := r.Rotated(7, "sealed-new-grant"); ok {
+		t.Fatalf("a held token overrode a reconnect: %q", got)
+	}
+	if _, ok := r.Rotated(7, "sealed-old"); ok {
+		t.Fatal("a stale held token was kept")
+	}
+}

@@ -33,7 +33,7 @@ type Runtime struct {
 	watched map[string]time.Time
 	busy    map[string]bool
 	locks   map[int64]*sync.Mutex
-	rotated map[int64]string
+	rotated map[int64]rotation
 }
 
 type held struct {
@@ -48,7 +48,7 @@ func NewRuntime(version, sealKey string) (*Runtime, error) {
 	r := &Runtime{
 		client: NewClient(version),
 		access: map[int64]held{}, watched: map[string]time.Time{}, busy: map[string]bool{},
-		locks: map[int64]*sync.Mutex{}, rotated: map[int64]string{},
+		locks: map[int64]*sync.Mutex{}, rotated: map[int64]rotation{},
 	}
 	if sealKey == "" {
 		return r, nil
@@ -215,26 +215,35 @@ func (r *Runtime) LockAccount(account int64) (unlock func()) {
 	return l.Unlock
 }
 
+type rotation struct{ replaces, sealed string }
+
 // HoldRotated keeps a sealed replacement refresh token that could not be
-// saved, so the next refresh uses it and tries the save again.
-func (r *Runtime) HoldRotated(account int64, sealed string) {
+// saved, with the sealed value in the database it replaces, so the next
+// refresh uses it and tries the save again.
+func (r *Runtime) HoldRotated(account int64, replaces, sealed string) {
 	if r == nil {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.rotated[account] = sealed
+	r.rotated[account] = rotation{replaces: replaces, sealed: sealed}
 }
 
-// Rotated returns the sealed replacement held for an account, if any.
-func (r *Runtime) Rotated(account int64) (string, bool) {
+// Rotated returns the sealed replacement held for an account, only while
+// the database still has the value it replaces. Anything else wrote the row
+// since (a reconnect), so the held one is stale and is dropped.
+func (r *Runtime) Rotated(account int64, current string) (string, bool) {
 	if r == nil {
 		return "", false
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	sealed, ok := r.rotated[account]
-	return sealed, ok
+	held, ok := r.rotated[account]
+	if ok && held.replaces != current {
+		delete(r.rotated, account)
+		return "", false
+	}
+	return held.sealed, ok
 }
 
 // DropRotated forgets the held replacement once it is saved.

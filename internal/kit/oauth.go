@@ -106,6 +106,10 @@ func Authorized(ctx context.Context, d home.Deps, key, state, code string) error
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
+	// A replacement held from the old grant must not override this one.
+	unlock := d.Outside.LockAccount(account.ID)
+	d.Outside.DropRotated(account.ID)
+	unlock()
 	if integration.OAuth.Shared {
 		if err := d.DB.IntegrationAccountsDeleteOthers(ctx, key, personID); err != nil {
 			return fmt.Errorf("kit: authorized %s: %w", key, err)
@@ -123,6 +127,9 @@ func Disconnect(ctx context.Context, d home.Deps, key string, personID int64) er
 	if err != nil {
 		return fmt.Errorf("kit: disconnect %s: %w", key, err)
 	}
+	unlock := d.Outside.LockAccount(account.ID)
+	d.Outside.DropRotated(account.ID)
+	unlock()
 	d.Outside.DropAccess(account.ID)
 	topics := []string{integrationsTopic}
 	if integration, ok := IntegrationOf(d, key); ok && integration.Module != "" {
@@ -168,7 +175,7 @@ func accessFor(
 			}
 			owner := whose(key, accounts[i].PersonID)
 			sealedNow := accounts[i].Sealed
-			if held, ok := d.Outside.Rotated(accountID); ok {
+			if held, ok := d.Outside.Rotated(accountID, accounts[i].Sealed); ok {
 				// A replacement that could not be saved last time.
 				sealedNow = held
 			}
@@ -189,11 +196,15 @@ func accessFor(
 				// in memory for the next refresh to use and save, and still
 				// give back the access token that was just bought.
 				if err := saveRotated(ctx, d, accountID, sealed); err != nil {
-					d.Outside.HoldRotated(accountID, sealed)
+					d.Outside.HoldRotated(accountID, accounts[i].Sealed, sealed)
+					if d.Log != nil {
+						Log(ctx, d.Log).Error("a rotated refresh token could not be saved; holding it in memory",
+							"integration", key, "account", accountID, "error", err)
+					}
 				} else {
 					d.Outside.DropRotated(accountID)
 				}
-			} else if _, ok := d.Outside.Rotated(accountID); ok {
+			} else if _, held := d.Outside.Rotated(accountID, accounts[i].Sealed); held {
 				if err := saveRotated(ctx, d, accountID, sealedNow); err == nil {
 					d.Outside.DropRotated(accountID)
 				}
