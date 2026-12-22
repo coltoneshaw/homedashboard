@@ -72,6 +72,9 @@ type Server struct {
 	bus     *events.Bus
 	log     *slog.Logger
 	version string
+	// pingEvery is how often the event stream pings; a test sets it before
+	// the first request.
+	pingEvery time.Duration
 	// mods is every module: what is served, and what is switched on.
 	mods *modules.Registry
 	auth *auth.Service
@@ -88,15 +91,16 @@ func New(d Deps) *Server {
 		log = slog.New(slog.DiscardHandler)
 	}
 	return &Server{
-		home:    d.Home,
-		db:      d.Home.DB,
-		clock:   d.Home.Clock,
-		bus:     d.Home.Bus,
-		log:     log,
-		version: d.Home.Version,
-		mods:    d.Modules,
-		auth:    d.Auth,
-		ui:      d.UI,
+		home:      d.Home,
+		db:        d.Home.DB,
+		clock:     d.Home.Clock,
+		bus:       d.Home.Bus,
+		log:       log,
+		version:   d.Home.Version,
+		pingEvery: defaultPingEvery,
+		mods:      d.Modules,
+		auth:      d.Auth,
+		ui:        d.UI,
 	}
 }
 
@@ -114,6 +118,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	cfg.DocsPath = ""
 	cfg.Components.SecuritySchemes = kit.SecuritySchemes()
 	api := humago.NewWithPrefix(mux, APIPrefix, cfg)
+	api.UseMiddleware(noStore)
 	api.UseMiddleware(s.audit)
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
@@ -444,4 +449,11 @@ func (t *toldRequest) SetStatus(code int) {
 		t.publish()
 	}
 	t.request.SetStatus(code)
+}
+
+// noStore marks every API answer uncacheable. What a reader is sent depends
+// on who they are, and a shared wall browser must not keep it on disk.
+func noStore(ctx huma.Context, next func(huma.Context)) {
+	ctx.SetHeader("Cache-Control", "no-store")
+	next(ctx)
 }

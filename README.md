@@ -36,8 +36,8 @@ Open this on the wall to enrol it as "Living room wall":
   http://localhost:5173/enroll#hdd_...
 
 Sample PINs, to change in Admin:
-  Colton  1234
-  Haley  4321
+  Alex  1234
+  Jo  4321
 ```
 
 Open that link in a browser. It enrols the browser as the wall and lands on Today. Admin is at `/admin` and opens with a parent's PIN.
@@ -211,7 +211,7 @@ make test-db-down                          # stops homedashboard-test-w2 only
 - A worker's test server stays up until it is stopped. `make test-db-down` with `WORKER` set stops that worker's and no other: not another worker's, not the shared one.
 - Two workers in one checkout still share its `bin/`, `tmp/`, `.tools`, `web/node_modules` and generated files; a worker with its own worktree shares none of them.
 
-Without `WORKER`, `make db-recreate`, `make migrate-down` and `make seed` with `--reset` in `SEED_ARGS` refuse when `DEV_DB` is the household's `homedashboard` (the main checkout's default, or `DEV_DB=homedashboard` anywhere), and when `DATABASE_URL` is set from outside make (the environment or the command line), because `migrate-down` and `seed` connect to it rather than to `DEV_DB`. The check is a make function in each recipe, so `-n`, `-k`, `-j` and `-o` do not get round it. The household's owner has one deliberate way through: `HOUSEHOLD_OK=yes` on the command line (not the environment), for example `make migrate-down HOUSEHOLD_OK=yes`. `TEST_DB_PROJECT` is never taken from outside, with or without `WORKER`.
+Without `WORKER`, `make db-recreate`, `make migrate-down` and `make seed` with `--reset` in `SEED_ARGS` refuse when `DEV_DB` is the household's `homedashboard` (the main checkout's default, or `DEV_DB=homedashboard` anywhere), and when `DATABASE_URL` is set from outside make (the environment or the command line), because `migrate-down` and `seed` connect to it rather than to `DEV_DB`. The check is a make function in each recipe, so `-n`, `-k`, `-j` and `-o` do not get round it. The household's owner has one deliberate way through: `HOUSEHOLD_OK=yes` on the command line (not the environment; the guard's own functions are defined with `override`, so nothing from the environment or a makefile redefines them; a guarded target is refused too when make's starting environment has a variable assignment (a word with `=` in it, or anything after `--`), a backslash, an `--eval`, or the environment-overrides flag (`-e`) in `MAKEFLAGS` or `GNUMAKEFLAGS`, or a non-empty `MAKEFILES`, whatever `MAKELEVEL` says; that read of the environment runs once, in `/bin/sh` with an absolute `grep` in the C locale (`LC_ALL=C`), so bash's or make's own shell settings, `PATH` and the locale in the environment cannot silence it; plain flags like `-k` or `-j4` are fine), for example `make migrate-down HOUSEHOLD_OK=yes`. `TEST_DB_PROJECT` is never taken from outside, with or without `WORKER`. This guard is there to catch accidents, not someone set on getting round it.
 
 What `WORKER` does not guard, on purpose or for now:
 
@@ -219,6 +219,7 @@ What `WORKER` does not guard, on purpose or for now:
 - **`SEED_ARGS`.** It is passed to `seed` as typed, into the shell command. It reaches only the worker's own `DEV_DB`.
 - **`docker-run` and `docker-down`.** They run and delete the deploy stack from `deploy/compose.yml` (its own compose project and volume, published on `APP_PORT`, 8080 by default), not the dev database. They are for trying the image, not for development, and a worker has no reason to run them.
 - **`db-drop`.** It is not behind the worker guard, but it never drops `homedashboard`, `postgres` or the templates, with or without `WORKER`, and refuses a `DB` that is not a lower-case identifier. It does drop any other database it is named, another checkout's or worker's included.
+- **`MAKEFLAGS` without `/proc`.** The refusal of a variable assignment, backslash, `--eval`, `-e` or `MAKEFILES` in the environment reads make's starting environment from `/proc`, so it works on Linux only. Elsewhere that refusal does not fire.
 - **Another checkout's database by name.** A worker that sets `DEV_DB` or `E2E_DB` to another checkout's or worker's database is not stopped; only the household's name is.
 - **Docker's and Postgres's own environment.** `COMPOSE_*`, `DOCKER_HOST` and the like are read by `docker compose` and not checked.
 - **`DATABASE_URL` without `WORKER`.** Unset, a `DATABASE_URL` from outside still wins for the targets that are not listed in the next section, as it always has.

@@ -4,22 +4,22 @@ import { renderUi } from '@/test/renderUi';
 import { samplePeople } from '../fixtures/peopleFixtures';
 import { PersonAvatar } from './PersonAvatar';
 
-const [colton] = samplePeople;
+const [alex] = samplePeople;
 
 describe('PersonAvatar', () => {
   it('shows the initial', () => {
-    renderUi(<PersonAvatar name={colton.name} color={colton.color} />);
-    expect(screen.getByText('C')).toBeVisible();
+    renderUi(<PersonAvatar name={alex.name} color={alex.color} />);
+    expect(screen.getByText('A')).toBeVisible();
   });
 
   it('shows how many things are left', () => {
-    renderUi(<PersonAvatar name={colton.name} color={colton.color} left={3} />);
-    expect(screen.getByLabelText('Colton, 3 left')).toBeVisible();
+    renderUi(<PersonAvatar name={alex.name} color={alex.color} left={3} />);
+    expect(screen.getByLabelText('Alex, 3 left')).toBeVisible();
     expect(screen.getByText('3')).toBeVisible();
   });
 
   it('hides the badge at zero', () => {
-    renderUi(<PersonAvatar name={colton.name} color={colton.color} left={0} />);
+    renderUi(<PersonAvatar name={alex.name} color={alex.color} left={0} />);
     expect(screen.queryByText('0')).not.toBeInTheDocument();
   });
 });

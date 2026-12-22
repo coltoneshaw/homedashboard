@@ -1,9 +1,10 @@
+import { Group, Stack } from '@mantine/core';
 import { useState } from 'react';
-import { addDays } from '@/lib/dates';
+import { addDays, shortDay } from '@/lib/dates';
 import type { CalendarEvent } from '@/lib/wire';
 import { OffBoard, useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { SheetProperties, WidgetProperties } from '@/shared/board';
-import { DaySchedule, MonthGrid, Sheet, WeekAhead } from '@/shared/ds';
+import { Badge, Button, DaySchedule, MonthGrid, RollingGrid, Sheet, WeekAhead } from '@/shared/ds';
 import {
   sampleAheadDays,
   sampleMonthEvents,
@@ -13,7 +14,16 @@ import {
 } from '@/shared/sample/sampleWeek';
 import { CalendarBoard } from './CalendarBoard';
 import { FULL } from './calendarBoardIds';
-import { aheadOf, entryOf, monthAround, monthOf, scheduleOf, spansOf } from './calendarViews';
+import { useCalendarSettings } from './calendarSettings';
+import {
+  aheadOf,
+  entryOf,
+  monthAround,
+  monthOf,
+  rollingOf,
+  scheduleOf,
+  spansOf,
+} from './calendarViews';
 import { EventDetails } from './EventDetails';
 import { useCalendarEvents } from './useCalendar';
 
@@ -148,9 +158,15 @@ export function WeekTile() {
 }
 
 /**
-The month at a glance on a board.
+The month at a glance on a board: the calendar month, or the rolling month a
+parent chose in Admin.
 */
 export function MonthTile() {
+  const { monthView } = useCalendarSettings();
+  return monthView === 'rolling' ? <RollingMonth /> : <CalendarMonth />;
+}
+
+function CalendarMonth() {
   const now = useNow();
   const family = useFamily();
   const { from, to } = monthAround(now.today);
@@ -165,6 +181,61 @@ export function MonthTile() {
             events={monthOf(list.events, family.people, now.timezone)}
             onPick={onPick}
           />
+        )}
+      </WidgetTile>
+      {details}
+    </>
+  );
+}
+
+/**
+Five weeks from the start of this week. "Earlier weeks" steps back a week at
+a time, "This week" comes home, and a pill says where it starts while back.
+*/
+function RollingMonth() {
+  const now = useNow();
+  const family = useFamily();
+  const [back, setBack] = useState(0);
+  const { from, to, weeks } = rollingOf(now.today, back);
+  const events = useCalendarEvents(from, to);
+  const { onPick, details } = usePicked(events.data?.events ?? []);
+  return (
+    <>
+      <WidgetTile label="This month" owner="family" query={events}>
+        {(list) => (
+          <Stack gap="sm">
+            <Group gap="sm" justify="space-between">
+              {back > 0 ? (
+                <Badge tone="family">{`Showing from ${shortDay(from)}`}</Badge>
+              ) : (
+                <span />
+              )}
+              <Group gap="xs">
+                <Button
+                  kind="soft"
+                  onClick={() => {
+                    setBack(back + 1);
+                  }}
+                >
+                  ← Earlier weeks
+                </Button>
+                {back > 0 ? (
+                  <Button
+                    onClick={() => {
+                      setBack(0);
+                    }}
+                  >
+                    This week
+                  </Button>
+                ) : null}
+              </Group>
+            </Group>
+            <RollingGrid
+              weeks={weeks}
+              events={monthOf(list.events, family.people, now.timezone)}
+              onPick={onPick}
+            />
+          </Stack>
         )}
       </WidgetTile>
       {details}

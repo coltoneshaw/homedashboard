@@ -22,7 +22,7 @@ func TestTheOldBudgetConnectionIsDeleted(t *testing.T) {
 	if err := db.MigrateDownTo(ctx, nil, 30); err != nil {
 		t.Fatal(err)
 	}
-	person, err := db.PersonCreate(ctx, store.PersonParams{Name: "Colton", Initial: "C", Color: "#7b5cd6", Role: "parent"})
+	person, err := db.PersonCreate(ctx, store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
 	if err != nil {
 		t.Fatal(err)
 	}

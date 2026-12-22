@@ -18,6 +18,7 @@ import type {
   CalendarFeed,
   CalendarFeedInput,
   CalendarFeedList,
+  ConnectionStateList,
   Device,
   DeviceCreated,
   DeviceInput,
@@ -37,6 +38,7 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
@@ -70,11 +72,13 @@ import type {
   StarBank,
   StartPinSession,
   StockQuotes,
+  Sun,
   ThemeRun,
   ThemeShownInput,
   Themes,
   TodoList,
   TodoResult,
+  TomorrowPlan,
   Visibility,
   VisibilityInput,
   Weather,
@@ -109,6 +113,7 @@ export interface Routes {
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'GET /health': { response: Health };
   'GET /integrations': { response: IntegrationList };
+  'GET /integrations/states': { response: ConnectionStateList };
   'PUT /integrations/{key}': { path: { key: string }; body: IntegrationInput; response: Integration };
   'DELETE /integrations/{key}/accounts/{personId}': { path: { key: string; personId: number }; response: Integration };
   'POST /integrations/{key}/authorize': { path: { key: string }; body: IntegrationAuthorizeInput; response: IntegrationAuthorize };
@@ -154,11 +159,14 @@ export interface Routes {
   'PUT /settings': { body: SettingsInput; response: Settings };
   'GET /stars': { response: StarBank };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
+  'GET /sun': { response: Sun };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/leave-times': { response: LeaveTimes };
+  'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
   'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };

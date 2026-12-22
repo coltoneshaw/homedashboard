@@ -8,7 +8,14 @@ import classes from './DayStrip.module.css';
 One thing on the strip: a name and the stretches of the day it shows, in
 hours from midnight ([6, 9] is 6:00 to 9:00).
 */
+export type DayStripTone = 'sun' | 'green' | 'dark' | 'blue' | 'grape';
+const TONES: readonly DayStripTone[] = ['sun', 'green', 'dark', 'blue', 'grape'];
+
 export interface DayStripBar {
+  /**
+  The tone of the tile it stands for. Left out, the next colour in turn.
+  */
+  tone?: DayStripTone;
   id: string;
   label: string;
   runs: readonly (readonly [number, number])[];
@@ -24,8 +31,8 @@ interface DayStripProperties {
   now: number;
 }
 
-// Each bar takes the next of five colours in turn, so the key under the strip tells them apart.
-const SWATCHES = 5;
+// A bar with no tone of its own takes the next of five colours in turn.
+const toneOf = (bar: DayStripBar, index: number) => bar.tone ?? TONES[index % TONES.length];
 const HOURS = [0, 6, 12, 18, 24];
 
 const percent = (hours: number) => `${(hours / 24) * 100}%`;
@@ -59,7 +66,7 @@ export function DayStrip({
               role="img"
               aria-label={`${bar.label}, ${from} to ${to}`}
               className={pick(classes, 'bar')}
-              data-swatch={index % SWATCHES}
+              data-tone={toneOf(bar, index)}
               style={{ left: percent(from), width: percent(to - from) }}
             />
           )),
@@ -74,7 +81,7 @@ export function DayStrip({
       <Group gap="md" mt="sm">
         {bars.map((bar, index) => (
           <Group key={bar.id} gap="xs" wrap="nowrap">
-            <Box className={pick(classes, 'swatch')} data-swatch={index % SWATCHES} />
+            <Box className={pick(classes, 'swatch')} data-tone={toneOf(bar, index)} />
             <Text size="sm">{bar.label}</Text>
           </Group>
         ))}

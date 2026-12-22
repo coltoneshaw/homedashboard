@@ -17,7 +17,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	parent, wall := ts.AsParent(t), ts.AsDevice(t)
-	philip, winston := ts.Person(t, "Philip").ID, ts.Person(t, "Winston").ID
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	pages := func(c *apitest.Client) map[string][]string {
 		t.Helper()
 		resp := apitest.Do(t, c, http.MethodGet, "/api/v1/modules", nil)
@@ -60,7 +60,7 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	// With no rule: Money is the parents', and everything else is everyone's.
 	want("a parent", parent, "money", "/money")
 	want("the wall", wall, "money")
-	want("a child", ts.AsPerson(t, philip), "money")
+	want("a child", ts.AsPerson(t, fi), "money")
 	want("a token that only reads", ts.AsService(t, "read"), "money")
 	want("a token with the admin scope", ts.AsService(t, "admin"), "money", "/money")
 	want("the wall", wall, "goals", goals...)
@@ -69,12 +69,12 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 
 	// Given to one child, it is his and still nobody else's.
 	events := ts.Published(t)
-	rule("money.page", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philip}})
+	rule("money.page", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}})
 	if got := events(); !slices.Equal(got, []string{"visibility.updated: visibility,modules"}) {
 		t.Fatalf("a rule on a page told %v", got)
 	}
-	want("the child it was given to", ts.AsPerson(t, philip), "money", "/money")
-	want("another child", ts.AsPerson(t, winston), "money")
+	want("the child it was given to", ts.AsPerson(t, fi), "money", "/money")
+	want("another child", ts.AsPerson(t, wren), "money")
 	want("the wall", wall, "money")
 	want("a parent", parent, "money", "/money")
 
@@ -82,20 +82,20 @@ func TestPagesAreSentToWhoMaySeeThem(t *testing.T) {
 	// everyone but them; a rule on one of those is nearer, and wins.
 	rule("goals.page", wire.VisibilityInput{Audience: "parents"})
 	want("the wall", wall, "goals")
-	want("a child", ts.AsPerson(t, philip), "goals")
+	want("a child", ts.AsPerson(t, fi), "goals")
 	want("a parent", parent, "goals", goals...)
 	rule("goals.page.year", wire.VisibilityInput{Audience: "everyone"})
 	want("the wall", wall, "goals", "/goals/year")
-	rule("goals.page.reset", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{winston}})
-	want("the child it was given to", ts.AsPerson(t, winston), "goals", "/goals/year", "/goals/reset")
-	want("another child", ts.AsPerson(t, philip), "goals", "/goals/year")
+	rule("goals.page.reset", wire.VisibilityInput{Audience: "people", PersonIDs: []int64{wren}})
+	want("the child it was given to", ts.AsPerson(t, wren), "goals", "/goals/year", "/goals/reset")
+	want("another child", ts.AsPerson(t, fi), "goals", "/goals/year")
 
 	// Back to how it starts.
 	for _, thing := range []string{"goals.page", "goals.page.year", "goals.page.reset", "money.page"} {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/visibility/"+thing, nil), http.StatusNoContent)
 	}
 	want("the wall", wall, "goals", goals...)
-	want("a child", ts.AsPerson(t, philip), "money")
+	want("a child", ts.AsPerson(t, fi), "money")
 
 	// A page that is always there cannot be taken away: a rule written
 	// under the id it would have covers nothing.

@@ -4,11 +4,11 @@ import { samplePeople } from '@/shared/ds';
 Sample content for the draft Chores screen. It is replaced by the Chores endpoints.
 */
 
-const [colton, haley, philip, winston] = samplePeople;
+const [alex, jo, fi, wren] = samplePeople;
 
 export const sampleChores = [
   {
-    ...colton,
+    ...alex,
     weekly: [
       { id: 'cc-trash', title: 'Bins to the curb', stars: 1 },
       { id: 'cc-lawn', title: 'Shovel the walk', stars: 2 },
@@ -20,7 +20,7 @@ export const sampleChores = [
     ],
   },
   {
-    ...haley,
+    ...jo,
     weekly: [
       { id: 'hc-plants', title: 'Water the plants', stars: 1 },
       { id: 'hc-bath', title: 'Clean the bathrooms', stars: 2 },
@@ -29,7 +29,7 @@ export const sampleChores = [
     monthly: [{ id: 'hc-fridge', title: 'Clear out the fridge', stars: 3 }],
   },
   {
-    ...philip,
+    ...fi,
     weekly: [
       { id: 'pc-dogs', title: 'Feed the dogs', stars: 1 },
       { id: 'pc-room', title: 'Tidy my room', stars: 1 },
@@ -39,7 +39,7 @@ export const sampleChores = [
     monthly: [{ id: 'pc-toys', title: 'Sort the toy bins', stars: 3 }],
   },
   {
-    ...winston,
+    ...wren,
     weekly: [
       { id: 'wc-table', title: 'Set the table', stars: 1 },
       { id: 'wc-room', title: 'Tidy my room', stars: 1 },

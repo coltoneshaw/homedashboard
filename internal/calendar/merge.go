@@ -61,8 +61,17 @@ func mergeSame(in []home.Event) []home.Event {
 		if e.Masked {
 			m.Masked = true
 		}
+		if e.Health {
+			m.Health = true
+		}
 		if m.Masked {
 			m.Title = "Busy"
+		}
+		if m.Masked || m.Health {
+			m.Location = ""
+		}
+		if m.Health && !m.Masked {
+			m.Title = "Appointment"
 		}
 	}
 	for i := range out {

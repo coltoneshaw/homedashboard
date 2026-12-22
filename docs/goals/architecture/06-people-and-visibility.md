@@ -365,7 +365,8 @@ Columns: **Bare** is a screen with nobody here. **Kid, tap** is a kid with no PI
 | Choose who sees a thing | No | No | No | Yes | Yes | Admin scope |
 | Skip a window of a goal ("Skip this week"), for themselves, a kid or everyone on the goal; undo a skip | No | No | No | Yes | Yes | Admin scope |
 | Set time away for themselves, a kid or the whole household; undo it | No | No | No | Yes | Yes | Admin scope |
-| See a goal's skips and who is away | Yes, for goals they see | Yes | Yes | Yes | Yes | Yes |
+| See a goal's skips and who is away (who and which days) | Yes, for goals they see | Yes | Yes | Yes | Yes | Yes |
+| See the reason typed on a skip or time away | No | No | No | Yes | Yes | Admin scope |
 | Arrange a Goals board; see its "Add a widget" square (the platform's `canArrange`: every Goals board is the family's) | No | No | No | Yes | Yes | n/a |
 | Arrange their own page, `me.<id>`, and put Goals tiles on it | No | Yes, unless a parent locked it | Yes, unless a parent locked it | Yes | Yes | n/a |
 | Tap the eye; long-press to hold | Yes | Yes | Yes | Yes | Yes | n/a |

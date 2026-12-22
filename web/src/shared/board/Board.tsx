@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
+import { useNavigate } from 'react-router';
 import type { Day } from '@/lib/dates';
-import { DayStrip, TileFrameContext, TileGrid } from '@/shared/ds';
-import type { TileFrame } from '@/shared/ds';
+import { Button, DayStrip, Notice, TileFrameContext, TileGrid } from '@/shared/ds';
+import type { DayStripBar, TileFrame } from '@/shared/ds';
 import { MoveControls, ResizeCorner } from './ArrangeControls';
 import type { BoardLayout } from './boardStore';
 import { FrameContext } from './frame';
@@ -10,7 +11,11 @@ import { useNotices } from './useNotices';
 import type { Frame, TileBox } from './frame';
 import { useRegistry } from './registry';
 import { hoursOn, isOn, scheduleWords, shownAt } from './schedule';
+import { ScheduleDialog } from './ScheduleDialog';
+import { TileNames } from './TileNames';
 import { TileEditor } from './TileEditor';
+import { TilePreview } from './TilePreview';
+import { useSession } from './useSession';
 import { useNow } from './useNow';
 import { useTileDrag } from './useTileDrag';
 import type { Placement, Widget } from './widget';
@@ -83,7 +88,10 @@ function Slot({
     // While arranging, a tile with times says them, and one that is off stays on the page.
     ...(frame.isArranging &&
       schedule && {
-        when: { words: scheduleWords(schedule), isOff: !isOn(schedule, today, minutes) },
+        when: {
+          words: scheduleWords(schedule),
+          isOff: !isOn(schedule, today, minutes),
+        },
       }),
     ...(noticed > 0 && { noticed }),
     ...(frame.isArranging && {
@@ -98,6 +106,45 @@ function Slot({
     <FrameContext value={frame}>
       <TileFrameContext value={place}>{widget.render(frame.placement)}</TileFrameContext>
     </FrameContext>
+  );
+}
+
+/**
+What a page says when every tile on it is waiting for a connection. A parent
+is told what to connect and is offered Admin; anyone else, and a locked wall,
+is only told a parent can.
+*/
+function NothingConnected({ names }: { names: readonly string[] }) {
+  const session = useSession();
+  const navigate = useNavigate();
+  const isParent = session.data?.authenticated === true && session.data.canAdmin;
+  if (!isParent)
+    return (
+      <Notice
+        kind="not-connected"
+        title="Nothing to show here yet"
+        detail="A parent can connect what this page needs in Admin."
+      />
+    );
+  return (
+    <Notice
+      kind="not-connected"
+      title="Nothing to show here yet"
+      detail={
+        names.length > 0
+          ? `Connect ${[...new Set(names)].join(' or ')} in Admin, under Integrations, and this page fills in.`
+          : 'What this page needs cannot be connected yet.'
+      }
+      action={
+        <Button
+          onClick={() => {
+            void navigate('/admin/integrations');
+          }}
+        >
+          Open Connections
+        </Button>
+      }
+    />
   );
 }
 
@@ -122,12 +169,20 @@ export function Board({
   const shown = shownAt(items, now.today, now.minutes, isArranging);
   const bars = items
     .filter((placement) => placement.schedule && registry.widget(placement.widget))
-    .map((placement) => ({
-      id: placement.id,
-      label: registry.widget(placement.widget)?.name ?? placement.id,
-      runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
-    }));
-  const [editing, setEditing] = useState<{ id: string; box?: TileBox }>();
+    .map((placement): DayStripBar => {
+      const widget = registry.widget(placement.widget);
+      return {
+        id: placement.id,
+        label: widget?.name ?? placement.id,
+        ...(widget?.tone && { tone: widget.tone }),
+        runs: placement.schedule ? hoursOn(placement.schedule, now.today) : [],
+      };
+    });
+  const [editing, setEditing] = useState<{
+    id: string;
+    box?: TileBox;
+    isOnlyTimes?: boolean;
+  }>();
   const frameOf = (placement: Placement, index: number, widget: Widget): Frame => {
     const before = items[index - 1];
     const after = items[index + 1];
@@ -149,11 +204,21 @@ export function Board({
       onResize: (size) => {
         layout.resize(placement.id, size);
       },
-      ...(widget.renderSettings && {
-        onEdit: (from) => {
-          setEditing({ id: placement.id, ...(from && { box: from }) });
-        },
-      }),
+      ...(widget.renderSettings
+        ? {
+            onEdit: (from?: TileBox) => {
+              setEditing({ id: placement.id, ...(from && { box: from }) });
+            },
+          }
+        : {
+            onSchedule: (from?: TileBox) => {
+              setEditing({
+                id: placement.id,
+                isOnlyTimes: true,
+                ...(from && { box: from }),
+              });
+            },
+          }),
       onGrab: grabOf(placement.id),
       ...(!layout.isFollowing && {
         onRemove: () => {
@@ -167,13 +232,21 @@ export function Board({
   const edited = items[editedAt];
   const editedWidget = edited && registry.widget(edited.widget);
 
+  const hidden = items.flatMap((placement) => registry.waiting.get(placement.widget) ?? []);
+  const isAllWaiting = items.length > 0 && items.every((each) => registry.waiting.has(each.widget));
+
   return (
     <>
+      {isAllWaiting ? <NothingConnected names={hidden} /> : null}
       {isArranging && bars.length > 0 ? <DayStrip bars={bars} now={now.minutes} /> : null}
       <TileGrid
         {...(layout.grid
           ? { squares: layout.grid, columns: { base: 1, sm: 2 } }
-          : { columns, wallColumns: 6, rows: rows === 'fit' ? 'fit' : 'fixed' })}
+          : {
+              columns,
+              wallColumns: 6,
+              rows: rows === 'fit' ? 'fit' : 'fixed',
+            })}
       >
         {shown.map((placement) => {
           const index = items.indexOf(placement);
@@ -192,17 +265,49 @@ export function Board({
         })}
       </TileGrid>
       {isArranging && edited && editedWidget ? (
-        <TileEditor
-          widget={editedWidget}
-          frame={frameOf(edited, editedAt, editedWidget)}
-          {...(editing?.box && { box: editing.box })}
-          onSave={(settings) => {
-            layout.configure(edited.id, settings);
-          }}
-          onClose={() => {
-            setEditing(undefined);
-          }}
-        />
+        <TileNames items={items} widgets={registry.widget}>
+          {(tiles) =>
+            editing?.isOnlyTimes ? (
+              <ScheduleDialog
+                subject={tiles.find((tile) => tile.id === edited.id)?.name ?? editedWidget.name}
+                kind="tile"
+                {...(edited.schedule && { schedule: edited.schedule })}
+                selfId={edited.id}
+                tiles={tiles}
+                onSave={(next) => {
+                  layout.setTileSchedule(edited.id, next);
+                  setEditing(undefined);
+                }}
+                onClose={() => {
+                  setEditing(undefined);
+                }}
+              >
+                <TilePreview
+                  widget={editedWidget}
+                  placement={edited}
+                  personId={personId}
+                  {...(editing.box && { box: editing.box })}
+                />
+              </ScheduleDialog>
+            ) : (
+              <TileEditor
+                widget={editedWidget}
+                frame={frameOf(edited, editedAt, editedWidget)}
+                {...(editing?.box && { box: editing.box })}
+                tiles={tiles}
+                onSave={(settings) => {
+                  layout.configure(edited.id, settings);
+                }}
+                onSchedule={(next) => {
+                  layout.setTileSchedule(edited.id, next);
+                }}
+                onClose={() => {
+                  setEditing(undefined);
+                }}
+              />
+            )
+          }
+        </TileNames>
       ) : null}
     </>
   );
