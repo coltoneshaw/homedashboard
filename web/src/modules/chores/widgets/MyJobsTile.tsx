@@ -1,79 +1,355 @@
 import { Group, Stack } from '@mantine/core';
-import { Badge, Text, TickRow, Tile } from '@/shared/ds';
-import { useMine } from './useMine';
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
+import type { TileSize } from '@/shared/ds';
+import { Callout, MoreLine, pick, Text, Tile, Title, useFitting } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { useTickChore } from '../api/useTickChore';
+import { useUntickChore } from '../api/useUntickChore';
+import { GrabRow } from '../parts/GrabRow';
+import { JobRow } from '../parts/JobRow';
+import { periodWords, splitJobs } from './mineJobs';
+import classes from './rows.module.css';
+import { useMine, useTileSize } from './useMine';
 
-interface Job {
-  id: string;
-  title: string;
-  stars: number;
-  isDone: boolean;
+interface Taps {
+  tick: (job: ChoreItem) => void;
+  isPending: boolean;
+  /**
+  A grab is "I'll do it": a tick, never an untick.
+  */
+  take: (job: ChoreItem) => void;
 }
 
-interface MyJobsProperties {
-  color: string;
-  weekly: readonly Job[];
-  monthly: readonly Job[];
-  onToggle: (id: string, isDone: boolean) => void;
+interface Entry {
+  key: string;
+  heading?: string;
+  node: ReactNode;
 }
 
-function JobRows({
-  label,
-  jobs,
-  onToggle,
-}: {
-  label: string;
-  jobs: readonly Job[];
-  onToggle: MyJobsProperties['onToggle'];
-}) {
-  if (jobs.length === 0) return null;
+/**
+Rows that take the room the tile has left: as many as fit, then "+N more" to the Chores page.
+*/
+function Fitted({ entries }: { entries: readonly Entry[] }) {
+  const navigate = useNavigate();
+  const { ref, shown } = useFitting<HTMLDivElement>(1, entries.map((entry) => entry.key).join('|'));
+  const count = shown ?? entries.length;
   return (
-    <Stack gap="xs">
-      <Text kind="label">{label}</Text>
-      {jobs.map((job) => (
-        <TickRow
-          key={job.id}
-          label={job.title}
-          isDone={job.isDone}
-          size="lg"
-          onChange={(isDone) => {
-            onToggle(job.id, isDone);
-          }}
-          aside={<Badge tone="family" size="lg">{`${job.stars} ★`}</Badge>}
-        />
+    <Stack
+      ref={ref}
+      gap="xs"
+      flex={1}
+      mih={0}
+      className={pick(classes, 'rows')}
+      style={{ overflow: 'hidden' }}
+    >
+      {entries.slice(0, count).map((entry) => (
+        <Stack key={entry.key} gap="xs">
+          {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
+          {entry.node}
+        </Stack>
       ))}
+      {count < entries.length ? (
+        <MoreLine
+          count={entries.length - count}
+          onOpen={() => {
+            void navigate('/chores');
+          }}
+        />
+      ) : null}
     </Stack>
   );
 }
 
+function jobEntry(
+  job: ChoreItem,
+  {
+    color,
+    taps,
+    heading,
+    withWhen,
+    size = 'lg',
+  }: {
+    color?: string | undefined;
+    taps: Taps;
+    heading?: string;
+    withWhen: boolean;
+    size?: 'md' | 'lg';
+  },
+): Entry {
+  const hasWhen = withWhen && job.cadence !== 'daily' && job.cadence !== 'once';
+  return {
+    key: `${job.id}${job.isDone ? 'x' : ''}`,
+    ...(heading !== undefined && { heading }),
+    node: (
+      <JobRow
+        job={job}
+        size={size}
+        isPlain={!withWhen}
+        {...(color && { color })}
+        {...(hasWhen && { detail: periodWords(job) })}
+        onTick={() => {
+          taps.tick(job);
+        }}
+      />
+    ),
+  };
+}
+
 /**
-One person's chores on their own colour: this week's, then this month's. A tap counts straight away.
+The smallest view: how many are left today, the next one to tap, then the one after and what is done.
 */
-function MyJobs({ color, weekly, monthly, onToggle }: MyJobsProperties) {
-  const left = [...weekly, ...monthly].filter((job) => !job.isDone).length;
+function Smallest({ person, color, taps }: ViewProperties) {
+  const { today } = splitJobs(person);
+  const open = today.filter((job) => !job.isDone);
+  const done = today.find((job) => job.isDone);
+  const [next, after] = open;
+  const entries: Entry[] = [
+    ...(next ? [{ ...jobEntry(next, { color, taps, withWhen: false, size: 'md' }) }] : []),
+    ...(after ? [{ key: 'after', node: <Text size="sm">{`Then: ${after.title}`}</Text> }] : []),
+    ...(done
+      ? [{ key: 'done', node: <Text size="sm" tone="quiet">{`Done today: ${done.title}`}</Text> }]
+      : []),
+  ];
   return (
-    <Tile color={color} name="My jobs">
-      <Group justify="space-between" wrap="nowrap">
-        <Text kind="label">My jobs</Text>
-        <Text size="sm" kind="strong">
-          {left === 0 ? 'All done' : `${left} to go`}
-        </Text>
+    <>
+      <Group gap="sm" align="baseline" wrap="nowrap">
+        <Title order={1}>{open.length === 0 ? 'All done' : open.length}</Title>
+        {open.length === 0 ? null : <Text kind="strong">left today</Text>}
       </Group>
-      <Stack gap="md" flex={1} justify="space-evenly">
-        <JobRows label="This week" jobs={weekly} onToggle={onToggle} />
-        <JobRows label="This month" jobs={monthly} onToggle={onToggle} />
-      </Stack>
-    </Tile>
+      <Fitted entries={entries} />
+    </>
   );
 }
 
 /**
-One person's jobs on their own board.
+Today's jobs, done ones struck through, and what else is coming this week or month.
+*/
+function Wide({ person, color, taps }: ViewProperties) {
+  const { today, later } = splitJobs(person);
+  const next = later.find((job) => !job.isDone);
+  return (
+    <>
+      <Fitted entries={today.map((job) => jobEntry(job, { color, taps, withWhen: false }))} />
+      {next ? (
+        <Text size="sm" tone="quiet">
+          {`Also: ${next.title}, ${next.stars} ★, ${next.cadence === 'monthly' ? 'this month' : 'this week'}`}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+/**
+Today, then the week and month so far, then what is up for grabs.
+*/
+function Whole({ person, color, taps, grabs }: ViewProperties) {
+  const { today, later } = splitJobs(person);
+  const entries: Entry[] = [
+    ...today.map((job, index) =>
+      jobEntry(job, { color, taps, withWhen: true, ...(index === 0 && { heading: 'Today' }) }),
+    ),
+    ...later.map((job, index) =>
+      jobEntry(job, {
+        color,
+        taps,
+        withWhen: true,
+        ...(index === 0 && { heading: 'This week and this month' }),
+      }),
+    ),
+    ...grabs
+      .filter((job) => !job.isDone)
+      .map((job, index): Entry => ({
+        key: `grab${job.id}`,
+        ...(index === 0 && { heading: 'More stars: up for grabs' }),
+        node: (
+          <GrabRow
+            job={job}
+            isPending={taps.isPending}
+            onTake={() => {
+              taps.take(job);
+            }}
+          />
+        ),
+      })),
+  ];
+  return (
+    <>
+      <Fitted entries={entries} />
+      {person.leftStars > 0 ? (
+        <Text size="sm" tone="quiet">
+          {`Up to ${person.leftStars} more stars from my jobs this week.`}
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
+interface ViewProperties {
+  person: ChorePerson;
+  color?: string | undefined;
+  taps: Taps;
+  grabs: readonly ChoreItem[];
+}
+
+function ViewOf({ size, ...properties }: ViewProperties & { size: TileSize }) {
+  if (size === '1x1') return <Smallest {...properties} />;
+  if (size === '2x1') return <Wide {...properties} />;
+  return <Whole {...properties} />;
+}
+
+function leftWords(left: number) {
+  return left === 0 ? 'All done' : `${left} left today`;
+}
+
+function Body({
+  board,
+  personId,
+  color,
+  size,
+}: {
+  board: ChoresBoard;
+  personId: number;
+  color?: string | undefined;
+  size: TileSize;
+}) {
+  const ticker = useTickChore();
+  const unticker = useUntickChore();
+  const person = board.people.find((candidate) => candidate.personId === personId);
+  if (!person) return null;
+  const taps: Taps = {
+    isPending: ticker.isPending || unticker.isPending,
+    tick: (job) => {
+      if (job.isDone) unticker.untick({ jobId: job.id });
+      else ticker.tick({ jobId: job.id });
+    },
+    take: (job) => {
+      ticker.tick({ jobId: job.id });
+    },
+  };
+  const failure = ticker.error ?? unticker.error;
+  const { today } = splitJobs(person);
+  const left = today.filter((job) => !job.isDone).length;
+  return (
+    <>
+      {size === '1x1' ? null : (
+        <Text size="sm" kind="strong" ta="right">
+          {leftWords(left)}
+        </Text>
+      )}
+      {failure ? (
+        <Callout kind="error" title="Not done">
+          {failure.message}
+        </Callout>
+      ) : null}
+      <ViewOf size={size} person={person} color={color} taps={taps} grabs={board.grabs} />
+      {ticker.dialog}
+      {unticker.dialog}
+    </>
+  );
+}
+
+/**
+One person's jobs on their own board: one tap each, a view for each size.
 */
 export function MyJobsTile() {
-  const found = useMine();
-  if (!found) return null;
-  const { mine, toggle } = found;
+  const { query, personId, who, size } = useMine();
   return (
-    <MyJobs color={mine.color} weekly={mine.weekly} monthly={mine.monthly} onToggle={toggle} />
+    <Tile label={who ? `${who.name}'s jobs` : 'My jobs'} name="My jobs">
+      <QueryState query={query} errorTitle="Could not load jobs">
+        {(board) =>
+          personId === undefined ? (
+            <Text tone="quiet">No jobs yet</Text>
+          ) : (
+            <Body board={board} personId={personId} color={who?.color} size={size} />
+          )
+        }
+      </QueryState>
+    </Tile>
+  );
+}
+
+const made: ChorePerson = {
+  personId: 0,
+  doneSoFar: 2,
+  dueSoFar: 4,
+  leftThisWeek: 3,
+  leftStars: 5,
+  jobs: [
+    {
+      id: 1,
+      title: 'Set the table',
+      note: '',
+      cadence: 'daily',
+      stars: 1,
+      dayPart: 'evening',
+      sortOrder: 1,
+      due: 'today',
+      isDone: true,
+      weekDone: [true, true, false, false, false, false, false],
+    },
+    {
+      id: 2,
+      title: 'Tidy my room',
+      note: '',
+      cadence: 'daily',
+      stars: 1,
+      dayPart: 'anytime',
+      sortOrder: 2,
+      due: 'today',
+      isDone: false,
+      weekDone: [true, false, false, false, false, false, false],
+    },
+    {
+      id: 3,
+      title: 'Shoes on the rack',
+      note: '',
+      cadence: 'daily',
+      stars: 1,
+      dayPart: 'anytime',
+      sortOrder: 3,
+      due: 'today',
+      isDone: false,
+      weekDone: [true, false, false, false, false, false, false],
+    },
+    {
+      id: 4,
+      title: 'Tidy the bookshelf',
+      note: '',
+      cadence: 'monthly',
+      stars: 3,
+      dayPart: 'anytime',
+      sortOrder: 4,
+      due: 'month',
+      isDone: false,
+    },
+  ],
+};
+
+const madeGrabs: ChoreItem[] = [
+  {
+    id: 5,
+    title: 'Take out the recycling',
+    note: '',
+    cadence: 'once',
+    stars: 2,
+    dayPart: 'anytime',
+    sortOrder: 5,
+    due: 'today',
+    isDone: false,
+  },
+];
+
+/**
+The tile with made-up jobs, for the gallery: nothing is asked of the server and a tap does nothing.
+*/
+export function MyJobsPreview() {
+  const size = useTileSize();
+  const taps: Taps = { isPending: false, tick: () => undefined, take: () => undefined };
+  return (
+    <Tile label="My jobs" name="My jobs">
+      <ViewOf size={size} person={made} taps={taps} grabs={madeGrabs} />
+    </Tile>
   );
 }

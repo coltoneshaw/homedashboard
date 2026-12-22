@@ -1,14 +1,25 @@
+import type { TileSize } from '@/shared/ds';
 import { useFamily, useFrame } from '@/shared/board';
-import { useChores } from '../choresStore';
+import { useChoresBoard } from '../api/useChoresBoard';
 
 /**
-The jobs of the person a board is for, or nothing on a board that is nobody's.
+The shape of the tile being drawn: what a view is chosen by. A tile drawn outside a board is a whole one.
+*/
+export function useTileSize(): TileSize {
+  return useFrame()?.placement.size ?? '2x2';
+}
+
+/**
+The person a board is for, the chores board and the shape of the tile being drawn. A board that is nobody's has no person.
 */
 export function useMine() {
-  const { people: family } = useFamily();
   const personId = useFrame()?.personId;
-  const { people, toggle } = useChores();
-  const mine = people.find((person) => person.id === personId);
-  const who = family.find((person) => person.id === personId);
-  return mine && who ? { mine, who, toggle } : undefined;
+  const { people } = useFamily();
+  const query = useChoresBoard();
+  return {
+    query,
+    personId,
+    who: people.find((person) => person.id === personId),
+    size: useTileSize(),
+  };
 }

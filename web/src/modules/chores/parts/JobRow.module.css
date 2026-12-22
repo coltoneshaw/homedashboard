@@ -1,0 +1,10 @@
+/* The week's squares go when the row is too narrow to leave the title room. */
+.squares {
+  display: flex;
+}
+
+@container (max-width: 28em) {
+  .squares {
+    display: none;
+  }
+}

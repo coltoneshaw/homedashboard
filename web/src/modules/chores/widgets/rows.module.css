@@ -1,0 +1,4 @@
+/* Rows measure themselves by the room their tile gives them, not by the screen. */
+.rows {
+  container-type: inline-size;
+}
