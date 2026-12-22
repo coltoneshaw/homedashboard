@@ -1,6 +1,13 @@
+export { activityWidget } from './activityWidget';
+export { allWidget } from './allWidget';
+export { dueWidget } from './dueWidget';
 export { goalSheet } from './goalSheet';
 export { goalWidget } from './goalWidget';
 export { keptWidget } from './keptWidget';
 export { moneyGoalsWidget } from './moneyGoalsWidget';
 export { myGoalsWidget } from './myGoalsWidget';
 export { yearWidget } from './yearWidget';
+export { datesWidget } from './datesWidget';
+export { noteWidget } from './noteWidget';
+export { streaksWidget } from './streaksWidget';
+export { summaryWidget } from './summaryWidget';

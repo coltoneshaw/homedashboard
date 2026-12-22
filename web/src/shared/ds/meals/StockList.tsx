@@ -5,7 +5,11 @@ import { IconButton } from '../base/IconButton';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Notice } from '../layout/Notice';
+import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
+import classes from '../layout/fit.module.css';
 import { StockAdder } from './StockAdder';
 
 interface StockItem {
@@ -40,6 +44,10 @@ interface StockListProperties {
   Opens the full inventory.
   */
   onOpen?: () => void;
+  /**
+  The list scrolls inside its tile and shows every row, for the screen that is the list's own.
+  */
+  isScrolling?: boolean;
 }
 
 /**
@@ -55,17 +63,23 @@ export function StockList({
   onMore,
   onAdd,
   onOpen,
+  isScrolling = false,
 }: StockListProperties) {
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    items.map((item) => `${item.id}${item.count}`).join('|'),
+  );
+  const count = isScrolling ? items.length : (shown ?? items.length);
   return (
     <Tile label={label} {...(hint ? { hint } : {})} {...(onOpen ? { onOpen } : {})}>
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing here" />
       ) : (
-        <Stack gap="xs">
-          {items.map((item) => (
+        <Stack gap="xs" ref={ref} className={pick(classes, isScrolling ? 'scroll' : 'room')}>
+          {items.slice(0, count).map((item) => (
             <Panel key={item.id} kind="lane" radius="sm" px="sm" py="xs">
               <Group gap="sm" wrap="nowrap">
-                <Text kind="strong" flex={1} truncate>
+                <Text kind="strong" flex={1} miw={0}>
                   {item.name}
                 </Text>
                 <Badge tone="plain">{`${item.count} left`}</Badge>
@@ -92,6 +106,9 @@ export function StockList({
               </Group>
             </Panel>
           ))}
+          {count < items.length ? (
+            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
+          ) : null}
         </Stack>
       )}
       {onAdd ? (

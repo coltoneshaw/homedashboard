@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -101,8 +102,9 @@ func (s *Service) whose(ctx context.Context, pin string) (*store.Person, error) 
 // StartPIN finds whose PIN was tapped on a device and opens a PIN session
 // for them, returning its token. Nobody says who they are first: the PIN
 // does. A PIN that is nobody's counts against the device; five in a row lock
-// it for every PIN. The count, the lock and the check happen in one
-// transaction, so two guesses at once cannot both slip under the limit.
+// it for every PIN. A guess takes a place before it is hashed, and places
+// plus counted wrong guesses never pass the limit, so parallel guesses cannot
+// slip under it; the hash itself runs with no row locked.
 //
 // With parentOnly a PIN that is right but not a parent's opens nothing and
 // is ErrNotParent. A wrong PIN or a lock is a *PinError.
@@ -123,45 +125,135 @@ func (s *Service) StartPINFor(ctx context.Context, deviceID, personID int64, pin
 	return s.startPIN(ctx, deviceID, pin, false, personID)
 }
 
-// startPIN is StartPIN and StartPINFor; forPerson is 0 when the PIN says who.
-func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
-	var (
-		token  string
-		sess   store.PinSession
-		pinErr *PinError
-	)
-	err := s.db.InTx(ctx, func(tx store.Tx) error {
-		now := s.clk.Now()
+// pinGate holds how many guesses are being hashed for each device. It lives
+// in this process, which is right only while one replica runs (README,
+// Containers): a second replica would multiply the limit.
+// A guess
+// is counted here before it is hashed, so the slow hash runs with no row
+// locked and still no more guesses are in flight than the device has tries
+// left.
+type pinGate struct {
+	mu      sync.Mutex
+	pending map[int64]int
+	// changed is closed, and replaced, whenever a guess finishes.
+	changed chan struct{}
+}
+
+func newPinGate() *pinGate {
+	return &pinGate{pending: map[int64]int{}, changed: make(chan struct{})}
+}
+
+// done ends one in-flight guess and wakes the ones waiting for room.
+func (g *pinGate) done(deviceID int64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.pending[deviceID]--
+	if g.pending[deviceID] <= 0 {
+		delete(g.pending, deviceID)
+	}
+	close(g.changed)
+	g.changed = make(chan struct{})
+}
+
+// admit takes a place for one guess on the device. It returns the lock
+// refusal when the device is locked, and a nil release with nil error when
+// the device has no tries to spare right now: the caller waits for wait and
+// asks again. Confirmed wrong guesses plus guesses in flight never pass
+// pinTries, so parallel guesses cannot get past the limit.
+func (s *Service) admit(ctx context.Context, deviceID int64) (release func(), wait <-chan struct{}, pinErr *PinError, err error) {
+	g := s.gate
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	// The gate is held across this short transaction, so a guess finishing
+	// (it commits first, then calls done) is seen either as pending or as
+	// counted, never as neither.
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
 		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID)
 		if err != nil {
 			return err
 		}
+		now := s.clk.Now()
 		if th.LockedUntil != nil && th.LockedUntil.After(now) {
 			// Locked: the PIN is not looked at and the count does not move.
 			pinErr = &PinError{Locked: true, Refused: true, RetryAfter: th.LockedUntil.Sub(now)}
 			return nil
 		}
-
-		if forPerson != 0 {
-			named, err := s.db.PersonGet(ctx, forPerson)
-			if err != nil {
-				return err
-			}
-			if !named.Active {
-				return store.ErrNotFound
-			}
-			if named.PinHash == nil {
-				return ErrNoPIN
-			}
+		// After a lock runs out the count stays at the limit, so the next
+		// wrong PIN locks again at once: guesses then go one at a time.
+		if g.pending[deviceID] > 0 && th.Failures+g.pending[deviceID] >= pinTries {
+			wait = g.changed
+			return nil
 		}
+		g.pending[deviceID]++
+		release = func() { g.done(deviceID) }
+		return nil
+	})
+	return release, wait, pinErr, err
+}
 
-		person, err := s.whose(ctx, pin)
+// startPIN is StartPIN and StartPINFor; forPerson is 0 when the PIN says who.
+//
+// The throttle row is locked only for the two short steps around the hash:
+// one to take a place (admit) and one to record the result. The hash, which
+// is one argon2 run per person, runs between them with nothing locked, so
+// sign-ins on one device do not queue behind each other's hashing.
+func (s *Service) startPIN(ctx context.Context, deviceID int64, pin string, parentOnly bool, forPerson int64) (string, store.PinSession, error) {
+	var release func()
+	for {
+		rel, wait, pinErr, err := s.admit(ctx, deviceID)
+		if err != nil {
+			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		}
+		if pinErr != nil {
+			return "", store.PinSession{}, pinErr
+		}
+		if rel != nil {
+			release = rel
+			break
+		}
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ctx.Err())
+		}
+	}
+	defer release()
+
+	if forPerson != 0 {
+		named, err := s.db.PersonGet(ctx, forPerson)
+		if err != nil {
+			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+		}
+		if !named.Active {
+			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", store.ErrNotFound)
+		}
+		if named.PinHash == nil {
+			return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", ErrNoPIN)
+		}
+	}
+
+	if s.beforeHash != nil {
+		s.beforeHash(deviceID)
+	}
+	person, err := s.whose(ctx, pin)
+	if err != nil {
+		return "", store.PinSession{}, fmt.Errorf("auth: start pin session: %w", err)
+	}
+	if forPerson != 0 && person != nil && person.ID != forPerson {
+		// Right, but not theirs: a guess like any other.
+		person = nil
+	}
+
+	var (
+		token  string
+		sess   store.PinSession
+		pinErr *PinError
+	)
+	err = s.db.InTx(ctx, func(tx store.Tx) error {
+		now := s.clk.Now()
+		th, err := s.db.PinThrottleLockTx(ctx, tx, deviceID)
 		if err != nil {
 			return err
-		}
-		if forPerson != 0 && person != nil && person.ID != forPerson {
-			// Right, but not theirs: a guess like any other.
-			person = nil
 		}
 		if person == nil {
 			th.Failures++

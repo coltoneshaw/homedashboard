@@ -10,6 +10,9 @@ version: "2"
 
 run:
   timeout: 5m
+  # The compose smoke test is behind its own tag; lint reads it too.
+  build-tags:
+    - composesmoke
   relative-path-mode: cfg
 
 linters:

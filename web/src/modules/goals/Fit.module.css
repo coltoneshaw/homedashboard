@@ -1,0 +1,8 @@
+/* What a tile shows, held to the room the tile has: anything past it is never drawn, not cut. */
+.fit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

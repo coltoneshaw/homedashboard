@@ -6,7 +6,7 @@ import { DaySchedule } from '../calendar/DaySchedule';
 import { MealWeek } from './MealWeek';
 
 describe('MealWeek', () => {
-  it('lists dinners, counts what is unplanned and opens planning', async () => {
+  it('lists dinners and opens planning', async () => {
     const onPlan = vi.fn();
     renderUi(
       <MealWeek
@@ -30,7 +30,6 @@ describe('MealWeek', () => {
     expect(screen.getByText('Chicken fajitas')).toBeVisible();
     expect(screen.getByText('Pulled pork')).toBeVisible();
     expect(screen.getByText('Not planned yet')).toBeVisible();
-    expect(screen.getByText('1 to plan')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Plan meals' }));
     expect(onPlan).toHaveBeenCalled();
   });

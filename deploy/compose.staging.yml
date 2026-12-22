@@ -1,0 +1,42 @@
+# A staging build on the stand-ins: the deploy stack with YNAB and Google
+# Calendar replaced by made-up data, so it can be used with no account and no
+# client id or secret.
+#
+#   POSTGRES_PASSWORD=... PUBLIC_URL=https://staging.example.com \
+#     docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build
+#
+# The app reaches the stand-ins over the compose network (MOCK_YNAB_URL and
+# MOCK_GOOGLE_URL). A parent's browser is sent to the stand-in's own sign-in
+# page, so it needs an address of its own: MOCK_PUBLIC_URL, the published port
+# by default (http://localhost:8501). Behind a proxy, set it to the proxy's
+# address for the stand-in's port.
+#
+# A build with the stand-ins set ignores INTEGRATION_<KEY>_* and refuses to
+# start over a database that holds a real YNAB or Google connection. Disconnect
+# them first, or use a database of its own. CI parses this file
+# (`docker compose config`).
+services:
+  mock:
+    build:
+      context: ..
+      target: mock
+    image: ${MOCK_IMAGE:-homedashboard-mock:latest}
+    restart: unless-stopped
+    ports:
+      # Loopback by default: the sign-in page approves itself, so it is not
+      # offered to the network. MOCK_BIND=0.0.0.0 to reach it from another
+      # machine, or put a proxy in front.
+      - "${MOCK_BIND:-127.0.0.1}:${MOCK_PORT:-8501}:8501"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  app:
+    depends_on:
+      mock:
+        condition: service_started
+    environment:
+      MOCK_YNAB_URL: http://mock:8501
+      MOCK_GOOGLE_URL: http://mock:8501
+      MOCK_PUBLIC_URL: ${MOCK_PUBLIC_URL:-http://localhost:${MOCK_PORT:-8501}}

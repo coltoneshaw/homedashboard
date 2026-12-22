@@ -19,10 +19,16 @@ const NO_CONTENT = 204;
 export class ApiError extends Error {
   readonly status: number;
 
-  constructor(status: number, message: string) {
+  /**
+  How long the server says to wait, from a Retry-After header, when it sent one.
+  */
+  readonly retryAfterSeconds?: number;
+
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -58,6 +64,13 @@ async function problemMessage(response: Response): Promise<string> {
   }
 }
 
+/**
+A Retry-After header as whole seconds. Only the seconds form is read.
+*/
+function secondsToWait(header: string | null): number | undefined {
+  return header === null || !/^\d+$/.test(header.trim()) ? undefined : Number(header);
+}
+
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const init: RequestInit = { method, headers };
@@ -73,7 +86,11 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     if (again.isOpen) response = again.value;
   }
   if (!response.ok) {
-    throw new ApiError(response.status, await problemMessage(response));
+    throw new ApiError(
+      response.status,
+      await problemMessage(response),
+      secondsToWait(response.headers.get('Retry-After')),
+    );
   }
   return response;
 }

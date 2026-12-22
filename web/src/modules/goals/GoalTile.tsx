@@ -12,6 +12,7 @@ import { GOAL_SHEET } from './goalsBoard';
 import { GoalCardContent } from './parts/GoalCard';
 import { GoalDrawing } from './parts/GoalDrawing';
 import { GoalStatus } from './parts/GoalStatus';
+import { trackOf } from './parts/trackOf';
 
 /**
 The tile's drawing for its size: the usual picture of the goal when small, the days of the window when there is room.
@@ -27,13 +28,6 @@ const outcomeStates = {
   left_out: 'leftOut',
   skipped: 'skipped',
 } as const;
-
-/**
-The number a tile shows: the reader's own when the goal is tracked by each, else the first.
-*/
-function trackOf(goal: Goal, personId: number | undefined): GoalTrack | undefined {
-  return goal.tracks.find((track) => track.personId === personId) ?? goal.tracks[0];
-}
 
 interface GoalTileViewProperties {
   goal: Goal;
@@ -142,7 +136,7 @@ function Loaded({ goal, size }: { goal: GoalDetail; size: TileSize }) {
         ? {}
         : {
             onOpen: () => {
-              open(GOAL_SHEET, String(goal.id));
+              open(GOAL_SHEET, String(goal.seriesId));
             },
           })}
     />

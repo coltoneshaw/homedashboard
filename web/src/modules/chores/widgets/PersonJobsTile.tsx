@@ -10,7 +10,8 @@ import {
   Tile,
   Title,
   personColours,
-  rowsForSize,
+  MoreLine,
+  useFitting,
   tileSpan,
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -135,10 +136,13 @@ function Summary({ person }: { person: ChorePerson }) {
 function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProperties) {
   const { cols, rows } = tileSpan(size);
   const isGlance = cols === 1;
-  const room = rowsForSize(size, [4, 6, 8]);
-  const hidden = isGlance ? 0 : Math.max(0, person.jobs.length - room);
-  const shown = person.jobs.slice(0, hidden > 0 ? room - 1 : room);
-  const more = person.jobs.length - shown.length;
+  // As many jobs as the tile has room for, then how many were left out.
+  const { ref, shown: fitted } = useFitting<HTMLDivElement>(
+    1,
+    person.jobs.map((job) => `${job.id}${job.isDone ? 'd' : ''}`).join('|'),
+  );
+  const count = fitted ?? person.jobs.length;
+  const more = person.jobs.length - count;
   return (
     <Tile color={color} name={`${name}'s jobs`}>
       <Head name={name} color={color} person={person} />
@@ -150,8 +154,8 @@ function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProp
       {isGlance ? (
         <Glance person={person} />
       ) : (
-        <Stack gap="xs" flex={1} miw={0}>
-          {shown.map((job) => (
+        <Stack ref={ref} gap="xs" flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
+          {person.jobs.slice(0, count).map((job) => (
             <JobRow
               key={job.id}
               job={job}
@@ -161,7 +165,7 @@ function PersonJobs({ name, color, person, size, onTick, error }: PersonJobsProp
               }}
             />
           ))}
-          {more > 0 ? <Text size="sm" tone="quiet">{`${more} more`}</Text> : null}
+          {more > 0 ? <MoreLine count={more} /> : null}
           {person.jobs.length === 0 ? <Text tone="quiet">No jobs this week</Text> : null}
         </Stack>
       )}

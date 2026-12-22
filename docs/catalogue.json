@@ -435,7 +435,7 @@
         },
         {
           "id": "goals.kept",
-          "name": "Goals behind the PIN",
+          "name": "Kept goals",
           "sizes": [
             "1x1",
             "2x1"
@@ -450,10 +450,9 @@
           "id": "goals.mine",
           "name": "My goals",
           "sizes": [
-            "2x3",
-            "3x3",
-            "2x2",
-            "1x3"
+            "2x1",
+            "1x1",
+            "2x2"
           ],
           "isRepeatable": false,
           "settings": [],
@@ -475,6 +474,99 @@
           "settings": [],
           "isPersonal": false,
           "isParentsOnly": true,
+          "notices": []
+        },
+        {
+          "id": "goals.summary",
+          "name": "How we are doing",
+          "sizes": [
+            "2x1",
+            "1x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.note",
+          "name": "Our note",
+          "sizes": [
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.streaks",
+          "name": "Streaks",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.dates",
+          "name": "Coming up",
+          "sizes": [
+            "1x1",
+            "2x1"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.all",
+          "name": "Our goals",
+          "sizes": [
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.due",
+          "name": "Still to do",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
+          "notices": []
+        },
+        {
+          "id": "goals.activity",
+          "name": "Lately",
+          "sizes": [
+            "1x1",
+            "2x1",
+            "2x2"
+          ],
+          "isRepeatable": false,
+          "settings": [],
+          "isPersonal": false,
+          "isParentsOnly": false,
           "notices": []
         }
       ],

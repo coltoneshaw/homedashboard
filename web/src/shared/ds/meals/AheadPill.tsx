@@ -23,7 +23,11 @@ Tapping it ticks it off, and a ticked one goes quiet.
 export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
   if (!onToggle) {
     return (
-      <Badge size="sm" tone="attention">
+      <Badge
+        size="sm"
+        tone="attention"
+        classNames={{ root: pick(classes, 'grow'), label: pick(classes, 'words') }}
+      >
         {note}
       </Badge>
     );
@@ -34,7 +38,10 @@ export function AheadPill({ note, isDone, onToggle }: AheadPillProperties) {
       component="button"
       role="checkbox"
       aria-checked={isDone}
-      className={pick(classes, 'pill')}
+      classNames={{
+        root: `${pick(classes, 'grow')} ${pick(classes, 'pill')}`,
+        label: pick(classes, 'words'),
+      }}
       {...(isDone
         ? { variant: 'default', leftSection: <Icon of={IconCheck} size="sm" /> }
         : { color: 'coral' })}

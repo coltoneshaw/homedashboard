@@ -2,8 +2,12 @@ import { Group, SimpleGrid } from '@mantine/core';
 import { Badge } from '../base/Badge';
 import { Button } from '../base/Button';
 import { Tile } from '../layout/Tile';
+import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Notice } from '../layout/Notice';
 import { TickRow } from '../tasks/TickRow';
+import classes from '../layout/fit.module.css';
 
 interface GroceryItem {
   id: string;
@@ -30,14 +34,31 @@ interface GroceryListProperties {
   Sends the list to a phone.
   */
   onSend?: () => void;
+  /**
+  Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
+  */
+  onOpen?: () => void;
+  /**
+  The list scrolls inside its tile and shows every row, for the screen that is the list's own.
+  */
+  isScrolling?: boolean;
 }
 
 /**
 The grocery list as one list. Each thing carries a pill for the store it
 usually comes from, and says which meal it is for. Tapping a row ticks it off.
 */
-export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListProperties) {
+export function GroceryList({
+  items,
+  onToggle,
+  onAdd,
+  onSend,
+  onOpen,
+  isScrolling = false,
+}: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
+  const { ref, shown } = useFitting<HTMLDivElement>(1, items.map((item) => item.id).join('|'));
+  const count = isScrolling ? items.length : (shown ?? items.length);
   return (
     <Tile
       label="Groceries"
@@ -48,8 +69,13 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
       {items.length === 0 ? (
         <Notice kind="empty" title="Nothing on the list" />
       ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="xs">
-          {items.map((item) => (
+        <SimpleGrid
+          cols={{ base: 1, sm: 2, lg: 3 }}
+          spacing="xs"
+          ref={ref}
+          className={pick(classes, isScrolling ? 'scroll' : 'room')}
+        >
+          {items.slice(0, count).map((item) => (
             <TickRow
               key={item.id}
               label={item.name}
@@ -69,6 +95,9 @@ export function GroceryList({ items, onToggle, onAdd, onSend }: GroceryListPrope
                 : {})}
             />
           ))}
+          {count < items.length ? (
+            <MoreLine count={items.length - count} {...(onOpen ? { onOpen } : {})} />
+          ) : null}
         </SimpleGrid>
       )}
       {onAdd || onSend ? (

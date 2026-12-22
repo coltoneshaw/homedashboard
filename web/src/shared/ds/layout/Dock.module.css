@@ -2,6 +2,16 @@
 One row at every width, never wider than its box. The dock folds itself to
 fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
 */
+/*
+A floating bar, not a boxed tile: a thinner line and a small, softer shadow than a
+tile's, small enough to sit well inside the band's room below it.
+*/
+.dock.dock {
+  border-width: calc(var(--wall-border-width) / 2);
+  box-shadow: calc(var(--mantine-spacing-xs) / 2) calc(var(--mantine-spacing-xs) / 2) 0
+    color-mix(in srgb, var(--wall-shadow) 45%, transparent);
+}
+
 .dock {
   position: relative;
   min-width: 0;
@@ -77,14 +87,16 @@ fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
     --ring: calc(var(--wall-border-width) * 1.5);
   }
 
-  &[data-size='sm'] {
-    --ring: var(--wall-border-width);
-  }
-
   /* Whoever is here: the person a write names. */
   &[aria-pressed='true'] {
     outline: var(--ring) solid var(--mantine-color-text);
     outline-offset: var(--mantine-spacing-xs);
+  }
+
+  /* Folded to one face beside Who: a single thin ring, close to the face, clear of the next button. */
+  &[data-folded][aria-pressed='true'] {
+    outline-width: var(--wall-border-width);
+    outline-offset: calc(var(--mantine-spacing-xs) / 4);
   }
 
   /* The parent who is here while they act for a kid: a small mark. */

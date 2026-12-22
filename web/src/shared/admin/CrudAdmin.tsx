@@ -40,6 +40,11 @@ interface CrudAdminProperties<Row extends { id: string }> {
   Extra buttons for a row, before edit and remove.
   */
   rowActions?: (row: Row) => ReactNode;
+  /**
+  Left out, the add button opens the form. Given, it is called instead and the
+  section draws its own way to add.
+  */
+  onStartAdd?: () => void;
   onAdd: (row: Row) => void;
   onSave: (row: Row) => void;
   /**
@@ -63,6 +68,7 @@ export function CrudAdmin<Row extends { id: string }>({
   fields,
   nameOf,
   rowActions,
+  onStartAdd,
   onAdd,
   onSave,
   onRemove,
@@ -85,7 +91,8 @@ export function CrudAdmin<Row extends { id: string }>({
         <Button
           leftSection={<Icon of={IconPlus} size="sm" />}
           onClick={() => {
-            open(blank);
+            if (onStartAdd) onStartAdd();
+            else open(blank);
           }}
         >
           {addLabel}

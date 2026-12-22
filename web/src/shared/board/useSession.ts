@@ -139,3 +139,37 @@ export function useEnrollDevice() {
     },
   });
 }
+
+/**
+Finishes a claim: the code this browser showed was typed by a parent, so the
+server gives this browser its device token. Then it asks who the screen is
+now, as `useEnrollDevice` does, and everything fetched as nobody is fetched
+again. The claim's secret is a cookie; nothing is sent.
+*/
+export function useFinishClaim() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await api('POST /session/claim/finish');
+      client.setQueryData(qk.session.all(), await api('GET /session'));
+      await client.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
+      });
+    },
+  });
+}
+
+/**
+Takes the session an answer gave this browser (a setup, say) as who the
+screen is, and fetches everything again: all of it was fetched as nobody.
+Returns the function that does it, so a screen can show a last word first.
+*/
+export function useAdoptSession() {
+  const client = useQueryClient();
+  return async (adopted: Session) => {
+    client.setQueryData(qk.session.all(), adopted);
+    await client.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== qk.session.all()[0],
+    });
+  };
+}

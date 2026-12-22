@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { clockIn, dayIn, longDay, minutesIn } from '@/lib/dates';
+import { clockIn, dayIn, isZone, longDay, minutesIn } from '@/lib/dates';
 import type { Day } from '@/lib/dates';
 import { useSession } from './useSession';
 
@@ -60,7 +60,9 @@ A module never reads the screen's own clock.
 */
 export function useNow(): Now {
   const session = useSession();
-  const server = session.data;
+  // A browser the server does not know gets an empty zone: it has no household
+  // clock yet, so it reads like no server at all, and waits.
+  const server = session.data && isZone(session.data.timezone) ? session.data : undefined;
   const saidAt = session.dataUpdatedAt;
   const isMoving = server !== undefined && !server.clockFrozen;
   // How long ago the server said what time it was, by this screen's clock:

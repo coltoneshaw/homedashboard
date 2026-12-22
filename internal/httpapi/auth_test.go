@@ -17,6 +17,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/feeds"
 )
 
 // operation is one entry of the OpenAPI document.
@@ -132,6 +133,11 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	kid := ts.Person(t, "Fi")
+	// The feeds answer from their sample: with the real sources on, a news
+	// read would go to a feed, and its answer would be the network's.
+	if err := ts.DB.ModuleSettingsSet(t.Context(), feeds.Module, []byte(`{"sample":true}`)); err != nil {
+		t.Fatal(err)
+	}
 	// The signed-in callers are made afresh for each operation: one of the
 	// operations is signing out.
 	same := func(c *apitest.Client) func() *apitest.Client { return func() *apitest.Client { return c } }

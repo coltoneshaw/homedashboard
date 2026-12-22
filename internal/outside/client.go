@@ -250,14 +250,19 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 }
 
 // routed is where a call really goes: its own address, unless a test has
-// stood a server in for the start of it.
+// stood a server in for the start of it. The longest matching start wins, so
+// a whole host and one path of it can both be routed.
 func (c *Client) routed(address string) string {
-	for from, to := range c.routes {
-		if rest, ok := strings.CutPrefix(address, from); ok {
-			return to + rest
+	best := ""
+	for from := range c.routes {
+		if strings.HasPrefix(address, from) && len(from) > len(best) {
+			best = from
 		}
 	}
-	return address
+	if best == "" {
+		return address
+	}
+	return c.routes[best] + strings.TrimPrefix(address, best)
 }
 
 type noRedirectKey struct{}

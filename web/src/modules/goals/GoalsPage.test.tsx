@@ -16,7 +16,7 @@ describe('GoalsPage', () => {
     resetBoards();
   });
 
-  it('reads the family goals and has no Add goal until the forms land', async () => {
+  it('reads the family goals', async () => {
     const asked: string[] = [];
     renderModule(goalsModule, {
       at: '/goals',
@@ -31,7 +31,6 @@ describe('GoalsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Goals' })).toBeVisible();
     expect(await screen.findByText('No goals yet')).toBeVisible();
     expect(asked).toEqual(['state=active']);
-    expect(screen.queryByRole('button', { name: /Add goal/ })).not.toBeInTheDocument();
   });
 
   it("puts Our year on the main page, and not on a person's", async () => {
@@ -119,7 +118,7 @@ describe('GoalsPage', () => {
       at: '/goals',
       api: { ...goalsStubs(), 'GET /goals': () => goalList({ goals: [], isMoreForParents: true }) },
     });
-    expect(await screen.findByText('More goals for the parents')).toBeVisible();
+    expect(await screen.findByRole('button', { name: /More for parents/ })).toBeVisible();
   });
 
   it('lets a parent arrange the main page', async () => {

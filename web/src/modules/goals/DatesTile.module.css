@@ -1,0 +1,4 @@
+/* Two columns when the tile is wide, one over the other when it is not. */
+.column {
+  flex: 1 1 calc(var(--mantine-spacing-xl) * 6);
+}

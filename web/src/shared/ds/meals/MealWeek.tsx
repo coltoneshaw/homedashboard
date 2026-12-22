@@ -3,7 +3,11 @@ import { Button } from '../base/Button';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
 import { Title } from '../base/Title';
+import { pick } from '../internal/pick';
+import { MoreLine } from '../layout/MoreLine';
+import { useFitting } from '../layout/useFitting';
 import { Tile } from '../layout/Tile';
+import classes from '../layout/fit.module.css';
 
 interface MealDay {
   date: string;
@@ -41,15 +45,15 @@ marked in yellow. Anything to do ahead of a dinner belongs in the calendar,
 not here. A day with nothing planned is a dashed row, and tapping it plans one.
 */
 export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties) {
-  const unplanned = days.filter((day) => !day.dinner).length;
+  const { ref, shown } = useFitting<HTMLDivElement>(
+    1,
+    days.map((day) => `${day.date}${day.dinner?.title ?? ''}`).join('|'),
+  );
+  const count = shown ?? days.length;
   return (
-    <Tile
-      label="Dinners this week"
-      {...(onOpen ? { onOpen } : {})}
-      {...(unplanned > 0 ? { hint: `${unplanned} to plan` } : {})}
-    >
-      <Stack gap="xs">
-        {days.map((day) => {
+    <Tile label="Dinners this week" {...(onOpen ? { onOpen } : {})}>
+      <Stack gap="xs" ref={ref} className={pick(classes, 'room')}>
+        {days.slice(0, count).map((day) => {
           const { dinner } = day;
           const row = (
             <Panel
@@ -62,7 +66,7 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
                 <Title order={5} miw="3ch">
                   {day.weekday}
                 </Title>
-                <Text kind="strong" flex={1} truncate {...(dinner ? {} : { c: 'dimmed' })}>
+                <Text kind="strong" flex={1} miw={0} {...(dinner ? {} : { c: 'dimmed' })}>
                   {dinner?.title ?? 'Not planned yet'}
                 </Text>
               </Group>
@@ -84,6 +88,9 @@ export function MealWeek({ days, onPlanDay, onOpen, onPlan }: MealWeekProperties
             <Box key={day.date}>{row}</Box>
           );
         })}
+        {count < days.length ? (
+          <MoreLine count={days.length - count} {...(onOpen ? { onOpen } : {})} />
+        ) : null}
       </Stack>
       {onPlan ? (
         <Group mt="auto">

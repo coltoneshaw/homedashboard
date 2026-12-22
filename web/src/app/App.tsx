@@ -1,10 +1,12 @@
 import { AppShell, Group } from '@mantine/core';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { ApiError } from '@/lib/api';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
+import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { RegistryProvider, useRegistry } from '@/shared/board';
+import { RegistryProvider, useRegistry, useSession } from '@/shared/board';
 import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
@@ -35,10 +37,27 @@ function AdminShell() {
 The shell. Every page comes from a module in `modules.ts`; nothing here
 names one, except that the start opens the wall. An address no module
 answers, or one whose module is switched off, gets the plain shell: the
-enroll link's page, the status page, or Page not found.
+enroll link's page, the status page, or Page not found. A browser nobody has
+enrolled sees only its claim code, whatever the address.
 */
 function ModuleRoutes() {
   const registry = useRegistry();
+  const session = useSession();
+  const { pathname } = useLocation();
+  const isOpenToAll = pathname === '/enroll' || pathname === '/status';
+  const isNobody =
+    (session.error instanceof ApiError && session.error.status === 401) ||
+    session.data?.kind === 'none';
+  if (isNobody && !isOpenToAll)
+    return (
+      <ClaimScreen
+        serverClock={
+          session.data
+            ? { serverTime: session.data.serverTime, readAt: session.dataUpdatedAt }
+            : undefined
+        }
+      />
+    );
   return (
     <Routes>
       {registry.modules.flatMap((module) =>
@@ -53,7 +72,8 @@ function ModuleRoutes() {
 }
 
 export function App() {
-  useLiveUpdates();
+  const session = useSession();
+  useLiveUpdates(session.data?.kind !== 'none');
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />

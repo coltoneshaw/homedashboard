@@ -2,10 +2,11 @@ import { Box, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Page, useFamily } from '@/shared/board';
+import { ArrangeButton, Board, Page, useFamily, useSession } from '@/shared/board';
 import { Button, Icon, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
+import { GoalFormDialog } from './forms/GoalFormDialog';
 import { goalPlacements, useGoalsHome, usePersonGoals } from './goalsBoard';
 import classes from './GoalsPage.module.css';
 
@@ -32,6 +33,8 @@ export function GoalsPage() {
   const [isArranging, setIsArranging] = useState(false);
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
+  const session = useSession();
+  const [isAdding, setIsAdding] = useState(false);
   return (
     <Page
       title={person ? `${person.name}'s goals` : 'Goals'}
@@ -43,6 +46,15 @@ export function GoalsPage() {
       }}
       actions={
         <>
+          {session.data?.canAdmin ? (
+            <Button
+              onClick={() => {
+                setIsAdding(true);
+              }}
+            >
+              Add goal
+            </Button>
+          ) : null}
           <ArrangeButton
             isArranging={isArrangingNow}
             onChange={setIsArranging}
@@ -72,6 +84,13 @@ export function GoalsPage() {
           </>
         )}
       </QueryState>
+      <GoalFormDialog
+        isOpen={isAdding}
+        onClose={() => {
+          setIsAdding(false);
+        }}
+        owners={person ? [person.id] : []}
+      />
     </Page>
   );
 }
