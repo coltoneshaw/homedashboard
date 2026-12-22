@@ -24,14 +24,14 @@ const probe = defineModule({
 
 describe('who can arrange, on the quiet test server', () => {
   it.each([
-    { who: 'parent', at: '/probe/today', personId: undefined, sees: 'Arrange on' },
-    { who: 'parent', at: '/probe/finn', personId: undefined, sees: 'Arrange on' },
-    { who: 'kid', at: '/probe/today', personId: undefined, sees: 'Arrange off' },
-    { who: 'kid', at: '/probe/finn', personId: undefined, sees: 'Arrange on' },
-    { who: 'kid', at: '/probe/mine', personId: undefined, sees: 'Arrange off' },
-    { who: 'wall', at: '/probe/today', personId: undefined, sees: 'Arrange off' },
-    { who: 'wall', at: '/probe/finn', personId: undefined, sees: 'Arrange off' },
-    { who: 'nobody', at: '/probe/today', personId: undefined, sees: 'Arrange off' },
+    { who: 'parent', at: '/probe/today', sees: 'Arrange on' },
+    { who: 'parent', at: '/probe/finn', sees: 'Arrange on' },
+    { who: 'kid', at: '/probe/today', sees: 'Arrange off' },
+    { who: 'kid', at: '/probe/finn', sees: 'Arrange on' },
+    { who: 'kid', at: '/probe/mine', sees: 'Arrange off' },
+    { who: 'wall', at: '/probe/today', sees: 'Arrange off' },
+    { who: 'wall', at: '/probe/finn', sees: 'Arrange off' },
+    { who: 'nobody', at: '/probe/today', sees: 'Arrange off' },
   ] as const)('$who at $at sees $sees', async ({ who, at, sees }) => {
     renderModule(probe, { at, who });
     expect(await screen.findByText(sees)).toBeVisible();
@@ -41,6 +41,16 @@ describe('who can arrange, on the quiet test server', () => {
 describe('a board the server refuses', () => {
   it.each([401, 403, 423, 500])('never turns Arrange on after a %i', async (status) => {
     stubApi({ 'GET /boards/{key}': () => refuse(status, 'No.') });
+    renderUi(<Probe boardKey="today" />);
+    expect(await screen.findByText('Arrange off')).toBeVisible();
+  });
+
+  it('never turns Arrange on when the request fails outright', async () => {
+    stubApi({
+      'GET /boards/{key}': () => {
+        throw new TypeError('Failed to fetch');
+      },
+    });
     renderUi(<Probe boardKey="today" />);
     expect(await screen.findByText('Arrange off')).toBeVisible();
   });

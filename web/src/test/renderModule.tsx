@@ -33,9 +33,11 @@ function sessionOf(who: Who, personId?: number) {
 }
 
 /**
-The server's rule for who arranges a board (`canArrange` in
+The test server's part of the rule for who arranges a board (`canArrange` in
 `internal/httpapi/routes_boards.go`): a parent any board, a person their own
-page `me.<id>`. A wall nobody is signed in at arranges nothing.
+page `me.<id>`. A wall nobody is signed in at arranges nothing. It leaves out
+what the server also refuses: a board a parent made, an inactive person and a
+person a parent locked. A test of those answers `GET /boards/{key}` itself.
 */
 function canArrangeBoard(who: Who, personId: number | undefined, key: string): boolean {
   if (who === 'parent') return true;

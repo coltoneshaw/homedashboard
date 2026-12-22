@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { everyday, Text, ThemedMantine } from '@/shared/ds';
 import { stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { board, session } from '@/test/wireFixtures';
 import type { ConnectionState, Session } from '@/lib/wire';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
@@ -97,6 +97,7 @@ describe('widgets of a connection that is off', () => {
     server.states = [];
     server.who = session();
     stubApi({
+      'GET /boards/{key}': () => board({ canArrange: true }),
       'GET /integrations/states': () => ({ states: server.states }),
       'GET /modules': () => ({ modules: [] }),
       'GET /session': () => server.who,

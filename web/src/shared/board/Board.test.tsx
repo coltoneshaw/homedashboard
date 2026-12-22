@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
 import { useAskParent, useModuleSettings, useSaveModuleSettings } from '@/shared/board';
 import type { BoardSubject } from '@/shared/board';
 import { everySize, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { board, session } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { BoardPage } from './BoardPage';
@@ -83,6 +83,11 @@ function SampleBoard({ follows }: { follows?: readonly Placement[] }) {
     </RegistryProvider>
   );
 }
+
+// The server lets a parent arrange; a test that wants otherwise stubs the board itself.
+beforeEach(() => {
+  stubApi({ 'GET /boards/{key}': () => board({ canArrange: true }) });
+});
 
 const labels = () => screen.getAllByText(/^(Clock at|Feed )/).map((each) => each.textContent);
 

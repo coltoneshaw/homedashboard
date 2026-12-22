@@ -2,9 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { BoardItem } from '@/lib/wire';
 import { Button, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { session } from '@/test/wireFixtures';
+import { board, session } from '@/test/wireFixtures';
 import { ArrangeButton } from './ArrangeButton';
 import { Board } from './Board';
 import { useBoardLayout } from './boardStore';
@@ -281,15 +282,16 @@ function ShelfBoard() {
 
 describe('a widget with settings of its own', () => {
   it('offers them while arranging, and the board keeps them with the tile', async () => {
-    let saved: unknown;
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof Request ? input.url : input.toString();
-      if (!url.includes('/boards/shelves')) return Promise.reject(new Error('no server'));
-      if (init?.method !== 'PUT') {
-        return Promise.resolve({ key: 'shelves', isArranged: false, items: [] });
-      }
-      saved = JSON.parse(typeof init.body === 'string' ? init.body : '{}');
-      return Promise.resolve({ key: 'shelves', isArranged: true, ...(saved as object) });
+    let saved: { items: BoardItem[] } | undefined;
+    stubApi({
+      'GET /boards/{key}': () =>
+        saved
+          ? { ...board({ key: 'shelves', isArranged: true, canArrange: true }), ...saved }
+          : board({ key: 'shelves', canArrange: true }),
+      'PUT /boards/{key}': ({ body }) => {
+        saved = body;
+        return { ...board({ key: 'shelves', isArranged: true, canArrange: true }), ...body };
+      },
     });
     renderUi(<ShelfBoard />);
     expect(screen.getByText('1 rows of films')).toBeVisible();

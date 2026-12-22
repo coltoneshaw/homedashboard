@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { BoardItem } from '@/lib/wire';
 import { Board, useBoardLayout } from '@/shared/board';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, person, session } from '@/test/wireFixtures';
+import { board, moneyBudget, person, session } from '@/test/wireFixtures';
 import { PlaygroundPage } from './PlaygroundPage';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -40,6 +40,11 @@ function LinkedBoard() {
 }
 
 describe('PlaygroundPage', () => {
+  // The server lets a parent arrange; a test that wants otherwise stubs the board itself.
+  beforeEach(() => {
+    stubApi({ 'GET /boards/{key}': () => board({ canArrange: true }) });
+  });
+
   it('starts with one of each tile a parent fills in', () => {
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     expect(screen.getByRole('heading', { name: 'Widget playground' })).toBeVisible();
@@ -109,7 +114,10 @@ describe('PlaygroundPage', () => {
   });
 
   it('does not ask for a link when the server sends this reader no numbers', async () => {
-    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
+    stubApi({
+      'GET /boards/{key}': () => board({ canArrange: true }),
+      'GET /money/budget': () => moneyBudget({ categories: [] }),
+    });
     renderUi(<PlaygroundPage />, { route: '/design/widgets' });
     await user.click(await screen.findByRole('button', { name: 'Arrange' }));
     await user.click(screen.getByRole('button', { name: 'Settings for Swimming lessons' }));
@@ -142,7 +150,10 @@ describe('PlaygroundPage', () => {
 
   it('says the number has gone when the server does not send it here', async () => {
     // The wall with nobody signed in: the category is not for everyone.
-    stubApi({ 'GET /money/budget': () => moneyBudget({ categories: [] }) });
+    stubApi({
+      'GET /boards/{key}': () => board({ canArrange: true }),
+      'GET /money/budget': () => moneyBudget({ categories: [] }),
+    });
     renderUi(<LinkedBoard />);
     expect(await screen.findByText('This is no longer there')).toBeVisible();
     expect(screen.queryByText(/of the limit used/)).toBeNull();

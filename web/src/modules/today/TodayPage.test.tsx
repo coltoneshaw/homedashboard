@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { calendarEvent, personList } from '@/test/wireFixtures';
+import { board, calendarEvent, personList } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
 
 describe('TodayPage', () => {
@@ -79,6 +79,7 @@ describe('TodayPage', () => {
   });
 
   it('offers the wall no tile that is for the parents alone', async () => {
+    stubApi({ 'GET /boards/{key}': () => board({ canArrange: true }) });
     renderUi(<TodayPage />, { route: '/today' });
     await userEvent.click(await screen.findByRole('button', { name: 'Arrange' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add a tile' }));
