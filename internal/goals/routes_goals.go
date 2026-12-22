@@ -1,0 +1,599 @@
+package goals
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/goals/types"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/quantity"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// registerGoalWrites registers making a goal, changing or closing one, and
+// ticking a step.
+func (s *Service) registerGoalWrites(api huma.API) {
+	huma.Register(api, kit.Op("create-goal", http.MethodPost, "/goals",
+		"Make a goal", tag, auth.CapWall,
+		kit.Describe("Makes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a "+
+			"list, its steps. Only a parent makes a goal."),
+		kit.Tells("goals.goal.created", moduleID)), s.createGoalRoute)
+	huma.Register(api, kit.Op("change-goal", http.MethodPatch, "/goals/{id}",
+		"Change or close a goal", tag, auth.CapWall,
+		kit.Describe("Changes what is sent and leaves the rest. State closed with an outcome closes the goal "+
+			"today; state active opens a closed one again. Only a parent changes a goal."),
+		kit.Tells("goals.goal.changed", moduleID)), s.changeGoalRoute)
+	huma.Register(api, kit.Op("set-goal-step", http.MethodPut, "/goals/{id}/steps/{stepId}",
+		"Tick a step or put it back", tag, auth.CapWall,
+		kit.Describe("Ticking logs the step for today; putting it back voids the tick. Who may is the same as "+
+			"for logging an entry."),
+		kit.Tells("goals.step.set", moduleID, "todos")), s.setGoalStepRoute)
+}
+
+type createGoalInput struct {
+	Body wire.GoalNew
+}
+
+type changeGoalInput struct {
+	ID   int64 `path:"id" minimum:"1" doc:"The goal's id."`
+	Body wire.GoalChange
+}
+
+type setStepInput struct {
+	ID     int64 `path:"id" minimum:"1" doc:"The goal's id."`
+	StepID int64 `path:"stepId" minimum:"1" doc:"The step's id."`
+	Body   wire.GoalStepSet
+}
+
+func (s *Service) createGoalRoute(ctx context.Context, in *createGoalInput) (*goalDetailOutput, error) {
+	out, err := s.createGoal(ctx, in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalDetailOutput{Body: out}, nil
+}
+
+func (s *Service) changeGoalRoute(ctx context.Context, in *changeGoalInput) (*goalDetailOutput, error) {
+	out, err := s.changeGoal(ctx, in.ID, in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalDetailOutput{Body: out}, nil
+}
+
+func (s *Service) setGoalStepRoute(ctx context.Context, in *setStepInput) (*goalDetailOutput, error) {
+	out, err := s.setStep(ctx, in.ID, in.StepID, in.Body.IsDone)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &goalDetailOutput{Body: out}, nil
+}
+
+// detailOf reads a goal afresh and presents it with everything about it.
+func (s *Service) detailOf(ctx context.Context, id int64) (wire.GoalDetail, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	g, err := s.one(ctx, v, id)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	return presentDetail(v, g, presentOpts{marks: marksOnAGoal, span: spanPeriod}), nil
+}
+
+func (s *Service) createGoal(ctx context.Context, in wire.GoalNew) (wire.GoalDetail, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	if !canManage(v.who) {
+		return wire.GoalDetail{}, home.ErrForbidden
+	}
+	made, err := s.newGoalOf(v, in)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	actor, _ := kit.Actor(ctx)
+	made.Goal.CreatedByID = &actor
+	var row madeGoal
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		// Held against a put away of the container or any above it.
+		path := v.tree.Path(made.Goal.ContainerID)
+		ids := make([]int64, len(path))
+		for i := range path {
+			ids[i] = path[i].ID
+		}
+		away, err := lockContainerRead(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		if away {
+			return kit.Refuse("That container is put away. Bring it back first.")
+		}
+		row, err = createGoal(ctx, tx, made, s.deps.Clock.Now())
+		return err
+	})
+	if err != nil {
+		err = kit.When(err, store.ErrReferenced, "That person or container is not there.")
+		return wire.GoalDetail{}, fmt.Errorf("goals: make goal: %w", err)
+	}
+	return s.detailOf(ctx, row.Goal.ID)
+}
+
+// newGoalOf turns a request into the goal to write, or says what is wrong
+// with it. The type decides the shape, what is counted and the unit.
+func (s *Service) newGoalOf(v *view, in wire.GoalNew) (newGoal, error) {
+	typ, ok := s.types.Get(in.TypeKey)
+	if !ok {
+		return newGoal{}, kit.Invalid("There is no goal of that type.")
+	}
+	if _, ok := v.tree.Get(in.ContainerID); !ok {
+		return newGoal{}, kit.Invalid("The container to put this in does not exist.")
+	}
+	d := types.Describe(typ)
+	if !slices.Contains(d.Frames, in.Frame) {
+		return newGoal{}, kit.Invalid("That kind of goal is not offered over that time frame.")
+	}
+	start, err := kit.ParseDate("startOn", in.StartOn)
+	if err != nil {
+		return newGoal{}, err
+	}
+	g := goalRow{
+		ContainerID: in.ContainerID, Title: in.Title, ShortTitle: in.ShortTitle, Why: in.Why, TypeKey: typ.Key,
+		Shape: string(typ.Shape), Counting: string(typ.Counting), UnitKind: string(typ.Unit.Kind),
+		UnitLabel: typ.Unit.Label, Decimals: typ.Unit.Decimals, StepMilli: typ.Unit.Step,
+		Frame: in.Frame, StartOn: start, Rhythm: in.Rhythm, Period: in.Period, Weekdays: in.Weekdays,
+		Audience: in.Audience, Tracking: in.Tracking,
+	}
+	if err := fitUnit(&g, typ, in); err != nil {
+		return newGoal{}, err
+	}
+	if g.Shape == "total" {
+		g.Direction = "at_least"
+	}
+	if g.Shape == "level" {
+		g.Aggregate = "latest"
+	}
+	if f := typ.Fixed; f.Direction != nil {
+		g.Direction = string(*f.Direction)
+	}
+	if f := typ.Fixed; f.Aggregate != nil {
+		g.Aggregate = string(*f.Aggregate)
+	}
+	if f := typ.Fixed; f.StepsOrdered != nil {
+		g.StepsOrdered = *f.StepsOrdered
+	}
+	if err := fitFrame(&g, in, d); err != nil {
+		return newGoal{}, err
+	}
+	if err := fitRhythm(&g, typ); err != nil {
+		return newGoal{}, err
+	}
+	if g.Weekdays != 0 && (!typ.Weekdays || g.Period != "week") {
+		return newGoal{}, kit.Invalid("Days of the week go with a goal that repeats each week.")
+	}
+	out := newGoal{Goal: g}
+	if err := fitPeople(v, &out, in); err != nil {
+		return newGoal{}, err
+	}
+	if err := fitTracks(&out, in); err != nil {
+		return newGoal{}, err
+	}
+	if err := fitSteps(&out, in); err != nil {
+		return newGoal{}, err
+	}
+	return out, nil
+}
+
+// fitUnit takes the unit the type lets a parent choose.
+func fitUnit(g *goalRow, typ types.Type, in wire.GoalNew) error {
+	if in.UnitKind != "" {
+		if !typ.Unit.IsKindEditable {
+			return kit.Invalid("That kind of goal measures one thing.")
+		}
+		g.UnitKind = in.UnitKind
+	}
+	if in.UnitLabel != "" {
+		if !typ.Unit.IsLabelEditable {
+			return kit.Invalid("That kind of goal has a fixed unit.")
+		}
+		g.UnitLabel = in.UnitLabel
+	}
+	if in.Decimals != nil {
+		if !typ.Unit.IsDecimalsEditable {
+			return kit.Invalid("That kind of goal shows a fixed number of places.")
+		}
+		g.Decimals = *in.Decimals
+		g.StepMilli = quantity.Scale
+		for range g.Decimals {
+			g.StepMilli /= 10
+		}
+	}
+	return nil
+}
+
+// fitFrame sets the end day and the period the frame asks for.
+func fitFrame(g *goalRow, in wire.GoalNew, d types.Description) error {
+	if in.DueOn != "" {
+		due, err := kit.ParseDate("dueOn", in.DueOn)
+		if err != nil {
+			return err
+		}
+		g.DueOn = due
+	}
+	switch g.Frame {
+	case "year":
+		if g.DueOn.IsZero() {
+			g.DueOn = dates.New(g.StartOn.Year, 12, 31)
+		}
+		if g.DueOn.Month != 12 || g.DueOn.Day != 31 || g.DueOn.Year != g.StartOn.Year {
+			return kit.Invalid("A goal for a year ends on 31 December of the year it starts.")
+		}
+	case "by_date":
+		if g.DueOn.IsZero() {
+			return kit.Invalid("Say the day it is due.")
+		}
+	default:
+		if !g.DueOn.IsZero() {
+			return kit.Invalid("A goal with no end day is not given one.")
+		}
+	}
+	if !g.DueOn.IsZero() && g.DueOn.Before(g.StartOn) {
+		return kit.Invalid("It cannot be due before it starts.")
+	}
+	if (g.Frame == "repeating") != (g.Period != "") {
+		return kit.Invalid("Say what a repeating goal repeats over, and only then.")
+	}
+	if g.Period != "" && !slices.Contains(d.Periods, g.Period) {
+		return kit.Invalid("That kind of goal does not repeat over that period.")
+	}
+	return nil
+}
+
+// fitRhythm chooses and checks how a goal is paced: a date has none.
+func fitRhythm(g *goalRow, typ types.Type) error {
+	if g.Shape == shapeDate {
+		if g.Rhythm != "" {
+			return kit.Invalid("A countdown to a day is not paced.")
+		}
+		return nil
+	}
+	if g.Rhythm == "" {
+		g.Rhythm = string(typ.SuggestRhythm)
+	}
+	if g.Rhythm == "" {
+		return kit.Invalid("Say how it is paced.")
+	}
+	if !rhythmFits(g.Rhythm, g.Frame, g.Period) {
+		return kit.Invalid("That pace does not fit the goal's time frame.")
+	}
+	return nil
+}
+
+// rhythmOrder places the rhythms that have a calendar unit, shortest first.
+var rhythmOrder = []string{"day", "week", "month", "quarter", "year"}
+
+// rhythmFits reports whether a goal over a frame and period may be paced by
+// the rhythm: an open one by each or whole, a repeating one by nothing
+// longer than its period and never whole.
+func rhythmFits(rhythm, frame, period string) bool {
+	switch frame {
+	case "open":
+		return rhythm == "each" || rhythm == "whole"
+	case "repeating":
+		if rhythm == "each" {
+			return true
+		}
+		i := slices.Index(rhythmOrder, rhythm)
+		return i >= 0 && i <= slices.Index(rhythmOrder, period)
+	default:
+		return slices.Contains(rhythmOrder, rhythm) || rhythm == "each" || rhythm == "whole"
+	}
+}
+
+// fitPeople lists who a goal is for and who backs it, all of them people
+// the household has.
+func fitPeople(v *view, out *newGoal, in wire.GoalNew) error {
+	known := func(id int64) bool {
+		return slices.ContainsFunc(v.people, func(p store.Person) bool { return p.ID == id && p.Active })
+	}
+	seen := map[int64]bool{}
+	add := func(ids []int64, role string) error {
+		for _, id := range ids {
+			switch {
+			case !known(id):
+				return kit.Invalid("That person is not in the household.")
+			case seen[id]:
+				return kit.Invalid("A person is on a goal once.")
+			}
+			seen[id] = true
+			out.People = append(out.People, newGoalPerson{PersonID: id, Role: role})
+		}
+		return nil
+	}
+	if err := add(in.OwnerIDs, roleOwner); err != nil {
+		return err
+	}
+	return add(in.SupportIDs, "support")
+}
+
+// fitTracks makes the goal's numbers: one for each owner, or one shared.
+// The rules that span them are createGoal's.
+func fitTracks(out *newGoal, in wire.GoalNew) error {
+	g := &out.Goal
+	if g.Shape == shapeDate {
+		return nil
+	}
+	if g.Shape == "total" || g.Shape == "level" {
+		if in.TargetMilli == nil {
+			return kit.Invalid("Give it a target.")
+		}
+		if in.StartMilli != nil && *in.StartMilli == *in.TargetMilli {
+			return kit.Invalid("The start and the target are the same.")
+		}
+	}
+	number := func() newTrack {
+		return newTrack{Start: milli(in.StartMilli), Target: milli(in.TargetMilli), Floor: milli(in.FloorMilli)}
+	}
+	if g.Tracking != trackingEach {
+		out.Tracks = append(out.Tracks, number())
+		return nil
+	}
+	for i, p := range out.People {
+		if p.Role != roleOwner {
+			continue
+		}
+		tr := number()
+		tr.PersonID, tr.SortOrder = &out.People[i].PersonID, len(out.Tracks)
+		out.Tracks = append(out.Tracks, tr)
+	}
+	return nil
+}
+
+// milli is an amount from the wire, or nil.
+func milli(n *int64) *quantity.Quantity {
+	if n == nil {
+		return nil
+	}
+	q := quantity.Quantity(*n)
+	return &q
+}
+
+// fitSteps puts a list's steps in the order given.
+func fitSteps(out *newGoal, in wire.GoalNew) error {
+	switch {
+	case out.Goal.Shape != shapeSteps && len(in.Steps) > 0:
+		return kit.Invalid("Only a list has steps.")
+	case out.Goal.Shape == shapeSteps && len(in.Steps) == 0:
+		return kit.Invalid("A list needs at least one step.")
+	}
+	for i, st := range in.Steps {
+		row := newStep{Title: st.Title, SortOrder: i + 1, IsGate: st.IsGate}
+		var err error
+		if st.WeekOf != "" {
+			if row.WeekOf, err = kit.ParseDate("weekOf", st.WeekOf); err != nil {
+				return err
+			}
+			if row.WeekOf.Weekday() != 1 {
+				return kit.Invalid("A week starts on a Monday.")
+			}
+		}
+		if st.DueOn != "" {
+			if row.DueOn, err = kit.ParseDate("dueOn", st.DueOn); err != nil {
+				return err
+			}
+		}
+		out.Steps = append(out.Steps, row)
+	}
+	return nil
+}
+
+func (s *Service) changeGoal(ctx context.Context, id int64, in wire.GoalChange) (wire.GoalDetail, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	g, err := s.one(ctx, v, id)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	if !canManage(v.who) {
+		return wire.GoalDetail{}, home.ErrForbidden
+	}
+	tracks, err := changeTargets(g, in)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	// The row is read again inside the transaction and held, so two parents
+	// saving at once each change what the other left, and every column is
+	// written back from what is there now.
+	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+		row, err := lockGoal(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		changeWords(&row, in)
+		if in.ContainerID != nil {
+			if _, ok := v.tree.Get(*in.ContainerID); !ok {
+				return kit.Invalid("The container to put this in does not exist.")
+			}
+			row.ContainerID = *in.ContainerID
+		}
+		if err := changePace(&row, in); err != nil {
+			return err
+		}
+		if err := changeLife(&row, in, v.today); err != nil {
+			return err
+		}
+		now := s.deps.Clock.Now()
+		if _, err := updateGoal(ctx, tx, row, now); err != nil {
+			return err
+		}
+		for i := range tracks {
+			if err := updateTrackTargets(ctx, tx, tracks[i], now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return wire.GoalDetail{}, fmt.Errorf("goals: change goal %d: %w", id, err)
+	}
+	return s.detailOf(ctx, id)
+}
+
+// changeWords takes the words sent.
+func changeWords(row *goalRow, in wire.GoalChange) {
+	if in.Title != nil {
+		row.Title = *in.Title
+	}
+	if in.ShortTitle != nil {
+		row.ShortTitle = *in.ShortTitle
+	}
+	if in.Why != nil {
+		row.Why = *in.Why
+	}
+}
+
+// changePace takes a new rhythm and end day, checked against the goal's
+// frame as a new goal's are.
+func changePace(row *goalRow, in wire.GoalChange) error {
+	if in.Rhythm != nil {
+		if row.Shape == shapeDate {
+			return kit.Invalid("A countdown to a day is not paced.")
+		}
+		if !rhythmFits(*in.Rhythm, row.Frame, row.Period) {
+			return kit.Invalid("That pace does not fit the goal's time frame.")
+		}
+		row.Rhythm = *in.Rhythm
+	}
+	if in.DueOn != nil {
+		due, err := kit.ParseDate("dueOn", *in.DueOn)
+		if err != nil {
+			return err
+		}
+		switch {
+		case row.Frame == "open" || row.Frame == "repeating":
+			return kit.Invalid("A goal with no end day is not given one.")
+		case row.Frame == "year" && (due.Month != 12 || due.Day != 31 || due.Year != row.StartOn.Year):
+			return kit.Invalid("A goal for a year ends on 31 December of the year it starts.")
+		case due.Before(row.StartOn):
+			return kit.Invalid("It cannot be due before it starts.")
+		}
+		row.DueOn = due
+	}
+	return nil
+}
+
+// changeLife closes a goal, or opens a closed one again.
+func changeLife(row *goalRow, in wire.GoalChange, today dates.Date) error {
+	closed := row.Outcome != ""
+	switch {
+	case in.State == nil && in.Outcome != nil:
+		return kit.Invalid("An outcome goes with closing the goal.")
+	case in.State != nil && *in.State == "closed":
+		if in.Outcome == nil {
+			return kit.Invalid("Say how it ended.")
+		}
+		if closed {
+			return kit.Refuse("This goal is closed already.")
+		}
+		row.ClosedOn, row.Outcome = today, *in.Outcome
+	case in.State != nil:
+		if in.Outcome != nil {
+			return kit.Invalid("An open goal has no outcome.")
+		}
+		if !closed {
+			return kit.Refuse("This goal is not closed.")
+		}
+		if row.Outcome == "replaced" {
+			return kit.Refuse("A goal that was replaced stays closed.")
+		}
+		row.ClosedOn, row.Outcome = dates.Date{}, ""
+	case closed:
+		return kit.Refuse("This goal is closed.")
+	}
+	return nil
+}
+
+// changeTargets answers the goal's live numbers with the new target and
+// floor, or nothing when none was sent.
+func changeTargets(g *scoredGoal, in wire.GoalChange) ([]trackRow, error) {
+	if in.TargetMilli == nil && in.FloorMilli == nil {
+		return nil, nil
+	}
+	if g.row.Shape != "total" && g.row.Shape != "level" {
+		return nil, kit.Invalid("This goal has no target to change.")
+	}
+	var out []trackRow
+	for _, t := range g.tracks {
+		tr := t.row
+		if in.TargetMilli != nil {
+			tr.TargetMilli = milli(in.TargetMilli)
+		}
+		if in.FloorMilli != nil {
+			tr.FloorMilli = milli(in.FloorMilli)
+		}
+		if tr.StartMilli != nil && tr.TargetMilli != nil && *tr.StartMilli == *tr.TargetMilli {
+			return nil, kit.Invalid("The start and the target are the same.")
+		}
+		out = append(out, tr)
+	}
+	return out, nil
+}
+
+func (s *Service) setStep(ctx context.Context, goalID, stepID int64, done bool) (wire.GoalDetail, error) {
+	v, err := s.open(ctx)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	g, err := s.one(ctx, v, goalID)
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	if !slices.ContainsFunc(g.steps, func(st stepRow) bool { return st.ID == stepID }) {
+		return wire.GoalDetail{}, fmt.Errorf("goals: step %d: %w", stepID, store.ErrNotFound)
+	}
+	if g.row.Shape != shapeSteps || len(g.tracks) == 0 {
+		return wire.GoalDetail{}, kit.Invalid("Only a list has steps.")
+	}
+	// A tick goes on the number of the person who ticks it. A parent who is
+	// not an owner of an each-tracked list has none, so it goes on the first
+	// owner's number.
+	track := g.tracks[0].row
+	if i := slices.IndexFunc(g.tracks, func(t *scoredTrack) bool {
+		return t.row.PersonID != nil && *t.row.PersonID == v.who.PersonID
+	}); i >= 0 {
+		track = g.tracks[i].row
+	}
+	if !canLog(v.who, logPersonIDs(g.row, track, g.people, v.people, v.today)) {
+		return wire.GoalDetail{}, home.ErrForbidden
+	}
+	ticked := int64(0)
+	for _, t := range g.tracks {
+		for i := range t.entries {
+			if e := &t.entries[i]; e.StepID != nil && *e.StepID == stepID {
+				ticked = e.ID
+			}
+		}
+	}
+	switch {
+	case done && ticked == 0:
+		_, err = s.logEntry(ctx, goalID, wire.GoalEntryLog{TrackID: track.ID, ValueMilli: tickMilli, StepID: &stepID}, originHand)
+	case !done && ticked != 0:
+		_, err = s.void(ctx, ticked)
+	}
+	if err != nil {
+		return wire.GoalDetail{}, err
+	}
+	return s.detailOf(ctx, goalID)
+}

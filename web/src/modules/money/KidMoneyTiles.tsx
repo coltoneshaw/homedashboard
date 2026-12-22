@@ -2,7 +2,7 @@ import { AreaChart } from '@mantine/charts';
 import { Box, Flex, SimpleGrid, Stack } from '@mantine/core';
 import { useFamily, useFrame, useNow, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, barMaxPx, BigNumber, MarkRow, PaceBar, Ring, Text } from '@/shared/ds';
+import { Badge, BigNumber, MarkRow, PaceBar, Ring, Text } from '@/shared/ds';
 import type { MoneyKid, MoneyKidGoal, MoneyKidSpending, MoneyMonth } from '@/lib/wire';
 import { monthName } from './budgetWords';
 import { useKidMoney } from './useKidMoney';
@@ -145,7 +145,7 @@ export function KidSpendingTile() {
             <Text size="md">{`You have used ${used}%, and ${data.gone}% of the month has gone.`}</Text>
             <Stack gap="xs">
               <PaceBar
-                size="sm"
+                weight="thick"
                 value={used}
                 pace={data.gone}
                 label={`${used} percent of spending money used`}
@@ -281,13 +281,12 @@ export function KidKeptTile() {
                   role="img"
                   aria-label={`${shortMonth(month.month)}: ${month.percent} percent kept`}
                   style={{
-                    width: barMaxPx * 2,
-                    maxWidth: '100%',
+                    width: '100%',
                     // Tall in proportion to the highest month, so small numbers still fill the tile.
                     height: `${Math.max((month.percent / top) * 70, 2)}%`,
                     background:
                       color ?? 'color-mix(in srgb, var(--mantine-color-text) 12%, transparent)',
-                    borderRadius: 'var(--mantine-radius-sm) var(--mantine-radius-sm) 0 0',
+                    borderRadius: 'var(--mantine-radius-md) var(--mantine-radius-md) 0 0',
                   }}
                 />
                 <Text size="sm" tone="quiet">

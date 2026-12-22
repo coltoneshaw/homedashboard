@@ -1,0 +1,45 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# An example. Copy it to your own cluster repo and replace every placeholder.
+namespace: homedashboard
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/coltoneshaw/homedashboard
+    # A published release, by digest (the release notes carry it).
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+patches:
+  - target:
+      kind: ConfigMap
+      name: homedashboard-config
+    patch: |-
+      - op: replace
+        path: /data/PUBLIC_URL
+        value: https://dashboard.example.com
+  - target:
+      kind: IngressRoute
+      name: homedashboard
+    patch: |-
+      - op: replace
+        path: /spec/routes/0/match
+        value: Host(`dashboard.example.com`)
+      - op: replace
+        path: /spec/entryPoints
+        value: [websecure-internal]
+  - target:
+      kind: Cluster
+      name: homedashboard-db
+    patch: |-
+      - op: replace
+        path: /spec/storage/size
+        value: 20Gi
+      - op: add
+        path: /spec/storage/storageClass
+        value: example-storage-class
+  - target:
+      kind: NetworkPolicy
+      name: homedashboard
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: traefik

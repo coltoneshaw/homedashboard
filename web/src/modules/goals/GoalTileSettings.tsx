@@ -1,5 +1,7 @@
 import { useFrame } from '@/shared/board';
-import { displaysFor, GoalSettings, goalTypeOf } from '@/shared/ds';
+import { GoalSettings } from './parts/GoalSettings';
+import { displaysFor } from './parts/goalProgress';
+import { goalTypeOf } from './parts/goalTypes';
 import { displayOf, hasHistory } from './goalDisplay';
 import { goalPlacement, useGoalsHome } from './goalsBoard';
 import type { Goal } from './goalsFixtures';

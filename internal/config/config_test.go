@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"DATABASE_URL", "LISTEN_ADDR", "LOG_FORMAT", "MIGRATE_ON_START", "PUBLIC_URL", "COOKIE_SECURE",
 		"CLOCK_FIXED", "AUTH_SSO_ENABLED", "AUTH_TRUSTED_PROXIES", "AUTH_SSO_PROXY_SECRET",
 		"AUTH_SSO_SECRET_HEADER", "AUTH_SSO_USER_HEADER", "AUTH_SSO_GROUPS_HEADER", "AUTH_SSO_PARENT_GROUP",
-		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "MOCK_YNAB_URL",
+		"PIN_IDLE_TIMEOUT", "PIN_MAX_AGE", "SHUTDOWN_TIMEOUT", "MOCK_YNAB_URL", "MOCK_GOOGLE_URL",
 	} {
 		t.Setenv(key, "")
 	}
@@ -188,26 +188,71 @@ func TestFromEnvPublicURL(t *testing.T) {
 	}
 }
 
-// The stand-in YNAB is off unless MOCK_YNAB_URL is set, and a value that is
-// not an address is refused.
-func TestMockYNABURL(t *testing.T) {
-	for _, tc := range []struct {
-		name, value, want string
-		bad               bool
+// A stand-in is off unless its variable is set, and a value that is not an
+// address is refused. The two are read the same way and do not touch each other.
+func TestMockURLs(t *testing.T) {
+	for _, mock := range []struct {
+		env   string
+		read  func(Config) string
+		other func(Config) string
 	}{
-		{name: "off", value: ""},
-		{name: "an address", value: "http://127.0.0.1:8501", want: "http://127.0.0.1:8501"},
-		{name: "a trailing slash", value: "http://127.0.0.1:8501/", want: "http://127.0.0.1:8501"},
-		{name: "no scheme", value: "127.0.0.1:8501", bad: true},
-		{name: "a path", value: "http://127.0.0.1:8501/v1", bad: true},
-		{name: "not http", value: "ftp://127.0.0.1:8501", bad: true},
+		{"MOCK_YNAB_URL", func(c Config) string { return c.MockYNABURL }, func(c Config) string { return c.MockGoogleURL }},
+		{"MOCK_GOOGLE_URL", func(c Config) string { return c.MockGoogleURL }, func(c Config) string { return c.MockYNABURL }},
+	} {
+		for _, tc := range []struct {
+			name, value, want string
+			bad               bool
+		}{
+			{name: "off", value: ""},
+			{name: "an address", value: "http://127.0.0.1:8501", want: "http://127.0.0.1:8501"},
+			{name: "a trailing slash", value: "http://127.0.0.1:8501/", want: "http://127.0.0.1:8501"},
+			{name: "no scheme", value: "127.0.0.1:8501", bad: true},
+			{name: "a path", value: "http://127.0.0.1:8501/v1", bad: true},
+			{name: "not http", value: "ftp://127.0.0.1:8501", bad: true},
+		} {
+			t.Run(mock.env+" "+tc.name, func(t *testing.T) {
+				clearEnv(t)
+				t.Setenv(mock.env, tc.value)
+				cfg, err := FromEnv()
+				if (err != nil) != tc.bad || mock.read(cfg) != tc.want || mock.other(cfg) != "" {
+					t.Fatalf("got %q, %v", mock.read(cfg), err)
+				}
+			})
+		}
+	}
+}
+
+func TestFromEnvShutdownTimeout(t *testing.T) {
+	for _, tc := range []struct {
+		name, value string
+		want        time.Duration
+		bad         bool
+	}{
+		{"default", "", 15 * time.Second, false},
+		{"set", "40s", 40 * time.Second, false},
+		{"the least", "1s", time.Second, false},
+		{"the most", "5m", 5 * time.Minute, false},
+		{"under the least", "500ms", 0, true},
+		{"over the most", "6m", 0, true},
+		{"zero", "0s", 0, true},
+		{"negative", "-5s", 0, true},
+		{"not a duration", "soon", 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			clearEnv(t)
-			t.Setenv("MOCK_YNAB_URL", tc.value)
+			t.Setenv("SHUTDOWN_TIMEOUT", tc.value)
 			cfg, err := FromEnv()
-			if (err != nil) != tc.bad || cfg.MockYNABURL != tc.want {
-				t.Fatalf("got %q, %v", cfg.MockYNABURL, err)
+			if tc.bad {
+				if err == nil {
+					t.Fatalf("want an error for SHUTDOWN_TIMEOUT=%q", tc.value)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.ShutdownTimeout != tc.want {
+				t.Errorf("ShutdownTimeout = %s, want %s", cfg.ShutdownTimeout, tc.want)
 			}
 		})
 	}

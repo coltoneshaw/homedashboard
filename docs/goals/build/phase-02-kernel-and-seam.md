@@ -30,7 +30,7 @@ The kernel was designed in detail before the owner's eleventh round. These eight
 
 | # | Round 11 rule | Effect on the code |
 |---|---|---|
-| 1 | Catch-up is an input on `Definition`, **off by default**, honoured only for a total to reach that is counted as a sum (an amount). Never for a session count (counting `days`), a habit on fixed days, a cap, steps, or a goal that adds up. | `Definition.CatchUp` zero value is off. The kernel checks every condition itself (P2.3). `Type.CatchUp` says only that the switch may be shown. |
+| 1 | Catch-up is an input on `Definition`, **off by default**, honored only for a total to reach that is counted as a sum (an amount). Never for a session count (counting `days`), a habit on fixed days, a cap, steps, or a goal that adds up. | `Definition.CatchUp` zero value is off. The kernel checks every condition itself (P2.3). `Type.CatchUp` says only that the switch may be shown. |
 | 2 | A habit on fixed weekdays has **no make-up day**. A tick on a day that is not scheduled counts for nothing; a scheduled day that ended without its tick is missed. | The fixed-day item rule in P2.2. The old case where a Thursday tick clears a missed Monday is replaced by one that proves it does not. |
 | 3 | An open-ended goal has no on-track word and shows its streak. | `FamilyNone` keeps health `none`; an activity streak is filled for it (`activity.go`, P2.3). |
 | 4 | Five built-in types: `count`, `habit`, `measure`, `checklist`, `countdown`. `routine`, `running`, `lifting` and `savings` are not built. | P2.4. No type has an `Ask` hook; an open-ended level has no ask. |
@@ -112,7 +112,7 @@ func (q Quantity) LogValue() slog.Value
 func (q Quantity) Reveal() int64
 ```
 
-| Identifier | Behaviour |
+| Identifier | Behavior |
 |---|---|
 | `Parse` | Reads an optional leading `-`, digits, and at most three decimal places (`"3.2"`, `"82.5"`, `"-4"`, `"7"`). Refuses anything else: a fourth decimal place, an exponent, a currency sign, a thousands separator, a `+`, any space, the empty string, a value outside `int64` thousandths. The error never repeats the input: `quantity: more than three decimal places`, `quantity: not a number`. Export the two as sentinel errors (`ErrTooPrecise`, `ErrNotANumber`) so a handler can word them. |
 | `Format` | Exactly `decimals` places, 0 to 3 (a value outside that range is clamped). Rounds half away from zero. No unit, no separator. `82500, 1 -> "82.5"`; `3200, 0 -> "3"`; `2500, 0 -> "3"`; `-2500, 0 -> "-3"`. A value that rounds to nothing has no minus: `-400, 0 -> "0"`. |

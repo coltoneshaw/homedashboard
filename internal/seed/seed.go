@@ -24,7 +24,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
-// WallDeviceName is the device the seed enrols.
+// WallDeviceName is the device the seed enrolls.
 const WallDeviceName = "Living room wall"
 
 // ErrAlreadySeeded is returned when the database already has people and the
@@ -43,7 +43,7 @@ type Options struct {
 
 // Result is what the seed command prints.
 type Result struct {
-	// EnrollURL enrols a browser as the seeded wall device.
+	// EnrollURL enrolls a browser as the seeded wall device.
 	EnrollURL string
 	// PINs are the sample PINs, by person name, in household order.
 	PINs []SamplePIN
@@ -65,7 +65,7 @@ type Env struct {
 	// W is the Monday of the week containing Today.
 	W dates.Date
 	// ForceTheme is the --theme value, empty when not given. The themes seed
-	// honours it.
+	// honors it.
 	ForceTheme string
 
 	people map[string]int64

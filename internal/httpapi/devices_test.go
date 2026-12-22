@@ -23,7 +23,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	parent := ts.AsParent(t)
 	events := ts.Published(t)
 
-	// Create: the token and the enrol link are shown once.
+	// Create: the token and the enroll link are shown once.
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/devices", newDeviceInput(" Kitchen tablet "))
 	apitest.WantStatus(t, resp, http.StatusCreated)
 	created := apitest.Decode[wire.DeviceCreated](t, resp)
@@ -33,7 +33,7 @@ func TestDeviceLifecycle(t *testing.T) {
 	}
 	createdCode := strings.TrimPrefix(created.EnrollURL, testPublicURL+"/enroll#")
 	if !strings.HasPrefix(createdCode, "hde_") || strings.Contains(mustJSON(t, created), "hdd_") {
-		t.Fatalf("enrol link %q, answer %s", created.EnrollURL, mustJSON(t, created))
+		t.Fatalf("enroll link %q, answer %s", created.EnrollURL, mustJSON(t, created))
 	}
 	if got := events(); !slices.Equal(got, []string{"device.created: devices"}) {
 		t.Fatalf("events after create: %v", got)

@@ -1,4 +1,4 @@
-import type { GoalProgress } from '@/shared/ds';
+import type { GoalProgress } from './parts/goalProgress';
 
 interface NewGoal {
   kind: GoalProgress['kind'] | 'money';

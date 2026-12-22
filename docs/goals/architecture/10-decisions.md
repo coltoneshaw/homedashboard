@@ -181,7 +181,7 @@ Forty-three questions were answered "OK as written". Six more had been answered 
 | 81 | "What is due", the summary, recent entries, streaks and dates show for the page they are on; none has a container picker. | 05 |
 | 82 | Every opened goal has its own layout; "Use this layout for every ..." copies it to goals of that type that have none of their own. | 05, 08 B4 |
 | 83 | Each starting page has one example tile already filled in. | 05 |
-| 85 | A goal that stands alone never turns the alert colour and never says "Behind"; a goal that adds up still does. | 03 |
+| 85 | A goal that stands alone never turns the alert color and never says "Behind"; a goal that adds up still does. | 03 |
 | 86 | A container's count is published as a number any tile may follow; what a parent links it to is the parent's choice. | 05, 08 B6 |
 | 87 | The new-goal form asks "Who sees it", starting from "The same as" its container; afterwards it is changed in Admin under Visibility. Q41 adds the offer's prefill. | 06 |
 
@@ -447,7 +447,7 @@ Each row is something an earlier version designed that a later round removed. If
 | A run logged by hand and synced are both kept and flagged (old question 8) | Q8 | The synced one supersedes a close match; only unclear cases are flagged. |
 | Strava as a Goals integration, a StrongLifts upload in Goals Admin, an activity log in Goals | A4, Q64 | A future Workout module. |
 | A plan step ticked by a matching run, in Goals core | A4 | Waits for Workout (section 6, item 9). |
-| Deleting the web `Metric` in favour of the server seam | Main's third change | Both exist: a number a tile follows on the web, and a goal's values on the server. |
+| Deleting the web `Metric` in favor of the server seam | Main's third change | Both exist: a number a tile follows on the web, and a goal's values on the server. |
 
 ### The deliverable
 

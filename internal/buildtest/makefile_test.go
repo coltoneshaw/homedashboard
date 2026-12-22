@@ -341,10 +341,21 @@ func TestAllowedRunsWithWorkerPrintTheRecipeOnly(t *testing.T) {
 }
 
 // A stand-in's address is checked like the other guarded values, and follows
-// WORKER the way the server's does.
+// WORKER the way the server's does. Each stand-in's own variable asks for the
+// check on the server's targets, and the stand-in's own targets always do.
 func TestMockAddr(t *testing.T) {
 	for _, bad := range []string{"nope", "127.0.0.1:abc", "a b:1", "127.0.0.1:8500;x"} {
-		for _, args := range [][]string{{"mock-ynab"}, {"run", "MOCK_YNAB=yes"}, {"dev-backend", "MOCK_YNAB=yes"}, {"dev", "MOCK_YNAB=yes"}} {
+		for _, args := range [][]string{
+			{"mock-ynab"},
+			{"mock-google"},
+			{"mock"},
+			{"run", "MOCK_YNAB=yes"},
+			{"dev-backend", "MOCK_YNAB=yes"},
+			{"dev", "MOCK_YNAB=yes"},
+			{"run", "MOCK_GOOGLE=yes"},
+			{"dev-backend", "MOCK_GOOGLE=yes"},
+			{"dev", "MOCK_GOOGLE=yes"},
+		} {
 			t.Run(strings.Join(args, " ")+" "+bad, func(t *testing.T) {
 				out, err := runMake(t, nil, append(append([]string{}, args...), "MOCK_ADDR="+bad)...)
 				if err == nil || !strings.Contains(out, "MOCK_ADDR must be a host and a port") {
@@ -353,20 +364,56 @@ func TestMockAddr(t *testing.T) {
 			})
 		}
 	}
-	t.Run("run without MOCK_YNAB does not look at it", func(t *testing.T) {
+	t.Run("run without a stand-in does not look at it", func(t *testing.T) {
 		if out, err := runMake(t, nil, "run", "MOCK_ADDR=nope"); err != nil {
 			t.Fatalf("run refused a MOCK_ADDR it does not use: %v\n%s", err, out)
 		}
 	})
 	for worker, port := range map[string]string{"1": "8501", "3": "8503"} {
 		t.Run("follows WORKER="+worker, func(t *testing.T) {
-			out, err := runMake(t, nil, "mock-ynab", "WORKER="+worker)
-			if err != nil || !strings.Contains(out, "-addr 127.0.0.1:"+port) {
-				t.Fatalf("want -addr 127.0.0.1:%s (%v):\n%s", port, err, out)
+			for target, serves := range map[string]string{"mock-ynab": "ynab", "mock-google": "google", "mock": "all"} {
+				out, err := runMake(t, nil, target, "WORKER="+worker)
+				if err != nil || !strings.Contains(out, "go run ./cmd/mock "+serves+" -addr 127.0.0.1:"+port) {
+					t.Fatalf("%s: want %s on 127.0.0.1:%s (%v):\n%s", target, serves, port, err, out)
+				}
 			}
-			out, err = runMake(t, nil, "run", "MOCK_YNAB=yes", "WORKER="+worker)
-			if err != nil || !strings.Contains(out, "MOCK_YNAB_URL=http://127.0.0.1:"+port) {
-				t.Fatalf("run does not point at the stand-in on %s (%v):\n%s", port, err, out)
+			for variable, set := range map[string]string{"MOCK_YNAB": "MOCK_YNAB_URL", "MOCK_GOOGLE": "MOCK_GOOGLE_URL"} {
+				out, err := runMake(t, nil, "run", variable+"=yes", "WORKER="+worker)
+				if err != nil || !strings.Contains(out, set+"=http://127.0.0.1:"+port) {
+					t.Fatalf("run does not point %s at the stand-in on %s (%v):\n%s", set, port, err, out)
+				}
+			}
+			out, err := runMake(t, nil, "run", "WORKER="+worker)
+			if err != nil || strings.Contains(out, "MOCK_") {
+				t.Fatalf("run names a stand-in it was not asked for (%v):\n%s", err, out)
+			}
+		})
+	}
+}
+
+// The manifest check is part of the gate and runs the pinned tools from
+// ./.tools, never one from the PATH.
+func TestK8sCheckIsInTheGateWithPinnedTools(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"gate", []string{"check"}, []string{"deploy/k8s/base deploy/k8s/overlays/example; do", "kubeconform"}},
+		{"strict", []string{"k8s-check"}, []string{"/.tools/kustomize-", "/.tools/kubeconform-", "-strict", "-kubernetes-version "}},
+		{"versions", []string{"print-tool-versions"}, []string{"kustomize v", "kubeconform v", "kubernetes schema "}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, tc.args...)
+			if err != nil {
+				t.Fatalf("make failed: %v\n%s", err, out)
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output lacks %q:\n%s", w, out)
+				}
 			}
 		})
 	}

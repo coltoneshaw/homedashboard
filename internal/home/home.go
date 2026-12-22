@@ -103,6 +103,9 @@ type Sources struct {
 
 // The values of Todo.Due.
 const (
+	// DueLate was due on an earlier day and is still open. It counts towards
+	// the "left" number, like DueToday.
+	DueLate = "late"
 	// DueToday counts towards today's "left" number.
 	DueToday = "today"
 	// DueLater is for later this week.
@@ -135,9 +138,10 @@ type Todo struct {
 	// HelperIDs are the people who help, such as a team's lead.
 	HelperIDs []int64
 	Done      bool
-	// Due is DueToday, DueLater or DueMonth.
+	// Due is DueLate, DueToday, DueLater or DueMonth.
 	Due string
-	// Cadence is "weekly" or "monthly" for a chore, empty otherwise.
+	// Cadence is "daily", "weekly", "monthly" or "once" for a chore, empty
+	// otherwise.
 	Cadence string
 	// Stars is what ticking it earns.
 	Stars int

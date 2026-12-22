@@ -19,7 +19,6 @@ import {
   FacePicker,
   Figure,
   Form,
-  GoalCard,
   Icon,
   IconButton,
   Ladder,
@@ -487,7 +486,7 @@ export function DesignPage() {
           </Specimen>
           <Specimen
             name="MonthGrid"
-            use="The month view on Calendar: every day the same size, each event in its person's colour, yellow for the whole family."
+            use="The month view on Calendar: every day the same size, each event in its person's color, yellow for the whole family."
           >
             <MonthGrid month="2026-12-14" events={sampleMonthEvents} />
           </Specimen>
@@ -546,7 +545,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="CategoryBars"
-              use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal colour otherwise. An amount shows only for a row that has one."
+              use="Named bars showing how much of a limit is used: red at or over 100, orange from the close threshold (85 unless set), the normal color otherwise. An amount shows only for a row that has one."
             >
               <CategoryBars
                 label="Sample limits"
@@ -573,7 +572,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="PersonCard"
-              use="One person's corner of Today: what is left for them and one goal, on their colour."
+              use="One person's corner of Today: what is left for them and one goal, on their color."
             >
               <PersonCard
                 name={fi.name}
@@ -657,7 +656,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="StarRow"
-              use="The family star bank on Chores. Each star is the colour of whoever earned it."
+              use="The family star bank on Chores. Each star is the color of whoever earned it."
             >
               <StarRow earned={sampleStars} total={20} />
             </Specimen>
@@ -712,10 +711,10 @@ export function DesignPage() {
               </Tile>
             </Specimen>
           </Tile>
-          <Tile label="Colour">
+          <Tile label="Color">
             <Specimen
               name="Tile tones"
-              use="Dark is for the single most important thing on a screen. Yellow means the whole family. A person's colour means that person. Coral only ever means needs attention."
+              use="Dark is for the single most important thing on a screen. Yellow means the whole family. A person's color means that person. Coral only ever means needs attention."
             >
               <Tile tone="dark">
                 <Title order={3}>Dinner tonight</Title>
@@ -746,7 +745,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="Text"
-              use="Five sizes. Say how heavy with kind (body, strong, label) and how loud with tone (plain, quiet, attention); never a colour or a weight."
+              use="Five sizes. Say how heavy with kind (body, strong, label) and how loud with tone (plain, quiet, attention); never a color or a weight."
             >
               {textSizes.map((size) => (
                 <Text key={size} size={size}>
@@ -825,52 +824,6 @@ export function DesignPage() {
               </Specimen>
             </Grid.Col>
           </Grid>
-        </Tile>
-
-        <Tile label="Goals">
-          <Specimen
-            name="GoalCard"
-            use="One goal on the Goals board: pillar, owner, status and its drawing. A family goal sits on yellow. Money goals show a bar, never an amount."
-          >
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="lg">
-              <GoalCard
-                title="Read 20 books"
-                pillar="Learning"
-                owners={[fi]}
-                status="on-track"
-                standing="12 of 20 books"
-              >
-                <Segments total={20} filled={12} label="Read 20 books" color={fi.color} size="sm" />
-              </GoalCard>
-              <GoalCard
-                title="Run a half marathon"
-                pillar="Health"
-                owners={[jo]}
-                status="push"
-                standing="Week 2 of 7 · 4 miles this week"
-              >
-                <Ladder steps={sampleLadder} label="Half marathon training" color={jo.color} />
-              </GoalCard>
-              <GoalCard
-                title="Summer camp fund"
-                pillar="Money"
-                owners={[]}
-                status="behind"
-                standing="42% of the way · on pace would be 48%"
-              >
-                <PaceBar value={42} pace={48} label="Summer camp fund" />
-              </GoalCard>
-              <GoalCard
-                title="Date night every month"
-                pillar="Marriage"
-                owners={[alex, jo]}
-                status="behind"
-                standing="3 of 11 months so far"
-              >
-                <MarkRow marks={sampleYearMarks} label="Date nights this year" />
-              </GoalCard>
-            </SimpleGrid>
-          </Specimen>
         </Tile>
 
         <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="xl">
@@ -988,7 +941,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="Badge"
-              use="A status or a count, never a button. Say what it means with tone: strong, plain, family, good, attention, urgent; or a person's colour when it is about them. Small inside a row, medium on a card, large in the header."
+              use="A status or a count, never a button. Say what it means with tone: strong, plain, family, good, attention, urgent; or a person's color when it is about them. Small inside a row, medium on a card, large in the header."
             >
               <Group gap="sm">
                 <Badge size="sm">2 left</Badge>
@@ -1031,7 +984,7 @@ export function DesignPage() {
             </Specimen>
             <Specimen
               name="IconButton"
-              use="A button that is only an icon. It always has a label for someone who cannot see the icon. quiet for a control, soft beside a row, soft-danger to remove, ghost for a tool on a tile, primary for the one that is on. A soft one is grey at rest, the accent when it is on, and fainter when it cannot be used."
+              use="A button that is only an icon. It always has a label for someone who cannot see the icon. quiet for a control, soft beside a row, soft-danger to remove, ghost for a tool on a tile, primary for the one that is on. A soft one is gray at rest, the accent when it is on, and fainter when it cannot be used."
             >
               <Group gap="sm">
                 <IconButton kind="primary" icon={IconPlus} label="Pause the kitchen" />

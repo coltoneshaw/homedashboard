@@ -9,14 +9,7 @@ with when to use it, on the /design page.
 export { ThemedMantine } from './theme/ThemedMantine';
 export { everyday, presetOf, presets } from './theme/presets';
 export type { WallPreset } from './theme/presets';
-export {
-  barMaxPx,
-  fitToScreen,
-  personColours,
-  soundBasis,
-  soundBorder,
-  soundSize,
-} from './theme/tokens';
+export { fitToScreen, personColours, soundBasis, soundBorder, soundSize } from './theme/tokens';
 
 // Bases: what every screen is built from. A screen says what a thing is
 // for, and the look follows.
@@ -106,16 +99,6 @@ export {
 } from './progress/chartColours';
 export { Countdown } from './progress/Countdown';
 export { CountStrip } from './progress/CountStrip';
-export { GoalCard, GoalCardContent } from './progress/GoalCard';
-export { GoalDrawing } from './progress/GoalDrawing';
-export { displaysFor, goalPercent, goalStanding } from './progress/goalProgress';
-export type { GoalDisplay, GoalProgress } from './progress/goalProgress';
-export { GoalSettings } from './progress/GoalSettings';
-export type { GoalSettingsChange } from './progress/GoalSettings';
-export { GoalForm } from './progress/GoalForm';
-export { GoalSheet } from './progress/GoalSheet';
-export { GoalStatus } from './progress/GoalStatus';
-export type { GoalStatusName } from './progress/GoalStatus';
 export { Ladder } from './progress/Ladder';
 export { MarkRow } from './progress/MarkRow';
 export { PaceBar } from './progress/PaceBar';
@@ -142,5 +125,3 @@ export { StarBank } from './rewards/StarBank';
 export { samplePeople } from './fixtures/peopleFixtures';
 export { Trend } from './progress/Trend';
 export type { TrendPoint } from './progress/Trend';
-export { goalTypeOf } from './progress/goalTypes';
-export type { GoalLinkOption } from './progress/goalTypes';

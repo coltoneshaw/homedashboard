@@ -1,6 +1,7 @@
 import { useBoardLayout } from '@/shared/board';
 import type { Placement } from '@/shared/board';
-import type { GoalProgress, TileSize } from '@/shared/ds';
+import type { TileSize } from '@/shared/ds';
+import type { GoalProgress } from './parts/goalProgress';
 import { sampleGoals } from './goalsFixtures';
 import type { Goal } from './goalsFixtures';
 

@@ -54,7 +54,7 @@ func cli(t *testing.T, a *App, stdin string, args ...string) (string, error) {
 
 var enrolLink = regexp.MustCompile(`http://wall\.test/enroll#(\S+)`)
 
-// browser is a cookie jar and a server, enough to walk the enrol flow.
+// browser is a cookie jar and a server, enough to walk the enroll flow.
 type browser struct {
 	t       *testing.T
 	url     string
@@ -270,7 +270,7 @@ func TestDeviceAdd(t *testing.T) {
 	if _, err := cli(t, a, "", "device", "add", "Fridge", "--kind", "fridge"); !errors.Is(err, errUsage) {
 		t.Fatalf("an unknown kind: %v", err)
 	}
-	if _, err := cli(t, a, "", "device", "add", "Fridge", "--colour", "red"); !errors.Is(err, errUsage) {
+	if _, err := cli(t, a, "", "device", "add", "Fridge", "--color", "red"); !errors.Is(err, errUsage) {
 		t.Fatalf("an unknown flag: %v", err)
 	}
 }
@@ -431,6 +431,7 @@ func TestEnsureSchema(t *testing.T) {
 func TestRunServesAndShutsDown(t *testing.T) {
 	t.Parallel()
 	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	a.DrainDelay = 50 * time.Millisecond
 	_, code, err := a.Auth.DeviceAdd(t.Context(), store.DeviceParams{Name: "Wall", Kind: "wall"})
 	if err != nil {
 		t.Fatal(err)
@@ -477,6 +478,10 @@ func TestRunServesAndShutsDown(t *testing.T) {
 		t.Fatalf("the stream's first bytes: %q %v", buf[:n], err)
 	}
 
+	if got := events.Header.Get("X-Accel-Buffering"); got != "no" {
+		t.Errorf("X-Accel-Buffering on /events = %q, want no", got)
+	}
+
 	// The day job ran at start: its state is there.
 	deadline := clock.System().Now().Add(5 * time.Second)
 	for {
@@ -500,6 +505,72 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	}
 	if _, err := http.Get(base + "/healthz"); err == nil {
 		t.Fatal("the server is still listening after Run returned")
+	}
+}
+
+// On a stop, readiness answers 503 and the listener stays open for the drain,
+// liveness stays 200, and only then does the listener close. It waits in real
+// time: the drain is a real wait, kept short here.
+func TestRunDrainsBeforeItClosesTheListener(t *testing.T) {
+	t.Parallel()
+	a := newApp(t, storetest.OpenAt(t, clock.Fixed(testNow)), clock.Fixed(testNow))
+	a.DrainDelay = 400 * time.Millisecond
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- a.Run(ctx, ln, "test") }()
+	base := "http://" + ln.Addr().String()
+
+	status := func(path string) (int, error) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+path, http.NoBody)
+		if err != nil {
+			return 0, err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, err
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode, nil
+	}
+	if code, err := status("/api/v1/health"); err != nil || code != http.StatusOK {
+		t.Fatalf("health before the stop: %d %v", code, err)
+	}
+
+	stop()
+	// Readiness flips; the listener is still up.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		code, err := status("/api/v1/health")
+		if err != nil {
+			t.Fatalf("the listener closed before readiness answered 503: %v", err)
+		}
+		if code == http.StatusServiceUnavailable {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("readiness never answered 503 after the stop")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if code, err := status("/healthz"); err != nil || code != http.StatusOK {
+		t.Fatalf("liveness during the drain: %d %v", code, err)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run returned %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after the drain")
+	}
+	if _, err := status("/healthz"); err == nil {
+		t.Fatal("the listener is still open after Run returned")
 	}
 }
 
@@ -597,6 +668,107 @@ func TestMockYNABUsesMadeUpSecrets(t *testing.T) {
 			}
 			if got, _ := secrets.Get("google_calendar", "CLIENT_SECRET"); got.Reveal() != "g-secret" {
 				t.Fatal("another system's secret was changed")
+			}
+		})
+	}
+}
+
+// MOCK_GOOGLE_URL is held to the same rules as MOCK_YNAB_URL: a start is
+// refused over a real Google Calendar connection, and not over the stand-in's
+// own, another system's, or none. Each system's variable looks at its own
+// connections only.
+func TestMockGoogleStartOverWhatTheDatabaseHolds(t *testing.T) {
+	t.Parallel()
+	const token = "sealed-token-value"
+	for _, tc := range []struct {
+		name          string
+		google, ynab  string
+		holds         string
+		standIn       bool
+		refusedByWhat string
+	}{
+		{"nothing connected", "http://127.0.0.1:8590", "", "", false, ""},
+		{"another system", "http://127.0.0.1:8590", "", "ynab", false, ""},
+		{"a real connection", "http://127.0.0.1:8590", "", "google_calendar", false, "MOCK_GOOGLE_URL"},
+		{"the stand-in's own connection", "http://127.0.0.1:8590", "", "google_calendar", true, ""},
+		{"unset, a real connection", "", "", "google_calendar", false, ""},
+		{"unset, the stand-in's connection", "", "", "google_calendar", true, ""},
+		{"only YNAB rerouted, a real Google connection", "", "http://127.0.0.1:8590", "google_calendar", false, ""},
+		{"both rerouted, a real YNAB connection", "http://127.0.0.1:8590", "http://127.0.0.1:8590", "ynab", false, "MOCK_YNAB_URL"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db, address := storetest.OpenWithURL(t)
+			if tc.holds != "" {
+				parent, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.IntegrationAccountSave(t.Context(), tc.holds, parent.ID, token, "read-only", tc.standIn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a, err := New(t.Context(), config.Config{DatabaseURL: address, MockGoogleURL: tc.google, MockYNABURL: tc.ynab, PublicURL: "http://wall.test"}, "test", nil)
+			if err == nil {
+				a.Close()
+			}
+			if tc.refusedByWhat != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.refusedByWhat) || strings.Contains(err.Error(), token) {
+					t.Fatalf("start was not refused, or the error is wrong: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("start was refused: %v", err)
+			}
+		})
+	}
+}
+
+// With MOCK_GOOGLE_URL set, Google Calendar gets the made-up id and secret
+// whatever the environment holds, and its three addresses (and no other of
+// Google's) lead to the stand-in, the sign-in address a browser is sent to
+// included. Without it nothing is rerouted and the environment's is used.
+func TestMockGoogleReroutesAndUsesMadeUpSecrets(t *testing.T) {
+	t.Parallel()
+	held := outside.SecretsOf(map[string]map[string]string{
+		"google_calendar": {"CLIENT_ID": "real-id", "CLIENT_SECRET": "real-secret"}, "ynab": {"CLIENT_SECRET": "y-secret"},
+	})
+	const mock = "http://127.0.0.1:8590"
+	for _, tc := range []struct {
+		name, mock, id, secret string
+		routes                 map[string]string
+	}{
+		{"stand-in", mock, "mock-google-id", "mock-google-secret", map[string]string{
+			"https://accounts.google.com/o/oauth2/v2/auth?x=1":             mock + "/o/oauth2/v2/auth?x=1",
+			"https://oauth2.googleapis.com/token":                          mock + "/token",
+			"https://www.googleapis.com/calendar/v3/users/me/calendarList": mock + "/calendar/v3/users/me/calendarList",
+			"https://www.googleapis.com/drive/v3/files":                    "https://www.googleapis.com/drive/v3/files",
+			"https://api.ynab.com/v1/user":                                 "https://api.ynab.com/v1/user",
+		}},
+		{"real", "", "real-id", "real-secret", map[string]string{
+			"https://oauth2.googleapis.com/token":                          "https://oauth2.googleapis.com/token",
+			"https://www.googleapis.com/calendar/v3/users/me/calendarList": "https://www.googleapis.com/calendar/v3/users/me/calendarList",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Config{PublicURL: "http://wall.test", MockGoogleURL: tc.mock, Secrets: held}
+			a := assemble(cfg, storetest.Open(t), clock.System(), "test", slog.New(slog.DiscardHandler))
+			deps := a.Modules.Deps()
+			for name, want := range map[string]string{"CLIENT_ID": tc.id, "CLIENT_SECRET": tc.secret} {
+				got, ok := deps.Secrets.Get("google_calendar", name)
+				if !ok || got.Reveal() != want {
+					t.Fatalf("google_calendar %s is not %q", name, want)
+				}
+			}
+			if got, _ := deps.Secrets.Get("ynab", "CLIENT_SECRET"); got.Reveal() != "y-secret" {
+				t.Fatal("another system's secret was changed")
+			}
+			for from, want := range tc.routes {
+				if got := deps.Outside.Routed(from); got != want {
+					t.Errorf("%s leads to %s, want %s", from, got, want)
+				}
 			}
 		})
 	}

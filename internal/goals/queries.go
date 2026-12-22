@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -32,6 +33,9 @@ type containerRow struct {
 	Depth             int
 	Name              string
 	Note              string
+	Question          string // what the container asks the family; "" for none
+	NoteByID          *int64 // who last wrote the note
+	NoteOn            dates.Date
 	StartOn           dates.Date // information only
 	EndOn             dates.Date
 	SortOrder         int
@@ -40,12 +44,12 @@ type containerRow struct {
 	UpdatedAt         time.Time
 }
 
-const containerColumns = `id, parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
+const containerColumns = `id, parent_container_id, depth, name, note, question, note_by_id, note_on, start_on, end_on, sort_order, put_away_on,
 	created_at, updated_at`
 
 func scanContainer(row store.Row) (containerRow, error) {
 	var c containerRow
-	err := row.Scan(&c.ID, &c.ParentContainerID, &c.Depth, &c.Name, &c.Note, &c.StartOn, &c.EndOn, &c.SortOrder,
+	err := row.Scan(&c.ID, &c.ParentContainerID, &c.Depth, &c.Name, &c.Note, &c.Question, &c.NoteByID, &c.NoteOn, &c.StartOn, &c.EndOn, &c.SortOrder,
 		&c.PutAwayOn, &c.CreatedAt, &c.UpdatedAt)
 	return c, err
 }
@@ -54,17 +58,47 @@ func scanContainer(row store.Row) (containerRow, error) {
 // compares two rows, is createContainer's (rules.go).
 func insertContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
 	return store.QueryOne(ctx, q, "insert goal container", scanContainer, `
-		INSERT INTO goal_containers (parent_container_id, depth, name, note, start_on, end_on, sort_order, put_away_on,
-			created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+		INSERT INTO goal_containers (parent_container_id, depth, name, note, question, note_by_id, note_on, start_on,
+			end_on, sort_order, put_away_on, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
 		RETURNING `+containerColumns,
-		c.ParentContainerID, c.Depth, c.Name, c.Note, c.StartOn, c.EndOn, c.SortOrder, c.PutAwayOn, at)
+		c.ParentContainerID, c.Depth, c.Name, c.Note, c.Question, c.NoteByID, c.NoteOn, c.StartOn, c.EndOn,
+		c.SortOrder, c.PutAwayOn, at)
 }
 
 // getContainer reads one container. store.ErrNotFound when there is none.
 func getContainer(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
 	return store.QueryOne(ctx, q, fmt.Sprintf("get goal container %d", id), scanContainer,
 		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1`, id)
+}
+
+// updateContainer writes a container's own words, dates and place among its
+// siblings. Its parent and depth do not change here. store.ErrNotFound when
+// there is none.
+func updateContainer(ctx context.Context, q store.Querier, c containerRow, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal container %d", c.ID), scanContainer, `
+		UPDATE goal_containers
+		SET name = $2, note = $3, question = $4, note_by_id = $5, note_on = $6, start_on = $7, end_on = $8,
+			sort_order = $9, updated_at = $10
+		WHERE id = $1
+		RETURNING `+containerColumns,
+		c.ID, c.Name, c.Note, c.Question, c.NoteByID, c.NoteOn, c.StartOn, c.EndOn, c.SortOrder, at)
+}
+
+// stampContainerPutAway sets a container's own put-away day, or clears it
+// with the zero date. store.ErrNotFound when there is none.
+func stampContainerPutAway(ctx context.Context, q store.Querier, id int64, day dates.Date, at time.Time) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("put away goal container %d", id), scanContainer, `
+		UPDATE goal_containers SET put_away_on = $2, updated_at = $3 WHERE id = $1
+		RETURNING `+containerColumns, id, day, at)
+}
+
+// countOpenGoalsIn counts the goals still running in any of the containers.
+func countOpenGoalsIn(ctx context.Context, q store.Querier, containerIDs []int64) (int, error) {
+	return store.QueryOne(ctx, q, "count open goals in containers", func(r store.Row) (n int, err error) {
+		err = r.Scan(&n)
+		return n, err
+	}, `SELECT count(*) FROM goals WHERE container_id = ANY($1) AND outcome IS NULL AND archived_at IS NULL`, containerIDs)
 }
 
 // listContainers reads every container, put away or not, a level at a time:
@@ -425,6 +459,21 @@ func insertEntry(ctx context.Context, q store.Querier, e entryRow, at time.Time)
 		e.Note, detail, e.VoidedAt, at)
 }
 
+// getEntry reads one entry by id, voided or not.
+func getEntry(ctx context.Context, q store.Querier, id int64) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("get goal entry %d", id), scanEntry,
+		`SELECT `+entryColumns+` FROM goal_entries WHERE id = $1`, id)
+}
+
+// voidEntry marks an entry removed at a time. An entry already voided is not
+// found, and keeps the time it was voided at.
+func voidEntry(ctx context.Context, q store.Querier, id int64, at time.Time) (entryRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("void goal entry %d", id), scanEntry, `
+		UPDATE goal_entries SET voided_at = $2, updated_at = $2
+		WHERE id = $1 AND voided_at IS NULL
+		RETURNING `+entryColumns, id, at)
+}
+
 // listLiveEntries reads what scoring reads: every entry on the tracks named
 // that is not voided, track by track, oldest first.
 func listLiveEntries(ctx context.Context, q store.Querier, trackIDs []int64) ([]entryRow, error) {
@@ -465,4 +514,50 @@ func maskOrNull(mask int) *int {
 		return nil
 	}
 	return &mask
+}
+
+// updateGoal writes what a parent may change on a goal: its place, words,
+// end day, pace and closing. It never touches the goal's type, frame or
+// people. store.ErrNotFound when there is no such goal.
+func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
+		UPDATE goals SET container_id = $2, title = $3, short_title = $4, why = $5, due_on = $6, rhythm = $7,
+			closed_on = $8, outcome = $9, updated_at = $10
+		WHERE id = $1
+		RETURNING `+goalColumns,
+		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
+}
+
+// updateTrackTargets writes a track's target and floor.
+func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `
+		UPDATE goal_tracks SET target_milli = $2, floor_milli = $3, updated_at = $4 WHERE id = $1`,
+		tr.ID, tr.TargetMilli, tr.FloorMilli, at)
+}
+
+// lockGoal reads a goal and holds it until the transaction ends, so two
+// changes to it follow one another. store.ErrNotFound when there is none.
+func lockGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal %d", id), scanGoal,
+		`SELECT `+goalColumns+` FROM goals WHERE id = $1 FOR UPDATE`, id)
+}
+
+// lockContainerRead holds the containers against a put away until the
+// transaction ends, and says whether any of them is put away now. Putting
+// one away takes the same locks the other way, so a goal is never made in a
+// container as it is put away.
+func lockContainerRead(ctx context.Context, q store.Querier, ids []int64) (bool, error) {
+	away, err := store.QueryAll(ctx, q, "lock goal containers", func(r store.Row) (bool, error) {
+		var a bool
+		err := r.Scan(&a)
+		return a, err
+	}, `SELECT put_away_on IS NOT NULL AS is_away FROM goal_containers WHERE id = ANY($1) ORDER BY id FOR SHARE`, ids)
+	return slices.Contains(away, true), err
+}
+
+// lockContainerWrite holds one container against any goal made inside it,
+// and answers it as it stands. store.ErrNotFound when there is none.
+func lockContainerWrite(ctx context.Context, q store.Querier, id int64) (containerRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("lock goal container %d", id), scanContainer,
+		`SELECT `+containerColumns+` FROM goal_containers WHERE id = $1 FOR UPDATE`, id)
 }

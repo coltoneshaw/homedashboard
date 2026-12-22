@@ -8,15 +8,15 @@ How this project is tested, what each kind of test is for, and where a new one g
 |---|---|---|---|
 | Go, a package's own | `make test` | yes | logic with no server: a parser, a rule, a clock |
 | Go, a module end to end | `make test` | yes | a module's endpoints, jobs and SQL over a real database and the real server |
-| Frontend, a component | `make ui-test` | yes | a part of the design system, a hook, one screen's behaviour |
+| Frontend, a component | `make ui-test` | yes | a part of the design system, a hook, one screen's behavior |
 | Frontend, a module end to end | `make ui-test` | yes | a module's pages, tiles and Admin as the shell mounts them, over a stubbed server |
 | Schemes | both | yes | the rules themselves: every table, query, migration, catalogue entry and theme |
 | Browser | `make ui-e2e` | CI only | what only the real binary in a real browser shows |
 
 ## 2. Go
 
-- Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbours do not matter.
-- Table-driven wherever cases differ only in their inputs and what is expected: a slice or map of cases, each with a name, run in a loop (with `t.Run` and `t.Parallel()` when a case needs its own world; cases that share a world, one database or server built once for all of them, run in it in turn). One test per behaviour, not one per case: a new case is a new row, not a new function. A story that has to happen in order (connect, sync, fail, recover) is the exception and stays one test.
+- Every test starts with `t.Parallel()`. Each gets its own world, so order and neighbors do not matter.
+- Table-driven wherever cases differ only in their inputs and what is expected: a slice or map of cases, each with a name, run in a loop (with `t.Run` and `t.Parallel()` when a case needs its own world; cases that share a world, one database or server built once for all of them, run in it in turn). One test per behavior, not one per case: a new case is a new row, not a new function. A story that has to happen in order (connect, sync, fail, recover) is the exception and stays one test.
 - A database: `storetest.Open(t)` is a fresh one, cloned from a template that is migrated once per run.
 - A whole server: `moduletest.New(t)` is the real HTTP server over one such database, with every module registered. `env.AsParent(t)`, `env.AsDevice(t)` and `env.Anonymous()` are clients; `apitest.Do`, `Decode`, `WantStatus` and `WantProblem` make and check a call. `docs/building-a-module.md` section 9 is the worked example.
 - An outside system is an `httptest.Server` the test runs, and its secrets are given with `apitest.WithSecrets` and its real address sent to the fake with `apitest.WithOutside`; nothing reaches the internet (`docs/integrations.md` section 7).
@@ -104,7 +104,7 @@ The eye that sets it is the shell's (`NumbersEye`, tested in `shared/board/Numbe
 
 ## 4. Schemes
 
-Some tests check the rules rather than a behaviour, and fail with the rule in the message: every table against `docs/sql.md`, every query through the store's helpers, shipped migrations unchanged (`migrations.lock`), `api/openapi.json`, `web/src/lib/routes.ts`, `web/src/lib/wire.ts` and `docs/catalogue.json` current, every theme legible, every part on `/design` with its usage. When one fails, run the generator it names; do not edit the generated file.
+Some tests check the rules rather than a behavior, and fail with the rule in the message: every table against `docs/sql.md`, every query through the store's helpers, shipped migrations unchanged (`migrations.lock`), `api/openapi.json`, `web/src/lib/routes.ts`, `web/src/lib/wire.ts` and `docs/catalogue.json` current, every theme legible, every part on `/design` with its usage. When one fails, run the generator it names; do not edit the generated file.
 
 ## 5. Browser tests
 
@@ -116,9 +116,9 @@ The framework is in place and deliberately almost empty.
 - `import { test } from './shots'` (or `./wall`) saves a screenshot of every test at every size to `web/e2e-screenshots/<size>/`. CI uploads the folder as the `e2e-screenshots` artifact on the run; download it to attach the three sizes to a PR.
 - It is not part of `make check`. CI runs it as the `e2e` job.
 
-What belongs here is only what a component test cannot see: the bundle loading from the binary, a deep link, cookies and enrolment across a reload, live updates between two browsers, drag and drop on a real layout. A module's own flows are `renderModule` tests, which run in milliseconds and are typed against the API.
+What belongs here is only what a component test cannot see: the bundle loading from the binary, a deep link, cookies and enrollment across a reload, live updates between two browsers, drag and drop on a real layout. A module's own flows are `renderModule` tests, which run in milliseconds and are typed against the API.
 
-When to add more: once modules keep real data, add one spec per journey the family depends on (enrol a wall, tick a chore on one screen and see it on another, a kid locked out of a change), and put `ui-e2e` into the gate then. Until then the three smoke tests are the whole suite.
+When to add more: once modules keep real data, add one spec per journey the family depends on (enroll a wall, tick a chore on one screen and see it on another, a kid locked out of a change), and put `ui-e2e` into the gate then. Until then the three smoke tests are the whole suite.
 
 ## 6. Adding a test
 

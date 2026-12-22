@@ -1,0 +1,77 @@
+# The app takes traffic only from the ingress controller's namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard
+spec:
+  podSelector:
+    matchLabels:
+      app: homedashboard
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              # Placeholder: the ingress controller's namespace.
+              kubernetes.io/metadata.name: ingress-controller
+      ports:
+        - port: 8080
+  egress:
+    # The database.
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: homedashboard-db
+      ports:
+        - port: 5432
+    # DNS.
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # Outside systems (YNAB, Google) over HTTPS, not the cluster or the LAN.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - port: 443
+---
+# The database takes traffic only from the app, its own instances and the
+# CloudNativePG operator.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: homedashboard-db
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: homedashboard-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: homedashboard
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: homedashboard-db
+      ports:
+        - port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              # Placeholder: the CloudNativePG operator's namespace.
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - port: 5432
+        - port: 8000

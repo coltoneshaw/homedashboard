@@ -60,7 +60,7 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
   const worstAmounts = amountWords(worst.amounts);
   const { over, close } = limitCounts(data.categories);
   return (
-    <Stack flex={1} gap="sm" justify="space-between">
+    <Stack flex={1} gap="xs" justify="space-between" mih={0}>
       <Text size="md" kind="strong">
         {worst.name}
       </Text>

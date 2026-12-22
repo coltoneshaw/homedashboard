@@ -4,18 +4,18 @@ Everything a wall screen is drawn with. Screens import from `@/shared/ds` and
 nowhere deeper (lint-enforced), and every part is shown with its usage at
 `/design`.
 
-| Folder      | What is in it                                                                                                                                                                                                                                                                                |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                                                                                      |
-| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                                                                                         |
-| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                                                                                           |
-| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                                                                                    |
-| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                                                                                                                                                                      |
-| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                                                                                               |
-| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                                                                                            |
-| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow`, `GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm` |
-| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                                                                                        |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                                                                                               |
+| Folder      | What is in it                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base/`     | `Button`, `Badge`, `Callout`, `Text`, `Title`, `Panel`: what every screen is built from                                                                                                                                    |
+| `theme/`    | Tokens, the Mantine theme, presets, the one `ThemedMantine` provider                                                                                                                                                       |
+| `layout/`   | `WallScreen`, `Tile`, `TileGrid`, `Sheet`, `WallHeader`, `PageBar`, `Dock`, `SchemeToggle`, `Notice`, `ScrollList`                                                                                                         |
+| `people/`   | `PersonAvatar`, `PersonCard`, `FacePicker`, `PinPad`, `MoreForParents` (says one bit: there is more; a module passes it the flag its list answer carried)                                                                  |
+| `tasks/`    | `TickRow`, `TaskListBlock`, `ChoreCard`                                                                                                                                                                                    |
+| `lists/`    | `ListRow`, `RowList`, `CategoryBars`, `rowsForSize`, `countOf`                                                                                                                                                             |
+| `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                          |
+| `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
+| `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                      |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                             |
 
 ## Rules
 
@@ -223,13 +223,7 @@ yet." Searching within a long list is not built.
 
 ## Goals
 
-A goal is one of six kinds (`GoalProgress` in `progress/goalProgress.ts`): reach a number, stay under a limit, keep a rhythm, make time, follow a plan, look forward. Everything that shows a goal works from that one value:
-
-- `GoalDrawing` picks the picture for the kind. With `isFilling` it grows or shrinks to the space left in its tile, so the same goal can be a small square or a large tile.
-- `goalStanding` says where it stands in words. Money goals set `isPercentOnly` and never show an amount.
-- `GoalCard` is the tile, `GoalSheet` the full-screen view, `GoalForm` adds or edits one.
-
-A new kind is added in `goalProgress.ts`, `GoalDrawing.tsx` and the kinds list in `GoalForm.tsx`. Screens do not branch on the kind.
+The goal parts (`GoalCard`, `GoalDrawing`, `GoalStatus`, `GoalSheet`, `GoalForm`) are the Goals module's, in `modules/goals/parts`. They draw from the wire's `Goal` and `GoalTrack`. This folder keeps the drawings they are built from: `PaceBar`, `Ring`, `Segments`, `MarkRow`, `Ladder`, `Trend`, `BigNumber`, `Countdown`.
 
 ## Wall screens
 

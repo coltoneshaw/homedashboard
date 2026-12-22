@@ -22,6 +22,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/httpapi"
 	"github.com/coltoneshaw/homedashboard/internal/httpserver"
+	mockgoogle "github.com/coltoneshaw/homedashboard/internal/mock/google"
 	"github.com/coltoneshaw/homedashboard/internal/mock/ynab"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
@@ -38,7 +39,16 @@ type App struct {
 	Bus     *events.Bus
 	Auth    *auth.Service
 	Modules *modules.Registry
+	// DrainDelay is how long Run answers readiness with 503 before it closes
+	// the listener.
+	DrainDelay time.Duration
+
+	api *httpapi.Server
 }
+
+// DefaultDrainDelay is long enough for a cluster to see the failing
+// readiness probe and stop routing to the pod.
+const DefaultDrainDelay = 5 * time.Second
 
 // New connects to the database and builds every service. It does not migrate
 // and does not listen. Call Close when done.
@@ -56,33 +66,42 @@ func New(ctx context.Context, cfg config.Config, version string, log *slog.Logge
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseRealYNAB(ctx, cfg, db); err != nil {
+	if err := refuseRealConnections(ctx, cfg, db); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return assemble(cfg, db, clk, version, log), nil
 }
 
-// ynabKey is the integration the stand-in takes the place of.
-const ynabKey = "ynab"
+// The integrations a stand-in takes the place of.
+const (
+	ynabKey   = "ynab"
+	googleKey = "google_calendar"
+)
 
-// refuseRealYNAB stops a start with MOCK_YNAB_URL set over a database that
-// holds a YNAB connection that was not made against a stand-in: its token
-// would be sent to whatever the variable names. A connection made against the
-// stand-in is fine, so a second start works. Without the variable nothing is
-// refused here: kit reads a stand-in's connection as needing to be made again
-// and never sends its token to the real YNAB.
-func refuseRealYNAB(ctx context.Context, cfg config.Config, db *store.DB) error {
-	if cfg.MockYNABURL == "" {
-		return nil
-	}
-	accounts, err := db.IntegrationAccounts(ctx, ynabKey)
-	if err != nil {
-		return fmt.Errorf("app: check for a YNAB connection: %w", err)
-	}
-	for i := range accounts {
-		if !accounts[i].StandIn {
-			return errors.New("app: MOCK_YNAB_URL is set but this database holds a real YNAB connection. Unset MOCK_YNAB_URL, or use a database of your own")
+// refuseRealConnections stops a start with a stand-in's variable set over a
+// database that holds a connection to that system which was not made against
+// a stand-in: its token would be sent to whatever the variable names. A
+// connection made against the stand-in is fine, so a second start works.
+// Without the variable nothing is refused here: kit reads a stand-in's
+// connection as needing to be made again and never sends its token to the
+// real system.
+func refuseRealConnections(ctx context.Context, cfg config.Config, db *store.DB) error {
+	for _, in := range []struct{ key, name, variable, mock string }{
+		{ynabKey, "YNAB", "MOCK_YNAB_URL", cfg.MockYNABURL},
+		{googleKey, "Google Calendar", "MOCK_GOOGLE_URL", cfg.MockGoogleURL},
+	} {
+		if in.mock == "" {
+			continue
+		}
+		accounts, err := db.IntegrationAccounts(ctx, in.key)
+		if err != nil {
+			return fmt.Errorf("app: check for a %s connection: %w", in.key, err)
+		}
+		for i := range accounts {
+			if !accounts[i].StandIn {
+				return fmt.Errorf("app: %s is set but this database holds a real %s connection. Unset %s, or use a database of your own", in.variable, in.name, in.variable)
+			}
 		}
 	}
 	return nil
@@ -104,6 +123,15 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		}
 		cfg.Secrets = cfg.Secrets.With(ynabKey, map[string]string{"CLIENT_ID": ynab.ClientID, "CLIENT_SECRET": ynab.ClientSecret})
 		log.Warn("YNAB is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockYNABURL)
+	}
+	if cfg.MockGoogleURL != "" {
+		// Calendar is the one part of googleapis.com the stand-in has, so the
+		// rest of it is left alone, and its path is kept.
+		runtime.Reroute("https://accounts.google.com", cfg.MockGoogleURL)
+		runtime.Reroute("https://oauth2.googleapis.com", cfg.MockGoogleURL)
+		runtime.Reroute("https://www.googleapis.com/calendar", cfg.MockGoogleURL+"/calendar")
+		cfg.Secrets = cfg.Secrets.With(googleKey, map[string]string{"CLIENT_ID": mockgoogle.ClientID, "CLIENT_SECRET": mockgoogle.ClientSecret})
+		log.Warn("Google Calendar is rerouted to a stand-in with made-up data: for development only", "to", cfg.MockGoogleURL)
 	}
 	registry := modules.New(home.Deps{
 		DB:        db,
@@ -129,7 +157,7 @@ func assemble(cfg config.Config, db *store.DB, clk clock.Clock, version string, 
 		PinIdleTimeout:  cfg.PinIdleTimeout,
 		PinMaxAge:       cfg.PinMaxAge,
 	})
-	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry}
+	return &App{Config: cfg, Log: log, Clock: clk, DB: db, Bus: bus, Auth: authSvc, Modules: registry, DrainDelay: DefaultDrainDelay}
 }
 
 // Close releases the database connections.
@@ -137,7 +165,8 @@ func (a *App) Close() { a.DB.Close() }
 
 // Handler returns the complete HTTP handler: the API and the embedded UI.
 func (a *App) Handler() http.Handler {
-	return httpapi.New(httpapi.Deps{Home: a.Modules.Deps(), Modules: a.Modules, Auth: a.Auth}).Handler()
+	a.api = httpapi.New(httpapi.Deps{Home: a.Modules.Deps(), Modules: a.Modules, Auth: a.Auth})
+	return a.api.Handler()
 }
 
 // EnsureSchema applies pending migrations when the configuration says to, and
@@ -184,7 +213,11 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	srv := httpserver.New(ln.Addr().String(), handler, httpserver.Defaults)
 	// Requests inherit the process context, so an open event stream ends when
 	// the server is told to stop instead of holding the shutdown open.
-	srv.BaseContext = func(net.Listener) context.Context { return ctx }
+	// It outlives the process context by the drain, so a stream that
+	// reconnects during the drain is not cut off at once.
+	streamCtx, endStreams := context.WithCancel(context.WithoutCancel(ctx))
+	defer endStreams()
+	srv.BaseContext = func(net.Listener) context.Context { return streamCtx }
 
 	if err := a.Modules.Start(ctx); err != nil {
 		return err
@@ -208,7 +241,16 @@ func (a *App) Run(ctx context.Context, ln net.Listener, version string) error {
 	case <-ctx.Done():
 	}
 
-	a.Log.Info("shutting down")
+	a.Log.Info("shutting down", "drain", a.DrainDelay)
+	a.api.Drain()
+	// Readiness now says 503; the listener stays open until the cluster has
+	// stopped sending requests here.
+	select {
+	case <-time.After(a.DrainDelay):
+	case err := <-errc:
+		return fmt.Errorf("serve: %w", err)
+	}
+	endStreams()
 	// The process context is already done; shutdown needs one of its own.
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), a.Config.ShutdownTimeout)
 	defer cancel()

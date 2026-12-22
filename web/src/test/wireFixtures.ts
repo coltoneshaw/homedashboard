@@ -43,10 +43,13 @@ import type {
   GoalRollupPart,
   GoalRollup,
   GoalContainer,
+  GoalContainerInput,
   GoalContainerList,
+  GoalContainerPatch,
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
+  GoalEntryLog,
   Health,
   CalendarEvent,
   CalendarEventDetail,
@@ -1006,12 +1009,25 @@ export function goalContainer(overrides: Partial<GoalContainer> = {}): GoalConta
     depth: 2,
     name: 'Read more',
     note: '',
+    question: '',
     sortOrder: 1,
     isPutAway: false,
     path: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
     rollup: goalRollup(),
     ...overrides,
   };
+}
+
+export function goalContainerInput(
+  overrides: Partial<GoalContainerInput> = {},
+): GoalContainerInput {
+  return { name: 'Read more', ...overrides };
+}
+
+export function goalContainerPatch(
+  overrides: Partial<GoalContainerPatch> = {},
+): GoalContainerPatch {
+  return { ...overrides };
 }
 
 export function goalContainerList(overrides: Partial<GoalContainerList> = {}): GoalContainerList {
@@ -1048,8 +1064,13 @@ export function goalEntry(overrides: Partial<GoalEntry> = {}): GoalEntry {
     detail: {},
     origin: 'hand',
     isVoided: false,
+    enteredAt: '2026-12-13T07:10:00Z',
     ...overrides,
   };
+}
+
+export function goalEntryLog(overrides: Partial<GoalEntryLog> = {}): GoalEntryLog {
+  return { trackId: 11, valueMilli: 1000, ...overrides };
 }
 
 export function goalEntryList(overrides: Partial<GoalEntryList> = {}): GoalEntryList {

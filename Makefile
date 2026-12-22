@@ -34,6 +34,14 @@ GOLANGCI_LINT_VERSION := v2.16.0
 AIR_VERSION           := v1.67.6
 GOVULNCHECK_VERSION   := v1.11.0
 GOTESTSUM_VERSION     := v1.13.0
+KUSTOMIZE_VERSION     := v5.8.3
+KUBECONFORM_VERSION   := v0.7.0
+# The Kubernetes version the manifests are checked against. One variable: set
+# it to the cluster's minor when it is known.
+K8S_VERSION           := 1.35.0
+# The commit of datreeio/CRDs-catalog the CloudNativePG and Traefik schemas
+# come from. Bump it to take a newer CRD.
+CRDS_CATALOG_COMMIT   := 949aa8790a8382b195262b7b0655f7c91989fb62
 # Each tool lives in a directory named for its version, so bumping a pin is a
 # new path and Make installs it; an old binary on disk can never satisfy a new
 # pin.
@@ -41,6 +49,8 @@ GOLANGCI_LINT := $(TOOLS_DIR)/golangci-lint-$(GOLANGCI_LINT_VERSION)/golangci-li
 AIR           := $(TOOLS_DIR)/air-$(AIR_VERSION)/air
 GOVULNCHECK   := $(TOOLS_DIR)/govulncheck-$(GOVULNCHECK_VERSION)/govulncheck
 GOTESTSUM     := $(TOOLS_DIR)/gotestsum-$(GOTESTSUM_VERSION)/gotestsum
+KUSTOMIZE     := $(TOOLS_DIR)/kustomize-$(KUSTOMIZE_VERSION)/kustomize
+KUBECONFORM   := $(TOOLS_DIR)/kubeconform-$(KUBECONFORM_VERSION)/kubeconform
 
 # The development database from compose.yaml, on a loopback port chosen to
 # dodge a system Postgres. The tests never use it: they have a server of
@@ -188,21 +198,34 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # What the dev targets hand the Go server and Vite. Not exported to every
 # target: a test must not inherit a developer's listen address.
 #
-# Under `make dev` the UI a browser opens is Vite's, so enrol links and their
+# Under `make dev` the UI a browser opens is Vite's, so enroll links and their
 # QR codes have to name Vite's address, not the Go server's: that is
 # DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
 # the bundle embedded in the binary and keeps the server's own address.
 DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
-# MOCK_YNAB=yes (with `make mock-ynab` running) reroutes YNAB to the stand-in.
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))
+# MOCK_YNAB=yes and MOCK_GOOGLE=yes (with `make mock` running) reroute YNAB and
+# Google Calendar to the stand-ins on MOCK_ADDR.
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))$(if $(filter yes,$(MOCK_GOOGLE)), MOCK_GOOGLE_URL=http://$(MOCK_ADDR))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
 
-# mock-ynab serves the stand-in YNAB (made-up data, no account) on MOCK_ADDR.
-# Run the server beside it with `make run MOCK_YNAB=yes`.
+# The stand-ins (made-up data, no account) are served on MOCK_ADDR: `mock-ynab`
+# YNAB's alone, `mock-google` Google Calendar's alone, `mock` both. Run the
+# server beside them with `make run MOCK_YNAB=yes MOCK_GOOGLE=yes`. The address
+# is checked when a stand-in is asked for.
+mock-addr-check = $(if $(or $(filter yes,$(MOCK_YNAB)),$(filter yes,$(MOCK_GOOGLE))),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))
+
 mock-ynab: ## Serve the stand-in YNAB on MOCK_ADDR (make ports)
 	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
 	go run ./cmd/mock ynab -addr $(MOCK_ADDR)
+
+mock-google: ## Serve the stand-in Google Calendar on MOCK_ADDR (make ports)
+	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
+	go run ./cmd/mock google -addr $(MOCK_ADDR)
+
+mock: ## Serve the stand-in YNAB and Google Calendar together on MOCK_ADDR (make ports)
+	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
+	go run ./cmd/mock all -addr $(MOCK_ADDR)
 
 # psql inside the dev database's container, as its superuser. The compose
 # project is named, so this finds the one shared container from any checkout.
@@ -214,10 +237,10 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
-        fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
+        k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab worker-guard e2e-guard \
+        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
@@ -229,11 +252,14 @@ help: ## List targets
 check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 	@echo "==> all checks passed"
 
-ci-go: fmt-check vet lint types-check test ## Go half of the gate
+ci-go: fmt-check vet lint types-check k8s-check test ## Go half of the gate
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
-# script pointing at a moved file passes lint, typecheck and every test.
-ci-web: ui-check ui-build ## Frontend half of the gate
+# script pointing at a moved file passes lint, typecheck and every test. It
+# runs vite alone (ui-bundle): ui-check has already type-checked everything
+# `tsc -b` would, so the gate and CI do not do it twice. `make build`, `yarn
+# build` and the image keep the full ui-build.
+ci-web: ui-check ui-bundle ## Frontend half of the gate
 
 # ── Tools ───────────────────────────────────────────
 $(GOLANGCI_LINT):
@@ -252,7 +278,15 @@ $(GOTESTSUM):
 	@echo "==> installing gotestsum $(GOTESTSUM_VERSION)"
 	@GOBIN=$(@D) go install gotest.tools/gotestsum@$(GOTESTSUM_VERSION)
 
-tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) ## Install pinned dev tools into ./.tools
+$(KUSTOMIZE):
+	@echo "==> installing kustomize $(KUSTOMIZE_VERSION)"
+	@GOBIN=$(@D) go install sigs.k8s.io/kustomize/kustomize/v5@$(KUSTOMIZE_VERSION)
+
+$(KUBECONFORM):
+	@echo "==> installing kubeconform $(KUBECONFORM_VERSION)"
+	@GOBIN=$(@D) go install github.com/yannh/kubeconform/cmd/kubeconform@$(KUBECONFORM_VERSION)
+
+tools: $(GOLANGCI_LINT) $(AIR) $(GOVULNCHECK) $(GOTESTSUM) $(KUSTOMIZE) $(KUBECONFORM) ## Install pinned dev tools into ./.tools
 
 print-tool-versions: ## Print the pinned tool versions
 	@echo "go $(GOTOOLCHAIN)"
@@ -260,6 +294,26 @@ print-tool-versions: ## Print the pinned tool versions
 	@echo "air $(AIR_VERSION)"
 	@echo "govulncheck $(GOVULNCHECK_VERSION)"
 	@echo "gotestsum $(GOTESTSUM_VERSION)"
+	@echo "kustomize $(KUSTOMIZE_VERSION)"
+	@echo "kubeconform $(KUBECONFORM_VERSION)"
+	@echo "kubernetes schema $(K8S_VERSION)"
+
+# ── Kubernetes ──────────────────────────────────────
+# Builds the base and the example overlay and checks every object against the
+# Kubernetes schema and the CloudNativePG and Traefik CRD schemas, strictly
+# (an unknown field fails). Schemas are fetched once into .tools.
+K8S_DIRS := deploy/k8s/base deploy/k8s/overlays/example
+k8s-check: $(KUSTOMIZE) $(KUBECONFORM) ## Build deploy/k8s and check it against the schemas
+	@mkdir -p $(TOOLS_DIR)/k8s-schemas
+	@for d in $(K8S_DIRS); do \
+		echo "==> k8s-check $$d"; \
+		$(KUSTOMIZE) build $$d | $(KUBECONFORM) -strict -summary -exit-on-error \
+			-kubernetes-version $(K8S_VERSION) \
+			-cache $(TOOLS_DIR)/k8s-schemas \
+			-schema-location default \
+			-schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/$(CRDS_CATALOG_COMMIT)/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+			|| exit 1; \
+	done
 
 # ── Go ──────────────────────────────────────────────
 fmt: $(GOLANGCI_LINT) ## Format Go (gofumpt + goimports)
@@ -377,8 +431,12 @@ ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a 
 	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
-ui-build: ## Build the frontend into the Go embed directory
+ui-build: ## Build the frontend into the Go embed directory (type check, then bundle)
 	@cd $(WEB_DIR) && $(YARN) build
+	@$(MAKE) --no-print-directory webui-check
+
+ui-bundle: ## Bundle the frontend without the type check (the gate has just run it)
+	@cd $(WEB_DIR) && $(YARN) vite build
 	@$(MAKE) --no-print-directory webui-check
 
 # Refuses a bundle that is the placeholder alone, or whose shell references
@@ -420,7 +478,7 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
 	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
 	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
-	@echo "MOCK_ADDR    $(MOCK_ADDR)   (make mock-ynab)"
+	@echo "MOCK_ADDR    $(MOCK_ADDR)   (make mock)"
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
 # A worker must never reach the household. With WORKER set, worker-check
@@ -502,7 +560,7 @@ shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev 
 db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
-	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
@@ -510,7 +568,7 @@ dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vi
 	  wait
 
 dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
@@ -518,11 +576,11 @@ dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /a
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
-	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(mock-addr-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"
-# The enrol link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
+# The enroll link it prints is for `make dev` (DEV_PUBLIC_URL). For `make run`,
 # open the same link on LISTEN_ADDR instead: the token after the # is the same.
 seed: worker-guard ## Fill the dev database with the sample family (SEED_ARGS="--reset")
 	@$(worker-check)$(seed-check)$(DEV_LOOP_ENV) go run ./cmd/$(APP) seed $(SEED_ARGS)

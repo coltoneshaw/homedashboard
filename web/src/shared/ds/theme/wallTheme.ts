@@ -212,7 +212,12 @@ export function createWallTheme(preset: WallPreset): MantineThemeOverride {
         defaultProps: { radius: 'xl', size: 'md' },
         classNames: progressClasses,
         vars: (_theme, properties) => ({
-          root: { '--progress-size': `${controlPx.progress[threeSizes(properties.size)]}px` },
+          root: {
+            '--progress-size':
+              properties.size === 'thick'
+                ? 'var(--wall-bar-thick)'
+                : `${controlPx.progress[threeSizes(properties.size)]}px`,
+          },
         }),
       }),
       DayView: DayView.extend({

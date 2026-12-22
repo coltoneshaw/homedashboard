@@ -1,0 +1,290 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { qk } from '@/lib/queryKeys';
+import type { MoneyBudget, MoneyCategory, MoneyKid, MoneyMonth } from '@/lib/wire';
+import { useFrame, WidgetTile } from '@/shared/board';
+import type { TileSize } from '@/shared/ds';
+import {
+  KidBuysTile,
+  KidClimbTile,
+  KidDaysLeftTile,
+  KidFamilyGoalsTile,
+  KidGoalTile,
+  KidKeptTile,
+  KidLastTile,
+  KidSpendingTile,
+  KidStreakTile,
+} from './KidMoneyTiles';
+import { BudgetTile } from './LimitsTile';
+import { YearMarks } from './MoneyTiles';
+import { SavingsTile } from './SavingsTile';
+import { SpendCalendarTile, WentTile } from './SpendTiles';
+import { BudgetUsedTile, DaysLeftTile } from './UsedTiles';
+import { moneyKeys } from './useBudget';
+
+/*
+The Money tiles with made-up content, for the gallery a parent adds tiles
+from. Each draws the real tile against sample answers kept in a cache of its
+own, so nothing is fetched and the family's own budget is never drawn.
+*/
+
+const monthOf = (index: number) => `2026-${String(index + 1).padStart(2, '0')}-01`;
+const months = (values: readonly number[]): MoneyMonth[] =>
+  values.map((percent, index) => ({ month: monthOf(index + 6 - values.length + 1), percent }));
+
+const limit = (
+  id: string,
+  name: string,
+  percent: number,
+  spentCents: number,
+  limitCents: number,
+): MoneyCategory => ({
+  id: `money.category.${id}`,
+  name,
+  group: 'Everyday',
+  kind: 'limit',
+  percent,
+  months: months([70, 85, 60, 90, 75, percent]),
+  amounts: { spentCents, limitCents },
+});
+
+const sampleBudget: MoneyBudget = {
+  month: '2026-12-01',
+  day: 14,
+  days: 31,
+  gone: 45,
+  categories: [
+    limit('groceries', 'Groceries', 82, 49_200, 60_000),
+    limit('eating', 'Eating out', 64, 12_800, 20_000),
+    limit('fun', 'Fun', 38, 7600, 20_000),
+    limit('clothes', 'Clothes', 21, 4200, 20_000),
+    limit('car', 'Car', 12, 6000, 50_000),
+  ],
+  groups: [],
+  total: {
+    id: 'money.budget',
+    name: 'The whole budget',
+    percent: 48,
+    months: months([70, 85, 60, 90, 75, 48]),
+    amounts: { spentCents: 79_800, limitCents: 170_000 },
+  },
+  spending: Array.from({ length: 14 }, (_, index) => {
+    const level = (index * 3) % 5;
+    return {
+      day: index + 1,
+      percent: level * 25,
+      level,
+      spentCents: level * 2500,
+    };
+  }),
+  savings: [40, 48, 55, 62, 70, 78].map((ofHighest, index) => ({
+    month: monthOf(index + 6 - 5),
+    ofHighest,
+    ofTarget: 20 + index * 8,
+    savedCents: ofHighest * 4000,
+    targetCents: 400_000,
+  })),
+  went: [
+    { id: 'money.category.groceries', name: 'Groceries', percent: 40, lastMonthPercent: 35 },
+    { id: 'money.category.eating', name: 'Eating out', percent: 25, lastMonthPercent: 30 },
+    { id: 'money.category.fun', name: 'Fun', percent: 20, lastMonthPercent: 20 },
+    { id: 'money.category.clothes', name: 'Clothes', percent: 15, lastMonthPercent: 15 },
+  ],
+  goals: [],
+  biggestDays: [],
+};
+
+const sampleKid: MoneyKid = {
+  goal: {
+    name: 'New bike',
+    percent: 55,
+    pace: 50,
+    words: 'On track',
+    doneBy: '2027-03-01',
+    climb: months([10, 20, 30, 40, 48, 55]),
+    streak: 4,
+    lastSix: [true, true, false, true, true, true],
+  },
+  spending: {
+    left: 60,
+    words: 'Some left',
+    buysThisWeek: 3,
+    buysByDay: [0, 1, 0, 2, 0, 0, 0],
+    keptByMonth: months([70, 45, 60, 35, 55, 40]),
+  },
+  family: [
+    { id: 'money.category.trip', name: 'Family trip', percent: 62, words: 'Getting there' },
+    { id: 'money.category.tv', name: 'New TV', percent: 90, words: 'Almost there' },
+  ],
+  gone: 45,
+  daysLeft: 17,
+};
+
+/**
+Draws its children against the sample answers, in a cache of their own.
+*/
+function Sampled({ children }: { children: ReactNode }) {
+  const [client] = useState(() => {
+    const own = new QueryClient({
+      defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    });
+    own.setQueryData(moneyKeys.sub('budget'), sampleBudget);
+    own.setQueryData(moneyKeys.sub('kid'), sampleKid);
+    own.setQueryData(qk.people.list(), { people: [] });
+    own.setQueryData(qk.session.all(), {
+      authenticated: false,
+      kind: 'none',
+      isLocked: false,
+      canAdmin: false,
+      serverTime: '2026-12-14T10:00:00Z',
+      clockFrozen: true,
+      timezone: 'America/New_York',
+      layoutMode: 'auto',
+      colorScheme: 'auto',
+      publicUrl: '',
+    });
+    return own;
+  });
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+/**
+The size the gallery draws a tile at.
+*/
+function useSize(): TileSize {
+  return useFrame()?.placement.size ?? '2x1';
+}
+
+export function BudgetUsedPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <BudgetUsedTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function DaysLeftPreview() {
+  return (
+    <Sampled>
+      <DaysLeftTile />
+    </Sampled>
+  );
+}
+export function BudgetPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <BudgetTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function SpendCalendarPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <SpendCalendarTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function WentPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <WentTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function SavingsPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <SavingsTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function KidGoalPreview() {
+  const size = useSize();
+  return (
+    <Sampled>
+      <KidGoalTile settings={undefined} size={size} />
+    </Sampled>
+  );
+}
+export function KidSpendingPreview() {
+  return (
+    <Sampled>
+      <KidSpendingTile />
+    </Sampled>
+  );
+}
+export function KidStreakPreview() {
+  return (
+    <Sampled>
+      <KidStreakTile />
+    </Sampled>
+  );
+}
+export function KidDaysPreview() {
+  return (
+    <Sampled>
+      <KidDaysLeftTile />
+    </Sampled>
+  );
+}
+export function KidClimbPreview() {
+  return (
+    <Sampled>
+      <KidClimbTile />
+    </Sampled>
+  );
+}
+export function KidKeptPreview() {
+  return (
+    <Sampled>
+      <KidKeptTile />
+    </Sampled>
+  );
+}
+export function KidFamilyPreview() {
+  return (
+    <Sampled>
+      <KidFamilyGoalsTile />
+    </Sampled>
+  );
+}
+export function KidBuysPreview() {
+  return (
+    <Sampled>
+      <KidBuysTile />
+    </Sampled>
+  );
+}
+export function KidLastPreview() {
+  return (
+    <Sampled>
+      <KidLastTile />
+    </Sampled>
+  );
+}
+
+/**
+The year tile follows a limit a parent picks, so the gallery draws it with six sample months.
+*/
+export function YearPreview() {
+  return (
+    <WidgetTile label="How the year is going" hint="Eating out">
+      <YearMarks
+        name="Eating out"
+        months={[
+          { label: 'January', value: 80 },
+          { label: 'February', value: 95 },
+          { label: 'March', value: 110 },
+          { label: 'April', value: 90 },
+          { label: 'May', value: 70 },
+          { label: 'June', value: 60 },
+        ]}
+      />
+    </WidgetTile>
+  );
+}

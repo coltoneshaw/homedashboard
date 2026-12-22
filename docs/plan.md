@@ -126,7 +126,7 @@ n8n and scripts ──service token───────────────
 - Visibility: on the wall, parents only, or just me. Anyone at the wall can log progress; only the owner or a parent changes a goal. Money goals are logged only by a parent, and the wall gets boxes and a percentage, never the figures.
 - The Sunday reset is one screen: how last week went, a check-in on each goal, and setting up next week [GOL-13].
 
-**Themes** [DEV-14, ADM-16]: six presets (Everyday, Christmas, Valentine's, Easter, Halloween, Birthday) swap the banner, four colours and the top decoration. Layout and person colours never change. A preset turns on by its dates; Admin can switch one off, show one now, or copy one. A birthday wins over a season.
+**Themes** [DEV-14, ADM-16]: six presets (Everyday, Christmas, Valentine's, Easter, Halloween, Birthday) swap the banner, four colors and the top decoration. Layout and person colors never change. A preset turns on by its dates; Admin can switch one off, show one now, or copy one. A birthday wins over a season.
 
 **Read to me** [PLT-30]: one switch in the dock. While on, a tap reads the words aloud instead of acting. Browser speech for now, behind an interface so a local voice can replace it.
 

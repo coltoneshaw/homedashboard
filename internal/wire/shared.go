@@ -10,9 +10,9 @@ type Todo struct {
 	// HelperIDs are the people who help, such as a team's lead.
 	HelperIDs []int64 `json:"helperIds"`
 	Done      bool    `json:"done"`
-	Due       string  `json:"due" enum:"today,later,month" tstype:"'today' | 'later' | 'month'"`
+	Due       string  `json:"due" enum:"late,today,later,month" tstype:"'late' | 'today' | 'later' | 'month'"`
 	// Cadence is set for chores.
-	Cadence *string `json:"cadence,omitempty" enum:"weekly,monthly" tstype:"'weekly' | 'monthly'"`
+	Cadence *string `json:"cadence,omitempty" enum:"daily,weekly,monthly,once" tstype:"'daily' | 'weekly' | 'monthly' | 'once'"`
 	// Stars is what ticking it earns; zero for anything but a chore.
 	Stars int    `json:"stars"`
 	Note  string `json:"note"`
@@ -33,7 +33,7 @@ type TodoResult struct {
 	StarBalance int `json:"starBalance"`
 }
 
-// StarLight is one lit star in the bank, in the colour of whoever earned it.
+// StarLight is one lit star in the bank, in the color of whoever earned it.
 type StarLight struct {
 	// PersonID is absent for a star nobody in particular earned.
 	PersonID *int64 `json:"personId,omitempty"`

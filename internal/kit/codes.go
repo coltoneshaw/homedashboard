@@ -34,7 +34,7 @@ const (
 	// CodeUpstreamRefused is an outside system that said no.
 	CodeUpstreamRefused = "upstream_refused"
 	// CodeUpstreamRevoked is a permission an outside system no longer
-	// honours.
+	// honors.
 	CodeUpstreamRevoked = "upstream_revoked"
 	// CodeUpstreamUnreachable is an outside system that did not answer as
 	// it should.

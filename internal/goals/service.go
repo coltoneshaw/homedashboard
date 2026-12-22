@@ -51,6 +51,9 @@ func New(deps home.Deps) *Service {
 func (s *Service) Routes(api huma.API) {
 	s.registerReads(api)
 	s.registerContainerReads(api)
+	s.registerEntryWrites(api)
+	s.registerContainerWrites(api)
+	s.registerGoalWrites(api)
 }
 
 // view is what one request reads the goals through: who is asking, the
@@ -634,19 +637,8 @@ func (s *Service) handOn(ctx context.Context, v *view, goals []*scoredGoal) erro
 	return nil
 }
 
-// Stub seams. Key, Todos, SetDone and Dates are the to-do source "goal" and
-// a date contributor, answering nothing until phase 6.
-
-// Key names the to-do source.
-func (s *Service) Key() string { return "goal" }
-
-// Todos lists the goal week items for a date.
-func (s *Service) Todos(context.Context, home.TodoQuery) ([]home.Todo, error) { return nil, nil }
-
-// SetDone ticks or un-ticks a goal week item.
-func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ auth.Principal) (home.TodoChange, error) {
-	return home.TodoChange{}, fmt.Errorf("goals: todo %q: %w", id, store.ErrNotFound)
-}
+// Key, Todos and SetDone (todos.go) are the to-do source "goal". Dates is a
+// date contributor, answering nothing until phase 6.
 
 // Dates contributes planned nights and look-forward dates to the calendar.
 func (s *Service) Dates(context.Context, dates.Date, dates.Date, auth.Principal) ([]home.Event, error) {

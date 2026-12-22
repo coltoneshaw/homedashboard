@@ -124,9 +124,19 @@ func TestTheStandInRefusesAnyOtherSecret(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(ynab.New(func() time.Time { return apitest.Now }))
 	t.Cleanup(server.Close)
+	signin, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+"/oauth/authorize?response_type=code&redirect_uri=http%3A%2F%2Fwall.test%2Fback", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	started, err := noFollow.Do(signin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = started.Body.Close()
 	for name, secret := range map[string]string{"mock": ynab.ClientSecret, "real": "a-real-secret", "none": ""} {
 		resp, err := http.PostForm(server.URL+"/oauth/token", url.Values{
-			"grant_type": {"authorization_code"}, "code": {ynab.Code}, "client_id": {ynab.ClientID}, "client_secret": {secret},
+			"grant_type": {"authorization_code"}, "code": {ynab.Code}, "redirect_uri": {"http://wall.test/back"}, "client_id": {ynab.ClientID}, "client_secret": {secret},
 		})
 		if err != nil {
 			t.Fatal(err)
