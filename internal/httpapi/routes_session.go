@@ -88,6 +88,14 @@ func (s *Server) getSession(ctx context.Context, in *getSessionInput) (*sessionO
 // toWireSession describes an identity to the browser, with the household and
 // device settings the shell needs before it draws anything.
 func (s *Server) toWireSession(ctx context.Context, id auth.Identity) (wire.Session, error) {
+	if !id.Principal.Authenticated() {
+		// A browser nobody has set up learns nothing about the household:
+		// not its zone, its address, how many screens it has.
+		return wire.Session{
+			Kind: string(auth.KindNone), ServerTime: s.clock.Now(), LayoutMode: "auto", ColorScheme: "auto",
+			Version: s.version,
+		}, nil
+	}
 	local, err := home.LocalNow(ctx, s.home)
 	if err != nil {
 		return wire.Session{}, err

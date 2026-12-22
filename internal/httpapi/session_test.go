@@ -44,11 +44,13 @@ func TestSessionForNobody(t *testing.T) {
 	if s.Authenticated || s.Kind != "none" || s.CanAdmin || s.DeviceID != nil || s.PersonID != nil || s.Role != nil {
 		t.Fatalf("session for nobody: %+v", s)
 	}
-	// What the shell needs even before it is set up.
-	if !s.ServerTime.Equal(testNow) || !s.ClockFrozen || s.Timezone != "America/Chicago" || s.IdleSeconds != 90 ||
-		s.PinIdleSeconds != 300 || s.LayoutMode != "auto" || s.ColorScheme != "auto" ||
-		s.PublicURL != testPublicURL || s.Version != "test" {
+	// Nothing about the household before a screen is set up: only the time
+	// and the version.
+	if !s.ServerTime.Equal(testNow) || s.Version != "test" || s.LayoutMode != "auto" || s.ColorScheme != "auto" {
 		t.Fatalf("shell settings: %+v", s)
+	}
+	if s.ClockFrozen || s.Timezone != "" || s.IdleSeconds != 0 || s.PinIdleSeconds != 0 || s.PublicURL != "" {
+		t.Fatalf("an unset screen was told about the household: %+v", s)
 	}
 }
 

@@ -67,7 +67,16 @@ func (db *DB) DeviceByTokenHash(ctx context.Context, tokenHash string) (Device, 
 
 // DeviceCreate enrols a device. ErrConflict when a live device has the name.
 func (db *DB) DeviceCreate(ctx context.Context, p DeviceParams) (Device, error) {
-	return QueryOne(ctx, db, "create device", scanDevice, `
+	return db.deviceCreate(ctx, db, p)
+}
+
+// DeviceCreateTx is DeviceCreate inside a transaction.
+func (db *DB) DeviceCreateTx(ctx context.Context, tx Tx, p DeviceParams) (Device, error) {
+	return db.deviceCreate(ctx, tx, p)
+}
+
+func (db *DB) deviceCreate(ctx context.Context, q Querier, p DeviceParams) (Device, error) {
+	return QueryOne(ctx, q, "create device", scanDevice, `
 		INSERT INTO devices (name, kind, token_hash, idle_seconds, layout_mode, color_scheme, created_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING `+deviceColumns,

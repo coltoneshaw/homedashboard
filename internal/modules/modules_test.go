@@ -278,7 +278,7 @@ func TestAServiceBringsWhatItImplements(t *testing.T) {
 	if offers[0].Module != "" {
 		t.Errorf("the service's own offer was given the module %q", offers[0].Module)
 	}
-	if jobs := registry.Jobs(); len(jobs) != 2 || jobs[1].Name != "feed the pets" {
+	if jobs := registry.Jobs(); len(jobs) != 3 || jobs[2].Name != "feed the pets" {
 		t.Errorf("jobs: %+v", jobs)
 	}
 	steps := registry.SeedSteps()

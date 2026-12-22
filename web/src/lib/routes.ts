@@ -20,6 +20,11 @@ import type {
   CalendarFeedList,
   ConnectionStateList,
   Device,
+  DeviceClaim,
+  DeviceClaimCheckInput,
+  DeviceClaimInput,
+  DeviceClaimPreview,
+  DeviceClaimState,
   DeviceCreated,
   DeviceInput,
   DeviceList,
@@ -102,6 +107,8 @@ export interface Routes {
   'PUT /calendar/sounds': { body: SoundsInput; response: Sounds };
   'GET /devices': { response: DeviceList };
   'POST /devices': { body: DeviceInput; response: DeviceCreated };
+  'POST /devices/claims': { body: DeviceClaimInput; response: Device };
+  'POST /devices/claims/check': { body: DeviceClaimCheckInput; response: DeviceClaimPreview };
   'DELETE /devices/{id}': { path: { id: number }; response: void };
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
@@ -156,6 +163,9 @@ export interface Routes {
   'PUT /people/{id}/pin': { path: { id: number }; body: SetPin; response: void };
   'GET /pillars': { response: PillarList };
   'GET /session': { response: Session };
+  'GET /session/claim': { response: DeviceClaimState };
+  'POST /session/claim': { response: DeviceClaim };
+  'POST /session/claim/finish': { response: void };
   'POST /session/device': { body: EnrollDevice; response: void };
   'POST /session/face': { body: StartFaceSession; response: Session };
   'PUT /session/lock': { body: ScreenLock; response: Session };
@@ -197,6 +207,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /calendar/feeds/{id}': ['calendar'],
   'PUT /calendar/sounds': ['calendar'],
   'POST /devices': ['devices'],
+  'POST /devices/claims': ['devices'],
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
@@ -220,6 +231,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /people/{id}': ['people'],
   'DELETE /people/{id}/pin': ['people'],
   'PUT /people/{id}/pin': ['people'],
+  'POST /session/claim/finish': ['devices'],
   'PUT /session/lock': ['session'],
   'PUT /settings': ['settings', 'session'],
   'DELETE /themes/shown': ['themes'],
