@@ -73,7 +73,9 @@ interface Frame {
   settings?: ReactNode;
   /**
   Set while the outside system the tile reads is not connected. The tile
-  draws this notice instead of its content, and its query is not asked.
+  draws this notice instead of its content and does not draw the query. The
+  widget has already called its own hooks, so one whose query would fail
+  while not connected turns it off (`enabled: isConnected`) or makes none.
   The widget gives it only while it is true, so the tile goes live when the
   key arrives with no code change. It is not an error and not an empty list.
   */

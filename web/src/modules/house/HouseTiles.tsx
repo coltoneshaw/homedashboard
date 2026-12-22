@@ -304,7 +304,7 @@ Says the House tiles are sample content until Home Assistant is connected.
 export function SampleNoticeTile() {
   return (
     <WidgetTile
-      label="Sample content notice"
+      label="Home Assistant"
       emphasis="quiet"
       notConnected={{
         title: 'This is sample content',

@@ -254,7 +254,7 @@ Says the films are sample content until the movie library is connected.
 export function SampleFilmsTile() {
   return (
     <WidgetTile
-      label="Sample films notice"
+      label="Movie library"
       emphasis="quiet"
       notConnected={{
         title: 'These are sample films',
