@@ -188,6 +188,14 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 					t.Errorf("Swim's path is %v; it is empty exactly when its container is hidden", g.ContainerPath)
 				}
 			}
+			for _, td := range read[wire.TodoList](t, c, "/api/v1/todos?source=goal&date="+march10.String()).Items {
+				if td.Title == stretch.Title && !r.isParent {
+					t.Errorf("the to-do list hands %s a parents-only ask %q", r.name, td.Title)
+				}
+				if td.Title == piano.Title && !r.seesPiano {
+					t.Errorf("the to-do list hands %s the ask %q", r.name, td.Title)
+				}
+			}
 			everyEntry := read[wire.GoalEntryList](t, c, "/api/v1/goal-entries?"+thisYear)
 			var onPiano, onStretch bool
 			for _, e := range everyEntry.Entries {
@@ -331,6 +339,22 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 			get(t, c, path)
 		}
 	}
+	// An ask ticked from the to-do list, its to-do and its date: no amount in any.
+	ask := goals.ACount(t, w.db, goals.ForEach(w.finn), goals.Target(quantity.Whole(targetSentinel)),
+		goals.With(func(g *goals.GoalRow) { g.Frame, g.DueOn = "by_date", dates.New(2027, 3, 20) }))
+	_ = ask
+	var asks strings.Builder
+	for _, c := range readers {
+		_, todos := get(t, c, "/api/v1/todos?source=goal&date="+march10.String())
+		_, cal := get(t, c, "/api/v1/calendar/events?from=2027-03-01&to=2027-07-31")
+		asks.WriteString(todos + cal)
+	}
+	id := goalTodoIDs(t, w.parent(t))
+	if len(id) == 0 {
+		t.Fatal("the ask is not on the to-do list")
+	} else {
+		apitest.WantStatus(t, tick(t, w.env.AsPerson(t, w.finn.ID), id[0], march10, 0), http.StatusOK)
+	}
 	for _, tc := range []struct {
 		path   string
 		status int
@@ -353,7 +377,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 		t.Error("nothing was published: the changed setting should have been")
 	}
 	for _, where := range []struct{ name, text string }{
-		{"the server's log", logged.String()}, {"GET /logs", logs}, {"the events", events}, {"GET /notices", notices},
+		{"the asks and dates", asks.String()}, {"the server's log", logged.String()}, {"GET /logs", logs}, {"the events", events}, {"GET /notices", notices},
 	} {
 		for _, sentinel := range []string{
 			"8614307", "8,614,307", "8614307000", "5291743", "5,291,743", "5291743000", noteSentinel,
@@ -510,4 +534,14 @@ func TestGoalsSwitchedOff(t *testing.T) {
 			}
 		})
 	}
+}
+
+func goalTodoIDs(t *testing.T, c *apitest.Client) []string {
+	t.Helper()
+	items := read[wire.TodoList](t, c, "/api/v1/todos?source=goal&date="+march10.String()).Items
+	ids := make([]string, 0, len(items))
+	for _, td := range items {
+		ids = append(ids, td.ID)
+	}
+	return ids
 }

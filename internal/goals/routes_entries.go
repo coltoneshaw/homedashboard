@@ -149,8 +149,9 @@ func (s *Service) logEntry(ctx context.Context, tx store.Tx, v *view, goalID int
 	if step != nil {
 		e.StepID = &step.ID
 	}
-	if in.Via == "reset" {
-		e.Origin = "reset"
+	switch in.Via {
+	case "reset", "todo": // "todo" is only ever sent from inside, by the to-do seam
+		e.Origin = in.Via
 	}
 	if t.PersonID != nil || g.Audience != audienceHousehold {
 		e.PersonID = &doneBy
