@@ -72,6 +72,15 @@ func (db *DB) PeopleList(ctx context.Context, activeOnly bool) ([]Person, error)
 		ORDER BY sort_order, id`, activeOnly)
 }
 
+// PeopleListTx is PeopleList read through a transaction, for a check made
+// while the transaction holds a lock: a second connection from the pool
+// could wait forever behind the ones waiting for that lock.
+func (db *DB) PeopleListTx(ctx context.Context, tx Tx) ([]Person, error) {
+	return QueryAll(ctx, tx, "list people", scanPerson, `
+		SELECT `+personColumns+` FROM people
+		ORDER BY sort_order, id`)
+}
+
 // PeopleCount returns how many people there are, active or not.
 func (db *DB) PeopleCount(ctx context.Context) (int, error) {
 	return QueryOne(ctx, db, "count people", Value[int], `SELECT count(*) FROM people`)

@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -46,7 +46,10 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 	if !sight.Can(false, ledgerThing) {
 		return out, nil
 	}
-	kid := auth.From(ctx).Kid()
+	groups, err := categoryGroups(ctx, s.deps.DB)
+	if err != nil {
+		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
+	}
 	rows, err := listScheduled(ctx, s.deps.DB)
 	if err != nil {
 		return wire.MoneyComing{}, fmt.Errorf("money: coming: %w", err)
@@ -61,10 +64,11 @@ func (s *Service) coming(ctx context.Context) (wire.MoneyComing, error) {
 			ID: r.Ref, Payee: r.PayeeName, On: kit.Date(r.NextOn), Category: r.CategoryName, Every: string(r.Every),
 			IsIncome: r.AmountMilli > 0,
 		}
-		// A child a parent gave the ledger to is told who is paid and when,
-		// and not which category of the family's budget it comes out of:
-		// that may be a sibling's, or the parents'.
-		if kid {
+		// Whoever was given the ledger is told who is paid and when, and
+		// not which category of the family's budget it comes out of unless
+		// that category is theirs to see: it may be a sibling's, or the
+		// parents'. The wall with nobody signed in is held to the same rule.
+		if !sight.Can(false, chainOf(r.CategoryRef, groups[r.CategoryRef])...) {
 			item.Category = ""
 		}
 		out.Items = append(out.Items, item)
@@ -114,4 +118,18 @@ func (s *Service) review(ctx context.Context) (wire.MoneyReview, error) {
 		break
 	}
 	return out, nil
+}
+
+// categoryGroups maps each category to the group it is in, for the chain
+// kit.Sees is asked about.
+func categoryGroups(ctx context.Context, q store.Querier) (map[string]string, error) {
+	categories, err := listCategoryNames(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	groups := make(map[string]string, len(categories))
+	for i := range categories {
+		groups[categories[i].Ref] = categories[i].GroupRef
+	}
+	return groups, nil
 }
