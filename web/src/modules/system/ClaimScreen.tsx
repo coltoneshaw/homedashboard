@@ -1,4 +1,4 @@
-import { Box, Center, Group, Loader, Stack } from '@mantine/core';
+import { Group, Loader } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -7,38 +7,12 @@ import { useClock } from '@/lib/useClock';
 import type { DeviceClaim } from '@/lib/wire';
 import { useFinishClaim } from '@/shared/board';
 import { Button, fitToScreen, Icon, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
+import { Frame } from './ClaimFrame';
+import { SetupFlow } from './SetupFlow';
 import { useClaimState, useStartClaim } from './useClaim';
 
 const MINUTE = 60_000;
 const SECOND = 1000;
-
-/**
-The whole glass for a browser that is not enrolled: one column in the
-middle and a foot for the quiet way out. Nothing on it is the household's.
-*/
-function Frame({ children, foot }: { children: ReactNode; foot?: ReactNode }) {
-  return (
-    <Box
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        gridTemplateRows: '1fr auto',
-        background: 'var(--mantine-color-body)',
-      }}
-    >
-      <Center p="lg">
-        <Stack align="center" gap="lg" w="100%" maw="60rem">
-          {children}
-        </Stack>
-      </Center>
-      {foot ? (
-        <Center pb="xl" pt="md">
-          {foot}
-        </Center>
-      ) : null}
-    </Box>
-  );
-}
 
 /**
 The claim code read from across a room: two groups of four, in the display
@@ -81,23 +55,6 @@ function waitWords(ms: number): string {
   return ms < MINUTE
     ? `${String(Math.max(1, Math.ceil(ms / SECOND)))} sec`
     : `${String(Math.ceil(ms / MINUTE))} min`;
-}
-
-/**
-A quiet way in for the first screen of a household. Setup is not built yet,
-so it says so.
-*/
-function ComingSoon({ onBack }: { onBack: () => void }) {
-  return (
-    <Frame>
-      <Title order={1} ta="center">
-        Coming soon
-      </Title>
-      <Button size="xl" kind="soft" onClick={onBack}>
-        Back
-      </Button>
-    </Frame>
-  );
 }
 
 /**
@@ -187,7 +144,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
   let body: ReactNode;
   if (isFirstTime) {
     body = (
-      <ComingSoon
+      <SetupFlow
         onBack={() => {
           setIsFirstTime(false);
         }}

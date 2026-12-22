@@ -38,7 +38,7 @@ export { useClearNotice, useNoticeList, useRaiseNotice } from './useNotices';
 export { useOpenSheet } from './useOpenSheet';
 export { useNow } from './useNow';
 export { ParentOnly } from './ParentOnly';
-export { useEnrollDevice, useFinishClaim, useSession } from './useSession';
+export { useAdoptSession, useEnrollDevice, useFinishClaim, useSession } from './useSession';
 export { KidGate } from './KidGate';
 export { useThemes } from './useThemes';
 export { defineWidget, noSettings } from './widget';

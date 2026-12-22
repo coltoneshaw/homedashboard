@@ -116,14 +116,14 @@ describe('the screen of a browser that is not enrolled', () => {
     });
   });
 
-  it('says Coming soon for First time?, then goes back', async () => {
+  it('opens the setup code for First time?, then goes back', async () => {
     stubApi({
       'POST /session/claim': () => claim(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
     await userEvent.click(await screen.findByRole('link', { name: 'First time?' }));
-    expect(screen.getByText('Coming soon')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(screen.getByText('Add this screen')).toBeVisible();
   });
 
