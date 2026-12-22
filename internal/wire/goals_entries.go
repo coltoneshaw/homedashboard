@@ -22,6 +22,10 @@ type GoalEntry struct {
 	// IsVoided is true for an entry that was removed. It is listed, and not
 	// counted.
 	IsVoided bool `json:"isVoided"`
+	// IsEdited is true for an entry that has a record of changes.
+	IsEdited bool `json:"isEdited"`
+	// CanChange is true when the reader may edit or remove it now.
+	CanChange bool `json:"canChange"`
 	// EnteredByID is set only when the entry is for one parent and the other
 	// parent entered it. Who entered an entry is otherwise not sent.
 	EnteredByID *int64 `json:"enteredById,omitempty"`

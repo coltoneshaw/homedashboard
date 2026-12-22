@@ -26,6 +26,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
 // Service is the goals feature. It serves the goal reads, lists the goals
@@ -131,6 +132,9 @@ type scoredGoal struct {
 	kSteps []score.Step
 	tracks []*scoredTrack // live, in order
 	asOf   dates.Date
+
+	revRows  []revisionRow // the goal's dated changes, in the order they take effect
+	skipRows []skipRow     // its skips and pauses, oldest first
 }
 
 // scoredTrack is one live track of a goal.
@@ -139,6 +143,8 @@ type scoredTrack struct {
 	trk      score.Track
 	entries  []entryRow // live, oldest first, none on a removed step
 	kEntries []score.Entry
+	revs     []score.Revision // the goal's dated edits that apply to this track
+	skips    []score.Skip     // the days that are not time for it
 	facts    score.Facts
 }
 
@@ -294,7 +300,7 @@ func (s *Service) load(ctx context.Context, v *view, rows []goalRow, asOf dates.
 	for _, g := range out {
 		g.asOf = asOf
 		for _, t := range g.tracks {
-			t.facts = score.Score(g.def, t.trk, g.kSteps, t.kEntries, nil, nil, asOf)
+			t.facts = score.Score(g.def, t.trk, g.kSteps, t.kEntries, t.revs, t.skips, asOf)
 		}
 	}
 	return out, nil
@@ -326,6 +332,18 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	if err != nil {
 		return nil, fmt.Errorf("goals: read: %w", err)
 	}
+	revisions, err := listRevisions(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	skips, err := listSkips(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
+	away, err := listAway(ctx, s.deps.DB)
+	if err != nil {
+		return nil, fmt.Errorf("goals: read: %w", err)
+	}
 	var trackIDs []int64
 	for i := range tracks {
 		if tracks[i].EndedOn.IsZero() {
@@ -352,6 +370,15 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 	for i := range people {
 		g := byID[people[i].GoalID]
 		g.people = append(g.people, people[i])
+	}
+	for i := range revisions {
+		g := byID[revisions[i].GoalID]
+		g.revRows = append(g.revRows, revisions[i])
+	}
+	for i := range skips {
+		if g := byID[*skips[i].GoalID]; g != nil {
+			g.skipRows = append(g.skipRows, skips[i])
+		}
 	}
 	removed := map[int64]bool{}
 	for i := range steps {
@@ -393,7 +420,10 @@ func (s *Service) read(ctx context.Context, v *view, rows []goalRow) ([]*scoredG
 			return nil, err
 		}
 		g.def = def
+		owners := ownersOn(g.people, v.today)
 		for _, t := range g.tracks {
+			t.revs = revisionsFor(t.row, revisions)
+			t.skips = skipsFor(g.row, t.row, owners, def, skips, away)
 			if err := score.Validate(def, t.trk); err != nil {
 				return nil, fmt.Errorf("goals: goal %d: track %d: %w", g.row.ID, t.row.ID, err)
 			}
@@ -511,6 +541,125 @@ func (s *Service) one(ctx context.Context, v *view, id int64) (*scoredGoal, erro
 		return nil, err
 	}
 	return loaded[0], nil
+}
+
+// findGoal reads one goal for a write, in the transaction q is. A goal that
+// does not exist and one the reader may not see answer alike:
+// store.ErrNotFound, before any other refusal can say it exists.
+func (s *Service) findGoal(ctx context.Context, q store.Querier, v *view, id int64) (goalRow, error) {
+	row, err := getGoal(ctx, q, id)
+	if err != nil {
+		return goalRow{}, fmt.Errorf("goals: goal %d: %w", id, err)
+	}
+	places, err := s.series(ctx, v)
+	if err != nil {
+		return goalRow{}, err
+	}
+	if !v.seen(places[id].SeriesID, row.ContainerID) {
+		return goalRow{}, fmt.Errorf("goals: goal %d: %w", id, store.ErrNotFound)
+	}
+	return row, nil
+}
+
+// findContainer reads one container for a write, in the transaction q is.
+// One that does not exist and one the reader may not see answer alike:
+// store.ErrNotFound.
+func (s *Service) findContainer(ctx context.Context, q store.Querier, v *view, id int64) (containerRow, error) {
+	if _, err := v.container(id); err != nil {
+		return containerRow{}, err
+	}
+	return getContainer(ctx, q, id)
+}
+
+// foundEntry is an entry with the goal and the track it is on.
+type foundEntry struct {
+	entry entryRow
+	goal  goalRow
+	track trackRow
+}
+
+// findEntry reads one entry for a write with its goal and track. An entry
+// that does not exist and one of a goal the reader may not see answer alike:
+// store.ErrNotFound.
+func (s *Service) findEntry(ctx context.Context, q store.Querier, v *view, id int64) (foundEntry, error) {
+	e, err := getEntry(ctx, q, id)
+	if err != nil {
+		return foundEntry{}, fmt.Errorf("goals: entry %d: %w", id, err)
+	}
+	g, err := s.findGoal(ctx, q, v, e.GoalID)
+	if err != nil {
+		return foundEntry{}, fmt.Errorf("goals: entry %d: %w", id, err)
+	}
+	tracks, err := listTracks(ctx, q, []int64{g.ID})
+	if err != nil {
+		return foundEntry{}, fmt.Errorf("goals: entry %d: %w", id, err)
+	}
+	for i := range tracks {
+		if tracks[i].ID == e.TrackID {
+			return foundEntry{entry: e, goal: g, track: tracks[i]}, nil
+		}
+	}
+	return foundEntry{}, fmt.Errorf("goals: entry %d: %w", id, store.ErrNotFound)
+}
+
+// bareWall is what a screen with nobody signed in may see: the sight an
+// event's data and the check of a move that shows more to the wall are made
+// with.
+func (s *Service) bareWall(ctx context.Context) (kit.Sight, error) {
+	return kit.SeesAs(ctx, s.deps.DB, auth.Principal{Kind: auth.KindDevice})
+}
+
+// seenBy says in words the platform has no rule for who sees a goal today:
+// everyone when the bare wall sees it, otherwise the kids who do, otherwise
+// parents. It is worked out with kit.SeesAs and reads no rule. Only a reader
+// who may manage the goal is told.
+func (s *Service) seenBy(ctx context.Context, v *view, g *scoredGoal) (*wire.GoalSeenBy, error) {
+	if !canManage(v.who) {
+		return nil, nil
+	}
+	chain := v.tree.thingChain(g.place.SeriesID, g.row.ContainerID)
+	wall, err := s.bareWall(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("goals: seen by: %w", err)
+	}
+	if wall.Can(true, chain...) {
+		return &wire.GoalSeenBy{Audience: "everyone"}, nil
+	}
+	var kids []int64
+	for i := range v.people {
+		p := &v.people[i]
+		if p.Role != auth.RoleKid {
+			continue
+		}
+		sight, err := kit.SeesAs(ctx, s.deps.DB, auth.Principal{Kind: auth.KindPIN, PersonID: p.ID, Role: auth.RoleKid})
+		if err != nil {
+			return nil, fmt.Errorf("goals: seen by: %w", err)
+		}
+		if sight.Can(true, chain...) {
+			kids = append(kids, p.ID)
+		}
+	}
+	if len(kids) == 0 {
+		return &wire.GoalSeenBy{Audience: "parents"}, nil
+	}
+	return &wire.GoalSeenBy{Audience: "people", PersonIDs: kids}, nil
+}
+
+// editedIDs says which of the entries have a record of changes.
+func (s *Service) editedIDs(ctx context.Context, entries []entryRow) (map[int64]bool, error) {
+	ids := make([]int64, len(entries))
+	for i := range entries {
+		ids[i] = entries[i].ID
+	}
+	edited, err := listEditedEntryIDs(ctx, s.deps.DB, ids)
+	if err != nil {
+		return nil, fmt.Errorf("goals: edited entries: %w", err)
+	}
+	out := make(map[int64]bool, len(edited))
+	for _, id := range edited {
+		out[id] = true
+	}
+	return out, nil
 }
 
 // allGoals reads every goal, archived ones included, for the walks that
