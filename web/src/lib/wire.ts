@@ -1322,6 +1322,114 @@ export interface GoalEntryList {
 }
 
 //////////
+// source: goals_write.go
+
+/**
+ * GoalNew is what making a goal says. The type decides the shape, the unit
+ * and what is counted; the rest is the parent's.
+ */
+export interface GoalNew {
+  /**
+   * ContainerID is the container the goal sits in.
+   */
+  containerId: number /* int64 */;
+  title: string;
+  shortTitle?: string;
+  /**
+   * TypeKey is a key from GET /goal-types.
+   */
+  typeKey: string;
+  frame: 'by_date' | 'year' | 'repeating' | 'open';
+  /**
+   * Rhythm is what it is paced by; left out for a date. Left out otherwise,
+   * the type's suggestion is used.
+   */
+  rhythm?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  /**
+   * Period is what a repeating target is over; given only when repeating.
+   */
+  period?: 'day' | 'week' | 'month' | 'year';
+  /**
+   * Weekdays is a bit mask, Monday 1 to Sunday 64; left out for any day.
+   */
+  weekdays?: number /* int */;
+  /**
+   * StartMilli is where a reading begins; left out when it has no start.
+   */
+  startMilli?: number /* int64 */;
+  targetMilli?: number /* int64 */;
+  floorMilli?: number /* int64 */;
+  /**
+   * UnitKind, UnitLabel and Decimals are taken only where the type lets a
+   * parent choose them.
+   */
+  unitKind?: 'count' | 'distance' | 'weight' | 'duration' | 'money' | 'percent';
+  unitLabel?: string;
+  decimals?: number /* int */;
+  startOn: string;
+  /**
+   * DueOn is the end day. A year goal left without one ends on 31 December.
+   */
+  dueOn?: string;
+  audience: 'people' | 'household';
+  tracking: 'shared' | 'each';
+  /**
+   * OwnerIDs is whose goal it is; empty for the household.
+   */
+  ownerIds: number /* int64 */[];
+  supportIds?: number /* int64 */[];
+  why?: string;
+  /**
+   * Steps are a list's steps, in order; given only for a list.
+   */
+  steps?: GoalStepNew[];
+}
+/**
+ * GoalStepNew is one step of a new list.
+ */
+export interface GoalStepNew {
+  title: string;
+  /**
+   * WeekOf is the Monday of the week the step belongs to.
+   */
+  weekOf?: string;
+  dueOn?: string;
+  /**
+   * IsGate is a step only a parent ticks.
+   */
+  isGate: boolean;
+}
+/**
+ * GoalChange is what changing a goal says: every field is left out to leave
+ * it as it is. State and Outcome close a goal, or open a closed one again.
+ */
+export interface GoalChange {
+  title?: string;
+  shortTitle?: string;
+  why?: string;
+  containerId?: number /* int64 */;
+  rhythm?: 'each' | 'day' | 'week' | 'month' | 'quarter' | 'year' | 'whole';
+  /**
+   * TargetMilli and FloorMilli change the target of every number the goal
+   * has now.
+   */
+  targetMilli?: number /* int64 */;
+  floorMilli?: number /* int64 */;
+  dueOn?: string;
+  /**
+   * State closed needs an Outcome. State active opens a closed goal again.
+   */
+  state?: 'active' | 'closed';
+  outcome?: 'reached' | 'missed' | 'dropped';
+}
+/**
+ * GoalStepSet is a step ticked or put back.
+ */
+export interface GoalStepSet {
+  isDone: boolean;
+}
+
+//////////
 // source: log.go
 
 /**

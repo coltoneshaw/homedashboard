@@ -481,3 +481,22 @@ func maskOrNull(mask int) *int {
 	}
 	return &mask
 }
+
+// updateGoal writes what a parent may change on a goal: its place, words,
+// end day, pace and closing. It never touches the goal's type, frame or
+// people. store.ErrNotFound when there is no such goal.
+func updateGoal(ctx context.Context, q store.Querier, g goalRow, at time.Time) (goalRow, error) {
+	return store.QueryOne(ctx, q, fmt.Sprintf("update goal %d", g.ID), scanGoal, `
+		UPDATE goals SET container_id = $2, title = $3, short_title = $4, why = $5, due_on = $6, rhythm = $7,
+			closed_on = $8, outcome = $9, updated_at = $10
+		WHERE id = $1
+		RETURNING `+goalColumns,
+		g.ID, g.ContainerID, g.Title, g.ShortTitle, g.Why, g.DueOn, orNull(g.Rhythm), g.ClosedOn, orNull(g.Outcome), at)
+}
+
+// updateTrackTargets writes a track's target and floor.
+func updateTrackTargets(ctx context.Context, q store.Querier, tr trackRow, at time.Time) error {
+	return store.ExecOne(ctx, q, fmt.Sprintf("update goal track %d", tr.ID), `
+		UPDATE goal_tracks SET target_milli = $2, floor_milli = $3, updated_at = $4 WHERE id = $1`,
+		tr.ID, tr.TargetMilli, tr.FloorMilli, at)
+}

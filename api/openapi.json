@@ -1223,6 +1223,69 @@
         ],
         "type": "object"
       },
+      "GoalChange": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outcome": {
+            "enum": [
+              "reached",
+              "missed",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "why": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "GoalContainer": {
         "additionalProperties": false,
         "properties": {
@@ -1921,6 +1984,162 @@
         ],
         "type": "object"
       },
+      "GoalNew": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "people",
+              "household"
+            ],
+            "type": "string"
+          },
+          "containerId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "decimals": {
+            "format": "int64",
+            "maximum": 2,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "floorMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "frame": {
+            "enum": [
+              "by_date",
+              "year",
+              "repeating",
+              "open"
+            ],
+            "type": "string"
+          },
+          "ownerIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "period": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "type": "string"
+          },
+          "rhythm": {
+            "enum": [
+              "each",
+              "day",
+              "week",
+              "month",
+              "quarter",
+              "year",
+              "whole"
+            ],
+            "type": "string"
+          },
+          "shortTitle": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "startMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GoalStepNew"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "supportIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "targetMilli": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tracking": {
+            "enum": [
+              "shared",
+              "each"
+            ],
+            "type": "string"
+          },
+          "typeKey": {
+            "maxLength": 63,
+            "minLength": 2,
+            "type": "string"
+          },
+          "unitKind": {
+            "enum": [
+              "count",
+              "distance",
+              "weight",
+              "duration",
+              "money",
+              "percent"
+            ],
+            "type": "string"
+          },
+          "unitLabel": {
+            "maxLength": 16,
+            "type": "string"
+          },
+          "weekdays": {
+            "format": "int64",
+            "maximum": 127,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "containerId",
+          "title",
+          "typeKey",
+          "frame",
+          "startOn",
+          "audience",
+          "tracking",
+          "ownerIds"
+        ],
+        "type": "object"
+      },
       "GoalPace": {
         "additionalProperties": false,
         "properties": {
@@ -2210,6 +2429,44 @@
           "title",
           "sortOrder",
           "isGate",
+          "isDone"
+        ],
+        "type": "object"
+      },
+      "GoalStepNew": {
+        "additionalProperties": false,
+        "properties": {
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "isGate": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "weekOf": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "isGate"
+        ],
+        "type": "object"
+      },
+      "GoalStepSet": {
+        "additionalProperties": false,
+        "properties": {
+          "isDone": {
+            "type": "boolean"
+          }
+        },
+        "required": [
           "isDone"
         ],
         "type": "object"
@@ -7551,6 +7808,62 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nMakes a goal of a type from GET /goal-types, with who it is for, its numbers and, for a list, its steps. Only a parent makes a goal.",
+        "operationId": "create-goal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalNew"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Make a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.goal.created",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goals/{id}": {
@@ -7609,6 +7922,76 @@
           "Goals"
         ],
         "x-module": "goals"
+      },
+      "patch": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nChanges what is sent and leaves the rest. State closed with an outcome closes the goal today; state active opens a closed one again. Only a parent changes a goal.",
+        "operationId": "change-goal",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change or close a goal",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.goal.changed",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
       }
     },
     "/goals/{id}/entries": {
@@ -7771,6 +8154,90 @@
           "Goals"
         ],
         "x-event": "goals.entry.logged",
+        "x-module": "goals",
+        "x-topics": [
+          "goals"
+        ]
+      }
+    },
+    "/goals/{id}/steps/{stepId}": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nTicking logs the step for today; putting it back voids the tick. Who may is the same as for logging an entry.",
+        "operationId": "set-goal-step",
+        "parameters": [
+          {
+            "description": "The goal's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The goal's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The step's id.",
+            "in": "path",
+            "name": "stepId",
+            "required": true,
+            "schema": {
+              "description": "The step's id.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalStepSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Tick a step or put it back",
+        "tags": [
+          "Goals"
+        ],
+        "x-event": "goals.step.set",
         "x-module": "goals",
         "x-topics": [
           "goals"
