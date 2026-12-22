@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/apitest"
 	"github.com/coltoneshaw/homedashboard/internal/moduletest"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
 )
 
@@ -239,3 +240,34 @@ func TestAdjustingTheBank(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// A log line that cannot be written must not undo or hide an adjust that
+// already moved the stars: the answer is still the success it earned.
+func TestAnAdjustAnswersWhenItsLogLineFails(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	parent := env.AsParent(t)
+	ctx := t.Context()
+	if err := store.Exec(ctx, env.DB, "break the adjust log line", `
+		CREATE FUNCTION refuse_adjust_line() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'no adjust lines'; END $$;
+		CREATE TRIGGER refuse_adjust_line BEFORE INSERT ON log_entries
+		FOR EACH ROW WHEN (NEW.module = 'chores' AND NEW.kind = 'adjust')
+		EXECUTE FUNCTION refuse_adjust_line()`); err != nil {
+		t.Fatal(err)
+	}
+
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/stars/adjust", wire.StarAdjust{Amount: 4, Note: "Kept"})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	if e := apitest.Decode[wire.StarEntry](t, resp); e.Amount != 4 || e.Note != "Kept" {
+		t.Fatalf("entry = %+v", e)
+	}
+	bank := apitest.Decode[wire.StarBank](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/stars", nil))
+	if bank.Balance != 4 {
+		t.Fatalf("balance = %d, want 4", bank.Balance)
+	}
+	ledger := apitest.Decode[wire.StarLedger](t, apitest.Do(t, parent, http.MethodGet, "/api/v1/stars/ledger", nil))
+	if len(ledger.Entries) != 1 || ledger.Entries[0].Amount != 4 {
+		t.Fatalf("ledger = %+v", ledger.Entries)
+	}
+}
