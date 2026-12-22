@@ -64,6 +64,7 @@ func (s *Service) Integrations() []home.Integration {
 			Choices: app.Budgets,
 		})
 		i.Check = app.Check
+		i.Sample = s.holdsSample
 		i.Holds = &home.Holdings{Label: "Budget", List: s.holds, Open: s.held}
 		i.Sync = &home.Sync{Every: syncEvery, Run: func(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
 			return s.pull(ctx, app, i.Key, conn)

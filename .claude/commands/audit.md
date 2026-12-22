@@ -31,7 +31,7 @@ Then read `README.md` and `CLAUDE.md` yourself, and paste a compressed digest of
 
 Slice the scope so each agent reads a few thousand lines at most and no two finders own the same file.
 
-**Vertical (by package).** Derive from `git ls-files | grep -E '\.(go|ts|tsx)$' | grep -v -E '_test\.go|\.test\.tsx?$'` and split anything over ~2.5k non-test lines. Typical slices: `internal/httpapi`, `internal/store` + migrations, the rest of `internal/`, `cmd/`, `web/src/lib` + `web/src/shared`, `web/src/features`, and the Makefile / Dockerfile / CI / compose files (read only, run nothing).
+**Vertical (by package).** Derive from `git ls-files | grep -E '\.(go|ts|tsx)$' | grep -v -E '_test\.go|\.test\.tsx?$'` and split anything over ~2.5k non-test lines. Typical slices: `internal/httpapi`, `internal/store` + migrations, the rest of `internal/`, `cmd/`, `web/src/lib` + `web/src/shared`, `web/src/modules`, and the Makefile / Dockerfile / CI / compose files (read only, run nothing).
 
 **Horizontal (by lens).** These cross package lines, so package-scoped finders miss them. Each gets its own agent that greps the whole scope:
 

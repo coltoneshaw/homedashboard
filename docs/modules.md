@@ -46,7 +46,7 @@ shared/ds/     the kit
 lib/           API client, query keys, generated wire types
 ```
 
-A layer imports only from below it. A module never imports another module. Both rules are lint-enforced, as the current `lib < shared < features < app` rule is. `web/src/features` is renamed `modules`.
+A layer imports only from below it. A module never imports another module. Both rules are lint-enforced, as the current `lib < shared < modules < app` rule is. `web/src/features` was renamed `modules`.
 
 Domain parts leave the kit: `DinnerBlock`, `MealWeek`, `GoalCard`, `GoalSheet`, `SpinWheel` and their like move into the module that owns them. What stays in `shared/ds` is what two modules could both use: `Tile`, `TickRow`, `Segments`, `Ring`, `Ladder`, `PaceBar`, `Countdown`, `PersonAvatar`, `Notice`.
 
@@ -186,7 +186,7 @@ The dock's faces belong to the shell. A face is a button that says "this is me" 
 | Who is here | Face tapped | On a wall | On any other device |
 |---|---|---|---|
 | Nobody, or a kid | A kid with no PIN | That kid, at once (`POST /session/face`) | Their pad, which says they need a PIN here |
-| Nobody, or a kid | Anyone with a PIN | Their pad (`PersonGate`); whoever the PIN belongs to is then here | The same |
+| Nobody, or a kid | Anyone with a PIN | Their pad (`PersonGate`); only that person's own PIN opens it, and they are then here | The same |
 | A kid | Their own face | Nothing | Nothing |
 | A parent | A kid | The parent acts for that kid; nothing is sent | The same |
 | A parent | Their own face | Acting ends | The same |

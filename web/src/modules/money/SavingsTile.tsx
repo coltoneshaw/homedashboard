@@ -1,8 +1,9 @@
 import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import type { WidgetProperties } from '@/shared/board';
 import { WidgetTile } from '@/shared/board';
-import { Badge, Text, tileSpan } from '@/shared/ds';
+import { Badge, Figure, Text, tileSpan } from '@/shared/ds';
 import type { MoneySavings } from '@/lib/wire';
 import { formatCents } from './amounts';
 import { monthShort } from './budgetWords';
@@ -19,11 +20,19 @@ function share(month: MoneySavings): number {
   return month.ofTarget ?? month.ofHighest;
 }
 
-function monthStep(last: MoneySavings, before: MoneySavings | undefined): string | undefined {
+function monthStep(last: MoneySavings, before: MoneySavings | undefined): ReactNode {
   if (before === undefined) return undefined;
   if (last.savedCents !== undefined && before.savedCents !== undefined) {
     const step = last.savedCents - before.savedCents;
-    return step >= 0 ? `${formatCents(step)} this month` : `${formatCents(-step)} less this month`;
+    return step >= 0 ? (
+      <>
+        <Figure value={formatCents(step)} /> this month
+      </>
+    ) : (
+      <>
+        <Figure value={formatCents(-step)} /> less this month
+      </>
+    );
   }
   const points = share(last) - share(before);
   if (points === 0) return 'Level this month';
@@ -58,9 +67,13 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
             />
             {last.savedCents === undefined ? null : (
               <Text size="sm" kind="strong">
-                {last.targetCents === undefined
-                  ? formatCents(last.savedCents)
-                  : `${formatCents(last.savedCents)} of ${formatCents(last.targetCents)}`}
+                <Figure
+                  value={
+                    last.targetCents === undefined
+                      ? formatCents(last.savedCents)
+                      : `${formatCents(last.savedCents)} of ${formatCents(last.targetCents)}`
+                  }
+                />
               </Text>
             )}
             {step === undefined ? null : (

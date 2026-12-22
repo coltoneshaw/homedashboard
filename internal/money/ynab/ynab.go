@@ -136,6 +136,8 @@ type monthCategory struct {
 	// GoalCadence and GoalFrequency say how often the target falls due.
 	GoalCadence   *int `json:"goal_cadence"`
 	GoalFrequency *int `json:"goal_cadence_frequency"`
+	// GoalTargetMonth is the month a "by a date" target is to be reached by.
+	GoalTargetMonth *string `json:"goal_target_month"`
 }
 
 // Month reads one month's categories. YNAB counts spending as activity
@@ -164,6 +166,7 @@ func (r *reader) Month(ctx context.Context, month dates.Date) ([]source.Category
 				Kind: targetKind(deref(c.GoalType)), AmountMilli: deref(c.GoalTarget),
 				Percent:     min(max(deref(c.GoalPercent), 0), 100),
 				EveryMonths: everyMonths(c.GoalCadence, c.GoalFrequency),
+				Due:         dueMonth(c.GoalTargetMonth),
 			},
 		})
 	}
@@ -301,3 +304,16 @@ func deref[T any](p *T) T {
 func knowledge(c source.Cursor) string { return string(c) }
 
 func cursor(knowledge int64) source.Cursor { return source.Cursor(strconv.FormatInt(knowledge, 10)) }
+
+// dueMonth is the first day of the month YNAB's "by a date" target is
+// due, or the zero Date when it has none or says something unreadable.
+func dueMonth(s *string) dates.Date {
+	if s == nil {
+		return dates.Date{}
+	}
+	d, err := dates.Parse(*s)
+	if err != nil {
+		return dates.Date{}
+	}
+	return d.MonthStart()
+}

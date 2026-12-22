@@ -3,7 +3,9 @@ package feeds_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -72,7 +74,7 @@ func get[T any](t *testing.T, env *apitest.Env, path string, want int) T {
 
 func TestNothingSetUpAnswersNotConnected(t *testing.T) {
 	t.Parallel()
-	env := moduletest.New(t)
+	env := start(t, nil, nil)
 	n := get[wire.NewsHeadlines](t, env, "/api/v1/news/headlines", http.StatusOK)
 	if n.Connected || len(n.Headlines) != 0 {
 		t.Fatalf("news: %+v", n)
@@ -172,4 +174,44 @@ func TestQuotesAreCachedPerSymbol(t *testing.T) {
 	if got := p.calls.Load(); got != 2 || len(q.Quotes) != 2 {
 		t.Fatalf("%d calls, %+v", got, q)
 	}
+}
+
+// The built providers, with the outside systems stood in for by servers the
+// test runs: a feed, then a rate limit, and the last good answers stay.
+func TestTheBuiltProvidersReadAndKeepTheLastAnswer(t *testing.T) {
+	t.Parallel()
+	var limited atomic.Bool
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if limited.Load() {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		if strings.Contains(r.URL.Path, "/chart/") {
+			_, _ = w.Write([]byte(`{"chart":{"result":[{"meta":{"shortName":"Apple","regularMarketPrice":110,"chartPreviousClose":100},"indicators":{"quote":[{"close":[100,null,110]}]}}],"error":null}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`<rss version="2.0"><channel><item><title>Hello</title><pubDate>Tue, 22 Dec 2026 09:00:00 +0000</pubDate></item></channel></rss>`))
+	}))
+	t.Cleanup(fake.Close)
+	env := moduletest.New(t,
+		apitest.WithOutside("https://feeds.npr.org", fake.URL),
+		apitest.WithOutside("https://query1.finance.yahoo.com/v8", fake.URL))
+	// moduletest.New builds the whole app, so the default service is the one under test.
+	n := get[wire.NewsHeadlines](t, env, "/api/v1/news/headlines", http.StatusOK)
+	if !n.Connected || len(n.Headlines) != 1 || n.Headlines[0].Title != "Hello" || n.Stale {
+		t.Fatalf("news: %+v", n)
+	}
+	q := get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=AAPL", http.StatusOK)
+	if !q.Connected || len(q.Quotes) != 1 || q.Quotes[0].Price != 110 || q.Quotes[0].Name != "Apple" {
+		t.Fatalf("stocks: %+v", q)
+	}
+	limited.Store(true)
+	env.Clock.Advance(time.Hour)
+	n = get[wire.NewsHeadlines](t, env, "/api/v1/news/headlines", http.StatusOK)
+	q = get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=AAPL", http.StatusOK)
+	if !n.Stale || len(n.Headlines) != 1 || !q.Stale || len(q.Quotes) != 1 {
+		t.Fatalf("after a 429 the last answers should stay: %+v %+v", n, q)
+	}
+	// Never asked for before, and the source is limiting: an error, no blank tile.
+	get[wire.StockQuotes](t, env, "/api/v1/stocks/quotes?symbols=MSFT", http.StatusBadGateway)
 }

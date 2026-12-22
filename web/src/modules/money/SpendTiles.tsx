@@ -5,7 +5,16 @@ import { weekdayOf } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { ListRow, pick, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
+import {
+  Figure,
+  ListRow,
+  pick,
+  RowList,
+  rowsForSize,
+  Text,
+  tileSpan,
+  useIsNumbersHidden,
+} from '@/shared/ds';
 import { formatCents } from './amounts';
 import {
   againstLastWeek,
@@ -202,6 +211,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
   const { ref, width, height } = useElementSize();
   const measured =
     Math.floor(Math.min(width * (cols === 1 ? 1 : 0.48), height * 0.82)) || UNMEASURED;
+  const hidden = useIsNumbersHidden();
   const across = rows === 2 ? DONUT_2X2 : measured;
   return (
     <WidgetTile
@@ -218,7 +228,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
           data.categories.find((category) => category.id === id)?.amounts?.spentCents;
         const words = (share: (typeof data.went)[number]) => {
           const spent = spentOf(share.id);
-          return spent === undefined ? `${share.percent}%` : formatCents(spent);
+          return spent === undefined ? `${share.percent}%` : <Figure value={formatCents(spent)} />;
         };
         const biggest = data.went[0];
         const donut = (
@@ -230,7 +240,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
             paddingAngle={3}
             withTooltip={false}
             pieProps={{ isAnimationActive: false }}
-            chartLabel={money ? formatCents(money.spent) : 'Spent'}
+            chartLabel={money && !hidden ? formatCents(money.spent) : 'Spent'}
             data={data.went.map((share, index) => ({
               name: share.name,
               value: share.percent,
@@ -249,11 +259,9 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               {biggest ? (
                 <Group gap="xs" wrap="nowrap">
                   <Dot color={sliceColor(0)} />
-                  <Text
-                    size="sm"
-                    kind="strong"
-                    truncate="end"
-                  >{`${biggest.name} ${words(biggest)}`}</Text>
+                  <Text size="sm" kind="strong" truncate="end">
+                    {biggest.name} {words(biggest)}
+                  </Text>
                 </Group>
               ) : null}
             </Stack>
@@ -285,11 +293,9 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
               {biggest ? (
                 <Stack gap={0} miw={0}>
                   <Text size="md">Biggest share</Text>
-                  <Text
-                    kind="strong"
-                    size="lg"
-                    truncate="end"
-                  >{`${biggest.name} ${words(biggest)}`}</Text>
+                  <Text kind="strong" size="lg" truncate="end">
+                    {biggest.name} {words(biggest)}
+                  </Text>
                 </Stack>
               ) : null}
             </Flex>

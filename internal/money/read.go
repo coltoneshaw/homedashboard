@@ -80,6 +80,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		Month: kit.Date(this), Day: local.Today.Day, Days: days, Gone: local.Today.Day * 100 / days,
 		Categories: []wire.MoneyCategory{}, Groups: []wire.MoneyGroup{},
 		Spending: []wire.MoneyDay{}, Savings: []wire.MoneySavings{}, Went: []wire.MoneyWentShare{},
+		Goals: []wire.MoneyGoal{}, BiggestDays: []wire.MoneyBigDay{},
 	}
 	sight, err := kit.Sees(ctx, s.deps.DB)
 	if err != nil {
@@ -101,6 +102,8 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	}
 	// seen are the limits this reader is sent this month, by the budget's id.
 	seen := map[string]bool{}
+	// names are those limits' names, for what a day's money went on.
+	names := map[string]string{}
 	// shown are all the categories this reader is sent, limits and pots.
 	shown := map[string]bool{}
 	// The year of each category, by the budget's id for it: the rows come
@@ -137,6 +140,7 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 		out.Categories = append(out.Categories, category)
 		if c.kind() == kindLimit {
 			seen[c.Ref] = true
+			names[c.Ref] = c.Name
 		}
 	}
 	// A child is sent no group, no total of the whole budget and no share
@@ -150,7 +154,8 @@ func (s *Service) budget(ctx context.Context) (wire.MoneyBudget, error) {
 	if !kid {
 		out.Went = wentShares(rows, seen, this)
 	}
-	if out.Spending, err = s.dailySpending(ctx, this, local.Today, seen, amounts); err != nil {
+	out.Goals = savingGoals(rows, shown, this, amounts)
+	if out.Spending, out.BiggestDays, err = s.dailySpending(ctx, this, local.Today, names, amounts); err != nil {
 		return wire.MoneyBudget{}, fmt.Errorf("money: budget: %w", err)
 	}
 	return out, nil

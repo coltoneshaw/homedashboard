@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -119,9 +120,42 @@ func (c *Client) JSON(ctx context.Context, call Call, out any) error {
 	case got.status == http.StatusUnauthorized || got.status == http.StatusForbidden:
 		return fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrRefused)
 	case got.status < 200 || got.status > 299:
-		return fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrUnreachable)
+		return fmt.Errorf("outside: %s %s answered %d: %w: %w", got.method, got.host, got.status, statusError(got.status), ErrUnreachable)
 	}
 	return got.decode(out)
+}
+
+// statusError carries the status of an answer that was not a success, so a
+// client can tell "not found" and "slow down" from "down" (StatusOf).
+type statusError int
+
+func (e statusError) Error() string { return fmt.Sprintf("status %d", int(e)) }
+
+// StatusOf is the HTTP status of a call that failed with an answer, or 0 when
+// the failure was not an answer (nothing came back, or it was unreadable).
+func StatusOf(err error) int {
+	var s statusError
+	if errors.As(err, &s) {
+		return int(s)
+	}
+	return 0
+}
+
+// Bytes makes a call and returns the answer's body as it came, for a system
+// that answers in something other than JSON (a feed of XML). Set
+// Call.Header "Accept" to say what is wanted. Failures are as JSON's.
+func (c *Client) Bytes(ctx context.Context, call Call) ([]byte, error) {
+	got, err := c.send(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case got.status == http.StatusUnauthorized || got.status == http.StatusForbidden:
+		return nil, fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrRefused)
+	case got.status < 200 || got.status > 299:
+		return nil, fmt.Errorf("outside: %s %s answered %d: %w: %w", got.method, got.host, got.status, statusError(got.status), ErrUnreachable)
+	}
+	return got.raw, nil
 }
 
 func (a answer) decode(out any) error {
@@ -165,7 +199,9 @@ func (c *Client) send(ctx context.Context, call Call) (answer, error) {
 	for name, values := range call.Header {
 		req.Header[name] = values
 	}
-	req.Header.Set("Accept", "application/json")
+	if req.Header.Get("Accept") == "" {
+		req.Header.Set("Accept", "application/json")
+	}
 	req.Header.Set("User-Agent", c.userAgent)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetBoards } from '@/shared/board';
 import { renderModule } from '@/test/renderModule';
@@ -41,6 +42,29 @@ function kidWithout(...left: ('goal' | 'spending' | 'family')[]) {
   };
 }
 
+/**
+A server that writes down every board and every budget read it is asked for,
+so a test can say a kid's page asked for neither the parents' board nor the
+family budget. The whole app, with every module's sheet mounted, is
+`App.test.tsx`'s.
+*/
+function watching() {
+  const boards: string[] = [];
+  const budget = vi.fn(() => moneyBudget());
+  return {
+    boards,
+    budget,
+    api: {
+      'GET /boards/{key}': ({ path }: { path: Readonly<Record<string, string>> }) => {
+        boards.push(path['key'] ?? '');
+        return refuse(404, 'Nobody has arranged this board.');
+      },
+      'GET /money/budget': budget,
+      'GET /money/kid': () => moneyKid(),
+    },
+  } as const;
+}
+
 function spendingOfFixture() {
   const spending = moneyKid().spending;
   if (!spending) throw new Error('the fixture has spending money');
@@ -80,6 +104,17 @@ describe('KidMoneyPage', () => {
     expect(screen.getByText('Family trip')).toBeVisible();
     expect(screen.getByText('Getting there')).toBeVisible();
     expect(screen.getByRole('img', { name: 'Days this week with a buy: 3 of 7' })).toBeVisible();
+  });
+
+  it('draws one filled cell per day left on the Days left tile', async () => {
+    const kid = { ...moneyKid(), daysLeft: 11 };
+    renderModule(moneyModule, {
+      at: AT,
+      api: { 'GET /session': asFi, 'GET /money/kid': () => kid },
+    });
+    const row = await screen.findByRole('img', { name: '11 days left this month: 11 of 11' });
+    expect(row.children).toHaveLength(11);
+    for (const cell of row.children) expect(cell).toHaveAttribute('data-state', 'done');
   });
 
   it('draws the buys-this-week days as seven pills with the letters beneath', async () => {
@@ -237,6 +272,44 @@ describe('KidMoneyPage', () => {
     expect(found.length).toBeGreaterThan(0);
     expect(screen.queryByText('A little behind')).toBeNull();
     expect(wordsOnScreen()).not.toContain('Fi only');
+  });
+
+  it("asks only for Fi's own read and board on her phone, also while the session loads", async () => {
+    const server = watching();
+    renderModule(moneyModule, {
+      at: AT,
+      api: { ...server.api, 'GET /session': asFi },
+    });
+    expect(await screen.findByText('A little behind')).toBeVisible();
+    // The session is still on its way at the first draw: the parents' board
+    // must not be drawn, and so asked for, before the kid's page takes over.
+    expect(server.boards).toEqual(['money.kid.3']);
+    expect(server.budget).not.toHaveBeenCalled();
+  });
+
+  it("asks only for Fi's own read and board at the wall, before and after her PIN", async () => {
+    const server = watching();
+    let here = session({ kind: 'device', canAdmin: false });
+    renderModule(moneyModule, {
+      at: '/money?kid=3',
+      who: 'wall',
+      api: {
+        ...server.api,
+        'GET /session': () => here,
+        'DELETE /session/pin': () => {
+          here = session({ kind: 'device', canAdmin: false });
+        },
+        'POST /session/pin': () => {
+          here = asFi();
+          return here;
+        },
+      },
+    });
+    await screen.findByText(/, tap your PIN to open your money/);
+    for (const digit of '1234') await userEvent.click(screen.getByRole('button', { name: digit }));
+    expect(await screen.findByText('A little behind')).toBeVisible();
+    expect(server.boards).toEqual(['money.kid.3']);
+    expect(server.budget).not.toHaveBeenCalled();
   });
 
   it("keeps the parents' Money page for a parent and never asks for a kid's read", async () => {

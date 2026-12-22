@@ -1,0 +1,17 @@
+/*
+The Goals page at phone width only (48em, the breakpoint PageBar uses). The
+shared parts keep their sizes everywhere else. The doubled class beats
+Mantine's own one-class rules whatever order the stylesheets load in.
+*/
+@media (max-width: 48em) {
+  .roomy.roomy :global(.mantine-Badge-root) {
+    height: auto;
+    min-height: var(--mantine-spacing-xl);
+    font-size: var(--wall-type-body);
+  }
+
+  .moreItem.moreItem {
+    min-height: var(--wall-touch);
+    font-size: var(--wall-type-body);
+  }
+}

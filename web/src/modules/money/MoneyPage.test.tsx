@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, moneyCategory, moneyGroup } from '@/test/wireFixtures';
+import { moneyBudget, moneyCategory, moneyGroup, session } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
 import { YearSoFarTile } from './MoneyTiles';
@@ -20,10 +21,13 @@ function wordsOnScreen(): string {
 }
 
 /**
-The Money page over a server that sends this reader `budget`.
+The Money page, for a parent at the screen, over a server that sends this reader `budget`.
 */
 function open(budget: MoneyBudget = moneyBudget()) {
-  stubApi({ 'GET /money/budget': () => budget });
+  stubApi({
+    'GET /session': () => session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' }),
+    'GET /money/budget': () => budget,
+  });
   renderUi(<MoneyPage />, { route: '/money' });
 }
 
@@ -48,8 +52,9 @@ describe('MoneyPage', () => {
 
   it('lists the limits the server sends, the ones reached first, as percentages', async () => {
     open();
+    // The first draw of the file waits for who is here, then the board: slow on a busy machine.
     const rows = within(
-      await screen.findByRole('list', { name: 'Budget by category' }),
+      await screen.findByRole('list', { name: 'Budget by category' }, { timeout: 5000 }),
     ).getAllByRole('listitem');
     // The first line counts them; the pot is not a limit, so it is not a bar here.
     expect(rows).toHaveLength(4);
@@ -176,6 +181,37 @@ describe('MoneyPage', () => {
     });
     expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
     expect(screen.getByText('$300 of $250')).toBeVisible();
+  });
+
+  it('hides every amount a parent is sent when the numbers are hidden', async () => {
+    const plain = moneyBudget();
+    open({
+      ...plain,
+      total: moneyGroup({
+        id: 'money.budget',
+        name: 'The whole budget',
+        percent: 61,
+        amounts: { spentCents: 124_600, limitCents: 160_000 },
+      }),
+      categories: plain.categories.map((category, index) =>
+        index === 0
+          ? { ...category, amounts: { spentCents: 30_000, limitCents: 25_000 } }
+          : category,
+      ),
+      spending: plain.spending.map((day) => ({ ...day, spentCents: 1000 })),
+      savings: plain.savings.map((month) => ({
+        ...month,
+        savedCents: 500_000,
+        targetCents: 800_000,
+      })),
+    });
+    expect(await screen.findByText('$1,246 of $1,600')).toBeVisible();
+    expect(wordsOnScreen()).toMatch(currency);
+    await userEvent.click(screen.getByRole('button', { name: 'Hide the numbers' }));
+    expect(screen.queryByText('$1,246 of $1,600')).toBeNull();
+    expect(screen.queryByText('$300 of $250')).toBeNull();
+    expect(wordsOnScreen()).not.toMatch(currency);
+    expect(screen.getAllByRole('img', { name: 'Hidden' }).length).toBeGreaterThan(0);
   });
 
   it('never shows an amount of money when none is sent', async () => {

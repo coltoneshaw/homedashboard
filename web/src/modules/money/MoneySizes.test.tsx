@@ -167,7 +167,8 @@ describe('the Money tiles at each size on the size sheet', () => {
     small.unmount();
     stubApi({ 'GET /money/budget': parentBudget });
     draw(savingsWidget, '1x1');
-    expect(await screen.findByText('$600 this month')).toBeVisible();
+    expect(await screen.findByText('$600')).toBeVisible();
+    expect(screen.getByText(/this month/)).toHaveTextContent('$600 this month');
     expect(screen.getByText('$3,600 of $8,000')).toBeVisible();
   });
 });

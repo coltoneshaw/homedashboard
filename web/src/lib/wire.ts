@@ -345,6 +345,24 @@ export interface CalendarEventInput {
  */
 export interface CalendarEventList {
   events: CalendarEvent[];
+  /**
+   * NotConnected is each parent whose Google calendar is not giving
+   * events: never connected, or lost. Left out when every parent is
+   * connected. It names no account and carries no error text.
+   */
+  notConnected?: CalendarNotConnected[];
+}
+/**
+ * CalendarNotConnected is a parent whose Google calendar is missing from
+ * the wall.
+ */
+export interface CalendarNotConnected {
+  personId: number /* int64 */;
+  /**
+   * Reason is never (they have not connected) or lost (they did, and the
+   * permission was taken back or reading has been failing).
+   */
+  reason: 'never' | 'lost';
 }
 /**
  * CalendarFeed is one calendar the wall can be fed from, as a parent
@@ -1642,6 +1660,97 @@ export interface MoneyBudget {
    * first. Empty when nothing was spent.
    */
   went: MoneyWentShare[];
+  /**
+   * Goals are the savings goals the reader may see (a pot with a target),
+   * each with when it is due, when it will be done at the rate it is
+   * being fed and what a month adds against what a month needs. Empty when
+   * they may see none. Amounts only for a parent.
+   */
+  goals: MoneyGoal[];
+  /**
+   * BiggestDays are up to five days of this month on which the most was
+   * spent, the biggest first, each with what it went on. Empty when
+   * nothing was spent. Amounts only for a parent.
+   */
+  biggestDays: MoneyBigDay[];
+}
+/**
+ * MoneyGoal is one savings goal and its pace, as shares of its target.
+ */
+export interface MoneyGoal {
+  /**
+   * ID is "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
+  /**
+   * Percent is how far toward the target, 0 to 100.
+   */
+  percent: number /* int */;
+  /**
+   * Due is the first day of the month it is meant to be reached by. Left
+   * out when the goal has no date.
+   */
+  due?: string;
+  /**
+   * Forecast is the first day of the month it is done at the rate of the
+   * months kept. Left out when it is already done or is not growing.
+   */
+  forecast?: string;
+  /**
+   * LateMonths is how many months after Due the Forecast falls: negative
+   * when it comes early, 0 when on time. Left out unless there is both.
+   */
+  lateMonths?: number /* int */;
+  /**
+   * AddsPercent is what a month adds now, as a share of the target: the
+   * average over the months kept, never below 0.
+   */
+  addsPercent: number /* int */;
+  /**
+   * NeedsPercent is what each month from now to Due must add, as a share
+   * of the target, to be on time. Left out when there is no Due or the
+   * goal is already done.
+   */
+  needsPercent?: number /* int */;
+  /**
+   * AddsCents and NeedsCents are the same two in money, in whole cents.
+   * Absent unless the reader is a parent.
+   */
+  addsCents?: number /* int64 */;
+  needsCents?: number /* int64 */;
+}
+/**
+ * MoneyBigDay is one of the days this month on which the most was spent.
+ */
+export interface MoneyBigDay {
+  /**
+   * Day is the day of the month, 1 to 31.
+   */
+  day: number /* int */;
+  /**
+   * Percent is the day as a share of the month's busiest day (MoneyDay.Percent).
+   */
+  percent: number /* int */;
+  /**
+   * Categories are what it went on, the most spent first, at most three.
+   */
+  categories: MoneyBigDayCategory[];
+  /**
+   * SpentCents is what was spent that day, in whole cents. Absent unless
+   * the reader is a parent.
+   */
+  spentCents?: number /* int64 */;
+}
+/**
+ * MoneyBigDayCategory is a category a day's money went on.
+ */
+export interface MoneyBigDayCategory {
+  /**
+   * ID is "money.category.<the budget's own id>".
+   */
+  id: string;
+  name: string;
 }
 /**
  * MoneyDay is how much was spent on one day of this month, as a share.
@@ -1694,6 +1803,19 @@ export interface MoneySavings {
    */
   savedCents?: number /* int64 */;
   targetCents?: number /* int64 */;
+  /**
+   * NeededOfTarget is the share of those targets the pots would hold at
+   * the end of that month to be on time for the dates they are due: each
+   * pot with a due date climbs in a straight line from the first month
+   * kept to its target, and one without a date needs only what it holds.
+   * Left out when the pots have no target.
+   */
+  neededOfTarget?: number /* int */;
+  /**
+   * NeededCents is that in money, in whole cents. Absent unless the
+   * reader is a parent.
+   */
+  neededCents?: number /* int64 */;
 }
 /**
  * MoneyWentShare is one category's share of this month's spending.
@@ -1708,6 +1830,12 @@ export interface MoneyWentShare {
    * Percent is a whole number; the shares of one answer add up to 100.
    */
   percent: number /* int */;
+  /**
+   * LastMonthPercent is the same share for last month, over the same
+   * categories: 0 when nothing was spent in it last month. Left out when
+   * nothing at all was spent last month, so there is nothing to compare.
+   */
+  lastMonthPercent?: number /* int */;
 }
 /**
  * MoneyGroup is several limits taken together, as a share (and a parent also gets the amounts):
@@ -2694,6 +2822,11 @@ export interface ConnectionState {
   key: string;
   name: string;
   state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  /**
+   * Sample is set while the connection is off and its module holds seeded
+   * sample rows: the wall shows them and says they are sample.
+   */
+  sample: boolean;
 }
 /**
  * ConnectionStateList is the answer from GET /api/v1/integrations/states.

@@ -61,7 +61,7 @@ A module is done when:
 - **Chores.** A spin costs 20 stars. No weekly limit and no parent swap; the 14 December proposal is closed. The real wall starts empty and the parents fill in jobs, star values and rewards in Admin.
 - **Calendar.** Google Calendar is the only source; events typed into Admin are not built. A parent can add, change and remove events from the wall behind the PIN. "Time to leave" before an event is the first alert allowed to interrupt the screen; the doorbell pop-up comes after it.
 - **My page.** A person's own page. A parent's page also shows what is waiting on them as a parent.
-- **Today.** One board of widgets the whole family shares. It does not change layout by time of day and there is no Today per person.
+- **Today.** One board of widgets the whole family shares. The board is fixed: it does not change layout by time of day, and there is no Today per person. A widget may carry its own show times.
 - **Meals.** Recipes come from Mealie on the owner's cluster; Crouton is left behind. The wall and Today show dinner only; breakfast and lunch show inside the Meals page and while planning the week.
 - **Admin.** Plain Mantine forms and tables at `/admin` for every module [ADM-5, ADM-6].
 - **House.** Kids use lights, scenes and speakers freely. Locks, the garage and the thermostat ask for a parent's PIN, and so does a scene that unlocks a door or opens the garage.

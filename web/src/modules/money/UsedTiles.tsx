@@ -2,7 +2,7 @@ import { AreaChart } from '@mantine/charts';
 import { Box, Flex, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, pick, Text, tileSpan, Title } from '@/shared/ds';
+import { Badge, Figure, pick, Text, tileSpan, Title } from '@/shared/ds';
 import { addDays } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { formatCents } from './amounts';
@@ -31,7 +31,11 @@ function headline(data: MoneyBudget) {
       <Stack gap="xs">
         <Flex justify="space-between">
           <Text size="sm">
-            {money ? `${formatCents(money.spent)} of ${formatCents(money.limit)}` : 'Today'}
+            {money ? (
+              <Figure value={`${formatCents(money.spent)} of ${formatCents(money.limit)}`} />
+            ) : (
+              'Today'
+            )}
           </Text>
           {money ? <Text size="sm">Today</Text> : null}
         </Flex>
@@ -58,12 +62,12 @@ function remaining(data: MoneyBudget) {
   const money = totalCents(data);
   const leftCents = money ? Math.max(0, money.limit - money.spent) : 0;
   const perDayShare = `${Math.round((left / toGo) * 10) / 10}%`;
-  const perDayAmount = money ? formatCents(leftCents / toGo) : perDayShare;
+  const perDayAmount = money ? <Figure value={formatCents(leftCents / toGo)} /> : perDayShare;
   const perDay = toGo === 0 ? undefined : perDayAmount;
   return (
     <Stack gap="md" justify="space-around" flex={1}>
       <Stack gap={0}>
-        <Title order={3}>{money ? formatCents(leftCents) : `${left}%`}</Title>
+        <Title order={3}>{money ? <Figure value={formatCents(leftCents)} /> : `${left}%`}</Title>
         <Text size="md">{`left for ${toGo} ${toGo === 1 ? 'day' : 'days'}`}</Text>
       </Stack>
       {perDay === undefined ? null : (
@@ -145,7 +149,11 @@ export function BudgetUsedTile({ size }: WidgetProperties<unknown>) {
                   <Text size="md">
                     {'At this rate the month ends at '}
                     <Text span kind="strong" inherit>
-                      {money ? formatCents((money.limit * projected) / 100) : `${projected}%`}
+                      {money ? (
+                        <Figure value={formatCents((money.limit * projected) / 100)} />
+                      ) : (
+                        `${projected}%`
+                      )}
                     </Text>
                   </Text>
                 )}

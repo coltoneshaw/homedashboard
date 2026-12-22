@@ -1,7 +1,7 @@
 import { Box, Stack } from '@mantine/core';
 import { WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
+import { Figure, ListRow, RowList, rowsForSize, Text, tileSpan } from '@/shared/ds';
 import type { MoneyBudget, MoneyCategory } from '@/lib/wire';
 import { amountWords } from './amounts';
 import { categoryWords, limitCounts } from './budgetFacts';
@@ -28,7 +28,7 @@ function CategoryRow({
       {...(withWords ? { detail: categoryWords(category.percent, gone) } : {})}
       value={
         <Text size="md" kind="strong">
-          {amounts ?? `${category.percent}%`}
+          {amounts === undefined ? `${category.percent}%` : <Figure value={amounts} />}
         </Text>
       }
     >
@@ -49,6 +49,7 @@ function CategoryRow({
 }
 
 function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
+  const worstAmounts = amountWords(worst.amounts);
   const { over, close } = limitCounts(data.categories);
   return (
     <Stack flex={1} gap="sm" justify="space-between">
@@ -57,7 +58,11 @@ function Worst({ data, worst }: { data: MoneyBudget; worst: MoneyCategory }) {
       </Text>
       <Big value={`${worst.percent}%`} small="of limit" />
       <Text size="sm" kind="strong" tone={worst.percent >= 100 ? 'attention' : 'quiet'}>
-        {amountWords(worst.amounts) ?? categoryWords(worst.percent, data.gone)}
+        {worstAmounts === undefined ? (
+          categoryWords(worst.percent, data.gone)
+        ) : (
+          <Figure value={worstAmounts} />
+        )}
       </Text>
       <Text size="sm">{`${over} over · ${close} close`}</Text>
     </Stack>

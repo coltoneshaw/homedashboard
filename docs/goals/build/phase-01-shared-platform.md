@@ -886,7 +886,7 @@ Add a paragraph to the comment block at the top of `who.go`: when a write is som
 | `shows My page and Done only while someone is here` | `Dock.test.tsx` | |
 | `reads both names while a parent acts for a kid` | `Dock.test.tsx` | "Alex for Finn" |
 | `signs a kid in by their face on the wall` | `here.test.tsx` | Tapping Finn posts `POST /session/face` with his id; his face is pressed; Done and My page appear; the address has not changed |
-| `a pad opened from one face signs in whoever the PIN belongs to` | `here.test.tsx` | Tapping Alex opens a pad titled "Alex's PIN" and the request is `{ pin }`; Alex's pad given Jo's PIN rings Jo's face |
+| `a pad opened from one face opens only for that person` | `here.test.tsx` | Tapping Alex opens a pad titled "Alex's PIN" and the request is `{ pin, personId }`; the pad signs that person in with their own PIN, and Jo's PIN typed on Alex's pad is a wrong guess |
 | `lets a parent act for a kid without posting anything` | `here.test.tsx` | Alex is here, Finn is tapped: no request; the dock reads "Alex for Finn"; `useHere().forId` is Finn's; the session is still Alex's |
 | `ends acting when the parent taps their own face` | `here.test.tsx` | |
 | `asks the other parent for their PIN` | `here.test.tsx` | Alex is here, Jo is tapped: a pad titled "Jo's PIN" |

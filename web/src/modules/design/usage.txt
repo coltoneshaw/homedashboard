@@ -73,6 +73,12 @@
 ### MarkRow
 <MarkRow marks={[{ label: 'M', state: 'done' }, { label: 'T', state: 'missed' }]} label="Workouts this week" color={alex.color} />
 
+### Trend
+<Trend values={[{ on: '2026-11-01', value: 4 }, { on: '2026-12-01', value: 9 }]} due={[{ on: '2026-11-01', value: 6 }, { on: '2026-12-01', value: 9 }]} label="Books read" format={(value) => `${value} books`} />
+
+### StepList
+<StepList steps={[{ id: 1, label: 'Pick a date', state: 'done' }, { id: 2, label: 'Book the hall', state: 'next' }]} label="Plan the party" limit={3} />
+
 ### Ladder
 <Ladder steps={[{ label: '3 mi', height: 3, state: 'done' }]} label="Half marathon training" color={jo.color} />
 

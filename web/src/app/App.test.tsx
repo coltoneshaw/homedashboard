@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Module, Session } from '@/lib/wire';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
-import { moneyBudget, personList, session } from '@/test/wireFixtures';
+import { moneyBudget, moneyKid, personList, session } from '@/test/wireFixtures';
 import { App } from './App';
 
 /**
@@ -95,5 +95,44 @@ describe('the shell and who sees a page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'A parent is signed in. Sign out' }));
     expect(await screen.findByRole('button', { name: "A parent's PIN" })).toBeVisible();
     expect(dock().queryByRole('link', { name: 'Money' })).toBeNull();
+  });
+});
+
+/**
+The server as Fi's phone sees it, writing down every board and every
+family-budget read. Every module is on, so every module's sheet is mounted
+as it is in the app.
+*/
+function asFiOnHerPhone() {
+  const boards: string[] = [];
+  const budget = vi.fn(() => moneyBudget());
+  stubApi({
+    'GET /session': () => child(),
+    'GET /modules': () => said(true),
+    'GET /people': () => personList(),
+    'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
+    'GET /notices': () => ({ notices: [] }),
+    'GET /boards/{key}': ({ path }) => {
+      boards.push(path['key'] ?? '');
+      return refuse(404, 'Nobody has arranged this board.');
+    },
+    'GET /money/budget': budget,
+    'GET /money/kid': () => moneyKid(),
+  });
+  return { boards, budget };
+}
+
+describe("a kid's own Money page in the whole app", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("asks for Fi's own board and never the parents' board or the family budget", async () => {
+    const asked = asFiOnHerPhone();
+    renderUi(<App />, { route: '/money' });
+    expect(await screen.findByRole('heading', { name: "Fi's money" })).toBeVisible();
+    expect(await screen.findByText('A little behind')).toBeVisible();
+    expect(asked.boards).toEqual(['money.kid.3']);
+    expect(asked.budget).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import type { ConnectionState, Session } from '@/lib/wire';
 import { Board } from './Board';
+import { BoardPage } from './BoardPage';
 import { resetBoards, useBoardLayout } from './boardStore';
 import { defineModule } from './module';
 import { RegistryProvider } from './RegistryProvider';
@@ -49,8 +50,13 @@ const both: readonly Placement[] = [clockAt, budgetAt];
 const onlyClock: readonly Placement[] = [clockAt];
 const onlyBudget: readonly Placement[] = [budgetAt];
 
-function connection(key: string, name: string, state: ConnectionState['state']): ConnectionState {
-  return { key, name, state };
+function connection(
+  key: string,
+  name: string,
+  state: ConnectionState['state'],
+  isSample = false,
+): ConnectionState {
+  return { key, name, state, sample: isSample };
 }
 
 const server: { states: ConnectionState[]; who: Session } = { states: [], who: session() };
@@ -65,14 +71,18 @@ function Page({ defaults }: { defaults: readonly Placement[] }) {
   );
 }
 
-function show(defaults: readonly Placement[]) {
+function BankPage({ defaults }: { defaults: readonly Placement[] }) {
+  return <BoardPage board="bank" defaults={defaults} title="Bank" />;
+}
+
+function show(defaults: readonly Placement[], Shown = Page) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={everyday}>
         <RegistryProvider modules={[bank]}>
           <MemoryRouter>
-            <Page defaults={defaults} />
+            <Shown defaults={defaults} />
           </MemoryRouter>
         </RegistryProvider>
       </ThemedMantine>
@@ -155,6 +165,24 @@ describe('widgets of a connection that is off', () => {
     expect(await screen.findByText('Nothing to show here yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Connections' })).not.toBeInTheDocument();
     expect(screen.queryByText(/YNAB/)).not.toBeInTheDocument();
+  });
+
+  it('stay, and the page says it is sample, while the connection holds only seeded rows', async () => {
+    server.states = [
+      connection('ynab', 'YNAB', 'needs_connecting', true),
+      connection('actual', 'Actual Budget', 'planned'),
+    ];
+    show(both, BankPage);
+    expect(await screen.findByText('Budget tile')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing to show here yet')).not.toBeInTheDocument();
+    expect(await screen.findByText('This is sample content')).toBeInTheDocument();
+  });
+
+  it('go again, with the sample note, once a real account is connected', async () => {
+    server.states = [connection('ynab', 'YNAB', 'connected', false)];
+    show(both, BankPage);
+    expect(await screen.findByText('Budget tile')).toBeInTheDocument();
+    expect(screen.queryByText('This is sample content')).not.toBeInTheDocument();
   });
 
   it('draw no notice while any tile is still shown', async () => {

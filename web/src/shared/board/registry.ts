@@ -20,6 +20,11 @@ export interface Registry {
   with the name of what to connect. Their placements are kept in the layout.
   */
   waiting: ReadonlyMap<string, readonly string[]>;
+  /**
+  The widgets that draw seeded sample rows because their connection is off and
+  holds nothing else, by id. A page that carries one says it is sample.
+  */
+  samples: ReadonlySet<string>;
 }
 
 /**
@@ -47,6 +52,7 @@ everywhere, and a board keeps its place (`needsModules`).
 export function createRegistry(
   all: readonly Module[],
   waiting: ReadonlyMap<string, readonly string[]> = new Map(),
+  samples: ReadonlySet<string> = new Set(),
 ): Registry {
   const ids = new Set<string>();
   const everyWidget = all.flatMap((module) => module.widgets ?? []);
@@ -71,6 +77,7 @@ export function createRegistry(
     metrics: modules.flatMap((module) => (module.metrics ? [module.metrics] : [])),
     widget: (id) => byId.get(id),
     waiting,
+    samples,
   };
 }
 
