@@ -38,12 +38,36 @@ export const notFine: readonly Check[] = [
 ];
 
 export const sampleRoomLights = [
-  { room: 'Kitchen', on: 2, total: 3 },
-  { room: 'Living room', on: 2, total: 3 },
-  { room: 'Hall', on: 0, total: 2 },
-  { room: "Boys' room", on: 0, total: 2 },
-  { room: 'Playroom', on: 0, total: 2 },
-  { room: 'Porch', on: 0, total: 1 },
+  {
+    room: 'Kitchen',
+    lights: [
+      { name: 'Ceiling', isOn: true },
+      { name: 'Over the sink', isOn: true },
+      { name: 'Under the cabinets', isOn: false },
+    ],
+  },
+  {
+    room: 'Living room',
+    lights: [
+      { name: 'Ceiling', isOn: true },
+      { name: 'Floor lamp', isOn: true },
+      { name: 'Reading lamp', isOn: false },
+    ],
+  },
+  {
+    room: 'Hall',
+    lights: [
+      { name: 'Ceiling', isOn: false },
+      { name: 'Stairs', isOn: false },
+    ],
+  },
+  {
+    room: "Boys' room",
+    lights: [
+      { name: 'Ceiling', isOn: false },
+      { name: 'Bedside', isOn: false },
+    ],
+  },
 ] as const;
 
 export const sampleScenes = ['Movie night', 'Bedtime', 'Good morning', 'Everything off'] as const;

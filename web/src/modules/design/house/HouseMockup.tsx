@@ -1,7 +1,12 @@
 import { Box, Group, SimpleGrid, Stack, Switch } from '@mantine/core';
 import {
   IconCarGarage,
-  IconCheck,
+  IconBulb,
+  IconBulbOff,
+  IconChevronDown,
+  IconChevronUp,
+  IconHomeCheck,
+  IconHomeExclamation,
   IconDoor,
   IconLock,
   IconMinus,
@@ -12,7 +17,6 @@ import {
   IconSun,
   IconTemperature,
   IconVideoOff,
-  IconX,
 } from '@tabler/icons-react';
 import { useSearchParams } from 'react-router';
 import {
@@ -54,9 +58,36 @@ const family = samplePeople.map((person) => ({
 
 const sceneIcons = [IconMovie, IconMoon, IconSun, IconPower] as const;
 
+const checkIcons = { doors: IconDoor, garage: IconCarGarage, 'left-on': IconBulb } as const;
+const shortWords = { doors: 'Doors', garage: 'Garage', 'left-on': 'Lights' } as const;
+const shortWrong = { doors: 'Unlocked', garage: 'Open', 'left-on': 'On' } as const;
+const shortFine = { doors: 'Locked', garage: 'Shut', 'left-on': 'Off' } as const;
+
 /**
-The glance: one line of three checks. Fine is the family yellow with ticks;
-not fine puts only what is wrong in coral, first and biggest.
+One round mark per check: dark with the thing's own picture when it is fine,
+coral when it is not.
+*/
+function Mark({ check, isLarge }: { check: Check; isLarge: boolean }) {
+  const id = check.id as keyof typeof checkIcons;
+  return (
+    <Stack gap="xs" align="center" flex={1}>
+      <Panel kind={check.isFine ? 'contrast' : 'urgent'} p={isLarge ? 'lg' : 'sm'} radius="xl">
+        <Icon of={checkIcons[id]} size={isLarge ? 'xl' : 'lg'} />
+      </Panel>
+      <Text kind="strong" size={isLarge ? 'lg' : 'sm'}>
+        {shortWords[id]}
+      </Text>
+      <Text tone="quiet" size={isLarge ? 'md' : 'sm'}>
+        {check.isFine ? shortFine[id] : shortWrong[id]}
+      </Text>
+    </Stack>
+  );
+}
+
+/**
+The glance: a house with a verdict on top and three round marks under it.
+Fine is one calm sentence. Not fine says what, in words, and the marks that
+are fine step back.
 */
 function Glance({ checks, isSmall = false }: { checks: readonly Check[]; isSmall?: boolean }) {
   const wrong = checks.filter((check) => !check.isFine);
@@ -64,29 +95,40 @@ function Glance({ checks, isSmall = false }: { checks: readonly Check[]; isSmall
   if (isSmall) {
     return (
       <Stack gap="xs" align="center" justify="center" flex={1} ta="center">
-        <Icon of={isFine ? IconCheck : IconX} size="xl" />
-        <Title order={2}>{isFine ? 'House is fine' : `${wrong.length} to check`}</Title>
+        <Icon of={isFine ? IconHomeCheck : IconHomeExclamation} size="xl" />
+        <Title order={3}>{isFine ? 'All good' : `${wrong.length} need you`}</Title>
       </Stack>
     );
   }
   return (
-    <Stack gap="lg" flex={1} justify="center">
-      <Group gap="md" wrap="nowrap">
-        <Icon of={isFine ? IconCheck : IconX} size="xl" />
-        <Title order={1}>{isFine ? 'The house is fine' : `${wrong.length} things to check`}</Title>
-      </Group>
+    <Stack gap="xl" flex={1} justify="center">
       <Stack gap="xs">
-        {(isFine ? checks : [...wrong, ...checks.filter((check) => check.isFine)]).map((check) => (
-          <Panel key={check.id} kind={check.isFine ? 'lane' : 'urgent'} p="md">
-            <Group gap="sm" wrap="nowrap">
-              <Icon of={check.isFine ? IconCheck : IconX} />
-              <Text size="xl" kind="strong">
-                {check.isFine ? check.fine : check.notFine}
-              </Text>
-            </Group>
-          </Panel>
-        ))}
+        <Group gap="sm" wrap="nowrap">
+          <Icon of={isFine ? IconHomeCheck : IconHomeExclamation} size="xl" />
+          <Title order={1}>{isFine ? 'All good' : `${wrong.length} need you`}</Title>
+        </Group>
+        <Text size="lg">
+          {isFine
+            ? 'Doors locked, garage shut, nothing left on.'
+            : 'The rest of the house is fine.'}
+        </Text>
       </Stack>
+      {isFine ? null : (
+        <Stack gap="sm">
+          {wrong.map((check) => (
+            <Panel key={check.id} kind="urgent" p="md">
+              <Text size="xl" kind="strong">
+                {check.notFine}
+              </Text>
+            </Panel>
+          ))}
+        </Stack>
+      )}
+      <Group gap="md" wrap="nowrap" align="flex-start">
+        {checks.map((check) => (
+          <Mark key={check.id} check={check} isLarge />
+        ))}
+      </Group>
     </Stack>
   );
 }
@@ -94,13 +136,7 @@ function Glance({ checks, isSmall = false }: { checks: readonly Check[]; isSmall
 function GlanceTile({ checks, size }: { checks: readonly Check[]; size: '1x1' | '2x2' | '2x1' }) {
   const isFine = checks.every((check) => check.isFine);
   return (
-    <Tile
-      label="House"
-      size={size}
-      tone={isFine ? 'sun' : 'plain'}
-      isRaised={!isFine}
-      {...(isFine ? {} : { badge: checks.filter((check) => !check.isFine).length })}
-    >
+    <Tile label="House" size={size} tone={isFine ? 'sun' : 'plain'} isRaised={!isFine}>
       <Glance checks={checks} isSmall={size === '1x1'} />
     </Tile>
   );
@@ -149,6 +185,80 @@ function ControlRow({
   );
 }
 
+/**
+One room of lights. The row is the whole room: its bulbs show how many are on
+(a lit bulb for each) and the switch turns them all on or off. The arrow opens
+the room to switch each light by its own name.
+*/
+function lightsSummary(on: number, total: number) {
+  if (on === 0) return 'All off';
+  if (on === total) return 'All on';
+  return `${on} on, ${total - on} off`;
+}
+
+function RoomLights({ room }: { room: (typeof sampleRoomLights)[number] }) {
+  const isOpen = room.room === 'Kitchen';
+  const onCount = room.lights.filter((light) => light.isOn).length;
+  return (
+    <Panel kind="lane" p="sm">
+      <Stack gap="sm">
+        <Group wrap="nowrap" gap="md">
+          <Stack gap={0} flex={1}>
+            <Text kind="strong" size="lg">
+              {room.room}
+            </Text>
+            <Text size="sm" tone="quiet">
+              {lightsSummary(onCount, room.lights.length)}
+            </Text>
+          </Stack>
+          <Group gap="xs" wrap="nowrap">
+            {room.lights.map((light) => (
+              <Icon
+                key={light.name}
+                of={light.isOn ? IconBulb : IconBulbOff}
+                {...(light.isOn ? {} : { tone: 'quiet' as const })}
+              />
+            ))}
+          </Group>
+          <Switch
+            size="lg"
+            color="sun"
+            checked={onCount > 0}
+            readOnly
+            aria-label={`${room.room} lights`}
+          />
+          <IconButton
+            label={isOpen ? 'Hide the lights' : 'Show each light'}
+            icon={isOpen ? IconChevronUp : IconChevronDown}
+          />
+        </Group>
+        {isOpen ? (
+          <Stack gap="xs" pl="md">
+            {room.lights.map((light) => (
+              <Group key={light.name} justify="space-between" wrap="nowrap">
+                <Group gap="sm" wrap="nowrap">
+                  <Icon
+                    of={light.isOn ? IconBulb : IconBulbOff}
+                    {...(light.isOn ? {} : { tone: 'quiet' as const })}
+                  />
+                  <Text>{light.name}</Text>
+                </Group>
+                <Switch
+                  size="md"
+                  color="sun"
+                  checked={light.isOn}
+                  readOnly
+                  aria-label={light.name}
+                />
+              </Group>
+            ))}
+          </Stack>
+        ) : null}
+      </Stack>
+    </Panel>
+  );
+}
+
 function HousePageBody({ checks }: { checks: readonly Check[] }) {
   return (
     <TileGrid columns={{ base: 1, md: 4 }} wallColumns={6} rows="fit">
@@ -183,25 +293,27 @@ function HousePageBody({ checks }: { checks: readonly Check[] }) {
       <Tile label="Scenes" hint="One tap sets the house" size="2x1">
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           {sampleScenes.map((name, index) => (
-            <Button key={name} kind="quiet" leftSection={<Icon of={sceneIcons[index] ?? IconPower} />}>
+            <Button
+              key={name}
+              kind="quiet"
+              leftSection={<Icon of={sceneIcons[index] ?? IconPower} />}
+            >
               {name}
             </Button>
           ))}
         </SimpleGrid>
       </Tile>
-      <Tile label="Lights" hint="4 of 13 on" size="2x2">
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+      <Tile
+        label="Lights"
+        hint="4 on right now"
+        size="2x2"
+        actions={<Button kind="quiet">All off</Button>}
+      >
+        <Stack gap="sm">
           {sampleRoomLights.map((room) => (
-            <Switch
-              key={room.room}
-              size="lg"
-              color="sun"
-              label={`${room.room} (${room.on} of ${room.total})`}
-              checked={room.on > 0}
-              readOnly
-            />
+            <RoomLights key={room.room} room={room} />
           ))}
-        </SimpleGrid>
+        </Stack>
       </Tile>
       <Tile label="Speakers" hint="1 playing" size="2x1">
         <Stack gap="xs">
@@ -234,34 +346,30 @@ function HousePageBody({ checks }: { checks: readonly Check[] }) {
 type Who = 'kid' | 'parent';
 
 /**
-The PIN step over the House page: what the pad says, who is asking, and what
-happens after.
+The PIN step over the House page. The title says what is about to happen as a
+question, the line under says what is needed in plain words, and anyone can
+cancel.
 */
 function PinStep({ who, what, isScene = false }: { who: Who; what: string; isScene?: boolean }) {
   const person = who === 'kid' ? samplePeople[3] : samplePeople[1];
   return (
-    <Dialog opened onClose={() => undefined} centered size="md" title={`${what} needs a parent's PIN`}>
+    <Dialog opened onClose={() => undefined} centered size="md" title={`${what}?`}>
       <Stack gap="md" align="center">
-        <Group gap="sm">
+        <Group gap="sm" wrap="nowrap">
           <PersonAvatar name={person.name} color={person.color} size="sm" />
           <Text>
             {who === 'kid'
-              ? `${person.name}, ask a parent to type theirs.`
-              : `${person.name}, type your PIN.`}
+              ? "That one's for a grown-up. Ask Mom or Dad to type their PIN."
+              : 'Type your PIN to go ahead.'}
           </Text>
         </Group>
         {isScene ? (
-          <Callout kind="info" title="This scene also unlocks the back door">
-            Lights and speakers set straight away. The door waits for the PIN.
+          <Callout kind="info" title="Lights and music start now">
+            The back door stays locked until a grown-up types their PIN.
           </Callout>
         ) : null}
         <PinPad onComplete={() => undefined} />
-        <Group>
-          <Button kind="quiet">Not now</Button>
-          {who === 'kid' ? (
-            <Badge tone="plain">Lights, scenes and speakers need no PIN</Badge>
-          ) : null}
-        </Group>
+        <Button kind="quiet">Cancel</Button>
       </Stack>
     </Dialog>
   );
@@ -333,19 +441,15 @@ export function HouseMockup() {
         <PageBar
           title={view.startsWith('glance') ? 'Today' : 'House'}
           actions={
-            view.startsWith('pin') ? (
-              <Badge tone="plain">Signed in as the wall</Badge>
-            ) : (
-              <Box />
-            )
+            view.startsWith('pin') ? <Badge tone="plain">Signed in as the wall</Badge> : <Box />
           }
         />
       }
     >
       {body}
-      {view === 'pin-kid' ? <PinStep who="kid" what="Opening the garage" /> : null}
-      {view === 'pin-parent' ? <PinStep who="parent" what="Unlocking the front door" /> : null}
-      {view === 'pin-scene' ? <PinStep who="kid" what="Good morning" isScene /> : null}
+      {view === 'pin-kid' ? <PinStep who="kid" what="Open the garage" /> : null}
+      {view === 'pin-parent' ? <PinStep who="parent" what="Unlock the front door" /> : null}
+      {view === 'pin-scene' ? <PinStep who="kid" what="Start Good morning" isScene /> : null}
     </WallScreen>
   );
 }
