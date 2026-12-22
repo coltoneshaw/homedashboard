@@ -106,7 +106,8 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/money.category.c-eating",
 		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}}), http.StatusOK)
 	child, _ := read(env.AsPerson(t, fi))
-	if len(child.Went) != 1 || child.Went[0].Name != "Eating out" || child.Went[0].Percent != 100 ||
+	// Where the month's money went is the family's, whoever was given one category of it.
+	if len(child.Went) != 0 ||
 		child.Spending[4].Percent != 100 || child.Spending[1].Percent != 0 || len(child.Savings) != 0 {
 		t.Fatalf("a child is sent only what they were given: %+v", child)
 	}

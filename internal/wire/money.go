@@ -229,3 +229,73 @@ type MoneyCategoryKindInput struct {
 	// Kind is spending, building, or target to leave it to its target.
 	Kind string `json:"kind" enum:"target,spending,building" tstype:"'target' | 'spending' | 'building'"`
 }
+
+// MoneyKid is the answer from GET /api/v1/money/kid: what a child is sent on
+// their Money screen, as shares and words. Never an amount, and nothing of
+// a sibling's or of the family's budget: only their own saving goal, their
+// own spending money and the goals the whole family shares.
+type MoneyKid struct {
+	// Goal is the building-up category a parent gave this child. Left out
+	// when they have none.
+	Goal *MoneyKidGoal `json:"goal,omitempty"`
+	// Spending is the spending category a parent gave this child. Left out
+	// when they have none.
+	Spending *MoneyKidSpending `json:"spending,omitempty"`
+	// Family are the building-up categories a parent showed to everyone.
+	Family []MoneyKidFamilyGoal `json:"family"`
+	// Gone is how much of this month has passed, 0 to 100, and DaysLeft how
+	// many days of it are left, today included.
+	Gone     int `json:"gone" minimum:"0" maximum:"100"`
+	DaysLeft int `json:"daysLeft" minimum:"0" maximum:"31"`
+}
+
+// MoneyKidGoal is a child's own saving goal.
+type MoneyKidGoal struct {
+	Name string `json:"name"`
+	// Percent is how far toward the target, 0 to 100.
+	Percent int `json:"percent" minimum:"0" maximum:"100"`
+	// Pace is where the goal would be today if it kept to its plan, 0 to 100.
+	Pace int `json:"pace" minimum:"0" maximum:"100"`
+	// Words say how it is going and never scold: "Ahead of plan", "On
+	// track", "A little behind" or "Reached".
+	Words string `json:"words" enum:"Ahead of plan,On track,A little behind,Reached" tstype:"'Ahead of plan' | 'On track' | 'A little behind' | 'Reached'"`
+	// DoneBy is the first day of the month it is done at the pace so far.
+	// Left out when it is already done or is not moving.
+	DoneBy *string `json:"doneBy,omitempty" format:"date"`
+	// Climb is how far along it was at the end of each of the last six
+	// months, the oldest first.
+	Climb []MoneyMonth `json:"climb"`
+	// Streak is how many months in a row, ending this month, something was
+	// set aside; LastSix is whether each of the last six months had, the
+	// oldest first.
+	Streak  int    `json:"streak" minimum:"0"`
+	LastSix []bool `json:"lastSix"`
+}
+
+// MoneyKidSpending is a child's own spending money.
+type MoneyKidSpending struct {
+	// Left is how much of this month's spending money is left, 0 to 100.
+	Left int `json:"left" minimum:"0" maximum:"100"`
+	// Words say how it is going and never scold: "Room to spare", "Some
+	// left", "Nearly gone" or "All used up".
+	Words string `json:"words" enum:"Room to spare,Some left,Nearly gone,All used up" tstype:"'Room to spare' | 'Some left' | 'Nearly gone' | 'All used up'"`
+	// BuysThisWeek is how many buys there were this week; BuysByDay is how
+	// many on each day, Monday first. Counts, never amounts.
+	BuysThisWeek int   `json:"buysThisWeek" minimum:"0"`
+	BuysByDay    []int `json:"buysByDay"`
+	// KeptByMonth is how much was left over at the end of each earlier
+	// month (up to six), the oldest first, 0 to 100.
+	KeptByMonth []MoneyMonth `json:"keptByMonth"`
+}
+
+// MoneyKidFamilyGoal is a goal the whole family shares.
+type MoneyKidFamilyGoal struct {
+	// ID is "money.category.<the budget's own id>".
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Percent is how far toward the target, 0 to 100.
+	Percent int `json:"percent" minimum:"0" maximum:"100"`
+	// Words say how far along it is: "Just starting", "Getting there", "On
+	// track", "Almost there" or "Reached".
+	Words string `json:"words" enum:"Just starting,Getting there,On track,Almost there,Reached" tstype:"'Just starting' | 'Getting there' | 'On track' | 'Almost there' | 'Reached'"`
+}

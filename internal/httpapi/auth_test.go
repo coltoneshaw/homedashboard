@@ -212,7 +212,9 @@ func TestEveryOperationEnforcesItsCapability(t *testing.T) {
 // forbiddenInHandler lists the 403s that come from a handler's own rule and
 // not from the capability: a PIN needs a device under it.
 func forbiddenInHandler(operationID string, p auth.Principal) bool {
-	return operationID == "start-pin-session" && p.Kind == auth.KindService
+	return operationID == "start-pin-session" && p.Kind == auth.KindService ||
+		// A kid's Money is for a kid signed in as themselves, and no one else.
+		operationID == "get-money-kid" && !p.Kid()
 }
 
 func TestRefusalsSayWhy(t *testing.T) {

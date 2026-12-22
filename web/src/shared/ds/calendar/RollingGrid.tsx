@@ -37,6 +37,12 @@ interface RollingGridProperties {
   onPick?: (id: string) => void;
 }
 
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthName(date: string): string {
+  return months[Number(date.slice(5, 7)) - 1] ?? '';
+}
+
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
@@ -72,6 +78,11 @@ export function RollingGrid({ weeks, events, onPick }: RollingGridProperties) {
             <Text size="sm" kind="strong">
               {day.day}
             </Text>
+            {day.day === 1 ? (
+              <Text size="xs" tone="quiet" className={pick(classes, 'month')}>
+                {monthName(day.date)}
+              </Text>
+            ) : null}
             {events
               .filter((event) => event.date === day.date)
               .map((event) => {
@@ -80,7 +91,10 @@ export function RollingGrid({ weeks, events, onPick }: RollingGridProperties) {
                   <>
                     <span className={pick(classes, 'title')}>{event.title}</span>
                     {event.tag === undefined ? null : (
-                      <span className={pick(classes, 'tag')}>{event.tag}</span>
+                      <>
+                        <span className={pick(classes, 'tag')}>{event.tag}</span>
+                        <span className={pick(classes, 'dot')} aria-hidden="true" />
+                      </>
                     )}
                   </>
                 );

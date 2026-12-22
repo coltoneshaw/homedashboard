@@ -1,5 +1,7 @@
 /* An event on two calendars: both people's colours, side by side. */
-.merged {
+.merged.merged {
+  border: var(--wall-border-width) solid var(--wall-border);
+  border-radius: var(--mantine-radius-xl);
   background-image: linear-gradient(90deg, var(--half-from) 50%, var(--half-to) 50%);
 }
 
@@ -32,10 +34,12 @@
   letter-spacing: 0.1em;
 }
 
-/* A narrow cell (the phone) has room for the title or the tag, not both. The
-   title wins: the two colours already say whose it is, and the sheet lists them. */
+/* A narrow cell (the phone) keeps the tag, so a merged event is still marked: it
+   tightens, and the title gives way (the sheet has the full words). */
 @container (max-width: 7em) {
   .tag {
-    display: none;
+    padding-inline: 0;
+    letter-spacing: 0;
+    font-size: var(--mantine-font-size-xs);
   }
 }
