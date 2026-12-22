@@ -119,6 +119,7 @@ type event struct {
 	PersonID *int64
 	Shows    string
 	CanWrite bool
+	FeedName string
 }
 
 // guest is someone invited to an event, and what they answered: yes, no,
@@ -130,13 +131,13 @@ type guest struct {
 
 // shownEventColumns are an event with what its feed says about showing it.
 const shownEventColumns = `e.id, e.feed_id, e.outside_ref, e.etag, e.series_ref, e.title, e.starts_at, e.ends_at, e.all_day,
-	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests`
+	f.person_id, f.shows, f.can_write AND f.account_id IS NOT NULL, e.location, e.notes, e.link, e.guests, f.name`
 
 func scanShownEvent(row store.Row) (event, error) {
 	var e event
 	var guests []byte
 	if err := row.Scan(&e.ID, &e.FeedID, &e.Ref, &e.Etag, &e.SeriesRef, &e.Title, &e.StartsAt, &e.EndsAt, &e.AllDay,
-		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests); err != nil {
+		&e.PersonID, &e.Shows, &e.CanWrite, &e.Location, &e.Notes, &e.Link, &guests, &e.FeedName); err != nil {
 		return e, err
 	}
 	if json.Unmarshal(guests, &e.Guests) != nil {

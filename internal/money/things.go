@@ -11,6 +11,10 @@ import (
 const (
 	budgetThing   = "money.budget"
 	accountsThing = "money.accounts"
+	// ledgerThing is the transactions and what is scheduled: who is paid
+	// and when. It holds no category, so giving a child a category never
+	// shows them where the family's money goes.
+	ledgerThing = "money.ledger"
 )
 
 // groupThing names a group of categories, by the budget's own id for it:
@@ -38,8 +42,9 @@ func chainOf(ref, groupRef string) []string {
 func (c *namedCategory) chain() []string { return chainOf(c.Ref, c.GroupRef) }
 
 // Things are the budget as the budget app arranges it (its groups, and the
-// categories in each) and the accounts. Every one is the parents' alone
-// until a parent gives it to someone: a child's own category, say.
+// categories in each), the transactions and bills, and the accounts. Every
+// one is the parents' alone until a parent gives it to someone: a child's
+// own category, say.
 func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 	categories, err := listCategoryNames(ctx, s.deps.DB)
 	if err != nil {
@@ -64,7 +69,7 @@ func (s *Service) Things(ctx context.Context) ([]home.Thing, error) {
 		}
 		out = append(out, home.Thing{ID: in[0], Name: c.Name, Parent: in[1]})
 	}
-	out = append(out, home.Thing{ID: accountsThing, Name: "Accounts"})
+	out = append(out, home.Thing{ID: ledgerThing, Name: "Transactions and bills"}, home.Thing{ID: accountsThing, Name: "Accounts"})
 	for i := range accounts {
 		if !accounts[i].Closed {
 			out = append(out, home.Thing{ID: accountThing(accounts[i].Ref), Name: accounts[i].Name, Parent: accountsThing})

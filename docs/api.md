@@ -226,6 +226,7 @@ A module's backend is one or more services, listed under the module in `modules.
 | `Seed(ctx, *seed.Env) error` | sample rows for `make seed`, through the store only |
 | `Handle(ctx, events.Event) error` | every event, before the screens hear it |
 | `Integrations() []home.Integration` | the outside systems it uses, shown in Admin and reached with `kit.Connect`; one that declares a `Sync` gets its job, log and failure notice from the platform (`docs/integrations.md`) |
+| `GoalOffers() []home.GoalOffer` | things that can become goals, and the numbers for them (`docs/building-a-module.md`, "Offering something as a goal"; the seam is `docs/goals/architecture/04-plugin-seam.md`) |
 | `home.TodoSource` | things for people to do, in the shared list and the left counts |
 | `home.DateContributor` | dates on the calendar |
 | `home.EventSource`, `WeatherSource`, `DinnerSource`, `GoalSource`, `ChoreSource`, `YearSource` | what Today and the other shared screens read |

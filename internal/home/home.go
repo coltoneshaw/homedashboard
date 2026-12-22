@@ -76,6 +76,9 @@ type Sources struct {
 	// Integrations are the outside systems the modules declared, each with
 	// the id of its module.
 	Integrations []Integration
+	// GoalOffers are the things modules offer as goals, each with the id of
+	// its module.
+	GoalOffers []GoalOffer
 	// Visibles are the services with things a parent can show or hide, each
 	// with the id of its module.
 	Visibles []ModuleThings
@@ -183,6 +186,19 @@ type Event struct {
 	Kind      string
 	DayLabel  string
 	TimeLabel string
+	// Sources are the calendars the event is on, by person then feed. Empty
+	// for a date another feature contributes.
+	Sources []EventFeed
+}
+
+// EventFeed is one calendar an event is on. Name is "Busy" for a calendar
+// that shows only its times.
+type EventFeed struct {
+	// EntryID is the stored entry this copy came from. Server only, never on the wire.
+	EntryID  int64
+	FeedID   int64
+	Name     string
+	PersonID int64
 }
 
 // EventSource is the calendar: stored entries expanded, masked for the
@@ -206,6 +222,31 @@ type Weather struct {
 	// Text is the finished pill text, or "Weather not connected".
 	Text       string
 	ObservedAt time.Time
+
+	// The richer reading the weather tile shows. Zero when the source has
+	// only the pill's fields.
+	FeelsF      int
+	Sky         string // "sun", "cloud" or "rain"
+	LowF        int
+	WindMph     int
+	HumidityPct int
+	RainPct     int
+	Hours       []WeatherHour
+	Days        []WeatherDay
+}
+
+// WeatherHour is one step of today's forecast.
+type WeatherHour struct {
+	At    time.Time
+	Sky   string
+	TempF int
+}
+
+// WeatherDay is one day after today in the forecast.
+type WeatherDay struct {
+	Date        dates.Date
+	Sky         string
+	HighF, LowF int
 }
 
 // WeatherSource is where the weather comes from.

@@ -43,6 +43,7 @@ describe('AdminPage', () => {
       'Meals',
       'Goals',
       'Our year',
+      'Money',
       'Tasks',
       'Modules',
       'Notices',

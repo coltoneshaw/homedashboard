@@ -69,12 +69,8 @@ func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, err
 	if in.End.Before(in.Start) {
 		return out, kit.Invalid("It cannot end before it starts.")
 	}
-	if in.Repeats != "" {
-		rule := "RRULE:FREQ=" + strings.ToUpper(in.Repeats)
-		if in.RepeatCount > 0 {
-			rule += ";COUNT=" + strconv.Itoa(in.RepeatCount)
-		}
-		out.Recurrence = []string{rule}
+	if repeats(in) {
+		out.Recurrence = []string{ruleOf(in)}
 		out.Start.TimeZone, out.End.TimeZone = loc.String(), loc.String()
 	}
 	if in.IsAllDay {
@@ -86,6 +82,82 @@ func asGoogle(in *wire.CalendarEventInput, loc *time.Location) (googleWrite, err
 	starts, ends := in.Start.Format(time.RFC3339), in.End.Format(time.RFC3339)
 	out.Start.DateTime, out.End.DateTime = &starts, &ends
 	return out, nil
+}
+
+// repeats is true when an event is asked to repeat. "never" is asked to
+// stop, which an event that does not repeat already has.
+func repeats(in *wire.CalendarEventInput) bool {
+	return in.Repeats != "" && in.Repeats != repeatsNever
+}
+
+const repeatsNever = "never"
+
+// ruleOf is the RRULE for a repeat and a count.
+func ruleOf(in *wire.CalendarEventInput) string {
+	rule := "RRULE:FREQ=" + strings.ToUpper(in.Repeats)
+	if in.RepeatCount > 0 {
+		rule += ";COUNT=" + strconv.Itoa(in.RepeatCount)
+	}
+	return rule
+}
+
+// repeatOf reads how an event repeats from the rules Google has for it:
+// only a plain daily, weekly, monthly or yearly rule, with or without a
+// count, is something the form can show. Anything else says nothing.
+func repeatOf(recurrence []string) (every string, count int) {
+	if len(recurrence) != 1 {
+		return "", 0
+	}
+	rule, ok := strings.CutPrefix(recurrence[0], "RRULE:")
+	if !ok {
+		return "", 0
+	}
+	for part := range strings.SplitSeq(rule, ";") {
+		key, value, _ := strings.Cut(part, "=")
+		switch key {
+		case "FREQ":
+			every = map[string]string{"DAILY": "daily", "WEEKLY": "weekly", "MONTHLY": "monthly", "YEARLY": "yearly"}[value]
+		case "COUNT":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 2 || n > 730 {
+				return "", 0
+			}
+			count = n
+		case "INTERVAL":
+			if value != "1" {
+				return "", 0
+			}
+		default:
+			return "", 0
+		}
+	}
+	if every == "" {
+		return "", 0
+	}
+	return every, count
+}
+
+// seriesRepeat is how the repeating event an occurrence belongs to
+// repeats, as Google has it now. Nothing when Google cannot be asked: the
+// details are worth showing without it.
+func (s *Service) seriesRepeat(ctx context.Context, e *event) (every string, count int) {
+	f, err := getFeed(ctx, s.deps.DB, e.FeedID)
+	if err != nil || f.AccountID == nil {
+		return "", 0
+	}
+	readers, err := s.readers(ctx)
+	if err != nil {
+		return "", 0
+	}
+	conn, err := kit.ConnectAs(ctx, s.deps, Google, readers[*f.AccountID])
+	if err != nil {
+		return "", 0
+	}
+	var series googleEvent
+	if err := conn.JSON(ctx, outside.Call{URL: eventsAddress(&f) + "/" + url.PathEscape(e.SeriesRef)}, &series); err != nil {
+		return "", 0
+	}
+	return repeatOf(series.Recurrence)
 }
 
 // keep saves what Google answered with and returns it as the wall shows it.
@@ -139,7 +211,7 @@ func (s *Service) addEvent(ctx context.Context, in *addEventInput) (*eventOutput
 	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPost, URL: eventsAddress(&f), Body: body}, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: add event: %w", err)))
 	}
-	if in.Body.Repeats != "" {
+	if repeats(&in.Body) {
 		return s.keepSeries(ctx, &f, &got)
 	}
 	out, err := s.keep(ctx, &f, &got, local)
@@ -205,11 +277,37 @@ func (s *Service) getEvent(ctx context.Context, in *kit.IDPath) (*eventDetailOut
 	if !sight.Can(true, feedThing(e.FeedID), feedsThing) {
 		return nil, kit.Fail(ctx, s.deps.Log, store.ErrNotFound)
 	}
-	shownAs := shown(&e, local)
+	// The same event on other calendars the viewer sees is this one too.
+	near, err := listShownEvents(ctx, s.deps.DB, e.StartsAt, e.EndsAt.Add(time.Millisecond))
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	mine := shown(&e, local)
+	key := keyOf(&mine)
+	var seen []home.Event
+	keptBy := map[string]*event{}
+	for i := range near {
+		if !sight.Can(true, feedThing(near[i].FeedID), feedsThing) {
+			continue
+		}
+		as := shown(&near[i], local)
+		if near[i].ID == e.ID || keyOf(&as) == key {
+			seen = append(seen, as)
+			keptBy[as.ID] = &near[i]
+		}
+	}
+	shownAs := mine
+	chosen := &e
+	if m := mergedHolding(mergeSame(seen), e.ID); m != nil {
+		shownAs, chosen = *m, keptBy[m.ID]
+	}
 	out := wire.CalendarEventDetail{Event: toWireEvent(&shownAs), Guests: []wire.CalendarGuest{}}
+	if !shownAs.Masked && chosen.SeriesRef != "" {
+		out.Repeats, out.RepeatCount = s.seriesRepeat(ctx, chosen)
+	}
 	if !shownAs.Masked {
-		out.Location, out.Notes, out.Link = e.Location, e.Notes, e.Link
-		for _, g := range e.Guests {
+		out.Location, out.Notes, out.Link = chosen.Location, chosen.Notes, chosen.Link
+		for _, g := range chosen.Guests {
 			out.Guests = append(out.Guests, wire.CalendarGuest{Name: g.Name, Response: g.Response})
 		}
 	}
@@ -244,8 +342,8 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if in.Body.Repeats != "" {
-		return nil, kit.Invalid("How an event repeats is set when it is added.")
+	if in.Body.Repeats != "" && e.SeriesRef != "" && !in.Series {
+		return nil, kit.Invalid("How an event repeats is changed for every occurrence, not one. Change the whole series.")
 	}
 	moving := in.Body.FeedID != 0 && in.Body.FeedID != e.FeedID
 	if moving && e.SeriesRef != "" {
@@ -271,6 +369,14 @@ func (s *Service) setEvent(ctx context.Context, in *setEventInput) (*eventOutput
 	call := outside.Call{Method: http.MethodPatch, URL: eventsAddress(&f) + "/" + url.PathEscape(e.Ref), Body: body}
 	if err := conn.JSON(ctx, call, &got); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change event: %w", err)))
+	}
+	if repeats(&in.Body) {
+		// It now repeats from here. Google writes it out as occurrences
+		// named by when each starts, so the single event kept is let go.
+		if _, err := deleteEvent(ctx, s.deps.DB, f.ID, e.Ref); err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
+		return s.keepSeries(ctx, &f, &googleEvent{ID: e.Ref})
 	}
 	out, err := s.keep(ctx, &f, &got, local)
 	if err != nil {
@@ -358,6 +464,12 @@ func (s *Service) setSeries(
 	}
 	body := googleSeriesWrite{Summary: in.Title}
 	body.Location, body.Description = details(in, e)
+	if repeats(in) {
+		body.Recurrence = &[]string{ruleOf(in)}
+	} else if in.Repeats == repeatsNever {
+		var none []string
+		body.Recurrence = &none
+	}
 
 	day := func(t time.Time) dates.Date { return dates.In(t, local.Loc) }
 	moved := in.IsAllDay != wasAllDay || !in.Start.Equal(was) || !in.End.Equal(wasEnd)
@@ -383,15 +495,25 @@ func (s *Service) setSeries(
 		when.Start.TimeZone, when.End.TimeZone = zone, zone
 		body.Start, body.End = &when.Start, &when.End
 	}
-	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address + url.PathEscape(e.SeriesRef), Body: body}, nil); err != nil {
+	var changed googleEvent
+	if err := conn.JSON(ctx, outside.Call{Method: http.MethodPatch, URL: address + url.PathEscape(e.SeriesRef), Body: body}, &changed); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, refusedWords(fmt.Errorf("calendar: change series: %w", err)))
 	}
-	if moved {
+	if moved || in.Repeats != "" {
 		// Google names an occurrence by when it starts, so each comes back
 		// under a new name: the ones kept under the old are let go first.
 		if _, err := deleteSeries(ctx, s.deps.DB, f.ID, e.SeriesRef); err != nil {
 			return nil, kit.Fail(ctx, s.deps.Log, err)
 		}
+	}
+	if in.Repeats == repeatsNever {
+		// It no longer repeats: Google answered with the one event that is
+		// left, which is the first of them.
+		out, err := s.keep(ctx, f, &changed, local)
+		if err != nil {
+			return nil, kit.Fail(ctx, s.deps.Log, err)
+		}
+		return out, nil
 	}
 	return s.keepSeries(ctx, f, &googleEvent{ID: e.SeriesRef})
 }

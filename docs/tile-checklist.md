@@ -1,0 +1,80 @@
+# The tile checklist
+
+Every tile in every module passes this before its module is done. It is the "shared tile checklist" in the plan's definition of done. It came out of the Money tiles (PR #40) and the audit in [`shared-parts-audit.md`](shared-parts-audit.md). How to build a tile is in [`widgets.md`](widgets.md); this says how to know it is finished.
+
+`web/src/app/tileChecklist.test.tsx` runs the checkable parts on every tile in `make check` (ids, sizes, settings that never throw, the gallery preview, and each size drawn while loading, with the server down and with the screen locked). Passing it is necessary, not enough: the reviewer still ticks the rest.
+
+A reviewer ticks each line against the tile, not against the module. A line that does not apply is marked "n/a" with the reason in the PR, never left out.
+
+## 1. Declared once
+
+- [ ] One `defineWidget`, listed in the module's `widgets`, with `make catalogue` run and `docs/catalogue.json` committed.
+- [ ] The id starts with the module's id. No import from another module.
+- [ ] The tile is one `WidgetTile`. It names no colour, theme or pixel size; it uses `owner` and `emphasis`.
+- [ ] Data comes from a hook over a server endpoint. No `sampleStore`, no made-up content in the browser.
+- [ ] No money amounts or payees on a wall tile (design rule). Shares, bars, counts and words only.
+
+## 2. Sizes
+
+- [ ] `sizes` lists only shapes the tile really draws well. The first is the one it starts in.
+- [ ] It reads `size` and leaves detail out when small (rows shown, hint, secondary text). A list says "And N more" instead of overflowing.
+- [ ] Drawn at every size it lists, none clips, overlaps or scrolls inside the tile.
+- [ ] It also holds up when `TileGrid` scales it for a grid cell (4 to 8 across).
+
+## 3. Settings
+
+- [ ] Settings are `fieldSettings` fields, or a hand-written `parse` plus `Settings` panel when a field cannot say it.
+- [ ] `parse` never throws; a stored value that is stale or wrong falls back to the default.
+- [ ] A tile with nothing to set uses `noSettings`.
+- [ ] A tile that is "one for each thing" uses `useChoices`; a note-like tile uses `isRepeatable`.
+- [ ] The tile redraws as the answers change in the settings panel, and leaving without Save keeps nothing.
+- [ ] A linked tile (`follow`) works when the link is empty, gone, or to something the reader is not sent.
+
+## 4. The five states
+
+Drawn through `WidgetTile`'s `query` so every tile looks the same. Each has a test.
+
+- [ ] **Loading**: the shared "Loading" notice.
+- [ ] **Error**: the shared "This did not load" notice with Try again, and the server's message.
+- [ ] **Empty**: `isEmpty`, `emptyTitle` and `emptyDetail` say what is empty and what to do about it. "Nothing" is not an answer.
+- [ ] **Not connected**: a tile that needs an outside system whose key or account is not in shows the `not-connected` notice, says what to connect and where, and goes live when the key arrives without a code change. It is not the error state and not an empty list.
+- [ ] **Not shown to this reader**: the server sends a reader only what they may see (`docs/visibility.md`). The tile says "Not shown here" and never hints at what is hidden.
+
+## 5. Locked behind PIN
+
+- [ ] A tile only parents should see sets `isParentsOnly` and sits on a board with `isParentsBoard`.
+- [ ] The endpoint behind it enforces the same (`auth.CapParent` or `kit.Sees`). The browser flag is only for the gallery; the server is what refuses.
+- [ ] An action only parents may do is `isForParents: true` and asks for the PIN on the wall.
+- [ ] With the screen locked (a 423 from the server) or a kid signed in, the tile shows nothing private and nothing broken. It does not show the generic error.
+- [ ] Tested as a parent, as a kid, and on a locked wall.
+
+## 6. The gallery
+
+- [ ] A tile whose content is fetched gives `Preview` with made-up content, so the gallery never waits and never shows the family's own things.
+- [ ] A tile a parent fills in starts empty and gives `preview` settings.
+- [ ] The name in the gallery says what the tile is for, in a few words a parent would use.
+
+## 7. Wall and phone
+
+- [ ] Checked at wall (2560 x 1440), laptop (1440 x 900) and phone size against the approved design, with the three screenshots in the PR.
+- [ ] On a phone tiles stack and draw as they are: text wraps, touch targets are at least the design system's size, nothing needs hover.
+- [ ] Readable from across the room on the wall: figures and the one thing that matters are large; coral only for "needs attention".
+- [ ] Both colour schemes and at least one theme preset look right.
+
+## 8. Accessible
+
+- [ ] Bars, lists and marks have an accessible label that says the same as the picture (`PaceBar label`, `role="list"`).
+- [ ] State is never colour alone: "Over" is a word as well as coral.
+- [ ] Every control has a name that says what it does and to which tile.
+
+## 9. Tests
+
+- [ ] A test per state in section 4, plus the sizes in section 2, through `renderUi` and `stubApi`.
+- [ ] A test through `renderModule` that adds the tile to a board, sets it and sees what a person sees.
+- [ ] The server endpoint has an HTTP test for who sees what.
+- [ ] The module's end-to-end test opens the board in a real browser at wall and phone size.
+- [ ] `make check` passes.
+
+## What is not yet possible to pass
+
+Some lines cannot be met with today's shared parts. The gaps are listed in [`shared-parts-audit.md`](shared-parts-audit.md), each as its own task. Until a gap is fixed, the module does the line by hand and says so in the PR, so the fix can remove it later.

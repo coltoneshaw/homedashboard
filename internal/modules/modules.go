@@ -9,6 +9,8 @@
 //   - Jobber: its background jobs, which rest while the module is off.
 //   - home.Integrator: the outside systems it uses. One that declares a
 //     Sync gets its job from here too.
+//   - home.GoalOfferer: the things it has that can become goals, and the
+//     numbers for them.
 //   - Seeder: its sample rows.
 //   - Starter and Stopper: what it does when its module comes on and goes
 //     off, at boot, at shutdown and when a parent flips the switch.
@@ -35,6 +37,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/calendar"
 	"github.com/coltoneshaw/homedashboard/internal/chores"
 	"github.com/coltoneshaw/homedashboard/internal/events"
+	"github.com/coltoneshaw/homedashboard/internal/feeds"
 	"github.com/coltoneshaw/homedashboard/internal/goals"
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -256,12 +259,17 @@ func New(deps home.Deps) *Registry {
 			Pages:    []Page{{Path: "/me/:personId"}},
 			Services: []any{tasks.New(deps.For("me"))},
 		},
-		{ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress."},
+		{
+			ID: "basics", Name: "Basic tiles", About: "Tiles a parent fills in: a note, a countdown, a number, progress, news headlines and stock prices.",
+			Services: []any{feeds.New(deps.For("basics"))},
+		},
 		{
 			ID: "design", Name: "Design system", About: "The page that shows every part the wall is built from.",
 			Pages: []Page{
 				{Path: "/design"},
 				{Path: "/design/widgets", Key: "widgets", Name: "Widget playground", Under: "/design"},
+				{Path: "/design/mockups/tile-states", Key: "tile-states", Name: "Tile states mockup", Under: "/design"},
+				{Path: "/design/mockups/phone", Key: "phone", Name: "Phone mockup", Under: "/design"},
 			},
 		},
 		{
@@ -328,6 +336,15 @@ func (r *Registry) connect() {
 				for i := range declared {
 					declared[i].Module = m.ID
 					src.Integrations = append(src.Integrations, declared[i])
+				}
+			}
+			if v, ok := svc.(home.GoalOfferer); ok {
+				offered := v.GoalOffers()
+				for i := range offered {
+					// A copy: the service's own list keeps no module.
+					offer := offered[i]
+					offer.Module = m.ID
+					src.GoalOffers = append(src.GoalOffers, offer)
 				}
 			}
 			if v, ok := svc.(events.Sink); ok && r.deps.Bus != nil {

@@ -8,6 +8,8 @@ Every wall screen is a **board**. A board is an ordered list of **tiles**. Each 
 
 ## 2. Decided (interview, 2026-12-14)
 
+The 22 December answers supersede this table where they differ: parent-made boards are in for the 28th (not later), and "time to leave" is the first interrupting alert, ahead of the doorbell. See `plan.md` and `requirements.md`.
+
 | Question | Answer |
 |---|---|
 | Baseline | Keep the Foundation backend and `shared/ds`; refactor both into modules |
@@ -15,11 +17,11 @@ Every wall screen is a **board**. A board is an ordered list of **tiles**. Each 
 | Boards | The whole wall runs on the board engine |
 | Arranging | A parent arranges any board; a person arranges their own page unless a parent has locked it. Saved on the server and synced |
 | Devices | One layout per board that reflows: a grid on the wall, stacked on a phone |
-| New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign |
+| New boards | Module boards first. Boards are stored as data so parent-made boards need no redesign. Superseded 22 December: a parent can make, name and remove their own boards for the 28th |
 | Notifications | Roll-up to dock and faces, urgency levels, interrupting alerts, push to phones |
 | Themes | One whole-system theme with light and dark. Each person keeps their own colour. No per-board presets, no module accents, no parent-chosen tile colours |
 
-Deferred: what "urgent" looks like, and which interrupting alert is built first.
+Deferred: what "urgent" looks like. Which interrupting alert is first is now decided: "time to leave" before a calendar event, then the doorbell.
 
 ## 3. Vocabulary
 
@@ -174,7 +176,7 @@ type Module interface {
 }
 ```
 
-Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `MetricSource`, `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
+Capabilities are optional interfaces found by type assertion: `TodoSource`, `DateContributor`, `GoalOfferer` ([the plug-in seam](goals/architecture/04-plugin-seam.md)), `Notifier`. One list of modules replaces the three hand-kept ones (`services.Set`, `routes.go`, `home.Sources`). New platform tables: `modules` (enabled, settings), `boards`, `board_items`, `notifications`.
 
 ### Who is here: the dock's faces
 
@@ -204,7 +206,7 @@ The dock's faces belong to the shell. A face is a button that says "this is me" 
 |---|---|
 | Today and the personal pages show other modules' tiles | The widget registry |
 | Today opens the calendar and the recipe full screen | Sheets opened by id through the shell |
-| A goal follows a savings pot or a budget category | `MetricSource`: a module publishes numbers others can follow |
+| A goal follows a savings pot or a budget category | `GoalOfferer`: a module offers things that can become goals, and answers the numbers for them ([the plug-in seam](goals/architecture/04-plugin-seam.md)) |
 | One to-do list across chores, tasks, meals and goals | `TodoSource` (exists) |
 | Trips and goal dates on the calendar | `DateContributor` (exists) |
 | Money shows the parents-only goals | Money's board places `goals.goal` |
@@ -276,7 +278,7 @@ Not done:
 - No module has endpoints, jobs or sample rows of its own yet: every service in `internal/<feature>` is still the empty stub, so the registry's `Routes`, `Jobs` and `Seed` paths are exercised only by tests with stand-in services.
 - Step 5 is not finished. No module raises a notice of its own yet (they do when their real data lands in Step 6), there is no setting per type for level or channel, and nothing has been sent to a real phone: the event is there for a webhook to ntfy or n8n to pick up.
 - The urgent look is a first guess for the family to react to: the same card as any alert, filled coral, with a warning mark. It makes no sound and does not take over the screen.
-- Step 6 itself: each module's own tables, endpoints and screens wired to them. The shared layer it builds on is finished; `docs/building-a-module.md` is the way in.
+- Step 6 itself, in the order of the queue in `plan.md`: each module's own tables, endpoints and screens wired to them. The shared layer it builds on is finished; `docs/building-a-module.md` is the way in.
 - Reordering a list by hand is not built; a list is ordered by the server.
 
 ## 14. Data, and the backend every module builds on
@@ -341,4 +343,4 @@ This goes in as Step 4b, before any more modules get real endpoints: the kit and
 ## 15. Open
 
 1. What "urgent" looks like, given that coral means "needs attention" and nothing else. Decide at Step 5.
-2. Whether a parent-made board is wanted soon enough to pull forward from "later".
+2. Parent-made boards: decided on 22 December, in for the 28th. They are the 13th module in the queue (`plan.md`).

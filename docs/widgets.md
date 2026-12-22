@@ -48,6 +48,8 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
 2. **Say what shapes it takes.** `sizes` lists them, first the one it starts in. A widget that draws itself sensibly at any shape uses `everySize('2x1')`. The component is given `size` and decides what to leave out when small.
 
+   A list tile draws its rows with `RowList` and `ListRow`, asks `rowsForSize(size, [3, 7, 11])` how many fit (one, two, three cells tall) and passes the full count as `total` for "And N more". `countOf(3, 'transaction')` writes "3 transactions".
+
 3. **Declare its settings as fields.** `fieldSettings({ defaults, fields })` gives the widget its parser and the panel a parent edits it in; spread it into `defineWidget`. A value that was stored wrong falls back to its default, field by field, so a tile never breaks on old settings. The kinds of field:
 
    | Kind | The setting holds | For |
@@ -65,7 +67,7 @@ Then list it in the module's `widgets` in `module.ts`, run `make catalogue`, and
 
    A widget with nothing to set uses `parse: noSettings`. A setting no field covers (which goal) keeps a hand-written `parse` and `Settings`, as `goals.goal` does.
 
-4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile.
+4. **Draw it in one `WidgetTile`.** Give it a `label`, and say whose it is (`owner`) and how much it matters (`emphasis`), never a colour. Hand it a `query` and it draws loading, failed and empty the same as every other tile. While the outside system is not connected, give `notConnected={{ title, detail, action }}` and the tile draws the not-connected notice instead (it is neither the error nor the empty state). The tile only does not draw the query; a widget whose query would fail while not connected turns it off itself (`enabled: isConnected`) or makes none. Give it only while it is true; when the key arrives it goes away with no code change. A not-connected widget is still offered in the gallery, and its preview shows the notice.
 
 5. **Give the gallery something to show.** The gallery draws every tile in its starting shape, a little over half size.
    - A widget a parent fills in starts empty, so give it `preview`: the settings to draw it with there.
