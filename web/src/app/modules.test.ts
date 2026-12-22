@@ -53,4 +53,18 @@ describe('modules', () => {
       expect(new Set(keys).size, widget.id).toBe(keys.length);
     }
   });
+
+  it('no widget needs a module that does not exist', () => {
+    const ids = new Set(modules.map((module) => module.id));
+    for (const module of modules) {
+      const widgets = module.widgets ?? [];
+      for (const widget of widgets) {
+        for (const needed of widget.needs) {
+          // Its own module being on is already what lets it be drawn at all.
+          expect(needed, widget.id).not.toBe(module.id);
+          expect(ids.has(needed), `${widget.id} needs ${needed}`).toBe(true);
+        }
+      }
+    }
+  });
 });

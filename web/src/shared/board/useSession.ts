@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
-import type { StartPinSession } from '@/lib/wire';
+import type { StartFaceSession, StartPinSession } from '@/lib/wire';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
@@ -26,6 +26,21 @@ export function useStartPin() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
+    onSuccess: (session) => {
+      client.setQueryData(qk.session.all(), session);
+      void client.invalidateQueries();
+    },
+  });
+}
+
+/**
+Signs in the kid whose face was tapped, on a wall, when they have no PIN.
+Like a PIN, it changes who the screen is, so everything is fetched again.
+*/
+export function useStartFace() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: StartFaceSession) => api('POST /session/face', { body: input }),
     onSuccess: (session) => {
       client.setQueryData(qk.session.all(), session);
       void client.invalidateQueries();

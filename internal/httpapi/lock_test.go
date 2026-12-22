@@ -92,6 +92,24 @@ func TestKidLock(t *testing.T) {
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodPost, "/api/v1/session/pin", wire.StartPinSession{PIN: "2468"}),
 		http.StatusOK)
 	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
+	// A kid with no PIN can still tap their face, but the lock still takes
+	// no change from them.
+	var kidWithNoPIN int64
+	for _, p := range ts.People(t) {
+		if p.Role == auth.RoleKid && p.PinHash == nil && p.ID != philip.ID {
+			kidWithNoPIN = p.ID
+		}
+	}
+	byFace := wall.With("X-Signed-In", "by face")
+	apitest.WantStatus(t, apitest.Do(t, byFace, http.MethodPost, "/api/v1/session/face",
+		wire.StartFaceSession{PersonID: kidWithNoPIN}), http.StatusOK)
+	if s := session(byFace); s.PersonID == nil || *s.PersonID != kidWithNoPIN || !s.IsLocked {
+		t.Fatalf("a face on a locked wall: %+v", s)
+	}
+	if got := change(byFace); got != http.StatusLocked {
+		t.Fatalf("a change by a kid's face on a locked wall: %d, want 423", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, byFace, http.MethodDelete, "/api/v1/session/pin", nil), http.StatusNoContent)
 	// The lock is this screen's, not the house's.
 	if got := change(other); got != http.StatusOK {
 		t.Fatalf("a change on another screen: %d", got)
