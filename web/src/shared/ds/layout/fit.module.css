@@ -1,0 +1,21 @@
+/*
+A list that takes the room its tile has left and shows what fits (useFitting):
+it never grows its tile, and what does not fit is left out, not cut.
+*/
+.room {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  align-content: start;
+}
+
+/*
+A list meant to scroll inside its tile: it keeps its place and shows every
+row, so nothing is left out (use it where the tile is the list's own screen).
+*/
+.scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}

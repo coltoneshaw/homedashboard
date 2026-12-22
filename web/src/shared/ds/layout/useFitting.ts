@@ -1,0 +1,75 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+
+interface Fit {
+  signature: string;
+  level: number;
+  shown: number | null;
+}
+
+/**
+What a list of things does in a box that cannot grow: it shows as many as
+fit and says how many it left out, so nothing is cut at the edge.
+
+Put `ref` on a box that takes the room its tile has left (flex 1, min height
+0, overflow hidden) and draw its things as its direct children, `shown` of
+them. While `shown` is null every thing is drawn so they can be measured.
+A box that has not been given a height shows all of them.
+
+`levels` is how many ways there are to draw one thing, roomiest first: a
+list that does not fit at level 0 is tried at level 1 before anything is left
+out. `signature` changes when what is drawn does, so the fit is worked out again.
+
+`hasMore` says whether the caller draws a "+N more" line (MoreLine): if so one
+place is held back for it and at least one thing is kept. If not, nothing is
+held back and none may fit, so nothing is ever cut.
+*/
+export function useFitting<Element extends HTMLElement>(
+  levels: number,
+  signature: string,
+  hasMore = true,
+) {
+  const reference = useRef<Element>(null);
+  const [state, setFit] = useState<Fit>({ signature, level: 0, shown: null });
+  // What is drawn changed: start again, measuring everything.
+  const fit: Fit = state.signature === signature ? state : { signature, level: 0, shown: null };
+  const size = useRef('');
+  useLayoutEffect(() => {
+    const box = reference.current;
+    if (!box) return undefined;
+    const observer = new ResizeObserver(() => {
+      const now = `${box.clientWidth}x${box.clientHeight}`;
+      if (now === size.current) return;
+      size.current = now;
+      setFit({ signature, level: 0, shown: null });
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [signature]);
+  useLayoutEffect(() => {
+    const box = reference.current;
+    if (!box || fit.shown !== null) return;
+    const things = [...box.children].filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element.dataset['more'] === undefined,
+    );
+    const room = box.clientHeight;
+    const top = box.getBoundingClientRect().top;
+    const fitting =
+      room === 0
+        ? things.length
+        : things.filter((element) => element.getBoundingClientRect().bottom - top <= room + 1)
+            .length;
+    if (fitting === things.length) setFit({ signature, level: fit.level, shown: things.length });
+    else if (fit.level < levels - 1) setFit({ signature, level: fit.level + 1, shown: null });
+    // With a line that says how many are left out, one place goes to it.
+    else
+      setFit({
+        signature,
+        level: fit.level,
+        shown: hasMore ? Math.max(1, fitting - 1) : fitting,
+      });
+  }, [fit.level, fit.shown, fit.signature, hasMore, levels, signature]);
+  return { ref: reference, level: fit.level, shown: fit.shown };
+}
