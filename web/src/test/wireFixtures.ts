@@ -43,7 +43,9 @@ import type {
   GoalRollupPart,
   GoalRollup,
   GoalContainer,
+  GoalContainerInput,
   GoalContainerList,
+  GoalContainerPatch,
   GoalContainerDetail,
   GoalEntry,
   GoalEntryList,
@@ -1007,12 +1009,25 @@ export function goalContainer(overrides: Partial<GoalContainer> = {}): GoalConta
     depth: 2,
     name: 'Read more',
     note: '',
+    question: '',
     sortOrder: 1,
     isPutAway: false,
     path: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
     rollup: goalRollup(),
     ...overrides,
   };
+}
+
+export function goalContainerInput(
+  overrides: Partial<GoalContainerInput> = {},
+): GoalContainerInput {
+  return { name: 'Read more', ...overrides };
+}
+
+export function goalContainerPatch(
+  overrides: Partial<GoalContainerPatch> = {},
+): GoalContainerPatch {
+  return { ...overrides };
 }
 
 export function goalContainerList(overrides: Partial<GoalContainerList> = {}): GoalContainerList {
