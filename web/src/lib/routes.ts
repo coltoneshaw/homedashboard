@@ -23,14 +23,19 @@ import type {
   DeviceInput,
   DeviceList,
   EnrollDevice,
+  GoalContainer,
   GoalContainerDetail,
+  GoalContainerInput,
   GoalContainerList,
+  GoalContainerPutAwayInput,
   GoalDetail,
   GoalEntry,
   GoalEntryEditList,
   GoalEntryInput,
   GoalEntryList,
+  GoalInput,
   GoalList,
+  GoalPaceOffer,
   GoalTypeList,
   Health,
   Integration,
@@ -87,15 +92,22 @@ export interface Routes {
   'PUT /devices/{id}': { path: { id: number }; body: DeviceInput; response: Device };
   'POST /devices/{id}/rotate': { path: { id: number }; response: DeviceCreated };
   'GET /goal-containers': { query?: { state?: 'live' | 'put_away' | 'all' }; response: GoalContainerList };
+  'POST /goal-containers': { body: GoalContainerInput; response: GoalContainer };
+  'DELETE /goal-containers/{id}': { path: { id: number }; response: void };
   'GET /goal-containers/{id}': { path: { id: number }; response: GoalContainerDetail };
+  'PUT /goal-containers/{id}': { path: { id: number }; body: GoalContainerInput; response: GoalContainer };
   'GET /goal-containers/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string }; response: GoalEntryList };
+  'DELETE /goal-containers/{id}/put-away': { path: { id: number }; response: GoalContainer };
+  'PUT /goal-containers/{id}/put-away': { path: { id: number }; body: GoalContainerPutAwayInput; response: GoalContainer };
   'GET /goal-entries': { query?: { from?: string; personId?: number; to?: string }; response: GoalEntryList };
   'DELETE /goal-entries/{id}': { path: { id: number }; query?: { personId?: number }; response: void };
   'PUT /goal-entries/{id}': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
   'GET /goal-entries/{id}/edits': { path: { id: number }; response: GoalEntryEditList };
+  'GET /goal-pace': { query: { dueOn?: string; frame: 'by_date' | 'year' | 'repeating' | 'open'; period?: 'day' | 'week' | 'month' | 'year'; startOn?: string; targetMilli?: number; typeKey: string }; response: GoalPaceOffer };
   'GET /goal-series/{id}': { path: { id: number }; query?: { span?: 'period' | 'year' | 'all' }; response: GoalDetail };
   'GET /goal-types': { response: GoalTypeList };
   'GET /goals': { query?: { containerId?: number; from?: string; personId?: number; state?: 'active' | 'done' | 'closed' | 'archived'; to?: string }; response: GoalList };
+  'POST /goals': { body: GoalInput; response: GoalDetail };
   'GET /goals/{id}': { path: { id: number }; response: GoalDetail };
   'GET /goals/{id}/entries': { path: { id: number }; query?: { from?: string; to?: string; trackId?: number }; response: GoalEntryList };
   'POST /goals/{id}/entries': { path: { id: number }; body: GoalEntryInput; response: GoalEntry };
@@ -166,8 +178,14 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /devices/{id}': ['devices', 'session'],
   'PUT /devices/{id}': ['devices', 'session'],
   'POST /devices/{id}/rotate': ['devices'],
+  'POST /goal-containers': ['goals', 'todos', 'calendar'],
+  'DELETE /goal-containers/{id}': ['goals'],
+  'PUT /goal-containers/{id}': ['goals'],
+  'DELETE /goal-containers/{id}/put-away': ['goals'],
+  'PUT /goal-containers/{id}/put-away': ['goals', 'todos', 'calendar'],
   'DELETE /goal-entries/{id}': ['goals', 'todos'],
   'PUT /goal-entries/{id}': ['goals', 'todos'],
+  'POST /goals': ['goals', 'todos', 'calendar'],
   'POST /goals/{id}/entries': ['goals', 'todos'],
   'PUT /integrations/{key}': ['integrations'],
   'DELETE /integrations/{key}/accounts/{personId}': ['integrations'],

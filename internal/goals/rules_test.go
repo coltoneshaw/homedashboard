@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
@@ -99,8 +100,11 @@ func TestCreateRulesRefuse(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			containers, goals := rowCounts(t, db)
 			err := db.InTx(t.Context(), func(tx store.Tx) error { return tc.write(t.Context(), tx) })
-			status, ok := errors.AsType[huma.StatusError](err)
-			if !ok || status.GetStatus() != http.StatusUnprocessableEntity || err.Error() == "" {
+			if tc.name == "a fifth level" { // a refusal of the house's state, not of the request
+				if _, ok := errors.AsType[home.Refused](err); !ok || err.Error() == "" {
+					t.Fatalf("want a 409 with a sentence, got %v", err)
+				}
+			} else if status, ok := errors.AsType[huma.StatusError](err); !ok || status.GetStatus() != http.StatusUnprocessableEntity || err.Error() == "" {
 				t.Fatalf("want a 422 with a sentence, got %v", err)
 			}
 			if c, g := rowCounts(t, db); c != containers || g != goals {

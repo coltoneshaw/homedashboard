@@ -61,7 +61,7 @@ func createContainer(ctx context.Context, q store.Querier, in newContainer, at t
 		depth = parent.Depth + 1
 	}
 	if depth > maxDepth {
-		return containerRow{}, kit.Invalid("Containers go four levels deep at most.")
+		return containerRow{}, kit.Refuse(sentenceTooDeep)
 	}
 	made, err := insertContainer(ctx, q, containerRow{
 		ParentContainerID: in.ParentID, Depth: depth, Name: in.Name, Note: in.Note,
@@ -208,6 +208,78 @@ func goalRules(in newGoal) error {
 	// Steps.
 	if g.Shape != shapeSteps && len(in.Steps) > 0 {
 		return kit.Invalid("Only a list has steps.")
+	}
+	return nil
+}
+
+// The sentences the container rules answer with (phase 5, "Sentences the
+// phase's refusals use").
+const (
+	sentencePutAway      = "That one is put away."
+	sentenceTooDeep      = "Containers go four deep at most."
+	sentenceIntoItself   = "A container cannot go inside itself."
+	sentenceStillRunning = "Close or move what is still running in here first."
+	sentenceUsed         = "This has been used. Put it away instead."
+	sentenceMoreSeeing   = "Moving this shows it to everyone. Move it anyway?"
+	sentenceNotOffered   = "That kind of goal is not available right now."
+	sentenceCatchUp      = "Only an amount that adds up in a week or a month can be caught up."
+)
+
+// notPutAway is the Put away rule for anything made in, moved into or
+// changed inside a container: it is refused while the container, or one
+// above it, is put away.
+func notPutAway(tree containerTree, containerID int64) error {
+	if _, away := tree.PutAwayOn(containerID); away {
+		return kit.Refuse(sentencePutAway)
+	}
+	return nil
+}
+
+// depthAfterMove is the Depth rule for a move. It answers how much deeper
+// (or shallower) the container and all it holds become when it goes under
+// parentID (0: to the top), and refuses a move into itself or under itself
+// and one that would make anything pass maxDepth. The walk up from the new
+// parent is bounded by the tree's own depth.
+func depthAfterMove(tree containerTree, c containerRow, parentID int64) (delta int, err error) {
+	newDepth := 1
+	if parentID != 0 {
+		path := tree.Path(parentID)
+		for i := range path {
+			if path[i].ID == c.ID {
+				return 0, kit.Refuse(sentenceIntoItself)
+			}
+		}
+		parent, ok := tree.Get(parentID)
+		if !ok {
+			return 0, kit.Invalid("The container to put this in does not exist.")
+		}
+		newDepth = parent.Depth + 1
+	}
+	delta = newDepth - c.Depth
+	deepest := c.Depth
+	for _, id := range tree.Under(c.ID) {
+		if r, ok := tree.Get(id); ok {
+			deepest = max(deepest, r.Depth)
+		}
+	}
+	if deepest+delta > maxDepth {
+		return 0, kit.Refuse(sentenceTooDeep)
+	}
+	return delta, nil
+}
+
+// putAwayRule is the Put away rule for putting a container away: nothing
+// open may be inside it, at any depth.
+func putAwayRule(ctx context.Context, q store.Querier, tree containerTree, id int64) error {
+	if _, away := tree.PutAwayOn(id); away {
+		return kit.Refuse("That one is already put away.")
+	}
+	open, err := countOpenGoalsUnder(ctx, q, id)
+	if err != nil {
+		return fmt.Errorf("goals: put away %d: %w", id, err)
+	}
+	if open > 0 {
+		return kit.Invalid(sentenceStillRunning)
 	}
 	return nil
 }
