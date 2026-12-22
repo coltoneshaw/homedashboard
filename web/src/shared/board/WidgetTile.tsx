@@ -71,6 +71,25 @@ interface Frame {
   definition instead, and the board shows them while arranging.
   */
   settings?: ReactNode;
+  /**
+  Set while the outside system the tile reads is not connected. The tile
+  draws this notice instead of its content, and its query is not asked.
+  The widget gives it only while it is true, so the tile goes live when the
+  key arrives with no code change. It is not an error and not an empty list.
+  */
+  notConnected?: NotConnected;
+}
+
+/**
+What a not-connected tile says: what is missing, and what to do about it.
+*/
+export interface NotConnected {
+  title: string;
+  detail?: string;
+  /**
+  A button, such as "Connect it in Admin".
+  */
+  action?: ReactNode;
 }
 
 /**
@@ -80,6 +99,7 @@ drawn here, the same on every tile, and the widget only draws its data.
 */
 type Content<Data> =
   | { query?: undefined; children: ReactNode }
+  | { query?: undefined; notConnected: NotConnected; children?: ReactNode }
   | {
       query: UseQueryResult<Data>;
       /**
@@ -106,7 +126,9 @@ function tone(owner: Owner | undefined, emphasis: Emphasis) {
 /**
 What a tile shows for its content: the data, or why there is none yet.
 */
-function body<Data>(content: Content<Data>): ReactNode {
+function body<Data>(
+  content: Content<Data> | { query?: undefined; children?: ReactNode },
+): ReactNode {
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
   if (query.isPending) return <Notice kind="loading" title="Loading" />;
@@ -214,6 +236,7 @@ export function WidgetTile<Data = never>({
   status,
   actions = [],
   settings,
+  notConnected,
   ...content
 }: WidgetTileProperties<Data>) {
   const isArranging = useFrame()?.isArranging === true;
@@ -247,7 +270,16 @@ export function WidgetTile<Data = never>({
         </>
       }
     >
-      {body(content)}
+      {notConnected ? (
+        <Notice
+          kind="not-connected"
+          title={notConnected.title}
+          {...(notConnected.detail ? { detail: notConnected.detail } : {})}
+          {...(notConnected.action ? { action: notConnected.action } : {})}
+        />
+      ) : (
+        body(content)
+      )}
     </Tile>
   );
 }
