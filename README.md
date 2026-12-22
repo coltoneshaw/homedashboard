@@ -279,9 +279,9 @@ curl -fsSLO https://raw.githubusercontent.com/coltoneshaw/homedashboard/vX.Y.Z/d
 Compose reads its own variables from `.env` beside the file. Make it readable only by you:
 
 ```bash
-cat > .env <<'EOF'
+cat > .env <<EOF
 IMAGE=ghcr.io/coltoneshaw/homedashboard:vX.Y.Z@sha256:...
-POSTGRES_PASSWORD=
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
 PUBLIC_URL=https://dashboard.example.com
 COOKIE_SECURE=true
 EOF
@@ -290,8 +290,8 @@ chmod 600 .env
 
 | Variable | What it is |
 |---|---|
-| `IMAGE` | The image by tag and digest, both from the release notes. The digest is the authority |
-| `POSTGRES_PASSWORD` | Required. Make one: `openssl rand -hex 16`. The stack refuses to start without it |
+| `IMAGE` | The image by tag and digest. The tag is the release's name (`vX.Y.Z`); the digest (`sha256:...`) is in the release notes and is the authority |
+| `POSTGRES_PASSWORD` | Required. The block above makes one; it stays in `.env`. The stack refuses to start without it |
 | `PUBLIC_URL` | The address people type. Enroll links and the OAuth redirect addresses are built from it, and a write from any other origin is refused. Behind a proxy it is the proxy's address |
 | `COOKIE_SECURE` | `true` once the app is served over https, so cookies are Secure. `false` (the default) for plain http |
 | `APP_PORT` | The host port, 8080 by default |
@@ -365,15 +365,15 @@ The app is replaced and migrates on start, a few seconds down. Walls reconnect o
 
 The server refuses to start when the database's schema is newer than the migrations its image carries, and the message names both versions. That holds with `MIGRATE_ON_START` on or off, so an old image never runs on tables it does not understand. To go back:
 
-1. If the release did not migrate (the notes say), set `IMAGE` to the older tag and run `docker compose up -d --no-build --wait`.
-2. If it did, undo the migrations with the newer image still named in `IMAGE`, one per run, until the schema matches the older release, or restore a backup taken before the upgrade:
+1. If the release did not migrate (the notes say), set `IMAGE` to the older tag and run `docker compose up -d --no-build --wait`. Done.
+2. If it did, do this in order:
+   1. Stop the app, so the newer server stops writing: `docker compose stop app`.
+   2. Find N, the last migration of the older release: the highest number among the files in `internal/store/migrations` at the older tag (`0000N_name.sql`).
+   3. Undo down to N with the newer image still named in `IMAGE`: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app down-to N`.
+   4. Check it: `docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app status` shows N as the last one applied.
+   5. Set `IMAGE` to the older tag and digest, then run `docker compose up -d --no-build --wait`.
 
-```bash
-docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app down
-docker compose run --rm --no-deps --entrypoint /usr/local/bin/homedashboard-migrate app status
-```
-
-then set `IMAGE` to the older tag and start it.
+   Or restore the backup taken before the upgrade (see Backups) with the older image in `IMAGE`.
 
 ### Backups
 
@@ -381,10 +381,17 @@ Everything is in the `pgdata` volume. The seal key is not: it is in `app.env`, s
 
 ```bash
 docker compose exec -T db pg_dump -U homedashboard -d homedashboard -Fc > homedashboard-$(date +%F).dump
-docker compose exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-2026-01-01.dump
 ```
 
-Stop the app for a restore (`docker compose stop app`) and start it after (`docker compose start app`). Copy the dump off the host, and try a restore into a scratch project (`docker compose -p scratch ...`) once, so you know it works before you need it.
+To restore, stop the app first and start it after:
+
+```bash
+docker compose stop app
+docker compose exec -T db pg_restore -U homedashboard -d homedashboard --clean --if-exists < homedashboard-2026-01-01.dump
+docker compose start app
+```
+
+Copy the dump off the host, and try a restore into a scratch project (`docker compose -p scratch ...`) once, so you know it works before you need it.
 
 ### Sign-in through Authentik (forward-auth)
 
@@ -416,11 +423,16 @@ Use one `PUBLIC_URL`. A browser's cookies belong to the host it was enrolled on,
 ```bash
 git clone --branch vX.Y.Z https://github.com/coltoneshaw/homedashboard.git && cd homedashboard
 printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > deploy/app.env
-POSTGRES_PASSWORD=$(openssl rand -hex 16) PUBLIC_URL=https://staging.example.com MOCK_PUBLIC_URL=https://staging-mock.example.com \
-  docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build --wait
+cat > deploy/.env <<EOF
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+PUBLIC_URL=https://staging.example.com
+MOCK_PUBLIC_URL=https://staging-mock.example.com
+EOF
+chmod 600 deploy/app.env deploy/.env
+docker compose -f deploy/compose.yml -f deploy/compose.staging.yml up -d --build --wait
 ```
 
-Then follow steps 3 and 4 above. The overlay runs the stand-ins as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 on the host's loopback address (`MOCK_PORT` changes the port, `MOCK_BIND=0.0.0.0` the address).
+Then follow steps 3 and 4 above, with `-f deploy/compose.yml -f deploy/compose.staging.yml` after `docker compose` in each command (compose reads `deploy/.env` for the password), for example `docker compose -f deploy/compose.yml -f deploy/compose.staging.yml logs --no-log-prefix app`. The overlay runs the stand-ins as the `mock` service, sets `MOCK_YNAB_URL` and `MOCK_GOOGLE_URL` on the app to `http://mock:8501` (the compose network) and publishes port 8501 on the host's loopback address (`MOCK_PORT` changes the port, `MOCK_BIND=0.0.0.0` the address).
 
 Never give this build the real accounts: no real `INTEGRATION_<KEY>_*` secret in its environment or env file, and no database that holds a real YNAB or Google connection. It ignores the first and refuses the second, but the way to be sure is not to put them there. The stand-ins forget their tokens when they restart, so connect again after one.
 

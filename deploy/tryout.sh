@@ -8,6 +8,7 @@
 # project: they are all yours.
 #
 #   PROJECT   the compose project name: lower-case letters, digits, hyphens.
+#             Never homedashboard, homedashboard-deploy or homedashboard-smoke-*. Not the dev, deploy or smoke project.
 #   ENV_FILE  compose's variables and the app's secrets in one file
 #             (POSTGRES_PASSWORD, PUBLIC_URL, COOKIE_SECURE,
 #             INTEGRATIONS_SEAL_KEY, ...), mode 600. README "Deploying".
@@ -41,25 +42,34 @@ case $project in
 	echo "tryout: project must be lower-case letters, digits and hyphens: '$project'" >&2
 	exit 2
 	;;
+homedashboard | homedashboard-deploy | homedashboard-smoke-*)
+	echo "tryout: '$project' is the dev, deploy or smoke project; give a try-out its own name" >&2
+	exit 2
+	;;
 esac
 [ -f "$envfile" ] || {
 	echo "tryout: no env file at '$envfile'" >&2
 	exit 2
 }
-case $src in
-/ | . | .. | "")
-	echo "tryout: refusing SRC_DIR '$src'" >&2
-	exit 2
-	;;
-esac
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo=${TRYOUT_REPO:-$here/..}
 repo=$(CDPATH='' cd -- "$repo" && pwd)
-src=${src%/}
+while :; do
+	case $src in
+	?*/) src=${src%/} ;;
+	*) break ;;
+	esac
+done
 case $src in
 /*) ;;
 *) src=$(pwd)/$src ;;
+esac
+case $src in
+/ | "$(pwd)" | "$(pwd)"/. | */. | */.. | */./* | */../*)
+	echo "tryout: refusing SRC_DIR '$src'" >&2
+	exit 2
+	;;
 esac
 case $repo/ in
 "$src"/*)
@@ -86,12 +96,21 @@ if [ -e "$src" ]; then
 fi
 mkdir -p -- "$src"
 git -C "$repo" archive --format=tar "$commit" | tar -x -C "$src"
+[ -f "$src/deploy/compose.yml" ] || {
+	echo "tryout: the unpacked commit has no deploy/compose.yml in '$src'" >&2
+	exit 1
+}
 
 # The app's secrets come from the same file; the path is absolute because
 # compose reads APP_ENV_FILE relative to deploy/ in the new source.
 APP_ENV_FILE=${APP_ENV_FILE:-$envfile}
 VERSION=$version
-export APP_ENV_FILE VERSION
+# An image of this try-out's own, so two try-outs (and the published image)
+# never share a tag. Set here: the shell wins over --env-file.
+tag=$(printf '%s' "$version" | tr -c 'A-Za-z0-9_.-' '-')
+IMAGE=homedashboard-tryout-$project:$tag
+MOCK_IMAGE=homedashboard-tryout-$project-mock:$tag
+export APP_ENV_FILE VERSION IMAGE MOCK_IMAGE
 set -- -p "$project" --env-file "$envfile" -f "$src/deploy/compose.yml"
 [ "${TRYOUT_STAGING:-}" = yes ] && set -- "$@" -f "$src/deploy/compose.staging.yml"
 

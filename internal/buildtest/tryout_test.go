@@ -28,7 +28,7 @@ func tryout(t *testing.T, args []string, env []string) (out, dir string, err err
 		filepath.Join(repo, "deploy/tryout.sh"):   string(script),
 		filepath.Join(repo, "deploy/compose.yml"): "name: x\n",
 		filepath.Join(repo, "marker"):             "from the commit\n",
-		filepath.Join(bin, "docker"):              "#!/bin/sh\necho \"docker $*\" >> \"$DOCKER_LOG\"\necho \"version=$VERSION env=$APP_ENV_FILE\" >> \"$DOCKER_LOG\"\n",
+		filepath.Join(bin, "docker"):              "#!/bin/sh\necho \"docker $*\" >> \"$DOCKER_LOG\"\necho \"version=$VERSION env=$APP_ENV_FILE image=$IMAGE mock=$MOCK_IMAGE\" >> \"$DOCKER_LOG\"\n",
 		filepath.Join(dir, "app.env"):             "POSTGRES_PASSWORD=x\n",
 	} {
 		mode := os.FileMode(0o644)
@@ -67,8 +67,17 @@ func TestTryoutRefusals(t *testing.T) {
 		{"no arguments", nil, "usage:"},
 		{"a name with a capital", []string{"Try", "app.env", "src"}, "lower-case"},
 		{"a name with a space or shell word", []string{"a;b", "app.env", "src"}, "lower-case"},
+		{"the deploy project", []string{"homedashboard-deploy", "app.env", "src"}, "dev, deploy or smoke"},
+		{"the dev project", []string{"homedashboard", "app.env", "src"}, "dev, deploy or smoke"},
+		{"a smoke project", []string{"homedashboard-smoke-ab12", "app.env", "src"}, "dev, deploy or smoke"},
+		{"an empty project", []string{"", "app.env", "src"}, "usage:"},
+		{"an empty env file name", []string{"try", "", "src"}, "usage:"},
+		{"an empty source", []string{"try", "app.env", ""}, "usage:"},
 		{"no env file", []string{"try", "missing.env", "src"}, "no env file"},
 		{"the root as the source", []string{"try", "app.env", "/"}, "refusing SRC_DIR"},
+		{"the root by slashes", []string{"try", "app.env", "//"}, "refusing SRC_DIR"},
+		{"the current directory with a slash", []string{"try", "app.env", "./"}, "refusing SRC_DIR"},
+		{"the parent directory", []string{"try", "app.env", "work/.."}, "refusing SRC_DIR"},
 		{"a source holding the checkout", []string{"try", "app.env", "."}, "refusing SRC_DIR"},
 		{"a ref that is no commit", []string{"try", "app.env", "src", "nope"}, "not a commit"},
 	} {
@@ -100,7 +109,7 @@ func TestTryoutMovesTheOldSourceAsideAndBuilds(t *testing.T) {
 		}
 	}
 	log, _ := os.ReadFile(filepath.Join(dir, "docker.log"))
-	for _, want := range []string{"compose -p try-1 --env-file " + dir + "/app.env -f " + dir + "/work/src/deploy/compose.yml up -d --build --wait", "env=" + dir + "/app.env"} {
+	for _, want := range []string{"compose -p try-1 --env-file " + dir + "/app.env -f " + dir + "/work/src/deploy/compose.yml up -d --build --wait", "env=" + dir + "/app.env", "image=homedashboard-tryout-try-1:", "mock=homedashboard-tryout-try-1-mock:"} {
 		if !strings.Contains(string(log), want) {
 			t.Fatalf("docker log lacks %q:\n%s", want, log)
 		}
@@ -121,7 +130,7 @@ func TestTryoutKeepsTheOldSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The source named by absolute path, so the test can see beside it.
-	out, _, err := tryout(t, []string{"try-2", "app.env", src}, []string{"TRYOUT_STAGING=yes"})
+	out, logDir, err := tryout(t, []string{"try-2", "app.env", src}, []string{"TRYOUT_STAGING=yes"})
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -134,5 +143,9 @@ func TestTryoutKeepsTheOldSource(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(src, "old")); err == nil {
 		t.Fatal("the old file is still in the new source")
+	}
+	log, _ := os.ReadFile(filepath.Join(logDir, "docker.log"))
+	if !strings.Contains(string(log), "-f "+src+"/deploy/compose.staging.yml") {
+		t.Fatalf("TRYOUT_STAGING=yes did not put compose.staging.yml in the docker call:\n%s", log)
 	}
 }

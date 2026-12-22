@@ -21,7 +21,7 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 - Merging is by auto-merge: `gh pr merge <n> --auto --squash`. GitHub merges the pull request once `go`, `web`, `image` and `e2e` are green. A red check is fixed on the branch, never merged around, and nobody uses an admin override.
 - A `docs:` or `test:` pull request that changes only docs or only tests needs no review. Its author turns on auto-merge when opening it.
 - Everything else gets one review. The reviewer who gives the last needed review turns on auto-merge in the same run and does not come back.
-- A pull request that needs a manual step when someone upgrades says `Upgrade step:` in its body and adds a section to `docs/upgrading.md`. Examples: a new secret key, a new config value, a migration that cannot go down, a manifest change to copy into the cluster repo.
+- A pull request that needs a manual step when someone upgrades says `Upgrade step:` in its body and adds a section to `docs/upgrading.md`. Examples: a new secret key, a new config value, a migration that cannot go down, a change to `deploy/compose.yml` to copy from the release's tag.
 - When a pull request needs both a review and a security review, it is one run by one reviewer.
 - QA is after merge, on the staging build. It runs the stand-ins for YNAB and Google only and never holds a real account. A PIN, money amounts and who sees what are checked before merge.
 - A pull request behind main still merges. `gh pr update-branch <n>` brings one up to date; it does not resolve conflicts, which the owner fixes by merging main in.
