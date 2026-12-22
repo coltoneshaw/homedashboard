@@ -28,7 +28,7 @@ func TestASweepTakesOnlyWhatAKilledRunLeft(t *testing.T) {
 	}
 	left, young, inUse := stamp(now.Add(-3*time.Hour)), stamp(now), stamp(now.Add(-3*time.Hour))
 	template := TemplatePrefix + "sweep_" + randomSuffix(t)
-	for _, name := range []string{left, young, inUse, template} {
+	for _, name := range []string{left, young, template} {
 		if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
 			t.Fatal(err)
 		}
@@ -36,9 +36,27 @@ func TestASweepTakesOnlyWhatAKilledRunLeft(t *testing.T) {
 			_, _ = conn.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 		})
 	}
-	holder, err := pgx.Connect(ctx, urlFor(t, admin, inUse))
-	if err != nil {
-		t.Fatal(err)
+	// Every other package's test binary sweeps this server at start, and one
+	// landing between creating inUse and connecting to it drops it (old, nobody
+	// connected). So create and connect together, and make it again if it
+	// vanished. Once held, no sweep takes it.
+	t.Cleanup(func() {
+		_, _ = conn.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{inUse}.Sanitize()+" WITH (FORCE)")
+	})
+	var holder *pgx.Conn
+	for attempt := 0; ; attempt++ {
+		if _, err := conn.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{inUse}.Sanitize()); err != nil {
+			t.Fatal(err)
+		}
+		h, err := pgx.Connect(ctx, urlFor(t, admin, inUse))
+		if err == nil {
+			holder = h
+			break
+		}
+		if attempt >= 20 {
+			t.Fatal(err)
+		}
+		_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+pgx.Identifier{inUse}.Sanitize()+" WITH (FORCE)")
 	}
 	if err := sweep(admin, now); err != nil {
 		t.Fatal(err)
