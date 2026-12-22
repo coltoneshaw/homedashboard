@@ -16,12 +16,14 @@ test('a browser that is not enrolled sees its code on a deep link', async ({ pag
   // Each address may hold two live codes, and every project of this run asks from one address: the
   // code itself is the server's own test, here it is what the screen does with one.
   await page.route('**/api/v1/session/claim', (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({
-          status: 201,
-          json: { code: 'K7QM-3XPD', expiresAt: '2099-01-01T00:00:00Z', pollSeconds: 3 },
-        })
-      : route.fulfill({ json: { state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' } }),
+    route.fulfill(
+      route.request().method() === 'POST'
+        ? {
+            status: 201,
+            json: { code: 'K7QM-3XPD', expiresAt: '2099-01-01T00:00:00Z', pollSeconds: 3 },
+          }
+        : { json: { state: 'waiting', expiresAt: '2099-01-01T00:00:00Z' } },
+    ),
   );
   const response = await page.goto('/some/client/route');
   expect(response?.status()).toBe(200);
