@@ -12,7 +12,14 @@ test('the app loads and reports healthy', async ({ page }) => {
   await expect(page.getByText('API ok')).toBeVisible();
 });
 
-test('a deep link serves the app, not a 404', async ({ page }) => {
+test('a browser that is not enrolled sees its code on a deep link', async ({ page }) => {
+  const response = await page.goto('/some/client/route');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText('Add this screen')).toBeVisible();
+});
+
+wall('a deep link serves the app, not a 404', async ({ page, asParent }) => {
+  expect(asParent).toBeUndefined();
   const response = await page.goto('/some/client/route');
   expect(response?.status()).toBe(200);
   await expect(page.getByText('Page not found')).toBeVisible();
