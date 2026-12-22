@@ -13,8 +13,8 @@ describe('MoviesPage', () => {
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();
     expect(screen.getByRole('button', { name: /A Dragon in Apartment 4/ })).toBeVisible();
-    expect(screen.getByText('Philip asked · For everyone')).toBeVisible();
-    expect(screen.getByText('Winston asked · a parent said yes')).toBeVisible();
+    expect(screen.getByText('Fi asked · For everyone')).toBeVisible();
+    expect(screen.getByText('Wren asked · a parent said yes')).toBeVisible();
     expect(screen.getByText('These are sample films')).toBeVisible();
   });
 
@@ -43,16 +43,16 @@ describe('MoviesPage', () => {
     expect(within(sheet).getByText(/He is also a dragon/)).toBeVisible();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Ask for it' }));
     const who = await screen.findByRole('dialog', { name: 'Who is asking?' });
-    await userEvent.click(within(who).getByRole('button', { name: /Winston/ }));
+    await userEvent.click(within(who).getByRole('button', { name: /Wren/ }));
     const row = screen.getByRole('group', { name: 'A Dragon in Apartment 4' });
-    expect(within(row).getByText('Winston asked · For everyone')).toBeVisible();
+    expect(within(row).getByText('Wren asked · For everyone')).toBeVisible();
   });
 
   it('lets a parent say yes, which moves the film to on its way', async () => {
     renderUi(<MoviesPage />, { route: '/movies' });
     const row = screen.getByRole('group', { name: 'Otters in Orbit' });
     await userEvent.click(within(row).getByRole('button', { name: 'Yes' }));
-    expect(screen.getByText('Philip asked · a parent said yes')).toBeVisible();
+    expect(screen.getByText('Fi asked · a parent said yes')).toBeVisible();
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
   });
 

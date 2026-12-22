@@ -95,19 +95,19 @@ func TestLeaveTimeIsTheFirstEventBeforeTen(t *testing.T) {
 	w.cal.events = []home.Event{
 		w.event("Stand-up", w.at(0, 9, 0), 0),
 		w.event("School run", w.at(0, 8, 15), 0, 1),
-		w.event("Haley later", w.at(0, 7, 0), 1), // earlier than School run for Haley
+		w.event("Jo later", w.at(0, 7, 0), 1), // earlier than School run for Jo
 		w.event("Lunch", w.at(0, 12, 0), 2),
 	}
 	got := w.leave(t)
 	if len(got) != 2 {
 		t.Fatalf("leave times: %+v", got)
 	}
-	// Sorted by start: Haley 07:00, then Colton 08:15.
-	if got[0].PersonID != w.id(1) || got[0].Title != "Haley later" || !got[0].Start.Equal(w.at(0, 7, 0)) {
+	// Sorted by start: Jo 07:00, then Alex 08:15.
+	if got[0].PersonID != w.id(1) || got[0].Title != "Jo later" || !got[0].Start.Equal(w.at(0, 7, 0)) {
 		t.Fatalf("first: %+v", got[0])
 	}
 	if got[1].PersonID != w.id(0) || got[1].Title != "School run" || !got[1].Start.Equal(w.at(0, 8, 15)) {
-		t.Fatalf("second (the first event of Colton's, not the later stand-up): %+v", got[1])
+		t.Fatalf("second (the first event of Alex's, not the later stand-up): %+v", got[1])
 	}
 }
 

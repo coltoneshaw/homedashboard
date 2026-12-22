@@ -17,7 +17,7 @@ describe('TodayPage', () => {
       'GET /calendar/events': () => ({
         events: [
           calendarEvent({
-            title: 'Colton away',
+            title: 'Alex away',
             isAllDay: true,
             isFamily: false,
             personIds: [1],
@@ -30,7 +30,7 @@ describe('TodayPage', () => {
       'GET /people': () => personList(),
     });
     renderUi(<TodayPage />, { route: '/today' });
-    expect(await screen.findByText('Colton away')).toBeVisible();
+    expect(await screen.findByText('Alex away')).toBeVisible();
     expect(screen.getByRole('heading', { name: '10:05' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Chicken fajitas' })).toBeVisible();
     expect(screen.getByText('Dinners this week')).toBeVisible();
@@ -43,8 +43,8 @@ describe('TodayPage', () => {
     renderUi(<TodayPage />, { route: '/today' });
     await userEvent.click(screen.getByRole('checkbox', { name: /Take out the bins/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Who did it?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: /Winston/ }));
-    expect(await screen.findByText('Winston did it')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Wren/ }));
+    expect(await screen.findByText('Wren did it')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: /Take out the bins/ })).toBeChecked();
   });
 
@@ -60,8 +60,8 @@ describe('TodayPage', () => {
     renderUi(<TodayPage />, { route: '/today' });
     expect(screen.getByText('4 left · 2 more inside')).toBeVisible();
     expect(screen.queryByText('Pack my school bag')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: "Open Winston's list" }));
-    const dialog = await screen.findByRole('dialog', { name: 'Everything for Winston today' });
+    await userEvent.click(screen.getByRole('button', { name: "Open Wren's list" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Everything for Wren today' });
     expect(within(dialog).getByRole('checkbox', { name: 'Pack my school bag' })).toBeVisible();
   });
 

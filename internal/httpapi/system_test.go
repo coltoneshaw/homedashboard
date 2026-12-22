@@ -102,13 +102,13 @@ func TestEventStreamSendsHelloThenChangesUnderTheirOwnNames(t *testing.T) {
 	// thing changed and which queries to refetch, nothing more.
 	ts.Bus.Publish(t.Context(), events.Event{
 		Type: "chore.completed", Topics: []string{"todos", "stars"},
-		Data: map[string]any{"secret": "Philip did the bins"},
+		Data: map[string]any{"secret": "Fi did the bins"},
 	})
 	change := next(t, messages)
 	if change.event != "change" {
 		t.Fatalf("a published event went out as %q, want change", change.event)
 	}
-	if strings.Contains(change.data, "Philip") || strings.Contains(change.data, "secret") {
+	if strings.Contains(change.data, "Fi") || strings.Contains(change.data, "secret") {
 		t.Fatalf("the payload crossed the stream: %s", change.data)
 	}
 	var c wire.LiveChange

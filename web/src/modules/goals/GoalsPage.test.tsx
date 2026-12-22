@@ -31,8 +31,8 @@ describe('GoalsPage', () => {
 
   it("shows one person's goals when their face in the dock is tapped", async () => {
     renderUi(page, { route: '/goals' });
-    await userEvent.click(screen.getByRole('link', { name: "Philip's goals" }));
-    expect(screen.getByRole('heading', { name: "Philip's goals · 2027" })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: "Fi's goals" }));
+    expect(screen.getByRole('heading', { name: "Fi's goals · 2027" })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Read 20 books' })).toBeVisible();
     expect(screen.queryByText('Intentional')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -105,7 +105,7 @@ describe('GoalsPage', () => {
     renderUi(page, { route: '/goals/4' });
     await userEvent.click(screen.getByRole('button', { name: 'Add a goal' }));
     const form = await screen.findByRole('dialog', { name: 'Add a goal' });
-    expect(within(form).getByRole('checkbox', { name: 'Winston' })).toBeChecked();
+    expect(within(form).getByRole('checkbox', { name: 'Wren' })).toBeChecked();
     await userEvent.type(
       within(form).getByRole('textbox', { name: 'What is the goal' }),
       'Learn to swim',

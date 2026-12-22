@@ -97,10 +97,10 @@ func TestTheMonthsShapesAreSharesOfWhatTheReaderMaySee(t *testing.T) {
 	}
 
 	// Only the pocket money is given to a child, and it has nothing spent.
-	philip := env.Person(t, "Philip").ID
+	fi := env.Person(t, "Fi").ID
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, "/api/v1/visibility/money.category.c-eating",
-		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{philip}}), http.StatusOK)
-	child, _ := read(env.AsPerson(t, philip))
+		wire.VisibilityInput{Audience: "people", PersonIDs: []int64{fi}}), http.StatusOK)
+	child, _ := read(env.AsPerson(t, fi))
 	if len(child.Went) != 1 || child.Went[0].Name != "Eating out" || child.Went[0].Percent != 100 ||
 		child.Spending[4].Percent != 100 || child.Spending[1].Percent != 0 || len(child.Savings) != 0 {
 		t.Fatalf("a child is sent only what they were given: %+v", child)

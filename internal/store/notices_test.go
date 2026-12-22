@@ -28,7 +28,7 @@ func TestNotices(t *testing.T) {
 	ctx := t.Context()
 
 	person, err := db.PersonCreate(ctx, store.PersonParams{
-		Name: "Philip", Initial: "P", Color: "#9be7b8", Role: "kid", SortOrder: 1, Active: true,
+		Name: "Fi", Initial: "F", Color: "#9be7b8", Role: "kid", SortOrder: 1, Active: true,
 	})
 	if err != nil {
 		t.Fatal(err)

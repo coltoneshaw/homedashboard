@@ -42,7 +42,7 @@ describe('FacePicker', () => {
   it('picks a person', async () => {
     const onPick = vi.fn();
     renderUi(<FacePicker people={samplePeople} onPick={onPick} />);
-    await userEvent.click(screen.getByRole('button', { name: /Haley/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Jo/ }));
     expect(onPick).toHaveBeenCalledWith(samplePeople[1].id);
   });
 });

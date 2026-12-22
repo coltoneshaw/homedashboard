@@ -15,13 +15,13 @@ import (
 func TestBoardsAreArrangedByWhoMay(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	philip, winston := ts.Person(t, "Philip"), ts.Person(t, "Winston")
+	fi, wren := ts.Person(t, "Fi"), ts.Person(t, "Wren")
 	parent := ts.AsParent(t)
 	wall := ts.AsDevice(t)
-	kid := ts.AsPerson(t, philip.ID)
+	kid := ts.AsPerson(t, fi.ID)
 
-	own := fmt.Sprintf("me.%d", philip.ID)
-	brothers := fmt.Sprintf("me.%d", winston.ID)
+	own := fmt.Sprintf("me.%d", fi.ID)
+	brothers := fmt.Sprintf("me.%d", wren.ID)
 	in := wire.BoardInput{Items: []wire.BoardItem{{ID: "chores.mine", Widget: "chores.mine", Size: "2x2"}}}
 
 	// want asks the read and both writes of one board as one reader, and
@@ -78,9 +78,9 @@ func TestBoardsAreArrangedByWhoMay(t *testing.T) {
 	// parent still does, and the brother's page is as it was.
 	lock := func(locked bool) {
 		t.Helper()
-		resp := apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/people/%d", philip.ID), wire.PersonInput{
-			Name: philip.Name, Initial: philip.Initial, Color: philip.Color, Role: philip.Role,
-			SortOrder: philip.SortOrder, Active: true, BoardLocked: locked,
+		resp := apitest.Do(t, parent, http.MethodPut, fmt.Sprintf("/api/v1/people/%d", fi.ID), wire.PersonInput{
+			Name: fi.Name, Initial: fi.Initial, Color: fi.Color, Role: fi.Role,
+			SortOrder: fi.SortOrder, Active: true, BoardLocked: locked,
 		})
 		apitest.WantStatus(t, resp, http.StatusOK)
 		if got := apitest.Decode[wire.PersonDetail](t, resp); got.BoardLocked != locked {
@@ -90,7 +90,7 @@ func TestBoardsAreArrangedByWhoMay(t *testing.T) {
 	lock(true)
 	want("a locked child", kid, own, false)
 	want("a parent, of a locked page", parent, own, true)
-	want("the brother", ts.AsPerson(t, winston.ID), brothers, true)
+	want("the brother", ts.AsPerson(t, wren.ID), brothers, true)
 
 	// A refused arrangement left nothing behind.
 	if got := apitest.Decode[wire.Board](t, apitest.Do(t, wall, http.MethodGet, "/api/v1/boards/"+own, nil)); got.IsArranged {
@@ -99,10 +99,10 @@ func TestBoardsAreArrangedByWhoMay(t *testing.T) {
 
 	// Unlocked again, it is theirs again.
 	lock(false)
-	want("an unlocked child", ts.AsPerson(t, philip.ID), own, true)
+	want("an unlocked child", ts.AsPerson(t, fi.ID), own, true)
 
 	// A child cannot unlock themselves: people are a parent's to change.
-	resp := apitest.Do(t, ts.AsPerson(t, philip.ID), http.MethodPut, fmt.Sprintf("/api/v1/people/%d", philip.ID),
-		wire.PersonInput{Name: philip.Name, Initial: philip.Initial, Color: philip.Color, Role: philip.Role, Active: true})
+	resp := apitest.Do(t, ts.AsPerson(t, fi.ID), http.MethodPut, fmt.Sprintf("/api/v1/people/%d", fi.ID),
+		wire.PersonInput{Name: fi.Name, Initial: fi.Initial, Color: fi.Color, Role: fi.Role, Active: true})
 	apitest.WantStatus(t, resp, http.StatusForbidden)
 }

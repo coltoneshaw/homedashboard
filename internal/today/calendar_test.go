@@ -44,7 +44,7 @@ func TestTodayAnswersWhatTheRealCalendarShowsTheWall(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	add("Clinic", "everything", true, people[1].ID, "Haley's oncology check-up", at(0, 8))
+	add("Clinic", "everything", true, people[1].ID, "Jo's check-up", at(0, 8))
 	add("Secret", "hidden", false, people[0].ID, "Interview elsewhere", at(0, 7))
 	add("Work", "everything", false, people[0].ID, "Stand-up", at(0, 9))
 	add("Kids", "everything", false, people[2].ID, "Dentist", at(1, 9))

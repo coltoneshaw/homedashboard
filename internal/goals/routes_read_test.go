@@ -757,3 +757,44 @@ func TestMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestEntryListsMoreForParentsDoesNotFollowTheReadersFilters(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	open := goals.AContainer(t, w.db)
+	hidden := goals.AContainer(t, w.db, goals.Inside(open)) // a hidden container inside the one the container route reads
+	outLoud := goals.AHabit(t, w.db, goals.PlacedIn(open), titled("Out loud"), goals.ForEach(w.finn), goals.Target(quantity.Whole(1)))
+	private := goals.AHabit(t, w.db, goals.PlacedIn(hidden), titled("In private"), goals.ForEach(w.alex), goals.Target(quantity.Whole(1)))
+	goals.Logged(t, w.db, outLoud.Tracks[0], march10, quantity.Whole(1))
+	goals.Logged(t, w.db, private.Tracks[0], march10.AddDays(-30), quantity.Whole(1))
+	w.forParents(t, goals.ContainerThing(hidden.ID))
+	wall, parent := w.wall(t), w.parent(t)
+
+	routes := []string{"/api/v1/goal-entries", fmt.Sprintf("/api/v1/goal-containers/%d/entries", open.ID)}
+	for _, route := range routes {
+		for _, r := range []string{"", "from=2026-03-01&to=2026-03-10", "from=2026-02-01&to=2026-02-20", "from=2025-01-01&to=2025-02-01"} {
+			for _, who := range []int64{0, w.finn.ID, w.wren.ID, w.alex.ID} {
+				if who != 0 && route != routes[0] {
+					continue // the container route takes no personId
+				}
+				var parts []string
+				if r != "" {
+					parts = append(parts, r)
+				}
+				if who != 0 {
+					parts = append(parts, fmt.Sprintf("personId=%d", who))
+				}
+				q := ""
+				if len(parts) > 0 {
+					q = "?" + strings.Join(parts, "&")
+				}
+				if !read[wire.GoalEntryList](t, wall, route+q).IsMoreForParents {
+					t.Errorf("%s%s: the wall is not told there is more for the parents", route, q)
+				}
+				if read[wire.GoalEntryList](t, parent, route+q).IsMoreForParents {
+					t.Errorf("%s%s: a parent is told there is more", route, q)
+				}
+			}
+		}
+	}
+}

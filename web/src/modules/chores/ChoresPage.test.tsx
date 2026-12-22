@@ -8,7 +8,7 @@ describe('ChoresPage', () => {
   it('shows each person with this week and this month, and the star bank', () => {
     renderUi(<ChoresPage />, { route: '/chores' });
     expect(screen.getByRole('heading', { name: 'Chores · this week' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Winston' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Wren' })).toBeVisible();
     expect(screen.getAllByText('This month').length).toBe(4);
     expect(screen.getByText('Family stars')).toBeVisible();
     expect(screen.getByText('4 more for a spin of the wheel')).toBeVisible();
@@ -24,8 +24,8 @@ describe('ChoresPage', () => {
     renderUi(<ChoresPage />, { route: '/chores' });
     await userEvent.click(screen.getByRole('checkbox', { name: /Take out the bins/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Who did it?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: /Philip/ }));
-    expect(screen.getByText('Philip did it')).toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: /Fi/ }));
+    expect(screen.getByText('Fi did it')).toBeVisible();
     expect(screen.getByText('2 more for a spin of the wheel')).toBeVisible();
     await userEvent.click(screen.getAllByRole('button', { name: 'Get it' })[0] ?? document.body);
     expect(screen.getByText('8 more for a spin of the wheel')).toBeVisible();
