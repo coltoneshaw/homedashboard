@@ -1,4 +1,5 @@
 import { Box } from '@mantine/core';
+import { Figure } from '../base/Figure';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
 import { barState } from './barState';
@@ -17,7 +18,8 @@ interface CategoryBar {
   */
   percent: number;
   /**
-  The amount, already formatted. Drawn only when given.
+  The amount, already formatted. Drawn only when given, as a `Figure`, so it
+  hides with the screen's other numbers.
   */
   amount?: string;
 }
@@ -51,7 +53,7 @@ export function CategoryBars({ label, categories, closeAt = 85 }: CategoryBarsPr
               <Text kind="strong">{`${category.percent}%`}</Text>
               {category.amount === undefined ? null : (
                 <Text size="sm" tone="quiet">
-                  {category.amount}
+                  <Figure value={category.amount} />
                 </Text>
               )}
             </Box>
