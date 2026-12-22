@@ -272,6 +272,7 @@ export function calendarEvent(overrides: Partial<CalendarEvent> = {}): CalendarE
     timeLabel: '5:00 to 6:00',
     isEditable: false,
     isRepeating: false,
+    sources: [{ feedId: 1, feedName: 'Family' }],
     ...overrides,
   };
 }

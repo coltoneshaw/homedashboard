@@ -243,6 +243,15 @@
               "null"
             ]
           },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarEventSource"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "start": {
             "format": "date-time",
             "type": "string"
@@ -266,7 +275,8 @@
           "kind",
           "timeLabel",
           "isEditable",
-          "isRepeating"
+          "isRepeating",
+          "sources"
         ],
         "type": "object"
       },
@@ -375,6 +385,27 @@
         },
         "required": [
           "events"
+        ],
+        "type": "object"
+      },
+      "CalendarEventSource": {
+        "additionalProperties": false,
+        "properties": {
+          "feedId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "feedName": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feedId",
+          "feedName"
         ],
         "type": "object"
       },
