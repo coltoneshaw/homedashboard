@@ -8,7 +8,7 @@ The screen ends with room the band's measured height plus the fade, so the
 last tile sits wholly above the fade.
 */
 .screen {
-  --dock-fade: 4rem;
+  --dock-fade: calc(var(--mantine-spacing-xl) * 3.2);
 
   min-height: 100vh;
   min-height: 100dvh;
