@@ -8,7 +8,7 @@ import type { MoneySavings } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { monthShort } from './budgetWords';
 import { TICK } from './colors';
-import { Big } from './parts';
+import { Big, ThinBar } from './parts';
 import { useBudget } from './useBudget';
 
 /**
@@ -44,9 +44,18 @@ last six months as a line at the wide size. A parent sees what the pots hold.
 export function SavingsTile({ size }: WidgetProperties<unknown>) {
   const budget = useBudget();
   const { cols } = tileSpan(size);
+  const latest = budget.data?.savings.at(-1);
+  const stepWords = latest ? monthStep(latest, budget.data?.savings.at(-2)) : undefined;
+  const status =
+    stepWords === undefined ? undefined : (
+      <Badge size="md" tone="good">
+        {stepWords}
+      </Badge>
+    );
   return (
     <WidgetTile
       label="All savings"
+      {...(status ? { status } : {})}
       owner="family"
       query={budget}
       isEmpty={(data) => data.savings.length === 0}
@@ -56,7 +65,6 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
       {(data) => {
         const last = data.savings.at(-1);
         if (last === undefined) return null;
-        const step = monthStep(last, data.savings.at(-2));
         const summary = (
           <Stack gap="sm" justify="space-between" h="100%">
             <Big
@@ -74,13 +82,11 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
                 />
               </Text>
             )}
-            {step === undefined ? null : (
-              <Box>
-                <Badge size="md" tone="good">
-                  {step}
-                </Badge>
-              </Box>
-            )}
+            <ThinBar
+              value={share(last)}
+              color={seriesColour.saved}
+              label={`Savings ${share(last)} percent of the way`}
+            />
           </Stack>
         );
         if (cols === 1) return <Stack flex={1}>{summary}</Stack>;
@@ -88,9 +94,12 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
           label: monthShort(month.month),
           value: share(month),
         }));
+        const values = months.map((month) => month.value);
+        const low = Math.max(0, Math.min(...values) - 5);
+        const high = Math.min(100, Math.max(...values) + 3);
         return (
-          <Flex flex={1} gap="lg" align="stretch" mih={0}>
-            <Box w="38%">{summary}</Box>
+          <Flex flex={1} gap="md" align="stretch" mih={0}>
+            <Box flex="none">{summary}</Box>
             <Box flex={1} mih={0}>
               <AreaChart
                 h="100%"
@@ -102,13 +111,15 @@ export function SavingsTile({ size }: WidgetProperties<unknown>) {
                 strokeWidth={3}
                 fillOpacity={0.45}
                 withGradient
-                withDots={false}
+                withDots
+                dotProps={{ r: 4, strokeWidth: 0 }}
                 withTooltip={false}
                 gridAxis="none"
                 tickLine="none"
                 textColor="currentColor"
-                xAxisProps={{ tick: TICK, tickMargin: 6 }}
+                xAxisProps={{ tick: TICK, tickMargin: 6, padding: { left: 12, right: 12 } }}
                 withYAxis={false}
+                yAxisProps={{ domain: [low, high] }}
               />
             </Box>
           </Flex>

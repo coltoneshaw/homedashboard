@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barMaxPx, controlPx, todayMarkMaxPx } from '../theme/tokens';
+import { barMaxPx, barThickPx, controlPx, todayMarkMaxPx, todayMarkThickPx } from '../theme/tokens';
 import variablesSource from '../theme/wallVariables.ts?raw';
 
 /*
@@ -18,6 +18,15 @@ describe('progress weight', () => {
     expect(todayMarkMaxPx).toBe(12);
     expect(variablesSource).toMatch(/'--wall-bar-max': `\$\{barMaxPx\}px`/);
     expect(variablesSource).toMatch(/'--wall-today-max': `\$\{todayMarkMaxPx\}px`/);
+  });
+
+  it.each([
+    ['--wall-bar-thick', 'barThickPx', barThickPx, 14],
+    ['--wall-today-thick', 'todayMarkThickPx', todayMarkThickPx, 24],
+  ])('holds the thick weight %s in px, apart from the 6px cap', (variable, token, value, px) => {
+    expect(value).toBe(px);
+    expect(value).toBeGreaterThan(barMaxPx);
+    expect(variablesSource).toContain(`'${variable}': \`\${${token}}px\``);
   });
 
   it('has the design lint hold the stylesheets to those variables', () => {

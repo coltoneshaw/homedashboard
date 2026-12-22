@@ -4,6 +4,7 @@ import {
   ACTIVE_SHADE,
   barLinePx,
   barMaxPx,
+  barThickPx,
   borderPx,
   chalk,
   controlPx,
@@ -16,6 +17,7 @@ import {
   phoneTypePx,
   surfaces,
   todayMarkMaxPx,
+  todayMarkThickPx,
   touchPx,
 } from './tokens';
 
@@ -49,6 +51,8 @@ export const wallVariables: CSSVariablesResolver = (theme) => {
       '--wall-bar-sm': `${controlPx.progress.sm}px`,
       '--wall-bar-max': `${barMaxPx}px`,
       '--wall-today-max': `${todayMarkMaxPx}px`,
+      '--wall-bar-thick': `${barThickPx}px`,
+      '--wall-today-thick': `${todayMarkThickPx}px`,
       '--wall-touch': rem(touchPx),
       '--wall-focus-ring': rem(focusRingPx),
       '--wall-type-page-title': rem(phoneTypePx.pageTitle),

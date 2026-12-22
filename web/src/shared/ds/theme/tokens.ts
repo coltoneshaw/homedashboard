@@ -277,6 +277,13 @@ export const todayMarkMaxPx = 12;
 The outline of a bar or segment: thin, so the fill still shows inside 6px.
 */
 export const barLinePx = 1;
+/**
+The heavy weight of a progress bar, for a screen where the bar is the picture, like
+a kid's spending pace (Colton, 22 December). A part asks for it with `weight="thick"`;
+the 6px cap stays the default.
+*/
+export const barThickPx = 14;
+export const todayMarkThickPx = 24;
 
 export const rootFontSize = 'clamp(16px, 0.9vw, 36px)';
 
