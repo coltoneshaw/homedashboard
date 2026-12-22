@@ -1,11 +1,17 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/storetest"
 )
 
 func parentAsker(f *fixture) auth.Principal {
@@ -120,5 +126,49 @@ func TestSetPINAtOnceToTheSameValue(t *testing.T) {
 	}
 	if have != 1 {
 		t.Fatalf("%d people hold 5555, want 1", have)
+	}
+}
+
+// A pool of one or two connections must not stall PIN changes: the recheck
+// under the pins lock reads through the transaction that holds it.
+func TestSetPINAtOnceOnASmallPool(t *testing.T) {
+	t.Parallel()
+	for _, conns := range []string{"1", "2"} {
+		t.Run(conns+" connections", func(t *testing.T) {
+			t.Parallel()
+			_, address := storetest.OpenWithURL(t)
+			sep := "?"
+			if strings.Contains(address, "?") {
+				sep = "&"
+			}
+			ctx := t.Context()
+			db, err := store.Open(ctx, address+sep+"pool_max_conns="+conns, nil, clock.System())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(db.Close)
+			svc := auth.New(db, clock.System(), nil, auth.Config{PublicURL: "http://wall.test/", Params: tiny})
+
+			const people = 6
+			ids := make([]int64, 0, people)
+			for i := range people {
+				p, err := db.PersonCreate(ctx, store.PersonParams{
+					Name: fmt.Sprintf("Kid %d", i), Initial: "K", Color: fmt.Sprintf("#%02x%02x%02x", 16*i+10, 20*i+30, 9*i+40),
+					Role: auth.RoleKid, SortOrder: i + 1, Active: true,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ids = append(ids, p.ID)
+			}
+			ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+			defer cancel()
+			errs := burst(people, func(i int) error { return svc.SetPIN(ctx, ids[i], fmt.Sprintf("%04d", 1000+i)) })
+			for i, err := range errs {
+				if err != nil {
+					t.Fatalf("person %d: %v", i, err)
+				}
+			}
+		})
 	}
 }

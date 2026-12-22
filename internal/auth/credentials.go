@@ -148,6 +148,22 @@ func (s *Service) pinFree(ctx context.Context, personID int64, pin string) error
 	if err != nil {
 		return fmt.Errorf("auth: check pin: %w", err)
 	}
+	return pinTaken(people, personID, pin)
+}
+
+// pinFreeTx is pinFree read through the transaction that holds the pins lock.
+// A read on a second connection would wait on the pool while every other PIN
+// change holds a connection waiting for the lock, and with a small pool
+// nobody gets through.
+func (s *Service) pinFreeTx(ctx context.Context, tx store.Tx, personID int64, pin string) error {
+	people, err := s.db.PeopleListTx(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("auth: check pin: %w", err)
+	}
+	return pinTaken(people, personID, pin)
+}
+
+func pinTaken(people []store.Person, personID int64, pin string) error {
 	for i := range people {
 		if people[i].ID == personID || people[i].PinHash == nil {
 			continue
@@ -183,7 +199,7 @@ func (s *Service) storePinHash(ctx context.Context, personID int64, hash *string
 			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
 				return err
 			}
-			if err := s.pinFree(ctx, personID, pin); err != nil {
+			if err := s.pinFreeTx(ctx, tx, personID, pin); err != nil {
 				return err
 			}
 		}

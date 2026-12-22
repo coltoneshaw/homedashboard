@@ -481,7 +481,7 @@ func (s *Service) SetupFinish(ctx context.Context, addr netip.Addr, in SetupInpu
 			if err := s.db.PinSetLockTx(ctx, tx); err != nil {
 				return err
 			}
-			if err := s.pinFree(ctx, 0, in.PIN); err != nil {
+			if err := s.pinFreeTx(ctx, tx, 0, in.PIN); err != nil {
 				return err
 			}
 		}
