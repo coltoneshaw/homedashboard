@@ -9,10 +9,8 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useState } from 'react';
-import { Button } from '../base/Button';
-import { Dialog } from '../base/Dialog';
-import { Text } from '../base/Text';
-import type { GoalStatusName } from './GoalStatus';
+import { Button, Dialog, Text } from '@/shared/ds';
+import type { GoalStatusName } from './goalProgress';
 import { goalTypes } from './goalTypes';
 import type { GoalLinkOption, GoalTypeId } from './goalTypes';
 

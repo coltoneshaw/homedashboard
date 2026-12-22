@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint . --max-warnings 0 && node scripts/designSystem.mjs",
+    "lint": "eslint . --max-warnings 0 --concurrency 8 --cache --cache-location node_modules/.cache/eslint/ && node scripts/designSystem.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "deadcode": "knip",

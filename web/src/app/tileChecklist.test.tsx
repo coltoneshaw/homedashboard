@@ -50,7 +50,6 @@ lands. The check is not weakened for them: a tile not listed here fails.
 const fetchWithoutPreviewTasks = new Set<string>([
   'today.leave',
   'today.plan',
-  'goals.goal',
   'goals.kept',
   'goals.mine',
   'goals.money',

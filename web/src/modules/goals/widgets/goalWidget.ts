@@ -2,6 +2,7 @@ import { defineWidget } from '@/shared/board';
 import { GOAL_TILE, goalPlacement, goalSizes } from '../goalsBoard';
 import { useGoals } from '../goalsStore';
 import { GoalTile } from '../GoalTile';
+import { GoalPreview } from '../parts/GoalPreview';
 import { noBudget } from './noBudget';
 
 function parseGoal(raw: unknown): { goalId: string } {
@@ -32,5 +33,6 @@ export const goalWidget = defineWidget({
   parse: parseGoal,
   useChoices: useGoalChoices,
   emptyState: noBudget,
+  Preview: GoalPreview,
   Component: GoalTile,
 });

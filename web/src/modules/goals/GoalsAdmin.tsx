@@ -1,7 +1,7 @@
 import { Group } from '@mantine/core';
 import { CrudAdmin, PersonCell } from '@/shared/admin';
 import { Badge, samplePeople } from '@/shared/ds';
-import type { GoalStatusName } from '@/shared/ds';
+import type { GoalStatusName } from './parts/goalProgress';
 import type { Goal } from './goalsFixtures';
 import { useGoals } from './goalsStore';
 import { startingProgress } from './newGoal';
