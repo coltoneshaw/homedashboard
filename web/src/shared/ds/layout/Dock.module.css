@@ -77,10 +77,6 @@ fit (Dock.tsx, dockFit.ts): what is not here is under Pages.
     --ring: calc(var(--wall-border-width) * 1.5);
   }
 
-  &[data-size='sm'] {
-    --ring: var(--wall-border-width);
-  }
-
   /* Whoever is here: the person a write names. */
   &[aria-pressed='true'] {
     outline: var(--ring) solid var(--mantine-color-text);
