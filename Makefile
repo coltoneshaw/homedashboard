@@ -117,6 +117,13 @@ override LISTEN_ADDR := $(LISTEN_ADDR)
 override VITE_PORT   := $(VITE_PORT)
 LISTEN_PORT := $(lastword $(subst :, ,$(LISTEN_ADDR)))
 
+# The stand-in outside systems (cmd/mock, made-up data) follow the same
+# scheme as the ports above: a worker's is 8500 + WORKER, the main checkout's
+# is 8590, any other checkout's is 8600 + its slot.
+MOCK_ADDR ?= 127.0.0.1:$(if $(WORKER),$(shell echo $$(( 8500 + $(WORKER) ))),$(if $(IS_MAIN),8590,$(shell echo $$(( 8600 + $(SLOT) )))))
+override MOCK_ADDR := $(MOCK_ADDR)
+MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
+
 # Value checks, all make functions, so a value checked with them never reaches
 # a shell. Each is yes or empty.
 #   exact      one word, no surrounding whitespace
@@ -186,9 +193,16 @@ E2E_DATABASE_URL := postgres://$(APP):$(APP)@127.0.0.1:$(DB_PORT)/$(E2E_DB)?sslm
 # DEV_PUBLIC_URL, given to `dev`, `dev-backend` and `seed`. `make run` serves
 # the bundle embedded in the binary and keeps the server's own address.
 DEV_PUBLIC_URL ?= http://localhost:$(VITE_PORT)
-DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)
+# MOCK_YNAB=yes (with `make mock-ynab` running) reroutes YNAB to the stand-in.
+DEV_SERVER_ENV := LISTEN_ADDR=$(LISTEN_ADDR)$(if $(filter yes,$(MOCK_YNAB)), MOCK_YNAB_URL=http://$(MOCK_ADDR))
 DEV_LOOP_ENV   := $(DEV_SERVER_ENV) PUBLIC_URL=$(DEV_PUBLIC_URL) WAIT_FOR_MIGRATIONS=true
 DEV_VITE_ENV   := VITE_PORT=$(VITE_PORT) VITE_PROXY_TARGET=http://$(LISTEN_ADDR)
+
+# mock-ynab serves the stand-in YNAB (made-up data, no account) on MOCK_ADDR.
+# Run the server beside it with `make run MOCK_YNAB=yes`.
+mock-ynab: ## Serve the stand-in YNAB on MOCK_ADDR (make ports)
+	@$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports))$(call port-free,$(MOCK_PORT),MOCK_ADDR)
+	go run ./cmd/mock ynab -addr $(MOCK_ADDR)
 
 # psql inside the dev database's container, as its superuser. The compose
 # project is named, so this finds the one shared container from any checkout.
@@ -203,7 +217,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
-        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports worker-guard e2e-guard \
+        db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down clean
 
@@ -406,6 +420,7 @@ ports: ## This checkout's dev database, ports and test server
 	@echo "LISTEN_ADDR  $(LISTEN_ADDR)"
 	@echo "VITE_PORT    $(VITE_PORT)   (open http://localhost:$(VITE_PORT) under make dev)"
 	@echo "E2E          $(E2E_DB) on $(E2E_ADDR)"
+	@echo "MOCK_ADDR    $(MOCK_ADDR)   (make mock-ynab)"
 	@echo "TEST_DB      project $(TEST_DB_PROJECT) on 127.0.0.1:$(TEST_DB_PORT), cluster_name $(TEST_DB_CLUSTER)$(if $(WORKER),, (shared))"
 
 # A worker must never reach the household. With WORKER set, worker-check
@@ -487,7 +502,7 @@ shared-dev-db-refusal = echo "!! WORKER=$(WORKER): make $(1) would $(2) the dev 
 db-down db-reset: export GUARD_DEV_DB = $(DEV_DB)
 
 dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vite on VITE_PORT, hot reload; Ctrl-C stops both
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(call port-free,$(VITE_PORT),VITE_PORT)
 	@trap 'kill 0' INT TERM EXIT; \
 	  $(DEV_LOOP_ENV) $(AIR) & \
@@ -495,7 +510,7 @@ dev: worker-guard $(AIR) db-up db-create migrate ## Go (air) on LISTEN_ADDR + Vi
 	  wait
 
 dev-backend: worker-guard $(AIR) db-up db-create migrate ## Just the Go server under air, on LISTEN_ADDR
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	@$(DEV_LOOP_ENV) $(AIR)
 
 dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /api/v1 to LISTEN_ADDR
@@ -503,7 +518,7 @@ dev-frontend: worker-guard ## Just the Vite dev server on VITE_PORT, proxying /a
 	@cd $(WEB_DIR) && $(DEV_VITE_ENV) $(YARN) dev
 
 run: worker-guard ## Run the server once against the dev database, on LISTEN_ADDR
-	@$(worker-check)$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
+	@$(worker-check)$(if $(filter yes,$(MOCK_YNAB)),$(if $(call is-addr,$(MOCK_ADDR)),,$(error MOCK_ADDR must be a host and a port, got '$(MOCK_ADDR)'. Unset it, see make ports)))$(call port-free,$(LISTEN_PORT),LISTEN_ADDR)
 	$(DEV_SERVER_ENV) go run ./cmd/$(APP)
 
 # SEED_ARGS passes flags through: make seed SEED_ARGS="--reset --theme everyday"

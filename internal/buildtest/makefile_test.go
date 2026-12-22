@@ -339,3 +339,35 @@ func TestAllowedRunsWithWorkerPrintTheRecipeOnly(t *testing.T) {
 		})
 	}
 }
+
+// A stand-in's address is checked like the other guarded values, and follows
+// WORKER the way the server's does.
+func TestMockAddr(t *testing.T) {
+	for _, bad := range []string{"nope", "127.0.0.1:abc", "a b:1", "127.0.0.1:8500;x"} {
+		for _, args := range [][]string{{"mock-ynab"}, {"run", "MOCK_YNAB=yes"}, {"dev-backend", "MOCK_YNAB=yes"}, {"dev", "MOCK_YNAB=yes"}} {
+			t.Run(strings.Join(args, " ")+" "+bad, func(t *testing.T) {
+				out, err := runMake(t, nil, append(append([]string{}, args...), "MOCK_ADDR="+bad)...)
+				if err == nil || !strings.Contains(out, "MOCK_ADDR must be a host and a port") {
+					t.Fatalf("a malformed MOCK_ADDR %q was not refused (%v):\n%s", bad, err, out)
+				}
+			})
+		}
+	}
+	t.Run("run without MOCK_YNAB does not look at it", func(t *testing.T) {
+		if out, err := runMake(t, nil, "run", "MOCK_ADDR=nope"); err != nil {
+			t.Fatalf("run refused a MOCK_ADDR it does not use: %v\n%s", err, out)
+		}
+	})
+	for worker, port := range map[string]string{"1": "8501", "3": "8503"} {
+		t.Run("follows WORKER="+worker, func(t *testing.T) {
+			out, err := runMake(t, nil, "mock-ynab", "WORKER="+worker)
+			if err != nil || !strings.Contains(out, "-addr 127.0.0.1:"+port) {
+				t.Fatalf("want -addr 127.0.0.1:%s (%v):\n%s", port, err, out)
+			}
+			out, err = runMake(t, nil, "run", "MOCK_YNAB=yes", "WORKER="+worker)
+			if err != nil || !strings.Contains(out, "MOCK_YNAB_URL=http://127.0.0.1:"+port) {
+				t.Fatalf("run does not point at the stand-in on %s (%v):\n%s", port, err, out)
+			}
+		})
+	}
+}

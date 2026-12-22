@@ -40,6 +40,7 @@ Rules marked ✓ are checked by `TestEveryTableFollowsTheScheme`.
 | A row that is retired but kept has `..._at` saying when (`revoked_at`, `cleared_at`, `ended_at`), and a partial unique index `WHERE ..._at IS NULL` where a live name must be unique | history is kept without blocking reuse |
 | ✓ An index made by hand is `<table>_<what>_idx`, or `_key` when unique | |
 | A row has `created_at`, and `updated_at` if it can change | |
+| A row made against a stand-in for an outside system has `stand_in BOOLEAN NOT NULL DEFAULT FALSE` (`integration_accounts`), so it is never taken for a real one | a stand-in's token must not reach the real system, nor a real one the stand-in |
 
 Every invariant goes in the schema as well as in the API's validation tags. `TestFoundationSchemaRefusesBadRows` is the pattern for proving it: insert the bad row, expect the refusal.
 

@@ -55,6 +55,11 @@ type Config struct {
 	// to outside systems are sealed with before they are kept. Empty means
 	// no such system can be connected.
 	SealKey string
+	// MockYNABURL is MOCK_YNAB_URL: where the stand-in YNAB (cmd/mock) is.
+	// Empty, the default, means the real YNAB. Set, every call to YNAB, and
+	// the address a parent is sent to for sign-in, goes there instead, so
+	// it has to be an address the browser can reach. For development only.
+	MockYNABURL string
 	// CookieSecure marks the session cookies Secure. Set it when the app is
 	// served over HTTPS.
 	CookieSecure bool
@@ -111,6 +116,9 @@ func FromEnv() (Config, error) {
 	}
 
 	var err error
+	if cfg.MockYNABURL, err = parseMockURL("MOCK_YNAB_URL"); err != nil {
+		return Config{}, err
+	}
 	if cfg.MigrateOnStart, err = parseBool("MIGRATE_ON_START"); err != nil {
 		return Config{}, err
 	}
@@ -245,6 +253,20 @@ func parsePublicURL(listenAddr string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", fmt.Errorf("config: PUBLIC_URL must be an http or https address, got %q", raw)
+	}
+	return raw, nil
+}
+
+// parseMockURL reads the address of a stand-in: unset is off, and a value
+// has to be an http address with a host and nothing after it.
+func parseMockURL(key string) (string, error) {
+	raw := strings.TrimRight(os.Getenv(key), "/")
+	if raw == "" {
+		return "", nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" {
+		return "", fmt.Errorf("config: %s must be an http address like http://127.0.0.1:8501", key)
 	}
 	return raw, nil
 }

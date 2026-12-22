@@ -1129,7 +1129,7 @@ func TestTheEventsSayWhoseCalendarIsNotConnected(t *testing.T) {
 
 	connect := func(person int64) store.IntegrationAccount {
 		t.Helper()
-		a, err := env.DB.IntegrationAccountSave(ctx, calendar.Google, person, "sealed-secret-value", "")
+		a, err := env.DB.IntegrationAccountSave(ctx, calendar.Google, person, "sealed-secret-value", "", false)
 		if err != nil {
 			t.Fatal(err)
 		}

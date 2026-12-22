@@ -23,6 +23,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
@@ -119,6 +120,18 @@ func SecretsOf(values map[string]map[string]string) Secrets {
 		for name, value := range named {
 			raw[EnvName(key, name)] = NewSecret(value)
 		}
+	}
+	return Secrets{byName: raw}
+}
+
+// With returns these secrets with one integration's given values in place of
+// what it had. The others are kept, and so are these (nothing is changed in
+// place).
+func (s Secrets) With(key string, values map[string]string) Secrets {
+	raw := make(map[string]Secret, len(s.byName)+len(values))
+	maps.Copy(raw, s.byName)
+	for name, value := range values {
+		raw[EnvName(key, name)] = NewSecret(value)
 	}
 	return Secrets{byName: raw}
 }

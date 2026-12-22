@@ -18,6 +18,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/clock"
 	"github.com/coltoneshaw/homedashboard/internal/config"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
 	"github.com/coltoneshaw/homedashboard/internal/wire"
@@ -518,3 +519,85 @@ func TestNewRefusesADatabaseItCannotUse(t *testing.T) {
 }
 
 func hashOf(token string) string { return auth.HashToken(token) }
+
+// A start with MOCK_YNAB_URL set is refused over a database that holds a YNAB
+// connection that was not made against the stand-in, before any call goes
+// out. A stand-in's own connection, another system's, or none, is fine, and
+// so is a start without the variable. Each row goes through New.
+func TestMockYNABStartOverWhatTheDatabaseHolds(t *testing.T) {
+	t.Parallel()
+	const token = "sealed-token-value"
+	for _, tc := range []struct {
+		name    string
+		mock    string
+		holds   string // the integration of the connection kept, "" for none
+		standIn bool
+		refused bool
+	}{
+		{"stand-in set, nothing connected", "http://127.0.0.1:8590", "", false, false},
+		{"stand-in set, another system", "http://127.0.0.1:8590", "google_calendar", false, false},
+		{"stand-in set, a real YNAB connection", "http://127.0.0.1:8590", "ynab", false, true},
+		{"stand-in set, the stand-in's own connection", "http://127.0.0.1:8590", "ynab", true, false},
+		{"unset, a real YNAB connection", "", "ynab", false, false},
+		{"unset, the stand-in's connection", "", "ynab", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			db, address := storetest.OpenWithURL(t)
+			if tc.holds != "" {
+				parent, err := db.PersonCreate(t.Context(), store.PersonParams{Name: "Alex", Initial: "A", Color: "#7b5cd6", Role: "parent"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.IntegrationAccountSave(t.Context(), tc.holds, parent.ID, token, "read-only", tc.standIn); err != nil {
+					t.Fatal(err)
+				}
+			}
+			a, err := New(t.Context(), config.Config{DatabaseURL: address, MockYNABURL: tc.mock, PublicURL: "http://wall.test"}, "test", nil)
+			if err == nil {
+				a.Close()
+			}
+			if tc.refused {
+				if err == nil || !strings.Contains(err.Error(), "MOCK_YNAB_URL") || strings.Contains(err.Error(), token) {
+					t.Fatalf("start was not refused, or the error is wrong: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("start was refused: %v", err)
+			}
+		})
+	}
+}
+
+// With MOCK_YNAB_URL set, YNAB gets the made-up id and secret whatever the
+// environment holds, so the real secret is never sent to the stand-in. Without
+// it the environment's is used.
+func TestMockYNABUsesMadeUpSecrets(t *testing.T) {
+	t.Parallel()
+	held := outside.SecretsOf(map[string]map[string]string{
+		"ynab": {"CLIENT_ID": "real-id", "CLIENT_SECRET": "real-secret"}, "google_calendar": {"CLIENT_SECRET": "g-secret"},
+	})
+	for _, tc := range []struct {
+		name, mock, id, secret string
+	}{
+		{"stand-in", "http://127.0.0.1:8590", "mock-id", "mock-secret"},
+		{"real", "", "real-id", "real-secret"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := config.Config{PublicURL: "http://wall.test", MockYNABURL: tc.mock, Secrets: held}
+			a := assemble(cfg, storetest.Open(t), clock.System(), "test", slog.New(slog.DiscardHandler))
+			secrets := a.Modules.Deps().Secrets
+			for name, want := range map[string]string{"CLIENT_ID": tc.id, "CLIENT_SECRET": tc.secret} {
+				got, ok := secrets.Get("ynab", name)
+				if !ok || got.Reveal() != want {
+					t.Fatalf("ynab %s is not %q", name, want)
+				}
+			}
+			if got, _ := secrets.Get("google_calendar", "CLIENT_SECRET"); got.Reveal() != "g-secret" {
+				t.Fatal("another system's secret was changed")
+			}
+		})
+	}
+}

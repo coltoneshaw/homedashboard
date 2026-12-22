@@ -86,7 +86,7 @@ func newRotateWorld(t *testing.T) *rotateWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := db.IntegrationAccountSave(t.Context(), "ynab", person.ID, sealed, "read")
+	account, err := db.IntegrationAccountSave(t.Context(), "ynab", person.ID, sealed, "read", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestARefreshInFlightDoesNotOverwriteAReconnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.d.DB.IntegrationAccountSave(t.Context(), "ynab", w.account.PersonID, sealed, "read"); err != nil {
+	if _, err := w.d.DB.IntegrationAccountSave(t.Context(), "ynab", w.account.PersonID, sealed, "read", false); err != nil {
 		t.Fatal(err)
 	}
 	w.system.set("grant-2")
