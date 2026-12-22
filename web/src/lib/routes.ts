@@ -38,6 +38,7 @@ import type {
   IntegrationHeldList,
   IntegrationInput,
   IntegrationList,
+  LeaveTimes,
   LogList,
   MadeBoard,
   MadeBoardInput,
@@ -76,6 +77,7 @@ import type {
   Themes,
   TodoList,
   TodoResult,
+  TomorrowPlan,
   Visibility,
   VisibilityInput,
   Weather,
@@ -161,6 +163,8 @@ export interface Routes {
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
   'DELETE /themes/{key}/run': { path: { key: string }; response: void };
   'PUT /themes/{key}/run': { path: { key: string }; body: ThemeRun; response: Themes };
+  'GET /today/leave-times': { response: LeaveTimes };
+  'GET /today/tomorrow': { response: TomorrowPlan };
   'GET /todos': { query?: { date?: string; personId?: number; source?: 'chore' | 'task' | 'mealPrep' | 'goal' }; response: TodoList };
   'DELETE /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
   'PUT /todos/{source}/{id}/done': { path: { id: string; source: 'chore' | 'task' | 'mealPrep' | 'goal' }; query?: { date?: string }; response: TodoResult };
