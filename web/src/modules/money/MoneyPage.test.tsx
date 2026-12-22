@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { MoneyBudget } from '@/lib/wire';
 import { resetBoards } from '@/shared/board';
-import { renderUi, stubApi } from '@/test/renderUi';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { moneyBudget, moneyCategory, moneyGroup } from '@/test/wireFixtures';
 import { MoneyPage } from './MoneyPage';
 import { moneyDefaults as defaults } from './moneyDefaults';
@@ -108,6 +108,33 @@ describe('MoneyPage', () => {
     stubApi({ 'GET /money/budget': () => moneyBudget() });
     renderUi(<YearSoFarTile size="2x1" settings={{ follow: '' }} />, { route: '/money' });
     expect(await screen.findByText('No category picked')).toBeVisible();
+  });
+
+  it('says it is loading while the year of its limit is on the way', () => {
+    stubApi({ 'GET /money/budget': () => new Promise<never>(() => undefined) as never });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(screen.getByText('Loading')).toBeVisible();
+  });
+
+  it('says why the year did not load and offers another try', async () => {
+    stubApi({ 'GET /money/budget': () => refuse(500, 'The budget would not answer') });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-eating' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('This did not load')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  it('says its category has gone, and how to pick another', async () => {
+    stubApi({ 'GET /money/budget': () => moneyBudget() });
+    renderUi(<YearSoFarTile size="2x1" settings={{ follow: 'money.category.c-removed' }} />, {
+      route: '/money',
+    });
+    expect(await screen.findByText('That category has gone')).toBeVisible();
+    expect(screen.getByText(/pick another of the budget's limits/)).toBeVisible();
+    expect(screen.queryByText('No category picked')).toBeNull();
   });
 
   it('shows the budget used and the days left from the server', async () => {
