@@ -37,7 +37,7 @@ export function KidMoneyPage({ personId }: { personId: number }) {
       title={`${kid?.name ?? 'My'}'s money`}
       {...(kid ? { lead: <PersonAvatar name={kid.name} color={kid.color} size="xl" /> } : {})}
       actions={
-        <Button component={Link} to="/today" leftSection={<Icon of={IconArrowLeft} size="sm" />}>
+        <Button component={Link} to="/today" kind="quiet" leftSection={<Icon of={IconArrowLeft} />}>
           Back to everyone
         </Button>
       }
