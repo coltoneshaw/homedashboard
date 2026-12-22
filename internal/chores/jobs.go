@@ -24,8 +24,9 @@ const eventChanged = ID + ".changed"
 // dayParts maps the wire's words to home.DayPart*.
 var dayParts = []string{home.DayPartMorning: "morning", home.DayPartAnytime: "anytime", home.DayPartEvening: "evening"}
 
-// Routes are the parents' endpoints for the jobs.
+// Routes are the wall's reading and ticking, and the parents' endpoints for the jobs.
 func (s *Service) Routes(api huma.API) {
+	s.registerTickRoutes(api)
 	huma.Register(api, kit.Op("list-chore-jobs", http.MethodGet, "/chores/jobs", "The chore jobs, in order",
 		"Chores", auth.CapParent), s.listJobs)
 	huma.Register(api, kit.Op("add-chore-job", http.MethodPost, "/chores/jobs", "Add a chore job",

@@ -3,6 +3,7 @@ package kit
 import (
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
 )
 
@@ -84,3 +85,28 @@ type ForPerson struct {
 
 // Person is the person asked for, and whether one was.
 func (p ForPerson) Person() (int64, bool) { return p.PersonID, p.PersonID != 0 }
+
+// TickDate applies the rule for which day a tick may be for. Anyone may tick
+// for today. A parent may also tick for an earlier day. Nobody may tick for a
+// day that has not come: completions are unique per period, so without this
+// an enrolled browser could tick the same chore for other weeks and earn a
+// star each time. An empty requested is today.
+func TickDate(requested string, today dates.Date, by auth.Principal) (dates.Date, error) {
+	if requested == "" {
+		return today, nil
+	}
+	date, err := ParseDate("date", requested)
+	if err != nil {
+		return dates.Date{}, err
+	}
+	switch {
+	case date == today:
+		return date, nil
+	case date.After(today):
+		return dates.Date{}, Invalid("date cannot be after today")
+	case !by.Parent():
+		return dates.Date{}, Invalid("Only a parent can tick for another day.")
+	default:
+		return date, nil
+	}
+}
