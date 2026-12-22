@@ -228,7 +228,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 
 .PHONY: help check ci-go ci-web tools print-tool-versions \
         fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
-        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-e2e webui-check ui-check \
+        ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-deadcode ui-build ui-bundle ui-e2e webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
@@ -245,8 +245,11 @@ check: ci-go ci-web ## The full gate (Go + frontend); what CI runs
 ci-go: fmt-check vet lint types-check test ## Go half of the gate
 
 # ui-build is in the gate because typecheck does not read index.html: an entry
-# script pointing at a moved file passes lint, typecheck and every test.
-ci-web: ui-check ui-build ## Frontend half of the gate
+# script pointing at a moved file passes lint, typecheck and every test. It
+# runs vite alone (ui-bundle): ui-check has already type-checked everything
+# `tsc -b` would, so the gate and CI do not do it twice. `make build`, `yarn
+# build` and the image keep the full ui-build.
+ci-web: ui-check ui-bundle ## Frontend half of the gate
 
 # ── Tools ───────────────────────────────────────────
 $(GOLANGCI_LINT):
@@ -390,8 +393,12 @@ ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a 
 	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
-ui-build: ## Build the frontend into the Go embed directory
+ui-build: ## Build the frontend into the Go embed directory (type check, then bundle)
 	@cd $(WEB_DIR) && $(YARN) build
+	@$(MAKE) --no-print-directory webui-check
+
+ui-bundle: ## Bundle the frontend without the type check (the gate has just run it)
+	@cd $(WEB_DIR) && $(YARN) vite build
 	@$(MAKE) --no-print-directory webui-check
 
 # Refuses a bundle that is the placeholder alone, or whose shell references
