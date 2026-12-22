@@ -88,4 +88,25 @@ describe('Add a device', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(await within(dialog).findByText('Another screen has that name.')).toBeVisible();
   });
+
+  it('sends a double submit once, and the second tap cannot spend the code', async () => {
+    let sent = 0;
+    stubApi({
+      'GET /session': () => session({ kind: 'pin', canAdmin: true }),
+      'POST /devices/claims/check': () => preview(true),
+      'POST /devices/claims': () => {
+        sent += 1;
+        return device;
+      },
+    });
+    const dialog = await openDialog();
+    await userEvent.type(
+      await within(dialog).findByRole('textbox', { name: /Name/ }),
+      'Kitchen tablet',
+    );
+    const add = within(dialog).getByRole('button', { name: 'Add' });
+    await userEvent.dblClick(add);
+    expect(await screen.findByText('Kitchen tablet added')).toBeVisible();
+    expect(sent).toBe(1);
+  });
 });

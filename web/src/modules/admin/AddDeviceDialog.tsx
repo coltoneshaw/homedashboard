@@ -120,10 +120,12 @@ export function AddDeviceDialog({ opened, onClose }: { opened: boolean; onClose:
         value={code}
         onChange={setCode}
         onSubmit={(draft) => {
+          if (check.isPending) return;
           check.mutate(draft.code, { onSuccess: setPreview });
         }}
         onCancel={close}
         submitLabel="Next"
+        isBusy={check.isPending}
         error={check.error ? refusal(check.error) : undefined}
       />
     );
@@ -145,6 +147,7 @@ export function AddDeviceDialog({ opened, onClose }: { opened: boolean; onClose:
           value={named}
           onChange={setNamed}
           onSubmit={(draft) => {
+            if (claim.isPending || claim.isSuccess) return;
             claim.mutate(
               {
                 code: code.code,
@@ -160,6 +163,7 @@ export function AddDeviceDialog({ opened, onClose }: { opened: boolean; onClose:
           }}
           onCancel={close}
           submitLabel={preview.sameNetwork ? 'Add' : 'Add anyway'}
+          isBusy={claim.isPending || claim.isSuccess}
           error={claim.error ? refusal(claim.error) : undefined}
         />
       </Stack>
@@ -169,7 +173,10 @@ export function AddDeviceDialog({ opened, onClose }: { opened: boolean; onClose:
   return (
     <Dialog
       opened={opened}
-      onClose={close}
+      onClose={() => {
+        // A tap past the edge while the answer is on its way must not hide it.
+        if (!check.isPending && !claim.isPending) close();
+      }}
       title={added === undefined ? 'Add a device' : undefined}
       centered
       size="md"

@@ -117,9 +117,9 @@ export function ClaimScreen() {
 
   const ask = () => {
     setBlockedUntil(undefined);
+    finish.reset();
     start.mutate(undefined, {
       onSuccess: (claim) => {
-        finish.reset();
         setHeld(claim);
       },
       onError: (error) => {
@@ -142,18 +142,19 @@ export function ClaimScreen() {
   const expiresAt = held ? Date.parse(held.expiresAt) : 0;
   const isLapsed = held !== undefined && now >= expiresAt;
   const state = useClaimState({
+    code: held?.code ?? '',
     isOn: held !== undefined && !isLapsed && !finish.isPending && !finish.isSuccess,
     pollSeconds: held?.pollSeconds ?? 3,
   });
   const isClaimed = state.data?.state === 'claimed';
   const isGone = state.data?.state === 'gone';
-  const finishing = useRef(false);
+  const finishedFor = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (!isClaimed || finishing.current) return;
-    finishing.current = true;
+    if (!isClaimed || held === undefined || finishedFor.current === held.code) return;
+    finishedFor.current = held.code;
     finish.mutate();
-  }, [isClaimed, finish]);
+  }, [isClaimed, held, finish]);
 
   const foot = (
     <TextLink
@@ -178,7 +179,7 @@ export function ClaimScreen() {
         }}
       />
     );
-  } else if (isClaimed && !finish.isError) {
+  } else if (finish.isPending || finish.isSuccess) {
     body = (
       <Frame>
         <Icon of={IconCircleCheck} size="hero" tone="active" />

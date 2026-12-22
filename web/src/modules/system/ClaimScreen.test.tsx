@@ -127,4 +127,41 @@ describe('the screen of a browser that is not enrolled', () => {
     renderUi(<ClaimScreen />, { surface: 'admin' });
     expect(await screen.findByText('No code')).toBeVisible();
   });
+
+  it('says the code ran out when a shown code reaches its time', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-12-22T18:09:30Z'));
+    stubApi({
+      'POST /session/claim': () => claim({ expiresAt: '2026-12-22T18:10:00Z' }),
+      'GET /session/claim': () => ({ state: 'waiting', expiresAt: '2026-12-22T18:10:00Z' }),
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    expect(await screen.findByText('Less than a minute left')).toBeVisible();
+    vi.setSystemTime(Date.parse('2026-12-22T18:10:01Z'));
+    expect(await screen.findByText('Code ran out', {}, { timeout: 3000 })).toBeVisible();
+  });
+
+  it('shows the ran-out state when finishing fails, and New code starts clean', async () => {
+    let asked = 0;
+    let finished = 0;
+    stubApi({
+      'POST /session/claim': () => {
+        asked += 1;
+        return claim({ code: asked === 1 ? 'AAAA-BBBB' : 'CCCC-DDDD' });
+      },
+      'GET /session/claim': () => ({ state: asked === 1 ? 'claimed' : 'waiting', expiresAt: FAR }),
+      'POST /session/claim/finish': () => {
+        finished += 1;
+        return refuse(401, 'This code ran out. Ask for a new one.');
+      },
+      'GET /session': () => session({ kind: 'device' }),
+    });
+    renderUi(<ClaimScreen />, { surface: 'admin' });
+    expect(await screen.findByText('Code ran out', {}, { timeout: 4000 })).toBeVisible();
+    expect(screen.queryByText('Added')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'New code' }));
+    expect(await screen.findByRole('group', { name: 'Code CCCC DDDD' })).toBeVisible();
+    expect(screen.queryByText('Code ran out')).not.toBeInTheDocument();
+    expect(finished).toBe(1);
+  });
 });

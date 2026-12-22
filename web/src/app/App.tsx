@@ -63,7 +63,8 @@ function ModuleRoutes() {
 }
 
 export function App() {
-  useLiveUpdates();
+  const session = useSession();
+  useLiveUpdates(session.data?.kind !== 'none');
   return (
     <RegistryProvider modules={modules}>
       <ModuleRoutes />

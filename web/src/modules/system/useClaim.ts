@@ -19,11 +19,20 @@ export function useStartClaim() {
 /**
 Whether a parent has typed the code yet, asked every `pollSeconds` while the
 tab is showing, and not at all once `isOn` is false. It never starts a claim
-of its own.
+of its own. It is kept per code, so a new code never starts from what the
+last one read.
 */
-export function useClaimState({ isOn, pollSeconds }: { isOn: boolean; pollSeconds: number }) {
+export function useClaimState({
+  code,
+  isOn,
+  pollSeconds,
+}: {
+  code: string;
+  isOn: boolean;
+  pollSeconds: number;
+}) {
   return useQuery({
-    queryKey: keys.sub('claim'),
+    queryKey: keys.sub('claim', { code }),
     queryFn: () => api('GET /session/claim'),
     enabled: isOn,
     retry: false,
