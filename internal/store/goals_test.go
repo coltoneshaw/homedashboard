@@ -73,3 +73,24 @@ func init() {
 			FROM goal_entries e`, at)
 	})
 }
+
+func init() {
+	// 00031_goal_resets.sql: a row in each of its three tables, on the goal
+	// and track the 00029 seeder made: a finished reset, a check-in on the
+	// goal, and what its track showed.
+	registerRoundTrip("31_goal_resets", func(ctx context.Context, t *testing.T, db *store.DB) {
+		t.Helper()
+		at := foundationAt
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_resets (week_monday, finished_at, created_at, updated_at)
+			VALUES ('2026-12-14', $1, $1, $1)`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_checkins (reset_id, goal_id, note, created_at, updated_at)
+			SELECT r.id, g.id, 'A good week', $1, $1
+			FROM goal_resets r, goals g WHERE g.title = 'Round trip list'`, at)
+		foundationExec(ctx, t, db, `
+			INSERT INTO goal_checkin_tracks (checkin_id, track_id, health_seen, percent_seen, created_at)
+			SELECT c.id, tr.id, 'on_track', 50, $1
+			FROM goal_checkins c JOIN goal_tracks tr ON tr.goal_id = c.goal_id`, at)
+	})
+}

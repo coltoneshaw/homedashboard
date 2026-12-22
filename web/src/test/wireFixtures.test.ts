@@ -61,6 +61,11 @@ import {
   goalEntryEditList,
   goalPaceChoice,
   goalPaceOffer,
+  goalReset,
+  goalResetCheckin,
+  goalResetInput,
+  goalResetRow,
+  goalResetTrack,
   health,
   integration,
   integrationAccount,
@@ -169,6 +174,11 @@ const builders = {
   GoalEntryEditList: goalEntryEditList,
   GoalPaceChoice: goalPaceChoice,
   GoalPaceOffer: goalPaceOffer,
+  GoalReset: goalReset,
+  GoalResetCheckin: goalResetCheckin,
+  GoalResetInput: goalResetInput,
+  GoalResetRow: goalResetRow,
+  GoalResetTrack: goalResetTrack,
   Health: health,
   Integration: integration,
   IntegrationAccount: integrationAccount,
@@ -271,6 +281,7 @@ describe('wire fixtures', () => {
       'goals_containers.go',
       'goals_entries.go',
       'goals_write.go',
+      'goals_reset.go',
     ]);
     const declared: string[] = [];
     let isFoundation = false;
