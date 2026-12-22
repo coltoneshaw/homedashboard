@@ -83,16 +83,22 @@ function NoPhotos({
         </Text>
       </div>
       {album.kind === 'loading' ? null : (
-        <Panel kind="outlined" className={pick(classes, 'card')} p="xl" radius="xl">
+        <Panel className={pick(classes, 'card')}>
           <Icon of={isEmpty ? IconPhotoOff : IconPlugConnected} />
-          <Title order={2}>{isEmpty ? 'The photo album is empty' : 'No photo album yet'}</Title>
-          <Text>
+          <Title order={2} className={pick(classes, 'cardTitle')}>
+            {isEmpty ? 'The photo album is empty' : 'No photo album yet'}
+          </Title>
+          <Text className={pick(classes, 'cardText')}>
             {isEmpty
               ? `Add photos to the “${album.album}” album in Immich. They show here within the hour.`
               : 'A parent can connect an Immich album, and the family’s photos will show here when nobody is using the wall.'}
           </Text>
           {!isEmpty && canConnect ? (
-            <Button mt="md" leftSection={<Icon of={IconPlugConnected} />} onClick={onConnect}>
+            <Button
+              className={pick(classes, 'connect')}
+              leftSection={<Icon of={IconPlugConnected} />}
+              onClick={onConnect}
+            >
               Connect an album
             </Button>
           ) : null}
