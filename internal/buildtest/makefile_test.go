@@ -302,6 +302,11 @@ func TestHouseholdOptIn(t *testing.T) {
 		{"BASH_FUNC_grep%%=() { return 1; }"},
 		{".SHELLFLAGS=-n -c"},
 		{"PATH=" + quiet + ":" + os.Getenv("PATH")},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=yes \xff"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=\xff HOUSEHOLD_OK=yes"},
+		{"LC_ALL=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=y\xffes"},
+		{"LANG=C.UTF-8", "LC_CTYPE=C.UTF-8", "MAKEFLAGS=HOUSEHOLD_OK=yes \xc3("},
+		{"LANG=en_US.UTF-8", "LC_CTYPE=en_US.UTF-8", "MAKEFLAGS=\xc3( HOUSEHOLD_OK=yes"},
 	} {
 		for _, d := range destructive {
 			args := append(append([]string{}, d.args...), "DEV_DB=homedashboard")
