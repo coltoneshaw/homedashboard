@@ -147,6 +147,7 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
 	api.UseMiddleware(s.tell)
+	api.UseMiddleware(s.personLog)
 	return api
 }
 
@@ -516,6 +517,45 @@ func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
 	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
 		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
 	}})
+}
+
+// personLog keeps what a write's handler logs for people (kit.Logs) and
+// writes it once the handler has answered without an error, so a refused or
+// failed write logs nothing. A read never logs.
+func (s *Server) personLog(ctx huma.Context, next func(huma.Context)) {
+	switch ctx.Method() {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		next(ctx)
+		return
+	}
+	module, _ := kit.ModuleOf(ctx.Operation())
+	if module == "" {
+		module = platformModule
+	}
+	with, lines := kit.WithLogLines(ctx.Context(), module)
+	next(&loggedRequest{request: huma.WithContext(ctx, with), write: func() {
+		// The caller may have gone; what they did is still owed to the log.
+		if err := kit.WriteLog(context.WithoutCancel(with), s.home, lines()); err != nil {
+			kit.Log(with, s.log).Error("could not write a person's log", "error", err)
+		}
+	}})
+}
+
+// loggedRequest is a write whose log lines are stored as its success status
+// is set.
+type loggedRequest struct {
+	request
+	write   func()
+	written bool
+}
+
+// SetStatus writes the log on the first success.
+func (l *loggedRequest) SetStatus(code int) {
+	if code < http.StatusMultipleChoices && !l.written {
+		l.written = true
+		l.write()
+	}
+	l.request.SetStatus(code)
 }
 
 // request is huma's, under a name that can be embedded beside its own

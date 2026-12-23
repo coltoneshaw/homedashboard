@@ -3363,6 +3363,96 @@ export interface PillarList {
 }
 
 //////////
+// source: personlog.go
+
+/**
+ * PersonLogEntry is one thing that happened for a person, in their log.
+ */
+export interface PersonLogEntry {
+  id: number /* int64 */;
+  /**
+   * PersonID is whose log it is in: who it happened for.
+   */
+  personId: number /* int64 */;
+  at: string /* RFC3339 */;
+  /**
+   * Module is the module it came from.
+   */
+  module: string;
+  /**
+   * Kind is what happened, in the module's own word: done, given, spent.
+   */
+  kind: string;
+  /**
+   * Title is the sentence to show, made on the server.
+   */
+  title: string;
+  /**
+   * ByID is who did it, when that was somebody other than the person. Left
+   * out for the person themselves, the wall with nobody signed in and the
+   * server.
+   */
+  byId?: number /* int64 */;
+  /**
+   * Link is what the entry opens. Left out when it opens nothing.
+   */
+  link?: PersonLogLink;
+  /**
+   * IsParents marks an entry only a parent is sent.
+   */
+  isParents: boolean;
+}
+/**
+ * PersonLogLink names the thing an entry opens: its module and its id there.
+ */
+export interface PersonLogLink {
+  module: string;
+  id: string;
+}
+/**
+ * PersonLog is the response of GET /api/v1/log: a page of a person's log.
+ */
+export interface PersonLog {
+  /**
+   * Entries are newest first, at most the limit asked for, and only what
+   * the reader may see.
+   */
+  entries: PersonLogEntry[];
+  /**
+   * More says there is an older entry this reader may see: ask again with
+   * before set to the last entry's id.
+   */
+  more: boolean;
+  /**
+   * HasNew says something happened since the person last looked. Only ever
+   * true for the person themselves.
+   */
+  hasNew: boolean;
+  /**
+   * SeenAt is when the person last looked at their log. Sent to the person
+   * themselves only, and left out until they first do.
+   */
+  seenAt?: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeenInput is the request body for PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeenInput {
+  personId: number /* int64 */;
+  /**
+   * UpTo is the time of the newest entry the screen showed. The mark never
+   * moves back, nor past now.
+   */
+  upTo: string /* RFC3339 */;
+}
+/**
+ * PersonLogSeen is the response of PUT /api/v1/log/seen.
+ */
+export interface PersonLogSeen {
+  seenAt: string /* RFC3339 */;
+}
+
+//////////
 // source: rewards.go
 
 /**

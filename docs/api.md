@@ -271,6 +271,29 @@ POST /api/v1/notices
   - The live stream marks a parents-only notice's events (`events.Event.Parents`, set by `kit.Raise` and `kit.Clear`) and sends one only when the reader is a parent at the moment it is sent: the connection's screen is looked up then, without touching its session, so a parent who signs out, idles out or is replaced by a kid gets no more of them on the connection that is still open, and one who signs in starts to. A token or a proxy sign-in keeps what it was when it opened. It costs one lookup per parents-only event per open connection. Webhooks get every notice whatever its audience; a parent sets them up in Admin.
 - The same `type`, `subject` and `personId` (and audience) again changes the notice that is up. Take it down with `DELETE /api/v1/notices/{id}` or `DELETE /api/v1/notices?type=...&subject=...`.
 
+### A person's log
+
+What happened for one person, newest first, kept 30 days: the Log sheet on their page. It is not Admin's log (`GET /logs`, the parents' audit, above): it holds plain sentences for the family, and the platform writes it.
+
+**Who writes it.** No handler inserts a row. A write says what it logs for a person with `kit.Logs(ctx, kit.LogLine{PersonID, Kind, Title, Thing, Link})`, from its handler or anything the handler calls, and the platform stores the lines once the write answers without an error, then tells the `log` topic. A refused or failed write logs nothing, and a read never logs. Who did it is whoever is signed in (`kit.Actor`), kept only when it is not the person. `kit.Raise` writes a new notice about a person into their log itself (kind `notice`, the notice's title), for the notice's audience: a parents-only notice is a parents-only entry.
+
+- `Title` is made on the server: plain, American spelling, nothing the thing's own screen does not already show, no secret and no money.
+- `Thing` is the `home.Thing` the entry is about, or empty for what every reader is sent anyway (a chore job, the star bank, a reward). Set it whenever the title names something a parent can hide.
+- `Link` is the module and id the screen opens.
+
+What logs today: a chore ticked and taken back (`chores`, no thing: jobs and stars are the family's); a to-do given, added, moved to someone, ticked and taken back (`me`, thing `me.tasks.<person>`); a reward bought, won on the wheel and given back (`rewards`, no thing); a check-in on a goal for a person, also by a step or a tick on the list (`goals`, thing the goal's series); a new notice about a person. Not yet: removing a to-do, a goal made for someone, a film asked for, a star adjust (it names nobody).
+
+**Reading.** `GET /log?personId=&before=&limit=` answers `{entries, more, hasNew, seenAt?}`. Each entry is `{id, personId, at, module, kind, title, byId?, link?: {module, id}, isParents}`.
+
+- Anyone who may read the person's page may read their log, as `GET /todos?personId` (the bare wall and a brother or sister included), and each reader is sent only what they may see: an entry about a thing they may not see by `kit.Sees` (the thing's chain from the modules' `home.Visibles`, the chain `GET /visibility` resolves) is left out, exactly as the thing is; an entry for parents goes to a parent only; an entry about a thing no module lists now (gone, or its module switched off) goes to a parent only. Left out means absent: never a placeholder and never a reworded title.
+- Newest first by id (ids rise with time). `limit` is 1 to 100, 50 by default. A page is filled with entries the reader may see, reading on past the rest in chunks of 100 rows and at most 2000 rows a request; `more` is true only when another entry this reader may see is left, or when the 2000 rows ran out first. `before` is the last id of the page before; any id works, one that never was or one the reader may not see, and is only compared, never looked up, so it tells nothing apart.
+- What ids reveal: they come from one sequence for the whole family, so a gap between two ids a reader is sent says that something was written for someone in between, not for whom, what or whether it was hidden. That is no more than the live stream already tells every screen.
+- `hasNew` is true only for the person themselves: an entry they may see, newer than they last looked, that somebody else did (or the server, or a bare wall). `seenAt` is sent to them alone. Every other reader gets `hasNew: false` and no `seenAt`.
+
+**Seen.** `PUT /log/seen {personId, upTo}` moves the person's mark to `upTo`, the time of the newest entry the screen showed, never back and never past now. Only the person, signed in as themselves (`kit.OnlyOwner`); 403 for anyone else, a parent on a kid's log with or without a PIN on the write included, so a parent looking does not clear a kid's dot. It tells `log.seen` on the `log` topic, so the dot clears on the person's other screens. It is a write like any other: a kid-locked screen answers 423, and a screen should not call it while locked (the dot stays until the person looks from a screen that is not locked).
+
+**Kept.** A daily job (`log.purge`) deletes entries older than 30 days, at most 5000 a run. The 30 days is a constant (`kit.LogKeep`) until the household settings carry it. A person removed takes their log with them; one who did something for another is kept as nobody.
+
 ### Themes
 
 Which theme the wall is drawn with is the server's answer, so every screen agrees:

@@ -7034,6 +7034,130 @@
         ],
         "type": "object"
       },
+      "PersonLog": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/PersonLogEntry"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "hasNew": {
+            "type": "boolean"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "more",
+          "hasNew"
+        ],
+        "type": "object"
+      },
+      "PersonLogEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "byId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "isParents": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "link": {
+            "$ref": "#/components/schemas/PersonLogLink"
+          },
+          "module": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "personId",
+          "at",
+          "module",
+          "kind",
+          "title",
+          "isParents"
+        ],
+        "type": "object"
+      },
+      "PersonLogLink": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "module",
+          "id"
+        ],
+        "type": "object"
+      },
+      "PersonLogSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seenAt"
+        ],
+        "type": "object"
+      },
+      "PersonLogSeenInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "upTo": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "upTo"
+        ],
+        "type": "object"
+      },
       "PersonTodoList": {
         "additionalProperties": false,
         "properties": {
@@ -14026,6 +14150,146 @@
         ]
       }
     },
+    "/log": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nNewest first, kept 30 days. Anyone who may read the person's page may read their log, and is sent only the entries about what they may see: an entry about a thing they may not see is left out, as the thing is, and one for parents goes to a parent only. hasNew and seenAt are for the person themselves.",
+        "operationId": "get-person-log",
+        "parameters": [
+          {
+            "description": "Whose log.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "required": true,
+            "schema": {
+              "description": "Whose log.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only entries older than this one: the last id of the page before.",
+            "explode": false,
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "description": "Only entries older than this one: the last id of the page before.",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The most entries to send. 50 when left out.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "The most entries to send. 50 when left out.",
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLog"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "What happened for a person",
+        "tags": [
+          "Log"
+        ]
+      }
+    },
+    "/log/seen": {
+      "put": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nOnly the person, signed in as themselves: a parent reading someone else's log does not move it, with a PIN or without. 403 for anyone else.",
+        "operationId": "see-person-log",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonLogSeenInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonLogSeen"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say a person has read their log",
+        "tags": [
+          "Log"
+        ],
+        "x-event": "log.seen",
+        "x-topics": [
+          "log"
+        ]
+      }
+    },
     "/logs": {
       "get": {
         "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nNewest first. Each entry has a level, a code when it did not work, the module and the caller inside it, who did it and from where, the error, and the calls it made. Debug entries (it worked and nothing came of it) are left out unless level names debug. Two weeks are kept.",
@@ -19572,6 +19836,7 @@
           "modules",
           "todos",
           "people",
+          "log",
           "calendar",
           "chores",
           "goals",
@@ -19650,6 +19915,7 @@
           "modules",
           "todos",
           "people",
+          "log",
           "calendar",
           "chores",
           "goals",

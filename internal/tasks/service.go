@@ -190,6 +190,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		return home.TodoChange{}, fmt.Errorf("tasks: %w", err)
 	}
 	if changed {
+		kit.Logs(ctx, tickLine(&t, done))
 		// The to-do route tells nobody for a source, so the source does.
 		s.deps.Bus.Publish(ctx, events.Event{Type: event, Topics: []string{ID, "todos", "people"}})
 	}

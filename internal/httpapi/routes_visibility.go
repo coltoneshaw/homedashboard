@@ -156,7 +156,7 @@ func (s *Server) deleteVisibility(ctx context.Context, in *visibilityThing) (*st
 // and every module that lists things (home.Visibles), because what
 // each reads for someone follows the rule. A module's topic is its id.
 func (s *Server) visibilityTopics() []string {
-	topics := []string{"visibility", "modules", "todos", "people"}
+	topics := []string{"visibility", "modules", "todos", "people", kit.LogTopic}
 	for _, from := range s.mods.Deps().Src.Visibles {
 		if !slices.Contains(topics, from.Module) {
 			topics = append(topics, from.Module)
