@@ -99,14 +99,22 @@ func TestAnAskIsFiledAsTheSeerrUserOfWhoAsked(t *testing.T) {
 		by       func(*apitest.Env) *int64
 		kidsUser string
 	}{
-		{"a parent", func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, grownUpsUser,
-			func(e *apitest.Env) *int64 { id := e.Person(t, "Alex").ID; return &id }, kidsUser},
-		{"a kid", func(e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, kidsUser,
-			func(e *apitest.Env) *int64 { id := e.Person(t, "Fi").ID; return &id }, kidsUser},
-		{"a bare wall", func(e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, kidsUser,
-			func(*apitest.Env) *int64 { return nil }, kidsUser},
-		{"a kid with no kids' user set", func(e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, grownUpsUser,
-			func(e *apitest.Env) *int64 { id := e.Person(t, "Fi").ID; return &id }, ""},
+		{
+			"a parent", func(e *apitest.Env) *apitest.Client { return e.AsParent(t) }, grownUpsUser,
+			func(e *apitest.Env) *int64 { id := e.Person(t, "Alex").ID; return &id }, kidsUser,
+		},
+		{
+			"a kid", func(e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, kidsUser,
+			func(e *apitest.Env) *int64 { id := e.Person(t, "Fi").ID; return &id }, kidsUser,
+		},
+		{
+			"a bare wall", func(e *apitest.Env) *apitest.Client { return e.AsDevice(t) }, kidsUser,
+			func(*apitest.Env) *int64 { return nil }, kidsUser,
+		},
+		{
+			"a kid with no kids' user set", func(e *apitest.Env) *apitest.Client { return e.AsPerson(t, e.Person(t, "Fi").ID) }, grownUpsUser,
+			func(e *apitest.Env) *int64 { id := e.Person(t, "Fi").ID; return &id }, "",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
