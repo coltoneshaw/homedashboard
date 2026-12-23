@@ -116,6 +116,10 @@ import type {
   StartPinSession,
   StockQuotes,
   Sun,
+  Task,
+  TaskChange,
+  TaskInput,
+  TaskList,
   ThemeRun,
   ThemeShownInput,
   Themes,
@@ -254,6 +258,10 @@ export interface Routes {
   'PUT /stars/rules': { body: StarRules; response: StarRules };
   'GET /stocks/quotes': { query?: { symbols?: string }; response: StockQuotes };
   'GET /sun': { response: Sun };
+  'GET /tasks': { query?: { personId?: number }; response: TaskList };
+  'POST /tasks': { body: TaskInput; response: Task };
+  'DELETE /tasks/{id}': { path: { id: number }; response: void };
+  'PATCH /tasks/{id}': { path: { id: number }; body: TaskChange; response: Task };
   'GET /themes': { response: Themes };
   'DELETE /themes/shown': { response: void };
   'PUT /themes/shown': { body: ThemeShownInput; response: Themes };
@@ -343,6 +351,9 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /settings': ['settings', 'session', 'basics', 'today', 'calendar', 'chores', 'stars', 'meals', 'goals', 'todos', 'themes'],
   'POST /stars/adjust': ['stars', 'chores'],
   'PUT /stars/rules': ['stars', 'chores'],
+  'POST /tasks': ['me', 'todos', 'people'],
+  'DELETE /tasks/{id}': ['me', 'todos', 'people'],
+  'PATCH /tasks/{id}': ['me', 'todos', 'people'],
   'DELETE /themes/shown': ['themes'],
   'PUT /themes/shown': ['themes'],
   'DELETE /themes/{key}/run': ['themes'],
@@ -351,6 +362,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'calendar', 'chores', 'goals', 'money', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'calendar', 'chores', 'goals', 'money', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
 };

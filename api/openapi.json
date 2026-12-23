@@ -7224,6 +7224,121 @@
         ],
         "type": "object"
       },
+      "Task": {
+        "additionalProperties": false,
+        "properties": {
+          "createdById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "doneById": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "doneOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "due": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "personId",
+          "note"
+        ],
+        "type": "object"
+      },
+      "TaskChange": {
+        "additionalProperties": false,
+        "properties": {
+          "clearDue": {
+            "type": "boolean"
+          },
+          "due": {
+            "format": "date",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "due": {
+            "format": "date",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "personId"
+        ],
+        "type": "object"
+      },
+      "TaskList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Theme": {
         "additionalProperties": false,
         "properties": {
@@ -15654,6 +15769,251 @@
         "x-module": "calendar"
       }
     },
+    "/tasks": {
+      "get": {
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe open tasks and the ones ticked in the last seven days that the reader may see, for the edit form.",
+        "operationId": "list-tasks",
+        "parameters": [
+          {
+            "description": "Only this person's to-dos.",
+            "explode": false,
+            "in": "query",
+            "name": "personId",
+            "schema": {
+              "description": "Only this person's to-dos.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskList"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The to-dos people have added",
+        "tags": [
+          "Tasks"
+        ],
+        "x-module": "me"
+      },
+      "post": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nSomebody has to be signed in. A kid adds only for themselves, a parent for anyone.",
+        "operationId": "add-task",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Add a to-do",
+        "tags": [
+          "Tasks"
+        ],
+        "x-event": "tasks.added",
+        "x-module": "me",
+        "x-topics": [
+          "me",
+          "todos",
+          "people"
+        ]
+      }
+    },
+    "/tasks/{id}": {
+      "delete": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nThe same people as change.",
+        "operationId": "remove-task",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Remove a to-do",
+        "tags": [
+          "Tasks"
+        ],
+        "x-event": "tasks.removed",
+        "x-module": "me",
+        "x-topics": [
+          "me",
+          "todos",
+          "people"
+        ]
+      },
+      "patch": {
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nA kid changes only their own, and only ones they made; a parent's own to-do for them needs a parent. Only a parent moves one to someone else.",
+        "operationId": "change-task",
+        "parameters": [
+          {
+            "description": "The id of the thing.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The id of the thing.",
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Change a to-do",
+        "tags": [
+          "Tasks"
+        ],
+        "x-event": "tasks.changed",
+        "x-module": "me",
+        "x-topics": [
+          "me",
+          "todos",
+          "people"
+        ]
+      }
+    },
     "/themes": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.",
@@ -16523,10 +16883,13 @@
         "x-topics": [
           "visibility",
           "modules",
+          "todos",
+          "people",
           "calendar",
           "chores",
           "goals",
           "money",
+          "me",
           "idle"
         ]
       },
@@ -16597,10 +16960,13 @@
         "x-topics": [
           "visibility",
           "modules",
+          "todos",
+          "people",
           "calendar",
           "chores",
           "goals",
           "money",
+          "me",
           "idle"
         ]
       }

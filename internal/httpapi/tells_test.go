@@ -59,8 +59,8 @@ func TestWritesTellEveryModuleThatReadsWhatTheyChange(t *testing.T) {
 		method, path string
 		want         []string
 	}{
-		{"a visibility rule is set", http.MethodPut, "/visibility/{thing}", append([]string{"visibility", "modules"}, visible...)},
-		{"a visibility rule is cleared", http.MethodDelete, "/visibility/{thing}", append([]string{"visibility", "modules"}, visible...)},
+		{"a visibility rule is set", http.MethodPut, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people"}, visible...)},
+		{"a visibility rule is cleared", http.MethodDelete, "/visibility/{thing}", append([]string{"visibility", "modules", "todos", "people"}, visible...)},
 		{"the settings change", http.MethodPut, "/settings", append([]string{"settings", "session", "basics"}, src.DayTopics...)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,7 +76,7 @@ func TestWritesTellEveryModuleThatReadsWhatTheyChange(t *testing.T) {
 
 // TestWritesThatChangeALeftCountTellPeople holds every write that can change
 // a person's left count (the dock faces and each card's N left) to the
-// people topic. Reordering jobs, rewards and the tasks and meals stubs do not
+// people topic. Reordering jobs, rewards and the meals stub does not
 // change a count and are left out on purpose.
 func TestWritesThatChangeALeftCountTellPeople(t *testing.T) {
 	t.Parallel()
@@ -107,6 +107,11 @@ func TestWritesThatChangeALeftCountTellPeople(t *testing.T) {
 		{http.MethodPut, "/goal-containers/{id}/put-away"},
 		{http.MethodDelete, "/goal-containers/{id}/put-away"},
 		{http.MethodPut, "/modules/{id}"},
+		{http.MethodPost, "/tasks"},
+		{http.MethodPatch, "/tasks/{id}"},
+		{http.MethodDelete, "/tasks/{id}"},
+		{http.MethodPut, "/visibility/{thing}"},
+		{http.MethodDelete, "/visibility/{thing}"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			item := paths[tc.path]
