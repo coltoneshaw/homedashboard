@@ -15,5 +15,7 @@ func init() {
 		foundationExec(ctx, t, db, `
 			INSERT INTO movie_posters (tmdb_key, poster_path, content_type, bytes, fetched_at)
 			VALUES (1, '/roundtrip.jpg', 'image/jpeg', '\xffd8', $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO movie_shelves (shelf_key, synced_at) VALUES ('new', $1)`, foundationAt)
+		foundationExec(ctx, t, db, `INSERT INTO movie_shelf_films (shelf_key, position, tmdb_key) VALUES ('new', 0, 1)`)
 	})
 }

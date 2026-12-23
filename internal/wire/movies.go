@@ -1,5 +1,7 @@
 package wire
 
+import "time"
+
 // Film is one film as a list and a sheet read it. id is TMDB's id.
 //
 // state is what the film is to the family: home (ready to watch), available
@@ -39,4 +41,15 @@ type FilmDetail struct {
 	Film `tstype:",extends"`
 	// Overview is a few plain lines about the film; left out when there is none.
 	Overview *string `json:"overview,omitempty"`
+}
+
+// FilmList is a shelf of films, the answer from GET /api/v1/movies/films.
+type FilmList struct {
+	// Films are the films the reader may see, in the order Seerr gave them.
+	Films []Film `json:"films"`
+	// Kept says some films were left out because the reader may not see them.
+	Kept bool `json:"kept"`
+	// SyncedAt is when the shelf was last read from Seerr; left out when it
+	// never was, or when Seerr is not set up.
+	SyncedAt *time.Time `json:"syncedAt,omitempty"`
 }

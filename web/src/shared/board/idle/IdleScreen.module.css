@@ -587,3 +587,13 @@
   padding-inline: 1.4vw;
   font-size: 1.15vw;
 }
+
+/* Waiting, unseen, for the first pictures: nothing shows and every touch goes to the wall under it. */
+.screen.waiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.screen.waiting > .wake {
+  pointer-events: none;
+}

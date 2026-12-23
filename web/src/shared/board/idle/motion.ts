@@ -43,6 +43,11 @@ export const motion = {
   dealStaggerMs: 125,
   dealMs: 500,
   /**
+  The idle screen waits, unseen, until its first pictures are ready; past
+  this it shows what is ready and the rest come as they arrive.
+  */
+  readyLimitMs: 10_000,
+  /**
   A touch lifts the collage away this fast; the wall under it works at once.
   */
   wakeMs: 200,

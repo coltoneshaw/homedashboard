@@ -360,6 +360,17 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Who sees it.** The reader's sight on the film's age (`movies.films`, `.sevenup`, `.grownups`). A film the reader may not see answers 404, with the same body as an id nobody knows. A parent sees every film.
 - **When Seerr cannot answer.** With a kept row, the row is answered however old it is. With none, 404, and nothing is stored. An id Seerr does not know is 404 and is not stored. After a failed ask for a film, Seerr is not asked again about it for 10 minutes (memory only).
 
+### A shelf: New releases
+
+`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new` (the only one yet); `limit` is 1 to 40, default 20 (else 422), and counts films the reader may see.
+
+- **What is on it.** Up to 40 films: the films released in the last 42 days by popularity (`/discover/movies` with a release window, `sortBy=popularity.desc`), then the coming ones soonest first (`/discover/movies/upcoming`). Two pages of each list at most, so a run makes at most 4 list calls. A film in both is listed once.
+- **When it is read.** The Seerr `Sync`, every 6 hours, or at once from Admin. Each film is kept with the title, date, poster path and media status the list gives. A film with no details yet, or details older than 30 days, is read from `/movie/{id}` for its certification, at most 20 a run (never-read first). Until it is read a film has no age and is for grown-ups. A film Seerr will not detail does not hold up the run; when no detail can be read at all the run fails.
+- **The order.** `movie_shelf_films` (`shelf_key`, `position`, `tmdb_key`) holds it, with `movie_shelves.synced_at`. A run replaces the whole shelf at its end, so a film that left Seerr's lists leaves the shelf and its `movie_films` row stays for the purge. A failed run leaves the last shelf and its `syncedAt`.
+- **Who sees it.** Only films the reader's sight allows (as One film); a parent sees all.
+- **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
+- **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
+
 ### A poster
 
 `GET /movies/films/{id}/poster` answers the poster as `image/jpeg`. 404 when the film is not kept yet (a poster is never fetched for an id nobody read the film of), not for the reader, has no poster, or the poster could not be fetched. Any query string is ignored: `?v=` (the film's `posterVersion`) only keeps a browser's copy right.
