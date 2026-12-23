@@ -4,12 +4,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import type { Session, StartFaceSession, StartPinSession } from '@/lib/wire';
+import { asLeft, endLeaving, useIsLeaving } from './leaving';
 
 /**
 Who this screen is, as the server sees it: an enrolled wall, a parent who
 has tapped their PIN (or a kid has tapped theirs), or nobody.
 */
 export function useSession() {
+  const isLeaving = useIsLeaving();
   return useQuery({
     queryKey: qk.session.all(),
     queryFn: () => api('GET /session'),
@@ -19,6 +21,8 @@ export function useSession() {
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
     refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),
+    // A sign-out on its way: the screen acts as nobody until the server agrees.
+    ...(isLeaving && { select: asLeft }),
   });
 }
 
@@ -72,6 +76,8 @@ export function useStartPin() {
   return useMutation({
     mutationFn: (input: StartPinSession) => api('POST /session/pin', { body: input }),
     onSuccess: (session) => {
+      // A new sign-in: no sign-out is on its way any more.
+      endLeaving(client);
       client.setQueryData(qk.session.all(), session);
       void client.invalidateQueries();
     },
@@ -87,6 +93,8 @@ export function useStartFace() {
   return useMutation({
     mutationFn: (input: StartFaceSession) => api('POST /session/face', { body: input }),
     onSuccess: (session) => {
+      // A new sign-in: no sign-out is on its way any more.
+      endLeaving(client);
       client.setQueryData(qk.session.all(), session);
       void client.invalidateQueries();
     },

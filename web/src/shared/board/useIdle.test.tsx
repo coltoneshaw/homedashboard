@@ -38,15 +38,17 @@ const roleOf = (id: number) => family.find((each) => each.id === id)?.role;
 A wall with one session, the way the real server keeps it, and the screen's
 idle seconds as the session says them.
 */
-function wallServer(start: { personId?: number } = {}) {
+function wallServer(start: { personId?: number; deviceKind?: 'wall' | 'browser' } = {}) {
+  const { deviceKind = 'wall', ...rest } = start;
   const wall: { personId?: number | undefined; idleSeconds: number } = {
     idleSeconds: 90,
-    ...start,
+    ...rest,
   };
   const log: string[] = [];
   const who = () => {
     const role = wall.personId === undefined ? undefined : roleOf(wall.personId);
     return session({
+      deviceKind,
       idleSeconds: wall.idleSeconds,
       pinIdleSeconds: 300,
       ...(wall.personId !== undefined &&
@@ -273,18 +275,21 @@ describe('the shell forgets who is here', () => {
     expect(screen.getByText('Tap your face')).toBeInTheDocument();
   });
 
-  it("leaves a parent's own PIN session alone when it fires", async () => {
+  it.each([
+    { kind: 'wall' as const, log: ['left'], after: undefined },
+    { kind: 'browser' as const, log: [], after: ALEX },
+  ])("on a $kind, a parent's own PIN session when it fires", async ({ kind, log, after }) => {
     // Alex came in by the key at the top: the shell did not open this session.
-    const server = wallServer({ personId: ALEX });
+    // A wall signs out whoever is on it; a browser leaves it to the server.
+    const server = wallServer({ personId: ALEX, deviceKind: kind });
     renderScreen();
     await screen.findByText('Family from the server');
     await user.click(dock().getByRole('button', { name: 'Fi' }));
     expect(await screen.findByText('Alex for Fi')).toBeInTheDocument();
     await wait(90);
     expect(screen.queryByText('Alex for Fi')).not.toBeInTheDocument();
-    expect(screen.getByText(`For ${String(ALEX)}`)).toBeVisible();
-    expect(server.log).toEqual([]);
-    expect(server.wall.personId).toBe(ALEX);
+    expect(server.log).toEqual(log);
+    expect(server.wall.personId).toBe(after);
   });
 
   it('does nothing with nobody here', async () => {
