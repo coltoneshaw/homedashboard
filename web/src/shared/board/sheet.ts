@@ -10,7 +10,8 @@ export interface SheetProperties {
 
 /**
 A full-screen view a module offers, opened by id from any tile on any board.
-It stays mounted and shows itself when it has a subject.
+It is mounted only while it is open (and for its fade out), and shows
+itself when it has a subject. Its queries run only then.
 */
 export interface Sheet {
   /**

@@ -167,6 +167,12 @@ func (s *Server) toWireIntegration(
 			Key: field.Key, Label: field.Label, Help: field.Help, Value: settings[field.Key], IsRequired: field.Required,
 			Kind: kind,
 		})
+		if field.Named != nil {
+			if name, count, ok := field.Named(ctx, settings[field.Key]); ok {
+				last := &out.Fields[len(out.Fields)-1]
+				last.ValueName, last.ValueCount = name, &count
+			}
+		}
 	}
 	for n := range accounts {
 		if accounts[n].Key == i.Key {
@@ -452,6 +458,16 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	if who, ok := kit.Actor(ctx); ok {
 		by = &who
 	}
+	before, err := s.db.Integration(ctx, in.Key)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.log, err)
+	}
+	// A field that checks its value asks the system with the address and
+	// key kept now, so it cannot be saved in the same request as a new
+	// address or a new key: both are refused alike, and nothing is stored.
+	if err := s.validFields(ctx, &declared, before.Settings, settings, len(sealed) > 0); err != nil {
+		return nil, err
+	}
 	// What is kept is read under a lock on the row, in the same transaction
 	// that writes, so a key typed at the same instant waits for it. A change
 	// of an address field, or any key sent, needs the PIN, asked once and
@@ -482,12 +498,64 @@ func (s *Server) setIntegration(ctx context.Context, in *setIntegrationInput) (*
 	if err := kit.Clear(ctx, s.home, "admin.integration", in.Key); err != nil {
 		return nil, kit.Fail(ctx, s.log, err)
 	}
+	// A setting the sync reads has changed: read at once, so the screens
+	// move to it now and not at the next timer. The sync keeps what it kept
+	// until it has read the new one, and says why when it cannot.
+	if declared.Sync != nil && resyncs(&declared, before.Settings, settings) {
+		if err := kit.Sync(ctx, s.home, in.Key, kit.CauseManual); err != nil && !errors.Is(err, outside.ErrNotConfigured) {
+			kit.Log(ctx, s.log).Warn("sync after a setting changed failed", "integration", in.Key, "error", err)
+		}
+	}
 	out, err := s.integration(ctx, in.Key)
 	if err != nil {
 		return nil, err
 	}
 	out.Body.SecretsCleared = cleared
 	return out, nil
+}
+
+// validFields asks each field that checks its value (Field.Valid) about a
+// value that is new and not empty, before anything is stored. A value the
+// field refuses is a 422 with its sentence. A request that also moves the
+// address or sends keys is refused the same way (keysSent): the check would
+// be made with what is kept, not with what the request carries.
+func (s *Server) validFields(ctx context.Context, i *home.Integration, kept, settings map[string]string, keysSent bool) error {
+	for _, field := range i.Fields {
+		value := settings[field.Key]
+		if field.Valid == nil || value == "" || value == strings.TrimSpace(kept[field.Key]) {
+			continue
+		}
+		if keysSent || addressMoved(i, kit.IntegrationSettings(i, kept), kit.IntegrationSettings(i, settings)) {
+			return kit.Fail(ctx, s.log, kit.Invalid("Save the address first, then choose "+strings.ToLower(field.Label)+"."))
+		}
+		conn, err := kit.Connect(ctx, s.home, i.Key)
+		if err == nil {
+			err = field.Valid(ctx, conn, value)
+		}
+		var refused home.Refused
+		switch {
+		case err == nil:
+		case errors.As(err, &refused):
+			return kit.Fail(ctx, s.log, kit.Invalid(refused.Msg))
+		case errors.Is(err, outside.ErrNotConfigured):
+			return kit.Fail(ctx, s.log, kit.Invalid("Set up "+i.Name+" first, then choose "+strings.ToLower(field.Label)+"."))
+		default:
+			kit.Log(ctx, s.log).Warn("integration could not check a setting", "integration", i.Key, "field", field.Key, "error", err)
+			return kit.Fail(ctx, s.log, kit.Invalid(i.Name+" did not answer, so "+strings.ToLower(field.Label)+" could not be checked. Try again in a moment."))
+		}
+	}
+	return nil
+}
+
+// resyncs reports whether a field that asks for a sync (Field.Resync) has a
+// different value now.
+func resyncs(i *home.Integration, before, after map[string]string) bool {
+	for _, field := range i.Fields {
+		if field.Resync && strings.TrimSpace(before[field.Key]) != after[field.Key] {
+			return true
+		}
+	}
+	return false
 }
 
 // addressMoved reports whether a field that says where the secrets are sent

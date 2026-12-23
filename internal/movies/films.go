@@ -55,7 +55,7 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-movie-film", http.MethodGet, "/movies/films/{id}", "One film", "Movies", auth.CapWall,
 		kit.Describe("The film with its description, from what Seerr last said (asked again after 7 days). "+
 			"A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr "+
-			"cannot be asked about when nothing is kept. `state` comes from Seerr's media status alone for now.")),
+			"cannot be asked about when nothing is kept. `state` is what Seerr's requests say once they have been read, else its media status.")),
 		s.get)
 	poster := kit.Op("get-movie-poster", http.MethodGet, "/movies/films/{id}/poster", "A film's poster", "Movies", auth.CapWall,
 		kit.Describe("The poster as a JPEG, kept from Seerr's image proxy (asked again after 30 days). Carries an ETag "+
@@ -82,7 +82,11 @@ func (s *Service) get(ctx context.Context, in *filmInput) (*filmOutput, error) {
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	return &filmOutput{Body: toDetail(f)}, nil
+	stated, err := s.stated(ctx, []Film{f})
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &filmOutput{Body: toDetail(stated[0])}, nil
 }
 
 // visibleFilm is the film the reader may see, read again from Seerr when its
@@ -284,6 +288,10 @@ type seerrMovie struct {
 	} `json:"releases"`
 }
 
+// errNotAFilm is Seerr answering, with something that is not the film asked
+// for: Seerr is up, so it is not a reason to keep the last sets.
+var errNotAFilm = errors.New("movies: not the film asked for")
+
 // fetchFilm asks Seerr about a film and keeps the answer. An answer that is
 // not for this film, or has no usable title, is not kept.
 func (s *Service) fetchFilm(ctx context.Context, id int64) (Film, error) {
@@ -301,7 +309,7 @@ func (s *Service) fetchFilm(ctx context.Context, id int64) (Film, error) {
 	}
 	title := strings.TrimSpace(outside.Clip(m.Title, 300))
 	if m.ID != id || title == "" {
-		return Film{}, fmt.Errorf("movies: seerr's answer for film %d is not a film: %w", id, outside.ErrUnreachable)
+		return Film{}, fmt.Errorf("movies: seerr's answer for film %d is not a film: %w: %w", id, errNotAFilm, outside.ErrUnreachable)
 	}
 	now := s.deps.Clock.Now()
 	cert, age := AgeOf(m.Releases.Results, m.Adult)
@@ -366,7 +374,14 @@ func versionOf(path string) string {
 func toFilm(f Film) wire.Film {
 	out := wire.Film{
 		ID: f.ID, Title: f.Title, RuntimeMin: f.RuntimeMin, Age: string(f.Age), Certification: f.Certification,
-		State: stateOf(f.MediaStatus),
+		State: f.State, AskedByName: f.AskedByName,
+	}
+	if f.SeerrStatus != "" {
+		st := f.SeerrStatus
+		out.SeerrStatus = &st
+	}
+	if out.State == "" {
+		out.State = stateOf(f.MediaStatus)
 	}
 	if f.ReleaseDate != nil {
 		d := f.ReleaseDate.Format(time.DateOnly)

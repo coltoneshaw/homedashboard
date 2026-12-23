@@ -111,20 +111,10 @@ func TestAListWriteTakesSeerrsMediaStatus(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)
 	env := seerrEnv(t, seer.URL, seerr.APIKey)
-	parent := env.AsParent(t)
 	syncSeerr(t, env)
-	state := func(id int64) (shelf, one string) {
-		t.Helper()
-		for _, f := range readShelf(t, parent, "&limit=40").Films {
-			if f.ID == id {
-				shelf = f.State
-			}
-		}
-		resp := apitest.Do(t, parent, http.MethodGet, filmPath(int(id), ""), nil)
-		apitest.WantStatus(t, resp, http.StatusOK)
-		return shelf, apitest.Decode[wire.Film](t, resp).State
-	}
-	// 1201 is just out and, in the stand-in, not on the home server yet.
+	// 1201 is just out and, in the stand-in, not on the home server yet. What
+	// a film is to the family comes from Seerr's requests, but the status its
+	// list sent is kept with the film.
 	setStatus := func(st any) {
 		seer.set(func(s *stand) {
 			s.listEdit = editRows(func(row map[string]any) bool {
@@ -142,17 +132,19 @@ func TestAListWriteTakesSeerrsMediaStatus(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		st   any
-		want string
+		want int
 	}{
-		{"becomes available", 5, "home"},
-		{"becomes processing", 3, "coming"},
-		{"sent none keeps the last", nil, "coming"},
+		{"becomes available", 5, 5},
+		{"becomes processing", 3, 3},
+		{"sent none keeps the last", nil, 3},
 	} {
 		setStatus(tc.st)
-		env.Clock.Advance(time.Hour)
+		env.Clock.Advance(7 * time.Hour)
 		syncSeerr(t, env)
-		if shelf, one := state(1201); shelf != tc.want || one != tc.want {
-			t.Fatalf("%s: shelf says %q, film says %q, want %q", tc.name, shelf, one, tc.want)
+		got, err := store.QueryOne(t.Context(), env.DB, "media status", store.Value[*int],
+			`SELECT media_status FROM movie_films WHERE tmdb_key = 1201`)
+		if err != nil || got == nil || *got != tc.want {
+			t.Fatalf("%s: media status %v (%v), want %d", tc.name, got, err, tc.want)
 		}
 	}
 }
