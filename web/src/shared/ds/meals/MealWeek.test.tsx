@@ -29,7 +29,7 @@ describe('MealWeek', () => {
     );
     expect(screen.getByText('Chicken fajitas')).toBeVisible();
     expect(screen.getByText('Pulled pork')).toBeVisible();
-    expect(screen.getByText('Not planned yet')).toBeVisible();
+    expect(screen.getByText('Not planned')).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Plan meals' }));
     expect(onPlan).toHaveBeenCalled();
   });

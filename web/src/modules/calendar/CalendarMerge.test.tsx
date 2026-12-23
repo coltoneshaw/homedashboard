@@ -2,11 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderAdmin, renderModule } from '@/test/renderModule';
-import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail, personList } from '@/test/wireFixtures';
+import type { CalendarEventSource } from '@/lib/wire';
 import { calendarModule } from './module';
 
 const alex = { feedId: 1, feedName: "Alex's calendar", personId: 1 };
 const jo = { feedId: 2, feedName: "Jo's calendar", personId: 2 };
+const family: CalendarEventSource = { feedId: 3, feedName: 'Family' };
 
 // Today is Dec 14 in the tests.
 const together = calendarEvent({
@@ -69,27 +71,93 @@ describe('an event on two calendars', () => {
     expect(end).toHaveTextContent('Parent meeting');
   });
 
-  it('says in the sheet which calendars it is on and why it is shown once', async () => {
+  it.each([
+    {
+      name: "two people's",
+      sources: [alex, jo] as CalendarEventSource[],
+      line: "On Alex's and Jo's calendars",
+    },
+    {
+      name: "a person's and the family's",
+      sources: [alex, family],
+      line: "On Alex's and the family's calendars",
+    },
+    {
+      name: 'two feeds of one person',
+      sources: [alex, { feedId: 4, feedName: 'Work', personId: 1 }],
+      line: "On Alex's calendar",
+    },
+    {
+      name: 'three people',
+      sources: [alex, jo, { feedId: 5, feedName: "Fi's calendar", personId: 3 }],
+      line: "On Alex's, Jo's and Fi's calendars",
+    },
+    {
+      name: 'a name that ends in s',
+      sources: [alex, { feedId: 6, feedName: "Chris's calendar", personId: 4 }],
+      line: "On Alex's and Chris's calendars",
+    },
+    {
+      name: 'the family only',
+      sources: [family, { feedId: 7, feedName: 'School' }],
+      line: "On the family's calendar",
+    },
+    {
+      name: 'a person who is gone, left out',
+      sources: [alex, { feedId: 8, feedName: 'Old', personId: 99 }],
+      line: "On Alex's calendar",
+    },
+  ] as { name: string; sources: CalendarEventSource[]; line: string }[])(
+    'says in one line whose calendars it is on: $name',
+    async ({ sources, line }) => {
+      const event = calendarEvent({ ...together, sources });
+      renderModule(calendarModule, {
+        at: '/calendar',
+        api: {
+          // The fourth person is Chris here, for a name that ends in s.
+          'GET /people': () =>
+            personList({
+              people: personList().people.map((each) =>
+                each.id === 4 ? { ...each, name: 'Chris', initial: 'C' } : each,
+              ),
+            }),
+          'GET /calendar/events': () => ({ events: [event] }),
+          'GET /calendar/events/{id}': () => calendarEventDetail({ event }),
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
+      const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+      expect(await sheet.findByText(line)).toBeVisible();
+      expect(sheet.getByText('When')).toBeVisible();
+      expect(sheet.getByText('Where')).toBeVisible();
+      expect(sheet.queryByText('On calendars')).toBeNull();
+      expect(sheet.queryByText(/Shown once/)).toBeNull();
+      // Both initials, one face each.
+      expect(sheet.getByText('A')).toBeVisible();
+      expect(sheet.getByText('J')).toBeVisible();
+    },
+  );
+
+  it('says no calendar line when every person it names is gone', async () => {
+    const event = calendarEvent({
+      ...together,
+      sources: [
+        { feedId: 8, feedName: 'Old', personId: 99 },
+        { feedId: 9, feedName: 'Older', personId: 98 },
+      ],
+    });
     renderModule(calendarModule, {
       at: '/calendar',
       api: {
-        'GET /calendar/events': () => ({ events: [together] }),
-        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+        'GET /calendar/events': () => ({ events: [event] }),
+        'GET /calendar/events/{id}': () => calendarEventDetail({ event }),
       },
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    expect(await sheet.findByText('Alex, Google')).toBeVisible();
-    expect(sheet.getByText('Jo, Google')).toBeVisible();
-    expect(sheet.getByText('On calendars')).toBeVisible();
-    expect(sheet.getByText('When')).toBeVisible();
-    expect(sheet.getByText('Where')).toBeVisible();
-    expect(
-      sheet.getByText(/If one calendar changes the time, it shows as two events again/),
-    ).toBeVisible();
-    // Both initials, one face each.
-    expect(sheet.getByText('A')).toBeVisible();
-    expect(sheet.getByText('J')).toBeVisible();
+    await sheet.findByText('When');
+    expect(sheet.queryByText(/^On /)).toBeNull();
+    expect(sheet.queryByText(/the family/)).toBeNull();
   });
 
   it('shows an event twice when the times differ, because it is not the same event', async () => {
@@ -168,31 +236,53 @@ describe('a merged event with a busy-only copy', () => {
 });
 
 describe('the sheet of a merged event', () => {
-  it('lists the same event at another time as not merged', async () => {
-    const later = calendarEvent({
-      id: 'feed-10',
-      entryId: 10,
-      title: 'parent  Meeting',
+  it.each([
+    {
+      name: 'one person',
       personIds: [2],
       sources: [jo],
-      start: '2026-12-15T01:00:00Z',
-      end: '2026-12-15T02:00:00Z',
-      timeLabel: '7:00 to 8:00',
-    });
-    renderModule(calendarModule, {
-      at: '/calendar',
-      api: {
-        'GET /calendar/events': () => ({ events: [together, later] }),
-        'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
-      },
-    });
-    await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    expect(await sheet.findByText('Not merged')).toBeVisible();
-    expect(sheet.getByText(/Jo: different time, so two events/)).toBeVisible();
-  });
+      line: "parent Meeting 7:00 to 8:00 on Jo's calendar is a separate event.",
+    },
+    {
+      name: 'several people',
+      personIds: [1, 2],
+      sources: [alex, jo],
+      line: "parent Meeting 7:00 to 8:00 on Alex's and Jo's calendars is a separate event.",
+    },
+    {
+      name: 'nobody',
+      personIds: [],
+      sources: [family],
+      line: 'parent Meeting 7:00 to 8:00 is a separate event.',
+    },
+  ] as { name: string; personIds: number[]; sources: CalendarEventSource[]; line: string }[])(
+    'lists the same event at another time as one plain line: $name',
+    async ({ personIds, sources, line }) => {
+      const later = calendarEvent({
+        id: 'feed-10',
+        entryId: 10,
+        title: 'parent  Meeting',
+        personIds,
+        sources,
+        start: '2026-12-15T01:00:00Z',
+        end: '2026-12-15T02:00:00Z',
+        timeLabel: '7:00 to 8:00',
+      });
+      renderModule(calendarModule, {
+        at: '/calendar',
+        api: {
+          'GET /calendar/events': () => ({ events: [together, later] }),
+          'GET /calendar/events/{id}': () => calendarEventDetail({ event: together }),
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
+      const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
+      expect(await sheet.findByText(/is a separate event/)).toHaveTextContent(line);
+      expect(sheet.queryByText(/not merged/i)).toBeNull();
+    },
+  );
 
-  it('has no Not merged list when nothing is close', async () => {
+  it('has no separate-event line when nothing is close', async () => {
     renderModule(calendarModule, {
       at: '/calendar',
       api: {
@@ -202,8 +292,8 @@ describe('the sheet of a merged event', () => {
     });
     await userEvent.click(await screen.findByRole('button', { name: /^Parent meeting 5:00/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Parent meeting' }));
-    await sheet.findByText('On calendars');
-    expect(sheet.queryByText('Not merged')).toBeNull();
+    await sheet.findByText("On Alex's and Jo's calendars");
+    expect(sheet.queryByText(/is a separate event/)).toBeNull();
   });
 });
 

@@ -393,7 +393,8 @@
         }
       ],
       "sheets": [
-        "meals.dinner"
+        "meals.dinner",
+        "meals.dinners"
       ],
       "goalOffers": [],
       "goalTemplates": [],
@@ -874,7 +875,8 @@
         }
       ],
       "sheets": [
-        "movies.film"
+        "movies.film",
+        "movies.shelf"
       ],
       "goalOffers": [],
       "goalTemplates": [],

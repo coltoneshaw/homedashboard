@@ -31,10 +31,10 @@ export function SpeakerRow({ speaker, onToggle, onVolume }: SpeakerRowProperties
             <Text size="sm" tone="quiet">
               {room}
             </Text>
-            <Text size="lg" kind="strong" truncate>
+            <Text size="lg" kind="strong">
               {track}
             </Text>
-            <Text size="sm" tone="quiet" truncate>
+            <Text size="sm" tone="quiet">
               {artist}
             </Text>
           </Stack>

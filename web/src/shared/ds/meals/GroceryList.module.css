@@ -1,0 +1,12 @@
+/*
+The list that scrolls in its tile fades at the foot, and ends with room as tall
+as the fade so the last row scrolls clear of it.
+*/
+.scroll {
+  padding-bottom: calc(var(--mantine-spacing-xl) * 2);
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--mantine-spacing-xl) * 2),
+    transparent
+  );
+}

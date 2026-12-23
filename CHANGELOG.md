@@ -1,5 +1,70 @@
 # Changelog
 
+## [0.3.0](https://github.com/coltoneshaw/homedashboard/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* a calmer Calendar: white tiles, a dark now line, plain month lines, dates in a pale band ([#418](https://github.com/coltoneshaw/homedashboard/issues/418)) ([70de00e](https://github.com/coltoneshaw/homedashboard/commit/70de00ec2e62d2f0ff1a00652a374ed6d31cfb4a))
+* a done job row is gray and lighter ([#412](https://github.com/coltoneshaw/homedashboard/issues/412)) ([5eb0829](https://github.com/coltoneshaw/homedashboard/commit/5eb0829d1996407aec764f81721501da8ac62d46))
+* a parent adds a job from a person's tile or Up for grabs ([#420](https://github.com/coltoneshaw/homedashboard/issues/420)) ([8fb3504](https://github.com/coltoneshaw/homedashboard/commit/8fb35046dd7cef381ecd5e886f298633eca0561e))
+* a parent's PIN in X-Parent-Pin runs one write as the parent ([#419](https://github.com/coltoneshaw/homedashboard/issues/419)) ([8bf7402](https://github.com/coltoneshaw/homedashboard/commit/8bf7402b0f719715b73e8b61e96fe919281353a3))
+* a refusal that a parent could undo says parent_needed ([#414](https://github.com/coltoneshaw/homedashboard/issues/414)) ([a0b6dee](https://github.com/coltoneshaw/homedashboard/commit/a0b6dee3e596ae5b4c9753d331d4cff055012064))
+* a write only a parent may make asks for a parent's PIN and sends it once ([#425](https://github.com/coltoneshaw/homedashboard/issues/425)) ([81d56a2](https://github.com/coltoneshaw/homedashboard/commit/81d56a2315ad0be04fedb04c8d97a0665c976150))
+* add, change and remove a person's to-dos ([#451](https://github.com/coltoneshaw/homedashboard/issues/451)) ([9848f9b](https://github.com/coltoneshaw/homedashboard/commit/9848f9be832f3ca7cf8b65a2809d94e814f4349c))
+* add, edit and delete calendar events ([#440](https://github.com/coltoneshaw/homedashboard/issues/440)) ([8983a38](https://github.com/coltoneshaw/homedashboard/commit/8983a386a6ea158b570a895b22341a84d23abc69))
+* add, edit and remove a plain to-do for a person ([#444](https://github.com/coltoneshaw/homedashboard/issues/444)) ([9649dd1](https://github.com/coltoneshaw/homedashboard/commit/9649dd17b38a58a27717ba84594855645faee9a5))
+* Admin Rewards sets the spin cost, adjusts the bank, shows the ledger and refunds choices ([#399](https://github.com/coltoneshaw/homedashboard/issues/399)) ([9e54d2d](https://github.com/coltoneshaw/homedashboard/commit/9e54d2dbbefa58699a6b29476f379c018acba612))
+* Admin, Tasks on the task routes ([#452](https://github.com/coltoneshaw/homedashboard/issues/452)) ([c6ace2e](https://github.com/coltoneshaw/homedashboard/commit/c6ace2e566735aa85759db6f354c6de5ce3999ca))
+* back, next and Today on the Calendar's day and week tiles ([#461](https://github.com/coltoneshaw/homedashboard/issues/461)) ([514e14b](https://github.com/coltoneshaw/homedashboard/commit/514e14b6d27d9a16fbae515cfc145fa85c5a79de))
+* Dinners this week starts tonight and opens in a sheet ([#462](https://github.com/coltoneshaw/homedashboard/issues/462)) ([4716932](https://github.com/coltoneshaw/homedashboard/commit/47169321e2e49123e098f581c2916b3ce896388e))
+* FitList, one list part for a tile's list, a tile that fades at its foot, and Chores through it ([#458](https://github.com/coltoneshaw/homedashboard/issues/458)) ([aa2e602](https://github.com/coltoneshaw/homedashboard/commit/aa2e6029bb7665b832f0a79ebad74b017f80cceb))
+* goal entries record who voided them ([#449](https://github.com/coltoneshaw/homedashboard/issues/449)) ([21ed6a3](https://github.com/coltoneshaw/homedashboard/commit/21ed6a36c3d57af48c54b69cee77c140c5568e97))
+* integration failures and a full day of wrong PINs are told to parents only ([#441](https://github.com/coltoneshaw/homedashboard/issues/441)) ([28d3baf](https://github.com/coltoneshaw/homedashboard/commit/28d3baf149e254249902f412abd467f21de7ff54))
+* notices have an audience, and a parents-only notice reaches only a parent ([#436](https://github.com/coltoneshaw/homedashboard/issues/436)) ([f882169](https://github.com/coltoneshaw/homedashboard/commit/f882169122e6a76f55637a5384bf8455bf8033e0))
+* sample to-dos for the sample family ([#405](https://github.com/coltoneshaw/homedashboard/issues/405)) ([#446](https://github.com/coltoneshaw/homedashboard/issues/446)) ([029fca0](https://github.com/coltoneshaw/homedashboard/commit/029fca05e18e511f870ad40e427ddbdbb928f59d))
+* tapping anywhere on Dinner tonight opens the recipe ([#424](https://github.com/coltoneshaw/homedashboard/issues/424)) ([282bade](https://github.com/coltoneshaw/homedashboard/commit/282badea125b91c1e67907c0f5362988e9417a8a))
+* the add form says why no calendar takes an event ([#448](https://github.com/coltoneshaw/homedashboard/issues/448)) ([8c07b6d](https://github.com/coltoneshaw/homedashboard/commit/8c07b6d88e3a91ff61753d98ed45ed5373a076d0))
+* the layout report fails sliced and hidden tile content and prints faults by page and size ([#455](https://github.com/coltoneshaw/homedashboard/issues/455)) ([06bee97](https://github.com/coltoneshaw/homedashboard/commit/06bee97b11cf97de62cca7425a10f479fc8d608e))
+* the me module's to-dos on the real /todos routes ([#430](https://github.com/coltoneshaw/homedashboard/issues/430)) ([b73fbf3](https://github.com/coltoneshaw/homedashboard/commit/b73fbf38379de35f9ba37d661a19f477da0044f0))
+* the opened week, back, next and Today, and overlapping events that fold ([#432](https://github.com/coltoneshaw/homedashboard/issues/432)) ([4179087](https://github.com/coltoneshaw/homedashboard/commit/4179087f6a10ff43bbaf6d5760364c9a5e0134e7))
+* the rewards tile and the wheel on the real shop, with Undo ([#431](https://github.com/coltoneshaw/homedashboard/issues/431)) ([09343b7](https://github.com/coltoneshaw/homedashboard/commit/09343b7fcd5bd73f35585a6f597064254a263af1))
+* undo a reward choice, and the shop says how many stars to go ([#421](https://github.com/coltoneshaw/homedashboard/issues/421)) ([94b5755](https://github.com/coltoneshaw/homedashboard/commit/94b5755a431bb6b6a9aae18202b6f2da0f7818d8))
+* Undo on a reward choice follows the server's canUndo and undoUntil ([#442](https://github.com/coltoneshaw/homedashboard/issues/442)) ([1a8afb6](https://github.com/coltoneshaw/homedashboard/commit/1a8afb69e512c6ae0b3c9871d36a0d9797a7afd8))
+* unlock PIN sign-in on a locked screen from Admin, Devices ([#433](https://github.com/coltoneshaw/homedashboard/issues/433)) ([bd587eb](https://github.com/coltoneshaw/homedashboard/commit/bd587eb09eeab65994a006a74573bfa17f874a42))
+* Up for grabs reads and takes real grabs ([#435](https://github.com/coltoneshaw/homedashboard/issues/435)) ([d618ab7](https://github.com/coltoneshaw/homedashboard/commit/d618ab7a92c899f4803a2469e5e5d39271fcf450))
+
+
+### Fixes
+
+* a calendar says it can be written to only when adding will work ([#445](https://github.com/coltoneshaw/homedashboard/issues/445)) ([201d61a](https://github.com/coltoneshaw/homedashboard/commit/201d61a2f3af2de3cd090ad8f246f53609484538))
+* a merged event says whose calendars in one line ([#466](https://github.com/coltoneshaw/homedashboard/issues/466)) ([12304a0](https://github.com/coltoneshaw/homedashboard/commit/12304a0bc43cb5ba7bbc09b2a7fda135626864a0))
+* a parent's tick on a person's page credits that person ([#423](https://github.com/coltoneshaw/homedashboard/issues/423)) ([e4b420b](https://github.com/coltoneshaw/homedashboard/commit/e4b420bf4df54dd36f08fdd86cee4e5f34a3e081))
+* a person's whole list shows every row ([#460](https://github.com/coltoneshaw/homedashboard/issues/460)) ([d86dda8](https://github.com/coltoneshaw/homedashboard/commit/d86dda8792e488307df1e072aae6c49d865c97df))
+* a shared goal number's to-dos reach each owner's list and one tick closes them all ([#427](https://github.com/coltoneshaw/homedashboard/issues/427)) ([2b81001](https://github.com/coltoneshaw/homedashboard/commit/2b810012235286856d8b82e218f350453786537e))
+* a test server with room for a big box; the two-undos test prints the server log on a bad answer ([#459](https://github.com/coltoneshaw/homedashboard/issues/459)) ([1688b6d](https://github.com/coltoneshaw/homedashboard/commit/1688b6d6a3afdc2298d2435049fa4315230b20bd))
+* a tick, a job or a goal change tells the people list, so each N left updates ([#439](https://github.com/coltoneshaw/homedashboard/issues/439)) ([2981ff2](https://github.com/coltoneshaw/homedashboard/commit/2981ff299323d5143655ab9cdc00b464032a70e6))
+* a write waiting for the parent's PIN pad settles when the pad goes away ([#429](https://github.com/coltoneshaw/homedashboard/issues/429)) ([c4a1267](https://github.com/coltoneshaw/homedashboard/commit/c4a1267d71cddf66ce768929ab778424cec93cfe))
+* every answer about a screen carries its PIN lock, and unlocking a removed screen is a 404 ([#447](https://github.com/coltoneshaw/homedashboard/issues/447)) ([176d0cf](https://github.com/coltoneshaw/homedashboard/commit/176d0cfad83d3b83376c22ac18ecf0c271437e71))
+* goals wording follow-ups, next by never past, entries credit the right person ([#417](https://github.com/coltoneshaw/homedashboard/issues/417)) ([c036342](https://github.com/coltoneshaw/homedashboard/commit/c03634262f33f221d8af9a7f205ba64b6e8aee62))
+* Log credits the right person and says no in view; goal sheet and Our year agree with their tiles ([#416](https://github.com/coltoneshaw/homedashboard/issues/416)) ([37851ac](https://github.com/coltoneshaw/homedashboard/commit/37851ac570fec8bbc2cc9ad58367dbccc6e41d19))
+* only a parent or a write token raises a notice, and nobody raises an admin one ([#443](https://github.com/coltoneshaw/homedashboard/issues/443)) ([d030da1](https://github.com/coltoneshaw/homedashboard/commit/d030da1bb9ba09b011899ba1f1a4792eb059e77e))
+* Speakers wrap track and artist; Cameras fit a short tile ([#467](https://github.com/coltoneshaw/homedashboard/issues/467)) ([26500f4](https://github.com/coltoneshaw/homedashboard/commit/26500f4919583f8bec77ecd7f2049a807f8507dc))
+* the bare wall that made a buy can take it back within 5 minutes ([#296](https://github.com/coltoneshaw/homedashboard/issues/296)) ([#438](https://github.com/coltoneshaw/homedashboard/issues/438)) ([20eae80](https://github.com/coltoneshaw/homedashboard/commit/20eae806930cedbbc982fa3525554eea3480e1bb))
+* the live stream opens again when who the screen is changes ([#437](https://github.com/coltoneshaw/homedashboard/issues/437)) ([26819bf](https://github.com/coltoneshaw/homedashboard/commit/26819bfe2921ecac5bca2c448331b60b149ede90))
+* Where the money went scales to its box at 2560 ([#465](https://github.com/coltoneshaw/homedashboard/issues/465)) ([4c03ec6](https://github.com/coltoneshaw/homedashboard/commit/4c03ec60804dbb5f4615e570383045bd76e9e2ee))
+* wrong PINs count per screen in two windows that a kid's right PIN cannot reset ([#426](https://github.com/coltoneshaw/homedashboard/issues/426)) ([e2454a1](https://github.com/coltoneshaw/homedashboard/commit/e2454a18e44da9716e4081f3e2ec1eee045f66cf))
+
+
+### Performance
+
+* draw each sample picture once per process ([#422](https://github.com/coltoneshaw/homedashboard/issues/422)) ([1289dc4](https://github.com/coltoneshaw/homedashboard/commit/1289dc43988b3c5573a422dae186b93f9ac0e809))
+
+
+### Docs
+
+* `docs/api.md` has a new "Wrong PINs" section. ([e2454a1](https://github.com/coltoneshaw/homedashboard/commit/e2454a18e44da9716e4081f3e2ec1eee045f66cf))
+
 ## [0.2.0](https://github.com/coltoneshaw/homedashboard/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 

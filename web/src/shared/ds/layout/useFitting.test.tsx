@@ -79,14 +79,14 @@ describe('a list in a tile that cannot grow', () => {
       isGot: false,
     }));
     renderUi(<GroceryList items={items} onToggle={() => undefined} onOpen={onOpen} />);
-    await userEvent.click(screen.getByRole('button', { name: /more$/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^show all 4 groceries$/i }));
     expect(onOpen).toHaveBeenCalled();
   });
 
   // The Meals screen's own lists scroll in their tile and hide nothing.
   it.each([
     { name: 'GroceryList', isScrolling: true, rows: 4, more: false },
-    { name: 'GroceryList', isScrolling: false, rows: 1, more: true },
+    { name: 'GroceryList', isScrolling: false, rows: 2, more: true },
     { name: 'StockList', isScrolling: true, rows: 4, more: false },
     { name: 'StockList', isScrolling: false, rows: 1, more: true },
   ])(
