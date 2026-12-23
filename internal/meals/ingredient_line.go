@@ -55,13 +55,15 @@ var unicodeFractions = map[rune][2]int64{
 
 // barred are words that start a name when the line says more than one
 // amount ("1 cup plus 2 tbsp", "1 tsp each of ..."); such a line is not read.
-var barred = map[string]bool{"plus": true, "each": true, "more": true, "minus": true, "to": true, "and": true, "or": true, "total": true,
+var barred = map[string]bool{
+	"plus": true, "each": true, "more": true, "minus": true, "to": true, "and": true, "or": true, "total": true,
 	// Sizes, times and counts are not a name: "3 inch piece ginger", "2 hours".
 	"in": true, "inch": true, "inches": true, "cm": true, "mm": true,
 	"degree": true, "degrees": true, "deg": true,
 	"minute": true, "minutes": true, "min": true, "mins": true,
 	"hour": true, "hours": true, "hr": true, "hrs": true,
-	"x": true, "by": true, "×": true}
+	"x": true, "by": true, "×": true,
+}
 
 // numberNames are things whose name starts with a number. Without a unit, a
 // line that starts with one is left as written ("7 up" is not 7 of "up").
