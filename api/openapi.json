@@ -4788,6 +4788,9 @@
           "description": {
             "type": "string"
           },
+          "editUrl": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -4882,6 +4885,9 @@
             "type": "integer"
           },
           "description": {
+            "type": "string"
+          },
+          "editUrl": {
             "type": "string"
           },
           "id": {

@@ -7,7 +7,7 @@ import { choreItem, choreTickResult, session } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import { choresModule } from '../module';
 
-type Who = 'parent' | 'kid' | 'wall';
+type Who = 'parent' | 'kid' | 'wall' | 'nobody';
 type Api = ReturnType<typeof choresStubs>;
 
 interface Shown {
@@ -213,5 +213,67 @@ describe('Up for grabs', () => {
     );
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
+  });
+});
+
+const many = Array.from({ length: 9 }, (_, index) =>
+  choreItem({ id: 100 + index, title: `Grab ${String(index + 1)}`, stars: 1 }),
+);
+
+async function openSheet(shown: Shown) {
+  show(shown);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Open Up for grabs full screen' }),
+  );
+  return within(await screen.findByRole('dialog', { name: 'Up for grabs' }));
+}
+
+describe('Up for grabs, full screen', () => {
+  it.each<{ who: Who | 'service'; personId?: number; canAdd: boolean }>([
+    { who: 'parent', canAdd: true },
+    { who: 'wall', canAdd: true },
+    { who: 'kid', personId: 3, canAdd: false },
+    { who: 'nobody', canAdd: false },
+    { who: 'service', canAdd: false },
+  ])('says its name once, for a $who, with the + $canAdd', async ({ who, personId, canAdd }) => {
+    const sheet = await openSheet(
+      who === 'service'
+        ? {
+            who: 'wall',
+            api: {
+              ...choresStubs(),
+              'GET /session': () => session({ kind: 'service', canAdmin: true }),
+            },
+          }
+        : { who, ...(personId !== undefined && { personId }) },
+    );
+    expect(await sheet.findByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
+    expect(sheet.getAllByText(/up for grabs/i)).toHaveLength(1);
+    expect(sheet.queryByText('Anyone can do these')).toBeNull();
+    expect(sheet.queryByText('Anyone')).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'Add a job anyone can do' }) !== null).toBe(canAdd);
+  });
+
+  it.each<{ name: string; grabs: ReturnType<typeof choreItem>[]; shows: string[] }>([
+    { name: 'every row, however many', grabs: many, shows: many.map((grab) => grab.title) },
+    {
+      name: 'who did a done one',
+      grabs: [choreItem({ id: 1, title: 'Wipe the door', isDone: true, creditId: 3 })],
+      shows: ['Wipe the door', 'Fi did it'],
+    },
+    { name: 'that there is nothing', grabs: [], shows: ['Nothing up for grabs'] },
+  ])('shows $name', async ({ grabs, shows }) => {
+    const sheet = await openSheet({ api: withGrabs(grabs) });
+    for (const words of shows) expect(await sheet.findByText(words)).toBeVisible();
+    expect(sheet.queryByText(/more$/)).toBeNull();
+  });
+
+  it('ticks a grab from the sheet through the server', async () => {
+    const bodies: unknown[] = [];
+    const sheet = await openSheet({ api: takes(bodies) });
+    await userEvent.click(await sheet.findByRole('checkbox', { name: /Return the library books/ }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
   });
 });

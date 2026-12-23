@@ -51,7 +51,9 @@ type SourceStep struct {
 // SourceRecipe is a recipe as the source gives it. SourceID is the source's id
 // for it and is required.
 type SourceRecipe struct {
-	SourceID    string
+	SourceID string
+	// Slug is the source's short name for it, kept for a link back.
+	Slug        string
 	UpdatedAt   *time.Time
 	Title       string
 	Description string
@@ -160,6 +162,8 @@ func sourced(in *SourceRecipe) (recipe, error) {
 		return bad("ingredients")
 	case len(in.Steps) > MaxSteps:
 		return bad("steps")
+	case len(in.Slug) > 200:
+		return bad("slug")
 	case len([]rune(in.Description)) > 2000 || len([]rune(in.Note)) > 500:
 		return bad("words")
 	case in.URL != "" && (len(in.URL) > 500 || !strings.HasPrefix(in.URL, "http://") && !strings.HasPrefix(in.URL, "https://")):
@@ -187,7 +191,7 @@ func sourced(in *SourceRecipe) (recipe, error) {
 	}
 	return recipe{
 		Title: title, Description: in.Description, SourceID: kit.Ptr(in.SourceID), SourceAt: in.UpdatedAt,
-		Servings: in.Servings, PrepMin: in.PrepMin, CookMin: in.CookMin, Note: in.Note, SourceURL: in.URL,
+		Servings: in.Servings, PrepMin: in.PrepMin, CookMin: in.CookMin, Note: in.Note, SourceURL: in.URL, SourceSlug: in.Slug,
 	}, nil
 }
 

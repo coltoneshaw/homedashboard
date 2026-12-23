@@ -2200,6 +2200,11 @@ export interface MealRecipeSummary {
    * Description is the recipe's own words about it.
    */
   description: string;
+  /**
+   * EditURL is where the recipe is edited, in Mealie. Only a parent is sent
+   * it, and only once the address is set in Admin.
+   */
+  editUrl?: string;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
