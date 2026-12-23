@@ -61,6 +61,11 @@ export const motion = {
   drift: {
     small: { grow: 0.05, shift: 0.02 },
     big: { grow: 0.09, shift: 0.035 },
+    /**
+    It moves in steps this far apart, each too small to see, so the screen
+    is drawn again twice a second rather than every frame.
+    */
+    stepMs: 500,
   },
 } as const;
 
@@ -207,8 +212,10 @@ export function driftFor(id: string, isBig: boolean, pace: Pace) {
   for (const character of id) hash = (hash * 31 + (character.codePointAt(0) ?? 0)) % 9973;
   const { grow, shift } = isBig ? motion.drift.big : motion.drift.small;
   const ms = isBig ? pace.bigSlotMinutes * 60_000 : pace.slotSeconds * 1000 * small.length;
+  const total = ms + pace.fadeSeconds * 1000;
   return {
-    ms: ms + pace.fadeSeconds * 1000,
+    ms: total,
+    steps: Math.max(1, Math.round(total / motion.drift.stepMs)),
     scale: 1 + grow,
     x: (hash % 2 === 0 ? 1 : -1) * shift,
     y: (hash % 3 === 0 ? 1 : -1) * shift,

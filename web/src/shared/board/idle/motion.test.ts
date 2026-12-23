@@ -11,7 +11,7 @@ import {
   start,
   step,
 } from './motion';
-import type { Kind, Show } from './motion';
+import type { Direction, Kind, Show } from './motion';
 
 function make(shape: Shape, count: number): Photo[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -114,7 +114,10 @@ describe('the next kind', () => {
 describe('the direction', () => {
   it.each(Object.keys(neighbors))('of %s is not the way a neighbor last went', (slot) => {
     const held = Object.fromEntries(
-      (neighbors[slot] ?? []).map((each, index) => [each, index % 2 === 0 ? 'left' : 'up']),
+      (neighbors[slot] ?? []).map((each, index): [string, Direction] => [
+        each,
+        index % 2 === 0 ? 'left' : 'up',
+      ]),
     );
     for (const seed of [1, 2, 3, 4, 5]) {
       expect(['right', 'down']).toContain(nextDirection(slot, held, seeded(seed)));
@@ -184,6 +187,7 @@ describe('the drift', () => {
     const drift = driftFor('wide-3', isBig, everyPace);
     expect(drift.ms).toBe(ms);
     expect(drift.scale).toBe(scale);
+    expect(drift.steps).toBe(ms / motion.drift.stepMs);
     // It never moves further than it grew, so no edge of the slot shows.
     expect(Math.abs(drift.x)).toBeLessThan((scale - 1) / 2);
     expect(Math.abs(drift.y)).toBeLessThan((scale - 1) / 2);

@@ -62,7 +62,7 @@
   overflow: hidden;
   border-radius: var(--mantine-radius-lg);
   background: var(--wall-surface);
-  perspective: 1800px;
+  perspective: 90vw;
 }
 
 /* Motion is transform and opacity only: nothing here lays anything out again. */
@@ -109,9 +109,9 @@
   }
 }
 
-/* A still photo is never frozen: it grows and moves a few percent over the time it shows. */
+/* A still photo is never frozen: it grows and moves a few percent over the time it shows. It moves in steps too small to see, so a small wall's compositor rests between them. */
 .drift {
-  animation: drift var(--drift-ms) linear both;
+  animation: drift var(--drift-ms) steps(var(--drift-steps)) both;
 }
 
 @keyframes drift {

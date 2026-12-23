@@ -154,7 +154,11 @@ export function IdleSlot({
       data-slot={slot.id}
       data-shape={slot.shape}
       data-move={playing?.kind}
-      style={{ background: layers.now?.color, ...dealStyle }}
+      style={{
+        // A card turns over the dark of the screen, not the next photo's color.
+        background: playing?.kind === 'flip' ? 'transparent' : layers.now?.color,
+        ...dealStyle,
+      }}
     >
       {isBroken
         ? null
@@ -176,6 +180,7 @@ export function IdleSlot({
                       ? undefined
                       : ({
                           '--drift-ms': `${String(drift.ms)}ms`,
+                          '--drift-steps': String(drift.steps),
                           '--drift-scale': String(drift.scale),
                           '--drift-x': `${String(drift.x * 100)}%`,
                           '--drift-y': `${String(drift.y * 100)}%`,
