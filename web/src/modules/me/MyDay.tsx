@@ -111,7 +111,7 @@ export function MyDay({ personId, isBig }: { personId: number; isBig: boolean })
         const next = nextOf(slots, now.minutes);
         return (
           <>
-            <Stack gap={isBig ? 'md' : 'sm'} flex={1} justify="space-evenly">
+            <Stack gap={isBig ? 'md' : 'sm'}>
               {slots.map((slot) => (
                 <Row
                   key={slot.item.id}
