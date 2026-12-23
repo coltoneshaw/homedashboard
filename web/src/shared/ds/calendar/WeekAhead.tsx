@@ -318,9 +318,10 @@ export function WeekAhead({
         {actions}
       </Group>
     );
+  // The day row, the bar row and the lines sit close: the room is the lines'.
   const week = (
     <Stack
-      gap="xs"
+      gap={0}
       className={pick(classes, 'week')}
       __vars={columns}
       mod={{ fits: onOpen !== undefined }}
@@ -334,7 +335,7 @@ export function WeekAhead({
               kind={day.isToday ? 'accent' : 'lane'}
               radius="sm"
               px="sm"
-              py="xs"
+              py="calc(var(--mantine-spacing-xs) / 2)"
             >
               <Stack gap={0}>
                 <Group gap="xs" wrap="nowrap" align="baseline">
