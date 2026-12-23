@@ -13,8 +13,12 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/worker"
 )
 
-// LogTopic is what an open screen refetches when a person's log changes.
-const LogTopic = "log"
+// LogTopic is what an open screen refetches when a person's log changes, and
+// LogAdded the event that says an entry was written.
+const (
+	LogTopic = "log"
+	LogAdded = "log.added"
+)
 
 // LogLine is one entry a write adds to a person's log: what happened for
 // them. docs/api.md, "A person's log", is the scheme.
@@ -103,25 +107,25 @@ func entryOf(line LogLine, module string) store.PersonLogEntry {
 	return e
 }
 
-// WriteLog stores what a write logged and tells the screens that show a
-// log. It is the platform's, called once the write has succeeded.
+// WriteLog stores what a write logged. It is the platform's, called once the
+// write has succeeded; the caller tells the log topic.
 func WriteLog(ctx context.Context, d home.Deps, entries []store.PersonLogEntry) error {
 	if len(entries) == 0 {
 		return nil
 	}
 	if err := d.DB.PersonLogAdd(ctx, entries); err != nil {
-		return err
+		return fmt.Errorf("kit: write log: %w", err)
 	}
-	d.Bus.Publish(ctx, events.Event{Type: "log.added", Topics: []string{LogTopic}})
 	return nil
 }
 
 // noticeKind is the kind of entry a notice about a person makes.
 const noticeKind = "notice"
 
-// logNotice writes a new notice about a person into their log. A notice for
-// parents is an entry for parents. A log that cannot be written is said in
-// the server's log and does not take the notice down.
+// logNotice writes a new notice about a person into their log and tells
+// the log topic. A notice for parents is an entry for parents, told only to
+// parents. A log that cannot be written is said in the server's log and does
+// not take the notice down.
 func logNotice(ctx context.Context, d home.Deps, n *store.Notice) {
 	if n.PersonID == nil {
 		return
@@ -132,9 +136,13 @@ func logNotice(ctx context.Context, d home.Deps, n *store.Notice) {
 	if id, ok := Actor(ctx); ok {
 		e.ActorID = &id
 	}
-	if err := WriteLog(ctx, d, []store.PersonLogEntry{e}); err != nil && d.Log != nil {
-		d.Log.Error("could not write a notice into a person's log", "type", n.Type, "error", err)
+	if err := WriteLog(ctx, d, []store.PersonLogEntry{e}); err != nil {
+		if d.Log != nil {
+			d.Log.Error("could not write a notice into a person's log", "type", n.Type, "error", err)
+		}
+		return
 	}
+	d.Bus.Publish(ctx, events.Event{Type: LogAdded, Topics: []string{LogTopic}, Parents: n.Audience == store.AudienceParents})
 }
 
 // LogKeep is how long a person's log keeps an entry: 30 days, the owner's
@@ -152,7 +160,7 @@ const (
 // a run. It says what it did only when it deleted something.
 func LogPurgeJob(d home.Deps) worker.Job {
 	return worker.Job{Name: "log.purge", Every: LogPurgeEvery, Run: func(ctx context.Context) error {
-		started := d.Clock.Now()
+		started := d.DB.Now()
 		n, err := d.DB.PersonLogPurge(ctx, started.Add(-LogKeep), logPurgeLimit)
 		if err != nil {
 			return fmt.Errorf("kit: purge log: %w", err)

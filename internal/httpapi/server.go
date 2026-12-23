@@ -147,7 +147,6 @@ func (s *Server) newAPI(mux *http.ServeMux) huma.API {
 	api.UseMiddleware(s.authenticate(api))
 	api.UseMiddleware(s.moduleGate(api))
 	api.UseMiddleware(s.tell)
-	api.UseMiddleware(s.personLog)
 	return api
 }
 
@@ -507,55 +506,49 @@ func (s *Server) sameOrigin(origin, host string) bool {
 // has answered without an error and before the answer is written: a screen
 // never hears of a change the server refused, and whoever made the change
 // has been told of it by the time they hear back.
+//
+// It also writes what a write's handler logged for people (kit.Logs), at the
+// same moment and only then, so a refused or failed write logs nothing and a
+// read never logs. A write that logged then tells log.added on the log
+// topic, after its own event, which it leaves as it is.
 func (s *Server) tell(ctx huma.Context, next func(huma.Context)) {
-	what, ok := kit.ToldBy(ctx.Operation())
-	if !ok || what.Event == "" {
+	if m := ctx.Method(); m == http.MethodGet || m == http.MethodHead || m == http.MethodOptions {
 		next(ctx)
 		return
 	}
-	with, saying := kit.WithSaying(ctx.Context())
-	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
-		s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
-	}})
-}
-
-// personLog keeps what a write's handler logs for people (kit.Logs) and
-// writes it once the handler has answered without an error, so a refused or
-// failed write logs nothing. A read never logs.
-func (s *Server) personLog(ctx huma.Context, next func(huma.Context)) {
-	switch ctx.Method() {
-	case http.MethodGet, http.MethodHead, http.MethodOptions:
-		next(ctx)
-		return
-	}
+	what, tells := kit.ToldBy(ctx.Operation())
+	tells = tells && what.Event != ""
 	module, _ := kit.ModuleOf(ctx.Operation())
 	if module == "" {
 		module = platformModule
 	}
 	with, lines := kit.WithLogLines(ctx.Context(), module)
-	next(&loggedRequest{request: huma.WithContext(ctx, with), write: func() {
-		// The caller may have gone; what they did is still owed to the log.
-		if err := kit.WriteLog(context.WithoutCancel(with), s.home, lines()); err != nil {
-			kit.Log(with, s.log).Error("could not write a person's log", "error", err)
+	var saying *kit.Saying
+	if tells {
+		with, saying = kit.WithSaying(with)
+	}
+	next(&toldRequest{request: huma.WithContext(ctx, with), publish: func() {
+		if tells {
+			s.bus.Publish(with, events.Event{Type: what.Event, Topics: what.Topics, Data: saying.Data})
+		}
+		if s.writeLog(with, lines()) {
+			s.bus.Publish(with, events.Event{Type: kit.LogAdded, Topics: []string{kit.LogTopic}})
 		}
 	}})
 }
 
-// loggedRequest is a write whose log lines are stored as its success status
-// is set.
-type loggedRequest struct {
-	request
-	write   func()
-	written bool
-}
-
-// SetStatus writes the log on the first success.
-func (l *loggedRequest) SetStatus(code int) {
-	if code < http.StatusMultipleChoices && !l.written {
-		l.written = true
-		l.write()
+// writeLog stores what a write logged and says whether it stored anything.
+// The caller may have gone; what they did is still owed to the log, and a
+// log that cannot be written does not undo the write.
+func (s *Server) writeLog(ctx context.Context, entries []store.PersonLogEntry) bool {
+	if len(entries) == 0 {
+		return false
 	}
-	l.request.SetStatus(code)
+	if err := kit.WriteLog(context.WithoutCancel(ctx), s.home, entries); err != nil {
+		kit.Log(ctx, s.log).Error("could not write a person's log", "error", err)
+		return false
+	}
+	return true
 }
 
 // request is huma's, under a name that can be embedded beside its own

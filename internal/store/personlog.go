@@ -29,7 +29,7 @@ type PersonLogEntry struct {
 	LinkKey    string
 }
 
-const personLogColumns = `id, person_id, at, module, kind, title, actor_id, audience,
+const personLogColumns = `id, person_id, happened_at, module, kind, title, actor_id, audience,
 	COALESCE(thing, ''), COALESCE(link_module, ''), COALESCE(link_key, '')`
 
 func scanPersonLogEntry(row Row) (PersonLogEntry, error) {
@@ -56,7 +56,7 @@ func (db *DB) PersonLogAdd(ctx context.Context, entries []PersonLogEntry) error 
 				e.Audience = AudienceEveryone
 			}
 			err := Exec(ctx, tx, "add log entry", `
-				INSERT INTO person_log_entries (person_id, at, module, kind, title, actor_id, audience, thing,
+				INSERT INTO person_log_entries (person_id, happened_at, module, kind, title, actor_id, audience, thing,
 					link_module, link_key, created_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), NULLIF($9, ''), NULLIF($10, ''), $11)`,
 				e.PersonID, e.At, e.Module, e.Kind, e.Title, e.ActorID, e.Audience, e.Thing,
@@ -76,7 +76,7 @@ func (db *DB) PersonLogAdd(ctx context.Context, entries []PersonLogEntry) error 
 func (db *DB) PersonLogList(ctx context.Context, personID, before int64, since time.Time, limit int) ([]PersonLogEntry, error) {
 	return QueryAll(ctx, db, "list log", scanPersonLogEntry, `
 		SELECT `+personLogColumns+` FROM person_log_entries
-		WHERE person_id = $1 AND at >= $2 AND ($3::bigint = 0 OR id < $3)
+		WHERE person_id = $1 AND happened_at >= $2 AND ($3::bigint = 0 OR id < $3)
 		ORDER BY id DESC
 		LIMIT $4`, personID, since, before, limit)
 }
@@ -86,7 +86,7 @@ func (db *DB) PersonLogList(ctx context.Context, personID, before int64, since t
 func (db *DB) PersonLogSince(ctx context.Context, personID int64, after time.Time, limit int) ([]PersonLogEntry, error) {
 	return QueryAll(ctx, db, "list new log", scanPersonLogEntry, `
 		SELECT `+personLogColumns+` FROM person_log_entries
-		WHERE person_id = $1 AND at > $2 AND (actor_id IS NULL OR actor_id <> $1)
+		WHERE person_id = $1 AND happened_at > $2 AND (actor_id IS NULL OR actor_id <> $1)
 		ORDER BY id DESC
 		LIMIT $3`, personID, after, limit)
 }
@@ -121,5 +121,5 @@ func (db *DB) PersonLogSeenSet(ctx context.Context, personID int64, at time.Time
 func (db *DB) PersonLogPurge(ctx context.Context, before time.Time, limit int) (int, error) {
 	return ExecCount(ctx, db, "purge log", `
 		DELETE FROM person_log_entries WHERE id IN (
-			SELECT id FROM person_log_entries WHERE at < $1 ORDER BY at, id LIMIT $2)`, before, limit)
+			SELECT id FROM person_log_entries WHERE happened_at < $1 ORDER BY happened_at, id LIMIT $2)`, before, limit)
 }

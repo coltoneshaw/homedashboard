@@ -7,7 +7,7 @@
 CREATE TABLE person_log_entries (
     id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     person_id   BIGINT      NOT NULL REFERENCES people (id) ON DELETE CASCADE,
-    at          TIMESTAMPTZ NOT NULL,
+    happened_at TIMESTAMPTZ NOT NULL,
     module      TEXT        NOT NULL CHECK (module ~ '^[a-z][a-z0-9]{0,39}$'),
     kind        TEXT        NOT NULL CHECK (kind ~ '^[a-z][a-zA-Z]{0,39}$'),
     title       TEXT        NOT NULL CHECK (length(title) BETWEEN 1 AND 200),
@@ -20,7 +20,7 @@ CREATE TABLE person_log_entries (
     CHECK ((link_module IS NULL) = (link_key IS NULL))
 );
 CREATE INDEX person_log_entries_person_idx ON person_log_entries (person_id, id DESC);
-CREATE INDEX person_log_entries_at_idx ON person_log_entries (at, id);
+CREATE INDEX person_log_entries_at_idx ON person_log_entries (happened_at, id);
 
 -- When each person last looked at their own log: entries after it are new
 -- to them. Only the person moves it.
