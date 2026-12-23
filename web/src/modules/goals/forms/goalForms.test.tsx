@@ -463,21 +463,21 @@ async function openEdit(server: { api: Parameters<typeof stubApi>[0] }) {
   return screen.findByRole('dialog', { name: 'Edit goal' });
 }
 
+async function ask(extra: Parameters<typeof stubApi>[0], onClose: () => void = vi.fn()) {
+  const server = sheetServer({ canManage: true });
+  stubApi({ ...server.api, ...extra });
+  renderUi(<GoalSheetView subject="1" onClose={onClose} />);
+  await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+  await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+  return {
+    dialog,
+    question: await screen.findByRole('dialog', { name: /^Delete .*\?$/ }),
+  };
+}
+
 describe('deleting a goal from its edit', () => {
   const sentence = 'This goal has entries. Close it instead.';
-
-  async function ask(extra: Parameters<typeof stubApi>[0], onClose: () => void = vi.fn()) {
-    const server = sheetServer({ canManage: true });
-    stubApi({ ...server.api, ...extra });
-    renderUi(<GoalSheetView subject="1" onClose={onClose} />);
-    await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    return {
-      dialog,
-      question: await screen.findByRole('dialog', { name: /^Delete .*\?$/ }),
-    };
-  }
 
   it('asks first, sends one delete for two taps and leaves the sheet', async () => {
     const deleted: string[] = [];
