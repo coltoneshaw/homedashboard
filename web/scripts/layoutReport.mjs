@@ -24,8 +24,9 @@
 //     neither holds the other (a group tile holding tiles is not a fault).
 //  2. cut / spill: an element inside a tile whose box ends more than 2px
 //     outside the tile's box, or a tile whose scrollHeight or scrollWidth is
-//     beyond its client size. Parts meant to scroll are left out: an element
-//     with overflow auto or scroll, and everything inside one. Fixed and
+//     beyond its client size. What is inside a part that scrolls (overflow
+//     auto or scroll) is left out, when that part's own box is inside the
+//     tile: a scroll box that is itself cut hides what is in it. Fixed and
 //     absolute things (popovers, the count dot) are left out, and so are
 //     visually hidden ones (a box 1px across).
 //  3. truncated: a button, link or title with text-overflow ellipsis, a line
@@ -37,10 +38,14 @@
 //     a fixture of its own before it measures anything, and stops if it fails.
 //  2c. sliced in a tile: a line of text or a picture you can see crosses the
 //     edge of its tile or of a clipping part inside it (overflow hidden,
-//     clip, auto or scroll), so it shows in part. A part with a fade (a mask)
-//     or a "+N more" (an element with data-more) inside it is left out.
-//  2d. hidden in a tile: the tile's content is taller than its box and there
-//     is no fade or "+N more" to say so.
+//     clip, auto or scroll), so it shows in part. A fade (a mask) or a "+N
+//     more" (data-more) does not excuse it: they say rows wholly past the
+//     edge are there, not that a line may be cut. Only an edge of a part that
+//     really scrolls (overflow auto or scroll, with more to scroll to) is
+//     left out, since what crosses it is reached by scrolling.
+//  2d. hidden in a tile: lines sit wholly outside a clipping part, or the
+//     tile's content is taller than its box, and there is no fade, "+N more"
+//     or scroll to say so.
 //  2e. empty: a list that fits its rows to the room (FitList) shows no row
 //     while it has some: only its "+N more" line ("6 jobs") is drawn.
 //  3b. small image: a picture or meal art drawn under 24px either way.
@@ -65,6 +70,8 @@
 //     wholly below what shows. Rows below: on a smaller window, tiles are
 //     wholly below what shows and none is cut at the fold, so nothing says
 //     there is more.
+//  7c. foot under the dock: scrolled as far as the board goes, a tile's foot
+//     is still under the dock, so it never shows whole.
 //  9. header: the screen's header is taller than a fifth of the window.
 // 10. a note, not a fault: a growing tile (isGrowing) takes more rows than
 //     its size and pushes the board past its window.
@@ -182,10 +189,20 @@ function measure() {
   }
 
   // Is this element, or something above it inside the tile, meant to scroll?
+  // A scroll box that is itself cut by the tile hides what is in it, so it
+  // counts only when its own box is inside the tile.
   const scrolls = (el, tile) => {
-    for (let n = el; n && n !== tile.parentElement; n = n.parentElement) {
+    const t = box(tile);
+    for (let n = el.parentElement; n && n !== tile.parentElement; n = n.parentElement) {
       const s = style(n);
-      if (/(auto|scroll)/.test(s.overflowX + s.overflowY)) return true;
+      if (!/(auto|scroll)/.test(s.overflowX + s.overflowY)) continue;
+      const r = box(n);
+      return (
+        r.top >= t.top - 2 &&
+        r.bottom <= t.bottom + 2 &&
+        r.left >= t.left - 2 &&
+        r.right <= t.right + 2
+      );
     }
     return false;
   };
@@ -262,6 +279,19 @@ function measure() {
       style(n).maskImage !== 'none' ||
       (style(n).webkitMaskImage && style(n).webkitMaskImage !== 'none') ||
       [...n.querySelectorAll('[data-more]')].some((more) => shown(more) && isWholeIn(more, n));
+    // A fade on anything from the line up to the part says the part holds more.
+    const isMasked = (el, n) => {
+      for (let m = el; m && m !== n.parentElement; m = m.parentElement) {
+        const ms = style(m);
+        if (ms.maskImage !== 'none' || (ms.webkitMaskImage && ms.webkitMaskImage !== 'none')) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const isScrolling = (n) =>
+      /(auto|scroll)/.test(style(n).overflowX + style(n).overflowY) &&
+      (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1);
     const sliced = [];
     const gone = [];
     for (const el of tile.querySelectorAll('*')) {
@@ -278,10 +308,6 @@ function measure() {
       let isCued = false;
       for (let n = el.parentElement; n && n !== tile.parentElement; n = n.parentElement) {
         if (n !== tile && !clips(n)) continue;
-        if (cued(n)) {
-          isCued = true;
-          break;
-        }
         const c = box(n);
         const isInside =
           r.bottom > c.top + 1 &&
@@ -289,8 +315,14 @@ function measure() {
           r.right > c.left + 1 &&
           r.left < c.right - 1;
         if (!isInside) {
-          // Wholly outside a clipping part that shows: hidden, with nothing said.
-          if (c.height > 1 && /hidden|clip/.test(style(n).overflowX + style(n).overflowY)) {
+          // Wholly outside a clipping part that shows: hidden, unless a fade,
+          // a "+N more" or a scroll says there is more.
+          if (
+            c.height > 1 &&
+            /hidden|clip/.test(style(n).overflowX + style(n).overflowY) &&
+            !cued(n) &&
+            !isMasked(el, n)
+          ) {
             gone.push(el);
           }
           break;
@@ -301,6 +333,8 @@ function measure() {
           (r.left < c.left - 1 && r.right > c.left + 1) ||
           (r.right > c.right + 1 && r.left < c.right - 1);
         if (crosses) {
+          // Reached by scrolling: an edge of a part with more to scroll to.
+          isCued = isScrolling(n);
           edge = n;
           break;
         }
@@ -634,6 +668,20 @@ async function measureFold() {
     check(`scrolled ${px(scroller.scrollTop)}px`);
   }
 
+  // 7c. foot under the dock: scrolled as far as the board goes, a tile whose
+  // foot is still under the dock never shows whole.
+  if (dock) {
+    scroller.scrollTo(0, scroller.scrollHeight);
+    await settle();
+    const lid = box(dock).top;
+    for (const tile of tiles) {
+      const r = box(tile);
+      if (r.top < lid - 2 && r.bottom > lid + 2) {
+        add(nameOf(tile), `foot under the dock at the end: ${px(r.bottom - lid)}px never show`);
+      }
+    }
+  }
+
   // 8. unreachable: scrolled as far toward it as everything holding it goes,
   // a tile that still starts below what shows
   // Snapping decides where a board rests, not what it can reach: off while this looks.
@@ -735,6 +783,44 @@ const browser = await chromium.launch();
   if (wrong.length > 0) {
     console.error(
       `the report's own check of whole-on-tap failed: ${wrong.map(([id, isCut]) => `${id} should ${isCut ? '' : 'not '}count as cut`).join('; ')}`,
+    );
+    await browser.close();
+    process.exit(2);
+  }
+}
+// And a fade says rows wholly past it are there, never that a line may be
+// cut: a line cut under a fade counts, rows wholly under it do not, and a
+// line cut at the edge of a part that scrolls is reached by scrolling.
+{
+  const line = (height) =>
+    `<p style="height:${height}px;margin:0;font:16px/20px sans-serif">A row of words</p>`;
+  const part = (overflow, mask, height) =>
+    `<div style="height:50px;overflow:${overflow};${mask ? 'mask-image:linear-gradient(black 60%, transparent)' : ''}">${line(height)}${line(height)}${line(height)}</div>`;
+  const tile = (id, inner) =>
+    `<div class="t_tile_1" style="width:300px;height:200px"><div><p>${id}</p>${inner}</div></div>`;
+  const page = await browser.newPage();
+  await page.setContent(
+    [
+      tile('fadecut', part('hidden', true, 30)),
+      tile('fadewhole', part('hidden', true, 25)),
+      tile('scrollcut', part('auto', false, 30)),
+      tile('plaincut', part('hidden', false, 30)),
+    ].join(''),
+  );
+  const { faults } = await page.evaluate(measure);
+  await page.close();
+  const has = (id, kind) => faults.some((f) => f.tile.includes(id) && f.fault.startsWith(kind));
+  const expected = [
+    ['fadecut', 'sliced', true],
+    ['fadewhole', 'sliced', false],
+    ['fadewhole', 'hidden', false],
+    ['scrollcut', 'sliced', false],
+    ['plaincut', 'sliced', true],
+  ];
+  const wrong = expected.filter(([id, kind, isThere]) => has(id, kind) !== isThere);
+  if (wrong.length > 0) {
+    console.error(
+      `the report's own check of fades failed: ${wrong.map(([id, kind, isThere]) => `${id} should ${isThere ? '' : 'not '}count as ${kind}`).join('; ')}`,
     );
     await browser.close();
     process.exit(2);
@@ -880,6 +966,7 @@ const kinds = [
   ['sliced:', 'sliced in a tile'],
   ['hidden:', 'hidden in a tile'],
   ['empty:', 'empty list'],
+  ['foot under the dock', 'foot under the dock'],
   ['wall hides', 'wall hides'],
   ['rows below', 'rows below'],
   ['runs past the fold', 'runs past on a row line'],

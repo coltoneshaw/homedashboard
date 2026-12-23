@@ -108,10 +108,22 @@ function Grid({ board, rows }: { board: ChoresBoard; rows: readonly Row[] }) {
 }
 
 function Rows({ rows }: { rows: readonly Row[] }) {
+  const navigate = useNavigate();
   return (
-    <Stack gap="sm">
-      {rows.map((row) => (
-        <Group key={row.id} wrap="nowrap" gap="md">
+    <FitList
+      label="Each person's jobs"
+      noun="people"
+      items={rows}
+      keyOf={(row) => String(row.id)}
+      signature={rows
+        .map((row) => `${countOf(row.chores)}:${row.chores.starsThisWeek ?? ''}`)
+        .join(',')}
+      onMore={() => {
+        void navigate('/chores');
+      }}
+    >
+      {(row) => (
+        <Group wrap="nowrap" gap="md">
           <PersonAvatar name={row.name} color={row.color} size="md" />
           <Text kind="strong" w="5em" miw={0} style={{ overflowWrap: 'anywhere' }}>
             {row.name}
@@ -126,8 +138,8 @@ function Rows({ rows }: { rows: readonly Row[] }) {
           <Text kind="strong">{countOf(row.chores)}</Text>
           <StarsBadge stars={row.chores.starsThisWeek} />
         </Group>
-      ))}
-    </Stack>
+      )}
+    </FitList>
   );
 }
 

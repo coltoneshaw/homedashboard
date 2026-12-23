@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fitGap, fitLayout, fitLine, fitRow } from '@/test/fitLayout';
 import { choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
 import type { ChorePerson } from '@/lib/wire';
@@ -46,7 +47,23 @@ const start = (personId: number): ChorePerson => ({
   jobs: [],
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('RaceTile', () => {
+  // Whole rows only: with room for one row and the line, the rest go to "+N more".
+  it.each([
+    { size: '2x1' as const, list: 'Places', more: '+1 more' },
+    { size: '1x1' as const, list: 'The rest of the race', more: null },
+  ])('keeps whole rows at $size and says how many it left out', async ({ size, list, more }) => {
+    fitLayout(fitRow + fitGap + fitLine);
+    show(size, choresStubs());
+    const rows = await screen.findByRole('list', { name: list });
+    expect(rows.children).toHaveLength(1);
+    if (more) expect(screen.getByText(more)).toBeVisible();
+  });
+
   it.each([
     ['1x1' as const, 'Jo and Fi tie', 'This week'],
     ['2x1' as const, 'Jo', 'Resets Monday'],
