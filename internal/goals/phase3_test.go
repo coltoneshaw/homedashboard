@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -210,7 +212,7 @@ func TestAGoalIsSeenByWhoItIsFor(t *testing.T) {
 			if !r.isParent {
 				hidden = append(hidden, "Getting outside", "Time with the kids", stretch.Title)
 			}
-			for _, path := range append(nineReads(swim, outside.ID), nineReads(piano, places["2026"].ID)...) {
+			for _, path := range append(nineReads(swim, outside.ID), nineReads(piano, places["Family life"].ID)...) {
 				_, body := get(t, c, path)
 				for _, name := range hidden {
 					if strings.Contains(body, name) {
@@ -507,4 +509,46 @@ func TestGoalsSwitchedOff(t *testing.T) {
 			}
 		})
 	}
+}
+
+// point is a number with a decimal place in it.
+var point = regexp.MustCompile(`\d\.\d`)
+
+// TestTheSeedIsGeneric holds the seed to what any family can keep: no
+// container is named for a year, and no sentence shows a decimal point
+// where the goal's unit has no decimals.
+func TestTheSeedIsGeneric(t *testing.T) {
+	t.Parallel()
+	w := seededWorld(t)
+	t.Run("no container is named for a year", func(t *testing.T) {
+		for name := range w.seededContainers(t) {
+			if _, err := strconv.Atoi(name); err == nil {
+				t.Errorf("a container is named %q", name)
+			}
+		}
+	})
+	t.Run("amounts show the goal's own decimals", func(t *testing.T) {
+		for _, g := range w.seededGoals(t) {
+			for _, tr := range g.Tracks {
+				sentences := []string{tr.Standing, tr.StandingInWords, tr.LastLabel}
+				if tr.Running != nil {
+					sentences = append(sentences, tr.Running.Label, tr.Running.LabelInWords)
+				}
+				if tr.Pace != nil {
+					sentences = append(sentences, tr.Pace.Text, tr.Pace.TextInWords, tr.Pace.Short)
+				}
+				if tr.Ask != nil {
+					sentences = append(sentences, tr.Ask.Text, tr.Ask.TextInWords, tr.Ask.Short)
+				}
+				if tr.Streak != nil {
+					sentences = append(sentences, tr.Streak.Label)
+				}
+				for _, s := range sentences {
+					if g.Unit.Decimals == 0 && point.MatchString(s) {
+						t.Errorf("%q: %q has a decimal point and the unit has none", g.Title, s)
+					}
+				}
+			}
+		}
+	})
 }

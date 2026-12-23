@@ -82,9 +82,12 @@ function kept<Settings>(field: SettingField<Settings>, value: unknown) {
       return value === '' || isRight ? value : undefined;
     }
     case 'select': {
-      const isOffered = field.options.some(
-        (option) => (typeof option === 'string' ? option : option.value) === value,
-      );
+      // Options that depend on a draft are checked by the form that owns the draft.
+      const isOffered =
+        typeof field.options === 'function' ||
+        field.options.some(
+          (option) => (typeof option === 'string' ? option : option.value) === value,
+        );
       return typeof value === 'string' && isOffered ? value : undefined;
     }
     case 'number': {

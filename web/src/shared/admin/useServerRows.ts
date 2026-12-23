@@ -52,6 +52,13 @@ export function useServerRows<Data, Row extends { id: string }>({
 }: ServerRows<Data, Row>) {
   const client = useQueryClient();
   const rows = useQuery({ queryKey: keys.list(), queryFn: list, select: rowsOf });
+  // Adds and saves answer to the form that sent them, so their refusal shows there.
+  const send = useMutation({
+    mutationFn: async (run: () => Promise<unknown>) => {
+      await run();
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: keys.all() }),
+  });
   const change = useMutation({
     mutationFn: async (run: () => Promise<unknown>) => {
       await run();
@@ -61,28 +68,27 @@ export function useServerRows<Data, Row extends { id: string }>({
   return {
     rows,
     /**
-    Why the last change did not happen, in the server's words.
+    Why the last remove or button did not happen, in the server's words. An
+    add or save that is refused is shown in its own form.
     */
     error: change.error,
-    isSaving: change.isPending,
+    isSaving: change.isPending || send.isPending,
     /**
     Sends something else about a row (a button beside it) the same way.
     */
     run: (send: () => Promise<unknown>) => {
       change.mutate(send);
     },
-    onAdd: (row: Row) => {
-      change.mutate(async () => {
+    onAdd: (row: Row) =>
+      send.mutateAsync(async () => {
         const made = await create(row);
         await after?.(row, String(made.id));
-      });
-    },
-    onSave: (row: Row) => {
-      change.mutate(async () => {
+      }),
+    onSave: (row: Row) =>
+      send.mutateAsync(async () => {
         await update(row);
         await after?.(row, row.id);
-      });
-    },
+      }),
     onRemove: (id: string) => {
       change.mutate(() => remove(id));
     },
