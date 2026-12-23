@@ -109,3 +109,11 @@ func untickTask(ctx context.Context, q store.Querier, id int64, at time.Time) (t
 func deleteTask(ctx context.Context, q store.Querier, id int64) error {
 	return store.ExecOne(ctx, q, fmt.Sprintf("delete task %d", id), `DELETE FROM tasks WHERE id = $1`, id)
 }
+
+// taskByTitle returns a person's task with this title, the first if there are
+// several. ErrNotFound when they have none.
+func taskByTitle(ctx context.Context, q store.Querier, personID int64, title string) (task, error) {
+	return store.QueryOne(ctx, q, "task by title", scanTask,
+		`SELECT `+taskColumns+` FROM tasks WHERE person_id = $1 AND title = $2 ORDER BY id LIMIT 1`,
+		personID, title)
+}

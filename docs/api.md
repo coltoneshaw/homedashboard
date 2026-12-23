@@ -296,3 +296,15 @@ A service is built from `home.Deps` (the store, the clock, the bus, the logger, 
 - Adding an optional field, an endpoint or an enum value the client can ignore is free.
 - Removing or renaming a field, tightening validation, or changing what a status means breaks every screen that has not reloaded. The wall is one binary serving its own frontend, so it is allowed, in one change that moves both sides, with the diff of `api/openapi.json` in review saying exactly what moved.
 - `/api/v1` becomes `/api/v2` only if something outside this repository comes to depend on it.
+
+## 10. Tasks
+
+A task is a plain to-do: a title, one person, an optional day it is due and an optional note. `internal/tasks` is the module that owns them (the `me` module), and it is a to-do source with the key `task`. Its routes are `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}` and `DELETE /tasks/{id}`. Ticking one is the shared to-do route, `PUT` and `DELETE /todos/task/{id}/done`, like every source.
+
+- **Who may add.** Somebody has to be signed in. A kid adds only for themselves; a parent adds for anyone. The made-by name is the signed-in person.
+- **Who may change or remove.** The same people as add, with two more rules. A kid changes only their own tasks, and only ones they made; a task a parent made for a kid needs a parent (`kit.NeedsParent`). Only a parent moves a task to someone else.
+- **Who may see.** A task is seen where its person is seen. `GET /tasks` lists the open tasks and those ticked in the last seven days that the reader may see, for the edit form. Someone who may not see a task gets the same answer as for one that is not there.
+- **Refusals.** A blank title is `422` with "Give it a title." A person who is not here any more is `409`, as is one with 50 open tasks already ("That person has 50 to-dos open. Finish some first."). Changing a task that is ticked is `409` ("Un-tick it first."). Pointing a task at nobody is `422` ("Pick who it is for.").
+- **Caps.** A person may have 50 open tasks. Un-ticking one is always allowed, so a person can end with more than 50 open until they finish some.
+- **Events.** `tasks.added`, `tasks.changed` and `tasks.removed` tell `me`, `todos` and `people`. A tick publishes `tasks.ticked` or `tasks.unticked` on the same topics, from the source, because the to-do route tells nobody for a source.
+- **How a task shows as a to-do.** An open task is a to-do on the day it is due. A task with no day is due today and stays on each day's list until it is ticked. A task whose day has passed is `late` until it is ticked, and one due later is `later`. A tick shows on the day it was ticked and is gone the next day. The list is late first, then today or no day, then later; by day, then by when it was added. Each person's tasks are one thing a parent can show or hide, under everyone's to-dos.
