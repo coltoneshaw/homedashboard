@@ -24,6 +24,7 @@ type mealieRecipe struct {
 	PerformTime  string             `json:"performTime"`
 	OrgURL       string             `json:"orgURL"`
 	UpdatedAt    string             `json:"updatedAt"`
+	Image        *string            `json:"image"`
 	Ingredients  []mealieIngredient `json:"recipeIngredient"`
 	Instructions []mealieStep       `json:"recipeInstructions"`
 }
@@ -86,7 +87,8 @@ func toSource(m *mealieRecipe, updated *time.Time) SourceRecipe {
 	out := SourceRecipe{
 		SourceID: m.ID, Slug: outside.Clip(m.Slug, 200), UpdatedAt: updated,
 		Title: outside.Clip(strings.TrimSpace(m.Name), 120), Description: outside.Clip(strings.TrimSpace(m.Description), 2000),
-		Servings: servingsOf(m.Servings), PrepMin: minutesOf(m.PrepTime), CookMin: minutesOf(m.PerformTime),
+		ImageToken: imageTokenOf(m.Image),
+		Servings:   servingsOf(m.Servings), PrepMin: minutesOf(m.PrepTime), CookMin: minutesOf(m.PerformTime),
 	}
 	if u := strings.TrimSpace(m.OrgURL); len(u) <= 500 && (strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")) {
 		out.URL = u

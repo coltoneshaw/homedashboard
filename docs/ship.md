@@ -19,6 +19,7 @@ An ordinary merge releases nothing. [release-please](https://github.com/googleap
 
 - Squash only: the repository allows nothing else, and the squashed commit takes the pull request's title.
 - Merging is by auto-merge: `gh pr merge <n> --auto --squash`. GitHub merges the pull request once `go`, `web`, `image` and `e2e` are green. A red check is fixed on the branch, never merged around, and nobody uses an admin override.
+- `go` and `web` are summary jobs. CI runs the gate in parallel pieces (`go-static`, `go-test-a`, `go-test-b`, `web-static` and four `web-test` shards), each one a make target, and `go` and `web` go red unless every piece succeeded. `make check` runs all the pieces in one go. Go test group A is `GO_TEST_A` in the Makefile and group B is every other package; `make go-groups-check` fails if they are not exactly all packages. A new package needs no CI change.
 - A `docs:` or `test:` pull request that changes only docs or only tests needs no review. Its author turns on auto-merge when opening it.
 - Everything else gets one review. The reviewer who gives the last needed review turns on auto-merge in the same run and does not come back.
 - A pull request that needs a manual step when someone upgrades says `Upgrade step:` in its body and adds a section to `docs/upgrading.md`. Examples: a new secret key, a new config value, a migration that cannot go down, a change to `deploy/compose.yml` to copy from the release's tag.

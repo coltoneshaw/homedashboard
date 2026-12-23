@@ -64,6 +64,9 @@ type SourceRecipe struct {
 	URL         string
 	Ingredients []SourceIngredient
 	Steps       []SourceStep
+	// ImageToken is the source's name for the recipe's picture: it changes
+	// when the picture does. Empty for none.
+	ImageToken string
 }
 
 // Upsert saves a recipe from the source in one transaction: a new one is
@@ -104,6 +107,9 @@ func Upsert(ctx context.Context, db *store.DB, in *SourceRecipe) (int64, error) 
 			// A rename reaches the days still to come; days gone by keep
 			// the name they were eaten under.
 			if err := renamePlanned(ctx, tx, id, r.Title, at); err != nil {
+				return err
+			}
+			if err := dropOtherImage(ctx, tx, id, r.ImageToken); err != nil {
 				return err
 			}
 			if err := clearRecipeChildren(ctx, tx, id); err != nil {
@@ -167,6 +173,8 @@ func sourced(in *SourceRecipe) (recipe, error) {
 		return bad("ingredients")
 	case len(in.Steps) > MaxSteps:
 		return bad("steps")
+	case !imageTokenOK.MatchString(in.ImageToken):
+		return bad("image")
 	case len(in.Slug) > 200:
 		return bad("slug")
 	case len([]rune(in.Description)) > 2000 || len([]rune(in.Note)) > 500:
@@ -197,6 +205,7 @@ func sourced(in *SourceRecipe) (recipe, error) {
 	return recipe{
 		Title: title, Description: in.Description, SourceID: kit.Ptr(in.SourceID), SourceAt: in.UpdatedAt,
 		Servings: in.Servings, PrepMin: in.PrepMin, CookMin: in.CookMin, Note: in.Note, SourceURL: in.URL, SourceSlug: in.Slug,
+		ImageToken: in.ImageToken,
 	}, nil
 }
 
