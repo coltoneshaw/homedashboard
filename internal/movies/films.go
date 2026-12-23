@@ -174,7 +174,7 @@ func (s *Service) film(ctx context.Context, id int64) (Film, error) {
 		case ctx.Err() != nil:
 			return Film{}, fmt.Errorf("movies: film %d: %w", id, ctx.Err())
 		}
-		kit.Log(ctx, s.deps.Log).Warn("movies: could not read a film from seerr", "film", id, "error", err)
+		kit.Log(ctx, s.deps.Log).Warn("movies: could not read a film from seerr", "film", id, "error", why(err))
 		s.fail(ask{"film", id})
 		return fallback()
 	}

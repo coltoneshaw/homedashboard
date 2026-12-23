@@ -94,7 +94,7 @@ func (s *Service) fetchPoster(ctx context.Context, f Film) (Poster, error) {
 	got, err := s.downloadPoster(ctx, *f.PosterPath)
 	if err != nil {
 		if ctx.Err() == nil {
-			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a poster from seerr", "film", f.ID, "error", err)
+			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a poster from seerr", "film", f.ID, "error", why(err))
 			s.fail(key)
 		}
 		return Poster{}, err

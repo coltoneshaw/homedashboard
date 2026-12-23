@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -115,6 +116,24 @@ func refused(err error) error {
 		return fmt.Errorf("%w: %w", err, outside.ErrRevoked)
 	}
 	return err
+}
+
+// why says in a few words why a call failed, for a log line. The error
+// itself names the address it called, so it never goes in a log.
+func why(err error) string {
+	switch status := outside.StatusOf(err); {
+	case err == nil:
+		return ""
+	case status != 0:
+		return "seerr answered " + strconv.Itoa(status)
+	case errors.Is(err, outside.ErrRefused):
+		return "seerr refused the key"
+	case errors.Is(err, errNotAFilm):
+		return "seerr's answer was not a film"
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		return "the call ran out of time"
+	}
+	return "no usable answer"
 }
 
 // check proves the address and the key. /status is public, so it would pass
