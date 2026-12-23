@@ -1,5 +1,12 @@
 import type { GoalContainer } from '@/lib/wire';
 
+const NO_BREAK_SPACE = '\u{A0}';
+
+/**
+What a child pillar's name starts with in a choice: spaces a select keeps.
+*/
+export const INDENT = NO_BREAK_SPACE.repeat(3);
+
 /**
 The pillars as a choice, each child under its parent and indented by its own
 name, so "Time with the kids" under "Getting outside" is not read as one pillar.
@@ -22,7 +29,7 @@ export function pillarOptions(
   const rootDepth = containers.find((each) => each.parentId === undefined)?.depth ?? 1;
   return ordered.map((each) => ({
     value: String(each.id),
-    label: `${'\u00A0\u00A0\u00A0'.repeat(Math.max(0, each.depth - rootDepth - 1))}${each.name}`,
+    label: `${INDENT.repeat(Math.max(0, each.depth - rootDepth - 1))}${each.name}`,
   }));
 }
 

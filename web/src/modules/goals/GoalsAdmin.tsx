@@ -4,7 +4,7 @@ import { useNow } from '@/shared/board';
 import { Badge, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
-import type { Goal, GoalChange, GoalContainer, GoalNew, GoalType } from '@/lib/wire';
+import type { Goal, GoalChange, GoalNew, GoalType } from '@/lib/wire';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useDeleteGoal } from './api/useDeleteGoal';
 import { useEveryGoal } from './api/useEveryGoal';

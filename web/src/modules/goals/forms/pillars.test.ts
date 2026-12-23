@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalContainer, goalContainerReference } from '@/test/wireFixtures';
-import { pillarNames, pillarOptions } from './pillars';
+import { INDENT, pillarNames, pillarOptions } from './pillars';
 
 const year = goalContainer({ id: 1, parentId: undefined, depth: 1, name: 'Our year', path: [] });
 const outside = goalContainer({
@@ -29,7 +29,7 @@ describe('pillars', () => {
     expect(options.map((each) => each.label)).toEqual([
       'Our year',
       'Getting outside',
-      '\u00A0\u00A0\u00A0Time with the kids',
+      `${INDENT}Time with the kids`,
       'Home',
     ]);
     expect(options.every((each) => !each.label.includes(' / '))).toBe(true);
