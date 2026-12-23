@@ -162,6 +162,14 @@ interface ChoiceOption {
   group?: string;
 }
 
+// What each arrow key does in a radio group: back or forward one.
+const ARROWS: Record<string, number | undefined> = {
+  ArrowLeft: -1,
+  ArrowUp: -1,
+  ArrowRight: 1,
+  ArrowDown: 1,
+};
+
 // A swatch is a touch-sized target; the circle leaves room around it for its ring.
 const SWATCH_GAP = 8;
 
@@ -428,15 +436,34 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
             required={field.isRequired === true}
             error={error}
           >
-            <Group gap={0} mt="xs" role="radiogroup" aria-label={field.label}>
-              {offered.map((hex) => {
+            <Group
+              gap={0}
+              mt="xs"
+              role="radiogroup"
+              aria-label={field.label}
+              onKeyDown={(event) => {
+                const step = ARROWS[event.key];
+                if (step === undefined || offered.length === 0) return;
+                event.preventDefault();
+                const at = Math.max(0, offered.indexOf(words));
+                const next = (at + step + offered.length) % offered.length;
+                const hex = offered[next];
+                if (hex === undefined) return;
+                write(hex);
+                event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+              }}
+            >
+              {offered.map((hex, index) => {
                 const isPicked = hex === words;
+                // One tab stop: the picked swatch, or the first when none is.
+                const isStop = isPicked || (!offered.includes(words) && index === 0);
                 return (
                   <UnstyledButton
                     key={hex}
                     type="button"
                     role="radio"
                     aria-checked={isPicked}
+                    tabIndex={isStop ? 0 : -1}
                     aria-label={
                       personColours.find((colour) => colour.value === hex)?.name ?? 'Color'
                     }
@@ -511,7 +538,8 @@ function FieldInput<Values>({ field, draft, error, onChange }: FieldInputPropert
           <Select
             label={field.label}
             data={[...offered]}
-            value={words}
+            value={words === '' ? null : words}
+            error={error}
             searchable
             allowDeselect={false}
             onChange={(next) => {
