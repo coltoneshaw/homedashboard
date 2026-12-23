@@ -309,8 +309,8 @@ func TestAKidWithNothingGivenIsSentAnEmptyAnswer(t *testing.T) {
 	}
 }
 
-// What a kid is sent of the rest of Money has nothing of the family's
-// budget, a sibling's or the ledger in it, however it was given.
+// What a kid is sent of the rest of Money is what the wall is sent and what
+// names them: nothing of a sibling's or the parents', however it was given.
 func TestAKidIsSentNothingOfTheFamilyBudget(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
@@ -333,11 +333,14 @@ func TestAKidIsSentNothingOfTheFamilyBudget(t *testing.T) {
 		names = append(names, c.Name)
 	}
 	slices.Sort(names)
-	if !slices.Equal(names, []string{"Jo's bike", "Jo's pocket money"}) {
+	// What is for everyone (the whole budget) and what names Jo, and not
+	// Alex's own, nor what is for the parents.
+	if !slices.Equal(names, []string{"Alex's nest egg", "Groceries", "Jo's bike", "Jo's pocket money", "Summer holiday"}) {
 		t.Fatalf("the categories a kid is sent: %v", names)
 	}
-	if len(budget.Groups) != 0 || budget.Total != nil || len(budget.Went) != 0 {
-		t.Fatalf("a kid is sent the family's totals: %+v %+v %+v", budget.Groups, budget.Total, budget.Went)
+	wall := apitest.Decode[wire.MoneyBudget](t, apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/money/budget", nil))
+	if len(budget.Groups) < len(wall.Groups) || budget.Total == nil || len(budget.Went) < len(wall.Went) {
+		t.Fatalf("a kid is sent less than the wall: %+v %+v %+v", budget.Groups, budget.Total, budget.Went)
 	}
 
 	coming := apitest.Decode[wire.MoneyComing](t, apitest.Do(t, jo, http.MethodGet, "/api/v1/money/coming", nil))
