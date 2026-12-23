@@ -29,7 +29,7 @@ func (db *DB) WorkerStateGet(ctx context.Context, name string) (WorkerState, err
 }
 
 // WorkerStateSet stores a job's state, replacing what was there. data is
-// marshalled to JSON; nil stores an empty object.
+// marshaled to JSON; nil stores an empty object.
 func (db *DB) WorkerStateSet(ctx context.Context, name string, lastRunAt time.Time, data any) error {
 	raw := []byte(`{}`)
 	if data != nil {

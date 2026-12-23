@@ -33,7 +33,7 @@ func TestSchemaRefusalsBecomeStoreErrors(t *testing.T) {
 		{"check", `INSERT INTO people (name, initial, color, role) VALUES ('X', 'X', $1, 'parent')`, []any{"red"}, store.ErrInvalid, "", ""},
 		{"not null", `INSERT INTO people (name, initial, color, role) VALUES ('Y', 'Y', NULL, 'parent')`, nil, nil, "SQLSTATE 23502", ""},
 		{"unique", `INSERT INTO people (name, initial, color, role) VALUES ('Ada', 'A', '#000001', 'parent')`, nil, store.ErrConflict, "", ""},
-		{"color taken", `INSERT INTO people (name, initial, color, role) VALUES ('Zed', 'Z', $1, 'parent')`, []any{colourOf("Ada")}, store.ErrColorTaken, "", ""},
+		{"color taken", `INSERT INTO people (name, initial, color, role) VALUES ('Zed', 'Z', $1, 'parent')`, []any{colorOf("Ada")}, store.ErrColorTaken, "", ""},
 		{"data exception", `SELECT 1/0`, nil, nil, "SQLSTATE 22012", "division by zero"},
 		{"invalid input quotes no value", `SELECT $1::text::int`, []any{"hunter2-secret"}, nil, "SQLSTATE 22P02", "hunter2-secret"},
 		{"bad cast", `INSERT INTO people (name, initial, color, role, sort_order) VALUES ('Q', 'Q', '#000002', 'parent', 99999999999)`, nil, nil, "SQLSTATE 22003", "out of range"},
