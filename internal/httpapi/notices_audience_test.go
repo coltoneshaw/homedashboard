@@ -338,3 +338,167 @@ func signIn(t *testing.T, ts *testServer, wall *apitest.Client, name string) *ap
 	t.Helper()
 	return signedInOn(t, ts, wall, ts.Person(t, name).ID)
 }
+
+// What kit publishes for a parents-only notice is marked for parents, so a
+// kid's wall gets no signal that one was raised, changed or cleared. These go
+// through kit and the routes, not the bus, so a dropped mark fails here.
+func TestKitMarksParentsNoticeEventsForParents(t *testing.T) {
+	t.Parallel()
+	parentsRow := store.NoticeParams{Type: noticeType, Subject: noticeSubject, Kind: "event", Title: "Parents only", Count: 5}
+	everyoneRow := store.NoticeParams{Type: noticeType, Subject: noticeSubject, Kind: "event", Title: "Someone is at the door", Count: 2}
+	raise := func(t *testing.T, ts *testServer, p store.NoticeParams, opts ...kit.RaiseOption) store.Notice {
+		t.Helper()
+		n, err := kit.Raise(t.Context(), ts.Server.home, p, opts...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, tc := range []struct {
+		name string
+		// setup puts notices up before the streams open, and returns the
+		// id of the parents row if there is one.
+		setup func(t *testing.T, ts *testServer) int64
+		// act is the one thing that is done once both streams are open.
+		act func(t *testing.T, ts *testServer, parent *apitest.Client, id int64)
+		// event is the type the parent is sent.
+		event string
+		// kidSees is whether the kid is sent it too: true only when a
+		// notice for everyone changed.
+		kidSees bool
+	}{
+		{
+			"a parents notice is raised",
+			func(*testing.T, *testServer) int64 { return 0 },
+			func(t *testing.T, ts *testServer, _ *apitest.Client, _ int64) {
+				raise(t, ts, parentsRow, kit.ForParents())
+			},
+			"notice.raised", false,
+		},
+		{
+			"the same parents notice is raised again",
+			func(t *testing.T, ts *testServer) int64 { return raise(t, ts, parentsRow, kit.ForParents()).ID },
+			func(t *testing.T, ts *testServer, _ *apitest.Client, _ int64) {
+				raise(t, ts, parentsRow, kit.ForParents())
+			},
+			"notice.updated", false,
+		},
+		{
+			"a parent clears it by id",
+			func(t *testing.T, ts *testServer) int64 { return raise(t, ts, parentsRow, kit.ForParents()).ID },
+			func(t *testing.T, ts *testServer, parent *apitest.Client, id int64) {
+				apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/notices/"+itoa(id), nil), http.StatusNoContent)
+			},
+			"notice.cleared", false,
+		},
+		{
+			"a parent clears it by type and subject",
+			func(t *testing.T, ts *testServer) int64 { return raise(t, ts, parentsRow, kit.ForParents()).ID },
+			func(t *testing.T, ts *testServer, parent *apitest.Client, _ int64) {
+				resp := apitest.Do(t, parent, http.MethodDelete, "/api/v1/notices?type="+noticeType+"&subject="+noticeSubject, nil)
+				apitest.WantStatus(t, resp, http.StatusNoContent)
+			},
+			"notice.cleared", false,
+		},
+		{
+			"a source clears it",
+			func(t *testing.T, ts *testServer) int64 { return raise(t, ts, parentsRow, kit.ForParents()).ID },
+			func(t *testing.T, ts *testServer, _ *apitest.Client, _ int64) {
+				if err := kit.Clear(t.Context(), ts.Server.home, noticeType, noticeSubject); err != nil {
+					t.Fatal(err)
+				}
+			},
+			"notice.cleared", false,
+		},
+		{
+			"a parent clears both by type and subject",
+			func(t *testing.T, ts *testServer) int64 {
+				raise(t, ts, everyoneRow)
+				return raise(t, ts, parentsRow, kit.ForParents()).ID
+			},
+			func(t *testing.T, ts *testServer, parent *apitest.Client, _ int64) {
+				resp := apitest.Do(t, parent, http.MethodDelete, "/api/v1/notices?type="+noticeType+"&subject="+noticeSubject, nil)
+				apitest.WantStatus(t, resp, http.StatusNoContent)
+			},
+			"notice.cleared", true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := audienceServer(t)
+			id := tc.setup(t, ts)
+			parent, kid := ts.AsParent(t), ts.AsDevice(t)
+			parentMessages, kidMessages := stream(t, parent, ts.URL), stream(t, kid, ts.URL)
+			for _, m := range []<-chan liveMessage{parentMessages, kidMessages} {
+				if hello := next(t, m); hello.event != "hello" {
+					t.Fatalf("first message %+v", hello)
+				}
+			}
+			tc.act(t, ts, parent, id)
+			// The fence is for everyone and comes after, in the bus's order.
+			ts.Bus.Publish(t.Context(), events.Event{Type: "notice.fence", Topics: []string{"notices"}})
+
+			first := next(t, parentMessages)
+			if first.event != "change" || !contains(first.data, tc.event) {
+				t.Fatalf("the parent was not told %s: %+v", tc.event, first)
+			}
+			if fence := next(t, parentMessages); !contains(fence.data, "notice.fence") {
+				t.Fatalf("the parent's second message: %+v", fence)
+			}
+			first = next(t, kidMessages)
+			if tc.kidSees {
+				if first.event != "change" || !contains(first.data, tc.event) {
+					t.Fatalf("the kid was not told %s: %+v", tc.event, first)
+				}
+				first = next(t, kidMessages)
+			}
+			if !contains(first.data, "notice.fence") {
+				t.Fatalf("the kid was sent a parents-only event: %+v", first)
+			}
+		})
+	}
+}
+
+// A proxy sign-in with nobody linked to it and not in the parents group is a
+// kid's view: notices for everyone, none for parents.
+func TestUnlinkedProxyReadsNoParentsNotices(t *testing.T) {
+	t.Parallel()
+	ts := audienceServer(t)
+	c := ts.Anonymous().With("X-HD-Proxy-Secret", audienceSecret).
+		With("X-authentik-username", "nobody-linked").With("X-authentik-groups", "family")
+	everyone, parents := raiseBoth(t, ts)
+	got := apitest.Decode[wire.NoticeList](t, apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil)).Notices
+	if len(got) != 1 || got[0].ID != everyone.ID {
+		t.Fatalf("an unlinked proxy was sent %+v", got)
+	}
+	apitest.WantStatus(t, apitest.Do(t, c, http.MethodDelete, "/api/v1/notices/"+itoa(parents.ID), nil), http.StatusNotFound)
+	if len(upFor(t, ts)) != 2 {
+		t.Fatal("an unlinked proxy changed the notices")
+	}
+}
+
+// A removed device is sent nothing: no list, no stream.
+func TestRemovedDeviceReadsNoNotices(t *testing.T) {
+	t.Parallel()
+	ts := audienceServer(t)
+	c := ts.AsParent(t)
+	raiseBoth(t, ts)
+	apitest.WantStatus(t, apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil), http.StatusOK)
+	if err := ts.DB.DeviceRevoke(t.Context(), c.DeviceID); err != nil {
+		t.Fatal(err)
+	}
+	apitest.WantStatus(t, apitest.Do(t, c, http.MethodGet, "/api/v1/notices", nil), http.StatusUnauthorized)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, ts.URL+"/api/v1/events", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Sign(req)
+	hc := &http.Client{Transport: &http.Transport{}}
+	t.Cleanup(hc.CloseIdleConnections)
+	resp, err := hc.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
+}
