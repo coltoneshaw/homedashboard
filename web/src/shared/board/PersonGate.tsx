@@ -37,6 +37,7 @@ export function PersonGate({ person, isOpen, onClose, onSignedIn }: PersonGatePr
         start.reset();
         onClose();
       }}
+      isAbove
       title={`${person.name}'s PIN`}
       centered
       size="lg"
