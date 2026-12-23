@@ -448,7 +448,8 @@ func withoutOf(template string) string {
 	return strings.Replace(template, " of {of}", "", 1)
 }
 
-// pace is what each rhythm should hold, for a goal that adds up. A goal that
+// pace is what each rhythm should hold, for a goal that adds up, rounded up
+// to the goal's step. A goal that
 // repeats and is paced item by item (three times a week) is worded by its
 // period and what the period holds: "3 times a week", not "1 time a time".
 func (w wording) pace(f score.Facts) *wire.GoalPace {
@@ -459,6 +460,8 @@ func (w wording) pace(f score.Facts) *wire.GoalPace {
 			share = f.Running.Of
 		}
 	}
+	// A share is rounded up to the goal's step, so a pace is never "0".
+	share = share.CeilTo(w.def.Step)
 	text, inWords, short := w.line(w.words.Share, map[string]string{
 		"{of}": w.amount(share), "{rhythm}": rhythm,
 	}, map[string]quantity.Quantity{"{of}": share})

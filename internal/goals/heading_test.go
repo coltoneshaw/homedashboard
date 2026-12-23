@@ -71,14 +71,14 @@ func TestAMeasureReadsOneWay(t *testing.T) {
 		readings      []int64
 		want          string
 	}{
-		{"heading up, started", pullUps, 3, 5, []int64{4}, ""},
-		{"heading up, nothing read yet", pullUps, 3, 5, nil, ""},
-		{"heading up, reached", pullUps, 3, 5, []int64{5}, ""},
-		{"heading down, nothing read yet", miles, 20, 10, nil, ""},
-		{"heading down, part way", miles, 20, 10, []int64{14}, ""},
-		{"heading down, reached", miles, 20, 10, []int64{10}, ""},
-		{"heading down, open", func(g *goals.GoalRow) { miles(g); open(g) }, 20, 10, []int64{14}, ""},
-		{"heading up, open", func(g *goals.GoalRow) { pullUps(g); open(g) }, 3, 5, []int64{4}, ""},
+		{"heading up, started", pullUps, 3, 5, []int64{4}, "On track | 4 of 5 pull-ups | Moving along | big 4 of 5 pull-ups | 0.50 | pace 1 pull-up closer each month | 1 pull-up closer this month"},
+		{"heading up, nothing read yet", pullUps, 3, 5, nil, "Needs a push | 3 of 5 pull-ups | Moving along | big 3 of 5 pull-ups | 0.00 | pace 1 pull-up closer each month | 0 pull-ups closer this month | Get 1 pull-up closer by Wed, Mar 31 (1 closer)"},
+		{"heading up, reached", pullUps, 3, 5, []int64{5}, "Reached | 5 of 5 pull-ups | Moving along | big 5 of 5 pull-ups | 1.00 | pace 1 pull-up closer each month | 2 pull-ups closer this month"},
+		{"heading down, nothing read yet", miles, 20, 10, nil, "Needs a push | 20 miles, heading to 10 | Moving along | big 20 heading to 10 miles | 0.00 | pace 2 miles closer each month | 0 miles closer this month | Get 3 miles closer by Wed, Mar 31 (3 closer)"},
+		{"heading down, part way", miles, 20, 10, []int64{14}, "On track | 14 miles, heading to 10 | Moving along | big 14 heading to 10 miles | 0.60 | pace 2 miles closer each month | 6 miles closer this month"},
+		{"heading down, reached", miles, 20, 10, []int64{10}, "Reached | 10 miles, heading to 10 | Moving along | big 10 heading to 10 miles | 1.00 | pace 2 miles closer each month | 10 miles closer this month"},
+		{"heading down, open", func(g *goals.GoalRow) { miles(g); open(g) }, 20, 10, []int64{14}, " | 14 miles, heading to 10 | Moving along | big 14 heading to 10 miles | 0.60"},
+		{"heading up, open", func(g *goals.GoalRow) { pullUps(g); open(g) }, 3, 5, []int64{4}, " | 4 of 5 pull-ups | Moving along | big 4 of 5 pull-ups | 0.50"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
