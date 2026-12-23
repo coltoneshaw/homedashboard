@@ -23,6 +23,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -518,5 +519,39 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 		if len(in.Secrets) == 0 || len(in.Routes) == 0 {
 			t.Errorf("%s: a stand-in with no secrets or no routes would send the real ones", in.Key)
 		}
+	}
+}
+
+// PagesFor sends a page marked ParentsOnly to a parent alone, on a core
+// module as on any other, and every other page as it always did.
+func TestPagesForParentsOnly(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	m := modules.Module{ID: "x", Name: "X", Core: true, Pages: []modules.Page{{Path: "/x"}, {Path: "/x/admin/*", ParentsOnly: true}}}
+	open := modules.Module{ID: "y", Name: "Y", Pages: []modules.Page{{Path: "/y", ParentsOnly: true}, {Path: "/y/more"}}}
+	tests := []struct {
+		name   string
+		module modules.Module
+		viewer auth.Principal
+		want   []string
+	}{
+		{"a parent, core", m, auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"/x", "/x/admin/*"}},
+		{"an admin token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, []string{"/x", "/x/admin/*"}},
+		{"a kid, core", m, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/x"}},
+		{"the wall, core", m, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/x"}},
+		{"a parent, switchable", open, auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, []string{"/y", "/y/more"}},
+		{"the wall, switchable", open, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/y/more"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sight, err := kit.SeesAs(t.Context(), db, tt.viewer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tt.module.PagesFor(sight); !slices.Equal(got, tt.want) {
+				t.Errorf("pages %v, want %v", got, tt.want)
+			}
+		})
 	}
 }

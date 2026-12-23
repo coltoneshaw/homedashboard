@@ -66,6 +66,12 @@ func SeesAs(ctx context.Context, db *store.DB, viewer auth.Principal) (Sight, er
 	return s, nil
 }
 
+// Parent reports whether the viewer is a parent: signed in by PIN or the
+// proxy, or a token with the admin scope. The wall with nobody signed in is
+// not. It is the one reader test, auth.Principal.Parent, for what is not a
+// thing a parent can open to others.
+func (s Sight) Parent() bool { return s.all }
+
 // Child reports whether the viewer is a child signed in as themselves.
 func (s Sight) Child() bool { return s.personID != 0 }
 

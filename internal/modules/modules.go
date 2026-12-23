@@ -83,7 +83,8 @@ type Module struct {
 // off is also a thing a parent can show to some of the family and not the
 // rest (docs/visibility.md): someone who may not see it is not told of it,
 // so it is not in their dock and its address is not a page. A core module's
-// pages are everyone's, always: they are the wall, and the way to Admin.
+// pages are everyone's, always: they are the wall, except one marked
+// ParentsOnly (Admin's).
 type Page struct {
 	// Path is the route's path in the module's manifest: "/goals/year".
 	Path string
@@ -98,6 +99,14 @@ type Page struct {
 	Under string
 	// Closed is who sees it when no parent has said: the parents alone.
 	Closed bool
+	// ParentsOnly is a page that is the parents' alone, always: GET /modules
+	// sends it to a parent (signed in by PIN or the proxy, or a token with
+	// the admin scope) and to no one else, the wall with nobody signed in
+	// included. Unlike Closed, no parent can open it to others: it is not a
+	// thing in Visibility, so it works on a core module's page, as Admin's
+	// does. It is what the server lists, not the only gate: the module's
+	// endpoints refuse a reader who is not a parent on their own.
+	ParentsOnly bool
 	// KidName, when set, gives the page a child's own screen: a thing under
 	// the page ("money.page.kid"), open, named this in Admin. A child signed
 	// in as themselves is sent the page while the nearest rule on that
@@ -169,6 +178,12 @@ func (m Module) PageThings() []home.Thing {
 func (m Module) PagesFor(sight kit.Sight) []string {
 	paths := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
+		if p.ParentsOnly {
+			if sight.Parent() {
+				paths = append(paths, p.Path)
+			}
+			continue
+		}
 		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || m.kidMaySee(sight, p) {
 			paths = append(paths, p.Path)
 		}
@@ -315,7 +330,7 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
-			Pages:    []Page{{Path: "/admin/*"}},
+			Pages:    []Page{{Path: "/admin/*", ParentsOnly: true}},
 			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
 		},
 	})
