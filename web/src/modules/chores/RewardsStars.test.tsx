@@ -22,6 +22,12 @@ interface Refusals {
 }
 
 function serverWith(refusals: Refusals = {}) {
+  // A refusal is the server's answer once; the same write sent again goes through.
+  const take = (key: keyof Refusals) => {
+    const refused = refusals[key];
+    delete refusals[key];
+    return refused as Response;
+  };
   let balance = 12;
   let rules = starRules({ spinCost: 20 });
   let isGivenBack = false;
@@ -34,13 +40,13 @@ function serverWith(refusals: Refusals = {}) {
     'GET /stars/rules': () => rules,
     'PUT /stars/rules': ({ body }: { body: StarRules }) => {
       rulesSent.push(body);
-      if (refusals.rules) return refusals.rules;
+      if (refusals.rules) return take('rules');
       rules = body;
       return body;
     },
     'POST /stars/adjust': ({ body }: { body: StarAdjust }) => {
       adjusts.push(body);
-      if (refusals.adjust) return refusals.adjust;
+      if (refusals.adjust) return take('adjust');
       balance += body.amount;
       return starEntry({ kind: 'adjust', amount: body.amount, note: body.note });
     },
@@ -77,7 +83,7 @@ function serverWith(refusals: Refusals = {}) {
       path: Record<string, string>;
     }) => {
       refunds.push(id);
-      if (refusals.refund) return refusals.refund;
+      if (refusals.refund) return take('refund');
       isGivenBack = true;
       return redemption({ id: Number(id), isRefunded: true });
     },
@@ -284,6 +290,11 @@ describe('Rewards Admin, stars', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Take out 40 stars' }));
       },
       sentence: 'The bank does not hold that many stars.',
+      again: async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Take out 40 stars' }));
+      },
+      calls: (server: ReturnType<typeof serverWith>) => server.adjusts.length,
+      sent: '-28 stars in the bank',
       kept: () => {
         expect(screen.getByRole('combobox', { name: /What to do/ })).toHaveValue('take');
         expect(screen.getByRole('textbox', { name: /How many stars/ })).toHaveValue('40');
@@ -292,12 +303,17 @@ describe('Rewards Admin, stars', () => {
     },
     {
       name: 'the adjust, for a kid or a locked screen',
-      refusals: () => ({ adjust: refuse(403, 'Only a parent can do that.') }),
+      refusals: () => ({ adjust: refuse(403, 'This needs a parent.') }),
       act: async () => {
         await fillAdjust('Add', '7', 'Reward');
         await userEvent.click(screen.getByRole('button', { name: 'Add 7 stars' }));
       },
-      sentence: 'Only a parent can do that.',
+      sentence: 'This needs a parent.',
+      again: async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Add 7 stars' }));
+      },
+      calls: (server: ReturnType<typeof serverWith>) => server.adjusts.length,
+      sent: '19 stars in the bank',
       kept: () => {
         expect(screen.getByRole('textbox', { name: /How many stars/ })).toHaveValue('7');
         expect(screen.getByRole('textbox', { name: /Note/ })).toHaveValue('Reward');
@@ -305,7 +321,7 @@ describe('Rewards Admin, stars', () => {
     },
     {
       name: 'the spin cost',
-      refusals: () => ({ rules: refuse(422, 'A spin costs a multiple of 5.') }),
+      refusals: () => ({ rules: refuse(422, 'That value is not allowed.') }),
       act: async () => {
         await userEvent.selectOptions(
           await screen.findByRole('combobox', { name: /Stars a spin costs/ }),
@@ -313,28 +329,49 @@ describe('Rewards Admin, stars', () => {
         );
         await userEvent.click(screen.getByRole('button', { name: 'Save' }));
       },
-      sentence: 'A spin costs a multiple of 5.',
+      sentence: 'That value is not allowed.',
+      again: async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+      },
+      calls: (server: ReturnType<typeof serverWith>) => server.rulesSent.length,
+      sent: '12 stars in the bank',
       kept: () => {
         expect(screen.getByRole('combobox', { name: /Stars a spin costs/ })).toHaveValue('35');
       },
     },
     {
       name: 'the give back, for a choice already given back',
-      refusals: () => ({ refund: refuse(409, 'That choice was already given back.') }),
+      refusals: () => ({ refund: refuse(409, 'Those stars were already given back.') }),
       act: async () => {
         const dialog = await giveBack();
         await userEvent.click(within(dialog).getByRole('button', { name: 'Give back' }));
       },
-      sentence: 'That choice was already given back.',
+      sentence: 'Those stars were already given back.',
+      again: async () => {
+        const dialog = await giveBack();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Give back' }));
+      },
+      calls: (server: ReturnType<typeof serverWith>) => server.refunds.length,
+      sent: '12 stars in the bank',
       kept: () => {
         expect(screen.getByRole('button', { name: 'Give back Pick the movie' })).toBeVisible();
       },
     },
   ])('shows the server sentence when $name is refused', async (row) => {
-    renderAdmin(choresModule, 'rewards', { api: serverWith(row.refusals()).api });
+    const server = serverWith(row.refusals());
+    renderAdmin(choresModule, 'rewards', { api: server.api });
     await row.act();
     expect(await screen.findByText(row.sentence)).toBeVisible();
     expect(screen.getByText('12 stars in the bank')).toBeVisible();
     row.kept();
+    // Sent again, the same write goes through: the first refusal left nothing stuck.
+    await row.again();
+    await vi.waitFor(() => {
+      expect(row.calls(server)).toBe(2);
+    });
+    await vi.waitFor(() => {
+      expect(screen.queryByText(row.sentence)).toBeNull();
+    });
+    expect(await screen.findByText(row.sent)).toBeVisible();
   });
 });
