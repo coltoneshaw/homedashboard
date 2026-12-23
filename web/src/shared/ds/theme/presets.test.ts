@@ -2,7 +2,7 @@ import { DEFAULT_THEME } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import type { MantineTheme } from '@mantine/core';
 import { wallVariables } from './wallVariables';
-import { everyday, presetOf, presets } from './presets';
+import { dateBandOf, everyday, presetOf, presets } from './presets';
 import { ACTIVE_SHADE, chalk, coral, FILL_SHADE, personColours, sun, surfaces } from './tokens';
 
 /**
@@ -122,6 +122,10 @@ describe('presets', () => {
       expect(contrast(chalk[0], fill(preset.primary))).toBeGreaterThanOrEqual(READABLE);
       // What is written on the family color.
       expect(contrast(surfaces.onFill, fill(preset.accent))).toBeGreaterThanOrEqual(READABLE);
+      // A date that matters, written on its pale band, in both schemes.
+      const band = dateBandOf(preset);
+      expect(contrast(surfaces.light.text, band.light)).toBeGreaterThanOrEqual(READABLE);
+      expect(contrast(surfaces.dark.text, band.dark)).toBeGreaterThanOrEqual(READABLE);
       // The banner's greeting, in whichever of white and ink the theme picks.
       const banner = fill(preset.banner?.fill ?? preset.primary);
       expect(

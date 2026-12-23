@@ -81,6 +81,7 @@ export { TickRow } from './tasks/TickRow';
 // Calendar.
 export { ComingUp } from './calendar/ComingUp';
 export { DaySchedule } from './calendar/DaySchedule';
+export type { DateKind } from './calendar/EventLine';
 export { MonthGrid } from './calendar/MonthGrid';
 export { RollingGrid } from './calendar/RollingGrid';
 export { SpendCalendar } from './calendar/SpendCalendar';

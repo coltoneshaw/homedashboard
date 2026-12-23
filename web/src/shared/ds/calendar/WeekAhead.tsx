@@ -14,7 +14,8 @@ import { pick } from '../internal/pick';
 import { MoreLine } from '../layout/MoreLine';
 import { Tile } from '../layout/Tile';
 import { useFitting } from '../layout/useFitting';
-import { PersonDots } from '../people/PersonDots';
+import { EventLine } from './EventLine';
+import type { DayLine } from './EventLine';
 import classes from './WeekAhead.module.css';
 
 type Sky = 'sun' | 'cloud' | 'rain' | 'snow' | 'storm';
@@ -37,16 +38,10 @@ interface AheadDay {
   day: number;
   isToday?: boolean;
   weather?: DayWeather;
-  lines: readonly {
-    id: string;
-    text: string;
-    colors: readonly string[];
-    /**
-    Who it is for when it is on two calendars: "Alex + Jo", in plain
-    text after the title.
-    */
-    names?: string;
-  }[];
+  /**
+  What is on: dates that matter are drawn first, in their pale band.
+  */
+  lines: readonly DayLine[];
 }
 
 interface AheadSpan {
@@ -98,6 +93,13 @@ const skies = {
 } as const;
 
 /**
+Dates that matter at the top of the day, then the rest in time order.
+*/
+function datesFirst(lines: readonly DayLine[]): DayLine[] {
+  return lines.toSorted((a, b) => Number(b.kind !== undefined) - Number(a.kind !== undefined));
+}
+
+/**
 One day's things, as many as its column has room for. The rest are "+N more".
 */
 function DayLines({
@@ -121,32 +123,14 @@ function DayLines({
   const count = isFitting ? (shown ?? lines.length) : lines.length;
   const more = lines.length - count + left;
   return (
-    <Stack gap={0} px="xs" ref={ref} className={pick(classes, isFitting ? 'lines' : 'allLines')}>
+    <Stack
+      gap="calc(var(--mantine-spacing-xs) / 2)"
+      px="xs"
+      ref={ref}
+      className={pick(classes, isFitting ? 'lines' : 'allLines')}
+    >
       {lines.slice(0, count).map((line) => (
-        <Group
-          key={line.id}
-          gap="xs"
-          wrap="nowrap"
-          align="flex-start"
-          {...(onPick && {
-            component: UnstyledButton,
-            onClick: () => {
-              onPick(line.id);
-            },
-          })}
-        >
-          <PersonDots colors={line.colors} />
-          <Stack gap={0} miw={0}>
-            <Text size="sm" className={pick(classes, 'words')}>
-              {line.text}
-            </Text>
-            {line.names === undefined ? null : (
-              <Text size="xs" tone="quiet" className={pick(classes, 'words')}>
-                {line.names}
-              </Text>
-            )}
-          </Stack>
-        </Group>
+        <EventLine key={line.id} line={line} size="sm" {...(onPick && { onPick })} />
       ))}
       {more > 0 ? <MoreLine count={more} {...(onOpen ? { onOpen } : {})} /> : null}
     </Stack>
@@ -272,15 +256,18 @@ export function WeekAhead({
               </Box>
             ) : null}
             <Box className={pick(classes, 'row')} {...(onOpen ? { 'data-lines': true } : {})}>
-              {days.map((day) => (
-                <DayLines
-                  key={day.date}
-                  lines={maxLines === undefined ? day.lines : day.lines.slice(0, maxLines)}
-                  left={maxLines === undefined ? 0 : Math.max(0, day.lines.length - maxLines)}
-                  {...(onPick ? { onPick } : {})}
-                  {...(onOpen ? { onOpen } : {})}
-                />
-              ))}
+              {days.map((day) => {
+                const lines = datesFirst(day.lines);
+                return (
+                  <DayLines
+                    key={day.date}
+                    lines={maxLines === undefined ? lines : lines.slice(0, maxLines)}
+                    left={maxLines === undefined ? 0 : Math.max(0, lines.length - maxLines)}
+                    {...(onPick ? { onPick } : {})}
+                    {...(onOpen ? { onOpen } : {})}
+                  />
+                );
+              })}
             </Box>
           </Stack>
         </Box>

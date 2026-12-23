@@ -145,13 +145,13 @@ export function sampleWeekFor(today: Day) {
 }
 
 export const sampleMonthEvents = [
-  { id: 'm-bjj', title: 'BJJ', date: '2026-12-14', color: fi.color },
-  { id: 'm-away', title: 'Alex away', date: '2026-12-16', color: alex.color },
-  { id: 'm-bjj2', title: 'BJJ', date: '2026-12-16', color: wren.color },
-  { id: 'm-choir', title: 'Choir', date: '2026-12-16', color: jo.color },
-  { id: 'm-fun', title: 'Family fun night', date: '2026-12-18' },
-  { id: 'm-fishes', title: 'Seven Fishes', date: '2026-12-23' },
-  { id: 'm-christmas', title: 'Christmas', date: '2026-12-25' },
+  { id: 'm-bjj', text: 'BJJ', on: '2026-12-14', colors: [fi.color] },
+  { id: 'm-away', text: 'Alex away', on: '2026-12-16', colors: [alex.color], kind: 'travel' },
+  { id: 'm-bjj2', text: 'BJJ', on: '2026-12-16', colors: [wren.color] },
+  { id: 'm-choir', text: 'Choir', on: '2026-12-16', colors: [jo.color] },
+  { id: 'm-fun', text: 'Family fun night', on: '2026-12-18', colors: [] },
+  { id: 'm-fishes', text: 'Seven Fishes', on: '2026-12-23', colors: [] },
+  { id: 'm-christmas', text: 'Christmas', on: '2026-12-25', colors: [], kind: 'special' },
 ] as const;
 
 export const sampleWeekMarks = [

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
-import { calendarEvent, calendarEventDetail } from '@/test/wireFixtures';
+import { calendarEvent, calendarEventDetail, session } from '@/test/wireFixtures';
 import { calendarModule } from './module';
 
 describe('CalendarPage', () => {
@@ -115,5 +115,24 @@ describe('CalendarPage', () => {
     await userEvent.click(first);
     await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(`${name}: today`)).toBeVisible();
+  });
+});
+
+describe("the month's today", () => {
+  it.each([
+    { at: '11 pm', serverTime: '2026-12-23T05:00:00Z', today: '22' },
+    { at: 'just after midnight', serverTime: '2026-12-23T06:10:00Z', today: '23' },
+    { at: 'noon', serverTime: '2026-12-22T18:00:00Z', today: '22' },
+  ])("is the household's day at $at, not the browser's", async ({ serverTime, today }) => {
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /session': () => session({ serverTime }),
+        'GET /calendar/events': () => ({ events: [] }),
+      },
+    });
+    await screen.findByText('This month');
+    const ringed = await screen.findAllByText(today);
+    expect(ringed.filter((each) => each.getAttribute('aria-current') === 'date')).toHaveLength(1);
   });
 });

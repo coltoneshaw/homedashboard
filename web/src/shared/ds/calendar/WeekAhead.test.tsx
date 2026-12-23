@@ -77,3 +77,29 @@ describe('a day of the week in a box that cannot grow', () => {
     expect(screen.queryByText(/more$/)).toBeNull();
   });
 });
+
+describe('a date that matters in the week', () => {
+  it.each([{ kind: 'special' as const }, { kind: 'travel' as const }, { kind: 'allDay' as const }])(
+    'sits at the top of its day: $kind',
+    ({ kind }) => {
+      renderUi(
+        <WeekAhead
+          days={[
+            {
+              date: '2026-12-24',
+              weekday: 'Thu',
+              day: 24,
+              lines: [
+                { id: 'a', text: 'Dinner at 5:00', colors: [] },
+                { id: 'b', text: 'Christmas Eve', colors: [], kind },
+              ],
+            },
+          ]}
+        />,
+      );
+      expect(
+        screen.getAllByText(/^(Dinner at 5:00|Christmas Eve)$/).map((each) => each.textContent),
+      ).toEqual(['Christmas Eve', 'Dinner at 5:00']);
+    },
+  );
+});
