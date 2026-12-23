@@ -237,13 +237,24 @@ func (s *Service) ActAsParent(ctx context.Context, id Identity, pin string) (par
 	if id.Device == nil {
 		return Identity{}, "", fmt.Errorf("auth: act as parent: %w", ErrNoDevice)
 	}
-	signIn := id.Principal.Kind == KindDevice && id.Device.LockedAt == nil
+	// The request's own read says whether to try; the transaction that
+	// records the PIN decides, under the lock DeviceSetLocked takes, so a
+	// lock or a sign-in that landed since leaves the PIN covering this write
+	// and makes no session.
+	try := id.Principal.Kind == KindDevice && id.Device.LockedAt == nil
+	signIn := false
 	var sess store.PinSession
 	person, err := s.matchPIN(ctx, id.Device.ID, pin, true, 0, func(tx store.Tx, person store.Person) error {
-		if !signIn {
+		signIn = false
+		if !try {
 			return nil
 		}
-		var err error
+		now := s.clk.Now()
+		locked, live, err := s.db.DeviceSignInStateTx(ctx, tx, id.Device.ID, now, now.Add(-s.cfg.PinIdleTimeout))
+		if err != nil || locked || live {
+			return err
+		}
+		signIn = true
 		token, sess, err = s.openPinSessionTx(ctx, tx, id.Device.ID, person.ID, person.Role)
 		return err
 	})

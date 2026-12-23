@@ -154,6 +154,31 @@ func (db *DB) DeviceLiveHoldTx(ctx context.Context, tx Tx, id int64) error {
 		`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR NO KEY UPDATE`, id)
 }
 
+// DeviceSignInStateTx holds a device's row, under the same lock
+// DeviceSetLocked takes, until the transaction ends and says whether the
+// screen is kid locked now and whether a PIN session is live on it: not
+// ended, not past its cap, seen since idleSince, and its person active. A
+// sign-in decides from this, so a lock or a sign-in that lands between a
+// request's read and its commit is seen. store.ErrNotFound when the device
+// is unknown or revoked.
+func (db *DB) DeviceSignInStateTx(ctx context.Context, tx Tx, id int64, now, idleSince time.Time) (locked, signedIn bool, err error) {
+	type state struct{ locked, signedIn bool }
+	st, err := QueryOne(ctx, tx, fmt.Sprintf("read sign-in state of device %d", id),
+		func(r Row) (state, error) {
+			var v state
+			err := r.Scan(&v.locked, &v.signedIn)
+			return v, err
+		}, `
+		SELECT d.locked_at IS NOT NULL,
+			EXISTS (
+				SELECT 1 FROM pin_sessions s JOIN people p ON p.id = s.person_id
+				WHERE s.device_id = d.id AND s.ended_at IS NULL AND s.expires_at > $2
+					AND s.last_seen_at > $3 AND p.active)
+		FROM devices d WHERE d.id = $1 AND d.revoked_at IS NULL
+		FOR UPDATE OF d`, id, now, idleSince)
+	return st.locked, st.signedIn, err
+}
+
 // DeviceRevoke retires a device and ends any PIN session on it. Its name is
 // free for a new device at once.
 func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {
