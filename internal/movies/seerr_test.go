@@ -23,7 +23,7 @@ func seerrEnv(t *testing.T, address, key string, opts ...apitest.Option) *apites
 	}
 	env := moduletest.New(t, opts...)
 	if address != "" {
-		set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+movies.SeerrKey,
+		set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+movies.SeerrKey,
 			wire.IntegrationInput{Settings: map[string]string{"address": address}})
 		apitest.WantStatus(t, set, http.StatusOK)
 	}
@@ -83,8 +83,8 @@ func TestCheckingSeerr(t *testing.T) {
 		{name: "no address and no key", wantStatus: http.StatusConflict, wantState: "needs_setup"},
 		{name: "a key and no address", key: seerr.APIKey, wantStatus: http.StatusConflict, wantState: "needs_setup"},
 		{name: "an address and no key", address: standIn.URL, wantStatus: http.StatusConflict, wantState: "needs_setup"},
-		{name: "a wrong key (the stand-in says 403)", address: standIn.URL, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "It needs connecting again."},
-		{name: "a key answered with 401", serve: func(t *testing.T) string { return answering(t, http.StatusUnauthorized).URL }, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "It needs connecting again."},
+		{name: "a wrong key (the stand-in says 403)", address: standIn.URL, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "The key was not accepted. Check it, or type it again."},
+		{name: "a key answered with 401", serve: func(t *testing.T) string { return answering(t, http.StatusUnauthorized).URL }, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "The key was not accepted. Check it, or type it again."},
 		{name: "a server error", serve: func(t *testing.T) string { return answering(t, http.StatusInternalServerError).URL }, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "It did not answer."},
 		{name: "not Seerr", serve: func(t *testing.T) string { return answering(t, http.StatusOK).URL }, key: wrongKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "It did not answer."},
 		{name: "unreachable", address: closedURL, key: seerr.APIKey, wantStatus: http.StatusBadGateway, wantState: "failing", wantMsg: "It did not answer."},

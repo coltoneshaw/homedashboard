@@ -89,7 +89,7 @@ func TestConnectSyncWriteAndRefreshAgainstTheStandIn(t *testing.T) {
 	if resp.StatusCode != http.StatusFound || err != nil || back.Query().Get("code") != google.CodeFor("alex") || back.Query().Get("state") == "" {
 		t.Fatalf("the sign-in page answered %d, %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
-	if to := apitest.CallbackFrom(t, env, calendar.Google, back.Query().Get("state"), cookie, back.Query().Get("code")); to != apitest.PublicURL+"/admin/integrations?connected=google_calendar" {
+	if to := apitest.CallbackFrom(t, env, calendar.Google, back.Query().Get("state"), cookie, back.Query().Get("code")); to != apitest.PublicURL+"/admin/integrations?connect=done&integration=google_calendar" {
 		t.Fatalf("sent on to %q", to)
 	}
 

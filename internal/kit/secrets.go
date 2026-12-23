@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/home"
@@ -113,6 +115,8 @@ func resolvedSecrets(ctx context.Context, d home.Deps, i *home.Integration) (out
 var (
 	// ErrSecretInEnvironment means the environment holds it.
 	ErrSecretInEnvironment = errors.New("kit: the secret is set in the environment")
+	// ErrSecretInvalid means the value has a character a key cannot have.
+	ErrSecretInvalid = errors.New("kit: the secret has a control character")
 	// ErrNoSealKey means the server has no seal key.
 	ErrNoSealKey = errors.New("kit: no " + outside.SealKeyEnv)
 )
@@ -141,6 +145,10 @@ func SetSecret(ctx context.Context, d home.Deps, i *home.Integration, name strin
 	if _, ok := d.Secrets.Get(i.Key, name); ok {
 		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)
 	}
+	if strings.ContainsFunc(value.Reveal(), unicode.IsControl) {
+		// Never the value in the error: only that there is such a character.
+		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrSecretInvalid)
+	}
 	if !d.Outside.CanSeal() {
 		return fmt.Errorf("kit: set secret %s of %s: %w", name, i.Key, ErrNoSealKey)
 	}
@@ -158,16 +166,13 @@ func SetSecret(ctx context.Context, d home.Deps, i *home.Integration, name strin
 	return secretChanged(ctx, d, i, name, "Set a key")
 }
 
-// ClearSecret forgets a secret a parent typed. ErrSecretInEnvironment when
-// the environment holds it (there is nothing typed to clear, and Admin
-// shows it as the environment's), store.ErrNotFound for a name it does not
-// declare. Clearing one that was not typed is not an error.
+// ClearSecret forgets a secret a parent typed, whether or not the
+// environment holds one now: an operator who moves a key into the
+// environment can then remove the old typed row. store.ErrNotFound for a
+// name it does not declare. Clearing one that was not typed is not an error.
 func ClearSecret(ctx context.Context, d home.Deps, i *home.Integration, name string) error {
 	if _, err := SecretOf(i, name); err != nil {
 		return err
-	}
-	if _, ok := d.Secrets.Get(i.Key, name); ok {
-		return fmt.Errorf("kit: clear secret %s of %s: %w", name, i.Key, ErrSecretInEnvironment)
 	}
 	found, err := d.DB.IntegrationSecretClear(ctx, i.Key, name)
 	if err != nil {

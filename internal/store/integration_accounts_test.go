@@ -121,7 +121,7 @@ func TestIntegrationAccountsAndTheFetchLog(t *testing.T) {
 
 	// Failures in a row are counted on the integration.
 	for _, failure := range []string{"", "It did not answer.", "It did not answer."} {
-		if _, err := db.IntegrationChecked(ctx, "google_calendar", failure); err != nil {
+		if _, err := db.IntegrationChecked(ctx, "google_calendar", failure, "", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

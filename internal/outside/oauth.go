@@ -25,6 +25,9 @@ type OAuth struct {
 	// where otherwise each parent has their own (a calendar). Connecting
 	// as someone else then replaces the connection there was.
 	Shared bool
+	// NeedsHTTPS says the system takes only an https redirect address
+	// (localhost aside), so Admin says so when PUBLIC_URL is not one.
+	NeedsHTTPS bool
 	// Params are anything else the system wants on the way there: Google
 	// gives a refresh token only when asked with access_type=offline.
 	Params map[string]string

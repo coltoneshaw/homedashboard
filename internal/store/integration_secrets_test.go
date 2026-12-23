@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
 	"github.com/coltoneshaw/homedashboard/internal/storetest"
@@ -30,7 +31,7 @@ func TestIntegrationSecrets(t *testing.T) {
 	if err := db.IntegrationSet(ctx, "seerr", map[string]string{"address": "http://a"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.IntegrationChecked(ctx, "seerr", ""); err != nil {
+	if _, err := db.IntegrationChecked(ctx, "seerr", "", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.IntegrationSecretSet(ctx, "seerr", "API_KEY", "sealed-1", &parent.ID); err != nil {
@@ -65,7 +66,8 @@ func TestIntegrationSecrets(t *testing.T) {
 		{"nothing to clear is no error", "seerr", true, nil},
 	}
 	for _, tc := range cases {
-		got, err := db.IntegrationSetClearing(ctx, tc.key, map[string]string{"address": "http://b"}, tc.clear)
+		got, err := db.IntegrationSetClearing(ctx, tc.key, map[string]string{"address": "http://b"},
+			func(map[string]string) (bool, error) { return tc.clear, nil })
 		if err != nil || !slices.Equal(got, tc.cleared) {
 			t.Fatalf("%s: cleared %v, %v", tc.name, got, err)
 		}
@@ -80,5 +82,47 @@ func TestIntegrationSecrets(t *testing.T) {
 	}
 	if found, err = db.IntegrationSecretClear(ctx, "immich", "API_KEY"); err != nil || found {
 		t.Fatalf("clear again: %v, %v", found, err)
+	}
+}
+
+// TestATypedKeyWaitsForAChangeOfSettings holds a change of settings open and
+// shows that a key typed meanwhile does not get in until it is done. It
+// measures real time (a short wait to see the write stay blocked), so it is
+// the exception to "no timing in tests".
+func TestATypedKeyWaitsForAChangeOfSettings(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	ctx := t.Context()
+	if err := db.IntegrationSet(ctx, "seerr", map[string]string{"address": "http://a"}); err != nil {
+		t.Fatal(err)
+	}
+	entered, release, typed := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	moved := make(chan error, 1)
+	go func() {
+		_, err := db.IntegrationSetClearing(ctx, "seerr", map[string]string{"address": "http://b"},
+			func(kept map[string]string) (bool, error) {
+				close(entered)
+				<-release
+				return kept["address"] != "http://b", nil
+			})
+		moved <- err
+	}()
+	<-entered
+	go func() { typed <- db.IntegrationSecretSet(ctx, "seerr", "API_KEY", "sealed", nil) }()
+	select {
+	case err := <-typed:
+		t.Fatalf("a key was typed while the address was moving: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	if err := <-moved; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-typed; err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.IntegrationSecrets(ctx, "seerr")
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("the key typed after the move is for the new address and stays: %+v, %v", rows, err)
 	}
 }

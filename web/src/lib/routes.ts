@@ -65,6 +65,7 @@ import type {
   IntegrationInput,
   IntegrationList,
   IntegrationSecretInput,
+  IntegrationTest,
   LeaveTimes,
   LogList,
   MadeBoard,
@@ -208,6 +209,7 @@ export interface Routes {
   'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: void };
   'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: void };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
+  'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };
   'GET /made-boards': { response: MadeBoardList };
   'POST /made-boards': { body: MadeBoardInput; response: MadeBoard };
@@ -338,6 +340,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /integrations/{key}/secrets/{name}': ['integrations'],
   'PUT /integrations/{key}/secrets/{name}': ['integrations'],
   'POST /integrations/{key}/sync': ['integrations'],
+  'POST /integrations/{key}/test': ['integrations'],
   'POST /made-boards': ['dashboard', 'visibility', 'modules'],
   'DELETE /made-boards/{key}': ['dashboard', 'visibility', 'modules'],
   'PUT /made-boards/{key}': ['dashboard', 'visibility'],

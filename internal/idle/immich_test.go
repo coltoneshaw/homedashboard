@@ -27,7 +27,7 @@ import (
 func immichEnv(t *testing.T, address, key string) *apitest.Env {
 	t.Helper()
 	env := moduletest.New(t, apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": key}}))
-	set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
+	set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
 		wire.IntegrationInput{Settings: map[string]string{"url": address}})
 	apitest.WantStatus(t, set, http.StatusOK)
 	return env
@@ -184,10 +184,10 @@ func TestARefusedImmichKeyNeedsConnectingAgain(t *testing.T) {
 	env := immichEnv(t, standIn.URL, wrongKey)
 
 	got := immichPost(t, env, "check", http.StatusBadGateway)
-	if got.State != "failing" || got.Failure != "It needs connecting again." {
+	if got.State != "failing" || got.Failure != "The key was not accepted. Check it, or type it again." {
 		t.Fatalf("after a refused check: %+v", got)
 	}
-	if synced := immichPost(t, env, "sync", http.StatusBadGateway); synced.Failure != "It needs connecting again." {
+	if synced := immichPost(t, env, "sync", http.StatusBadGateway); synced.Failure != "The key was not accepted. Check it, or type it again." {
 		t.Fatalf("after a refused sync: %+v", synced)
 	}
 	// Everything a parent or the wall is sent about it.
@@ -403,7 +403,7 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 			log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			env := moduletest.New(t, apitest.WithLog(log),
 				apitest.WithSecrets(map[string]map[string]string{idle.ImmichKey: {"API_KEY": immich.APIKey}}))
-			set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
+			set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+idle.ImmichKey,
 				wire.IntegrationInput{Settings: map[string]string{"url": standIn.URL}})
 			apitest.WantStatus(t, set, http.StatusOK)
 			immichPost(t, env, "sync", http.StatusOK)

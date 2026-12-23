@@ -345,12 +345,16 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 		// itself at an enrolled screen, even from a parent signed in there.
 		// A parent the household's sign-in named on this very request has
 		// no screen and passes. docs/api.md, "A parent's PIN on one write".
+		p := id.Principal
+		fresh := write && carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent()
+		if fresh {
+			// asParent opened this request's PIN as a parent's. A handler
+			// that needs the PIN for only part of a write asks kit.RequirePIN.
+			ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
+		}
 		if write && kit.TakesPIN(ctx.Operation()) {
-			p := id.Principal
 			switch {
-			case carried && id.Device != nil && p.Kind == auth.KindPIN && p.Parent():
-				// asParent opened this request's PIN as a parent's.
-				ctx = huma.WithContext(ctx, kit.WithFreshPIN(ctx.Context()))
+			case fresh:
 			case p.Kind == auth.KindSSO && p.Parent():
 			case p.CanStepUp():
 				_ = kit.WriteParentNeeded(api, ctx)

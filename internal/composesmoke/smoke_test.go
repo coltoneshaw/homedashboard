@@ -477,7 +477,7 @@ func TestComposePath(t *testing.T) {
 			t.Fatalf("%s: the stand-in sent the browser to %q", key, back)
 		}
 		first.want(ctx, 303, "GET", back, nil, nil)
-		if want := s.app + "/admin/integrations?connected=" + key; first.lastLocation != want {
+		if want := s.app + "/admin/integrations?connect=done&integration=" + key; first.lastLocation != want {
 			t.Fatalf("%s: the callback went to %q, want %q", key, first.lastLocation, want)
 		}
 		first.want(ctx, 200, "POST", "/integrations/"+key+"/sync", nil, nil)

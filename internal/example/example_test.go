@@ -253,14 +253,14 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 	if got := find(t, env); got.State != "needs_setup" || len(got.MissingEnv) != 0 {
 		t.Fatalf("with a token and no address: %+v", got)
 	}
-	set := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	set := apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}})
 	apitest.WantStatus(t, set, http.StatusOK)
 	if got := apitest.Decode[wire.Integration](t, set); got.State != "ready" || got.Fields[0].Value != almanac.URL {
 		t.Fatalf("after setting the address: %+v", got)
 	}
 	// A setting it never declared is refused, and so is the wall.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"token": "sesame"}}), http.StatusUnprocessableEntity)
 	apitest.WantStatus(t, apitest.Do(t, env.AsDevice(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusForbidden)
@@ -506,7 +506,7 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), call[0], "/api/v1/integrations/"+example.Almanac+call[1], nil),
 			http.StatusNotFound)
 	}
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/"+example.Almanac,
 		wire.IntegrationInput{Settings: map[string]string{"url": almanac.URL}}), http.StatusNotFound)
 	before = asked.Load()
 	env.Clock.Advance(7 * time.Hour)
