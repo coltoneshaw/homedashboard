@@ -2568,6 +2568,41 @@
         ],
         "type": "object"
       },
+      "GoalContainerChange": {
+        "additionalProperties": false,
+        "properties": {
+          "endOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sortOrder": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startOn": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sortOrder"
+        ],
+        "type": "object"
+      },
       "GoalContainerDetail": {
         "additionalProperties": false,
         "properties": {
@@ -2726,37 +2761,6 @@
           "containers",
           "isMoreForParents"
         ],
-        "type": "object"
-      },
-      "GoalContainerPatch": {
-        "additionalProperties": false,
-        "properties": {
-          "endOn": {
-            "format": "date",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 60,
-            "minLength": 1,
-            "type": "string"
-          },
-          "note": {
-            "maxLength": 2000,
-            "type": "string"
-          },
-          "question": {
-            "maxLength": 200,
-            "type": "string"
-          },
-          "sortOrder": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "startOn": {
-            "format": "date",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "GoalContainerRef": {
@@ -11684,8 +11688,8 @@
         ],
         "x-module": "goals"
       },
-      "patch": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nChanges what is sent: name, note, question, dates and place among its siblings. Writing a new note records who wrote it and the day. A container does not move.",
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nReplaces name, note, question, dates and place among its siblings, whole: a date left out is cleared. Writing a new note records who wrote it and the day. A container does not move.",
         "operationId": "update-goal-container",
         "parameters": [
           {
@@ -11705,7 +11709,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GoalContainerPatch"
+                "$ref": "#/components/schemas/GoalContainerChange"
               }
             }
           },

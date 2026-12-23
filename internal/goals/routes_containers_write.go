@@ -25,10 +25,10 @@ func (s *Service) registerContainerWrites(api huma.API) {
 		kit.Describe("Makes a container at the end of those beside it, at the top or inside another. Refused (409) "+
 			"inside one that is put away, and (422) past four levels."),
 		kit.Status(http.StatusCreated), kit.Tells("goals.container.created", moduleID, "todos", "people")), s.createGoalContainer)
-	huma.Register(api, kit.Op("update-goal-container", http.MethodPatch, "/goal-containers/{id}",
+	huma.Register(api, kit.Op("update-goal-container", http.MethodPut, "/goal-containers/{id}",
 		"Change a container", tag, auth.CapParent,
-		kit.Describe("Changes what is sent: name, note, question, dates and place among its siblings. Writing a "+
-			"new note records who wrote it and the day. A container does not move."),
+		kit.Describe("Replaces name, note, question, dates and place among its siblings, whole: a date left out is "+
+			"cleared. Writing a new note records who wrote it and the day. A container does not move."),
 		kit.Tells("goals.container.changed", moduleID, "todos", "people")), s.updateGoalContainer)
 	huma.Register(api, kit.Op("put-away-goal-container", http.MethodPut, "/goal-containers/{id}/put-away",
 		"Put a container away", tag, auth.CapParent,
@@ -52,7 +52,7 @@ type createContainerInput struct {
 
 type updateContainerInput struct {
 	ID   int64 `path:"id" minimum:"1" doc:"The container's id."`
-	Body wire.GoalContainerPatch
+	Body wire.GoalContainerChange
 }
 
 // containerDay reads a date the client sent, nil for none.
@@ -149,31 +149,19 @@ func (s *Service) updateGoalContainer(ctx context.Context, in *updateContainerIn
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if b.Name != nil {
-		c.Name = *b.Name
-	}
-	if b.Question != nil {
-		c.Question = *b.Question
-	}
-	if b.SortOrder != nil {
-		c.SortOrder = *b.SortOrder
-	}
-	if b.Note != nil && *b.Note != c.Note {
-		c.Note = *b.Note
+	c.Name, c.Question, c.SortOrder = b.Name, b.Question, b.SortOrder
+	if b.Note != c.Note {
+		c.Note = b.Note
 		c.NoteByID, c.NoteOn = nil, dates.Date{}
 		if actor, ok := kit.Actor(ctx); ok && c.Note != "" {
 			c.NoteByID, c.NoteOn = &actor, v.today
 		}
 	}
-	if b.StartOn != nil {
-		if c.StartOn, err = containerDay(b.StartOn); err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, err)
-		}
+	if c.StartOn, err = containerDay(b.StartOn); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
-	if b.EndOn != nil {
-		if c.EndOn, err = containerDay(b.EndOn); err != nil {
-			return nil, kit.Fail(ctx, s.deps.Log, err)
-		}
+	if c.EndOn, err = containerDay(b.EndOn); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	if err := checkContainerDays(c.StartOn, c.EndOn); err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)

@@ -37,7 +37,7 @@ An area's types are its own. A handler turns store types into wire types; a stor
 | `PUT` | replace the thing at this address, whole | 200 and the thing |
 | `DELETE` | remove it | 204 |
 
-There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant.
+There is no `PATCH`. A change sends the whole input again, so the server never guesses which fields were meant: a date or note left out is cleared.
 
 ## 3. Who may call
 
