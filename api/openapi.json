@@ -1393,7 +1393,8 @@
               "needs_connecting",
               "ready",
               "connected",
-              "failing"
+              "failing",
+              "needs_choice"
             ],
             "type": "string"
           }
@@ -4279,8 +4280,8 @@
           },
           "failureKind": {
             "enum": [
-              "wrongKey",
-              "missingPermission",
+              "wrong_key",
+              "missing_permission",
               "unreachable"
             ],
             "type": "string"
@@ -4337,6 +4338,9 @@
           "name": {
             "type": "string"
           },
+          "needs": {
+            "$ref": "#/components/schemas/IntegrationNeeds"
+          },
           "nextSyncAt": {
             "format": "date-time",
             "type": "string"
@@ -4373,7 +4377,8 @@
               "needs_connecting",
               "ready",
               "connected",
-              "failing"
+              "failing",
+              "needs_choice"
             ],
             "type": "string"
           }
@@ -4620,6 +4625,22 @@
         ],
         "type": "object"
       },
+      "IntegrationNeeds": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "type": "object"
+      },
       "IntegrationOAuth": {
         "additionalProperties": false,
         "properties": {
@@ -4723,13 +4744,17 @@
           "missing": {
             "type": "string"
           },
+          "needs": {
+            "$ref": "#/components/schemas/IntegrationNeeds"
+          },
           "state": {
             "enum": [
               "connected",
-              "notSetUp",
-              "wrongKey",
-              "missingPermission",
-              "unreachable"
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
+              "unreachable",
+              "needs_choice"
             ],
             "type": "string"
           }
@@ -13698,7 +13723,7 @@
     },
     "/integrations/{key}/test": {
       "post": {
-        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its check once and answers connected, notSetUp (a key or setting is missing: nothing was sent), wrongKey, missingPermission (with the permission's name in missing when the system gave it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes nothing a person sees. 409 when the system cannot be asked.",
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nRuns its check once and answers connected, not_set_up (a key or setting is missing: nothing was sent), wrong_key, missing_permission (with the permission's name in missing when the system gave it) or unreachable. The state and its time are kept and shown on the integration. No PIN: it changes nothing a person sees. 409 when the system cannot be asked.",
         "operationId": "test-integration",
         "parameters": [
           {

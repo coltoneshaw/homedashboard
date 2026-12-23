@@ -25,6 +25,9 @@ const (
 	IntegrationConnected = "connected"
 	// IntegrationFailing did not.
 	IntegrationFailing = "failing"
+	// IntegrationNeedsChoice answered, and waits for a parent to choose
+	// something (which budget) before it can be read.
+	IntegrationNeedsChoice = "needs_choice"
 )
 
 const (
@@ -96,6 +99,8 @@ func IntegrationState(
 		return IntegrationReady
 	case kept.Failure != "":
 		return IntegrationFailing
+	case kept.NeedsField != "":
+		return IntegrationNeedsChoice
 	default:
 		return IntegrationConnected
 	}

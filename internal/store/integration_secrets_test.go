@@ -192,7 +192,7 @@ func TestAMissingPermissionNameIsCappedInTheSchema(t *testing.T) {
 		{"the other part too long", "asset." + strings.Repeat("a", 33), false},
 		{"markup", "<b>.read", false},
 	} {
-		_, err := db.IntegrationChecked(ctx, "immich", "Refused.", "missingPermission", tc.missing)
+		_, err := db.IntegrationChecked(ctx, "immich", "Refused.", "missing_permission", tc.missing)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: %v", tc.name, err)
 		}

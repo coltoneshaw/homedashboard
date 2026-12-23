@@ -1,6 +1,11 @@
-import { BoardPage } from '@/shared/board';
+import { ApiError } from '@/lib/api';
+import { BoardPage, Page } from '@/shared/board';
+import { Notice } from '@/shared/ds';
 import type { Placement } from '@/shared/board';
 import { useKidFrame } from './useKidFrame';
+import { useKidMoney } from './useKidMoney';
+
+const NOT_ALLOWED = 403;
 
 /**
 What a kid's Money screen starts with, as drawn: their goal as a ring, their
@@ -22,15 +27,28 @@ const defaults: readonly Placement[] = [
 /**
 A kid's own Money screen: only their own saving goal and spending money and
 the family's shared goals, in percentages and words. The server decides what
-is sent; this page draws all of it and hides none.
+is sent; this page draws all of it and hides none. When it refuses the
+reader the whole answer (another kid), the page is one line: "Fi's money is
+not shown here." A single refused tile on another board keeps its own notice.
 */
 export function KidMoneyPage({ personId }: { personId: number }) {
+  const frame = useKidFrame(personId);
+  // The tiles' own answer, the same request: when the server refuses this
+  // reader all of it, the page says so once, not every tile.
+  const money = useKidMoney(personId);
+  if (money.error instanceof ApiError && money.error.status === NOT_ALLOWED) {
+    return (
+      <Page {...frame}>
+        <Notice kind="not-shown" title={`${frame.title} is not shown here.`} />
+      </Page>
+    );
+  }
   return (
     <BoardPage
       key={personId}
       board={`money.kid.${String(personId)}`}
       defaults={defaults}
-      {...useKidFrame(personId)}
+      {...frame}
       personId={personId}
     />
   );

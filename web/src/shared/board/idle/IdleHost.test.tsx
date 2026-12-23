@@ -566,11 +566,12 @@ describe('a change of photo', () => {
 describe('the first pictures', () => {
   it.each<{ name: string; arrival: Arrival; hidden: number; shows: number }>([
     { name: 'ready at once', arrival: 'ready', hidden: 0, shows: 0 },
-    { name: 'slow', arrival: 'slow', hidden: SLOW - 100, shows: SLOW },
+    // goIdle runs a second past the idle seconds: the checks keep clear of it.
+    { name: 'slow', arrival: 'slow', hidden: SLOW - 1100, shows: SLOW },
     {
       name: 'never ready',
       arrival: 'never',
-      hidden: motion.readyLimitMs - 100,
+      hidden: motion.readyLimitMs - 1100,
       shows: motion.readyLimitMs,
     },
   ])('come before the collage shows: $name', async ({ arrival, hidden, shows }) => {

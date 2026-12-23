@@ -3935,9 +3935,10 @@ export interface Integration {
    * State is planned (no module has built it), needs_setup (a secret or a
    * required field is missing), needs_connecting (set up, and no parent
    * has given it their permission), ready (set up, not tried yet),
-   * connected or failing.
+   * connected, failing, or needs_choice (it answered and waits for a
+   * parent to choose something: see Needs; not a failure).
    */
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * MissingEnv names the environment variables the server was not started
    * with. The names say what to set, never what it is.
@@ -4005,13 +4006,18 @@ export interface Integration {
   secrets: IntegrationSecret[];
   /**
    * FailureKind is what sort of failure the last try ended in while it
-   * is failing: wrongKey (the key was not accepted, or it has to be
-   * connected again), missingPermission (the key works and may not do
+   * is failing: wrong_key (the key was not accepted, or it has to be
+   * connected again), missing_permission (the key works and may not do
    * this; FailureMissing names the permission when the system said) or
    * unreachable. "" while it is not failing.
    */
-  failureKind?: 'wrongKey' | 'missingPermission' | 'unreachable';
+  failureKind?: 'wrong_key' | 'missing_permission' | 'unreachable';
   failureMissing: string;
+  /**
+   * Needs says what a parent must choose before it can be read, while
+   * State is needs_choice. Left out otherwise.
+   */
+  needs?: IntegrationNeeds;
   /**
    * OAuth is what a parent needs to connect an account, for a system
    * each parent connects for themselves. Left out for any other.
@@ -4023,6 +4029,21 @@ export interface Integration {
    * the answer to that change carries it.
    */
   secretsCleared?: string[];
+}
+/**
+ * IntegrationNeeds is a choice a connected system waits for.
+ */
+export interface IntegrationNeeds {
+  /**
+   * Field is the key of the setting to choose, one of the integration's
+   * fields. Choices come from GET /integrations/{key}/fields/{field}/choices
+   * and the choice is saved with PUT /integrations/{key}.
+   */
+  field: string;
+  /**
+   * Message is the sentence for the parent.
+   */
+  message: string;
 }
 /**
  * IntegrationOAuth is what Admin shows to help connect an account.
@@ -4052,10 +4073,16 @@ export interface IntegrationOAuth {
  */
 export interface IntegrationTest {
   /**
-   * State is connected, notSetUp (a key or setting is still missing:
-   * nothing was sent), wrongKey, missingPermission or unreachable.
+   * State is connected, not_set_up (a key or setting is still missing:
+   * nothing was sent), wrong_key, missing_permission, unreachable, or
+   * needs_choice (it answered and waits for a parent to choose something:
+   * see Needs; not a failure).
    */
-  state: 'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable';
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable' | 'needs_choice';
+  /**
+   * Needs is what to choose, with State needs_choice.
+   */
+  needs?: IntegrationNeeds;
   /**
    * Missing names the permission that is lacking, when the system said.
    */
@@ -4247,10 +4274,10 @@ export interface IntegrationInput {
 export interface ConnectionState {
   key: string;
   name: string;
-  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing';
+  state: 'planned' | 'needs_setup' | 'needs_connecting' | 'ready' | 'connected' | 'failing' | 'needs_choice';
   /**
    * Sample is set while the connection is off and its module holds seeded
-   * sample rows: the wall shows them and says they are sample.
+   * rows: the module shows them until its service is connected.
    */
   sample: boolean;
 }

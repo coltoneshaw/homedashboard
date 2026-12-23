@@ -133,6 +133,6 @@ func (db *DB) IntegrationSetClearing(
 // system, as a change of its settings does.
 func integrationUnchecked(ctx context.Context, q Querier, now time.Time, key string) error {
 	return Exec(ctx, q, "forget checks of integration "+key, `
-		UPDATE integrations SET checked_at = NULL, ok_at = NULL, failure = '', failures = 0, failure_kind = '', failure_missing = '', updated_at = $2
+		UPDATE integrations SET checked_at = NULL, ok_at = NULL, failure = '', failures = 0, failure_kind = '', failure_missing = '', needs_field = '', needs_message = '', updated_at = $2
 		WHERE integration_key = $1`, key, now)
 }

@@ -1,7 +1,7 @@
 import { AppShell, Burger, Group, NavLink, ScrollArea, SimpleGrid, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import { ParentOnly, SheetHost, useRegistry } from '@/shared/board';
+import { ParentPlace, SheetHost, useRegistry } from '@/shared/board';
 import type { AdminSection } from '@/shared/board';
 import { Panel, Text, TextLink, ThemedMantine, Title } from '@/shared/ds';
 import { DevicesAdmin } from './DevicesAdmin';
@@ -179,7 +179,7 @@ export function AdminPage() {
           </AppShell.Section>
         </AppShell.Navbar>
         <AppShell.Main>
-          <ParentOnly name="Admin">
+          <ParentPlace name="Admin">
             <Routes>
               <Route index element={<Overview />} />
               {adminSections.map((section) => (
@@ -188,7 +188,7 @@ export function AdminPage() {
               <Route path="*" element={<Text>There is no Admin page here.</Text>} />
             </Routes>
             <SheetHost />
-          </ParentOnly>
+          </ParentPlace>
         </AppShell.Main>
       </AppShell>
     </ThemedMantine>

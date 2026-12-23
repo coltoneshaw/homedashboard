@@ -63,12 +63,26 @@ type Integration struct {
 	Module string
 }
 
+// NeedsChoice is what a Sync or a Check returns when the system answered and
+// a parent has to choose something before it can be read: not a failure. The
+// platform keeps it as a state (nothing is logged as an error or raised, no
+// failure is counted) and Admin shows Message at Field.
+type NeedsChoice struct { //nolint:errname // named for what it says: a state, not a failure; kit.NeedsChoice builds it
+	// Field is the key of the setting to choose.
+	Field string
+	// Message is the sentence for the parent: "Pick which budget to use."
+	Message string
+}
+
+// Error is the sentence.
+func (n NeedsChoice) Error() string { return n.Message }
+
 // What a refusal from a system means.
 const (
 	// WrongKey is a key or token the system does not accept.
-	WrongKey = "wrongKey"
+	WrongKey = "wrong_key"
 	// MissingPermission is a key the system knows that may not do this.
-	MissingPermission = "missingPermission"
+	MissingPermission = "missing_permission"
 )
 
 // StandIn is what the platform needs to send an integration to a stand-in:

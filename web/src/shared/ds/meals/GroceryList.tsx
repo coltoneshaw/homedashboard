@@ -1,6 +1,6 @@
 import { Group, SimpleGrid } from '@mantine/core';
 import { Fragment } from 'react';
-import { IconPlus, IconSend } from '@tabler/icons-react';
+import { IconPlus, IconX } from '@tabler/icons-react';
 import { Badge } from '../base/Badge';
 import { IconButton } from '../base/IconButton';
 import { Button } from '../base/Button';
@@ -24,6 +24,10 @@ interface GroceryItem {
   */
   store?: string;
   isGot: boolean;
+  /**
+  The reader may take it off the list: the server says so.
+  */
+  canRemove?: boolean;
 }
 
 interface GroceryListProperties {
@@ -34,9 +38,13 @@ interface GroceryListProperties {
   */
   onAdd?: () => void;
   /**
-  Sends the list to a phone.
+  Takes an item off the list, for the rows that can be.
   */
-  onSend?: () => void;
+  onRemove?: (id: string) => void;
+  /**
+  Takes the ticked items off the list. Left out for a reader who may not.
+  */
+  onClear?: () => void;
   /**
   Where the rest of the list is, for a list that does not fit: the "+N more" line leads there.
   */
@@ -55,30 +63,47 @@ export function GroceryList({
   items,
   onToggle,
   onAdd,
-  onSend,
+  onRemove,
+  onClear,
   onOpen,
   isScrolling = false,
 }: GroceryListProperties) {
   const left = items.filter((item) => !item.isGot).length;
-  const row = (item: GroceryItem) => (
-    <TickRow
-      label={item.name}
-      {...(item.detail ? { detail: item.detail } : {})}
-      isDone={item.isGot}
-      onChange={(isGot) => {
-        onToggle(item.id, isGot);
-      }}
-      {...(item.store
-        ? {
-            aside: (
-              <Badge size="sm" tone="plain">
-                {item.store}
-              </Badge>
-            ),
-          }
-        : {})}
-    />
-  );
+  const row = (item: GroceryItem) => {
+    const tick = (
+      <TickRow
+        label={item.name}
+        {...(item.detail ? { detail: item.detail } : {})}
+        isDone={item.isGot}
+        onChange={(isGot) => {
+          onToggle(item.id, isGot);
+        }}
+        {...(item.store
+          ? {
+              aside: (
+                <Badge size="sm" tone="plain">
+                  {item.store}
+                </Badge>
+              ),
+            }
+          : {})}
+      />
+    );
+    if (!onRemove || !item.canRemove) return tick;
+    return (
+      <Group gap="xs" wrap="nowrap" align="center">
+        <div style={{ flex: 1, minWidth: 0 }}>{tick}</div>
+        <IconButton
+          kind="quiet"
+          label={`Remove ${item.name}`}
+          icon={IconX}
+          onClick={() => {
+            onRemove(item.id);
+          }}
+        />
+      </Group>
+    );
+  };
   // Always in the header, so they are in view whatever the tile's height.
   const actions = (
     <Group gap="xs" wrap="nowrap">
@@ -96,19 +121,10 @@ export function GroceryList({
           />
         </>
       ) : null}
-      {onSend ? (
-        <>
-          <Button kind="quiet" size="xs" visibleFrom="sm" onClick={onSend}>
-            Send to my phone
-          </Button>
-          <IconButton
-            kind="quiet"
-            hiddenFrom="sm"
-            label="Send to my phone"
-            icon={IconSend}
-            onClick={onSend}
-          />
-        </>
+      {onClear && items.some((item) => item.isGot) ? (
+        <Button kind="quiet" size="xs" onClick={onClear}>
+          Clear ticked
+        </Button>
       ) : null}
     </Group>
   );
@@ -146,7 +162,7 @@ export function GroceryList({
       hint={left === 0 ? 'All got' : `${left} to get`}
       count={left}
       countLabel="groceries to get"
-      {...(onAdd || onSend ? { actions } : {})}
+      {...(onAdd || onClear ? { actions } : {})}
     >
       {list()}
     </Tile>
