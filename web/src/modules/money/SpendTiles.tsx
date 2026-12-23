@@ -245,7 +245,7 @@ export function WentTile({ size }: WidgetProperties<unknown>) {
         }
         if (rows === 1) {
           // The ring leaves the names at least half the row, so a narrow tile keeps them whole.
-          const wide = Math.floor(Math.min(height * 0.96, width * 0.36)) || 190;
+          const wide = Math.floor(Math.min(height * 0.8, width * 0.36)) || 190;
           const all = (
             <DonutChart
               size={wide}
