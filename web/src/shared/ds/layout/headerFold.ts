@@ -1,5 +1,5 @@
 /**
-A length from computed style ("12px") as a number; anything else is 0.
+A length from computed style, in pixels, as a number; anything else is 0.
 */
 export function px(value: string): number {
   return Number(value.replace(/px$/, '')) || 0;
