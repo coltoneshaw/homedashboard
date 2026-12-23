@@ -173,7 +173,7 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 		return nil, fmt.Errorf("kit: connect %s: %w", key, err)
 	}
 	settings := IntegrationSettings(&integration, kept.Settings)
-	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	secrets, err := resolvedSecrets(ctx, d, &integration)
 	if err != nil {
 		return nil, err
 	}

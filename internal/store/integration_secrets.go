@@ -72,13 +72,13 @@ func (db *DB) IntegrationSecretClear(ctx context.Context, key, name string) (boo
 // forgets every typed secret of the system in the same transaction: its
 // address changed, and a key must not follow it somewhere new. It returns
 // the names of the secrets it cleared.
-func (db *DB) IntegrationSetClearing(ctx context.Context, key string, settings map[string]string, clear bool) ([]string, error) {
+func (db *DB) IntegrationSetClearing(ctx context.Context, key string, settings map[string]string, forget bool) ([]string, error) {
 	var cleared []string
 	err := db.InTx(ctx, func(tx Tx) error {
 		if err := integrationSet(ctx, tx, db.Now(), key, settings); err != nil {
 			return err
 		}
-		if !clear {
+		if !forget {
 			return nil
 		}
 		names, err := QueryAll(ctx, tx, "clear typed secrets of integration "+key, Value[string], `

@@ -58,7 +58,7 @@ func Authorize(ctx context.Context, d home.Deps, key string, personID int64) (ad
 	if err != nil {
 		return "", "", fmt.Errorf("kit: authorize %s: %w", key, err)
 	}
-	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	secrets, err := resolvedSecrets(ctx, d, &integration)
 	if err != nil {
 		return "", "", err
 	}
@@ -112,7 +112,7 @@ func Authorized(ctx context.Context, d home.Deps, key, state, browser, code stri
 	if err != nil {
 		return fmt.Errorf("kit: authorized %s: %w", key, err)
 	}
-	secrets, _, err := resolvedSecrets(ctx, d, &integration)
+	secrets, err := resolvedSecrets(ctx, d, &integration)
 	if err != nil {
 		return err
 	}

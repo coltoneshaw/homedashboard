@@ -97,16 +97,16 @@ func ResolvedSecrets(d home.Deps, i *home.Integration, rows []store.IntegrationS
 }
 
 // resolvedSecrets reads one integration's typed secrets and resolves them.
-func resolvedSecrets(ctx context.Context, d home.Deps, i *home.Integration) (outside.Secrets, []SecretState, error) {
+func resolvedSecrets(ctx context.Context, d home.Deps, i *home.Integration) (outside.Secrets, error) {
 	if len(i.Secrets) == 0 {
-		return d.Secrets, nil, nil
+		return d.Secrets, nil
 	}
 	rows, err := d.DB.IntegrationSecrets(ctx, i.Key)
 	if err != nil {
-		return outside.Secrets{}, nil, fmt.Errorf("kit: secrets of %s: %w", i.Key, err)
+		return outside.Secrets{}, fmt.Errorf("kit: secrets of %s: %w", i.Key, err)
 	}
-	secrets, states := ResolvedSecrets(d, i, rows)
-	return secrets, states, nil
+	secrets, _ := ResolvedSecrets(d, i, rows)
+	return secrets, nil
 }
 
 // Why a typed secret cannot be kept.
