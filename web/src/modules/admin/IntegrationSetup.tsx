@@ -1,10 +1,15 @@
 import { Stack } from '@mantine/core';
 import { useState } from 'react';
 import type { Integration, IntegrationField, IntegrationSecret } from '@/lib/wire';
-import { Button, Dialog, Form, Text } from '@/shared/ds';
+import { Button, ConfirmDialog, Dialog, Form, Text } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { environmentWords, isSealKeyMissing, noTypingWords } from './integrationWords';
-import { useAllIntegrationChoices, useSetIntegration, useTypeSecret } from './useIntegrations';
+import {
+  useAllIntegrationChoices,
+  useClearSecret,
+  useSetIntegration,
+  useTypeSecret,
+} from './useIntegrations';
 
 // The longest a key may be: what the server takes.
 const KEY_LIMIT = 4096;
@@ -54,6 +59,8 @@ export function IntegrationSetup({
   const [saidSoFar, setSaidSoFar] = useState<string>();
   const set = useSetIntegration();
   const type = useTypeSecret();
+  const clear = useClearSecret();
+  const [clearing, setClearing] = useState<IntegrationSecret>();
   const choiceKeys = integration.fields.filter((f) => f.kind === 'choice').map((f) => f.key);
   const lists = useAllIntegrationChoices(integration.key, choiceKeys, isOpen);
   const kept: Draft = Object.fromEntries(integration.fields.map((f) => [f.key, f.value]));
@@ -191,6 +198,20 @@ export function IntegrationSetup({
               </Text>
             ) : null}
             {integration.secrets
+              .filter((secret) => secret.source === 'typed' && secret.isSet)
+              .map((secret) => (
+                <Button
+                  key={secret.name}
+                  kind="soft-danger"
+                  size="compact-sm"
+                  onClick={() => {
+                    setClearing(secret);
+                  }}
+                >
+                  Clear {secret.label}
+                </Button>
+              ))}
+            {integration.secrets
               .filter((secret) => !secret.canType)
               .map((secret) => (
                 <Text key={secret.name} size="sm" tone="quiet">
@@ -200,6 +221,21 @@ export function IntegrationSetup({
           </Stack>
         </Form>
       </Dialog>
+      <ConfirmDialog
+        opened={clearing !== undefined}
+        title={`Clear the ${clearing?.label ?? 'key'}?`}
+        confirmLabel="Clear"
+        onClose={() => {
+          setClearing(undefined);
+        }}
+        onConfirm={() =>
+          clearing === undefined
+            ? undefined
+            : clear.mutateAsync({ key: integration.key, name: clearing.name })
+        }
+      >
+        {integration.name} stops using it until it is typed again.
+      </ConfirmDialog>
     </>
   );
 }

@@ -172,6 +172,11 @@ describe('the Immich album pick', () => {
     const photos = within(await row.findByRole('list', { name: 'Photos from Trips' }));
     expect(photos.getAllByRole('listitem')).toHaveLength(3);
     expect(row.getByText('Photos from Trips')).toBeVisible();
+    // The photos sit between the pick and Save, so the album is seen before it is chosen.
+    const save = row.getByRole('button', { name: 'Save' });
+    expect(photos.getAllByRole('listitem')[0]?.compareDocumentPosition(save) ?? 0).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
     const images = photos.getAllByRole('presentation', { hidden: true });
     for (const image of images) {
       expect(image).toHaveAttribute('alt', '');
@@ -197,8 +202,7 @@ describe('the Immich album pick', () => {
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
     expect(row.queryByRole('combobox')).toBeNull();
-    // The album's id is not part of the address.
-    expect(row.getByText('https://photos.test')).toBeVisible();
+    // The album's id is said nowhere on the card.
     expect(row.queryByText(/a-1/)).toBeNull();
     await userEvent.click(await row.findByRole('button', { name: 'Change' }));
     expect(await row.findByRole('combobox', { name: /Pick an album/ })).toBeVisible();

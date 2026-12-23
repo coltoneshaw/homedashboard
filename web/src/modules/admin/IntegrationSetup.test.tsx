@@ -1,0 +1,344 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { refuse, renderUi, stubApi } from '@/test/renderUi';
+import {
+  integration,
+  integrationChoice,
+  integrationField,
+  integrationSecret,
+} from '@/test/wireFixtures';
+import { AdminPage } from './AdminPage';
+
+const TYPED = 'made-up-key-value';
+const ENV_LINE = 'Set on the server. It cannot be changed here.';
+const OFF_LINE = 'Keys cannot be typed on this server yet.';
+const noSeal = { canType: false, cannotTypeBecause: 'noSealKey' as const };
+const held = {
+  isSet: true,
+  source: 'environment' as const,
+  canType: false,
+  cannotTypeBecause: 'environment' as const,
+};
+
+function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = []) {
+  let kept = integration(overrides);
+  stubApi({
+    'GET /modules': () => ({ modules: [] }),
+    'GET /integrations': () => ({ integrations: [kept] }),
+    'GET /integrations/{key}/fields/{field}/choices': ({ path }) => ({
+      choices: [
+        integrationChoice({ value: `${path['field']}-1`, label: `One of ${path['field']}` }),
+        integrationChoice({ value: `${path['field']}-2`, label: `Two of ${path['field']}` }),
+      ],
+    }),
+    'PUT /integrations/{key}': ({ body }) => {
+      writes.push(['settings', body.settings]);
+      kept = {
+        ...kept,
+        fields: kept.fields.map((f) => ({ ...f, value: body.settings[f.key] ?? f.value })),
+      };
+      return kept;
+    },
+    'PUT /integrations/{key}/secrets/{name}': ({ path, body }) => {
+      writes.push(['secret', path['name'], body.value]);
+    },
+    'DELETE /integrations/{key}/secrets/{name}': ({ path }) => {
+      writes.push(['clear', path['name']]);
+    },
+  });
+  return renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+}
+
+describe('the card says what is missing once and offers one button', () => {
+  it.each([
+    {
+      case: 'an address and a key missing',
+      state: 'needs_setup' as const,
+      fields: [integrationField({ value: '', label: 'Mealie address' })],
+      secrets: [integrationSecret({ label: 'API token' })],
+      says: 'Needs Mealie address and API token.',
+      button: 'Set up',
+    },
+    {
+      case: 'only the key missing',
+      state: 'needs_setup' as const,
+      fields: [integrationField({ label: 'Mealie address' })],
+      secrets: [integrationSecret({ label: 'API token' })],
+      says: 'Needs API token.',
+      button: 'Set up',
+    },
+    {
+      case: 'everything set',
+      state: 'connected' as const,
+      fields: [integrationField()],
+      secrets: [integrationSecret({ isSet: true, source: 'typed' })],
+      says: undefined,
+      button: 'Edit',
+    },
+  ])('for $case', async ({ state, fields, secrets, says, button }) => {
+    show({ state, fields, secrets });
+    const row = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
+    expect(await row.findByRole('button', { name: button })).toBeVisible();
+    if (says) expect(row.getAllByText(says)).toHaveLength(1);
+    else expect(row.queryByText(/^Needs /)).toBeNull();
+    // No address row, no keys block and no box of names on the card.
+    expect(row.queryByText('Keys')).toBeNull();
+    expect(row.queryByRole('textbox')).toBeNull();
+    expect(row.queryByText(/INTEGRATION_/)).toBeNull();
+  });
+});
+
+describe('the one dialog', () => {
+  it('draws every choice field with its own list, a None for an optional one, and a failed list on its own field', async () => {
+    show({
+      state: 'ready',
+      fields: [
+        integrationField({
+          key: 'a',
+          label: 'First pick',
+          kind: 'choice',
+          value: '',
+          isRequired: false,
+        }),
+        integrationField({
+          key: 'b',
+          label: 'Second pick',
+          kind: 'choice',
+          value: 'b-2',
+          valueName: 'Two of b',
+          isRequired: false,
+        }),
+        integrationField({
+          key: 'c',
+          label: 'Third pick',
+          kind: 'choice',
+          value: '',
+          isRequired: true,
+        }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    for (const label of ['First pick', 'Second pick', 'Third pick']) {
+      expect(await dialog.findByRole('combobox', { name: label })).toBeVisible();
+    }
+    expect(await dialog.findByRole('option', { name: 'One of a' })).toBeVisible();
+    expect(dialog.getByRole('option', { name: 'One of c' })).toBeVisible();
+    // An optional one can be put back to none; a required one cannot.
+    expect(
+      within(dialog.getByRole('combobox', { name: 'First pick' })).getByRole('option', {
+        name: 'None',
+      }),
+    ).toBeVisible();
+    expect(
+      within(dialog.getByRole('combobox', { name: 'Third pick' })).queryByRole('option', {
+        name: 'None',
+      }),
+    ).toBeNull();
+    expect(dialog.getByRole('combobox', { name: 'Second pick' })).toHaveValue('b-2');
+  });
+
+  it('says on that field only that its list could not be had', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            state: 'ready',
+            fields: [
+              integrationField({ key: 'a', label: 'First pick', kind: 'choice', value: '' }),
+              integrationField({ key: 'b', label: 'Second pick', kind: 'choice', value: '' }),
+            ],
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': ({ path }) =>
+        path['field'] === 'a'
+          ? refuse(502, 'The service did not answer.')
+          : { choices: [integrationChoice({ value: 'b-1', label: 'Only b' })] },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByText('First pick: The service did not answer.')).toBeVisible();
+    expect(await dialog.findByRole('option', { name: 'Only b' })).toBeVisible();
+    expect(dialog.queryByText(/Second pick:/)).toBeNull();
+  });
+
+  it('keeps the link address behind a button until it differs from the address', async () => {
+    show({
+      state: 'ready',
+      fields: [
+        integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
+        integrationField({ key: 'publicUrl', label: 'Link address', value: '' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.queryByRole('textbox', { name: /Link address/ })).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'Use a different link address' }));
+    expect(await dialog.findByRole('textbox', { name: /Link address/ })).toBeVisible();
+  });
+
+  it('shows the link address when it differs', async () => {
+    show({
+      state: 'ready',
+      fields: [
+        integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
+        integrationField({ key: 'publicUrl', label: 'Link address', value: 'https://b.test' }),
+      ],
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByRole('textbox', { name: /Link address/ })).toHaveValue(
+      'https://b.test',
+    );
+    expect(dialog.queryByRole('button', { name: 'Use a different link address' })).toBeNull();
+  });
+
+  it.each([
+    {
+      case: 'a key that can be typed, not set',
+      secrets: [{}],
+      env: false,
+      off: false,
+      input: true,
+    },
+    { case: 'a key the environment holds', secrets: [held], env: true, off: false, input: false },
+    { case: 'no seal key on the server', secrets: [noSeal], env: false, off: true, input: false },
+    {
+      case: 'two keys and no seal key, said once',
+      secrets: [noSeal, { name: 'OTHER', label: 'Other key', ...noSeal }],
+      env: false,
+      off: true,
+      input: false,
+    },
+  ])(
+    'for $case: no box of names, the lines only where true, an input only where typing works',
+    async ({ secrets, env, off, input }) => {
+      show({
+        state: 'needs_setup',
+        missingEnv: ['INTEGRATION_HOME_ASSISTANT_TOKEN'],
+        secrets: secrets.map((each) => integrationSecret(each)),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+      const dialog = within(await screen.findByRole('dialog', { name: 'Set up Home Assistant' }));
+      expect(screen.queryByText(/INTEGRATION_/)).toBeNull();
+      expect(dialog.queryAllByText(new RegExp(ENV_LINE)).length > 0).toBe(env);
+      expect(dialog.queryAllByText(OFF_LINE)).toHaveLength(off ? 1 : 0);
+      expect(dialog.queryByLabelText(/API key/) !== null).toBe(input);
+      // A key is never prefilled.
+      if (input) expect(dialog.getByLabelText(/API key/)).toHaveValue('');
+    },
+  );
+
+  it('saves the settings, then the typed key, and leaves the key nowhere', async () => {
+    const writes: unknown[] = [];
+    show(
+      {
+        state: 'needs_setup',
+        fields: [integrationField({ value: '' })],
+        secrets: [integrationSecret()],
+      },
+      writes,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
+    const key = dialog.getByLabelText(/API key/);
+    expect(key).toHaveAttribute('type', 'password');
+    await userEvent.type(key, TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(writes).toEqual([
+        ['settings', { url: 'https://ha.test' }],
+        ['secret', 'API_KEY', TYPED],
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(document.body.textContent).not.toContain(TYPED);
+  });
+
+  it('says exactly what was saved when the key is refused after the settings', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            state: 'needs_setup',
+            fields: [integrationField({ value: '' })],
+            secrets: [integrationSecret({ label: 'API key' })],
+          }),
+        ],
+      }),
+      'PUT /integrations/{key}': ({ body }) =>
+        integration({ fields: [integrationField({ value: body.settings['url'] ?? '' })] }),
+      'PUT /integrations/{key}/secrets/{name}': () =>
+        refuse(422, 'That key has a character it cannot have.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox', { name: /Address/ }), 'https://ha.test');
+    await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText(
+        'The settings were saved. The rest was not saved. That key has a character it cannot have.',
+      ),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toContain(TYPED);
+  });
+
+  it('asks before clearing a typed key, and clears it only on yes', async () => {
+    const writes: unknown[] = [];
+    show(
+      { state: 'connected', secrets: [integrationSecret({ isSet: true, source: 'typed' })] },
+      writes,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
+    const ask = within(await screen.findByRole('dialog', { name: 'Clear the API key?' }));
+    await userEvent.click(ask.getByRole('button', { name: 'Keep it' }));
+    expect(writes).toEqual([]);
+    await userEvent.click(dialog.getByRole('button', { name: 'Clear API key' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Clear the API key?' })).getByRole(
+        'button',
+        { name: 'Clear' },
+      ),
+    );
+    await waitFor(() => {
+      expect(writes).toEqual([['clear', 'API_KEY']]);
+    });
+  });
+
+  it('says which keys an address change cleared', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            secrets: [integrationSecret({ label: 'API key', isSet: true, source: 'typed' })],
+          }),
+        ],
+      }),
+      'PUT /integrations/{key}': () => ({
+        ...integration({ secrets: [integrationSecret({ label: 'API key' })] }),
+        secretsCleared: ['API_KEY'],
+      }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const address = dialog.getByRole('textbox', { name: /Address/ });
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://elsewhere.test');
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Type the key again')).toBeVisible();
+  });
+});
