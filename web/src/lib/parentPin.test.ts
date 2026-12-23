@@ -216,6 +216,34 @@ describe("a write only a parent may make, with a parent's PIN", () => {
   });
 });
 
+describe('when the pad goes away', () => {
+  it('settles a write waiting its turn with its first refusal', async () => {
+    const requests = parentServer();
+    // The pad is asked about the first write and is gone before it answers.
+    let shown = 0;
+    let leave: (() => void) | undefined;
+    holdParentAsk(
+      () =>
+        new Promise<void>((resolve) => {
+          shown += 1;
+          leave = resolve;
+        }),
+    );
+    const first = thrown(api('POST /chores/jobs', { body: job }));
+    const second = thrown(api('POST /chores/jobs', { body: job }));
+    await vi.waitFor(() => {
+      expect(shown).toBe(1);
+    });
+    holdParentAsk();
+    leave?.();
+    const refusal = { status: 403, message: 'This needs a parent.' };
+    await expect(first).resolves.toEqual(refusal);
+    await expect(second).resolves.toEqual(refusal);
+    expect(shown).toBe(1);
+    expect(requests).toEqual([null, null]);
+  });
+});
+
 describe('where a PIN is never asked for or sent', () => {
   // Each server answers the way only a parent's PIN would undo, and keeps what it was sent.
   type Server = (answer: (headers: Headers) => Response) => Stubs;
