@@ -81,12 +81,13 @@ func publicBase(raw string) string {
 }
 
 // editURL is the link to a recipe in Mealie: its page under the address and
-// the household's group slug and the recipe's slug. "" when any is missing.
+// the household's group slug and the recipe's slug, with the slash Mealie's
+// page wants at the end. "" when any is missing.
 func editURL(base, group, slug string) string {
 	if base == "" || group == "" || slug == "" {
 		return ""
 	}
-	return base + "/g/" + url.PathEscape(group) + "/r/" + url.PathEscape(slug)
+	return base + "/g/" + url.PathEscape(group) + "/r/" + url.PathEscape(slug) + "/"
 }
 
 type listOutput struct{ Body wire.MealRecipeList }
