@@ -234,7 +234,16 @@ jobs:
 
       - run: make ui-install
 
-      - run: cd web && yarn playwright install --with-deps chromium
+      # The browser, cached by the lockfile (which pins playwright). The
+      # runner image already has the system libraries chromium needs, so
+      # apt is not run: it was most of the setup time on a slow mirror. A
+      # missing library fails the shard; it never skips a test.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-e2e-browser
 
       - run: make db-up
 

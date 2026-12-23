@@ -264,7 +264,7 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check tools print-tool-versions \
+.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
@@ -476,6 +476,9 @@ ui-shards-check: ## Fail unless the WEB_SHARDS shards together run every test fi
 	  got=$$(for i in $$(seq 1 $(WEB_SHARDS)); do $(YARN) vitest list --filesOnly --shard=$$i/$(WEB_SHARDS); done | sort); \
 	  test "$$got" = "$$all" || { echo "!! the $(WEB_SHARDS) shards do not run each test file exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
 	  echo "==> $(WEB_SHARDS) shards cover $$(echo "$$all" | wc -l) test files"
+
+ui-e2e-browser: ## Download the chromium the browser test drives (the system libraries are the machine's)
+	@cd $(WEB_DIR) && $(YARN) playwright install chromium
 
 # Listing starts no server and no browser, so this runs in web-static.
 ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once
