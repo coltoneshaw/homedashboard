@@ -8667,7 +8667,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8782,7 +8783,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -8853,7 +8855,8 @@
         "x-module": "chores",
         "x-topics": [
           "chores",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -8928,7 +8931,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       },
       "put": {
@@ -9010,7 +9014,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9142,7 +9147,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "stars"
+          "stars",
+          "people"
         ]
       }
     },
@@ -9257,7 +9263,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -9314,7 +9321,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       },
       "put": {
@@ -9386,7 +9394,8 @@
         "x-topics": [
           "chores",
           "todos",
-          "calendar"
+          "calendar",
+          "people"
         ]
       }
     },
@@ -10107,7 +10116,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10236,7 +10246,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10383,7 +10394,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "put": {
@@ -10444,7 +10456,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10591,7 +10604,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10877,7 +10891,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -10933,7 +10948,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       },
       "get": {
@@ -11060,7 +11076,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11227,7 +11244,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -11312,7 +11330,8 @@
         "x-module": "goals",
         "x-topics": [
           "goals",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -12894,7 +12913,8 @@
         "x-event": "module.updated",
         "x-topics": [
           "modules",
-          "todos"
+          "todos",
+          "people"
         ]
       }
     },
@@ -16155,7 +16175,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       },
       "put": {
@@ -16251,7 +16272,8 @@
           "todos",
           "stars",
           "chores",
-          "goals"
+          "goals",
+          "people"
         ]
       }
     },

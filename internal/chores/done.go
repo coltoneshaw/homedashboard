@@ -27,7 +27,7 @@ func (s *Service) registerDoneRoutes(api huma.API) {
 		"Chores", auth.CapParent,
 		kit.Describe("Takes the tick back, on any day, and the stars it earned out of the bank. Answers 409 when "+
 			"those stars are spent. Written to the log with who did it."),
-		kit.Tells(eventUnticked, ID, "todos", "stars")), s.undoTick)
+		kit.Tells(eventUnticked, ID, "todos", "stars", "people")), s.undoTick)
 }
 
 type doneInput struct {

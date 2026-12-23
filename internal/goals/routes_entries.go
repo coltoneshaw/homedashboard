@@ -27,12 +27,12 @@ func (s *Service) registerEntryWrites(api huma.API) {
 		"Log an entry on a goal", tag, auth.CapWall,
 		kit.Describe("Writes one dated fact on one of the goal's numbers. Only someone the number is for may log "+
 			"it, or a parent for anyone; a screen with nobody signed in logs nothing."),
-		kit.Tells("goals.entry.logged", moduleID, "todos")), s.logGoalEntry)
+		kit.Tells("goals.entry.logged", moduleID, "todos", "people")), s.logGoalEntry)
 	huma.Register(api, kit.Op("void-goal-entry", http.MethodDelete, "/goal-entries/{id}",
 		"Void an entry", tag, auth.CapWall,
 		kit.Describe("Takes an entry back: it stays listed, marked, and is not counted. Voiding one already "+
 			"voided answers it as it is."),
-		kit.Tells("goals.entry.voided", moduleID, "todos")), s.voidGoalEntry)
+		kit.Tells("goals.entry.voided", moduleID, "todos", "people")), s.voidGoalEntry)
 }
 
 type logEntryInput struct {

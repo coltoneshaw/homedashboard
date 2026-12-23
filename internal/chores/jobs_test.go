@@ -63,7 +63,7 @@ func TestAddingAJobChecksTheRequest(t *testing.T) {
 		})
 	}
 	events := published()
-	if n := countOf(events, "chores.changed: chores,todos"); n != 5 {
+	if n := countOf(events, "chores.changed: chores,todos,people"); n != 5 {
 		t.Fatalf("published %d chores.changed, want 5: %v", n, events)
 	}
 }

@@ -279,7 +279,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 		if !done {
 			topic = "goals.entry.voided"
 		}
-		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos"}})
+		s.deps.Bus.Publish(ctx, events.Event{Type: topic, Topics: []string{moduleID, "todos", "people"}})
 	}
 	it.todo.Done = done || it.byHand
 	return home.TodoChange{Todo: it.todo}, nil
