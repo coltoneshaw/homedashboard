@@ -2,7 +2,7 @@ import { useNow } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { MealSheet } from '@/shared/ds';
 import { useHave } from './haveStore';
-import { sheetMeal } from './sheetMeal';
+import { prepKey, sheetMeal } from './sheetMeal';
 
 /**
 One day's dinner, full screen: the recipe and what it needs. Its subject is the date.
@@ -17,7 +17,7 @@ export function DinnerSheet({ subject, onClose }: SheetProperties) {
       onClose={onClose}
       onHave={tick}
       onAheadToggle={(isDone) => {
-        if (subject !== undefined) tick(`ahead-${subject}`, isDone);
+        if (subject !== undefined) tick(prepKey(subject, 0), isDone);
       }}
       onSend={() => undefined}
     />

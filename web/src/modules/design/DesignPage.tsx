@@ -389,10 +389,12 @@ export function DesignPage() {
                       photo: fajitas,
                       sides: ['rice', 'guacamole'],
                       note: '30 minutes',
-                      ahead: { note: 'Thaw the chicken', isDone: false },
+                      serveTime: '17:30',
+                      prep: [{ note: 'Thaw the chicken', isDone: false }],
+                      toBuy: { count: 1, firstName: 'limes' },
                     }}
                     onOpen={() => undefined}
-                    onAheadToggle={() => undefined}
+                    onPrepToggle={() => undefined}
                   />
                   <MealCard day="Thu 17" meal={{ title: 'Leftovers', note: 'Nothing to cook' }} />
                   <MealCard day="Sun 20" onPick={() => undefined} />

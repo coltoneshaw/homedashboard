@@ -24,7 +24,7 @@
 // filed as a plain user waits for approval (status 1); filed as the
 // administrator, or with userId in the body, it is approved at once (status 2).
 //
-// The films are twelve real, well-known ones whose title, year, running time
+// The films are fourteen real, well-known ones whose title, year, running time
 // and US certification are facts, and invented ones for the cases a reader has
 // to survive: not rated, an empty certification, no US entry, adult, and no
 // poster. The ids are made up and are not TMDB's. Media statuses are spread

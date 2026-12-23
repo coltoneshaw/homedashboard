@@ -41,19 +41,10 @@ func (s *Service) SetDone(_ context.Context, id string, _ dates.Date, _ bool, _ 
 	return home.TodoChange{}, fmt.Errorf("meals: todo %q: %w", id, store.ErrNotFound)
 }
 
-// Dinners returns one dinner per day in the range.
-func (s *Service) Dinners(context.Context, dates.Date, dates.Date) ([]home.Dinner, error) {
-	return nil, nil
-}
-
-// GetAhead returns the prep step worth doing today, or nil.
+// GetAhead returns the prep step worth doing today, or nil. Nothing is built
+// to say it yet (the ahead steps come with the to-dos).
 func (s *Service) GetAhead(context.Context, dates.Date) (*home.GetAhead, error) {
 	return nil, nil
-}
-
-// PlannedNights counts the dinners planned in a week.
-func (s *Service) PlannedNights(context.Context, dates.Date) (planned, total int, err error) {
-	return 0, 7, nil
 }
 
 // DayTopics are what an open screen reads again when the day changes
