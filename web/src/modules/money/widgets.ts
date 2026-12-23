@@ -158,7 +158,7 @@ function kidEmpty() {
 const KID_EMPTY = { 'GET /money/kid': kidEmpty };
 
 export const kidGoalWidget = defineWidget({
-  id: 'money.kid.goal',
+  id: 'money.kidGoal',
   needs: BUDGET,
   name: 'My saving goal',
   sizes: ['2x2', '2x1', '1x1'],
@@ -169,7 +169,7 @@ export const kidGoalWidget = defineWidget({
   Component: KidGoalTile,
 });
 export const kidSpendingWidget = defineWidget({
-  id: 'money.kid.spending',
+  id: 'money.kidSpending',
   needs: BUDGET,
   name: 'My spending money',
   sizes: ['2x1', '2x2'],
@@ -180,7 +180,7 @@ export const kidSpendingWidget = defineWidget({
   Component: KidSpendingTile,
 });
 export const kidStreakWidget = defineWidget({
-  id: 'money.kid.streak',
+  id: 'money.kidStreak',
   needs: BUDGET,
   name: 'Saving streak',
   sizes: ['1x1', '2x1'],
@@ -191,7 +191,7 @@ export const kidStreakWidget = defineWidget({
   Component: KidStreakTile,
 });
 export const kidDaysWidget = defineWidget({
-  id: 'money.kid.days',
+  id: 'money.kidDays',
   needs: BUDGET,
   name: 'Days left',
   sizes: ['1x1', '2x1'],
@@ -202,7 +202,7 @@ export const kidDaysWidget = defineWidget({
   Component: KidDaysLeftTile,
 });
 export const kidClimbWidget = defineWidget({
-  id: 'money.kid.climb',
+  id: 'money.kidClimb',
   needs: BUDGET,
   name: 'My goal, month by month',
   sizes: ['2x1', '2x2'],
@@ -213,7 +213,7 @@ export const kidClimbWidget = defineWidget({
   Component: KidClimbTile,
 });
 export const kidKeptWidget = defineWidget({
-  id: 'money.kid.kept',
+  id: 'money.kidKept',
   needs: BUDGET,
   name: 'Spending money left over',
   sizes: ['2x1', '2x2'],
@@ -224,7 +224,7 @@ export const kidKeptWidget = defineWidget({
   Component: KidKeptTile,
 });
 export const kidFamilyWidget = defineWidget({
-  id: 'money.kid.family',
+  id: 'money.kidFamily',
   needs: BUDGET,
   name: 'Our family goals',
   sizes: ['4x1', '2x2'],
@@ -235,7 +235,7 @@ export const kidFamilyWidget = defineWidget({
   Component: KidFamilyGoalsTile,
 });
 export const kidBuysWidget = defineWidget({
-  id: 'money.kid.buys',
+  id: 'money.kidBuys',
   needs: BUDGET,
   name: 'Buys this week',
   sizes: ['1x1', '2x1'],
@@ -246,7 +246,7 @@ export const kidBuysWidget = defineWidget({
   Component: KidBuysTile,
 });
 export const kidLastWidget = defineWidget({
-  id: 'money.kid.last',
+  id: 'money.kidLast',
   needs: BUDGET,
   name: 'Make it last',
   sizes: ['1x1', '2x1'],
