@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api';
-import { isZone } from '@/lib/dates';
+import { browserZone, zoneNames } from '@/lib/dates';
 import type { Session, SetupCheck } from '@/lib/wire';
 import { useAdoptSession } from '@/shared/board';
 import { Button, Form, Icon, Panel, personColours, Text, TextLink, Title } from '@/shared/ds';
@@ -39,21 +39,6 @@ pixels whichever way it is held. A screen that cannot say (no size) stays Wall.
 function firstKind(): 'wall' | 'browser' {
   const short = Math.min(screen.width, screen.height);
   return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
-}
-
-/**
-The household's zone as this browser has it, offered first; "UTC" when the
-browser says none.
-*/
-function firstZone(): string {
-  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return isZone(zone) ? zone : 'UTC';
-}
-
-function zoneChoices(): string[] {
-  const zones = Intl.supportedValuesOf('timeZone');
-  const here = firstZone();
-  return zones.includes(here) ? zones : [here, ...zones];
 }
 
 const colours = personColours.map((colour) => colour.value);
@@ -92,7 +77,7 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     kind: 'select',
     key: 'timezone',
     label: 'Time zone',
-    options: zoneChoices,
+    options: zoneNames,
     isSearchable: true,
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
@@ -216,7 +201,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     deviceName: '',
     kind: firstKind(),
     color: personColours[0].value,
-    timezone: firstZone(),
+    timezone: browserZone(),
   }));
   const [done, setDone] = useState<Session>();
   const [isResumed] = useState(wasOnDetails);

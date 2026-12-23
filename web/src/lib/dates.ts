@@ -30,6 +30,23 @@ export function isZone(name: string): boolean {
 }
 
 /**
+The zone this browser is in, or "UTC" when it says none.
+*/
+export function browserZone(): string {
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return isZone(zone) ? zone : 'UTC';
+}
+
+/**
+Every zone name a person can pick, with this browser's own among them.
+*/
+export function zoneNames(): string[] {
+  const zones = Intl.supportedValuesOf('timeZone');
+  const here = browserZone();
+  return zones.includes(here) ? zones : [here, ...zones];
+}
+
+/**
 The zone to write in: the one given, or UTC while there is none yet.
 */
 function zoneOr(name: string): string {
