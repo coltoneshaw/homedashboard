@@ -207,6 +207,13 @@ func getGoal(ctx context.Context, q store.Querier, id int64) (goalRow, error) {
 		`SELECT `+goalColumns+` FROM goals WHERE id = $1`, id)
 }
 
+// listGoalsByIDs reads the goals named, closed or archived included, in id
+// order: one statement however many. An id with no goal gives no row.
+func listGoalsByIDs(ctx context.Context, q store.Querier, ids []int64) ([]goalRow, error) {
+	return store.QueryAll(ctx, q, "list goals by id", scanGoal, `
+		SELECT `+goalColumns+` FROM goals WHERE id = ANY($1::bigint[]) ORDER BY id`, ids)
+}
+
 // listGoalsLive reads every goal live on a day: started, not closed and not
 // archived. Whether its container is put away is the tree's to answer, not
 // this query's.
