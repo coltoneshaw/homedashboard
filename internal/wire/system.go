@@ -259,6 +259,17 @@ type IntegrationField struct {
 	Value string `json:"value"`
 	// IsRequired means the integration is not set up without it.
 	IsRequired bool `json:"isRequired"`
+	// IsLink is true when Value is a link address a parent copies or opens.
+	// Always sent.
+	IsLink bool `json:"isLink"`
+	// IsAddress is true when Value says where the integration's keys are
+	// sent. Changing it clears the keys typed in Admin and asks for the PIN.
+	// Always sent.
+	IsAddress bool `json:"isAddress"`
+	// IsPickedAlone is true for a choice that is checked against the system
+	// with what is kept now, so it is refused in the same save as a new
+	// address or a key. Save it on its own. Always sent.
+	IsPickedAlone bool `json:"isPickedAlone"`
 	// Kind is text for something typed, or choice for one of a list the
 	// outside system gives, asked for when the settings are opened.
 	Kind string `json:"kind" enum:"text,choice" tstype:"'text' | 'choice'"`

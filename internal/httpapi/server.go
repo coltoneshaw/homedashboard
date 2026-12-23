@@ -82,6 +82,8 @@ type Server struct {
 	auth *auth.Service
 	// api is set by Handler; tests walk its OpenAPI document.
 	api huma.API
+	// tests limits POST /integrations/{key}/test.
+	tests testLimit
 	// ui overrides the embedded bundle.
 	ui fs.FS
 	// draining is set when the process has been told to stop: readiness
