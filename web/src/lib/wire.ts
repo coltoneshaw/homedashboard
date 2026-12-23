@@ -753,6 +753,16 @@ export interface ChoreTrip extends ChoreTripInput {
 export interface ChoreTrips {
   trips: ChoreTrip[];
 }
+/**
+ * TodoTickInput is the request body for ticking a to-do.
+ */
+export interface TodoTickInput {
+  /**
+   * PersonID is who the tick is for, when a parent ticks on another
+   * person's page. A signed-in person may name only themselves.
+   */
+  personId?: number /* int64 */;
+}
 
 //////////
 // source: claims.go

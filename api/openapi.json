@@ -7347,6 +7347,17 @@
         ],
         "type": "object"
       },
+      "TodoTickInput": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TomorrowPlan": {
         "additionalProperties": false,
         "properties": {
@@ -15951,7 +15962,7 @@
         ]
       },
       "put": {
-        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor today, unless a parent asks for an earlier day (422 otherwise).",
+        "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves.",
         "operationId": "complete-todo",
         "parameters": [
           {
@@ -15993,6 +16004,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodoTickInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

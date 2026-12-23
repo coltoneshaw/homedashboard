@@ -40,7 +40,7 @@ func (f *fakeTodos) Todos(_ context.Context, q home.TodoQuery) ([]home.Todo, err
 	return f.todos, nil
 }
 
-func (f *fakeTodos) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal) (home.TodoChange, error) {
+func (f *fakeTodos) SetDone(_ context.Context, id string, on dates.Date, done bool, by auth.Principal, _ int64) (home.TodoChange, error) {
 	f.ticks = append(f.ticks, fakeTick{id, on.String(), done, by.Kind})
 	if f.refuse != "" && !done {
 		return home.TodoChange{}, home.Refused{Msg: f.refuse}
