@@ -115,7 +115,11 @@ export function TaskListBlock({
               onToggle(task.id, isDone);
             }}
             {...detailOf(task)}
-            {...(task.stars ? { aside: <Badge tone="family">{`${task.stars} ★`}</Badge> } : {})}
+            {...(task.stars
+              ? {
+                  aside: <Badge tone={task.isDone ? 'plain' : 'family'}>{`${task.stars} ★`}</Badge>,
+                }
+              : {})}
           />
         ))}
         {count < tasks.length ? (

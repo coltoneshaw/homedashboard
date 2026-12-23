@@ -151,17 +151,35 @@ describe('Up for grabs', () => {
       await screen.findByRole('checkbox', { name: /Return the library books/ }),
     );
     expect(await screen.findByText('Someone already took that one.')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /Return the library books/ })).not.toBeChecked();
   });
 
-  it('takes a done grab back', async () => {
+  it.each<{
+    name: string;
+    who: Who;
+    personId?: number;
+    creditId: number;
+    refusal?: string;
+  }>([
+    { name: "a parent takes back Jo's grab", who: 'parent', creditId: 2 },
+    { name: 'a kid takes back their own grab', who: 'kid', personId: 3, creditId: 3 },
+    {
+      name: "a kid cannot take back Jo's grab",
+      who: 'kid',
+      personId: 3,
+      creditId: 2,
+      refusal: 'You cannot see or change this.',
+    },
+  ])('$name', async ({ who, personId, creditId, refusal }) => {
     const asked: string[] = [];
     show({
+      who,
+      ...(personId !== undefined && { personId }),
       api: {
-        ...withGrabs([choreItem({ id: 7, title: 'Wipe the door', isDone: true, creditId: 2 })]),
+        ...withGrabs([choreItem({ id: 7, title: 'Wipe the door', isDone: true, creditId })]),
         'DELETE /chores/jobs/{id}/done': ({ path }) => {
           asked.push(String(path['id']));
-          return choreTickResult();
+          return refusal ? refuse(403, refusal) : choreTickResult();
         },
       },
     });
@@ -169,6 +187,12 @@ describe('Up for grabs', () => {
     await waitFor(() => {
       expect(asked).toEqual(['7']);
     });
+    const sentences = refusal ? [refusal] : [];
+    for (const sentence of sentences) {
+      expect(await screen.findByText(sentence)).toBeVisible();
+    }
+    // The state is the server's: a refused take back leaves the grab done.
+    expect(screen.getByRole('checkbox', { name: /Wipe the door/ })).toBeChecked();
   });
 
   it('opens every grab full screen', async () => {
