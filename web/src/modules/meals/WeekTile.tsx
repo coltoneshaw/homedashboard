@@ -6,7 +6,7 @@ import { dayWords } from './planDays';
 import { usePlan } from './usePlan';
 
 /**
-The week's dinners, Monday to Sunday, on a board, tonight marked. The tile and its
+The rest of the week's dinners on a board, from tonight to Sunday. The tile and its
 "+N more" open the whole week in a sheet.
 */
 export function WeekTile() {
@@ -17,12 +17,14 @@ export function WeekTile() {
     <QueryState query={plan} errorTitle="Could not load the week's dinners">
       {(days) => (
         <MealWeek
-          days={days.map((day) => ({
-            date: day.date,
-            weekday: dayWords(day.date, today),
-            isToday: day.date === today,
-            ...(day.planned && { dinner: { title: day.title ?? '' } }),
-          }))}
+          days={days
+            .filter((day) => day.date >= today)
+            .map((day) => ({
+              date: day.date,
+              weekday: dayWords(day.date, today),
+              isToday: day.date === today,
+              ...(day.planned && { dinner: { title: day.title ?? '' } }),
+            }))}
           onOpen={() => {
             open(WEEK_SHEET, today);
           }}

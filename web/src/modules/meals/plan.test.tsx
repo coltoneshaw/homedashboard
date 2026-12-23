@@ -164,7 +164,7 @@ describe('Dinners this week', () => {
     ['Sun', 'Not planned'],
   ];
 
-  it('lists Monday to Sunday', async () => {
+  it('lists tonight to Sunday', async () => {
     renderModule(weekHost, {
       at: '/week',
       beside: [mealsModule],
@@ -177,7 +177,7 @@ describe('Dinners this week', () => {
     expect(drawn).toEqual(rows);
   });
 
-  it('marks tonight where it falls in the week', async () => {
+  it('starts at tonight and runs to Sunday', async () => {
     renderModule(weekHost, {
       at: '/week',
       beside: [mealsModule],
@@ -186,11 +186,12 @@ describe('Dinners this week', () => {
         'GET /meals/plan': planStub(week),
       },
     });
-    await screen.findByText('Crock pot pulled pork');
+    await screen.findByText('Tacos');
     const drawn = screen
       .getAllByText(/^(Tonight|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/)
       .map((day) => day.textContent);
-    expect(drawn).toEqual(['Mon', 'Tue', 'Tonight', 'Thu', 'Fri', 'Sat', 'Sun']);
+    // Days already gone are not rows in the tile: the first is tonight.
+    expect(drawn).toEqual(['Tonight', 'Thu', 'Fri', 'Sat', 'Sun']);
   });
 
   it('asks the server for the household week, Monday to Sunday', async () => {
