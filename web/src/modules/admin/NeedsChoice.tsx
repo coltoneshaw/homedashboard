@@ -17,6 +17,9 @@ export function ChoiceSave({
   options,
   isSearchable = false,
   current = '',
+  isSameBlocked = false,
+  loadError,
+  onSaved,
   busyWords,
   onCancel,
   children,
@@ -26,8 +29,13 @@ export function ChoiceSave({
   label: string;
   options: readonly { value: string; label: string }[];
   isSearchable?: boolean;
-  // What is picked now: Save stays off until another is chosen.
+  // What is picked now. Where `isSameBlocked`, Save stays off until another is chosen.
   current?: string;
+  isSameBlocked?: boolean;
+  // Why the list could not be had, said where a refused save is said.
+  loadError?: string | undefined;
+  // Called once the server has kept the pick.
+  onSaved?: () => void;
   // Said while the server saves, when saving takes a moment.
   busyWords?: string;
   onCancel?: () => void;
@@ -46,15 +54,19 @@ export function ChoiceSave({
         onChange={(next) => {
           setPicked(next[field]);
         }}
-        error={set.error?.message}
+        error={set.error?.message ?? loadError}
         isBusy={set.isPending}
-        isDisabled={value === '' || value === current}
+        isDisabled={value === '' || (isSameBlocked && value === current)}
         {...(onCancel && { onCancel })}
         onSubmit={(next) => {
-          set.mutate({
-            key: integration.key,
-            settings: { ...kept, [field]: next[field] ?? '' },
-          });
+          set.mutate(
+            { key: integration.key, settings: { ...kept, [field]: next[field] ?? '' } },
+            {
+              onSuccess: () => {
+                onSaved?.();
+              },
+            },
+          );
         }}
       />
       {busyWords !== undefined && set.isPending ? (
@@ -89,12 +101,8 @@ export function NeedsChoice({ integration }: { integration: Integration }) {
         options={options}
         isSearchable={options.length > 8}
         current={current}
+        loadError={choices.error?.message}
       />
-      {choices.error ? (
-        <Text size="sm" tone="attention" role="alert">
-          {choices.error.message}
-        </Text>
-      ) : null}
       {options.length === 0 && choices.isSuccess ? (
         <Text size="sm" tone="quiet">
           Nothing to pick from.

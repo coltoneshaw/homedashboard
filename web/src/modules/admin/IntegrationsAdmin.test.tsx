@@ -657,6 +657,35 @@ describe('IntegrationsAdmin', () => {
     expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('keeps Save on for the budget that is shown, and says why the list failed', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({
+                key: 'budget',
+                label: 'Budget',
+                value: 'last-used',
+                kind: 'choice',
+              }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => refuse(502, 'YNAB did not answer.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText('YNAB did not answer.')).toBeVisible();
+    expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
   it('shows no picker for an integration that waits for nothing', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),

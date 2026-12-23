@@ -56,14 +56,81 @@ describe('the Immich album pick', () => {
     expect(row.queryByRole('combobox')).toBeNull();
   });
 
-  it('is not offered before Immich is set up', async () => {
+  it.each(['needs_setup', 'needs_connecting', 'ready'] as const)(
+    'is not offered, and asks Immich nothing, while the card is %s',
+    async (state) => {
+      let asked = 0;
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /integrations': () => ({ integrations: [immich({ state })] }),
+        'GET /integrations/immich/albums': () => {
+          asked += 1;
+          return idleAlbums();
+        },
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
+      expect(row.queryByText('Album')).toBeNull();
+      expect(asked).toBe(0);
+    },
+  );
+
+  it('is offered on a card that is failing, to pick another album', async () => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
-      'GET /integrations': () => ({ integrations: [immich({ state: 'needs_setup' })] }),
+      'GET /integrations': () => ({
+        integrations: [
+          immich({
+            state: 'failing',
+            failure: 'The album was not found in Immich. Pick one in Admin.',
+          }),
+        ],
+      }),
+      'GET /integrations/immich/albums': () => idleAlbums(),
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
     const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
-    expect(row.queryByText('Album')).toBeNull();
+    expect(await row.findByRole('combobox', { name: /Pick an album/ })).toBeVisible();
+  });
+
+  it('shows why the list could not be had', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [immich()] }),
+      'GET /integrations/immich/albums': () => refuse(500, 'Could not ask Immich.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
+    expect(await row.findByRole('alert')).toBeVisible();
+    expect(row.queryByRole('combobox')).toBeNull();
+  });
+
+  it('goes back to the name and Change after another album is saved', async () => {
+    let kept = immich({ album: 'a-1' });
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [kept] }),
+      'GET /integrations/immich/albums': () =>
+        idleAlbums({ albums: [idleAlbum(), idleAlbum({ id: 'a-2', name: 'Trips', count: 40 })] }),
+      'GET /integrations/immich/albums/{id}/preview': () => idlePreview(),
+      'PUT /integrations/{key}': () => {
+        kept = immich({ album: 'a-2' });
+        return kept;
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Immich' }));
+    await userEvent.click(await row.findByRole('button', { name: 'Change' }));
+    // The album that is picked now cannot be saved again.
+    expect(await row.findByRole('combobox', { name: /Pick an album/ })).toBeVisible();
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.click(row.getByRole('combobox', { name: /Pick an album/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Trips (40)', hidden: true }));
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(row.queryByRole('combobox')).toBeNull();
+    });
+    expect(row.getByRole('button', { name: 'Change' })).toBeVisible();
   });
 
   it('says there are more albums than are listed', async () => {

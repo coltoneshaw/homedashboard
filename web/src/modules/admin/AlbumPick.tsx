@@ -87,9 +87,12 @@ export function AlbumPick({ integration }: { integration: Integration }) {
   const field = integration.fields.find((each) => each.key === ALBUM);
   const [isChanging, setIsChanging] = useState(false);
   const isPicked = (field?.value ?? '') !== '';
-  const isOpen = field !== undefined && (!isPicked || isChanging);
+  // Only once Immich is set up and has been tried: the step comes after the
+  // address and key are saved. A failing card keeps it, to pick again.
+  const isReady = integration.state === 'connected' || integration.state === 'failing';
+  const isOpen = isReady && field !== undefined && (!isPicked || isChanging);
   const albums = useImmichAlbums(isOpen);
-  if (field === undefined || integration.state === 'needs_setup') return null;
+  if (field === undefined || !isReady) return null;
   const heard = albums.data;
   const options = (heard?.albums ?? []).map((album) => ({
     value: album.id,
@@ -153,6 +156,10 @@ export function AlbumPick({ integration }: { integration: Integration }) {
                 options={options}
                 isSearchable
                 current={field.value}
+                isSameBlocked
+                onSaved={() => {
+                  setIsChanging(false);
+                }}
                 busyWords="Saving. Immich is being read."
                 {...(isPicked && {
                   onCancel: () => {
