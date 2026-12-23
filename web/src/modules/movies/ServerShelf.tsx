@@ -4,6 +4,7 @@ import type { Film } from '@/lib/wire';
 import { useFamily, useOpenSheet } from '@/shared/board';
 import { FitList, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { AnswerButtons } from './AnswerButtons';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
 import { ageWords } from './filmWords';
@@ -121,25 +122,28 @@ export function QueueRow({ film }: { film: Film }) {
   const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
   const askedBy = asker?.name ?? film.askedByName;
   return (
-    <UnstyledButton
-      w="100%"
-      aria-label={film.title}
-      onClick={() => {
-        open(FILM, String(film.id));
-      }}
-    >
-      <Group gap="sm" wrap="nowrap">
-        {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}
-        <Stack gap={0} style={{ minWidth: 0 }}>
-          <Text kind="strong" lineClamp={2}>
-            {film.title}
-          </Text>
-          <Text size="sm" tone="quiet">
-            {queueLine(film, askedBy)}
-          </Text>
-        </Stack>
-      </Group>
-    </UnstyledButton>
+    <Stack gap="xs">
+      <UnstyledButton
+        w="100%"
+        aria-label={film.title}
+        onClick={() => {
+          open(FILM, String(film.id));
+        }}
+      >
+        <Group gap="sm" wrap="nowrap">
+          {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}
+          <Stack gap={0} style={{ minWidth: 0 }}>
+            <Text kind="strong" lineClamp={2}>
+              {film.title}
+            </Text>
+            <Text size="sm" tone="quiet">
+              {queueLine(film, askedBy)}
+            </Text>
+          </Stack>
+        </Group>
+      </UnstyledButton>
+      <AnswerButtons film={film} size="sm" />
+    </Stack>
   );
 }
 
