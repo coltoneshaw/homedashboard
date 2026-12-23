@@ -121,6 +121,7 @@ function Rows({ rows }: { rows: readonly Row[] }) {
       onMore={() => {
         void navigate('/chores');
       }}
+      isTight
     >
       {(row) => (
         <Group wrap="nowrap" gap="md">
