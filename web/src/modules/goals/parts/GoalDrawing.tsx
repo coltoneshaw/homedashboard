@@ -184,7 +184,7 @@ function Drawn({
       );
     }
     case 'list': {
-      if (steps.length > 0) return <StepLines steps={steps} most={steps.length} />;
+      if (steps.length > 0) return <StepLines steps={steps} />;
       // A checklist the reader's list did not bring the steps of: how far it is, from the same server number.
       if (goal.shape === 'steps') {
         return <PaceBar value={percent} {...pace} label={label} size={size} {...tint} />;

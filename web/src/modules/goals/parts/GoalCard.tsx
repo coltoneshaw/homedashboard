@@ -24,6 +24,11 @@ interface GoalCardContentProperties {
   The goal's drawing: a GoalDrawing.
   */
   children: ReactNode;
+  /**
+  Holds the title to one line when the tile has no room for more. Only with
+  `onOpen`: the whole tile opens the goal, where the title is whole.
+  */
+  isTitleShort?: boolean;
 }
 
 /**
@@ -37,9 +42,11 @@ export function GoalCardContent({
   standing,
   onOpen,
   children,
+  isTitleShort = false,
 }: GoalCardContentProperties) {
+  const isShort = isTitleShort && onOpen !== undefined;
   const heading = (
-    <Title order={4} lineClamp={2}>
+    <Title order={4} lineClamp={isShort ? 1 : 2} isWholeOnTap={isShort}>
       {title}
     </Title>
   );
@@ -94,7 +101,6 @@ export function GoalCard({ goal, track, size, ...content }: GoalCardProperties) 
     <Tile
       label={goal.containerPath.at(-1)?.name ?? ''}
       tone={content.owners.length === 0 ? 'sun' : 'plain'}
-      isLabelWrapping
       {...(size ? { size } : {})}
       actions={<GoalStatus track={track} />}
     >
