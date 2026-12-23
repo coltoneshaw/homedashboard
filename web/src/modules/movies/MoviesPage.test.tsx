@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { MoviesPage } from './MoviesPage';
 
@@ -61,5 +61,65 @@ describe('MoviesPage', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Not this one' }));
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
     expect(screen.getByRole('button', { name: /Not this one.*Otters in Orbit/ })).toBeVisible();
+  });
+});
+
+/*
+jsdom has no layout, so this draws one: a list is `room` tall, a poster 40
+tall, one under another, and the "+N more" line 24 with an 8 gap.
+*/
+function layout(room: number) {
+  const rowsRoom = (rows: Element) =>
+    Math.max(0, room - (rows.nextElementSibling?.hasAttribute('data-more') ? 32 : 0));
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const parent = this.parentElement;
+    if (parent && this.dataset['more'] !== undefined) {
+      const rows = this.previousElementSibling;
+      const top = rows ? rowsRoom(rows) + 8 : 0;
+      return { top, bottom: top + 24, height: 24 } as DOMRect;
+    }
+    if (parent && this.getAttribute('role') === 'listitem') {
+      const place = [...parent.children].indexOf(this);
+      return { top: place * 40, bottom: place * 40 + 40, height: 40 } as DOMRect;
+    }
+    const height = this.getAttribute('role') === 'list' ? rowsRoom(this) : room;
+    return { top: 0, bottom: height, height } as DOMRect;
+  });
+}
+
+describe('the shelves in a short tile', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { shelf: 'Ready to watch at home', kept: 2, line: '+4 more', room: 2 * 40 + 8 + 24 },
+    { shelf: 'New releases', kept: 2, line: '+4 more', room: 2 * 40 + 8 + 24 },
+    { shelf: 'Ready to watch at home', kept: 0, line: '6 films', room: 24 },
+    { shelf: 'New releases', kept: 0, line: '6 films', room: 24 },
+  ])('shows $kept whole posters and "$line" on $shelf', ({ shelf, kept, line, room }) => {
+    layout(room);
+    renderUi(<MoviesPage />, { route: '/movies' });
+    const list = screen.getByRole('list', { name: shelf });
+    expect(within(list).queryAllByRole('listitem')).toHaveLength(kept);
+    expect(screen.getAllByText(line, { exact: false }).length).toBeGreaterThan(0);
+  });
+
+  it('opens every film on the shelf from the line', async () => {
+    layout(2 * 40 + 8 + 24);
+    renderUi(<MoviesPage />, { route: '/movies' });
+    const homeLine = screen.getAllByRole('button', { name: /Show all 6 films/ }).at(0);
+    expect(homeLine).toBeDefined();
+    if (homeLine) await userEvent.click(homeLine);
+    const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
+    expect(within(sheet).getByRole('button', { name: /The Quiet Harbor/ })).toBeVisible();
+    expect(within(sheet).getAllByRole('button')).toHaveLength(7);
   });
 });

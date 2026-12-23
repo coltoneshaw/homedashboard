@@ -79,9 +79,7 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
         </Center>
         {isPictureOnly ? null : (
           <Stack gap={0}>
-            <Title order={4} lineClamp={2}>
-              {film.title}
-            </Title>
+            <Title order={4}>{film.title}</Title>
             <Text size="sm" tone="quiet">
               {film.rating}
             </Text>

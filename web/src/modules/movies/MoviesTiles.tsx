@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Dialog,
+  FitList,
   Panel,
   PersonAvatar,
   Sheet,
@@ -28,8 +29,6 @@ The id a film's sheet goes by. Its subject is the film's id.
 */
 const FILM = 'movies.film';
 
-const shelfColumns = { base: 2, xs: 3, lg: 6 } as const;
-
 /**
 The film for Friday's family movie night, and changing it.
 */
@@ -45,8 +44,8 @@ export function FridayTile() {
     <>
       <Tile label="Family movie night" hint="This Friday" tone="sun" isRaised>
         {friday ? (
-          <Group gap="lg" wrap="nowrap" align="stretch" flex={1}>
-            <Box flex="0 0 42%">
+          <Group gap="md" wrap="nowrap" align="stretch" flex={1}>
+            <Box flex={{ base: '0 1 30%', xs: '0 1 42%' }} miw={0}>
               <Poster
                 film={friday}
                 isPictureOnly
@@ -200,27 +199,50 @@ export function SearchTile() {
   );
 }
 
-function Shelf({ films }: { films: readonly Film[] }) {
-  const { search, fridayId, stateOf } = useMovies();
+type ShelfKey = 'home' | 'new';
+
+const shelfNames = { home: 'Ready to watch at home', new: 'New releases' } as const;
+
+/**
+The id a shelf's full list goes by. Its subject is the shelf, home or new.
+*/
+const SHELF = 'movies.shelf';
+
+function PosterFor({ film }: { film: Film }) {
+  const { fridayId, stateOf } = useMovies();
   const { open } = useOpenSheet();
+  const word = film.id === fridayId ? 'Friday' : stateWord(stateOf(film));
+  return (
+    <Poster
+      film={film}
+      {...(word ? { word } : {})}
+      onPress={() => {
+        open(FILM, film.id);
+      }}
+    />
+  );
+}
+
+function Shelf({ shelf }: { shelf: ShelfKey }) {
+  const { search, found, stateOf } = useMovies();
+  const { open } = useOpenSheet();
+  const films = found.filter((film) => film.shelf === shelf);
   return films.length === 0 ? (
     <Text tone="quiet">{`Nothing here called "${search.trim()}".`}</Text>
   ) : (
-    <SimpleGrid cols={shelfColumns} spacing="md" flex={1} style={{ gridAutoRows: '1fr' }}>
-      {films.map((film) => {
-        const word = film.id === fridayId ? 'Friday' : stateWord(stateOf(film));
-        return (
-          <Poster
-            key={film.id}
-            film={film}
-            {...(word ? { word } : {})}
-            onPress={() => {
-              open(FILM, film.id);
-            }}
-          />
-        );
-      })}
-    </SimpleGrid>
+    <FitList
+      label={shelfNames[shelf]}
+      noun="films"
+      items={films}
+      keyOf={(film) => film.id}
+      isCards
+      signature={films.map((film) => `${film.id}:${stateWord(stateOf(film))}`).join(',')}
+      onMore={() => {
+        open(SHELF, shelf);
+      }}
+    >
+      {(film) => <PosterFor film={film} />}
+    </FitList>
   );
 }
 
@@ -228,10 +250,9 @@ function Shelf({ films }: { films: readonly Film[] }) {
 What is ready to watch at home.
 */
 export function HomeShelfTile() {
-  const { found } = useMovies();
   return (
-    <Tile label="Ready to watch at home" hint="Tap a film">
-      <Shelf films={found.filter((film) => film.shelf === 'home')} />
+    <Tile label="Ready to watch at home" hint="Tap a film" isLabelWrapping>
+      <Shelf shelf="home" />
     </Tile>
   );
 }
@@ -240,11 +261,28 @@ export function HomeShelfTile() {
 New releases the children can ask for.
 */
 export function NewShelfTile() {
-  const { found } = useMovies();
   return (
-    <Tile label="New releases" hint="Tap one to ask for it">
-      <Shelf films={found.filter((film) => film.shelf === 'new')} />
+    <Tile label="New releases" hint="Tap one to ask for it" isLabelWrapping>
+      <Shelf shelf="new" />
     </Tile>
+  );
+}
+
+/**
+Every film on a shelf, for when its tile has room for only some.
+*/
+export function ShelfSheet({ subject, onClose }: SheetProperties) {
+  const { found } = useMovies();
+  const shelf: ShelfKey | undefined = subject === 'home' || subject === 'new' ? subject : undefined;
+  const films = shelf ? found.filter((film) => film.shelf === shelf) : [];
+  return (
+    <Sheet isOpen={shelf !== undefined} onClose={onClose} title={shelf ? shelfNames[shelf] : ''}>
+      <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
+        {films.map((film) => (
+          <PosterFor key={film.id} film={film} />
+        ))}
+      </SimpleGrid>
+    </Sheet>
   );
 }
 
