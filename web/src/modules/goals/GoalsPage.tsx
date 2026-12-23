@@ -2,7 +2,7 @@ import { Box, Menu } from '@mantine/core';
 import { IconDots } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { ArrangeButton, Board, Page, useFamily, useSession } from '@/shared/board';
+import { ArrangeButton, Board, Page, useFamily, useShouldShowParentButtons } from '@/shared/board';
 import { Button, Icon, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
@@ -43,7 +43,7 @@ export function GoalsPage() {
   const [isArranging, setIsArranging] = useState(false);
   // Someone who may no longer arrange (a parent who signed out) is not left arranging.
   const isArrangingNow = isArranging && layout.canArrange;
-  const session = useSession();
+  const isShowingParentButtons = useShouldShowParentButtons();
   const [isAdding, setIsAdding] = useState(false);
   return (
     <Page
@@ -55,7 +55,7 @@ export function GoalsPage() {
       }}
       actions={
         <>
-          {session.data?.canAdmin ? (
+          {isShowingParentButtons ? (
             <Button
               onClick={() => {
                 setIsAdding(true);

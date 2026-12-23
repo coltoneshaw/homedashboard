@@ -85,8 +85,12 @@ function GoalFormBody({ goal, owners = [], onClose, onDeleted }: GoalFormDialogP
       error={(remove.error ?? attempt.error)?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
+      // Delete is drawn only where the server says this reader manages the goal.
+      // Not offering it at a bare wall is a choice about what a shared screen
+      // shows (a permanent delete is not one prompt away), not a gate: the
+      // server is the judge and would take a parent's PIN for it.
       footStart={
-        goal ? (
+        goal?.can.canManage ? (
           <>
             <Button
               kind="soft-danger"

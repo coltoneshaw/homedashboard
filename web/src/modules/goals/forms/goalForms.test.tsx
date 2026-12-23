@@ -41,13 +41,22 @@ describe('Add goal', () => {
     { who: 'parent', at: '/goals', isShown: true },
     { who: 'parent', at: '/goals/3', isShown: true },
     { who: 'kid', at: '/goals', isShown: false },
-    { who: 'wall', at: '/goals', isShown: false },
+    { who: 'kid', at: '/goals/3', isShown: false },
+    { who: 'wall', at: '/goals', isShown: true },
+    { who: 'wall', at: '/goals/3', isShown: true },
   ] as const)('is $isShown for a $who at $at', async ({ who, at, isShown }) => {
     renderModule(goalsModule, { at, who, api: goalsStubs() });
     await screen.findByRole('heading', { name: /Goals|goals/ });
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Add goal' }) !== null).toBe(isShown);
+    if (isShown) {
+      expect(await screen.findByRole('button', { name: 'Add goal' })).toBeVisible();
+      return;
+    }
+    // A parent's or a wall's button comes with the session: give it the time
+    // that takes, so a kid's missing one is not just early.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
     });
+    expect(screen.queryByRole('button', { name: 'Add goal' })).toBeNull();
   });
 
   it('makes a goal for the whole family from the home page', async () => {
@@ -339,7 +348,7 @@ function sheetServer(can: { canManage: boolean }, state: 'active' | 'closed' = '
 describe('the goal sheet', () => {
   it.each([
     { name: 'a parent', canManage: true },
-    { name: 'a kid or the bare wall', canManage: false },
+    { name: 'a reader who may not, with no session here', canManage: false },
   ])('shows Edit and End goal only to $name when $canManage', async ({ canManage }) => {
     stubApi(sheetServer({ canManage }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
