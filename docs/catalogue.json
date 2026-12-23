@@ -1211,7 +1211,7 @@
           "label": "Tasks"
         }
       ],
-      "hasAttention": true
+      "hasAttention": false
     },
     {
       "id": "basics",

@@ -1,9 +1,14 @@
 import { defineWidget, noSettings } from '@/shared/board';
 import { sampleCards } from './cardFixtures';
-import { MyDayTile, QuickTodosTile, WhatsNextTile } from './MineTiles';
-import { PersonTile } from './PersonTile';
+import { MyDayTile, QuickTodosPreview, QuickTodosTile, WhatsNextTile } from './MineTiles';
+import { PersonPreview, PersonTile } from './PersonTile';
 
 const PERSON_TILE = 'me.person';
+
+/**
+What the server sends when there is nothing to do.
+*/
+const noTodos = { 'GET /todos': () => ({ date: '2026-12-14', items: [] }) };
 
 const choices = sampleCards.map((card) => ({
   id: `${PERSON_TILE}:${card.id}`,
@@ -30,6 +35,8 @@ export const personWidget = defineWidget({
   parse: parsePerson,
   useChoices: () => choices,
   Component: PersonTile,
+  Preview: PersonPreview,
+  emptyState: noTodos,
 });
 
 export const myDayWidget = defineWidget({
@@ -57,4 +64,6 @@ export const quickTodosWidget = defineWidget({
   isPersonal: true,
   parse: noSettings,
   Component: QuickTodosTile,
+  Preview: QuickTodosPreview,
+  emptyState: noTodos,
 });

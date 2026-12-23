@@ -36,6 +36,14 @@ interface PersonCardProperties {
   */
   limit?: number;
   /**
+  How many they have left today, when the server has said. Left out, the rows not done.
+  */
+  left?: number;
+  /**
+  What to say when they have nothing to do at all: "Nothing to do today".
+  */
+  empty?: string;
+  /**
   Opens the person's whole list. With it, their name is a button.
   */
   onOpen?: () => void;
@@ -54,9 +62,11 @@ export function PersonCard({
   goal,
   goalDrawing,
   limit,
+  left: leftToday,
+  empty,
   onOpen,
 }: PersonCardProperties) {
-  const left = todos.filter((todo) => !todo.isDone).length;
+  const left = leftToday ?? todos.filter((todo) => !todo.isDone).length;
   const capped = limit === undefined ? todos : todos.slice(0, limit);
   // What the card has room for, then "+N more" for the rest.
   // Short of room, the goal's drawing goes before a job does (level 1), then its line (level 2).
@@ -92,6 +102,7 @@ export function PersonCard({
         who
       )}
       <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
+        {empty && todos.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
         {shown.map((todo) => (
           <TickRow
             key={todo.id}
