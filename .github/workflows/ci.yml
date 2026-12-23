@@ -20,9 +20,41 @@ jobs:
 
   # The gate is split into jobs that run in parallel. Each runs make targets,
   # so `make check` on a laptop runs the same things in one go. Branch
-  # protection requires `go`, `web`, `image` and `e2e` by name: `go` and `web`
-  # are the summaries below, and fail unless every job they depend on
-  # succeeded.
+  # protection requires `go`, `web`, `image` and `e2e` by name: all four are
+  # the summaries at the bottom, and fail unless every job they depend on
+  # succeeded or was skipped because `changes` said so.
+
+  # Which heavy jobs a pull request needs, from the files it changed against
+  # its merge base (make ci-changes, .github/ci-changes.sh). Anything not on
+  # the script's allow list turns everything on. A push to main or a dispatch
+  # always turns everything on, so a wrong filter is caught there. The static
+  # jobs do not wait for it: they run every time.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go_test: ${{ steps.decide.outputs.go_test }}
+      web_test: ${{ steps.decide.outputs.web_test }}
+      e2e: ${{ steps.decide.outputs.e2e }}
+      image: ${{ steps.decide.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The merge base needs the history of both sides.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: decide
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$HEAD_SHA" ]; then git checkout --quiet --detach "$HEAD_SHA"; fi
+          out=$(make --no-print-directory -s ci-changes CHANGES_BASE="$BASE")
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
+          { echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # No database: formatting, vet, lint, generated types, manifests, that the
   # two test groups are exactly every package, and known vulnerabilities.
@@ -43,13 +75,19 @@ jobs:
 
       - run: make ci-go-static
 
+      # internal/buildtest reads every tracked file, so it runs on every pull
+      # request, here, where no database is needed.
+      - run: make test-static
+
       - run: make vuln
 
   # The Go tests, in two halves. Each starts its own in-memory test Postgres
   # (compose.yaml, test-db) on its own runner, including for the migration
   # round trip with rows in the tables. Group A is GO_TEST_A in the Makefile;
-  # group B is every other package.
+  # group B is every other package but the static group (go-static).
   go-test-a:
+    needs: changes
+    if: needs.changes.outputs.go_test == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -67,6 +105,8 @@ jobs:
       - run: make test-a
 
   go-test-b:
+    needs: changes
+    if: needs.changes.outputs.go_test == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -108,6 +148,8 @@ jobs:
 
   # The unit tests, WEB_SHARDS shards (Makefile). The matrix is the same count.
   web-test:
+    needs: changes
+    if: needs.changes.outputs.web_test == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -132,40 +174,12 @@ jobs:
 
       - run: make ui-test SHARD=${{ matrix.shard }}/4
 
-  # The required checks. always() so a failed, cancelled or skipped job turns
-  # this red instead of leaving it skipped, which a required check would
-  # count as passing.
-  go:
-    needs: [go-static, go-test-a, go-test-b]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "results: $RESULTS"
-          for r in $RESULTS; do
-            [ "$r" = success ] || { echo "::error::a Go job did not succeed ($r)"; exit 1; }
-          done
-          [ "$(echo $RESULTS | wc -w)" = 3 ] || { echo "::error::expected 3 Go jobs"; exit 1; }
-
-  web:
-    needs: [web-static, web-test]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - env:
-          STATIC: ${{ needs.web-static.result }}
-          TEST: ${{ needs.web-test.result }}
-        run: |
-          echo "web-static: $STATIC, web-test: $TEST"
-          [ "$STATIC" = success ] || { echo "::error::web-static did not succeed"; exit 1; }
-          [ "$TEST" = success ] || { echo "::error::a web-test shard did not succeed"; exit 1; }
-
   # The browser test at wall, laptop and phone size (web/playwright.config.ts).
   # It needs the real binary and a Postgres, so it is its own job. The
   # screenshots of each size are uploaded for a reviewer to attach to a PR.
-  e2e:
+  e2e-test:
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -208,6 +222,8 @@ jobs:
   # compose project and free ports. On a failure the containers' logs are in
   # the job's output, with the secrets removed.
   compose:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -220,7 +236,9 @@ jobs:
 
       - run: make compose-smoke
 
-  image:
+  image-build:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -246,3 +264,99 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: false
           build-args: VERSION=${{ github.sha }}
+
+  # The required checks. always() so a failed, cancelled or skipped job turns
+  # these red instead of leaving them skipped, which a required check would
+  # count as passing. Each job is checked by name against what `changes`
+  # decided: one it said to run must have succeeded, and one it said to skip
+  # must have been skipped. If `changes` did not succeed, or said neither true
+  # nor false, the summary fails.
+  go:
+    needs: [changes, go-static, go-test-a, go-test-b]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.go_test }}
+          STATIC: ${{ needs.go-static.result }}
+          TEST_A: ${{ needs.go-test-a.result }}
+          TEST_B: ${{ needs.go-test-b.result }}
+        run: |
+          echo "changes: $DECIDED (go_test=$RUN_TESTS); go-static: $STATIC, go-test-a: $TEST_A, go-test-b: $TEST_B"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want go-static "$STATIC" true
+          want go-test-a "$TEST_A" "$RUN_TESTS"
+          want go-test-b "$TEST_B" "$RUN_TESTS"
+
+  web:
+    needs: [changes, web-static, web-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN_TESTS: ${{ needs.changes.outputs.web_test }}
+          STATIC: ${{ needs.web-static.result }}
+          TEST: ${{ needs.web-test.result }}
+        run: |
+          echo "changes: $DECIDED (web_test=$RUN_TESTS); web-static: $STATIC, web-test: $TEST"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want web-static "$STATIC" true
+          want web-test "$TEST" "$RUN_TESTS"
+
+  e2e:
+    needs: [changes, e2e-test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.e2e }}
+          TEST: ${{ needs.e2e-test.result }}
+        run: |
+          echo "changes: $DECIDED (e2e=$RUN); e2e-test: $TEST"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want e2e-test "$TEST" "$RUN"
+
+  image:
+    needs: [changes, image-build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          DECIDED: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.image }}
+          BUILD: ${{ needs.image-build.result }}
+        run: |
+          echo "changes: $DECIDED (image=$RUN); image-build: $BUILD"
+          [ "$DECIDED" = success ] || { echo "::error::changes did not succeed ($DECIDED)"; exit 1; }
+          want() { # want <job> <result> <run: true|false>
+            case "$3" in
+              true) [ "$2" = success ] || { echo "::error::$1 was to run and is $2"; exit 1; } ;;
+              false) [ "$2" = skipped ] || { echo "::error::$1 was to be skipped and is $2"; exit 1; } ;;
+              *) echo "::error::changes said neither true nor false for $1 ('$3')"; exit 1 ;;
+            esac
+          }
+          want image-build "$BUILD" "$RUN"
