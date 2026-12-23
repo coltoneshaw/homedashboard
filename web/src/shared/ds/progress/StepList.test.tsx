@@ -14,8 +14,8 @@ const steps = [
 
 describe('StepList', () => {
   it('shows the next open steps and how many more there are', () => {
-    renderUi(<StepList steps={steps} label="Plan Finn's party" limit={2} />);
-    const list = screen.getByRole('list', { name: "Plan Finn's party" });
+    renderUi(<StepList steps={steps} label="Plan Fi's party" limit={2} />);
+    const list = screen.getByRole('list', { name: "Plan Fi's party" });
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(within(list).getAllByRole('img', { name: 'Done' })).toHaveLength(1);
@@ -32,7 +32,7 @@ describe('StepList', () => {
   });
 
   it('says nothing about more when everything fits', () => {
-    renderUi(<StepList steps={steps} label="Plan Finn's party" />);
+    renderUi(<StepList steps={steps} label="Plan Fi's party" />);
     expect(screen.getByText('Hang the banner')).toBeVisible();
     expect(screen.queryByText(/more/)).not.toBeInTheDocument();
   });
@@ -40,7 +40,7 @@ describe('StepList', () => {
   it('hides the count of more steps when numbers are hidden', () => {
     renderUi(
       <NumbersHiddenContext value={true}>
-        <StepList steps={steps} label="Plan Finn's party" limit={1} />
+        <StepList steps={steps} label="Plan Fi's party" limit={1} />
       </NumbersHiddenContext>,
     );
     expect(screen.getByRole('img', { name: 'Hidden' })).toBeVisible();
