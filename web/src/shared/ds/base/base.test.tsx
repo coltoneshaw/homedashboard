@@ -697,6 +697,41 @@ describe('the bases', () => {
   });
 });
 
+describe('Form select', () => {
+  it.each([
+    { case: 'a plain choice', isSearchable: false },
+    { case: 'a searchable choice', isSearchable: true },
+  ])('draws $case with its description, off, and the error put on it', ({ isSearchable }) => {
+    const options = [
+      { value: 'a', label: 'Alex' },
+      { value: 'j', label: 'Jo' },
+    ];
+    const fields: FormField<{ who: string }>[] = [
+      {
+        kind: 'select',
+        key: 'who',
+        label: 'Who files asks',
+        description: 'Save the address and key first.',
+        isDisabled: true,
+        isSearchable,
+        options,
+      },
+    ];
+    renderUi(
+      <Form
+        fields={fields}
+        value={{ who: '' }}
+        onChange={vi.fn()}
+        onSubmit={vi.fn()}
+        fieldErrors={{ who: 'That user cannot file asks.' }}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Who files asks' })).toBeDisabled();
+    expect(screen.getByText('Save the address and key first.')).toBeVisible();
+    expect(screen.getByText('That user cannot file asks.')).toBeVisible();
+  });
+});
+
 describe('Form submit', () => {
   const fields: FormField<{ name: string }>[] = [{ kind: 'text', key: 'name', label: 'Name' }];
 

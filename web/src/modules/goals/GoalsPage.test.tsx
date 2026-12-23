@@ -6,6 +6,7 @@ import { goalsStubs } from '@/test/goalsHousehold';
 import { refuse } from '@/test/stubApi';
 import { board, goal, goalContainerReference, goalDetail, goalList } from '@/test/wireFixtures';
 import type { Board, BoardInput, BoardItem, Goal } from '@/lib/wire';
+import { eachSeries } from '@/test/goalSeries';
 import { goalsModule } from './module';
 
 // No wait between steps: each click is one tick, not a timer.
@@ -94,8 +95,9 @@ describe('GoalsPage', () => {
           goalList({
             goals: [goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })],
           }),
-        'GET /goal-series/{id}': () =>
+        ...eachSeries(() =>
           goalDetail(goal({ id: 9, seriesId: 9, title: 'Clear the garage', ownerIds: [] })),
+        ),
       },
     });
     expect(await screen.findByRole('heading', { name: 'Clear the garage' })).toBeVisible();
@@ -191,8 +193,9 @@ function arrangedGoals({
         return kept;
       },
       'GET /goals': () => goalList({ goals }),
-      'GET /goal-series/{id}': ({ path }) =>
+      ...eachSeries(({ path }) =>
         goalDetail(goals.find((each) => String(each.seriesId) === path['id']) ?? alpha),
+      ),
     },
   });
 }

@@ -31,7 +31,6 @@ does. `refusal` is how it says no to a write with no PIN.
 */
 function serve(refusal: () => Response = needed, route = '/admin/integrations') {
   const sent: { pin: string | null; name: string }[] = [];
-  const settings: (string | null)[] = [];
   // What the server did, in order.
   const log: string[] = [];
   const server = { isSignedIn: false };
@@ -63,31 +62,34 @@ function serve(refusal: () => Response = needed, route = '/admin/integrations') 
       log.push('left');
       return new Response(null, { status: 204 });
     },
-    'PUT /integrations/{key}/secrets/{name}': ({ path, headers }) => {
+    // One write carries the settings and the key, and it is the one that
+    // asks for the PIN.
+    'PUT /integrations/{key}': ({ headers }) => {
       const pin = headers.get('X-Parent-Pin');
-      sent.push({ pin, name: path['name'] ?? '' });
+      sent.push({ pin, name: 'API_KEY' });
       if (pin === null && !server.isSignedIn) {
         log.push('refused');
         return refusal();
       }
       if (pin !== null && pin !== PIN) return refuse(403, 'That PIN is not right.');
       log.push('saved');
-      return new Response(null, { status: 204 });
-    },
-    'PUT /integrations/{key}': ({ headers }) => {
-      const pin = headers.get('X-Parent-Pin');
-      settings.push(pin);
-      return pin === PIN ? ready() : needed();
+      return { ...ready(), secretsCleared: [] };
     },
   });
   renderUi(<App />, { route });
-  return { sent, settings, log };
+  return { sent, log };
+}
+
+async function openDialog() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+  return within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
 }
 
 async function saveKey() {
-  const row = within(await screen.findByRole('group', { name: 'API key' }));
-  await userEvent.type(row.getByLabelText(/API key/), KEY);
-  await userEvent.click(row.getByRole('button', { name: 'Save' }));
+  const dialog = await openDialog();
+  await userEvent.type(dialog.getByLabelText(/API key/), KEY);
+  await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  return dialog;
 }
 
 async function tap(pin: string) {
@@ -124,20 +126,20 @@ describe("a parent in Admin saves what needs a parent's PIN", () => {
     });
   });
 
-  it('opens the pad above a dialog, and Escape closes only the pad', async () => {
-    const { settings } = serve();
-    await userEvent.click(await screen.findByRole('button', { name: 'Settings' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Home Assistant settings' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  it('opens the pad above the dialog, and Escape closes only the pad', async () => {
+    const { sent } = serve();
+    await saveKey();
     expect(await screen.findByRole('dialog', { name: "Parent's PIN" })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).not.toBeInTheDocument();
     });
-    const dialog_ = within(screen.getByRole('dialog', { name: 'Home Assistant settings' }));
-    // The write failed cleanly: the refusal shows, and it was sent once.
-    expect(await dialog_.findByText('This needs a parent.')).toBeVisible();
-    expect(settings).toEqual([null]);
+    // The dialog stays, the key is still in its box, and the write was sent once.
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit Home Assistant' }));
+    // The write failed cleanly: the refusal shows, and the key is still in its box.
+    expect(await dialog.findByText('This needs a parent.')).toBeVisible();
+    expect(dialog.getByLabelText(/API key/)).toHaveValue(KEY);
+    expect(sent).toEqual([{ pin: null, name: 'API_KEY' }]);
   });
 
   it('asks the same way when a locked screen refuses the write', async () => {

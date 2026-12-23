@@ -1,4 +1,4 @@
-import { Group, Loader, SimpleGrid, Stack, TextInput, UnstyledButton } from '@mantine/core';
+import { Box, Group, Loader, SimpleGrid, Stack, TextInput, UnstyledButton } from '@mantine/core';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '../base/Button';
@@ -6,6 +6,9 @@ import { Callout } from '../base/Callout';
 import { ConfirmDialog, Dialog } from '../base/Dialog';
 import { Panel } from '../base/Panel';
 import { Text } from '../base/Text';
+import { pick } from '../internal/pick';
+import { MealPicture } from './MealPicture';
+import classes from './DinnerPicker.module.css';
 
 interface DinnerOption {
   id: number;
@@ -14,6 +17,10 @@ interface DinnerOption {
   "45 minutes"
   */
   note?: string;
+  /**
+  The recipe's picture, as the server sent its address. A drawn tile stands in without one.
+  */
+  photo?: string;
 }
 
 interface DinnerPickerProperties {
@@ -157,14 +164,19 @@ export function DinnerPicker({
                 }}
               >
                 <Panel p="sm" h="100%">
-                  <Stack gap={0}>
-                    <Text kind="strong">{recipe.title}</Text>
-                    {recipe.note ? (
-                      <Text size="sm" tone="quiet">
-                        {recipe.note}
-                      </Text>
-                    ) : null}
-                  </Stack>
+                  <Group gap="sm" wrap="nowrap">
+                    <Box className={pick(classes, 'thumb')}>
+                      <MealPicture title="" {...(recipe.photo ? { src: recipe.photo } : {})} />
+                    </Box>
+                    <Stack gap={0} miw={0}>
+                      <Text kind="strong">{recipe.title}</Text>
+                      {recipe.note ? (
+                        <Text size="sm" tone="quiet">
+                          {recipe.note}
+                        </Text>
+                      ) : null}
+                    </Stack>
+                  </Group>
                 </Panel>
               </UnstyledButton>
             ))}

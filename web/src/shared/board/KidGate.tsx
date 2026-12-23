@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api';
 import { Dialog, everyday, Text, ThemedMantine } from '@/shared/ds';
 import { PinAsk } from './PinAsk';
 import { useFamily } from './useFamily';
-import { forgetWhatAParentWasSent, useSession, useStartPin } from './useSession';
+import { forgetWhatTheyWereSent, useSession, useStartPin } from './useSession';
 import { useLeave } from './useScreenLock';
 
 interface KidGateProperties {
@@ -71,7 +71,7 @@ export function KidGate({
   const openBefore = useRef(false);
   const isSignedInHere = who?.kind === 'pin' && isTheKid;
   useEffect(() => {
-    if (!isOpen && openBefore.current) void forgetWhatAParentWasSent(client);
+    if (!isOpen && openBefore.current) void forgetWhatTheyWereSent(client);
     openBefore.current = isOpen;
   }, [client, isOpen]);
   useEffect(

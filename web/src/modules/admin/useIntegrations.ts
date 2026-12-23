@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -28,6 +28,28 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
       }),
     enabled: field !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
+  });
+}
+
+/**
+What each choice field of one system can be set to, asked while its settings
+are open: one list per field, each with its own way to fail.
+*/
+export function useAllIntegrationChoices(
+  key: string,
+  fields: readonly { field: string; isAsked: boolean }[],
+  isOpen: boolean,
+) {
+  return useQueries({
+    queries: fields.map(({ field, isAsked }) => ({
+      queryKey: qk.integrations.sub('choices', { key, field }),
+      queryFn: () =>
+        api('GET /integrations/{key}/fields/{field}/choices', { path: { key, field } }),
+      enabled: isOpen && isAsked,
+      retry: false,
+    })),
   });
 }
 
@@ -66,20 +88,33 @@ export function useIntegrationHeld(key: string, id: string | undefined) {
     queryFn: () => api('GET /integrations/{key}/holds/{id}', { path: { key, id: id ?? '' } }),
     enabled: id !== undefined,
     retry: false,
+    // Never fresh: asked of the outside system, which tells nobody when it changes.
+    staleTime: 0,
   });
 }
 
 /**
-Sets one up: a value for each of its fields. The answer says which typed keys
-the change forgot, when the address moved.
+Sets one up: a value for each of its fields and any keys typed with them, in
+one write that is all or nothing. The answer says which typed keys the change
+forgot, when the address moved. The keys ride in the request only: with a
+gcTime of 0 the finished write leaves the mutation cache at once.
 */
 export function useSetIntegration() {
   return useChange(
     'PUT /integrations/{key}',
-    ({ key, settings }: { key: string; settings: Record<string, string> }) => ({
+    ({
+      key,
+      settings,
+      secrets,
+    }: {
+      key: string;
+      settings: Record<string, string>;
+      secrets?: Record<string, string>;
+    }) => ({
       path: { key },
-      body: { settings },
+      body: secrets === undefined ? { settings } : { settings, secrets },
     }),
+    { gcTime: 0 },
   );
 }
 
@@ -126,22 +161,6 @@ export function useDisconnectIntegration() {
   return useChange(
     'DELETE /integrations/{key}/accounts/{personId}',
     ({ key, personId }: { key: string; personId: number }) => ({ path: { key, personId } }),
-  );
-}
-
-/**
-Types one key for a system. The server seals it and never sends it back. The
-value rides in the request only: with a gcTime of 0 the finished write leaves
-the mutation cache at once, so nothing keeps what was sent.
-*/
-export function useTypeSecret() {
-  return useChange(
-    'PUT /integrations/{key}/secrets/{name}',
-    ({ key, name, value }: { key: string; name: string; value: string }) => ({
-      path: { key, name },
-      body: { value },
-    }),
-    { gcTime: 0 },
   );
 }
 

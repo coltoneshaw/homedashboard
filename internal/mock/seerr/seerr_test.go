@@ -549,6 +549,21 @@ func TestAskingIsKept(t *testing.T) {
 	if status, got := answer(made.ID, "decline"); status != http.StatusOK || got.Status != 3 || got.Media.Status != 1 {
 		t.Errorf("declining: %d %+v", status, got)
 	}
+	// A declined film may be asked for again, as in Seerr: a new request waits
+	// beside the declined one. One that waits already is a 409.
+	status, again, _ := post(map[string]any{"mediaType": "movie", "mediaId": 1104}, "X-API-User", "2")
+	if status != http.StatusCreated || again.ID == made.ID || again.Status != 1 {
+		t.Errorf("asking again after a decline: %d %+v", status, again)
+	}
+	if status, _, _ := post(map[string]any{"mediaType": "movie", "mediaId": 1104}, "X-API-User", "2"); status != http.StatusConflict {
+		t.Errorf("asking while it waits answered %d", status)
+	}
+	if status, raw := s.do(http.MethodGet, "/api/v1/request/"+strconv.Itoa(again.ID), seerr.APIKey, nil); status != http.StatusOK || !strings.Contains(string(raw), `"status":1`) {
+		t.Errorf("reading one request: %d %s", status, raw)
+	}
+	if status, _ := s.do(http.MethodGet, "/api/v1/request/999", seerr.APIKey, nil); status != http.StatusNotFound {
+		t.Errorf("reading an unknown request answered %d", status)
+	}
 }
 
 // X-API-User makes a call as that user, and a user nobody has is a 403.

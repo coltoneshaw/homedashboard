@@ -3,11 +3,8 @@ import { useState } from 'react';
 import type { Integration } from '@/lib/wire';
 import { Button, Panel, Text } from '@/shared/ds';
 import { ChoiceSave } from './NeedsChoice';
-import { testWords } from './integrationWords';
+import { ALBUM, testWords } from './integrationWords';
 import { useImmichAlbums, useImmichPreview } from './useIntegrations';
-
-// The setting that keeps the picked album's id.
-const ALBUM = 'album';
 
 // A photo's box, fixed, so the card does not move while the pictures load.
 const BOX = 88;

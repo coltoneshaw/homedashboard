@@ -66,7 +66,7 @@ func TestPeopleLifecycle(t *testing.T) {
 		updated.Active || updated.Birthday != nil || updated.SSOSubject != nil {
 		t.Fatalf("updated: %+v", updated)
 	}
-	if got := events(); !slices.Equal(got, []string{"person.updated: people"}) {
+	if got := events(); !slices.Equal(got, []string{"person.updated: people,dashboard"}) {
 		t.Fatalf("events after update: %v", got)
 	}
 

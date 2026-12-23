@@ -9,7 +9,9 @@ import { everyday, ThemedMantine } from '@/shared/ds';
 
 /**
 Renders a component inside every provider the app has, with a fresh query
-client per call (no retries, so an error state renders immediately).
+client per call (no retries, so an error state renders immediately). A test
+about how long answers are kept passes `client: newQueryClient()` from
+`lib/queryClient.ts` to run with the app's own times.
 */
 export function renderUi(
   ui: ReactElement,
@@ -17,9 +19,14 @@ export function renderUi(
     route = '/',
     surface = 'wall',
     modules: registered = modules,
-  }: { route?: string; surface?: 'wall' | 'admin'; modules?: readonly Module[] } = {},
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  }: {
+    route?: string;
+    surface?: 'wall' | 'admin';
+    modules?: readonly Module[];
+    client?: QueryClient;
+  } = {},
 ) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const result = render(
     <QueryClientProvider client={client}>
       <ThemedMantine surface={surface === 'wall' ? everyday : 'admin'}>

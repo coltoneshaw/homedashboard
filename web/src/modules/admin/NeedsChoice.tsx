@@ -68,13 +68,14 @@ export function ChoiceSave({
             },
           );
         }}
-      />
+      >
+        {children?.(value)}
+      </Form>
       {busyWords !== undefined && set.isPending ? (
         <Text size="sm" tone="quiet" role="status">
           {busyWords}
         </Text>
       ) : null}
-      {children?.(value)}
     </>
   );
 }
