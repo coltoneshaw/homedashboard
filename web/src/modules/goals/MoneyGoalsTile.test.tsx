@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { goalsStubs } from '@/test/goalsHousehold';
-import { renderModule } from '@/test/renderModule';
+import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { board, goal, goalList, goalTrack, goalUnit } from '@/test/wireFixtures';
-import { goalsModule } from './module';
+import { goal, goalList, goalTrack, goalUnit } from '@/test/wireFixtures';
+import { MoneyGoalsTile } from './MoneyGoalsTile';
 
 const money = goal({
   id: 5,
@@ -15,19 +15,8 @@ const money = goal({
 const books = goal({ id: 6, title: 'Read twelve books' });
 
 function render(answer: () => unknown) {
-  renderModule(goalsModule, {
-    at: '/goals',
-    api: {
-      ...goalsStubs(),
-      'GET /boards/{key}': () =>
-        board({
-          key: 'goals',
-          isArranged: true,
-          items: [{ id: 'goals.money', widget: 'goals.money', size: '2x2' }],
-        }),
-      'GET /goals': answer as never,
-    },
-  });
+  stubApi({ ...goalsStubs(), 'GET /goals': answer as never });
+  renderUi(<MoneyGoalsTile />);
 }
 
 describe('Money goals tile', () => {

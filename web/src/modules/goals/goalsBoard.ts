@@ -24,13 +24,20 @@ const sizeOfShape: Record<WireGoal['shape'], TileSize> = {
 };
 
 /**
+The size a goal's tile starts at, from what the goal is.
+*/
+export function sizeOfGoal(goal: Pick<WireGoal, 'shape'>): TileSize {
+  return sizeOfShape[goal.shape];
+}
+
+/**
 A real goal's tile on a board: keyed by its series, so a repeat keeps its place.
 */
 function goalTilePlacement(goal: Pick<WireGoal, 'seriesId' | 'shape'>): Placement {
   return {
     id: `${GOAL_TILE}:${goal.seriesId}`,
     widget: GOAL_TILE,
-    size: sizeOfShape[goal.shape],
+    size: sizeOfGoal(goal),
     settings: { seriesId: goal.seriesId },
   };
 }

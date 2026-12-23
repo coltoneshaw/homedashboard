@@ -15,11 +15,11 @@ import {
   Title,
   useIsNumbersHidden,
 } from '@/shared/ds';
-import { addDays } from '@/lib/dates';
+import { addDays, monthDay } from '@/lib/dates';
 import type { MoneyBudget } from '@/lib/wire';
 import { Cents, formatCents } from './amounts';
 import { climb, daysToGo, projectedPercent, totalCents } from './budgetFacts';
-import { axisWords, isOverLimit, monthName } from './budgetWords';
+import { axisWords, isOverLimit } from './budgetWords';
 import classes from './Money.module.css';
 import { FAINT, INK, TICK } from './colors';
 import { Big, ThinBar } from './parts';
@@ -285,7 +285,7 @@ export function DaysLeftTile() {
         const over = data.categories.filter(
           (category) => category.kind === 'limit' && isOverLimit(category),
         ).length;
-        const next = monthName(addDays(data.month, data.days));
+        const next = monthDay(addDays(data.month, data.days));
         return (
           <Stack gap="sm" flex={1} justify="space-between">
             <Big value={String(daysToGo(data))} small="days to go" />
@@ -304,7 +304,7 @@ export function DaysLeftTile() {
               ))}
             </Box>
             <Stack gap="xs">
-              <Text size="sm">{`Starts again on 1 ${next}`}</Text>
+              <Text size="sm">{`Starts again on ${next}`}</Text>
               <Text size="sm" kind="strong">
                 {over === 0
                   ? 'No category over its limit'

@@ -1,4 +1,5 @@
 .root {
+  container-type: inline-size;
   display: flex;
   gap: var(--mantine-spacing-xs);
 }
@@ -12,12 +13,19 @@
   display: grid;
   place-items: center;
   font-family: var(--mantine-font-family-headings);
-  font-size: var(--mantine-font-size-sm);
+
+  /* The letters step down with the box so a word never touches its edge. */
+  font-size: clamp(
+    var(--mantine-font-size-xs),
+    calc((100cqw / var(--marks, 7) - var(--mantine-spacing-lg)) / (var(--chars, 1) * 0.75 + 0.6)),
+    var(--mantine-font-size-sm)
+  );
   font-weight: var(--mantine-heading-font-weight);
   color: var(--mantine-color-text);
   background: var(--wall-mark-empty, var(--wall-surface));
   border: var(--wall-border-width) solid var(--wall-border);
   border-radius: var(--mantine-radius-sm);
+  overflow: hidden;
 
   &[data-state='done'] {
     color: var(--wall-on-fill);
