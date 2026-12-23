@@ -75,7 +75,7 @@ const calendarOrder = ['day', 'week', 'month', 'quarter', 'year'];
 /**
 A goal type that is a number to reach: it needs a target.
 */
-export function isNumberGoal(type: GoalType | undefined): boolean {
+function isNumberGoal(type: GoalType | undefined): boolean {
   return type?.shape === 'total' || type?.shape === 'level';
 }
 
@@ -83,7 +83,7 @@ export function isNumberGoal(type: GoalType | undefined): boolean {
 A target or a reading typed in the form's words, 10 miles, as the server
 keeps it, 10000. The one place the two meet.
 */
-export function milliOf(typed: string): number {
+function milliOf(typed: string): number {
   return Math.round(Number(typed) * 1000);
 }
 
@@ -92,7 +92,7 @@ The paces a goal may keep, by the server's rule: an open goal by each or all
 at once; a repeating one by each or nothing longer than its period; any other
 by any.
 */
-export function pacesFor(type: GoalType | undefined, frame: string, period: string): string[] {
+function pacesFor(type: GoalType | undefined, frame: string, period: string): string[] {
   const offered = type?.rhythms ?? [];
   return offered.filter((rhythm) => {
     if (frame === 'open') return rhythm === 'each' || rhythm === 'whole';
