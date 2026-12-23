@@ -404,3 +404,43 @@ func TestTheDinnerSourceAnswersFromThePlan(t *testing.T) {
 		t.Errorf("GetAhead = %v (%v), want nothing", ahead, err)
 	}
 }
+
+func TestAnUnenrolledScreenCannotReadThePlan(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	d := todayOf(t, env)
+	resp := apitest.Do(t, env.Anonymous(), http.MethodGet, fmt.Sprintf("%s?from=%s&to=%s", planPath, d, d), nil)
+	apitest.WantStatus(t, resp, http.StatusUnauthorized)
+}
+
+func TestARefusedWriteChangesNothing(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	d := todayOf(t, env)
+	for _, c := range []*apitest.Client{env.AsDevice(t), env.AsPerson(t, env.Person(t, "Fi").ID)} {
+		apitest.WantStatus(t, putDay(t, c, d, wire.SetMealPlanDay{Title: str("Soup")}), http.StatusForbidden)
+		apitest.WantStatus(t, apitest.Do(t, c, http.MethodDelete, dayPath(d), nil), http.StatusForbidden)
+	}
+	if n := count(t, env, "meal_plan"); n != 0 {
+		t.Errorf("%d plan rows after refused writes, want 0", n)
+	}
+}
+
+func TestAWrongPINOnAPlanWriteCountsTowardTheScreensCap(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	const pin = "73918264"
+	if err := env.Auth.SetPIN(t.Context(), env.Person(t, "Alex").ID, pin); err != nil {
+		t.Fatal(err)
+	}
+	d := todayOf(t, env)
+	wall := env.AsDevice(t)
+	for range 5 {
+		apitest.WantStatus(t, putDay(t, wall.With("X-Parent-Pin", "64829137"), d, wire.SetMealPlanDay{Title: str("Soup")}), http.StatusUnauthorized)
+	}
+	// The screen is locked out: even the right PIN waits.
+	apitest.WantStatus(t, putDay(t, wall.With("X-Parent-Pin", pin), d, wire.SetMealPlanDay{Title: str("Soup")}), http.StatusTooManyRequests)
+	if n := count(t, env, "meal_plan"); n != 0 {
+		t.Errorf("%d plan rows, want 0", n)
+	}
+}
