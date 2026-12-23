@@ -4,7 +4,7 @@ import type { Goal, GoalTrack } from '@/lib/wire';
 import { useGoalLog } from './useGoalLog';
 
 interface LogButtonProperties {
-  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape'>;
+  goal: Pick<Goal, 'id' | 'title' | 'unit' | 'can' | 'shape' | 'audience'>;
   track: GoalTrack;
 }
 
