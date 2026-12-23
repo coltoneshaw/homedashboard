@@ -30,7 +30,7 @@ export function useChoreTick() {
 /**
 Ticks a job for whoever is here. When nobody is, it asks "Who is it?" with faces first; the person picked is then here, and the server credits them. `personId` is only for a parent naming who gets a grab. `onDone` gets the answer.
 
-On a person's page, pass `pageId`: a parent here who ticks a grab names that person, so the stars are theirs. A kid, the bare wall (until someone is here) and a page that is nobody's name no one: the server credits the person who is here. An untick names no one.
+On a person's page, pass `pageId`: a parent here who takes a grab names that person, so the stars are theirs. A kid, the bare wall (until someone is here) and a page that is nobody's name no one: the server credits the person who is here. For a job that has an owner the server ignores the name, and an untick names no one.
 */
 export function useTickChore(onDone?: (result: ChoreTickResult) => void, pageId?: number) {
   const tick = useChoreTick();

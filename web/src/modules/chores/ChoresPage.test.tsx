@@ -58,11 +58,11 @@ describe('the person tile on the Chores page', () => {
 
   it.each([
     { who: 'kid', pick: false, hasPersonId: false },
-    { who: 'parent', pick: false, hasPersonId: true },
+    { who: 'parent', pick: false, hasPersonId: false },
     { who: 'wall', pick: true, hasPersonId: false },
   ] as const)(
     'ticks a job of Fi\'s as $who, asking "Who is it?" only when nobody is here',
-    async ({ who, pick, hasPersonId }) => {
+    async ({ who, pick }) => {
       const stubs = choresStubs();
       const sent: string[] = [];
       let body: unknown;
@@ -98,8 +98,7 @@ describe('the person tile on the Chores page', () => {
         expect(sent.at(-1)).toBe('tick 12');
       });
       expect(sent).toEqual(pick ? ['face', 'tick 12'] : ['tick 12']);
-      if (hasPersonId) expect(body).toEqual({ personId: 3 });
-      else expect(body).not.toHaveProperty('personId');
+      expect(body).not.toHaveProperty('personId');
     },
   );
 

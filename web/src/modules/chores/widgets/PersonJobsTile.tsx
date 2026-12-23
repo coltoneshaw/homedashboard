@@ -230,7 +230,7 @@ function PersonJobs({
 The jobs with their ticks wired to the server, and the face step a tick asks for when nobody is here.
 */
 function Ticking(properties: Omit<PersonJobsProperties, 'onTick' | 'error'>) {
-  const ticking = useTickChore(undefined, properties.person.personId);
+  const ticking = useTickChore();
   const unticking = useUntickChore();
   const error = ticking.error ?? unticking.error;
   const here = useReader();
