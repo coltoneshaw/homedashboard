@@ -12,8 +12,7 @@ import "time"
 // down is declined and any other film is available. Before Seerr's requests
 // are first read, it comes from the film's media status alone (5 is home, 2
 // and 3 are coming). askedByName is the Seerr user's name for a request made
-// in Seerr; askedBy comes with the settings that map those users to people,
-// and isFriday is false until the Friday pick exists.
+// in Seerr, and askedBy the person a parent mapped that Seerr user to; isFriday is false until the Friday pick exists.
 type Film struct {
 	ID    int64  `json:"id" minimum:"1" doc:"TMDB's id for the film."`
 	Title string `json:"title"`
@@ -37,8 +36,9 @@ type Film struct {
 	// request.
 	SeerrStatus *string `json:"seerrStatus,omitempty" enum:"pendingApproval,approved,declined,failed" tstype:"'pendingApproval' | 'approved' | 'declined' | 'failed'"`
 	// AskedBy is the person who asked for the film at the wall, from the
-	// session that asked. Left out for a film asked for in Seerr, and for an
-	// ask from a bare wall with nobody signed in.
+	// session that asked, else the person a parent mapped the Seerr user to
+	// for a request made in Seerr. Left out for an unmapped Seerr user and for
+	// an ask from a bare wall with nobody signed in.
 	AskedBy *int64 `json:"askedBy,omitempty"`
 	// AskedByName is the Seerr user's name for a request filed in Seerr, plain
 	// text and never an email address; left out for a film nobody asked for.
@@ -69,4 +69,25 @@ type FilmList struct {
 	// SyncedAt is when the shelf was last read from Seerr; left out when it
 	// never was, or when Seerr is not set up.
 	SyncedAt *time.Time `json:"syncedAt,omitempty"`
+}
+
+// SeerrUser is one of Seerr's users and the person a parent mapped it to.
+// name is plain text and never an email address. personId is left out when
+// the user is not mapped.
+type SeerrUser struct {
+	ID       int64  `json:"id" minimum:"1" doc:"Seerr's id for the user."`
+	Name     string `json:"name"`
+	PersonID *int64 `json:"personId,omitempty"`
+}
+
+// SeerrUsers is the answer from GET /api/v1/movies/seerr-users: Seerr's users
+// by name, at most 500.
+type SeerrUsers struct {
+	Users []SeerrUser `json:"users"`
+}
+
+// SeerrUserMap is the body of PUT /api/v1/movies/seerr-users/{id}. personId
+// is the person the Seerr user is, or null to clear the mapping.
+type SeerrUserMap struct {
+	PersonID *int64 `json:"personId" minimum:"1" required:"true" nullable:"true" doc:"The person, or null to clear."`
 }

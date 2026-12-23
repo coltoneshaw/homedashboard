@@ -86,6 +86,8 @@ type mirrored struct {
 	Seerr string
 	Name  *string
 	Title string
+	// SeerrUser is Seerr's id for who filed the request; 0 when none.
+	SeerrUser int64
 	// RequestID is Seerr's id for the request the state comes from; 0 for a
 	// film at home that no request says.
 	RequestID int64
@@ -113,6 +115,7 @@ type seerrRequest struct {
 		Status int   `json:"status"`
 	} `json:"media"`
 	RequestedBy struct {
+		ID          int64  `json:"id"`
 		Username    string `json:"username"`
 		DisplayName string `json:"displayName"`
 	} `json:"requestedBy"`
@@ -202,7 +205,7 @@ func (s *Service) readRequests(ctx context.Context, conn *outside.Conn, root str
 			if !ok || id <= 0 || id > 2147483647 {
 				continue
 			}
-			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0)}
+			m := mirrored{ID: id, State: state, Seerr: status, Name: askedBy(r), RequestID: max(r.ID, 0), SeerrUser: max(r.RequestedBy.ID, 0)}
 			if i, seen := at[id]; seen {
 				if rank(state) < rank(out[i].State) {
 					out[i] = m
