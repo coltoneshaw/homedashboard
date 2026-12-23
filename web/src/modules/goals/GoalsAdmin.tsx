@@ -1,11 +1,12 @@
 import { Group } from '@mantine/core';
 import { CrudAdmin, PersonCell, useAdminPeople } from '@/shared/admin';
 import { useNow } from '@/shared/board';
-import { Badge } from '@/shared/ds';
+import { Badge, Callout } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { Goal, GoalChange, GoalContainer, GoalNew, GoalType } from '@/lib/wire';
 import { useChangeGoal } from './api/useChangeGoal';
+import { useDeleteGoal } from './api/useDeleteGoal';
 import { useEveryGoal } from './api/useEveryGoal';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalTypes } from './api/useGoalTypes';
@@ -127,6 +128,7 @@ export function GoalsAdmin() {
   const now = useNow();
   const make = useMakeGoal();
   const change = useChangeGoal();
+  const remove = useDeleteGoal();
 
   const typeList = types.data?.types ?? [];
   const choices = (containers.data?.containers ?? []).map((each) => ({
@@ -250,7 +252,18 @@ export function GoalsAdmin() {
               ? change.mutateAsync({ id: goal.id, change: changeOf(row, goal) })
               : undefined;
           }}
-        />
+          removeWord="Delete"
+          onRemove={(id) => {
+            if (remove.isPending) return;
+            remove.mutate(Number(id));
+          }}
+        >
+          {remove.error ? (
+            <Callout kind="error" title="That did not delete">
+              {remove.error.message}
+            </Callout>
+          ) : null}
+        </CrudAdmin>
       )}
     </QueryState>
   );

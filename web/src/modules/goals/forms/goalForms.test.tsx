@@ -463,6 +463,63 @@ async function openEdit(server: { api: Parameters<typeof stubApi>[0] }) {
   return screen.findByRole('dialog', { name: 'Edit goal' });
 }
 
+describe('deleting a goal from its edit', () => {
+  const sentence = 'This goal has entries. Close it instead.';
+
+  async function ask(extra: Parameters<typeof stubApi>[0], onClose: () => void = vi.fn()) {
+    const server = sheetServer({ canManage: true });
+    stubApi({ ...server.api, ...extra });
+    renderUi(<GoalSheetView subject="1" onClose={onClose} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit goal' });
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    return {
+      dialog,
+      question: await screen.findByRole('dialog', { name: /^Delete .*\?$/ }),
+    };
+  }
+
+  it('asks first, sends one delete for two taps and leaves the sheet', async () => {
+    const deleted: string[] = [];
+    const onClose = vi.fn();
+    const { question } = await ask(
+      {
+        'DELETE /goals/{id}': ({ path }) => {
+          deleted.push(path['id'] ?? '');
+          return undefined;
+        },
+      },
+      onClose,
+    );
+    expect(deleted).toEqual([]);
+    await user.dblClick(within(question).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalled();
+    });
+    expect(deleted).toHaveLength(1);
+  });
+
+  it('shows the 409 sentence in the form and keeps the goal', async () => {
+    const onClose = vi.fn();
+    const { dialog, question } = await ask(
+      { 'DELETE /goals/{id}': () => refuse(409, sentence) },
+      onClose,
+    );
+    await user.click(within(question).getByRole('button', { name: 'Delete' }));
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('offers no Delete to a reader who cannot manage the goal', async () => {
+    const server = sheetServer({ canManage: false });
+    stubApi(server.api);
+    renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+    await screen.findByRole('heading', { level: 2 });
+    expect(screen.queryByRole('button', { name: 'Edit this goal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+  });
+});
+
 describe('who owns and who supports', () => {
   it.each([
     { name: 'adds an owner', role: 'Whose', tap: ['Fi'], sent: { ownerIds: [1, 3] } },
