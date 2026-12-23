@@ -142,7 +142,7 @@ export function CamerasTile() {
     <Tile label="Cameras" hint="No pictures yet">
       <SimpleGrid cols={2} spacing="sm" flex={1} style={evenRows}>
         {sampleCameras.map((camera) => (
-          <Panel key={camera} kind="contrast" p="md" mih="5em">
+          <Panel key={camera} kind="contrast" p="sm" mih={0}>
             <Stack gap="xs" h="100%" align="center" justify="center">
               <Icon of={IconVideoOff} size="xl" />
               <Text kind="strong">{camera}</Text>
