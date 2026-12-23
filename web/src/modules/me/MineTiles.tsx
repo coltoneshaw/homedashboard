@@ -1,41 +1,20 @@
-import { useFamily, useFrame, useNow } from '@/shared/board';
-import { sampleWeekFor } from '@/shared/sample/sampleWeek';
-import { samplePersonDaysFor } from './meFixtures';
+import { useFamily, useFrame } from '@/shared/board';
 import { MyDay, WhatsNext } from './MyDay';
 
 /**
-The person a board is for and their day, or nothing on a board that is nobody's.
-*/
-function useMine() {
-  const personId = useFrame()?.personId;
-  const person = useFamily().people.find((candidate) => candidate.id === personId);
-  const now = useNow();
-  const tonight = sampleWeekFor(now.today).find((slot) => slot.isToday);
-  const dinner = tonight && 'dinner' in tonight ? tonight.dinner.title : undefined;
-  const day = samplePersonDaysFor(dinner).find((candidate) => candidate.id === personId);
-  return person && day ? { person, day, now } : undefined;
-}
-
-/**
-One person's events today, on their own board. A kid gets bigger rows.
+One person's events today, on their own board. A kid gets bigger rows. Nothing on a board that is nobody's.
 */
 export function MyDayTile() {
-  const mine = useMine();
-  if (!mine) return null;
-  return (
-    <MyDay
-      events={mine.day.events}
-      now={mine.now.minutes}
-      date={mine.now.date}
-      isBig={mine.person.isKid}
-    />
-  );
+  const personId = useFrame()?.personId;
+  const person = useFamily().people.find((candidate) => candidate.id === personId);
+  return person ? <MyDay personId={person.id} isBig={person.isKid} /> : null;
 }
 
 /**
 The very next thing in a person's day, in the biggest type on the screen.
 */
 export function WhatsNextTile() {
-  const mine = useMine();
-  return mine ? <WhatsNext events={mine.day.events} now={mine.now.minutes} /> : null;
+  const personId = useFrame()?.personId;
+  const person = useFamily().people.find((candidate) => candidate.id === personId);
+  return person ? <WhatsNext personId={person.id} /> : null;
 }

@@ -5,7 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { personList, personTodoList, todo, todoList } from '@/test/wireFixtures';
+import {
+  dayItem,
+  personDay,
+  personList,
+  personTodoList,
+  todo,
+  todoList,
+} from '@/test/wireFixtures';
 import { PersonPage } from './PersonPage';
 
 // The server leaves Admin out of the dock, so these tests are about the button on the page.
@@ -27,11 +34,24 @@ describe('PersonPage', () => {
       ...noAdminTab,
       ...choresStubs(),
       'GET /todos': () => todoList({ items: [], list: personTodoList() }),
+      'GET /today/day': () =>
+        personDay({
+          items: [
+            dayItem({
+              id: 'bjj',
+              title: 'BJJ',
+              startsAt: '2026-12-14T17:00:00-06:00',
+              endsAt: '2026-12-14T17:30:00-06:00',
+              personIds: [3],
+              link: { module: 'calendar', id: 'bjj' },
+            }),
+          ],
+        }),
     });
     renderUi(page, { route: '/me/3' });
     expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
-    expect(screen.getByText("What's next")).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'BJJ' })).toBeVisible();
+    expect(await screen.findByText("What's next")).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'BJJ' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'at 5:00' })).toBeVisible();
     expect(await screen.findByText("Fi's stars this week")).toBeVisible();
     expect(await screen.findByText('To do')).toBeVisible();

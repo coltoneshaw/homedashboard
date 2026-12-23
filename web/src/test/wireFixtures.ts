@@ -156,7 +156,9 @@ import type {
   SetupInput,
   StartFaceSession,
   StartPinSession,
+  PersonDay,
   PersonTodoList,
+  DayItem,
   Todo,
   TodoList,
   TodoNotice,
@@ -968,6 +970,38 @@ export function todoList(overrides: Partial<TodoList> = {}): TodoList {
 
 export function todoNotice(overrides: Partial<TodoNotice> = {}): TodoNotice {
   return { id: 1, type: 'meals.toBuy', title: '2 to buy', count: 2, ...overrides };
+}
+
+/**
+One thing in a person's day: an event at 9:00 to 10:00 on Monday, December 14
+in the household's zone, Alex's.
+*/
+export function dayItem(overrides: Partial<DayItem> = {}): DayItem {
+  return {
+    kind: 'event',
+    id: 'e-1',
+    title: 'Dentist',
+    startsAt: '2026-12-14T09:00:00-06:00',
+    endsAt: '2026-12-14T10:00:00-06:00',
+    isAllDay: false,
+    isFamily: false,
+    personIds: [1],
+    isCook: false,
+    ...overrides,
+  };
+}
+
+/**
+A person's day on Monday, December 14, with what the test puts in it.
+*/
+export function personDay(overrides: Partial<PersonDay> = {}): PersonDay {
+  return {
+    date: '2026-12-14',
+    now: NOW,
+    items: [],
+    isMoreForParents: false,
+    ...overrides,
+  };
 }
 
 export function personTodoList(overrides: Partial<PersonTodoList> = {}): PersonTodoList {
