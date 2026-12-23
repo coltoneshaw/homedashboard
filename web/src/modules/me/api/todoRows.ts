@@ -28,6 +28,6 @@ The lines a card draws, in the order the server sent them: what is for today.
 */
 export function todoRows(items: readonly Todo[]): readonly TodoRow[] {
   return items
-    .filter(isForToday)
+    .filter((todo) => isForToday(todo))
     .map((todo) => ({ id: todoKey(todo), title: todo.title, isDone: todo.done }));
 }
