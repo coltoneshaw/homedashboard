@@ -26,6 +26,7 @@ import {
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
+import { AlbumPick } from './AlbumPick';
 import { ClearedKeys, IntegrationSecrets } from './IntegrationSecrets';
 import { NeedsChoice } from './NeedsChoice';
 import {
@@ -576,6 +577,7 @@ function IntegrationRow({
         </Group>
         {back ? <Callout kind={back.kind} title={back.title} /> : null}
         <NeedsChoice integration={integration} />
+        {integration.key === 'immich' ? <AlbumPick integration={integration} /> : null}
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
             {integration.failureKind
