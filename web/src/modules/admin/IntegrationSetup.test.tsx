@@ -550,10 +550,11 @@ describe('a pick the server wants saved alone', () => {
   ];
 
   function seerr(
-    state: 'connected' | 'needs_setup',
+    state: 'connected' | 'needs_setup' | 'ready',
     refuseAt: 'none' | 'first' | 'second' = 'none',
   ) {
     const writes: { settings: Record<string, string>; secrets: unknown }[] = [];
+    const pins: boolean[] = [];
     const choiceRequests: string[] = [];
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -572,7 +573,8 @@ describe('a pick the server wants saved alone', () => {
         choiceRequests.push(path['field'] ?? '');
         return { choices: [integrationChoice({ value: 'u-2', label: 'Jo' })] };
       },
-      'PUT /integrations/{key}': ({ body }) => {
+      'PUT /integrations/{key}': ({ body, headers }) => {
+        pins.push(headers.has('X-Parent-Pin'));
         writes.push({ settings: body.settings, secrets: body.secrets });
         if (refuseAt === 'first' && writes.length === 1) {
           return refuse(422, 'That key has a character it cannot have.');
@@ -584,7 +586,7 @@ describe('a pick the server wants saved alone', () => {
       },
     });
     renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
-    return { writes, choiceRequests };
+    return { writes, choiceRequests, pins };
   }
 
   it('is drawn but off until the connection is made, and asks for no list yet', async () => {
@@ -594,6 +596,14 @@ describe('a pick the server wants saved alone', () => {
     expect(dialog.getByRole('combobox', { name: 'Who files asks' })).toBeDisabled();
     expect(dialog.getByText('Save the address and key first.')).toBeVisible();
     expect(choiceRequests).toEqual([]);
+  });
+
+  it('is on while the card is ready or failing, not only connected', async () => {
+    seerr('ready');
+    const dialog = await open();
+    expect(await dialog.findByRole('option', { name: 'Jo' })).toBeVisible();
+    expect(dialog.getByRole('combobox', { name: 'Who files asks' })).toBeEnabled();
+    expect(dialog.queryByText('Save the address and key first.')).toBeNull();
   });
 
   it('is one write when only the pick changed', async () => {
@@ -610,7 +620,7 @@ describe('a pick the server wants saved alone', () => {
   });
 
   it('is two writes, in order, when a key is typed beside the pick: the second has no keys', async () => {
-    const { writes } = seerr('connected');
+    const { writes, pins } = seerr('connected');
     const dialog = await open();
     await dialog.findByRole('option', { name: 'Jo' });
     await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Who files asks' }), 'Jo');
@@ -619,6 +629,8 @@ describe('a pick the server wants saved alone', () => {
     await waitFor(() => {
       expect(writes).toHaveLength(2);
     });
+    // No PIN rides on the second write.
+    expect(pins[1]).toBe(false);
     // The keys go first, with the pick as it was; the pick alone goes second.
     expect(writes[0]).toEqual({
       settings: { address: 'https://a.test', request_user_id: '' },

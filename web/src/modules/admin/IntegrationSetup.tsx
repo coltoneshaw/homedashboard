@@ -89,7 +89,8 @@ export function IntegrationSetup({
   const picked = PICKED_ON_THE_CARD[integration.key];
   const alone = PICKED_ALONE[integration.key];
   const isAlone = (key: string) => alone?.has(key) ?? false;
-  const isConnected = integration.state === 'connected';
+  // The connection is made once it is set up: a picker can ask for its list.
+  const isConnected = integration.state !== 'needs_setup' && integration.state !== 'planned';
   const [pickError, setPickError] = useState<Record<string, string>>({});
   const [isOpen, setIsOpen] = useState(false);
   const [isLinkAsked, setIsLinkAsked] = useState(false);
@@ -212,7 +213,7 @@ export function IntegrationSetup({
       const why = error instanceof Error ? error.message : 'It did not work.';
       if (isTwoWrites && isFirstKept) {
         setSaidSoFar('Saved. The pick was not.');
-        setPickError(Object.fromEntries(picks.slice(0, 1).map((f) => [f.key, why])));
+        setPickError(Object.fromEntries(picks.map((f) => [f.key, why])));
       } else setSaidSoFar(why);
     } finally {
       set.reset();
