@@ -6,6 +6,8 @@ cares about as overrides, so a test names only what it asserts on.
 Every call builds new objects and lists: a test may change what it gets.
 */
 import type {
+  Task,
+  TaskList,
   Board,
   Sounds,
   ApiToken,
@@ -809,6 +811,24 @@ export function apiTokenCreated(overrides: Partial<ApiTokenCreated> = {}): ApiTo
 }
 
 // ── Todos and stars ─────────────────────────────────
+
+/**
+Fi's task with no due day, given by Alex, as GET /tasks sends it.
+*/
+export function task(overrides: Partial<Task> = {}): Task {
+  return {
+    id: 5,
+    title: 'Pack the library books',
+    personId: 3,
+    note: '',
+    createdById: 1,
+    ...overrides,
+  };
+}
+
+export function taskList(overrides: Partial<TaskList> = {}): TaskList {
+  return { items: [task()], ...overrides };
+}
 
 /**
 A weekly chore of Fi's, not done yet, worth one star.

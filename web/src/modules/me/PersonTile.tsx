@@ -8,6 +8,8 @@ import { sampleCards } from './cardFixtures';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
 import { useTodoToggle } from './api/useTodoToggle';
+import { useCanChangeTasks } from './api/useCanChangeTasks';
+import { AddTask } from './tasks/AddTask';
 
 function noop() {
   // The gallery's card is not for ticking.
@@ -27,6 +29,7 @@ interface CardProperties {
 function Card({ person, card, items }: CardProperties) {
   const { toggle, dialogs } = useTodoToggle(items, person.id);
   const [isOpen, setIsOpen] = useState(false);
+  const canAdd = useCanChangeTasks(person.id);
   const mine = todoRows(items);
   return (
     <>
@@ -70,6 +73,7 @@ function Card({ person, card, items }: CardProperties) {
             left={person.left}
             empty="Nothing to do today"
           />
+          {canAdd ? <AddTask personId={person.id} /> : null}
         </Dialog>
       </OffBoard>
     </>
@@ -79,7 +83,8 @@ function Card({ person, card, items }: CardProperties) {
 /**
 One person's card on a board, in their color: what is left for them today
 and one goal. Their name opens the whole list. The list is the server's; the
-goal line is still sample content.
+goal line is still sample content. Whoever may add to their list (they, or
+a parent) adds from the whole list.
 */
 export function PersonTile({ settings }: WidgetProperties<{ personId: number }>) {
   const list = useTodoList(settings.personId);

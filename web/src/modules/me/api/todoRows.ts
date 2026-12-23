@@ -7,6 +7,10 @@ export interface TodoRow {
   id: string;
   title: string;
   isDone: boolean;
+  /**
+  The task's own id, on a row that is a task: it can be opened to change it.
+  */
+  taskId?: number;
 }
 
 /**
@@ -20,5 +24,10 @@ export function todoKey(todo: Pick<Todo, 'source' | 'id' | 'personId'>): string 
 The lines a card draws, in the order the server sent them. How many are left is the server's number (`person.left`), not counted here.
 */
 export function todoRows(items: readonly Todo[]): readonly TodoRow[] {
-  return items.map((todo) => ({ id: todoKey(todo), title: todo.title, isDone: todo.done }));
+  return items.map((todo) => ({
+    id: todoKey(todo),
+    title: todo.title,
+    isDone: todo.done,
+    ...(todo.source === 'task' && { taskId: Number(todo.id) }),
+  }));
 }
