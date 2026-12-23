@@ -108,6 +108,8 @@ function Entries({ personId }: { personId: number }) {
   const days = daysOf(entries, now.today, now.timezone);
   const isNew = (entry: PersonLogEntry) =>
     isOwner &&
+    // Their own acts are never new to them; the server leaves them out of hasNew too.
+    entry.byId !== undefined &&
     opened?.hasNew === true &&
     (opened.seenAt === undefined || Date.parse(entry.at) > Date.parse(opened.seenAt));
   return (

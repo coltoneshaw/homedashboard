@@ -33,6 +33,12 @@ const yesterday = personLogEntry({
   module: 'chores',
   kind: 'bought',
 });
+// Fi's own act, newer than the rest: it is never new to her.
+const own = personLogEntry({
+  id: 31,
+  at: '2026-12-14T15:45:00Z',
+  title: 'You ticked Water the plants',
+});
 const older = personLogEntry({
   id: 10,
   at: '2026-12-10T20:00:00Z',
@@ -164,7 +170,7 @@ describe("a person's Log", () => {
 
 describe('the blue dots and marking seen', () => {
   const fresh = personLog({
-    entries: [today, earlier, yesterday],
+    entries: [own, today, earlier, yesterday],
     hasNew: true,
     seenAt: '2026-12-14T14:30:00Z',
   });
@@ -174,12 +180,13 @@ describe('the blue dots and marking seen', () => {
     await screen.findByText(today.title);
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => within(row).queryByRole('img', { name: 'New' }) !== null)).toEqual([
+      false,
       true,
       false,
       false,
     ]);
     await waitFor(() => {
-      expect(seen).toEqual([{ personId: FI, upTo: today.at }]);
+      expect(seen).toEqual([{ personId: FI, upTo: own.at }]);
     });
     // The write refetches the log; the marks stay for this viewing and nothing is sent again.
     await new Promise((resolve) => setTimeout(resolve, 50));
