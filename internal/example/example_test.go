@@ -306,6 +306,18 @@ func TestTheExampleModuleReadsAnOutsideSystem(t *testing.T) {
 		up[0].Title != "Almanac is not answering" {
 		t.Fatalf("notices while it is down: %+v", up)
 	}
+	// Only a parent is told: the bare wall and a kid read no admin.integration.
+	for name, reader := range map[string]*apitest.Client{
+		"bare wall": env.AsDevice(t),
+		"kid":       env.AsPerson(t, env.Person(t, "Fi").ID),
+	} {
+		resp := apitest.Do(t, reader, http.MethodGet, "/api/v1/notices", nil)
+		for _, n := range apitest.Decode[wire.NoticeList](t, resp).Notices {
+			if n.Type == "admin.integration" {
+				t.Fatalf("%s was told %+v while the almanac is down", name, n)
+			}
+		}
+	}
 	for _, text := range []string{failing.Failure, notices()[0].Detail} {
 		if strings.Contains(text, "sesame") || strings.Contains(text, almanac.URL) {
 			t.Fatalf("what a screen is told names the secret or the address: %q", text)
