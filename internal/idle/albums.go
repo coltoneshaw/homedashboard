@@ -27,17 +27,6 @@ const (
 	previewRoute = "/integrations/" + ImmichKey + "/albums/{id}/preview"
 )
 
-// chosenAlbum is the Immich id a parent picked, empty when none was: the
-// album is then the one the idle settings name (how it was kept before an
-// album could be picked), which the next sync resolves to an id.
-func (s *Service) chosenAlbum(ctx context.Context) (string, error) {
-	kept, err := s.deps.DB.Integration(ctx, ImmichKey)
-	if err != nil {
-		return "", fmt.Errorf("idle: chosen album: %w", err)
-	}
-	return strings.TrimSpace(kept.Settings[fieldAlbum]), nil
-}
-
 // pickedAlbum says what Admin shows for the album field: the album the last
 // sync kept, with how many photos the wall has from it. With a value set, it
 // has to be that album; with none, it is the one the name found.

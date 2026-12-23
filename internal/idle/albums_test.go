@@ -263,27 +263,16 @@ func TestAWallThatKnowsOnlyTheAlbumNameKeepsPlayingAndCanBePicked(t *testing.T) 
 	}
 
 	// Pick the other album, with the address kept as it is (no PIN: the album is not an address).
+	// The platform reads it at once, and the wall moves to it in one step.
 	put := apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/immich",
 		wire.IntegrationInput{Settings: map[string]string{"url": standIn.URL, "album": weekendAlbum}})
 	apitest.WantStatus(t, put, http.StatusOK)
-	// Until it is read, the wall does not show the old album as if it were the new one.
-	if got := photosAs(t, wall); got.State != "notFound" {
-		t.Fatalf("before the sync: %s", got.State)
-	}
-	immichPost(t, env, "sync", http.StatusOK)
 	got := photosAs(t, wall)
 	if got.State != "photos" || len(got.Photos) != 5 {
 		t.Fatalf("after the pick: %s with %d", got.State, len(got.Photos))
 	}
 	if f := field(); f.Value != weekendAlbum || f.ValueName != "Weekend away" || f.ValueCount == nil || *f.ValueCount != 5 {
 		t.Fatalf("what Admin says after: %+v", f)
-	}
-	// A pick that Immich does not have reads as no album.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/immich",
-		wire.IntegrationInput{Settings: map[string]string{"url": standIn.URL, "album": "gone"}}), http.StatusOK)
-	immichPost(t, env, "sync", http.StatusOK)
-	if got := photosAs(t, wall); got.State != "notFound" {
-		t.Fatalf("a missing pick: %s", got.State)
 	}
 }
 

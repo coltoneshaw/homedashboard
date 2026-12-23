@@ -52,7 +52,7 @@ type IdlePhotos struct {
 // IdleAlbum is one album of the photo server, as a parent picks from a list.
 type IdleAlbum struct {
 	ID    string `json:"id" doc:"The photo server's id for the album."`
-	Name  string `json:"name"`
+	Name  string `json:"name" maxLength:"200" doc:"Cleaned of control characters and cut to 200 characters."`
 	Count int    `json:"count" minimum:"0" doc:"How many items it has, as the photo server counts."`
 	// UpdatedAt is when the album last changed, when the server says.
 	UpdatedAt *time.Time `json:"updatedAt,omitempty"`

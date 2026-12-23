@@ -4028,6 +4028,8 @@
             "type": "string"
           },
           "name": {
+            "description": "Cleaned of control characters and cut to 200 characters.",
+            "maxLength": 200,
             "type": "string"
           },
           "updatedAt": {
