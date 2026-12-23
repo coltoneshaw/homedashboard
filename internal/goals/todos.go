@@ -210,7 +210,7 @@ func (s *Service) keepFirstTick(ctx context.Context, trackID int64, day dates.Da
 	}
 	slices.Sort(ids)
 	for _, id := range ids[min(1, len(ids)):] {
-		if _, err := s.voidAs(ctx, id, true); err != nil {
+		if _, err := s.voidAs(ctx, id, true, true); err != nil {
 			return err
 		}
 	}
@@ -267,7 +267,7 @@ func (s *Service) SetDone(ctx context.Context, id string, on dates.Date, done bo
 			// Every entry a tick made that day, so two ticks made at once
 			// are both taken back. One logged by hand stays.
 			for _, entryID := range it.entryIDs {
-				if _, err = s.voidAs(ctx, entryID, true); err != nil {
+				if _, err = s.voidAs(ctx, entryID, true, false); err != nil {
 					break
 				}
 			}

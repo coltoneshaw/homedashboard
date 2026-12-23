@@ -51,6 +51,8 @@ var (
 	DoneBy       = doneBy
 	Ticking      = ticking
 	VoidedAt     = voidedAt
+	GetEntry     = getEntry
+	VoidEntry    = voidEntry
 	Whole        = whole
 )
 

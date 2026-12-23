@@ -304,3 +304,6 @@ func logged(t *testing.T, db *store.DB, track trackRow, day dates.Date, value qu
 	}
 	return made
 }
+
+// withOrigin says how an entry came to be: "hand", "todo" or "reset".
+func withOrigin(origin string) entryOpt { return func(e *entryRow) { e.Origin = origin } }

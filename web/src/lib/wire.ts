@@ -1745,6 +1745,11 @@ export interface GoalEntry {
    */
   isVoided: boolean;
   /**
+   * VoidedByID is who took it back; left out unless the entry is voided
+   * and a person did it (an older entry, a token or the wall has none).
+   */
+  voidedById?: number /* int64 */;
+  /**
    * EnteredAt is when it was logged. On is the day it counts for; this is
    * the moment it was typed in.
    */

@@ -899,12 +899,16 @@ func presentEntry(e entryRow, g goalRow, roles map[int64]string, withGoal bool) 
 	if len(out.Detail) == 0 {
 		out.Detail = []byte(`{}`)
 	}
-	if g.Audience == audienceHousehold {
+	household := g.Audience == audienceHousehold
+	if household {
 		out.PersonID = nil
 	}
 	if e.PersonID != nil && e.RecordedByID != nil && *e.PersonID != *e.RecordedByID &&
 		roles[*e.PersonID] == auth.RoleParent && roles[*e.RecordedByID] == auth.RoleParent {
 		out.EnteredByID = kit.Ptr(*e.RecordedByID)
+	}
+	if e.VoidedAt != nil && !household {
+		out.VoidedByID = e.VoidedByID
 	}
 	if withGoal {
 		out.GoalID, out.GoalTitle = kit.Ptr(g.ID), g.Title

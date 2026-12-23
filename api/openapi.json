@@ -2787,6 +2787,10 @@
           "valueMilli": {
             "format": "int64",
             "type": "integer"
+          },
+          "voidedById": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
