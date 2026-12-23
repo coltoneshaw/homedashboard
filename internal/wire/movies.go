@@ -43,6 +43,10 @@ type Film struct {
 	// AskedByName is the Seerr user's name for a request filed in Seerr, plain
 	// text and never an email address; left out for a film nobody asked for.
 	AskedByName *string `json:"askedByName,omitempty"`
+	// CanAnswer is true when the film is waiting and this reader may be offered
+	// Yes and Not this one: a parent, or a screen where a parent can enter a
+	// PIN. False for a kid, a token and any film that is not waiting.
+	CanAnswer bool `json:"canAnswer"`
 	// IsFriday says the film is this Friday's pick. False until the Friday
 	// pick exists.
 	IsFriday bool `json:"isFriday"`

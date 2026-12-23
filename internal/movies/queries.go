@@ -32,6 +32,9 @@ type Film struct {
 	State       string
 	AskedByName *string
 	SeerrStatus string
+	// CanAnswer is set by stated: the film waits and this reader may be offered
+	// yes and not this one.
+	CanAnswer bool
 	// AskedBy is the person who asked at the wall, 0 for a film asked for
 	// elsewhere or by a bare wall.
 	AskedBy int64
