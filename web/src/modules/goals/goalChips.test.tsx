@@ -111,14 +111,14 @@ describe('the chip on a goal, from what the server sends', () => {
 
   it.each(states.filter((each) => each.chip !== undefined))(
     'draws the $chip chip by its tone, not its words',
-    async ({ track, chip, look }) => {
+    async ({ track, chip = '', look }) => {
       serve(track);
       renderUi(<GoalTile settings={{ seriesId: 1 }} size="2x1" />);
-      const found = await screen.findByText(chip ?? '');
-      const badge = found.closest('.mantine-Badge-root') as HTMLElement;
+      const found = await screen.findByText(chip);
+      const badge = found.closest('.mantine-Badge-root');
       expect(badge).not.toBeNull();
       // Same words, other tone: the look follows the tone.
-      const style = badge.getAttribute('style') ?? '';
+      const style = badge?.getAttribute('style') ?? '';
       if (look === 'default') expect(style).not.toMatch(/red|coral|green/);
       else expect(style).toContain(`--mantine-color-${look}-`);
     },

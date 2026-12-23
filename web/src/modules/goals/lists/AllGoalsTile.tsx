@@ -18,7 +18,8 @@ A goal as a small dot: coral when it needs a look, the active color once reached
 function Dot({ goal }: { goal: Goal }) {
   const track = trackOf(goal);
   const dots = { alert: 'attention', attention: 'attention', good: 'active' } as const;
-  const tone = dots[track?.tone as keyof typeof dots] ?? 'quiet';
+  const tone =
+    (dots as Record<string, 'attention' | 'active' | undefined>)[track?.tone ?? 'quiet'] ?? 'quiet';
   const said = track?.healthLabel ?? '';
   return <Icon of={IconPointFilled} tone={tone} label={said === '' ? 'No status' : said} />;
 }
