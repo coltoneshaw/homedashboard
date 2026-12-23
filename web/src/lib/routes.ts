@@ -116,6 +116,9 @@ import type {
   RewardShop,
   Rewards,
   ScreenLock,
+  SeerrUser,
+  SeerrUserMap,
+  SeerrUsers,
   Session,
   SetMealPlanDay,
   SetPin,
@@ -258,6 +261,8 @@ export interface Routes {
   'POST /movies/films/{id}/ask': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/no': { path: { id: number }; response: FilmDetail };
   'POST /movies/films/{id}/yes': { path: { id: number }; response: FilmDetail };
+  'GET /movies/seerr-users': { response: SeerrUsers };
+  'PUT /movies/seerr-users/{id}': { path: { id: number }; body: SeerrUserMap; response: SeerrUser };
   'GET /news/headlines': { query?: { count?: number; source?: string }; response: NewsHeadlines };
   'DELETE /notices': { query: { subject?: string; type: string }; response: void };
   'GET /notices': { response: NoticeList };
@@ -387,6 +392,7 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'POST /movies/films/{id}/ask': ['movies', 'notices'],
   'POST /movies/films/{id}/no': ['movies', 'notices'],
   'POST /movies/films/{id}/yes': ['movies', 'notices'],
+  'PUT /movies/seerr-users/{id}': ['movies'],
   'DELETE /notices': ['notices'],
   'POST /notices': ['notices'],
   'DELETE /notices/{id}': ['notices'],

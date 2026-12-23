@@ -7758,6 +7758,65 @@
         ],
         "type": "object"
       },
+      "SeerrUser": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Seerr's id for the user.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "personId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SeerrUserMap": {
+        "additionalProperties": false,
+        "properties": {
+          "personId": {
+            "description": "The person, or null to clear.",
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "type": "object"
+      },
+      "SeerrUsers": {
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/SeerrUser"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
       "Session": {
         "additionalProperties": false,
         "properties": {
@@ -16675,6 +16734,123 @@
         "x-topics": [
           "movies",
           "notices"
+        ]
+      }
+    },
+    "/movies/seerr-users": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nSeerr's users by name, at most 500, each with the person a parent mapped it to. A request made in Seerr by a mapped user shows that person's face (`askedBy` on the film). Names are plain text, never an email address. 409 with a sentence when Seerr is not connected; 502 when it did not answer.",
+        "operationId": "list-movie-seerr-users",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrUsers"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Seerr's users and who they are",
+        "tags": [
+          "Movies"
+        ],
+        "x-module": "movies"
+      }
+    },
+    "/movies/seerr-users/{id}": {
+      "put": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nMaps one of Seerr's users to a person, or clears it with `personId` null. Any Seerr user may be mapped, an administrator included: this is about showing a face, not filing. A person may have several Seerr users; a Seerr user has one person. 422 when Seerr does not list the user or the person is not in the family. A plain parent write: no PIN. A film shows the change on the next read.",
+        "operationId": "map-movie-seerr-user",
+        "parameters": [
+          {
+            "description": "Seerr's id for the user.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Seerr's id for the user.",
+              "format": "int64",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeerrUserMap"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeerrUser"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Say who a Seerr user is",
+        "tags": [
+          "Movies"
+        ],
+        "x-event": "movies.mapped",
+        "x-module": "movies",
+        "x-topics": [
+          "movies"
         ]
       }
     },
