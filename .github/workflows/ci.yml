@@ -200,12 +200,19 @@ jobs:
       - run: make ui-test SHARD=${{ matrix.shard }}/4
 
   # The browser test at wall, laptop and phone size (web/playwright.config.ts).
-  # It needs the real binary and a Postgres, so it is its own job. The
-  # screenshots of each size are uploaded for a reviewer to attach to a PR.
+  # It needs the real binary and a Postgres, so it is its own job, in
+  # E2E_SHARDS shards (Makefile); the matrix is the same count. Each shard
+  # builds its own binary and starts its own server and database on its own
+  # runner. The screenshots of each size are uploaded for a reviewer to attach
+  # to a PR, one artifact per shard.
   e2e-test:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -227,16 +234,25 @@ jobs:
 
       - run: make ui-install
 
-      - run: cd web && yarn playwright install --with-deps chromium
+      # The browser, cached by the lockfile (which pins playwright). The
+      # runner image already has the system libraries chromium needs, so
+      # apt is not run: it was most of the setup time on a slow mirror. A
+      # missing library fails the shard; it never skips a test.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/yarn.lock') }}
+
+      - run: make ui-e2e-browser
 
       - run: make db-up
 
-      - run: make ui-e2e
+      - run: make ui-e2e SHARD=${{ matrix.shard }}/3
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: |
             web/e2e-screenshots
             web/test-results
