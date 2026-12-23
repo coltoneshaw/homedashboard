@@ -17,7 +17,7 @@ func (db *DB) ExecForTest(ctx context.Context, sql string, args ...any) error {
 }
 
 // RowsForTest runs a query whose columns are all text and returns its rows.
-// It exists for the schema test, which reads Postgres's own catalogue.
+// It exists for the schema test, which reads Postgres's own catalog.
 func (db *DB) RowsForTest(ctx context.Context, sql string, args ...any) ([][]string, error) {
 	rows, err := db.pool.Query(ctx, sql, args...)
 	if err != nil {
