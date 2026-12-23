@@ -29,7 +29,7 @@ describe('MoviesPage', () => {
     renderUi(<MoviesPage />, { route: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
-    expect(within(dialog).queryByRole('button', { name: /The Quiet Harbour/ })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: /The Quiet Harbor/ })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: /The Lighthouse Mice/ }));
     expect(screen.getByRole('heading', { level: 2, name: 'The Lighthouse Mice' })).toBeVisible();
   });

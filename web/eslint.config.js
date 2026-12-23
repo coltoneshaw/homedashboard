@@ -252,7 +252,7 @@ export default tseslint.config(
 
   // The bases. Outside the design system a button, a badge, a message, words,
   // a heading and a box say what they are for (`kind`, `tone`) and the look follows; nobody picks a
-  // colour or a variant for one. The query rule is repeated because a later
+  // color or a variant for one. The query rule is repeated because a later
   // block replaces the rule whole.
   {
     files: ['src/**/*.tsx'],
@@ -269,7 +269,7 @@ export default tseslint.config(
 
   // Icons. An icon is `<Icon of={IconPencil} />` or the `icon` of an
   // `IconButton`: five sizes, one weight of line, and a tone for its state.
-  // Nobody draws a Tabler icon directly, with a size or a colour of its own.
+  // Nobody draws a Tabler icon directly, with a size or a color of its own.
   {
     files: ['src/**/*.tsx'],
     ignores: ['src/shared/ds/base/Icon.tsx', 'src/shared/ds/base/IconButton.tsx'],

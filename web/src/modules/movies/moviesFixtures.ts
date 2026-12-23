@@ -113,8 +113,8 @@ export const sampleFilms: readonly Film[] = [
     tone: 'sun',
   },
   {
-    id: 'f-harbour',
-    title: 'The Quiet Harbour',
+    id: 'f-harbor',
+    title: 'The Quiet Harbor',
     rating: 'Grown-ups',
     length: '2 hr 4 min',
     description:

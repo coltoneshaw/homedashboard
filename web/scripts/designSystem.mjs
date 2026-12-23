@@ -1,19 +1,19 @@
-// The guard that keeps the wall on one design system: a colour or a size is
+// The guard that keeps the wall on one design system: a color or a size is
 // written in src/shared/ds/theme (tokens.ts) and nowhere else. A component that
 // needs one passes a theme key ("md", "sun") or reads a CSS variable.
 //
 // Runs as part of `yarn lint`. Admin pages are stock Mantine and are skipped.
 import { globSync, readFileSync } from 'node:fs';
 
-const hexColour = /#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})\b/i;
-const colourFunction = /\b(?:rgba?|hsla?|oklch)\(/;
+const hexColor = /#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})\b/i;
+const colorFunction = /\b(?:rgba?|hsla?|oklch)\(/;
 const rawLength = /\d(?:px|rem)\b/;
 const numericSizeProp =
   /\s(?:fz|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|spacing|radius|size|w|h|miw|mih|maw|mah)=\{[1-9]/;
 
 const cssRules = [
-  ['raw colour', hexColour],
-  ['raw colour', colourFunction],
+  ['raw color', hexColor],
+  ['raw color', colorFunction],
   ['raw length', rawLength],
 ];
 const componentRules = [...cssRules, ['numeric size prop', numericSizeProp]];
@@ -34,11 +34,11 @@ function isGuardedSource(path) {
 const barFiles = ['CategoryBars', 'PaceBar', 'Segments'];
 const barHeightFromSpacing = /\bheight:\s*var\(--mantine-spacing/;
 
-const offences = [];
+const offenses = [];
 function check(path, rules) {
   for (const [index, line] of readFileSync(path, 'utf8').split('\n').entries()) {
     for (const [name, rule] of rules) {
-      if (rule.test(line)) offences.push(`${path}:${index + 1}  ${name}: ${line.trim()}`);
+      if (rule.test(line)) offenses.push(`${path}:${index + 1}  ${name}: ${line.trim()}`);
     }
   }
 }
@@ -56,9 +56,9 @@ for (const path of styles) {
 }
 for (const path of sources) check(path, componentRules);
 
-if (offences.length > 0) {
+if (offenses.length > 0) {
   console.error('design system: raw values outside src/shared/ds/theme\n');
-  for (const offence of offences) console.error(`  ${offence}`);
+  for (const offense of offenses) console.error(`  ${offense}`);
   console.error(
     '\nUse a theme key or a CSS variable. New values go in src/shared/ds/theme/tokens.ts.',
   );
