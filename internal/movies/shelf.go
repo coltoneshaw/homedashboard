@@ -1,0 +1,214 @@
+package movies
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// What the New releases shelf reads, and how much of it. Every number here is
+// a promise to Seerr, and through it to TMDB, not to read more.
+const (
+	// syncEvery is how often the shelf is read.
+	syncEvery = 6 * time.Hour
+	// outWithin is how far back a film counts as just out.
+	outWithin = 42 * 24 * time.Hour
+	// listPages is how many pages of each list are read: 20 films a page,
+	// so at most 4 list calls a run.
+	listPages = 2
+	// shelfMax is the most films on the shelf. Films just out come first,
+	// by popularity, then the ones coming, soonest first.
+	shelfMax = 40
+	// detailsPerRun is the most film details read in one run, for films never
+	// read or not read for detailEvery, never-read first.
+	detailsPerRun = 20
+	// detailEvery is how often a shelf film's details are read again, so
+	// that every film kept for the shelf is refreshed well inside the 150
+	// days it may be kept.
+	detailEvery = 30 * 24 * time.Hour
+)
+
+// seerrPage is one page of Seerr's discover lists.
+type seerrPage struct {
+	TotalPages int `json:"totalPages"`
+	Results    []struct {
+		ID          int64   `json:"id"`
+		Title       string  `json:"title"`
+		ReleaseDate string  `json:"releaseDate"`
+		Overview    string  `json:"overview"`
+		PosterPath  *string `json:"posterPath"`
+		Adult       bool    `json:"adult"`
+		MediaInfo   *struct {
+			Status int `json:"status"`
+		} `json:"mediaInfo"`
+	} `json:"results"`
+}
+
+// list reads up to listPages pages of one of Seerr's discover lists.
+func (s *Service) list(ctx context.Context, conn *outside.Conn, root, path string, query url.Values, now time.Time) ([]Film, error) {
+	var films []Film
+	for page := 1; page <= listPages; page++ {
+		query.Set("page", strconv.Itoa(page))
+		var p seerrPage
+		if err := conn.JSON(ctx, call(conn, root, path+"?"+query.Encode()), &p); err != nil {
+			return nil, fmt.Errorf("movies: read seerr's list %s: %w", path, refused(err))
+		}
+		for _, r := range p.Results {
+			title := strings.TrimSpace(outside.Clip(r.Title, 300))
+			if r.ID <= 0 || r.ID > 2147483647 || title == "" {
+				continue
+			}
+			f := Film{ID: r.ID, Title: title, Adult: r.Adult, Age: AgeGrownUps, FetchedAt: now}
+			if d, err := time.Parse(time.DateOnly, r.ReleaseDate); err == nil {
+				f.ReleaseDate = &d
+			}
+			if o := strings.TrimSpace(outside.Clip(r.Overview, 2000)); o != "" {
+				f.Overview = &o
+			}
+			if r.PosterPath != nil && posterPath.MatchString(*r.PosterPath) {
+				f.PosterPath = r.PosterPath
+			}
+			if r.MediaInfo != nil && r.MediaInfo.Status >= 0 {
+				st := r.MediaInfo.Status
+				f.MediaStatus = &st
+			}
+			films = append(films, f)
+		}
+		if page >= p.TotalPages {
+			break
+		}
+	}
+	return films, nil
+}
+
+// pull is the Sync: it reads what is just out and what is coming, keeps each
+// film, reads the details of the ones not yet known, and only then makes the
+// shelf what it read. A run that fails anywhere leaves the last shelf as it
+// was.
+func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
+	root, err := base(conn)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	now := s.deps.Clock.Now()
+	today := now.UTC()
+	out := url.Values{
+		"primaryReleaseDateGte": {today.Add(-outWithin).Format(time.DateOnly)},
+		"primaryReleaseDateLte": {today.Format(time.DateOnly)},
+		"sortBy":                {"popularity.desc"},
+	}
+	justOut, err := s.list(ctx, conn, root, "/discover/movies", out, now)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	coming, err := s.list(ctx, conn, root, "/discover/movies/upcoming", url.Values{}, now)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+
+	var shelf []Film
+	seen := map[int64]bool{}
+	all := slices.Concat(justOut, coming)
+	for i := range all {
+		f := all[i]
+		if seen[f.ID] || len(shelf) >= shelfMax {
+			continue
+		}
+		seen[f.ID] = true
+		shelf = append(shelf, f)
+	}
+	ids := make([]int64, 0, len(shelf))
+	for i := range shelf {
+		f := shelf[i]
+		if err := upsertFilm(ctx, s.deps.DB, f); err != nil {
+			return home.SyncReport{}, fmt.Errorf("movies: keep film %d: %w", f.ID, err)
+		}
+		ids = append(ids, f.ID)
+	}
+
+	// Lists carry no certification: read the details of films not yet known.
+	stale, err := staleDetailIDs(ctx, s.deps.DB, ids, now.Add(-detailEvery), detailsPerRun)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: pick films to read: %w", err)
+	}
+	read := 0
+	var lastErr error
+	for _, id := range stale {
+		if _, err := s.fetchFilm(ctx, id); err != nil {
+			// One film Seerr cannot detail stays unrated, so it is for
+			// grown-ups, and does not hold up the rest.
+			kit.Log(ctx, s.deps.Log).Warn("movies: could not read a shelf film from seerr", "film", id, "error", err)
+			lastErr = err
+			continue
+		}
+		read++
+	}
+	if read == 0 && lastErr != nil {
+		// Nothing came back at all: Seerr is down. Keep the last shelf.
+		return home.SyncReport{}, lastErr
+	}
+
+	changed, err := replaceShelf(ctx, s.deps.DB, shelfNew, ids, now)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: keep the shelf: %w", err)
+	}
+	// Seeded films are not Seerr's: once a real read has made the shelf,
+	// those that did not make it are gone.
+	if _, err := deleteOffShelfSamples(ctx, s.deps.DB); err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: clear sample films: %w", err)
+	}
+	report := home.SyncReport{
+		Fetched: len(justOut) + len(coming),
+		Summary: fmt.Sprintf("%d films on New releases, %d read in full.", len(ids), read),
+	}
+	if changed {
+		report.Changed = len(ids)
+	}
+	return report, nil
+}
+
+type shelfInput struct {
+	Shelf string `query:"shelf" enum:"new" doc:"Which shelf. Only new, the films just out and coming soon, for now."`
+	Limit int    `query:"limit" minimum:"1" maximum:"40" default:"20" doc:"How many films, at most, after the ones the reader may not see are left out."`
+}
+
+type shelfOutput struct{ Body wire.FilmList }
+
+func registerShelf(s *Service, api huma.API) {
+	huma.Register(api, kit.Op("list-movie-films", http.MethodGet, "/movies/films", "A shelf of films", "Movies", auth.CapWall,
+		kit.Describe("The New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, "+
+			"then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were "+
+			"left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or "+
+			"was never read. When Seerr cannot be reached the last shelf is still answered.")),
+		s.shelf)
+}
+
+func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, error) {
+	films, at, err := shelfFilms(ctx, s.deps.DB, shelfNew)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: read the shelf: %w", err))
+	}
+	films, kept, err := Visible(ctx, s, films, func(f Film) Age { return f.Age })
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	films = slices.Clip(films[:min(len(films), in.Limit)])
+	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), Kept: kept, SyncedAt: at}
+	for i := range films {
+		out.Films = append(out.Films, toFilm(films[i]))
+	}
+	return &shelfOutput{Body: out}, nil
+}

@@ -3065,6 +3065,24 @@ export interface FilmDetail extends Film {
    */
   overview?: string;
 }
+/**
+ * FilmList is a shelf of films, the answer from GET /api/v1/movies/films.
+ */
+export interface FilmList {
+  /**
+   * Films are the films the reader may see, in the order Seerr gave them.
+   */
+  films: Film[];
+  /**
+   * Kept says some films were left out because the reader may not see them.
+   */
+  kept: boolean;
+  /**
+   * SyncedAt is when the shelf was last read from Seerr; left out when it
+   * never was, or when Seerr is not set up.
+   */
+  syncedAt?: string /* RFC3339 */;
+}
 
 //////////
 // source: notices.go

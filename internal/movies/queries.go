@@ -2,6 +2,8 @@ package movies
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"time"
 
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -128,4 +130,71 @@ VALUES ($1, $2, 'image/jpeg', $3, $4)
 ON CONFLICT (tmdb_key) DO UPDATE SET
     poster_path = EXCLUDED.poster_path, bytes = EXCLUDED.bytes, fetched_at = EXCLUDED.fetched_at`,
 		p.ID, p.Path, p.Bytes, p.FetchedAt)
+}
+
+// shelfNew is the one shelf there is: films that are out or about to be.
+const shelfNew = "new"
+
+// replaceShelf makes a shelf exactly these films, in this order, and says when
+// it was read. The films must be kept. It reports whether the list changed.
+func replaceShelf(ctx context.Context, q store.Querier, shelf string, ids []int64, at time.Time) (bool, error) {
+	before, err := store.QueryAll(ctx, q, "list movie shelf ids", store.Value[int64],
+		`SELECT tmdb_key FROM movie_shelf_films WHERE shelf_key = $1 ORDER BY position`, shelf)
+	if err != nil {
+		return false, err
+	}
+	if err := store.Exec(ctx, q, "set movie shelf time", `
+INSERT INTO movie_shelves (shelf_key, synced_at) VALUES ($1, $2)
+ON CONFLICT (shelf_key) DO UPDATE SET synced_at = EXCLUDED.synced_at`, shelf, at); err != nil {
+		return false, err
+	}
+	if _, err := store.ExecCount(ctx, q, "clear movie shelf", `DELETE FROM movie_shelf_films WHERE shelf_key = $1`, shelf); err != nil {
+		return false, err
+	}
+	if err := store.Exec(ctx, q, "fill movie shelf", `
+INSERT INTO movie_shelf_films (shelf_key, position, tmdb_key)
+SELECT $1, n - 1, id FROM unnest($2::bigint[]) WITH ORDINALITY AS want(id, n)`, shelf, ids); err != nil {
+		return false, err
+	}
+	return !slices.Equal(before, ids), nil
+}
+
+// shelfFilms reads a shelf's films in the order it was synced. at is nil when
+// the shelf was never read.
+func shelfFilms(ctx context.Context, q store.Querier, shelf string) (films []Film, at *time.Time, err error) {
+	ids, err := store.QueryAll(ctx, q, "list movie shelf ids", store.Value[int64],
+		`SELECT tmdb_key FROM movie_shelf_films WHERE shelf_key = $1 ORDER BY position`, shelf)
+	if err != nil {
+		return nil, nil, err
+	}
+	if films, err = getFilms(ctx, q, ids); err != nil {
+		return nil, nil, err
+	}
+	t, err := store.QueryOne(ctx, q, "get movie shelf time", store.Value[time.Time],
+		`SELECT synced_at FROM movie_shelves WHERE shelf_key = $1`, shelf)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return films, nil, nil
+	case err != nil:
+		return nil, nil, err
+	}
+	return films, &t, nil
+}
+
+// staleDetailIDs are the kept films among ids that have no detail read or
+// one before cutoff, the never-read first, at most limit.
+func staleDetailIDs(ctx context.Context, q store.Querier, ids []int64, cutoff time.Time, limit int) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list movie films needing detail", store.Value[int64],
+		`SELECT tmdb_key FROM movie_films
+         JOIN unnest($1::bigint[]) WITH ORDINALITY AS want(id, n) ON want.id = tmdb_key
+         WHERE detail_fetched_at IS NULL OR detail_fetched_at < $2
+         ORDER BY detail_fetched_at NULLS FIRST, want.n LIMIT $3`, ids, cutoff, limit)
+}
+
+// deleteOffShelfSamples removes the films a seed wrote that are on no shelf,
+// and says how many. Their posters go with them.
+func deleteOffShelfSamples(ctx context.Context, q store.Querier) (int, error) {
+	return store.ExecCount(ctx, q, "delete off-shelf sample movie films", `
+DELETE FROM movie_films
+WHERE is_sample AND NOT EXISTS (SELECT 1 FROM movie_shelf_films s WHERE s.tmdb_key = movie_films.tmdb_key)`)
 }

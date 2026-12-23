@@ -654,7 +654,11 @@ func (s *server) draw(w http.ResponseWriter, id int) {
 	b, ok := s.drawn[id]
 	if !ok {
 		var err error
-		if b, err = poster(id); err != nil {
+		title := ""
+		if f, found := byID(id); found {
+			title = f.title
+		}
+		if b, err = movies.DrawPoster(int64(id), title); err != nil {
 			s.mu.Unlock()
 			reply(w, http.StatusInternalServerError, map[string]any{"message": "Image could not be drawn"})
 			return
