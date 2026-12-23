@@ -61,8 +61,12 @@ func TestChangingAMeasuresTargetKeepsItsWay(t *testing.T) {
 // numbers. The fraction is the share of the way from start to target.
 func TestAMeasureReadsOneWay(t *testing.T) {
 	t.Parallel()
-	pullUps := func(g *goals.GoalRow) { g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Do 5 pull-ups", "pull-ups", 0, 1000 }
-	miles := func(g *goals.GoalRow) { g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Get the run down", "miles", 0, 1000 }
+	pullUps := func(g *goals.GoalRow) {
+		g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Do 5 pull-ups", "pull-ups", 0, 1000
+	}
+	miles := func(g *goals.GoalRow) {
+		g.Title, g.UnitLabel, g.Decimals, g.StepMilli = "Get the run down", "miles", 0, 1000
+	}
 	open := func(g *goals.GoalRow) { g.Frame, g.DueOn, g.Rhythm = "open", dates.Date{}, "whole" }
 	cases := []struct {
 		name          string
