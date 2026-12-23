@@ -1,4 +1,21 @@
-import type { DayEvent } from './meFixtures';
+import { dayOf, minutesOf } from '@/lib/dates';
+import type { DayItem } from '@/lib/wire';
+
+const DAY_MINUTES = 24 * 60;
+
+/**
+An item of the day on today's clock: minutes after midnight, clipped to
+today. One that began yesterday starts at 0, and one that runs into
+tomorrow ends at the end of the day.
+*/
+export interface Slot {
+  item: DayItem;
+  start: number;
+  /**
+  Left out for something with no length worth showing, such as a dinner.
+  */
+  end?: number;
+}
 
 /**
 "5:00" from minutes after midnight, on the 12-hour clock.
@@ -9,25 +26,41 @@ export function clockOf(minutes: number): string {
 }
 
 /**
-When an event is, in words: "8:00 to 3:00", or "7:30" when it has no end.
+The day's items on today's clock, in the order the server sent them.
 */
-export function timeOf(event: DayEvent): string {
-  return event.end === undefined
-    ? clockOf(event.start)
-    : `${clockOf(event.start)} to ${clockOf(event.end)}`;
+export function slotsOf(items: readonly DayItem[], today: string, zone: string): Slot[] {
+  return items.map((item) => {
+    if (item.isAllDay) return { item, start: 0, end: DAY_MINUTES };
+    const start = dayOf(item.startsAt, zone) < today ? 0 : minutesOf(item.startsAt, zone);
+    if (item.endsAt === undefined) return { item, start };
+    const end = dayOf(item.endsAt, zone) > today ? DAY_MINUTES : minutesOf(item.endsAt, zone);
+    return { item, start, end };
+  });
 }
 
 /**
-Where an event sits against the clock: over, happening now, or still to come.
+When an item is, in words: "All day", "8:00 to 3:00", or "7:30" with no end.
 */
-export function stateOf(event: DayEvent, now: number): 'past' | 'now' | 'ahead' {
-  if (event.start > now) return 'ahead';
-  return event.end !== undefined && event.end > now ? 'now' : 'past';
+export function timeOf(slot: Slot): string {
+  if (slot.item.isAllDay) return 'All day';
+  return slot.end === undefined
+    ? clockOf(slot.start)
+    : `${clockOf(slot.start)} to ${clockOf(slot.end)}`;
 }
 
 /**
-The very next thing in a day, if anything is still to come.
+Where an item sits against the clock: all day, over, happening now, or still
+to come.
 */
-export function nextOf(events: readonly DayEvent[], now: number): DayEvent | undefined {
-  return events.find((event) => stateOf(event, now) === 'ahead');
+export function stateOf(slot: Slot, now: number): 'allDay' | 'past' | 'now' | 'ahead' {
+  if (slot.item.isAllDay) return 'allDay';
+  if (slot.start > now) return 'ahead';
+  return slot.end !== undefined && slot.end > now ? 'now' : 'past';
+}
+
+/**
+The very next thing in a day, if anything timed is still to come.
+*/
+export function nextOf(slots: readonly Slot[], now: number): Slot | undefined {
+  return slots.find((slot) => stateOf(slot, now) === 'ahead');
 }
