@@ -96,7 +96,7 @@ func TestCheckingSeerr(t *testing.T) {
 			if tc.serve != nil {
 				address = tc.serve(t)
 			}
-			var logged bytes.Buffer
+			var logged apitest.LogBuffer
 			log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			env := seerrEnv(t, address, tc.key, apitest.WithLog(log))
 
