@@ -144,6 +144,7 @@ describe('a parent whose Google calendar is not connected', () => {
     { who: 'kid' as const, notConnected: [{ personId: 2, reason: 'lost' as const }] },
     { who: 'kid' as const, notConnected: [] },
     { who: 'parent' as const, notConnected: [{ personId: 1, reason: 'lost' as const }] },
+    { who: 'parent' as const, notConnected: [{ personId: 1, reason: 'readOnly' as const }] },
   ])('leaves the calendar whole for a $who: $notConnected', async ({ who, notConnected }) => {
     renderModule(calendarModule, {
       at: '/calendar',

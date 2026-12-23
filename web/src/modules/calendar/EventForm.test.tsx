@@ -6,7 +6,7 @@ import { renderModule } from '@/test/renderModule';
 import { refuse } from '@/test/stubApi';
 import { calendarEvent, calendarEventDetail, calendarFeed } from '@/test/wireFixtures';
 import { repeatOptions } from './eventDraft';
-import type { WriteBlock } from './writeBlock';
+import type { WriteBlock } from './eventDraft';
 import { calendarModule } from './module';
 
 // Today is Monday, Dec 14, 10:05 in Chicago in the tests.
@@ -55,9 +55,9 @@ function open({
   return sent;
 }
 
-// A calendar Add does not work on, and why, as the server says (#405's wire line).
+// A calendar Add does not work on, and why, as the server says.
 function blocked(writeBlock: WriteBlock) {
-  return Object.assign(calendarFeed({ id: 9, canWrite: false }), { writeBlock });
+  return calendarFeed({ id: 9, canWrite: false, writeBlock });
 }
 
 async function form() {

@@ -10,6 +10,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import {
   draftOf,
   isEndAfterStart,
+  blocksOf,
   inputOf,
   keepFeed,
   moved,
@@ -18,12 +19,10 @@ import {
   startingFeed,
   writableOf,
 } from './eventDraft';
-import type { EventDraft } from './eventDraft';
+import type { EventDraft, WriteBlock } from './eventDraft';
 import { SeriesChoice } from './SeriesChoice';
 import { useAddEvent, useCalendarFeeds, useChangeEvent } from './useCalendar';
 import { useIsParent } from './useIsParent';
-import { blocksOf } from './writeBlock';
-import type { WriteBlock } from './writeBlock';
 
 /**
 What the form opens on: a new event at a day and a time, or one to change.

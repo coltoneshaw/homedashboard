@@ -180,3 +180,29 @@ export function keepFeed(feedId: string) {
     // A screen that cannot keep it starts at the first calendar next time.
   }
 }
+
+/**
+Why a calendar cannot be added to, as the server says on its feed.
+*/
+export type WriteBlock = NonNullable<CalendarFeed['writeBlock']>;
+
+/**
+The reasons in the order they are said: what a parent can mend at Google
+first, then what is set on the wall.
+*/
+const blockOrder: readonly WriteBlock[] = [
+  'readOnlyGrant',
+  'readOnlyCalendar',
+  'notShown',
+  'private',
+  'notConnected',
+];
+
+/**
+Each reason the calendars give for not taking an event, once, in the order
+they are said.
+*/
+export function blocksOf(feeds: readonly CalendarFeed[]): WriteBlock[] {
+  const given = new Set(feeds.map((feed) => feed.writeBlock));
+  return blockOrder.filter((block) => given.has(block));
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calendarFeed } from '@/test/wireFixtures';
-import { keepFeed, moved, newDraft, startingFeed, writableOf } from './eventDraft';
+import { blocksOf, keepFeed, moved, newDraft, startingFeed, writableOf } from './eventDraft';
 
 const people = [
   { id: 1, name: 'Alex' },
@@ -79,5 +79,26 @@ describe('moving the day', () => {
 
   it('keeps an end day changed on its own', () => {
     expect(moved(draft, { ...draft, endDay: '2026-12-20' }).endDay).toBe('2026-12-20');
+  });
+});
+
+describe('why no calendar takes an event', () => {
+  it.each([
+    {
+      what: 'each reason once, in order',
+      blocks: ['notConnected', 'private', 'readOnlyGrant', 'private'] as const,
+      said: ['readOnlyGrant', 'private', 'notConnected'],
+    },
+    { what: 'nothing for writable calendars', blocks: [undefined, undefined] as const, said: [] },
+    {
+      what: 'every reason',
+      blocks: ['private', 'notShown', 'readOnlyCalendar', 'readOnlyGrant', 'notConnected'] as const,
+      said: ['readOnlyGrant', 'readOnlyCalendar', 'notShown', 'private', 'notConnected'],
+    },
+  ])('says $what', ({ blocks, said }) => {
+    const feeds = blocks.map((writeBlock, index) =>
+      calendarFeed({ id: index + 1, ...(writeBlock && { canWrite: false, writeBlock }) }),
+    );
+    expect(blocksOf(feeds)).toEqual(said);
   });
 });
