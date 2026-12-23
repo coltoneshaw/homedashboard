@@ -2,6 +2,7 @@ import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Sheet } from '@/shared/ds';
 import { GrabsList } from '../GrabsList';
+import { AddJobButton } from '../parts/AddJobButton';
 import { GRABS } from './ids';
 
 /**
@@ -11,6 +12,7 @@ export function GrabsTile() {
   const { open } = useOpenSheet();
   return (
     <GrabsList
+      actions={<AddJobButton />}
       onOpen={() => {
         open(GRABS);
       }}

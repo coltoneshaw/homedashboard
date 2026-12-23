@@ -1,4 +1,5 @@
 import { Stack } from '@mantine/core';
+import type { ReactNode } from 'react';
 import { Badge } from '../base/Badge';
 import { Text } from '../base/Text';
 import { pick } from '../internal/pick';
@@ -41,6 +42,10 @@ interface TaskListBlockProperties {
   Opens the list full screen.
   */
   onOpen?: () => void;
+  /**
+  Small controls at the end of the label row, such as an add button.
+  */
+  actions?: ReactNode;
 }
 
 const copy = {
@@ -67,7 +72,7 @@ A short list of things for whoever gets to them. "Get ahead" is prep for a
 coming day. "Up for grabs" is jobs with no owner: ticking one asks who did
 it, and they take the credit.
 */
-export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockProperties) {
+export function TaskListBlock({ kind, tasks, onToggle, onOpen, actions }: TaskListBlockProperties) {
   const { label, hint, empty } = copy[kind];
   const { ref, shown } = useFitting<HTMLDivElement>(
     1,
@@ -80,6 +85,7 @@ export function TaskListBlock({ kind, tasks, onToggle, onOpen }: TaskListBlockPr
       hint={hint}
       tone={kind === 'get-ahead' ? 'sun' : 'plain'}
       {...(onOpen ? { onOpen } : {})}
+      {...(actions ? { actions } : {})}
     >
       {tasks.length === 0 ? <Text tone="quiet">{empty}</Text> : null}
       <Stack gap="xs" ref={ref} className={pick(fit, 'room')}>
