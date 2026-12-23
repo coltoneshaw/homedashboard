@@ -8,7 +8,7 @@ interface FacePickerProperties {
 }
 
 /**
-Big faces to tap: "Who did it?" after an up-for-grabs job, and "Who are
+Big faces to tap: "Who is it?" after an up-for-grabs job, and "Who are
 you?" before a PIN.
 */
 export function FacePicker({ people, onPick }: FacePickerProperties) {

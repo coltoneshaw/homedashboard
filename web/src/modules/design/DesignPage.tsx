@@ -448,7 +448,7 @@ export function DesignPage() {
           </Grid.Col>
         </Grid>
 
-        <Tile label="Who did it?" tone="quiet">
+        <Tile label="Who is it?" tone="quiet">
           <Specimen
             name="FacePicker"
             use="Big faces to tap: who did an up-for-grabs job, and who you are before a PIN."
