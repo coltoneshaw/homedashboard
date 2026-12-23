@@ -227,6 +227,40 @@ describe('the list of our dinners in the picker', () => {
   });
 });
 
+describe('pictures in the picker', () => {
+  it.each([
+    {
+      name: 'a recipe with a picture shows it as sent',
+      photoUrl: '/api/v1/meals/recipes/2/photo?size=card&v=3',
+      hasImage: true,
+    },
+    { name: 'a recipe without one shows the drawn tile', photoUrl: undefined, hasImage: false },
+  ])('$name', async ({ photoUrl, hasImage }) => {
+    const server = planServer({
+      recipes: mealRecipeList({
+        recipes: [
+          mealRecipeSummary({ id: 2, title: 'Chicken fajitas', ...(photoUrl && { photoUrl }) }),
+        ],
+      }),
+    });
+    renderModule(mealsModule, { at: '/meals', api: server.api, who: 'parent' });
+    await pickFirstDay();
+    const picker = await screen.findByRole('dialog', { name: 'Pick a dinner for Tuesday' });
+    const name = await within(picker).findByText('Chicken fajitas');
+    const row = name.closest('button');
+    const image = row?.querySelector('img');
+    if (hasImage) {
+      expect(image).toHaveAttribute('src', photoUrl);
+      // The name is beside the picture, so the picture says nothing of its own.
+      expect(image).toHaveAttribute('alt', '');
+    } else {
+      expect(image).toBeNull();
+    }
+    // The row is still one button named for the dinner.
+    expect(within(picker).getByRole('button', { name: /Chicken fajitas/ })).toBeVisible();
+  });
+});
+
 describe('taking a day off the plan', () => {
   it.each([
     {

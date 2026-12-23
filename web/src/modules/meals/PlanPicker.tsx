@@ -37,7 +37,12 @@ export function PlanPicker({
       {...(recipes.data && {
         recipes: recipes.data.map((recipe) => {
           const note = minutesWords(recipe.prepMin + recipe.cookMin);
-          return { id: recipe.id, title: recipe.title, ...(note && { note }) };
+          return {
+            id: recipe.id,
+            title: recipe.title,
+            ...(note && { note }),
+            ...(recipe.photoUrl && { photo: recipe.photoUrl }),
+          };
         }),
       })}
       {...(recipes.isError && { recipesError: recipes.error.message })}
