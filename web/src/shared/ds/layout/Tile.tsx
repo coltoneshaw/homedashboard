@@ -398,7 +398,7 @@ export function Tile({
       disabled={count <= 0}
       className={pick(classes, 'tile')}
       h={h}
-      mod={{ sized: size !== undefined, grows: isGrowing }}
+      mod={{ tile: true, sized: size !== undefined, grows: isGrowing }}
       {...(isGrowing ? { mih: 'min-content' } : {})}
       {...(size
         ? {

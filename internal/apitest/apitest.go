@@ -81,6 +81,7 @@ type config struct {
 	log     *slog.Logger
 	secrets outside.Secrets
 	routes  map[string]string
+	sealKey string
 }
 
 // Option adjusts an Env before its server is built.
@@ -130,6 +131,12 @@ var realSystems = []string{
 // SealKey is the INTEGRATIONS_SEAL_KEY every test server is started with.
 const SealKey = "dGVzdC1zZWFsLWtleS10ZXN0LXNlYWwta2V5LTEyMzQ="
 
+// WithSealKey starts the server with another INTEGRATIONS_SEAL_KEY in
+// place of SealKey; "" starts it with none, so nothing can be sealed.
+func WithSealKey(key string) Option {
+	return func(c *config) { c.sealKey = key }
+}
+
 // WithLog sends what the server logs somewhere a test can read it. Left
 // out, the logs are discarded.
 func WithLog(log *slog.Logger) Option {
@@ -140,7 +147,7 @@ func WithLog(log *slog.Logger) Option {
 // the handler; moduletest.New passes the real server's.
 func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	t.Helper()
-	cfg := config{log: slog.New(slog.DiscardHandler)}
+	cfg := config{log: slog.New(slog.DiscardHandler), sealKey: SealKey}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
@@ -148,7 +155,7 @@ func Start(t *testing.T, serve func(Parts) http.Handler, opts ...Option) *Env {
 	db := storetest.OpenAt(t, clk)
 	bus := events.NewBus(clk, cfg.log)
 	src := &home.Sources{}
-	runtime, err := outside.NewRuntime("test", SealKey)
+	runtime, err := outside.NewRuntime("test", cfg.sealKey)
 	if err != nil {
 		t.Fatal(err)
 	}

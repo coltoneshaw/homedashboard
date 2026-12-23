@@ -2,7 +2,9 @@ package meals
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -25,13 +27,64 @@ func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-meal-recipe", http.MethodGet, "/meals/recipes/{id}", "One recipe", "Meals", auth.CapWall,
 		kit.Describe("With its ingredients, steps and prep steps. servings scales every quantity; left out, it is the recipe's own. An archived recipe is not found.")),
 		s.get)
+	s.registerPlanRoutes(api)
+	s.registerGroceryRoutes(api)
 }
 
-func toSummary(r *recipe) wire.MealRecipeSummary {
+func toSummary(r *recipe, edit editBase) wire.MealRecipeSummary {
 	return wire.MealRecipeSummary{
 		ID: r.ID, Title: r.Title, CookPersonID: r.CookPersonID, PrepMin: r.PrepMin, CookMin: r.CookMin,
-		Servings: r.Servings, Note: r.Note, Description: r.Description,
+		Servings: r.Servings, Note: r.Note, Description: r.Description, EditURL: editURL(edit.base, edit.group, r.SourceSlug),
 	}
+}
+
+// editBase is what a link to Mealie is built from: the address a parent's
+// browser uses and the slug of the household's group there. Empty for a
+// reader who is not a parent and when either is not known.
+type editBase struct{ base, group string }
+
+func (s *Service) editBase(ctx context.Context) (editBase, error) {
+	if !auth.From(ctx).Parent() {
+		return editBase{}, nil
+	}
+	in, ok := kit.IntegrationOf(s.deps, MealieKey)
+	if !ok {
+		return editBase{}, nil
+	}
+	kept, err := s.deps.DB.Integration(ctx, MealieKey)
+	if err != nil {
+		return editBase{}, fmt.Errorf("meals: public address: %w", err)
+	}
+	base := publicBase(kit.IntegrationSettings(&in, kept.Settings)["publicUrl"])
+	if base == "" {
+		return editBase{}, nil
+	}
+	group, err := s.groupSlug(ctx)
+	if err != nil {
+		return editBase{}, err
+	}
+	return editBase{base: base, group: group}, nil
+}
+
+// publicBase is a public address made safe to link to: http or https, a host,
+// nothing after the path. "" for anything else.
+func publicBase(raw string) string {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return raw
+}
+
+// editURL is the link to a recipe in Mealie: its page under the address and
+// the household's group slug and the recipe's slug. "" when any is missing.
+func editURL(base, group, slug string) string {
+	if base == "" || group == "" || slug == "" {
+		return ""
+	}
+	return base + "/g/" + url.PathEscape(group) + "/r/" + url.PathEscape(slug)
 }
 
 type listOutput struct{ Body wire.MealRecipeList }
@@ -41,9 +94,13 @@ func (s *Service) list(ctx context.Context, _ *struct{}) (*listOutput, error) {
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
+	base, err := s.editBase(ctx)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := &listOutput{Body: wire.MealRecipeList{Recipes: make([]wire.MealRecipeSummary, 0, len(rows))}}
 	for i := range rows {
-		out.Body.Recipes = append(out.Body.Recipes, toSummary(&rows[i]))
+		out.Body.Recipes = append(out.Body.Recipes, toSummary(&rows[i], base))
 	}
 	return out, nil
 }
@@ -81,11 +138,15 @@ func (s *Service) read(ctx context.Context, q store.Querier, id int64, servings 
 	if err != nil {
 		return wire.MealRecipe{}, err
 	}
+	base, err := s.editBase(ctx)
+	if err != nil {
+		return wire.MealRecipe{}, err
+	}
 	if servings == 0 {
 		servings = r.Servings
 	}
 	out := wire.MealRecipe{
-		MealRecipeSummary: toSummary(&r), SourceURL: r.SourceURL,
+		MealRecipeSummary: toSummary(&r, base), SourceURL: r.SourceURL,
 		Ingredients: make([]wire.MealIngredient, 0, len(ings)),
 		Steps:       make([]wire.MealStep, 0, len(steps)),
 		Prep:        make([]wire.MealPrepStep, 0, len(prep)),

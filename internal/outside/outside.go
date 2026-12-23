@@ -2,9 +2,10 @@
 // Home Assistant, a calendar, a budget. It holds the three things every such
 // call needs, so no module invents them:
 //
-//   - Secrets: tokens and passwords, read from the environment at start and
-//     nowhere else. A secret never reaches the database, a log line, an error
-//     or a screen; the type prints as "[secret]".
+//   - Secrets: tokens and passwords, read from the environment at start or,
+//     when the environment has none, typed by a parent in Admin and kept
+//     sealed by the kit. A secret never reaches a log line, an error or a
+//     screen, and the database only sealed; the type prints as "[secret]".
 //   - Conn: one outside system as a module is given it, with what a parent
 //     set for it in Admin (an address, which calendars) and its secrets.
 //   - Client: the one HTTP client, with a timeout, a size limit and the

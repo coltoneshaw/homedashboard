@@ -1,3 +1,4 @@
+import { prepWords } from '@/shared/ds';
 import { createSampleStore } from '@/lib/sampleStore';
 import { sampleMeals } from './mealsFixtures';
 
@@ -20,7 +21,7 @@ const recipes = createSampleStore<readonly RecipeRow[]>(
       title: day.meal.title,
       personId: 'cook' in day.meal ? String(day.meal.cook.id) : '',
       time: day.meal.note,
-      ahead: 'ahead' in day.meal ? day.meal.ahead : '',
+      ahead: 'prep' in day.meal ? day.meal.prep.map((step) => prepWords(step)).join(', ') : '',
     };
   }),
 );

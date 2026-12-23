@@ -82,8 +82,9 @@ function Collage({
   const { collage, moves, fail } = useCollage(photos, pace, { isCalm, isRunning });
   const isDealing = useIsDealing(isCalm);
   const now = useNow();
+  const { layout } = collage;
   const row = (from: number, to: number) =>
-    slots
+    layout.slots
       .slice(from, to)
       .map((slot, index) => (
         <IdleSlot
@@ -100,8 +101,16 @@ function Collage({
   const dim = dimOpacity(dimPercent);
   return (
     <>
-      <div className={`${pick(classes, 'row')} ${pick(classes, 'top')}`}>{row(0, 3)}</div>
-      <div className={`${pick(classes, 'row')} ${pick(classes, 'bottom')}`}>{row(3, 8)}</div>
+      {layout.name === 'full' ? (
+        <>
+          <div className={`${pick(classes, 'row')} ${pick(classes, 'top')}`}>{row(0, 3)}</div>
+          <div className={`${pick(classes, 'row')} ${pick(classes, 'bottom')}`}>{row(3, 8)}</div>
+        </>
+      ) : (
+        <div className={`${pick(classes, 'row')} ${pick(classes, layout.name)}`}>
+          {row(0, layout.slots.length)}
+        </div>
+      )}
       <Panel
         kind="glass"
         className={`${pick(classes, 'clock')} ${pick(classes, `corner-${cornerAt(now.minutes)}`)}`}
@@ -177,7 +186,7 @@ function NoPhotos({
 
 /**
 The wall when nobody is using it: a collage of the family's photos in eight
-fixed places, with the clock in a dark glass card; or, with no photos to
+fixed places (one, two or three large ones for an album that small), with the clock in a dark glass card; or, with no photos to
 show, the clock big and a card saying why. It takes any touch or key as
 "open the wall" and does nothing else with it.
 */

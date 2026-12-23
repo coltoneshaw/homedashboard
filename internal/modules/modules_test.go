@@ -23,6 +23,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/events"
 	"github.com/coltoneshaw/homedashboard/internal/example"
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/modules"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
@@ -520,3 +521,65 @@ func TestStandInsAreTheOnesIntegrationsCarry(t *testing.T) {
 		}
 	}
 }
+
+// PagesFor sends a page marked ParentsOrWallOnly to a parent and the bare wall, on a core
+// module as on any other, and every other page as it always did.
+func TestPagesForParentsOrWallOnly(t *testing.T) {
+	t.Parallel()
+	db := storetest.Open(t)
+	m := modules.Module{ID: "x", Name: "X", Core: true, Pages: []modules.Page{{Path: "/x"}, {Path: "/x/admin/*", ParentsOrWallOnly: true}}}
+	open := modules.Module{ID: "y", Name: "Y", Pages: []modules.Page{{Path: "/y", ParentsOrWallOnly: true}, {Path: "/y/more"}}}
+	tests := []struct {
+		name   string
+		module modules.Module
+		viewer auth.Principal
+		want   []string
+	}{
+		{"a parent, core", m, auth.Principal{Kind: auth.KindPIN, Role: auth.RoleParent}, []string{"/x", "/x/admin/*"}},
+		{"an admin token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeAdmin}, []string{"/x", "/x/admin/*"}},
+		{"a kid, core", m, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/x"}},
+		{"the wall, core", m, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/x", "/x/admin/*"}},
+		{"a read token, core", m, auth.Principal{Kind: auth.KindService, Scope: auth.ScopeRead}, []string{"/x"}},
+		{"a parent, switchable", open, auth.Principal{Kind: auth.KindSSO, Role: auth.RoleParent}, []string{"/y", "/y/more"}},
+		{"the wall, switchable", open, auth.Principal{Kind: auth.KindDevice, DeviceID: 1}, []string{"/y", "/y/more"}},
+		{"a kid, switchable", open, auth.Principal{Kind: auth.KindPIN, PersonID: 1, Role: auth.RoleKid}, []string{"/y/more"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			sight, err := kit.SeesAs(t.Context(), db, tt.viewer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := tt.module.PagesFor(sight); !slices.Equal(got, tt.want) {
+				t.Errorf("pages %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// Every secret an integration declares has a name the environment and the
+// typed-key route take, and a label Admin shows a person beside it.
+func TestEverySecretHasANameAndALabel(t *testing.T) {
+	t.Parallel()
+	deps := home.Deps{}
+	integrations := modules.New(deps).Deps().Src.Integrations
+	integrations = append(integrations, example.New(deps).Integrations()...)
+	for _, in := range integrations {
+		seen := map[string]bool{}
+		for _, secret := range in.Secrets {
+			switch {
+			case !secretName.MatchString(secret.Name):
+				t.Errorf("%s: secret %q is not upper-case words joined by underscores", in.Key, secret.Name)
+			case strings.TrimSpace(secret.Label) == "":
+				t.Errorf("%s: secret %s has no label", in.Key, secret.Name)
+			case seen[secret.Name]:
+				t.Errorf("%s: secret %s is declared twice", in.Key, secret.Name)
+			}
+			seen[secret.Name] = true
+		}
+	}
+}
+
+// secretName is the pattern of the typed-key route's {name}.
+var secretName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,39}$`)

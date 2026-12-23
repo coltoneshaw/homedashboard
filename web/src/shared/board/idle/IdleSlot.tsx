@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { pick } from '@/shared/ds';
 import classes from './IdleScreen.module.css';
+import { cropFor } from './collage';
 import type { Pace, Photo, Slot } from './collage';
 import { driftFor, motion, moveMs } from './motion';
 import type { Move } from './motion';
@@ -70,6 +71,9 @@ export function IdleSlot({
 }) {
   const [layers, setLayers] = useState<Layers>({ now: photo, before: undefined, move: undefined });
   const [broken, setBroken] = useState<string>();
+  // A slot whose photo goes away (the album changed under it) drops the old
+  // picture at once, so nothing the album no longer has stays on the wall.
+  if (!photo && layers.now) setLayers({ now: undefined, before: undefined, move: undefined });
   const nowId = layers.now?.id;
 
   useEffect(() => {
@@ -178,8 +182,9 @@ export function IdleSlot({
                   data-ready={layers.move ? 'yes' : undefined}
                   style={
                     isCalm
-                      ? undefined
+                      ? { objectPosition: cropFor(each, slot) }
                       : ({
+                          objectPosition: cropFor(each, slot),
                           '--drift-ms': `${String(drift.ms)}ms`,
                           '--drift-steps': String(drift.steps),
                           '--drift-scale': String(drift.scale),

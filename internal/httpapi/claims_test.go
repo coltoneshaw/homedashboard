@@ -186,7 +186,10 @@ func TestClaimLastMinutesAreHeldOpen(t *testing.T) {
 	screen := browser(ts, "203.0.113.7")
 	got := mustAsk(t, screen)
 
-	ts.Clock.Advance(auth.ClaimCodeLife - 30*time.Second)
+	for ts.Clock.Now().Add(30 * time.Second).Before(got.ExpiresAt) {
+		ts.Clock.Advance(30 * time.Second) // the screen keeps asking
+		poll(t, screen)
+	}
 	alex := parent(t, ts, "Alex", "203.0.113.7")
 	apitest.WantStatus(t, claim(t, alex, got.Code, "Hall"), http.StatusCreated)
 	s := poll(t, screen)
@@ -311,13 +314,13 @@ func TestClaimCaps(t *testing.T) {
 	t.Parallel()
 	ts := claimServer(t)
 
-	// Two per address, however they come.
-	a, b, c := browser(ts, "198.51.100.1"), browser(ts, "198.51.100.1"), browser(ts, "198.51.100.1")
-	mustAsk(t, a)
-	mustAsk(t, b)
-	_, resp := ask(t, c)
+	// Six per address, however they come.
+	for range auth.ClaimsPerAddress {
+		mustAsk(t, browser(ts, "198.51.100.1"))
+	}
+	_, resp := ask(t, browser(ts, "198.51.100.1"))
 	if got := apitest.WantProblem(t, resp, http.StatusTooManyRequests); got != "Too many codes. Try again in a few minutes." {
-		t.Fatalf("third code: %q", got)
+		t.Fatalf("seventh code: %q", got)
 	}
 	if resp.Header.Get("Retry-After") == "" || setCookie(resp, auth.ClaimCookieName) != nil {
 		t.Fatalf("a refused ask: Retry-After %q, cookie %v", resp.Header.Get("Retry-After"), setCookie(resp, auth.ClaimCookieName))
@@ -325,7 +328,9 @@ func TestClaimCaps(t *testing.T) {
 	// A reload replaces the code the browser held, so it is not refused.
 	held := browser(ts, "198.51.100.2")
 	mustAsk(t, held)
-	mustAsk(t, browser(ts, "198.51.100.2"))
+	for range auth.ClaimsPerAddress - 1 {
+		mustAsk(t, browser(ts, "198.51.100.2"))
+	}
 	mustAsk(t, held)
 	mustAsk(t, held)
 	// Another address is not held to this one's count.
@@ -564,5 +569,159 @@ func TestStrangerSeesNothingOfTheHousehold(t *testing.T) {
 	s := getSession(t, browser(ts, "203.0.113.9"))
 	if s.Authenticated || s.Timezone != "" || s.PublicURL != "" || s.DeviceName != nil || s.Version != "test" {
 		t.Fatalf("session for a stranger: %+v", s)
+	}
+}
+
+// TestClaimScreensBehindOneAddress is a household behind one router: every
+// screen up to the cap gets a code, the next is refused, and a code whose
+// browser stopped asking frees its slot after ClaimQuiet.
+func TestClaimScreensBehindOneAddress(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{3, 4, auth.ClaimsPerAddress} {
+		t.Run(fmt.Sprintf("%d screens", n), func(t *testing.T) {
+			t.Parallel()
+			ts := claimServer(t)
+			for range n {
+				mustAsk(t, browser(ts, "198.51.100.10"))
+			}
+		})
+	}
+	t.Run("the seventh is refused", func(t *testing.T) {
+		t.Parallel()
+		ts := claimServer(t)
+		for range auth.ClaimsPerAddress {
+			mustAsk(t, browser(ts, "198.51.100.10"))
+		}
+		_, resp := ask(t, browser(ts, "198.51.100.10"))
+		apitest.WantProblem(t, resp, http.StatusTooManyRequests)
+	})
+	t.Run("an abandoned code frees its slot", func(t *testing.T) {
+		t.Parallel()
+		ts := claimServer(t)
+		screens := make([]*apitest.Client, auth.ClaimsPerAddress)
+		for i := range screens {
+			screens[i] = browser(ts, "198.51.100.10")
+			mustAsk(t, screens[i])
+		}
+		// Every screen but the last keeps asking; the last has gone.
+		for range 4 {
+			ts.Clock.Advance(auth.ClaimQuiet / 3)
+			for _, c := range screens[:len(screens)-1] {
+				if s := poll(t, c); s.State != "waiting" {
+					t.Fatalf("a screen that is still asking: %+v", s)
+				}
+			}
+		}
+		fresh := browser(ts, "198.51.100.10")
+		mustAsk(t, fresh)
+		if s := poll(t, screens[len(screens)-1]); s.State != "gone" {
+			t.Fatalf("the abandoned screen's claim: %+v", s)
+		}
+		// Those still asking are all there, and the address is full again.
+		_, resp := ask(t, browser(ts, "198.51.100.10"))
+		apitest.WantProblem(t, resp, http.StatusTooManyRequests)
+	})
+	t.Run("a code just inside the quiet time still counts", func(t *testing.T) {
+		t.Parallel()
+		ts := claimServer(t)
+		for range auth.ClaimsPerAddress {
+			mustAsk(t, browser(ts, "198.51.100.10"))
+		}
+		ts.Clock.Advance(auth.ClaimQuiet - time.Second)
+		_, resp := ask(t, browser(ts, "198.51.100.10"))
+		apitest.WantProblem(t, resp, http.StatusTooManyRequests)
+	})
+	t.Run("the same browser keeps one slot", func(t *testing.T) {
+		t.Parallel()
+		ts := claimServer(t)
+		screen := browser(ts, "198.51.100.10")
+		first := mustAsk(t, screen)
+		for range 3 * auth.ClaimsPerAddress {
+			mustAsk(t, screen)
+		}
+		// The browser's first code was replaced, not kept beside the new one.
+		parentOn := parent(t, ts, "Alex", "198.51.100.11")
+		apitest.WantStatus(t, check(t, parentOn, first.Code), http.StatusNotFound)
+		for range auth.ClaimsPerAddress - 1 {
+			mustAsk(t, browser(ts, "198.51.100.10"))
+		}
+	})
+}
+
+// TestQuietCodeStopsWorkingAndComesBack: a code nobody is polling for cannot be
+// typed in, so abandoned codes are no bigger a target for a blind guess; when
+// its screen asks again the same code works again.
+func TestQuietCodeStopsWorkingAndComesBack(t *testing.T) {
+	t.Parallel()
+	ts := claimServer(t)
+	screen := browser(ts, "198.51.100.20")
+	code := mustAsk(t, screen).Code
+	ts.Clock.Advance(auth.ClaimQuiet + time.Second)
+	alex := parent(t, ts, "Alex", "198.51.100.21")
+	apitest.WantStatus(t, check(t, alex, code), http.StatusNotFound)
+	if s := poll(t, screen); s.State != "waiting" {
+		t.Fatalf("a slept screen asking again: %+v", s)
+	}
+	apitest.WantStatus(t, check(t, alex, code), http.StatusOK)
+}
+
+// TestQuietCodeReviveRespectsTheCaps: a code that went quiet takes its own slot
+// back only if the address (and the house) have room; one address never holds
+// more than the cap of working codes at once.
+func TestQuietCodeReviveRespectsTheCaps(t *testing.T) {
+	t.Parallel()
+	ts := claimServer(t)
+	slept := browser(ts, "198.51.100.40")
+	sleptCode := mustAsk(t, slept).Code
+	ts.Clock.Advance(auth.ClaimQuiet + time.Second)
+	// The address fills up while it sleeps.
+	others := make([]*apitest.Client, auth.ClaimsPerAddress)
+	codes := make([]string, len(others))
+	for i := range others {
+		others[i] = browser(ts, "198.51.100.40")
+		codes[i] = mustAsk(t, others[i]).Code
+	}
+	if s := poll(t, slept); s.State != "gone" {
+		t.Fatalf("a slept screen on a full address: %+v", s)
+	}
+	alex := parent(t, ts, "Alex", "198.51.100.41")
+	apitest.WantStatus(t, check(t, alex, sleptCode), http.StatusNotFound)
+	// Each of the others still works; the address holds exactly the cap.
+	for _, code := range codes {
+		apitest.WantStatus(t, check(t, alex, code), http.StatusOK)
+	}
+	// Room again: the slept screen is gone for good (its poll said so), but
+	// a new ask is let in.
+	ts.Clock.Advance(auth.ClaimQuiet + time.Second)
+	mustAsk(t, browser(ts, "198.51.100.40"))
+}
+
+// TestClaimPollIsWellUnderTheQuietTime holds the poll interval and the quiet
+// time together: raise one and this says to look at the other.
+func TestClaimPollIsWellUnderTheQuietTime(t *testing.T) {
+	t.Parallel()
+	if poll := time.Duration(auth.ClaimPollSeconds) * time.Second; poll*3 > auth.ClaimQuiet {
+		t.Fatalf("poll every %v is more than a third of the quiet time %v", poll, auth.ClaimQuiet)
+	}
+}
+
+// TestClaimQuietPollKeepsACodeAlive: a screen that asks every few seconds
+// keeps its code for the whole ClaimCodeLife and no longer.
+func TestClaimQuietPollKeepsACodeAlive(t *testing.T) {
+	t.Parallel()
+	ts := claimServer(t)
+	screen := browser(ts, "198.51.100.30")
+	code := mustAsk(t, screen).Code
+	for range int(auth.ClaimCodeLife/(time.Duration(auth.ClaimPollSeconds)*time.Second)) - 2 {
+		ts.Clock.Advance(time.Duration(auth.ClaimPollSeconds) * time.Second)
+		if s := poll(t, screen); s.State != "waiting" {
+			t.Fatalf("a polled claim: %+v", s)
+		}
+	}
+	parentOn := parent(t, ts, "Alex", "198.51.100.31")
+	apitest.WantStatus(t, check(t, parentOn, code), http.StatusOK)
+	ts.Clock.Advance(auth.ClaimCodeLife)
+	if s := poll(t, screen); s.State != "gone" {
+		t.Fatalf("a claim past its life: %+v", s)
 	}
 }
