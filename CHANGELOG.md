@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.8.0](https://github.com/coltoneshaw/homedashboard/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* a parent's yes or not this one approves or declines the ask in Seerr (Movies B6b) ([#579](https://github.com/coltoneshaw/homedashboard/issues/579)) ([5b67bde](https://github.com/coltoneshaw/homedashboard/commit/5b67bde457f98c2a1c91f2a2ce2aa49e2c7094ba))
+* a person's To do tile and list sheet explain the number on their face ([#556](https://github.com/coltoneshaw/homedashboard/issues/556)) ([dbe65aa](https://github.com/coltoneshaw/homedashboard/commit/dbe65aa321611bf5666d7373d4314aadefcf8bbe))
+* a waiting film says whether this reader may answer it (canAnswer) ([#583](https://github.com/coltoneshaw/homedashboard/issues/583)) ([03c8374](https://github.com/coltoneshaw/homedashboard/commit/03c8374852a392cb9e22ed5507c8cc9576818752))
+* Admin's Set up form saves the address and the keys in one write ([#554](https://github.com/coltoneshaw/homedashboard/issues/554)) ([d1c326c](https://github.com/coltoneshaw/homedashboard/commit/d1c326c4e58474148b4c99f9bf82fa412f4cf220))
+* asking for a film files a request in Seerr as the right user ([#557](https://github.com/coltoneshaw/homedashboard/issues/557)) ([b271236](https://github.com/coltoneshaw/homedashboard/commit/b271236f8be16179372106f878e03d083301a26b))
+* Movies asking for a film from its sheet and a search row ([#580](https://github.com/coltoneshaw/homedashboard/issues/580)) ([9ed5f42](https://github.com/coltoneshaw/homedashboard/commit/9ed5f4223a337c2b7b6fe9fe151859549c92171b))
+* Movies search reads the server ([#560](https://github.com/coltoneshaw/homedashboard/issues/560)) ([c886df4](https://github.com/coltoneshaw/homedashboard/commit/c886df40b24de9046040ee69c5f7ddb97452fea0))
+* one Set up form for every integration, a card that says what is missing once ([#568](https://github.com/coltoneshaw/homedashboard/issues/568)) ([c47e003](https://github.com/coltoneshaw/homedashboard/commit/c47e0036ca84aeb92fc2cd9b4cfee91485445aac))
+* the dinner picker shows each recipe's picture ([#576](https://github.com/coltoneshaw/homedashboard/issues/576)) ([3d69246](https://github.com/coltoneshaw/homedashboard/commit/3d69246e3cfaa6d2902d705682f338535f3e793e))
+* the dinner sheet reads the recipe, and dinners show their picture ([#563](https://github.com/coltoneshaw/homedashboard/issues/563)) ([92dc8e4](https://github.com/coltoneshaw/homedashboard/commit/92dc8e43adf0a36beefa014ecd8b880b5816caea))
+* the header folds to one row ([#559](https://github.com/coltoneshaw/homedashboard/issues/559)) ([a7bc66c](https://github.com/coltoneshaw/homedashboard/commit/a7bc66cfe9aa6a07d4275db13f1a563b8564b5a5))
+
+
+### Fixes
+
+* a face counts a notice once ([#569](https://github.com/coltoneshaw/homedashboard/issues/569)) ([8d10351](https://github.com/coltoneshaw/homedashboard/commit/8d10351ce1655647b01b7e3c5bb8d898fa301265))
+* Meals follow-ups (a Mealie sync says what it read, a hint when nothing came, the stand-in true to 3.33.0) ([#581](https://github.com/coltoneshaw/homedashboard/issues/581)) ([63c1386](https://github.com/coltoneshaw/homedashboard/commit/63c1386425e8dba1a4c4999af188a084282add95))
+* platform follow-ups (isLink on integration fields, optional settings fields, test limits) ([#574](https://github.com/coltoneshaw/homedashboard/issues/574)) ([d7b17f7](https://github.com/coltoneshaw/homedashboard/commit/d7b17f7d740247cde107380abdd02ee80e9c15c9))
+* the person page has no Admin link of its own ([#573](https://github.com/coltoneshaw/homedashboard/issues/573)) ([5a3ee48](https://github.com/coltoneshaw/homedashboard/commit/5a3ee48673b94cba2d26575119ca3f8fadf57480))
+
+
+### Performance
+
+* answers stay fresh for 5 minutes and are kept for 30; who is here is never fresh ([#564](https://github.com/coltoneshaw/homedashboard/issues/564)) ([77116b9](https://github.com/coltoneshaw/homedashboard/commit/77116b98f3645ecb61350db9715799f7c9a1df45))
+* goal tiles drawn together read their series in one request ([#575](https://github.com/coltoneshaw/homedashboard/issues/575)) ([8749193](https://github.com/coltoneshaw/homedashboard/commit/8749193ac1079833e6e2c768dc3411f9132447c3))
+
 ## [0.7.0](https://github.com/coltoneshaw/homedashboard/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 
