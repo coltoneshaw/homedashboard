@@ -201,7 +201,11 @@ describe('GoalsPage on an arranged board', () => {
   it('shows every goal on a board nobody has arranged', async () => {
     arrangedGoals({ isArranged: false, items: [] });
     await screen.findByRole('heading', { name: 'Beta goal' });
-    expect(titlesOnBoard().toSorted()).toEqual(['Alpha goal', 'Beta goal', 'Gamma goal']);
+    expect(titlesOnBoard().toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'Alpha goal',
+      'Beta goal',
+      'Gamma goal',
+    ]);
   });
 
   it('sends the board as drawn, the new tile included, with whatever is saved', async () => {

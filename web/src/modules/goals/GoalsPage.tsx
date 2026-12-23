@@ -27,7 +27,7 @@ export function GoalsPage() {
         withYear: !person,
       })
     : [];
-  const home = useGoalsHome(tiles, list.data && !person ? goalTilesMade(list.data.goals) : []);
+  const home = useGoalsHome(tiles, !person && list.data ? goalTilesMade(list.data.goals) : []);
   const theirs = usePersonGoals(person?.id, tiles);
   const layout = person ? theirs : home;
   const [isArranging, setIsArranging] = useState(false);

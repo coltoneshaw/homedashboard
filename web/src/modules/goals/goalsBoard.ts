@@ -72,14 +72,17 @@ the pillar's name, then the goal's.
 export function goalTilesMade(
   goals: readonly WireGoal[],
 ): readonly { placement: Placement; madeAt: string }[] {
-  const first = new Map<number, WireGoal>();
-  for (const goal of goals) {
-    const seen = first.get(goal.seriesId);
-    if (!seen || Date.parse(goal.createdAt) < Date.parse(seen.createdAt))
-      first.set(goal.seriesId, goal);
-  }
+  // The oldest goal of a series stands for it.
+  const seen = new Set<number>();
+  const firsts = goals
+    .toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .filter((goal) => {
+      if (seen.has(goal.seriesId)) return false;
+      seen.add(goal.seriesId);
+      return true;
+    });
   const pillar = (goal: WireGoal) => goal.containerPath.at(-1)?.name ?? '';
-  return [...first.values()]
+  return firsts
     .toSorted((a, b) => pillar(a).localeCompare(pillar(b)) || a.title.localeCompare(b.title))
     .map((goal) => ({ placement: goalTilePlacement(goal), madeAt: goal.createdAt }));
 }
