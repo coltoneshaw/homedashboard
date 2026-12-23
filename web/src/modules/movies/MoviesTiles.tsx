@@ -24,6 +24,8 @@ import { sampleFilms } from './moviesFixtures';
 import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
+import { serverFilmId } from './filmWords';
+import { ServerFilmSheet } from './ServerFilmSheet';
 
 /**
 The id a film's sheet goes by. Its subject is the film's id.
@@ -295,6 +297,19 @@ One film full screen: what it is and what can be done with it. Asking for
 one first asks who is asking.
 */
 export function FilmSheet({ subject, onClose }: SheetProperties) {
+  const serverId = serverFilmId(subject);
+  return serverId === undefined ? (
+    <SampleFilmSheet subject={subject} onClose={onClose} />
+  ) : (
+    <ServerFilmSheet id={serverId} onClose={onClose} />
+  );
+}
+
+/**
+A sample film has no server row, so its sheet stays on the sample store. Goes
+with the sample fixtures in WB1 part 2.
+*/
+function SampleFilmSheet({ subject, onClose }: SheetProperties) {
   const { people: family } = useFamily();
   const movies = useMovies();
   const [askingId, setAskingId] = useState<string>();
