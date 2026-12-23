@@ -423,7 +423,7 @@ func TestTheSyncReadsBackTheApprovalAndTheNotice(t *testing.T) {
 			// of Seerr's list made the row, so it can be approved or declined by it.
 			requestOf := func(film int) int64 {
 				id, err := store.QueryOne(t.Context(), env.DB, "get request id", store.Value[*int64],
-					`SELECT seerr_request_id FROM movie_seerr_films WHERE tmdb_key = $1`, film)
+					`SELECT seerr_request FROM movie_seerr_films WHERE tmdb_key = $1`, film)
 				if err != nil || id == nil {
 					t.Fatalf("film %d: %v %v", film, id, err)
 				}
@@ -506,5 +506,59 @@ func TestPickingNeedsAConnectedSeerr(t *testing.T) {
 	resp := apitest.Do(t, env.AsParent(t), http.MethodGet, "/api/v1/integrations/seerr/fields/requestUserId/choices", nil)
 	if resp.StatusCode == http.StatusOK && len(apitest.Decode[wire.IntegrationChoiceList](t, resp).Choices) != 0 {
 		t.Fatal("choices without a key")
+	}
+}
+
+func TestTheRequestUserFieldsAreChoicesWithTheirNames(t *testing.T) {
+	t.Parallel()
+	seer := newStand(t)
+	env := seerrEnv(t, seer.URL, seerr.APIKey)
+	fields := func() map[string]wire.IntegrationField {
+		out := map[string]wire.IntegrationField{}
+		for _, f := range seerrState(t, env).Fields {
+			out[f.Key] = f
+		}
+		return out
+	}
+	// Both are drawn whether or not they are set, never required, and Seerr
+	// stays connected with neither.
+	for _, key := range []string{"request_user_id", "kids_request_user_id"} {
+		f, ok := fields()[key]
+		if !ok || f.Kind != "choice" || f.IsRequired || f.Value != "" || f.ValueName != "" {
+			t.Fatalf("%s unset: %+v", key, f)
+		}
+	}
+	if st := seerrState(t, env); st.Needs != nil {
+		t.Fatalf("needs %+v", st.Needs)
+	}
+	// The hint: nothing while Seerr is not connected, the sentence once it
+	// is and nobody files asks, nothing once a user is picked.
+	const hintText = "Asking is not set up. Pick who files asks."
+	if h := seerrState(t, env).SetupHint; h != "" {
+		t.Fatalf("hint before connected: %q", h)
+	}
+	if st := check(t, env, http.StatusOK); st.State != "connected" || st.SetupHint != hintText {
+		t.Fatalf("connected, none picked: %q %q", st.State, st.SetupHint)
+	}
+	pick(t, env, seer.URL, "", kidsUser)
+	if h := check(t, env, http.StatusOK).SetupHint; h != hintText {
+		t.Fatalf("only the kids' user picked: %q", h)
+	}
+	pick(t, env, seer.URL, "", "")
+	pick(t, env, seer.URL, grownUpsUser, "")
+	if h := check(t, env, http.StatusOK).SetupHint; h != "" {
+		t.Fatalf("hint with a user picked: %q", h)
+	}
+	got := fields()
+	if f := got["request_user_id"]; f.Kind != "choice" || f.Value != grownUpsUser || f.ValueName != "tern" {
+		t.Fatalf("picked: %+v", f)
+	}
+	if f := got["kids_request_user_id"]; f.Kind != "choice" || f.Value != "" || f.ValueName != "" {
+		t.Fatalf("kids unset: %+v", f)
+	}
+	// Clearing is allowed.
+	pick(t, env, seer.URL, "", "")
+	if f := fields()["request_user_id"]; f.Value != "" || f.ValueName != "" {
+		t.Fatalf("cleared: %+v", f)
 	}
 }

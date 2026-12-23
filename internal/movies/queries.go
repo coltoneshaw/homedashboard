@@ -310,7 +310,7 @@ func mirrorStates(ctx context.Context, q store.Querier, ids []int64) (rows map[i
 		return m, err
 	}, `
 SELECT m.tmdb_key, m.state, m.seerr_status,
-       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END, a.asked_by
+       CASE WHEN a.tmdb_key IS NULL THEN m.asked_by_name END, a.person_id
 FROM movie_seerr_films m LEFT JOIN movie_asks a ON a.tmdb_key = m.tmdb_key
 WHERE m.tmdb_key = ANY($1::bigint[])`, ids)
 	if err != nil {
@@ -348,7 +348,7 @@ func swapMirror(ctx context.Context, db *store.DB, films []mirrored, unread []un
 func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unread []unreadFilm, homeRead bool, at time.Time) (bool, error) {
 	read := func() ([]string, error) {
 		return store.QueryAll(ctx, q, "list mirrored movie rows", store.Value[string],
-			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request_id, 0) FROM movie_seerr_films ORDER BY position`)
+			`SELECT tmdb_key::text || ':' || state || ':' || seerr_status || ':' || coalesce(asked_by_name, '') || ':' || coalesce(seerr_request, 0) FROM movie_seerr_films ORDER BY position`)
 	}
 	before, err := read()
 	if err != nil {
@@ -366,7 +366,7 @@ func replaceMirror(ctx context.Context, q store.Querier, films []mirrored, unrea
 		return false, err
 	}
 	if err := store.Exec(ctx, q, "fill mirrored movie films", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request_id)
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request)
 SELECT id, state, status, NULLIF(name, ''), position, NULLIF(request, 0)
 FROM unnest($1::bigint[], $2::text[], $3::text[], $4::text[], $5::int[], $6::bigint[]) AS want(id, state, status, name, position, request)`,
 		ids, states, statuses, names, positions, requests); err != nil {

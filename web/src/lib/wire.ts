@@ -4074,6 +4074,11 @@ export interface Integration {
    */
   needs?: IntegrationNeeds;
   /**
+   * SetupHint is a fixed sentence from the module about what is not set
+   * yet, drawn as sent. Left out when there is nothing to say.
+   */
+  setupHint?: string;
+  /**
    * OAuth is what a parent needs to connect an account, for a system
    * each parent connects for themselves. Left out for any other.
    */

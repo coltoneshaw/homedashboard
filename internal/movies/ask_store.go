@@ -21,18 +21,18 @@ func keepAsk(ctx context.Context, db *store.DB, film, by, requestID int64, state
 			req = &requestID
 		}
 		if err := store.Exec(ctx, tx, "keep movie ask", `
-INSERT INTO movie_asks (tmdb_key, asked_by, asked_at, seerr_request_id) VALUES ($1, $2, $3, $4)
-ON CONFLICT (tmdb_key) DO UPDATE SET asked_by = EXCLUDED.asked_by, asked_at = EXCLUDED.asked_at,
-    seerr_request_id = EXCLUDED.seerr_request_id`, film, who, at, req); err != nil {
+INSERT INTO movie_asks (tmdb_key, person_id, asked_at, seerr_request) VALUES ($1, $2, $3, $4)
+ON CONFLICT (tmdb_key) DO UPDATE SET person_id = EXCLUDED.person_id, asked_at = EXCLUDED.asked_at,
+    seerr_request = EXCLUDED.seerr_request`, film, who, at, req); err != nil {
 			return err
 		}
 		if err := store.Exec(ctx, tx, "shift mirrored movie films", `UPDATE movie_seerr_films SET position = position + 1`); err != nil {
 			return err
 		}
 		return store.Exec(ctx, tx, "keep asked movie film", `
-INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request_id) VALUES ($1, $2, $3, NULL, 0, $4)
+INSERT INTO movie_seerr_films (tmdb_key, state, seerr_status, asked_by_name, position, seerr_request) VALUES ($1, $2, $3, NULL, 0, $4)
 ON CONFLICT (tmdb_key) DO UPDATE SET state = EXCLUDED.state, seerr_status = EXCLUDED.seerr_status,
-    asked_by_name = NULL, position = 0, seerr_request_id = EXCLUDED.seerr_request_id`, film, state, status, req)
+    asked_by_name = NULL, position = 0, seerr_request = EXCLUDED.seerr_request`, film, state, status, req)
 	})
 }
 

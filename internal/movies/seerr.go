@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
 )
 
@@ -67,15 +68,16 @@ func (s *Service) Integrations() []home.Integration {
 		Secrets: []home.Secret{{
 			Name: "API_KEY", Label: "API key", Help: "Seerr's API key, from Settings, General.",
 		}},
+		Hint:    hint,
 		StandIn: &StandIn,
 		Fields: []home.Field{field, {
 			Key: fieldRequestUser, Label: "Seerr user for grown-ups' asks",
-			Help:    "Asks from grown-ups are filed as this Seerr user. Pick a plain user, so each ask waits for approval in Seerr.",
-			Choices: s.userChoices, Valid: s.validUser,
+			Help:    "Grown-ups' asks are filed as this Seerr user. Pick a plain user, so each ask waits for approval in Seerr.",
+			Choices: s.userChoices, Valid: s.validUser, Named: s.userNamed,
 		}, {
 			Key: fieldKidsRequestUser, Label: "Seerr user for kids' asks",
-			Help:    "Asks from kids, and from a wall nobody is signed in at, are filed as this Seerr user, so Seerr can send them where you set. Without one they use the grown-ups' user.",
-			Choices: s.userChoices, Valid: s.validUser,
+			Help:    "Kids' asks are filed as this Seerr user, or as the grown-ups' user when this is left empty.",
+			Choices: s.userChoices, Valid: s.validUser, Named: s.userNamed,
 		}},
 		Check: check,
 		Sync:  &home.Sync{Every: mirrorEvery, Run: s.pull},
@@ -133,4 +135,13 @@ func check(ctx context.Context, conn *outside.Conn) error {
 		return fmt.Errorf("movies: seerr did not name a user: %w", outside.ErrUnreachable)
 	}
 	return nil
+}
+
+// hint says what is left to set once Seerr is connected: who asks are filed
+// as. While it is not connected the connection's own state speaks.
+func hint(settings map[string]string, state string) string {
+	if state != kit.IntegrationConnected || strings.TrimSpace(settings[fieldRequestUser]) != "" {
+		return ""
+	}
+	return "Asking is not set up. Pick who files asks."
 }

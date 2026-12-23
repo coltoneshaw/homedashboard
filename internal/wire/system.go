@@ -94,6 +94,9 @@ type Integration struct {
 	// Needs says what a parent must choose before it can be read, while
 	// State is needs_choice. Left out otherwise.
 	Needs *IntegrationNeeds `json:"needs,omitempty"`
+	// SetupHint is a fixed sentence from the module about what is not set
+	// yet, drawn as sent. Left out when there is nothing to say.
+	SetupHint string `json:"setupHint,omitempty"`
 	// OAuth is what a parent needs to connect an account, for a system
 	// each parent connects for themselves. Left out for any other.
 	OAuth *IntegrationOAuth `json:"oauth,omitempty"`
