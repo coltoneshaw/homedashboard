@@ -1,29 +1,14 @@
-import { useMediaQuery } from '@mantine/hooks';
 import { Box, Flex, Group, SimpleGrid, Stack } from '@mantine/core';
 import { useState } from 'react';
 import { OffBoard, useFamily, useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
-import {
-  Badge,
-  Button,
-  Dialog,
-  FitList,
-  Panel,
-  PersonAvatar,
-  Sheet,
-  Text,
-  Tile,
-  Title,
-  WhoDialog,
-} from '@/shared/ds';
+import { Badge, Button, Dialog, Sheet, Text, Tile, Title, WhoDialog } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { filmState } from './filmState';
-import { stateWord } from './filmState';
 import { sampleFilms } from './moviesFixtures';
-import type { Film } from './moviesFixtures';
 import { useMovies } from './moviesStore';
 import { Poster } from './Poster';
-import { NewShelf, ShelfFilm } from './ServerShelf';
+import { HomeShelf, NewShelf, Queue, QueueRow, ShelfFilm } from './ServerShelf';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
 import { useShelf } from './useShelf';
 import { serverFilmId } from './filmWords';
@@ -112,47 +97,9 @@ export function FridayTile() {
 Films the children asked for, waiting on a parent's yes or no.
 */
 export function WaitingTile() {
-  const { stateOf, asker, answer } = useMovies();
-  const waiting = sampleFilms.filter((film) => stateOf(film) === 'waiting');
   return (
     <Tile label="Waiting for a parent">
-      {waiting.length === 0 ? <Text tone="quiet">Nobody is waiting.</Text> : null}
-      {waiting.map((film) => {
-        const by = asker(film);
-        return (
-          <Panel key={film.id} kind="lane" radius="md" p="sm" role="group" aria-label={film.title}>
-            <Stack gap="sm">
-              <Group gap="sm" wrap="nowrap">
-                {by ? <PersonAvatar name={by.name} color={by.color} /> : null}
-                <Stack gap={0}>
-                  <Text kind="strong">{film.title}</Text>
-                  <Text size="sm" tone="quiet">
-                    {by ? `${by.name} asked · ${film.rating}` : film.rating}
-                  </Text>
-                </Stack>
-              </Group>
-              <Group gap="sm">
-                <Button
-                  kind="family"
-                  onClick={() => {
-                    answer(film.id, 'coming');
-                  }}
-                >
-                  Yes
-                </Button>
-                <Button
-                  kind="quiet"
-                  onClick={() => {
-                    answer(film.id, 'declined');
-                  }}
-                >
-                  Not this one
-                </Button>
-              </Group>
-            </Stack>
-          </Panel>
-        );
-      })}
+      <Queue shelf="waiting" label="Waiting for a parent" empty="Nobody is waiting." />
     </Tile>
   );
 }
@@ -161,83 +108,33 @@ export function WaitingTile() {
 Films a parent said yes to.
 */
 export function ComingTile() {
-  const { stateOf, asker } = useMovies();
-  const coming = sampleFilms.filter((film) => stateOf(film) === 'coming');
   return (
     <Tile label="On its way">
-      {coming.length === 0 ? <Text tone="quiet">Nothing on its way.</Text> : null}
-      {coming.map((film) => {
-        const by = asker(film);
-        return (
-          <Group key={film.id} gap="sm" wrap="nowrap" role="group" aria-label={film.title}>
-            {by ? <PersonAvatar name={by.name} color={by.color} /> : null}
-            <Stack gap={0}>
-              <Text kind="strong">{film.title}</Text>
-              <Text size="sm" tone="quiet">
-                {by ? `${by.name} asked · a parent said yes` : 'A parent said yes'}
-              </Text>
-            </Stack>
-          </Group>
-        );
-      })}
+      <Queue shelf="coming" label="On its way" empty="Nothing on its way." />
     </Tile>
   );
 }
 
-type ShelfKey = 'home';
-
-const shelfNames = { home: 'Ready to watch at home' } as const;
-
 /**
-The id a shelf's full list goes by. Its subject is the shelf, home or new.
+The id a shelf's full list goes by. Its subject is the shelf: new, home,
+waiting or coming, or a search as `q:text`.
 */
 const SHELF = 'movies.shelf';
-
-function PosterFor({ film }: { film: Film }) {
-  const { fridayId, stateOf } = useMovies();
-  const { open } = useOpenSheet();
-  const word = film.id === fridayId ? 'Friday' : stateWord(stateOf(film));
-  return (
-    <Poster
-      film={film}
-      {...(word ? { word } : {})}
-      onPress={() => {
-        open(FILM, film.id);
-      }}
-    />
-  );
-}
-
-function Shelf({ shelf }: { shelf: ShelfKey }) {
-  const { found, stateOf } = useMovies();
-  const { open } = useOpenSheet();
-  const isPhone = useMediaQuery('(max-width: 36em)');
-  const films = found.filter((film) => film.shelf === shelf);
-  return (
-    <FitList
-      label={shelfNames[shelf]}
-      noun="films"
-      items={films}
-      keyOf={(film) => film.id}
-      isCards
-      cardWidth={isPhone ? 'narrow' : 'wide'}
-      signature={films.map((film) => `${film.id}:${stateWord(stateOf(film))}`).join(',')}
-      onMore={() => {
-        open(SHELF, shelf);
-      }}
-    >
-      {(film) => <PosterFor film={film} />}
-    </FitList>
-  );
-}
 
 /**
 What is ready to watch at home.
 */
 export function HomeShelfTile() {
+  const { open } = useOpenSheet();
   return (
-    <Tile label="Ready to watch at home" hint="Tap a film">
-      <Shelf shelf="home" />
+    <Tile
+      label="Ready to watch at home"
+      hint="Tap a film"
+      onOpen={() => {
+        open(SHELF, 'home');
+      }}
+    >
+      <HomeShelf />
     </Tile>
   );
 }
@@ -264,10 +161,16 @@ export function NewShelfTile() {
 Every film on a shelf, for when its tile has room for only some.
 */
 export function ShelfSheet({ subject, onClose }: SheetProperties) {
-  if (subject === 'new') return <NewShelfSheet onClose={onClose} />;
-  if (subject?.startsWith('q:'))
+  if (subject === 'new' || subject === 'home') {
+    return <PosterShelfSheet shelf={subject} onClose={onClose} />;
+  }
+  if (subject === 'waiting' || subject === 'coming') {
+    return <QueueSheet shelf={subject} onClose={onClose} />;
+  }
+  if (subject?.startsWith('q:')) {
     return <SearchSheet text={subject.slice(2, 2 + MOST_LETTERS)} onClose={onClose} />;
-  return <HomeShelfSheet subject={subject} onClose={onClose} />;
+  }
+  return null;
 }
 
 /**
@@ -298,14 +201,22 @@ function SearchSheet({ text, onClose }: { text: string; onClose: () => void }) {
   );
 }
 
-function NewShelfSheet({ onClose }: { onClose: () => void }) {
-  const query = useShelf('new');
+const shelfWords = {
+  new: { title: 'New releases', empty: 'Nothing new yet.' },
+  home: { title: 'Ready to watch at home', empty: 'Nothing is ready yet.' },
+  waiting: { title: 'Waiting for a parent', empty: 'Nobody is waiting.' },
+  coming: { title: 'On its way', empty: 'Nothing on its way.' },
+} as const;
+
+function PosterShelfSheet({ shelf, onClose }: { shelf: 'new' | 'home'; onClose: () => void }) {
+  const query = useShelf(shelf);
+  const words = shelfWords[shelf];
   return (
-    <Sheet isOpen onClose={onClose} title="New releases">
-      <QueryState query={query} errorTitle="Could not load new releases">
+    <Sheet isOpen onClose={onClose} title={words.title}>
+      <QueryState query={query} errorTitle={`Could not load ${words.title.toLowerCase()}`}>
         {(films) =>
           films.length === 0 ? (
-            <Text tone="quiet">Nothing new yet.</Text>
+            <Text tone="quiet">{words.empty}</Text>
           ) : (
             <SimpleGrid cols={{ base: 3, sm: 5, md: 6, lg: 8 }} spacing="md">
               {films.map((film) => (
@@ -319,17 +230,24 @@ function NewShelfSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-function HomeShelfSheet({ subject, onClose }: SheetProperties) {
-  const { found } = useMovies();
-  const shelf: ShelfKey | undefined = subject === 'home' ? subject : undefined;
-  const films = shelf ? found.filter((film) => film.shelf === shelf) : [];
+function QueueSheet({ shelf, onClose }: { shelf: 'waiting' | 'coming'; onClose: () => void }) {
+  const query = useShelf(shelf);
+  const words = shelfWords[shelf];
   return (
-    <Sheet isOpen={shelf !== undefined} onClose={onClose} title={shelf ? shelfNames[shelf] : ''}>
-      <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }} spacing="md">
-        {films.map((film) => (
-          <PosterFor key={film.id} film={film} />
-        ))}
-      </SimpleGrid>
+    <Sheet isOpen onClose={onClose} title={words.title}>
+      <QueryState query={query} errorTitle={`Could not load ${words.title.toLowerCase()}`}>
+        {(films) =>
+          films.length === 0 ? (
+            <Text tone="quiet">{words.empty}</Text>
+          ) : (
+            <Stack gap="md" maw="calc(var(--mantine-spacing-xl) * 28)">
+              {films.map((film) => (
+                <QueueRow key={film.id} film={film} />
+              ))}
+            </Stack>
+          )
+        }
+      </QueryState>
     </Sheet>
   );
 }

@@ -22,17 +22,43 @@ const shelf = (films: Film[]) => ({
   'GET /movies/films': () => ({ films, kept: false }),
 });
 
+type Shelves = Partial<Record<'new' | 'home' | 'waiting' | 'coming', Film[]>>;
+
+/**
+Each shelf answers its own films; one nobody filled answers none.
+*/
+const shelves = (answers: Shelves) => ({
+  'GET /movies/films': ({ query }: { query: URLSearchParams }) => ({
+    films: answers[query.get('shelf') as keyof Shelves] ?? [],
+    kept: false,
+  }),
+});
+
+const queued = (title: string, overrides: Partial<Film>): Film => {
+  const { overview: _overview, ...film } = filmDetail({ title, ...overrides });
+  return film;
+};
+
 describe('MoviesPage', () => {
   it('shows the Friday film, both shelves and the queue', async () => {
-    renderModule(moviesModule, { at: '/movies', api: shelf(newFilms()) });
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: shelves({
+        new: newFilms(),
+        waiting: [
+          queued('Spirited Away', { id: 301, state: 'waiting', askedByName: 'Fi', age: 'sevenUp' }),
+        ],
+        coming: [queued('Paddington', { id: 302, state: 'coming', askedByName: 'Wren' })],
+      }),
+    });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(screen.getByText('Family movie night')).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: 'Toy Story' })).toBeVisible();
     expect(screen.getByText('Ready to watch at home')).toBeVisible();
     expect(screen.getByText('New releases')).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Drawn film 1' })).toBeVisible();
-    expect(screen.getByText('Fi asked · 7 and up')).toBeVisible();
-    expect(screen.getByText('Wren asked · a parent said yes')).toBeVisible();
+    expect(await screen.findByText('Fi asked · 7 and up')).toBeVisible();
+    expect(await screen.findByText('Wren asked · a parent said yes')).toBeVisible();
   });
 
   it('changes the film for Friday from what is ready at home', async () => {
@@ -85,19 +111,59 @@ describe('MoviesPage', () => {
     expect(await screen.findByText('Movies is not answering.')).toBeVisible();
   });
 
-  it('lets a parent say yes, which moves the film to on its way', async () => {
-    renderModule(moviesModule, { at: '/movies' });
-    const row = screen.getByRole('group', { name: 'Spirited Away' });
-    await userEvent.click(within(row).getByRole('button', { name: 'Yes' }));
-    expect(screen.getByText('Fi asked · a parent said yes')).toBeVisible();
-    expect(screen.getByText('Nobody is waiting.')).toBeVisible();
+  it.each([
+    {
+      name: 'a waiting film says who asked and its age',
+      shelf: 'waiting',
+      film: { state: 'waiting', askedByName: 'Fi', age: 'sevenUp' },
+      words: 'Fi asked · 7 and up',
+    },
+    {
+      name: 'a film a parent turned down says so in plain words',
+      shelf: 'waiting',
+      film: { state: 'declined', seerrStatus: 'declined', askedByName: 'Fi' },
+      words: 'Fi asked · Not this one.',
+    },
+    {
+      name: 'a film that could not be gotten says so',
+      shelf: 'coming',
+      film: { state: 'coming', seerrStatus: 'failed', askedByName: 'Wren' },
+      words: 'Wren asked · Could not get this one.',
+    },
+    {
+      name: 'a film nobody is named for still has its line',
+      shelf: 'coming',
+      film: { state: 'coming' },
+      words: 'A parent said yes',
+    },
+  ] as const)('$name', async ({ shelf: which, film, words }) => {
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: shelves({ [which]: [queued('Spirited Away', { id: 301, ...film })] }),
+    });
+    expect(await screen.findByText(words)).toBeVisible();
   });
 
-  it('lets a parent say not this one, which takes it out of the queue', async () => {
-    renderModule(moviesModule, { at: '/movies' });
-    const row = screen.getByRole('group', { name: 'Spirited Away' });
-    await userEvent.click(within(row).getByRole('button', { name: 'Not this one' }));
-    expect(screen.getByText('Nobody is waiting.')).toBeVisible();
+  it.each([
+    { empty: 'Nobody is waiting.' },
+    { empty: 'Nothing on its way.' },
+    { empty: 'Nothing is ready yet.' },
+  ])('says "$empty" when its shelf is empty', async ({ empty }) => {
+    renderModule(moviesModule, { at: '/movies', api: shelves({}) });
+    expect(await screen.findByText(empty)).toBeVisible();
+  });
+
+  it('opens a queued film as its sheet', async () => {
+    renderModule(moviesModule, {
+      at: '/movies',
+      api: {
+        ...shelves({ waiting: [queued('Spirited Away', { id: 301, state: 'waiting' })] }),
+        'GET /movies/films/{id}': () =>
+          filmDetail({ id: 301, title: 'Spirited Away', state: 'waiting' }),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Spirited Away' }));
+    expect(await screen.findByRole('dialog', { name: 'Spirited Away' })).toBeVisible();
   });
 });
 
@@ -124,28 +190,17 @@ describe('the shelves in a short tile', () => {
 
   it('opens every film on the shelf from the line', async () => {
     layout(2 * 40 + 8 + 24);
-    renderModule(moviesModule, { at: '/movies', api: shelf(newFilms(6)) });
-    const homeLine = screen.getAllByRole('button', { name: /Show all 6 films/ }).at(0);
-    expect(homeLine).toBeDefined();
-    if (homeLine) await userEvent.click(homeLine);
+    renderModule(moviesModule, { at: '/movies', api: shelves({ home: newFilms(6) }) });
+    const list = await screen.findByRole('list', { name: 'Ready to watch at home' });
+    const holder = list.parentElement;
+    if (!holder) throw new Error('the shelf has no holder');
+    await userEvent.click(within(holder).getByRole('button', { name: /Show all 6 films/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Ready to watch at home' });
-    expect(within(sheet).getByRole('button', { name: /Jurassic Park/ })).toBeVisible();
-    expect(within(sheet).getAllByRole('button')).toHaveLength(7);
+    expect(within(sheet).getAllByRole('button', { name: /Drawn film/ })).toHaveLength(6);
   });
 });
 
 describe('a poster with a long title', () => {
-  it.each([{ shelf: 'Ready to watch at home', title: 'The Incredibles' }])(
-    'opens $title from $shelf with the whole title',
-    async ({ shelf, title }) => {
-      renderModule(moviesModule, { at: '/movies' });
-      const list = screen.getByRole('list', { name: shelf });
-      await userEvent.click(within(list).getByRole('button', { name: new RegExp(title) }));
-      const sheet = await screen.findByRole('dialog', { name: new RegExp(title) });
-      expect(within(sheet).getByRole('heading', { name: title })).toBeVisible();
-    },
-  );
-
   it('shows the whole title on a poster in the Friday picker, where a press picks the film', async () => {
     renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
