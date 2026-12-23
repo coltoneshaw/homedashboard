@@ -75,6 +75,8 @@ function GoalTileView({
   const display = displayFor(goal, size);
   const streak = track.streak;
   const marks = track.record?.marks ?? [];
+  // How many levels a bigger tile can give way by.
+  const biggest = size === '2x2' ? 3 : 2;
   // The steps of a checklist, or the goal's drawing, filling what is left of a small tile.
   const picture = (isFilling: boolean) =>
     steps ? (
@@ -120,7 +122,7 @@ function GoalTileView({
         // lines under the drawing, then the standing line, so its drawing keeps
         // its room. A checklist is its steps alone: they show as many as fit
         // and count the rest, so nothing else takes their room.
-        <Fit max={steps ? 0 : size === '2x2' ? 3 : 2}>
+        <Fit max={steps ? 0 : biggest}>
           {(level) => (
             <Stack gap="md" flex="1 0 auto" miw={0}>
               <GoalCardContent

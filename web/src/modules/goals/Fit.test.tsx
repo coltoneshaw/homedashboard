@@ -13,22 +13,28 @@ jsdom has no layout: the box is `room` tall and each level draws `level * 10`
 of content. A resize is handed to the box's observer by hand.
 */
 function layout() {
-  const state = { room: 100, resize: () => undefined as void };
+  const state = {
+    room: 100,
+    resize: () => {
+      // Replaced by the observer when the box is drawn.
+    },
+  };
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => state.room);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
     this: HTMLElement,
   ) {
-    return Number(this.querySelector('[data-level]')?.getAttribute('data-level') ?? 0) * 10;
+    const drawn = this.querySelector('[data-level]');
+    return drawn instanceof HTMLElement ? Number(drawn.dataset['level']) * 10 : 0;
   });
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      observe = vi.fn();
+      disconnect = vi.fn();
       constructor(callback: () => void) {
         state.resize = callback;
       }
-      observe = vi.fn();
-      disconnect = vi.fn();
     },
   );
   return state;
