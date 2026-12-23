@@ -252,7 +252,7 @@ func chip(f score.Facts, d score.Definition) (label, tone string) {
 	case score.OnTrack:
 		switch {
 		case f.Reason == score.ReasonDone:
-			return "Done this " + window, toneCalm
+			return thisDay("Done this " + window), toneCalm
 		case f.Reason == score.ReasonReached && !gentle:
 			return "Reached", toneGood
 		default:
@@ -276,7 +276,7 @@ func chip(f score.Facts, d score.Definition) (label, tone string) {
 		}
 	case score.Over:
 		if f.Reason == score.ReasonCapPassed {
-			return "Over this " + window, toneAttention
+			return thisDay("Over this " + window), toneAttention
 		}
 		return "Over", toneAttention
 	case score.NoHealth:
@@ -380,7 +380,7 @@ func wordsFor(g *scoredGoal) wording {
 		isTick: g.def.Counting == score.CountDays || g.def.Shape == score.ShapeSteps,
 	}
 	if w.shape == score.ShapeSteps {
-		w.unit, w.decimals = "", 0
+		w.unit, w.decimals = "steps", 0
 	}
 	return w
 }
@@ -389,9 +389,13 @@ func wordsFor(g *scoredGoal) wording {
 func (w wording) amount(q quantity.Quantity) string { return q.Format(w.decimals) }
 
 // line fills each form of a line: with the amount, in words, short.
-func (w wording) line(l types.Line, values map[string]string) (amount, inWords, short string) {
-	values["{unit}"] = w.unit
-	return fill(l.Amount, values), fill(l.InWords, values), fill(l.Short, values)
+// nums holds the numbers the values were made from, so the unit agrees with
+// the one beside it ("1 pull-up of 2").
+func (w wording) line(l types.Line, values map[string]string, nums map[string]quantity.Quantity) (amount, inWords, short string) {
+	one := func(t string) string {
+		return fill(unitBeside(t, w.unit, nums), values)
+	}
+	return one(l.Amount), one(l.InWords), one(l.Short)
 }
 
 // standing is where a track stands, in a sentence and in words.
@@ -404,7 +408,8 @@ func (w wording) standing(f score.Facts) (amount, inWords string) {
 	if !f.HasTarget && w.shape != score.ShapeSteps {
 		l.Amount = withoutOf(l.Amount)
 	}
-	amount, inWords, _ = w.line(l, map[string]string{"{done}": w.amount(done), "{of}": w.amount(f.Of)})
+	amount, inWords, _ = w.line(l, map[string]string{"{done}": w.amount(done), "{of}": w.amount(f.Of)},
+		map[string]quantity.Quantity{"{done}": done, "{of}": f.Of})
 	return amount, inWords
 }
 
@@ -413,11 +418,20 @@ func withoutOf(template string) string {
 	return strings.Replace(template, " of {of}", "", 1)
 }
 
-// pace is what each rhythm should hold, for a goal that adds up.
+// pace is what each rhythm should hold, for a goal that adds up. A goal that
+// repeats and is paced item by item (three times a week) is worded by its
+// period and what the period holds: "3 times a week", not "1 time a time".
 func (w wording) pace(f score.Facts) *wire.GoalPace {
+	share, rhythm := f.Share, rhythmWord(w.def.Rhythm)
+	if w.def.Frame == score.FrameRepeating && w.def.Rhythm == score.RhythmEach {
+		rhythm = windowWord(w.def)
+		if f.Running != nil {
+			share = f.Running.Of
+		}
+	}
 	text, inWords, short := w.line(w.words.Share, map[string]string{
-		"{of}": w.amount(f.Share), "{rhythm}": rhythmWord(w.def.Rhythm),
-	})
+		"{of}": w.amount(share), "{rhythm}": rhythm,
+	}, map[string]quantity.Quantity{"{of}": share})
 	return &wire.GoalPace{
 		Text: text, TextInWords: inWords, Short: short,
 		ShareMilli: f.Share.Reveal(), DueMilli: f.Due.Reveal(), ShortBy: float64(max(f.ShortPerMille, 0)) / 1000,
@@ -437,7 +451,8 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 	}
 	label, inWords, _ := w.line(l, map[string]string{
 		"{done}": w.amount(r.Done), "{of}": w.amount(r.Of), "{rhythm}": word,
-	})
+	}, map[string]quantity.Quantity{"{done}": r.Done, "{of}": r.Of})
+	label, inWords = thisDay(label), thisDay(inWords)
 	out := &wire.GoalRunning{
 		From: kit.Date(r.From), To: kit.Date(r.To), DoneMilli: r.Done.Reveal(), IsMet: r.Met,
 		Label: label, LabelInWords: inWords,
@@ -451,6 +466,10 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 	}
 	return out
 }
+
+// thisDay says "today" for a daily window: "1 of 2 times today", not "this
+// day".
+func thisDay(s string) string { return strings.ReplaceAll(s, " this day", " today") }
 
 // perMille is done over of in parts per thousand, held at 1000.
 func perMille(done, of quantity.Quantity) int {
@@ -469,7 +488,7 @@ func (w wording) ask(f score.Facts) *wire.GoalAsk {
 	}
 	text, inWords, short := w.line(w.words.Ask, map[string]string{
 		"{left}": w.amount(a.Amount), "{by}": dayWords(a.By),
-	})
+	}, map[string]quantity.Quantity{"{left}": a.Amount})
 	out := &wire.GoalAsk{Text: text, TextInWords: inWords, Short: short, By: kit.Date(a.By), IsTickable: w.isTick}
 	if a.StepID != 0 {
 		out.StepID = kit.Ptr(a.StepID)
