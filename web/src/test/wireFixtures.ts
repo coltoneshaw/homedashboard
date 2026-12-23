@@ -69,6 +69,7 @@ import type {
   IntegrationField,
   IntegrationHeld,
   IntegrationSecret,
+  IntegrationSecretInput,
   IntegrationHeldList,
   IntegrationInput,
   ConnectionState,
@@ -433,6 +434,12 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     kind: 'text',
     ...overrides,
   };
+}
+
+export function integrationSecretInput(
+  overrides: Partial<IntegrationSecretInput> = {},
+): IntegrationSecretInput {
+  return { value: 'typed-key', ...overrides };
 }
 
 export function integrationInput(overrides: Partial<IntegrationInput> = {}): IntegrationInput {
