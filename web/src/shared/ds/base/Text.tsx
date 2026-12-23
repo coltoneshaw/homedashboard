@@ -52,7 +52,8 @@ interface TextProperties extends Omit<
   The words are clamped (`lineClamp`) and the whole of them is one press away:
   the button or link around them opens the thing, where they are whole. Marked
   `data-whole-on-tap`, so the layout report does not count the clamp as cut.
-  Only inside something pressable; anywhere else the words must fit.
+  Without `lineClamp` it does nothing. Only inside something pressable; the
+  layout report counts it as cut anywhere else.
   */
   isWholeOnTap?: boolean;
 }
@@ -73,7 +74,7 @@ function KindOfText({
       {...kinds[kind]}
       {...tones[tone]}
       {...rest}
-      {...(isWholeOnTap ? { 'data-whole-on-tap': true } : {})}
+      {...(isWholeOnTap && rest.lineClamp !== undefined ? { 'data-whole-on-tap': true } : {})}
       className={[own, className].filter(Boolean).join(' ') || undefined}
     />
   );

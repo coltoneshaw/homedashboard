@@ -34,6 +34,20 @@ describe('isWholeOnTap', () => {
       ),
       isMarked: false,
     },
+    {
+      name: 'a Title marked with no clamp',
+      node: (
+        <Title order={4} isWholeOnTap>
+          Captain Biscuit
+        </Title>
+      ),
+      isMarked: false,
+    },
+    {
+      name: 'a Text marked with no clamp',
+      node: <Text isWholeOnTap>Captain Biscuit</Text>,
+      isMarked: false,
+    },
     { name: 'a Text not marked', node: <Text>Captain Biscuit</Text>, isMarked: false },
   ])('$name: $isMarked', ({ node, isMarked }) => {
     renderUi(node);

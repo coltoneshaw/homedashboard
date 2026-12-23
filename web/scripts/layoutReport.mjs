@@ -32,7 +32,9 @@
 //     clamp, or hidden overflow whose scrollWidth or scrollHeight is beyond
 //     its client size. A line clamp marked whole-on-tap (data-whole-on-tap,
 //     from Text or Title isWholeOnTap) inside a button, link or pressable
-//     tile is left out: one press shows the words whole.
+//     tile is left out when only whole lines are held back (tall, not
+//     wide): one press shows the words whole. The report checks this rule on
+//     a fixture of its own before it measures anything, and stops if it fails.
 //  2c. sliced in a tile: a line of text or a picture you can see crosses the
 //     edge of its tile or of a clipping part inside it (overflow hidden,
 //     clip, auto or scroll), so it shows in part. A part with a fade (a mask)
@@ -368,7 +370,8 @@ function measure() {
       // A clamp marked whole-on-tap (Text or Title isWholeOnTap) inside something
       // pressable is not cut: one press opens the thing, where the words are whole.
       const isPressable = isButton || !!el.closest('[class*="_pressable_"]');
-      if (el.closest('[data-whole-on-tap]') && clamp && isPressable) continue;
+      // Only whole lines held back (tall, not wide): a word cut mid-line still counts.
+      if (tall && !wide && clamp && isPressable && el.closest('[data-whole-on-tap]')) continue;
       const isTitle = el === title || title?.contains(el);
       const kind = isButton ? 'button label' : isTitle ? 'title' : 'text';
       add(
@@ -685,6 +688,39 @@ async function pagesFor(request) {
 }
 
 const browser = await chromium.launch();
+
+// The report checks itself before it measures anything: a clamp marked
+// whole-on-tap counts as cut outside something pressable and is left out
+// inside a button or a pressable tile. A mark is only a module's word, so the
+// report, not the mark, decides where it holds.
+{
+  const clamp =
+    'style="display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;width:120px;font:16px/20px sans-serif;margin:0;text-align:left"';
+  const words = 'Captain Biscuit and the Moon Boat sail past the lighthouse at night';
+  const tile = (id, inner, extra = '') =>
+    `<div class="t_tile_1${extra}" style="width:300px;height:200px"><div><p>${id}</p>${inner}</div></div>`;
+  const page = await browser.newPage();
+  await page.setContent(
+    [
+      tile('plain', `<p data-whole-on-tap ${clamp}>${words}</p>`),
+      tile('button', `<button><p data-whole-on-tap ${clamp}>${words}</p></button>`),
+      tile('pressable', `<p data-whole-on-tap ${clamp}>${words}</p>`, ' t_pressable_1'),
+      tile('unmarked', `<button><p ${clamp}>${words}</p></button>`),
+    ].join(''),
+  );
+  const { faults } = await page.evaluate(measure);
+  await page.close();
+  const cut = (id) => faults.some((f) => f.tile.includes(id) && f.fault.startsWith('truncated'));
+  const expected = { plain: true, button: false, pressable: false, unmarked: true };
+  const wrong = Object.entries(expected).filter(([id, isCut]) => cut(id) !== isCut);
+  if (wrong.length > 0) {
+    console.error(
+      `the report's own check of whole-on-tap failed: ${wrong.map(([id, isCut]) => `${id} should ${isCut ? '' : 'not '}count as cut`).join('; ')}`,
+    );
+    await browser.close();
+    process.exit(2);
+  }
+}
 try {
   const seedContext = await browser.newContext();
   const enrolled = await seedContext.request.post(`${base}/api/v1/session/device`, {

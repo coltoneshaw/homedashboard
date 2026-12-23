@@ -36,8 +36,12 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 - **Words are whole, or one press from whole.** A name or title wraps; it is
   not cut. The one exception is a clamp inside something pressable that opens
   the thing (a poster, a card): clamp it with `lineClamp` and say
-  `isWholeOnTap` on its `Text` or `Title`. The layout report then does not
-  count it, and anywhere else a clamp counts as cut.
+  `isWholeOnTap` on its `Text` or `Title`. Never for a label, a setting or a
+  to-do's text: those wrap and are never clamped. The words stay whole in the
+  DOM, so a screen reader reads them all. Nothing stops a module marking text
+  that is not pressable; the layout report checks where each mark is, counts
+  one outside a button, link or pressable tile as cut, and checks that rule on
+  its own fixture before it runs.
 - **Then compose.** A part is a base or a Mantine component styled by the
   theme, or a composition of them. Layout and inputs are plain Mantine:
   `<Group>`, `<Stack>`, `<SimpleGrid>`, `<TextInput>`.
