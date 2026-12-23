@@ -62,33 +62,33 @@ func TestAShortPeriodKeepsItsTarget(t *testing.T) {
 		want    string
 	}{
 		// A habit of 3 a week, judged by the week (rule 2).
-		{"habit by the week, first day", habitWeek, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 ask 3.0 by Jan 10 streak 0/0"},
-		{"habit by the week, mid first week", habitWeek, habitTrack, ticked, "2027-01-07", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 ask 2.0 by Jan 10 streak 0/0"},
-		{"habit by the week, last day of first week", habitWeek, habitTrack, ticked, "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 ask 2.0 by Jan 10 streak 0/0"},
+		{"habit by the week, first day", habitWeek, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 ask 2.0 by Jan 10 streak 0/0"},
+		{"habit by the week, mid first week", habitWeek, habitTrack, ticked, "2027-01-07", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 ask 1.0 by Jan 10 streak 0/0"},
+		{"habit by the week, last day of first week", habitWeek, habitTrack, ticked, "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 3.0 short 0 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 ask 1.0 by Jan 10 streak 0/0"},
 		{"habit by the week, a full week", habitWeek, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 0.0 share 3.0 short 0 running Jan 11..Jan 17 2.0 of 3.0 left 0.0 ask 1.0 by Jan 17 streak 0/0 [Jan 5..Jan 10 left_out]"},
-		{"habit by the week, stopped mid-week", stopped(habitWeek), habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 0.0 share 3.0 short 0 running Jan 11..Jan 13 2.0 of 3.0 left 0.0 ask 1.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
+		{"habit by the week, stopped mid-week", stopped(habitWeek), habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 0.0 share 3.0 short 0 running Jan 11..Jan 13 2.0 of 3.0 left 0.0 ask 0.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// A habit of 3 a week, paced item by item (rule 1).
-		{"habit item by item, first day", habitEach, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 1.0 short 0 ask 1.0 by Jan 6 streak 0/0"},
-		{"habit item by item, mid first week", habitEach, habitTrack, ticked, "2027-01-07", "on_track/ done 1.0 of 3.0 (333) due 1.0 share 1.0 short 0 ask 1.0 by Jan 8 streak 0/0"},
-		{"habit item by item, last day of first week", habitEach, habitTrack, ticked, "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 2.0 share 1.0 short 0 ask 1.0 by Jan 8 streak 0/0"},
+		{"habit item by item, first day", habitEach, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 1.0 short 0 ask 1.0 by Jan 7 streak 0/0"},
+		{"habit item by item, mid first week", habitEach, habitTrack, ticked, "2027-01-07", "on_track/ done 1.0 of 3.0 (333) due 0.0 share 1.0 short 0 ask 1.0 by Jan 10 streak 0/0"},
+		{"habit item by item, last day of first week", habitEach, habitTrack, ticked, "2027-01-10", "on_track/ done 1.0 of 3.0 (333) due 1.0 share 1.0 short 0 ask 1.0 by Jan 10 streak 0/0"},
 		{"habit item by item, a full week", habitEach, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 1.0 share 1.0 short 0 ask 1.0 by Jan 17 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// Ten miles a week, paced by the day (rule 1).
-		{"miles by the day, first day", milesDay, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 1.7 short 0 running Jan 5..Jan 5 0.0 of 1.7 left 0.0 ask 1.7 by Jan 5 streak 0/0"},
-		{"miles by the day, mid first week", milesDay, milesTrack, miles, "2027-01-07", "on_track/ done 4.0 of 10.0 (400) due 3.3 share 1.7 short 0 running Jan 7..Jan 7 0.0 of 1.5 left 0.0 ask 1.5 by Jan 7 streak 0/0"},
-		{"miles by the day, last day of first week", milesDay, milesTrack, miles, "2027-01-10", "behind/ done 4.0 of 10.0 (400) due 8.3 share 1.7 short 2600 running Jan 10..Jan 10 0.0 of 6.0 left 0.0 ask 6.0 by Jan 10 streak 0/0"},
+		{"miles by the day, first day", milesDay, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 1.4 short 0 running Jan 5..Jan 5 0.0 of 1.5 left 0.0 ask 1.5 by Jan 5 streak 0/0"},
+		{"miles by the day, mid first week", milesDay, milesTrack, miles, "2027-01-07", "on_track/ done 4.0 of 10.0 (400) due 2.8 share 1.4 short 0 running Jan 7..Jan 7 0.0 of 1.2 left 0.0 ask 1.2 by Jan 7 streak 0/0"},
+		{"miles by the day, last day of first week", milesDay, milesTrack, miles, "2027-01-10", "push/ done 4.0 of 10.0 (400) due 7.1 share 1.4 short 2176 running Jan 10..Jan 10 0.0 of 4.5 left 0.0 ask 4.5 by Jan 10 streak 0/0"},
 		{"miles by the day, a full week", milesDay, milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 4.3 share 1.4 short 0 running Jan 14..Jan 14 0.0 of 1.3 left 0.0 ask 1.3 by Jan 14 streak 0/0 [Jan 5..Jan 10 left_out]"},
-		{"miles by the day, stopped mid-week", stopped(milesDay), milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 6.7 share 3.3 short 500 running Jan 13..Jan 13 2.0 of 7.0 left 0.0 ask 5.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
+		{"miles by the day, stopped mid-week", stopped(milesDay), milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 2.8 share 1.4 short 0 running Jan 13..Jan 13 2.0 of 1.2 left 0.0 met ask 0.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// Ten miles a week, judged by the week (rule 2).
-		{"miles by the week, first day", milesWeek, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 0.0 of 10.0 left 0.0 ask 10.0 by Jan 10 streak 0/0"},
-		{"miles by the week, last day of first week", milesWeek, milesTrack, miles, "2027-01-10", "on_track/ done 4.0 of 10.0 (400) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 4.0 of 10.0 left 0.0 ask 6.0 by Jan 10 streak 0/0"},
+		{"miles by the week, first day", milesWeek, milesTrack, miles, "2027-01-05", "none/not_started done 0.0 of 10.0 (0) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 0.0 of 10.0 left 0.0 ask 8.5 by Jan 10 streak 0/0"},
+		{"miles by the week, last day of first week", milesWeek, milesTrack, miles, "2027-01-10", "on_track/ done 4.0 of 10.0 (400) due 0.0 share 10.0 short 0 running Jan 5..Jan 10 4.0 of 10.0 left 0.0 ask 4.5 by Jan 10 streak 0/0"},
 		{"miles by the week, a full week", milesWeek, milesTrack, miles, "2027-01-14", "on_track/ done 5.0 of 10.0 (500) due 0.0 share 10.0 short 0 running Jan 11..Jan 17 5.0 of 10.0 left 0.0 ask 5.0 by Jan 17 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// A habit on Monday, Wednesday and Friday.
 		{"fixed days, first day", fixed, habitTrack, ticked, "2027-01-05", "none/not_started done 0.0 of 3.0 (0) due 0.0 share 1.0 short 0 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 ask 1.0 by Jan 6 streak 0/0"},
 		{"fixed days, last day of first week", fixed, habitTrack, ticked, "2027-01-10", "push/ done 1.0 of 3.0 (333) due 2.0 share 1.0 short 1000 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 streak 0/0"},
 		{"fixed days, a full week", fixed, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 2.0 share 1.0 short 0 running Jan 11..Jan 17 2.0 of 3.0 left 0.0 ask 1.0 by Jan 15 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// Thirty a month paced by the week (rule 1), from the 20th.
-		{"books by the month, first day", booksMonth, booksTrack, books, "2027-01-20", "none/not_started done 0.0 of 30.0 (0) due 0.0 share 17.5 short 0 running Jan 20..Jan 24 0.0 of 13.0 left 0.0 ask 13.0 by Jan 24 streak 0/0"},
-		{"books by the month, last day of first month", booksMonth, booksTrack, books, "2027-01-31", "on_track/ done 6.0 of 30.0 (200) due 12.5 share 17.5 short 371 running Jan 25..Jan 31 0.0 of 24.0 left 0.0 ask 24.0 by Jan 31 streak 0/0"},
+		{"books by the month, first day", booksMonth, booksTrack, books, "2027-01-20", "none/not_started done 0.0 of 30.0 (0) due 0.0 share 6.4 short 0 running Jan 20..Jan 24 0.0 of 5.0 left 0.0 ask 5.0 by Jan 24 streak 0/0"},
+		{"books by the month, last day of first month", booksMonth, booksTrack, books, "2027-01-31", "on_track/ done 6.0 of 30.0 (200) due 4.6 share 6.4 short 0 running Jan 25..Jan 31 0.0 of 5.0 left 0.0 ask 5.0 by Jan 31 streak 0/0"},
 		{"books by the month, a full month", booksMonth, booksTrack, books, "2027-02-10", "on_track/ done 9.0 of 30.0 (300) due 7.5 share 7.5 short 0 running Feb 8..Feb 14 0.0 of 7.0 left 0.0 ask 7.0 by Feb 14 streak 0/0 [Jan 20..Jan 31 left_out]"},
 		// A cap of 300 a month (rule 2), from the 20th.
 		{"cap by the month, first day", capMonth, capTrack, spend, "2027-01-20", "on_track/ done 0.0 of 300.0 (0) due 0.0 share 300.0 short 0 running Jan 20..Jan 31 0.0 of 300.0 left 300.0 streak 0/0"},

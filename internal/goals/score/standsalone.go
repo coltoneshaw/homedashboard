@@ -24,6 +24,7 @@ type span struct {
 	From, To   dates.Date
 	unit       unit              // the whole calendar unit
 	target     quantity.Quantity // what it is to hold: the own target, less skipped days
+	ordinary   quantity.Quantity // what it asks at the goal's ordinary rate: the target, or a cut window's share
 	done       quantity.Quantity // what it holds on the day asked about
 	isCut      bool              // clipped shorter than its unit
 	isRunning  bool              // it holds the day asked about
@@ -79,7 +80,8 @@ func standsAlone(in inputs) Facts {
 		case in.def.Shape == ShapeSteps:
 			f.Ask = in.planAsk(*run)
 		default:
-			f.Ask = &Ask{Amount: max(run.target-run.done, 0), By: run.To}
+			// A window cut short asks at the goal's ordinary rate.
+			f.Ask = &Ask{Amount: max(run.ordinary-run.done, 0), By: run.To}
 		}
 	}
 	if in.def.Shape == ShapeSteps {
@@ -123,6 +125,10 @@ func (in inputs) ruleTwo(end dates.Date) []span {
 		days := s.To.Sub(s.From) + 1
 		skipped := skippedDays(s.From, s.To, in.skips)
 		s.target = ruleTwoTarget(tm, *s, skipped, isCap)
+		s.ordinary = s.target
+		if !isCap {
+			s.ordinary = min(s.target, atOrdinaryRate(tm.Trk.Target, s.unit, s.From, s.To, tm.Def.Step))
+		}
 		s.done = sumIn(in.entriesIn(s.From, s.To), in.def.Counting, s.From, s.To)
 		s.canCatchUp = tm.Def.CatchUp && canCatchUp(in.def)
 		isHit := s.done >= s.target

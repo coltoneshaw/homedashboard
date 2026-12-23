@@ -7,36 +7,39 @@ import (
 
 // addsUp is rule 1: what is done is judged against what had come due at the
 // end of the last finished rhythm. What is short carries and can be made up.
+//
+// A repeating period cut short by the goal's start or stop is paced at the
+// goal's ordinary rate: what a whole period asks for the days it has, so the
+// pace, the ask and the chip are what they would be in a full period. Every
+// number shown is still the goal's own target. A short period can only help:
+// meeting its ordinary share is on track, only the own target is done, and
+// it is never behind.
 func addsUp(in inputs) Facts {
 	f := judge(in)
-	if !in.isPaced() || in.def.Weekdays != 0 || in.def.Direction == AtMost {
+	if !in.isPaced() || in.def.Weekdays != 0 || !in.isCutShort() {
 		return f
 	}
-	// A period cut short by the goal's start or stop asks for the goal's own
-	// target over the days it has, and is never judged more harshly than
-	// the share of its days would be.
-	in.soft = true
-	g := judge(in)
-	if g.Reason == ReasonDone || g.Reason == ReasonReached {
-		// The share is met, the goal's own target is not.
-		g.Health, g.Reason = OnTrack, ReasonNone
-	}
-	if severity(g.Health) < severity(f.Health) {
-		f.Health, f.Reason, f.ShortPerMille = g.Health, g.Reason, g.ShortPerMille
+	own := in.trk.Target
+	f.Of = own
+	f.PerMille, f.DuePerMille = perMille(f.Done, own), perMille(f.Due, own)
+	switch {
+	case f.Reason == ReasonDone && f.Done < own:
+		f.Health, f.Reason = OnTrack, ReasonNone
+	case f.Reason == ReasonCapPassed && f.Done <= own:
+		f.Health, f.Reason = OnTrack, ReasonNone
+	case f.Health == Behind:
+		f.Health = Push
 	}
 	return f
 }
 
-// severity orders the statuses a pace can give, gentlest first.
-func severity(h Health) int {
-	switch h {
-	case Behind:
-		return 2
-	case Push:
-		return 1
-	default:
-		return 0
-	}
+// isCutShort reports whether the running period of a repeating goal is
+// clipped shorter than its calendar unit by the goal's start or stop, and
+// still has days.
+func (in inputs) isCutShort() bool {
+	u, from, to := in.period()
+	days := to.Sub(from) + 1
+	return days > 0 && days < u.days()
 }
 
 // judge is rule 1 as the inputs have it.
@@ -66,9 +69,8 @@ type window struct {
 // runs from the stretch's first day to the end date, and the amount is the
 // target, or for a level the distance. For a repeating total it is the
 // running period clipped to the stretch and the goal's life, and the amount
-// is the goal's own target, in a clipped period too: the days left share it.
-// Only for softening the chip (inputs.soft) is a clipped period's amount the
-// share of its days that are left, rounded down to the unit's step.
+// is what the goal's own target asks for those days at its ordinary rate:
+// the share of the unit's days left, rounded down to the unit's step.
 func (in inputs) windowOf(tm term) window {
 	if !in.isPaced() {
 		amount := tm.Trk.Target
@@ -79,14 +81,7 @@ func (in inputs) windowOf(tm term) window {
 	}
 	u, from, _ := in.period()
 	to := lifeEnd(tm.Def, u.To)
-	if to.Before(from) { // stopped before it began: nothing to cover
-		return window{from: from, to: to}
-	}
-	amount := tm.Trk.Target
-	if days := to.Sub(from) + 1; in.soft && days < u.days() {
-		amount = quantity.MulDiv(amount, int64(days), int64(u.days())).FloorTo(tm.Def.Step)
-	}
-	return window{from: from, to: to, amount: amount}
+	return window{from: from, to: to, amount: atOrdinaryRate(tm.Trk.Target, u, from, to, tm.Def.Step)}
 }
 
 // held is what the track holds in a window on the day asked about: a total
@@ -319,4 +314,19 @@ func sliceAt(sl []slice, day dates.Date) int {
 		}
 	}
 	return -1
+}
+
+// atOrdinaryRate is what a period's target asks of the days from..to at the
+// goal's ordinary rate: all of it for the whole unit, otherwise the share of
+// the unit's days, rounded down to the unit's step. It paces a period cut
+// short; it is never a target shown.
+func atOrdinaryRate(target quantity.Quantity, u unit, from, to dates.Date, step quantity.Quantity) quantity.Quantity {
+	days := to.Sub(from) + 1
+	switch {
+	case days >= u.days():
+		return target
+	case days <= 0:
+		return 0
+	}
+	return quantity.MulDiv(target, int64(days), int64(u.days())).FloorTo(step)
 }

@@ -22,9 +22,9 @@ func TestAShortFirstWeekReadsItsOwnTarget(t *testing.T) {
 		ticks []dates.Date
 		want  string
 	}{
-		{"the day it is made", tue, nil, "Not started | 0 of 3 times | 0 of 3 times this week | 3 more by Sun, Mar 14 | target 3000"},
-		{"two days in, one done", thu, []dates.Date{tue}, "On track | 1 of 3 times | 1 of 3 times this week | 2 more by Sun, Mar 14 | target 3000"},
-		{"the last day of the first week", dates.New(2027, 3, 14), []dates.Date{tue}, "On track | 1 of 3 times | 1 of 3 times this week | 2 more by Sun, Mar 14 | target 3000"},
+		{"the day it is made", tue, nil, "Not started | 0 of 3 times | 0 of 3 times this week | 2 more by Sun, Mar 14 | target 3000"},
+		{"two days in, one done", thu, []dates.Date{tue}, "On track | 1 of 3 times | 1 of 3 times this week | 1 more by Sun, Mar 14 | target 3000"},
+		{"the last day of the first week", dates.New(2027, 3, 14), []dates.Date{tue}, "On track | 1 of 3 times | 1 of 3 times this week | 1 more by Sun, Mar 14 | target 3000"},
 		{"a full week", dates.New(2027, 3, 17), []dates.Date{tue, dates.New(2027, 3, 16)}, "On track | 1 of 3 times | 1 of 3 times this week | 2 more by Sun, Mar 21 | target 3000"},
 	}
 	for _, tc := range cases {

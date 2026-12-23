@@ -203,12 +203,12 @@ A window never starts before the goal's `StartOn` or runs past its `DueOn` or `S
 
 | Case | Rule |
 |---|---|
-| A repeating goal starts partway through its period | The first window is clipped to start on `StartOn`. Its target stays the goal's own target: every number, percent and sentence says the target the family typed. Only the chip of a paced period is softened: it is judged against both the own target and the share of the days left (`Target * clipped days / unit days`, rounded down to the step), and the gentler status wins. The window is **left out** of the record: it is neither a hit nor a miss, and it neither extends nor breaks a streak. |
-| A repeating goal ends partway through its period (end date, closed, a change of period) | The same, for the last window. |
+| A repeating goal starts partway through its period | The first window is clipped to start on `StartOn`. Its target stays the goal's own target: every number and percent says the target the family typed. The ask, the pace and any "next by" are at the goal's ordinary rate, what a whole period asks for the days it has (`Target * clipped days / unit days`, rounded down to the step), never the whole target squeezed into the days left. A short window can only help: meeting its ordinary share is on track, only the own target is done, and it is never behind (push at most). A cap keeps its own cap. The window is **left out** of the record: it is neither a hit nor a miss, and it neither extends nor breaks a streak. |
+| A repeating goal ends partway through its period (end date, closed, a change of period) | The same, for the last window: the own target shown, the ordinary rate asked, never behind. |
 | A goal by a date starts partway through a rhythm | The first slice weighs its part, so a part share comes due at its end. A goal made on 15 December for the following year has 17 of December's 31 days come due on 1 January, which is less than one share. |
-| A paced repeating period is clipped | The period keeps its own target, spread over what remains; the chip is softened as above. |
+| A paced repeating period is clipped | The period shows its own target and is paced at its ordinary rate over what remains, as above. Nothing carries into the first full period. |
 
-Example (recomputed): ten miles a week, step 0.1, started on a Wednesday. The first window is Wednesday to Sunday, five days of seven: `10 * 5 / 7 = 7.142`, rounded down to 7.1. The tile reads "0 of 7.1 mi this week" and that window is a dash in the record.
+Example (recomputed): ten miles a week, step 0.1, started on a Wednesday. The first window is Wednesday to Sunday, five days of seven. The tile reads "0 of 10 mi this week"; the ask is what a full week asks of five days, `10 * 5 / 7 = 7.142`, rounded down to 7.1 ("Add 7.1 miles by" that Sunday); and that window is a dash in the record.
 
 ## 5. Which rule a goal follows
 
@@ -254,7 +254,7 @@ Entries are sorted on a copy inside `Score`; the order they are handed in never 
 ### 6.1 The window and its amount
 
 - By a date, or a year: `S` is the stretch's first day, `E` is `DueOn`. The amount to cover, `A`, is `Target` for a total and `distance` for a level.
-- A repeating period paced by a smaller rhythm: the running period, clipped to the stretch and the goal's life. `A` is the period's own target, in a clipped period too (section 4.1).
+- A repeating period paced by a smaller rhythm: the running period, clipped to the stretch and the goal's life. `A` is the period's target at its ordinary rate: the target for a whole period, its share of the days for a clipped one (section 4.1). The target shown is the own target either way.
 
 ### 6.2 What has come due
 
@@ -349,7 +349,7 @@ Every number below was recomputed for this document with a script that follows s
 | 15 August | 7 | 7 | On track | 0 of 1 |
 | 31 December | 11 | 11 | On track: the last one is due today | 0 of 1 |
 
-The same goal set up on 15 June 2027: the year is cut to 200 days of 365 and still asks for its own 12. June weighs 16 of 30 days, so `W` is 6,533,333. On 1 July 0.979 has come due and it reads "Not started"; on 1 August 2.816 has come due, the share is 1.836, and with nothing done it reads `push` (judged against the share of the year left, 6, it would be `push` too). That year's mark is left out of the record.
+The same goal set up on 15 June 2027: the year is cut to 200 days of 365. It shows its own 12 and is paced at its ordinary rate, `12 * 200 / 365 = 6.57`, rounded down to 6. June weighs 16 of 30 days, so `W` is 6,533,333. On 1 July 0.489 has come due and it reads "Not started"; on 1 August 1.408 has come due, the share is 0.918, and with nothing done it reads `push`. That year's mark is left out of the record.
 
 **A cap of 300 a month, paced by the week,** in June 2026, which has 30 days and begins on a Monday: four whole weeks and two days, `W` 4,285,714, share 70.
 
@@ -376,7 +376,7 @@ The calendar units of the period from the stretch's first day to `asOfEff`, each
 From the term in force on the window's last day (on `asOfEff` for the running one):
 
 1. `T = Target`.
-2. Clipped shorter than its unit: `T` stays the goal's own target, and the window is **cut down** (left out of the record).
+2. Clipped shorter than its unit: `T` stays the goal's own target, the running window asks at the ordinary rate (`T * clipped days / unit days`, rounded down to the step), and the window is **cut down** (left out of the record).
 3. A target to reach, with `x` skipped days: `T = (T * (days - x) / days).FloorTo(Step)`. Skips do not change a cap.
 
 ### 7.3 A finished window's outcome
