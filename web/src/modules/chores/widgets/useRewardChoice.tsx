@@ -22,8 +22,10 @@ interface Asking {
 
 /**
 Spends the family's stars on a reward or a spin, asking first. Signed in, the
-person here is who chose; at the bare wall it asks "Who is it?" with faces and
-names that person without signing them in. Then it asks once, with the amount
+person here is who chose, or the kid a parent is acting for, whom the server
+records as the chooser with the parent as who did it. At the bare wall it asks
+"Who is it?" with faces and names that person without signing them in. A kid
+names nobody: the server takes a kid as themselves and refuses another name. Then it asks once, with the amount
 in the words, and sends one write. A refusal stays in the question, in the
 server's words. `onChosen` gets the server's answer.
 */
@@ -36,14 +38,18 @@ export function useRewardChoice(onChosen?: (result: RedemptionResult) => void): 
   const buy = useBuyReward();
   const spin = useSpin();
   const [asking, setAsking] = useState<Asking>();
-  // The server takes the signed-in person as who chose, whatever the body says.
   const signedIn = here.person;
+  // Only a parent acting for someone names them; anyone else signed in is who chose.
+  const actingFor = signedIn?.isKid === false ? here.actingFor : undefined;
   const named =
-    signedIn?.name ?? family.people.find((person) => person.id === asking?.personId)?.name;
+    actingFor?.name ??
+    signedIn?.name ??
+    family.people.find((person) => person.id === asking?.personId)?.name;
 
   const send = async () => {
     if (asking?.step !== 'confirm') return;
-    const { choice, personId } = asking;
+    const personId = actingFor?.id ?? asking.personId;
+    const { choice } = asking;
     const result =
       choice.kind === 'buy'
         ? await buy.mutateAsync({
