@@ -122,6 +122,12 @@ func recipeBySource(ctx context.Context, q store.Querier, sourceID string) (reci
 		`SELECT `+recipeColumns+` FROM meal_recipes WHERE source_id = $1 FOR UPDATE`, sourceID)
 }
 
+// recipeArchived is whether a recipe is archived.
+func recipeArchived(ctx context.Context, q store.Querier, id int64) (bool, error) {
+	return store.QueryOne(ctx, q, "recipe archived", store.Value[bool],
+		`SELECT archived_at IS NOT NULL FROM meal_recipes WHERE id = $1`, id)
+}
+
 // archiveBySource retires a recipe by the source's id. ErrNotFound when it is
 // archived or gone.
 func archiveBySource(ctx context.Context, q store.Querier, sourceID string, at time.Time) error {

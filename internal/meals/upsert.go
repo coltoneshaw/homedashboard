@@ -77,11 +77,25 @@ func Upsert(ctx context.Context, db *store.DB, in *SourceRecipe) (int64, error) 
 	}
 	var id int64
 	err = db.InTx(ctx, func(tx store.Tx) error {
+		// The lock comes first, so two of one source id cannot both find
+		// nothing and then both insert.
+		if err := store.Exec(ctx, tx, "lock recipes", `SELECT pg_advisory_xact_lock(hashtext('meal_recipes'))`); err != nil {
+			return err
+		}
 		have, err := recipeBySource(ctx, tx, in.SourceID)
 		switch {
 		case err == nil:
 			id = have.ID
 			r.ID = id
+			archived, err := recipeArchived(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if archived {
+				if err := checkRoom(ctx, tx); err != nil {
+					return err
+				}
+			}
 			if err := updateSourced(ctx, tx, &r, at); err != nil {
 				return err
 			}
@@ -89,15 +103,8 @@ func Upsert(ctx context.Context, db *store.DB, in *SourceRecipe) (int64, error) 
 				return err
 			}
 		case errors.Is(err, store.ErrNotFound):
-			if err := store.Exec(ctx, tx, "lock recipes", `SELECT pg_advisory_xact_lock(hashtext('meal_recipes'))`); err != nil {
+			if err := checkRoom(ctx, tx); err != nil {
 				return err
-			}
-			n, err := countRecipes(ctx, tx)
-			if err != nil {
-				return err
-			}
-			if n >= MaxRecipes {
-				return fmt.Errorf("meals: more than %d recipes: %w", MaxRecipes, ErrTooBig)
 			}
 			if id, err = insertRecipe(ctx, tx, &r, at); err != nil {
 				return err
@@ -111,6 +118,19 @@ func Upsert(ctx context.Context, db *store.DB, in *SourceRecipe) (int64, error) 
 		return 0, fmt.Errorf("meals: upsert: %w", err)
 	}
 	return id, nil
+}
+
+// checkRoom is ErrTooBig when there are already MaxRecipes recipes that are
+// not archived. The caller holds the recipes lock.
+func checkRoom(ctx context.Context, tx store.Tx) error {
+	n, err := countRecipes(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if n >= MaxRecipes {
+		return fmt.Errorf("meals: more than %d recipes: %w", MaxRecipes, ErrTooBig)
+	}
+	return nil
 }
 
 // ArchiveSource archives the recipe the source no longer has. Its plan days

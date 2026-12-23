@@ -284,6 +284,51 @@ func TestUpsertKeepsNoMoreThanFiveHundredRecipes(t *testing.T) {
 	upsert(t, env, stew(func(in *meals.SourceRecipe) { in.Title = "Changed" }))
 }
 
+func TestAnArchivedRecipeComingBackCountsAgainstTheCap(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	gone := upsert(t, env, stew(func(in *meals.SourceRecipe) { in.SourceID = "old-pie"; in.Title = "Old pie" }))
+	if err := meals.ArchiveSource(t.Context(), env.DB, "old-pie"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Exec(t.Context(), env.DB, "fill recipes", `
+		INSERT INTO meal_recipes (title, servings, created_at, updated_at)
+		SELECT 'Recipe ' || n, 4, now(), now() FROM generate_series(1, 500) n`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := meals.Upsert(t.Context(), env.DB, stew(func(in *meals.SourceRecipe) { in.SourceID = "old-pie"; in.Title = "Old pie" }))
+	if !errors.Is(err, meals.ErrTooBig) {
+		t.Fatalf("bringing it back at the cap: %v", err)
+	}
+	if err := store.Exec(t.Context(), env.DB, "make room", `DELETE FROM meal_recipes WHERE title = 'Recipe 1'`); err != nil {
+		t.Fatal(err)
+	}
+	if back := upsert(t, env, stew(func(in *meals.SourceRecipe) { in.SourceID = "old-pie"; in.Title = "Old pie" })); back != gone {
+		t.Errorf("came back as %d, want %d", back, gone)
+	}
+}
+
+func TestTwoUpsertsOfOneNewRecipeAtOnceLeaveOneRow(t *testing.T) {
+	t.Parallel()
+	env := moduletest.New(t)
+	const racers = 8
+	errs := make(chan error, racers)
+	for range racers {
+		go func() {
+			_, err := meals.Upsert(t.Context(), env.DB, stew(nil))
+			errs <- err
+		}()
+	}
+	for range racers {
+		if err := <-errs; err != nil {
+			t.Errorf("upsert: %v", err)
+		}
+	}
+	if n := count(t, env, "meal_recipes"); n != 1 {
+		t.Errorf("rows = %d, want 1", n)
+	}
+}
+
 func TestArchivingARecipeTheSourceDropped(t *testing.T) {
 	t.Parallel()
 	env := moduletest.New(t)
