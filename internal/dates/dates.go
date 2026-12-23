@@ -10,12 +10,10 @@
 package dates
 
 import (
-	"errors"
+	"database/sql/driver"
 	"fmt"
 	"strconv"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Date is a calendar date with no time and no zone. The zero Date is "no
@@ -163,27 +161,28 @@ func (d *Date) UnmarshalText(b []byte) error {
 	return nil
 }
 
-// ScanDate lets the store read a DATE column straight into a Date. A NULL
-// scans as the zero Date; scan into a *Date to tell the two apart.
-func (d *Date) ScanDate(v pgtype.Date) error {
-	if !v.Valid {
+// Scan lets a DATE column be read straight into a Date, through the
+// database/sql Scanner interface. A NULL scans as the zero Date; scan into a
+// *Date to tell the two apart.
+func (d *Date) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
 		*d = Date{}
-		return nil
+	case time.Time:
+		*d = Of(v)
+	default:
+		return fmt.Errorf("dates: cannot scan %T into a Date", src)
 	}
-	if v.InfinityModifier != pgtype.Finite {
-		return errors.New("dates: cannot hold an infinite date")
-	}
-	*d = Of(v.Time)
 	return nil
 }
 
-// DateValue lets the store bind a Date to a DATE parameter. The zero Date
-// binds as NULL.
-func (d Date) DateValue() (pgtype.Date, error) {
+// Value lets a Date be bound to a DATE parameter. The zero Date binds as
+// NULL.
+func (d Date) Value() (driver.Value, error) {
 	if d.IsZero() {
-		return pgtype.Date{}, nil
+		return nil, nil
 	}
-	return pgtype.Date{Time: d.utc(), Valid: true}, nil
+	return d.utc(), nil
 }
 
 // TimeOfDay is a wall-clock time to the minute, with no date and no zone.
@@ -244,19 +243,28 @@ func hour12(h int) int {
 	return h
 }
 
-// ScanTime lets the store read a TIME column straight into a TimeOfDay. A
-// NULL scans as midnight; scan into a *TimeOfDay to tell the two apart.
-func (t *TimeOfDay) ScanTime(v pgtype.Time) error {
-	if !v.Valid {
+// Scan lets a TIME column be read straight into a TimeOfDay, through the
+// database/sql Scanner interface. A NULL scans as midnight; scan into a
+// *TimeOfDay to tell the two apart.
+func (t *TimeOfDay) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
 		*t = TimeOfDay{}
 		return nil
+	case string:
+		// Postgres sends HH:MM:SS, with fractions only for stored seconds.
+		p, err := ParseTimeOfDay(v[:min(5, len(v))])
+		if err != nil {
+			return fmt.Errorf("dates: cannot scan %q into a TimeOfDay", v)
+		}
+		*t = p
+		return nil
+	default:
+		return fmt.Errorf("dates: cannot scan %T into a TimeOfDay", src)
 	}
-	minutes := int(v.Microseconds / 60_000_000)
-	*t = TimeOfDay{Hour: minutes / 60, Minute: minutes % 60}
-	return nil
 }
 
-// TimeValue lets the store bind a TimeOfDay to a TIME parameter.
-func (t TimeOfDay) TimeValue() (pgtype.Time, error) {
-	return pgtype.Time{Microseconds: int64(t.Minutes()) * 60_000_000, Valid: true}, nil
+// Value lets a TimeOfDay be bound to a TIME parameter.
+func (t TimeOfDay) Value() (driver.Value, error) {
+	return fmt.Sprintf("%02d:%02d:00", t.Hour, t.Minute), nil
 }

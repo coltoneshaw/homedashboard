@@ -1,5 +1,4 @@
 import { Box, Group, SimpleGrid, Stack } from '@mantine/core';
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Goal, GoalTrack } from '@/lib/wire';
 import { Button, Notice, PersonAvatar, Sheet, Text, Tile, Title, Trend } from '@/shared/ds';
@@ -37,21 +36,9 @@ interface SheetGoal {
   */
   log: readonly { id: string; when: string; text: string }[];
   /**
-  How the family chose to draw it.
-  */
-  display?: string;
-  /**
   How far along it was over time, 0 to 100, oldest first.
   */
   history?: readonly TrendPoint[];
-  /**
-  The overarching goal it sits under, by name.
-  */
-  group?: string;
-  /**
-  What it takes its number from, when nobody keeps it up by hand.
-  */
-  follows?: { name: string; place: string };
 }
 
 interface GoalSheetProperties {
@@ -97,18 +84,6 @@ interface GoalSheetBodyProperties {
   Closes the goal, or opens it again: its words ("Close goal", "Open again"). Leave out to hide it.
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
-  /**
-  Leave out to hide Remove.
-  */
-  onRemove?: () => void;
-  /**
-  How it shows on the wall: a GoalSettings.
-  */
-  settings?: ReactNode;
-  /**
-  For an overarching goal: the goals under it, as cards.
-  */
-  parts?: ReactNode;
 }
 
 /**
@@ -117,24 +92,13 @@ stands with its drawing, a few numbers at a glance, how it has moved over
 time, what has happened, and how it is set up. The same layout for every
 kind of goal; an overarching goal shows the goals under it instead of a log.
 */
-export function GoalSheetBody({
-  goal,
-  log,
-  onEdit,
-  onEnd,
-  onRemove,
-  settings,
-  parts,
-}: GoalSheetBodyProperties) {
-  const [isRemoving, setIsRemoving] = useState(false);
+export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyProperties) {
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
   const percent =
     goal.track.fraction === undefined ? undefined : Math.round(goal.track.fraction * 100);
   const pace = goal.track.pace?.text;
   const trendPace =
     goal.track.dueFraction === undefined ? undefined : Math.round(goal.track.dueFraction * 100);
-  // The panels beside it already show the chart over time and the goals under a group.
-  const mainDisplay = goal.display === 'trend' || goal.display === 'list' ? 'ring' : goal.display;
   const about = shapeAbout[goal.goal.shape];
   const hasHistory = goal.history !== undefined && goal.history.length > 1;
   return (
@@ -151,7 +115,6 @@ export function GoalSheetBody({
               track={goal.track}
               size="lg"
               isFilling
-              {...(mainDisplay ? { display: mainDisplay } : {})}
               {...(color ? { color } : {})}
             />
           </Stack>
@@ -159,7 +122,7 @@ export function GoalSheetBody({
         </Tile>
 
         <Stack gap="md">
-          <SimpleGrid cols={{ base: 2, xs: 3 }} spacing="md">
+          <SimpleGrid cols={{ base: 1, '24em': 2, xs: 3 }} spacing="md">
             <Tile label="How far" tone="quiet">
               <Title order={2}>{percent === undefined ? 'Counting down' : `${percent}%`}</Title>
             </Tile>
@@ -183,32 +146,22 @@ export function GoalSheetBody({
               </Box>
             </Tile>
           ) : null}
-          {parts ? <Tile label="Under this goal">{parts}</Tile> : null}
-          {goal.follows ? (
-            <Tile label="Keeps itself up" tone="quiet">
-              <Text>
-                {`This goal follows ${goal.follows.name} in ${goal.follows.place}. It moves when that moves, so there is nothing to log here.`}
-              </Text>
-            </Tile>
-          ) : null}
-          {parts || goal.follows ? null : (
-            <Tile label="What has happened">
-              {goal.log.length === 0 ? (
-                <Notice kind="empty" title="Nothing logged yet" />
-              ) : (
-                <Stack gap="sm">
-                  {goal.log.map((entry) => (
-                    <Group key={entry.id} justify="space-between" wrap="nowrap" gap="md">
-                      <Text kind="strong">{entry.text}</Text>
-                      <Text size="sm" tone="quiet">
-                        {entry.when}
-                      </Text>
-                    </Group>
-                  ))}
-                </Stack>
-              )}
-            </Tile>
-          )}
+          <Tile label="What has happened">
+            {goal.log.length === 0 ? (
+              <Notice kind="empty" title="Nothing logged yet" />
+            ) : (
+              <Stack gap="sm">
+                {goal.log.map((entry) => (
+                  <Group key={entry.id} justify="space-between" wrap="nowrap" gap="md">
+                    <Text kind="strong">{entry.text}</Text>
+                    <Text size="sm" tone="quiet">
+                      {entry.when}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            )}
+          </Tile>
         </Stack>
 
         <Stack gap="md">
@@ -227,13 +180,9 @@ export function GoalSheetBody({
                 )}
               </Group>
               <Text>{about}</Text>
-              {goal.follows ? (
-                <Text>{`Follows ${goal.follows.name} in ${goal.follows.place}`}</Text>
-              ) : null}
-              {goal.group ? <Text>{`Part of ${goal.group}`}</Text> : null}
               {goal.why ? <Text tone="quiet">{goal.why}</Text> : null}
             </Stack>
-            {onEdit || onEnd || onRemove ? (
+            {onEdit || onEnd ? (
               <Group mt="auto" gap="sm">
                 {onEdit ? (
                   <Button kind="quiet" onClick={onEdit}>
@@ -245,31 +194,9 @@ export function GoalSheetBody({
                     {onEnd.label}
                   </Button>
                 ) : null}
-                {onRemove && isRemoving ? (
-                  <Button
-                    color="coral"
-                    onClick={() => {
-                      setIsRemoving(false);
-                      onRemove();
-                    }}
-                  >
-                    Yes, remove it
-                  </Button>
-                ) : null}
-                {onRemove && !isRemoving ? (
-                  <Button
-                    kind="quiet"
-                    onClick={() => {
-                      setIsRemoving(true);
-                    }}
-                  >
-                    Remove
-                  </Button>
-                ) : null}
               </Group>
             ) : null}
           </Tile>
-          {settings ? <Tile label="How it shows on the wall">{settings}</Tile> : null}
         </Stack>
       </SimpleGrid>
     </>

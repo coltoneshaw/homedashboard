@@ -28,6 +28,7 @@ func TestFailMapsErrorsToAnswers(t *testing.T) {
 		{fmt.Errorf("store: get person: %w", store.ErrNotFound), http.StatusNotFound, "Not found"},
 		{store.ErrConflict, http.StatusConflict, "That name is already taken"},
 		{store.ErrReferenced, http.StatusConflict, "Still in use"},
+		{store.ErrInvalid, http.StatusUnprocessableEntity, "That value is not allowed."},
 		{store.ErrInsufficientStars, http.StatusConflict, "Not enough stars yet"},
 		{huma.Error422UnprocessableEntity("date must be a date, as YYYY-MM-DD"), http.StatusUnprocessableEntity, "date must be a date, as YYYY-MM-DD"},
 		{kit.Refuse("The oven is on."), http.StatusConflict, "The oven is on."},
