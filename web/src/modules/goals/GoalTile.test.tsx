@@ -31,27 +31,55 @@ describe('GoalTile', () => {
   });
 
   it.each([
-    { size: '2x1' as const, shown: ['Pack the car', 'Find the map'], left: null },
-    { size: '2x2' as const, shown: ['Buy the tent', 'Pack the car', 'Find the map'], left: null },
-  ])('draws the steps of a checklist at $size', async ({ size, shown }) => {
+    {
+      name: 'one row on a 1x1: the next step, no more line',
+      size: '1x1' as const,
+      steps: 3,
+      visible: ['Step 1'],
+      hidden: ['Step 2', 'Step 3'],
+      more: null,
+    },
+    {
+      name: 'two steps fit a 2x1 with no more line',
+      size: '2x1' as const,
+      steps: 2,
+      visible: ['Step 1', 'Step 2'],
+      hidden: [],
+      more: null,
+    },
+    {
+      name: 'three steps on a 2x1 give a row to the more line',
+      size: '2x1' as const,
+      steps: 3,
+      visible: ['Step 1'],
+      hidden: ['Step 2', 'Step 3'],
+      more: '+2 more',
+    },
+    {
+      name: 'ten steps on a 2x2 show seven and the more line',
+      size: '2x2' as const,
+      steps: 10,
+      visible: ['Step 1', 'Step 7'],
+      hidden: ['Step 8', 'Step 10'],
+      more: '+3 more',
+    },
+  ])('draws a checklist: $name', async ({ size, steps, visible, hidden, more }) => {
+    const items = Array.from({ length: steps }, (_, index) =>
+      step(index + 1, `Step ${String(index + 1)}`, false),
+    );
     stubApi({
       ...goalsStubs(),
       'GET /goal-series/{id}': () =>
         goalDetail({
           ...goal({ id: 7, seriesId: 7, title: 'Get ready to camp', shape: 'steps' }),
-          steps: [
-            step(1, 'Buy the tent', true),
-            step(2, 'Pack the car', false),
-            step(3, 'Find the map', false),
-          ],
+          steps: items,
         }),
     });
     renderUi(<GoalTile settings={{ seriesId: 7 }} size={size} />);
     expect(await screen.findByRole('heading', { name: 'Get ready to camp' })).toBeVisible();
-    const drawn = shown.slice(0, size === '2x1' ? 2 : 3);
-    for (const title of drawn) {
-      expect(screen.getByText(title)).toBeVisible();
-    }
-    if (size === '2x1') expect(screen.queryByText('Buy the tent')).not.toBeInTheDocument();
+    for (const title of visible) expect(screen.getByText(title)).toBeVisible();
+    for (const title of hidden) expect(screen.queryByText(title)).not.toBeInTheDocument();
+    if (more) expect(screen.getByText(more)).toBeVisible();
+    else expect(screen.queryByText(/^\+\d+ more$/)).not.toBeInTheDocument();
   });
 });

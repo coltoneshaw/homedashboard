@@ -83,6 +83,10 @@ interface GoalSheetBodyProperties {
   */
   log?: ReactNode;
   /**
+  What kind of goal it is, in the kind's own words. Left out, the words for its shape.
+  */
+  about?: string;
+  /**
   Leave out to hide Edit.
   */
   onEdit?: () => void;
@@ -98,7 +102,13 @@ stands with its drawing, a few numbers at a glance, how it has moved over
 time, what has happened, and how it is set up. The same layout for every
 kind of goal; an overarching goal shows the goals under it instead of a log.
 */
-export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyProperties) {
+export function GoalSheetBody({
+  goal,
+  about: kindWords,
+  log,
+  onEdit,
+  onEnd,
+}: GoalSheetBodyProperties) {
   // Alone in a column it fills the card; stacked under the others it takes what it needs.
   const isThreeColumns = useMediaQuery('(min-width: 75em)');
   const color = goal.owners.length === 1 ? goal.owners[0]?.color : undefined;
@@ -107,7 +117,7 @@ export function GoalSheetBody({ goal, log, onEdit, onEnd }: GoalSheetBodyPropert
   const pace = goal.track.pace?.text;
   const trendPace =
     goal.track.dueFraction === undefined ? undefined : Math.round(goal.track.dueFraction * 100);
-  const about = shapeAbout[goal.goal.shape];
+  const about = kindWords ?? shapeAbout[goal.goal.shape];
   const hasHistory = goal.history !== undefined && goal.history.length > 1;
   return (
     <>
