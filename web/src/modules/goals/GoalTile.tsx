@@ -120,7 +120,7 @@ function GoalTileView({
         // lines under the drawing, then the standing line, so its drawing keeps
         // its room. A checklist is its steps alone: they show as many as fit
         // and count the rest, so nothing else takes their room.
-        <Fit max={steps ? 0 : (size === '2x2' ? 3 : 2)}>
+        <Fit max={steps ? 0 : size === '2x2' ? 3 : 2}>
           {(level) => (
             <Stack gap="md" flex="1 0 auto" miw={0}>
               <GoalCardContent

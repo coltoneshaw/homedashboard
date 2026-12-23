@@ -104,7 +104,8 @@ export function ResetPage() {
     >
       {/* Three across share the screen's height; stacked, each takes all it needs and the page scrolls. */}
       <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={{ base: '0 0 auto', md: 1 }} miw={0}>
-        <Tile label="1 · How did last week go?" isRaised h="100%">
+        {/* Stacked, the week has most of a screen to fit its list into: a list needs a height to fit. */}
+        <Tile label="1 · How did last week go?" isRaised h={{ base: '75dvh', md: '100%' }}>
           <WidgetSlot widget="chores.week" isEmbedded />
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
