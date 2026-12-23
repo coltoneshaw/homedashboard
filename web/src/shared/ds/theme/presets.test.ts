@@ -135,11 +135,14 @@ describe('finished things', () => {
   it.each([
     ['light', surfaces.light],
     ['dark', surfaces.dark],
-  ] as const)('a done row keeps its text legible and sits apart from an open one in %s', (_name, scheme) => {
-    expect(contrast(scheme.done.text, scheme.done.surface)).toBeGreaterThanOrEqual(READABLE);
-    expect(scheme.done.surface).not.toBe(scheme.surface);
-    expect(scheme.done.text).not.toBe(scheme.text);
-  });
+  ] as const)(
+    'a done row keeps its text legible and sits apart from an open one in %s',
+    (_name, scheme) => {
+      expect(contrast(scheme.done.text, scheme.done.surface)).toBeGreaterThanOrEqual(READABLE);
+      expect(scheme.done.surface).not.toBe(scheme.surface);
+      expect(scheme.done.text).not.toBe(scheme.text);
+    },
+  );
 });
 
 describe('daylight bar colors', () => {
