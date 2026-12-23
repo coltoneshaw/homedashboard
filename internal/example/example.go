@@ -229,7 +229,7 @@ func (s *Service) Check(ctx context.Context) error {
 			Type:    noticeThirsty,
 			Subject: p.Name,
 			Title:   p.Name + " needs water",
-			Detail:  "Last watered " + p.WateredAt.Format("Monday") + ".",
+			Detail:  "Last watered " + p.WateredAt.Weekday().String() + ".",
 		})
 		if err != nil {
 			return fmt.Errorf("example: check: %w", err)
