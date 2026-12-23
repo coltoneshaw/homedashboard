@@ -334,11 +334,11 @@ export function Dock({
     </Button>
   );
   const moreButton = hasFolded(DOCK_STEPS.quietMore) ? (
-    <IconButton size="input-lg" kind="quiet" label={`More${tuckedWords}`} icon={IconDots} />
+    <IconButton size="input-lg" kind="quiet" label={`More pages${tuckedWords}`} icon={IconDots} />
   ) : (
     <Button size="lg" kind="quiet" leftSection={<Icon of={IconDots} />}>
       More
-      {tuckedCount > 0 ? <VisuallyHidden>{tuckedWords}</VisuallyHidden> : null}
+      <VisuallyHidden> pages{tuckedWords}</VisuallyHidden>
     </Button>
   );
   const isPillQuiet = hasFolded(DOCK_STEPS.smallerFaces);

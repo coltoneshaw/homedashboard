@@ -1,9 +1,8 @@
-import { Box, Menu } from '@mantine/core';
-import { IconDots } from '@tabler/icons-react';
+import { Box } from '@mantine/core';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ArrangeButton, Board, Page, useFamily, useShouldShowParentButtons } from '@/shared/board';
-import { Button, Icon, Notice, pick } from '@/shared/ds';
+import { Button, Notice, pick } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useGoalList } from './api/useGoalList';
 import { GoalFormDialog } from './forms/GoalFormDialog';
@@ -79,7 +78,7 @@ export function GoalsPage() {
       tools={
         <>
           {isArrangingNow ? null : arrange}
-          <MoreMenu />
+          <PageLinks />
         </>
       }
     >
@@ -114,15 +113,14 @@ export function GoalsPage() {
 }
 
 /**
-Our year and Sunday reset: beside the page on a laptop, behind one menu on a phone.
+Our year and Sunday reset. On a narrow header they fold under More with the page's other controls.
 */
-function MoreMenu() {
+function PageLinks() {
   const navigate = useNavigate();
   return (
     <>
       <Button
         kind="quiet"
-        visibleFrom="sm"
         onClick={() => {
           void navigate('/goals/year');
         }}
@@ -131,40 +129,12 @@ function MoreMenu() {
       </Button>
       <Button
         kind="quiet"
-        visibleFrom="sm"
         onClick={() => {
           void navigate('/goals/reset');
         }}
       >
         Sunday reset
       </Button>
-      <Box hiddenFrom="sm">
-        <Menu position="bottom-end" withArrow>
-          <Menu.Target>
-            <Button kind="quiet" aria-label="More">
-              <Icon of={IconDots} />
-            </Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item
-              className={pick(classes, 'moreItem')}
-              onClick={() => {
-                void navigate('/goals/year');
-              }}
-            >
-              Our year
-            </Menu.Item>
-            <Menu.Item
-              className={pick(classes, 'moreItem')}
-              onClick={() => {
-                void navigate('/goals/reset');
-              }}
-            >
-              Sunday reset
-            </Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      </Box>
     </>
   );
 }

@@ -50,7 +50,7 @@ wall('an enrolled wall opens on today, and a parent reaches Admin', async ({ pag
   await page.goto('/today');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   // A narrow header folds its controls under More.
-  const more = page.getByRole('button', { name: 'More', exact: true });
+  const more = page.getByRole('button', { name: 'More controls', exact: true });
   if (await more.isVisible()) await more.click();
   await expect(page.getByRole('button', { name: 'Arrange' })).toBeVisible();
   await page.goto('/admin/people');

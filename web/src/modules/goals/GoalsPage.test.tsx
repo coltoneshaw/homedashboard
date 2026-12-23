@@ -63,15 +63,14 @@ describe('GoalsPage', () => {
     expect(await screen.findByText('Could not load the goals')).toBeVisible();
   });
 
-  it('keeps Our year and Sunday reset reachable from a "More" menu', async () => {
+  it('keeps Our year and Sunday reset as buttons of the page; a narrow header folds them under More', async () => {
     renderModule(goalsModule, { at: '/goals', api: goalsStubs() });
-    await user.click(await screen.findByRole('button', { name: 'More', hidden: true }));
+    for (const name of ['Our year', 'Sunday reset']) {
+      expect(await screen.findByRole('button', { name, hidden: true })).toBeInTheDocument();
+    }
     expect(
-      await screen.findByRole('menuitem', { name: 'Our year', hidden: true }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('menuitem', { name: 'Sunday reset', hidden: true }),
-    ).toBeInTheDocument();
+      screen.queryByRole('menuitem', { name: 'Our year', hidden: true }),
+    ).not.toBeInTheDocument();
   });
 
   it('starts the main page on the goals of the family, one tile each', async () => {

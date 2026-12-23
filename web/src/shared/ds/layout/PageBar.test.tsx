@@ -31,8 +31,8 @@ describe('PageBar', () => {
     expect(screen.getByRole('button', { name: 'Add goal' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Arrange' }) === null).toBe(isFolded);
     if (!isFolded) return;
-    await userEvent.click(screen.getByRole('button', { name: 'More' }));
-    expect(screen.getByRole('group', { name: 'More' })).toContainElement(
+    await userEvent.click(screen.getByRole('button', { name: 'More controls' }));
+    expect(screen.getByRole('group', { name: 'More controls' })).toContainElement(
       screen.getByRole('button', { name: 'Arrange' }),
     );
   });

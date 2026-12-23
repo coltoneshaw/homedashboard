@@ -198,7 +198,7 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
           ref={more}
           kind="soft"
           size="md"
-          label="More"
+          label="More controls"
           icon={IconDots}
           isActive={isOpen}
           aria-expanded={isOpen}
@@ -214,7 +214,7 @@ export function HeaderRow({ lead, room, status, actions, tools }: HeaderRowPrope
         id={panelId}
         className={pick(classes, 'tools')}
         mod={{ open: isShown }}
-        {...(isFolded && { role: 'group', 'aria-label': 'More' })}
+        {...(isFolded && { role: 'group', 'aria-label': 'More controls' })}
         onClick={(event) => {
           // A control used from More has done its job: the panel goes away.
           if (

@@ -37,7 +37,7 @@ describe('HeaderRow', () => {
   ])('%s', (_name, row, isFolded) => {
     widths(row);
     draw();
-    expect(screen.queryByRole('button', { name: 'More' }) !== null).toBe(isFolded);
+    expect(screen.queryByRole('button', { name: 'More controls' }) !== null).toBe(isFolded);
     // Folded and closed, the controls are not there to reach until More is tapped.
     expect(screen.queryByRole('button', { name: 'Arrange' }) === null).toBe(isFolded);
   });
@@ -45,11 +45,11 @@ describe('HeaderRow', () => {
   it('More opens the controls and Escape closes them', async () => {
     widths(320);
     draw();
-    const more = screen.getByRole('button', { name: 'More' });
+    const more = screen.getByRole('button', { name: 'More controls' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(more);
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('group', { name: 'More' })).toContainElement(
+    expect(screen.getByRole('group', { name: 'More controls' })).toContainElement(
       screen.getByRole('button', { name: 'Add goal' }),
     );
     await userEvent.keyboard('{Escape}');
@@ -60,7 +60,7 @@ describe('HeaderRow', () => {
   it('closes More once a control in it is used', async () => {
     widths(320);
     draw();
-    const more = screen.getByRole('button', { name: 'More' });
+    const more = screen.getByRole('button', { name: 'More controls' });
     await userEvent.click(more);
     await userEvent.click(screen.getByRole('button', { name: 'Arrange' }));
     expect(more).toHaveAttribute('aria-expanded', 'false');
