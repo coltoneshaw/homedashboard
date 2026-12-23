@@ -1,8 +1,8 @@
-import { Stack, UnstyledButton } from '@mantine/core';
+import { SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
 import { useOpenSheet } from '@/shared/board';
-import { FitList, Text } from '@/shared/ds';
+import { FitList, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
@@ -59,7 +59,7 @@ export function NewShelf() {
             label="New releases"
             noun="films"
             items={films}
-            keyOf={(film) => film.id}
+            keyOf={(film) => String(film.id)}
             isCards
             cardWidth={isPhone ? 'narrow' : 'wide'}
             signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
@@ -72,5 +72,20 @@ export function NewShelf() {
         )
       }
     </QueryState>
+  );
+}
+
+/**
+The gallery's drawing of New releases: three made-up films with no poster.
+*/
+export function NewShelfPreview() {
+  return (
+    <Tile label="New releases" hint="Tap one to ask for it">
+      <SimpleGrid cols={3} spacing="sm">
+        {['The Night Kite', 'Paper Boats', 'Lantern Parade'].map((title, place) => (
+          <FilmPoster key={title} id={place + 1} title={title} />
+        ))}
+      </SimpleGrid>
+    </Tile>
   );
 }

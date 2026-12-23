@@ -1,4 +1,5 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
+import { NewShelfPreview } from './ServerShelf';
 import {
   ComingTile,
   FilmSheet,
@@ -56,6 +57,9 @@ export const newShelfWidget = defineWidget({
   sizes: ['4x1', '4x2', '3x2', '6x1', '2x2'],
   parse: noSettings,
   Component: NewShelfTile,
+  Preview: NewShelfPreview,
+  // What the server sends before Seerr has listed anything.
+  emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },
 });
 
 export const shelfSheet = defineSheet({ id: 'movies.shelf', Component: ShelfSheet });
