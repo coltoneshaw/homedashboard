@@ -253,3 +253,39 @@ func TestThisDayOfAPastDay(t *testing.T) {
 		}
 	}
 }
+
+// TestRunningLineOfALevelThatHasNotMoved is the exact running sentence of a
+// level whose reading has not moved, or moved the wrong way, this window: it
+// comes from the type's templates like every other running line.
+func TestRunningLineOfALevelThatHasNotMoved(t *testing.T) {
+	t.Parallel()
+	reg, err := types.NewRegistry()
+	if err != nil {
+		t.Fatal(err)
+	}
+	typ, _ := reg.Get("measure")
+	for _, tc := range []struct {
+		name          string
+		window        score.Rhythm
+		done          int64
+		label, inWord string
+	}{
+		{"month, unmoved", score.RhythmMonth, 0, "No closer yet this month", "Not moving this month"},
+		{"month, wrong way", score.RhythmMonth, -2, "No closer yet this month", "Not moving this month"},
+		{"week, unmoved", score.RhythmWeek, 0, "No closer yet this week", "Not moving this week"},
+		{"week, wrong way", score.RhythmWeek, -2, "No closer yet this week", "Not moving this week"},
+		{"year, unmoved", score.RhythmYear, 0, "No closer yet this year", "Not moving this year"},
+		{"year, wrong way", score.RhythmYear, -2, "No closer yet this year", "Not moving this year"},
+		{"month, moved", score.RhythmMonth, 2, "2 pounds closer this month", "Moving this month"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			def := score.Definition{Shape: score.ShapeLevel, Frame: score.FrameByDate, Rhythm: tc.window}
+			w := wording{words: typ.Words, unit: "pounds", def: def, shape: def.Shape, today: dates.New(2027, time.January, 4)}
+			got := w.running(score.Facts{HasTarget: true, Family: score.FamilyAddsUp, Running: &score.Running{Done: quantity.Whole(tc.done), Of: quantity.Whole(5)}})
+			if got.Label != tc.label || got.LabelInWords != tc.inWord {
+				t.Errorf("got %q / %q, want %q / %q", got.Label, got.LabelInWords, tc.label, tc.inWord)
+			}
+		})
+	}
+}

@@ -1095,7 +1095,7 @@ export function goalRunning(overrides: Partial<GoalRunning> = {}): GoalRunning {
 }
 
 export function goalStreak(overrides: Partial<GoalStreak> = {}): GoalStreak {
-  return { count: 5, best: 8, label: '5 wk', ...overrides };
+  return { count: 5, best: 8, label: '5 week streak', ...overrides };
 }
 
 export function goalMark(overrides: Partial<GoalMark> = {}): GoalMark {

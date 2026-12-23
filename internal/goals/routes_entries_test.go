@@ -248,16 +248,17 @@ func TestLogEntryCreditsTheRightPerson(t *testing.T) {
 		body   wire.GoalEntryLog
 		status int
 		credit *int64 // who the entry is for, when taken
+		by     int64  // who logged it, when taken
 	}{
-		{"household, a parent names a kid", func() *apitest.Client { return w.parent(t) }, household, named(household, w.finn.ID), http.StatusOK, nil},
-		{"household, a kid names themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, household, named(household, w.finn.ID), http.StatusOK, nil},
-		{"household, nobody named", func() *apitest.Client { return w.parent(t) }, household, logBody(household.Tracks[0].ID), http.StatusOK, nil},
-		{"a shared number of one, a parent not on it names none", func() *apitest.Client { return w.parent(t) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID},
-		{"a shared number of one, the person themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID},
-		{"a shared number of one, a kid who is not on it names none", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusForbidden, nil},
-		{"a shared number of one, a kid names a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, named(soleShared, w.finn.ID), http.StatusForbidden, nil},
-		{"a shared number of one, a person who is not on it", func() *apitest.Client { return w.parent(t) }, soleShared, named(soleShared, w.wren.ID), http.StatusUnprocessableEntity, nil},
-		{"someone's own number, another named", func() *apitest.Client { return w.parent(t) }, own, named(own, w.wren.ID), http.StatusUnprocessableEntity, nil},
+		{"household, a parent names a kid", func() *apitest.Client { return w.parent(t) }, household, named(household, w.finn.ID), http.StatusOK, nil, w.alex.ID},
+		{"household, a kid names themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, household, named(household, w.finn.ID), http.StatusOK, nil, w.finn.ID},
+		{"household, nobody named", func() *apitest.Client { return w.parent(t) }, household, logBody(household.Tracks[0].ID), http.StatusOK, nil, w.alex.ID},
+		{"a shared number of one, a parent not on it names none", func() *apitest.Client { return w.parent(t) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID, w.alex.ID},
+		{"a shared number of one, the person themselves", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusOK, &w.finn.ID, w.finn.ID},
+		{"a shared number of one, a kid who is not on it names none", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, logBody(soleShared.Tracks[0].ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a kid names a sibling", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, soleShared, named(soleShared, w.finn.ID), http.StatusForbidden, nil, w.wren.ID},
+		{"a shared number of one, a person who is not on it", func() *apitest.Client { return w.parent(t) }, soleShared, named(soleShared, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
+		{"someone's own number, another named", func() *apitest.Client { return w.parent(t) }, own, named(own, w.wren.ID), http.StatusUnprocessableEntity, nil, w.alex.ID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resp := send(t, tc.client(), http.MethodPost, path(tc.goal), tc.body)
@@ -272,6 +273,14 @@ func TestLogEntryCreditsTheRightPerson(t *testing.T) {
 			switch {
 			case tc.credit == nil && got != nil, tc.credit != nil && (got == nil || *got != *tc.credit):
 				t.Errorf("the entry is for %v, want %v", got, tc.credit)
+			}
+			entries, err := goals.LiveEntries(t.Context(), w.db, []int64{tc.goal.Tracks[0].ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Rows share a goal, so the one just taken is the newest.
+			if len(entries) == 0 || entries[len(entries)-1].RecordedByID == nil || *entries[len(entries)-1].RecordedByID != tc.by {
+				t.Errorf("entries = %+v, want the last recorded by %d", entries, tc.by)
 			}
 		})
 	}

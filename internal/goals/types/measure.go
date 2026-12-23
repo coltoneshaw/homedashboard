@@ -28,6 +28,7 @@ var measureType = Type{
 		Standing: Line{Amount: "{done} of {of} {unit}", InWords: "Moving along", Short: "{done}/{of}"},
 		Heading:  Line{Amount: "{done} {unit}, heading to {of}", InWords: "Moving along", Short: "{done} to {of}"},
 		Running:  Line{Amount: "{done} {unit} closer this {rhythm}", InWords: "Moving this {rhythm}", Short: "{done}"},
+		Still:    Line{Amount: "No closer yet this {rhythm}", InWords: "Not moving this {rhythm}", Short: "{done}"},
 		Share:    Line{Amount: "{of} {unit} closer each {rhythm}", InWords: "A step each {rhythm}", Short: "{of} a {rhythm}"},
 		Ask:      Line{Amount: "Get {left} {unit} closer by {by}", InWords: "A little further by {by}", Short: "{left} closer"},
 		Last:     Line{Amount: "Read {ago}", InWords: "Read {ago}", Short: "{ago}"},

@@ -486,14 +486,14 @@ func (w wording) running(f score.Facts) *wire.GoalRunning {
 	if f.Family != score.FamilyAddsUp {
 		word = windowWord(w.def)
 	}
-	label, inWords, _ := w.line(l, map[string]string{
-		"{done}": w.amount(r.Done), "{of}": w.amount(r.Of), "{rhythm}": word,
-	}, map[string]quantity.Quantity{"{done}": r.Done, "{of}": r.Of})
 	if w.shape == score.ShapeLevel && r.Done <= 0 {
 		// A reading that has not moved, or moved the wrong way, is not
 		// "0 miles closer".
-		label, inWords = "No closer yet this "+word, "Not moving yet this "+word
+		l = w.words.Still
 	}
+	label, inWords, _ := w.line(l, map[string]string{
+		"{done}": w.amount(r.Done), "{of}": w.amount(r.Of), "{rhythm}": word,
+	}, map[string]quantity.Quantity{"{done}": r.Done, "{of}": r.Of})
 	label, inWords = thisDay(label, w.past), thisDay(inWords, w.past)
 	out := &wire.GoalRunning{
 		From: kit.Date(r.From), To: kit.Date(r.To), DoneMilli: r.Done.Reveal(), IsMet: r.Met,

@@ -270,7 +270,10 @@ func wellWorded(t Type) error {
 		lines = append(lines, struct {
 			name string
 			line Line
-		}{"heading", w.Heading})
+		}{"heading", w.Heading}, struct {
+			name string
+			line Line
+		}{"still", w.Still})
 	}
 	for _, l := range lines {
 		for _, form := range []string{l.line.Amount, l.line.InWords, l.line.Short} {
