@@ -45,7 +45,7 @@ function touched() {
 /**
 Starts listening for taps and keys on this page, once.
 */
-export function watchActivity() {
+function watchActivity() {
   if (typeof window === 'undefined' || seen.isWatching) return;
   seen.isWatching = true;
   addEventListener('pointerdown', touched, { capture: true, passive: true });
