@@ -141,8 +141,8 @@ export function WhatsNext({ personId }: { personId: number }) {
       {(day) => {
         const next = nextOf(slotsOf(day.items, day.date, now.timezone), now.minutes);
         return (
-          <Stack gap="xs" flex={1} justify="center">
-            <Title order={1} className={pick(classes, 'huge')}>
+          <Stack gap={0} flex={1} mih={0} justify="center">
+            <Title order={1} lineClamp={2} className={pick(classes, 'huge')}>
               {next ? next.item.title : 'All done'}
             </Title>
             <Title order={2}>{next ? `at ${clockOf(next.start)}` : 'Nothing else today'}</Title>
