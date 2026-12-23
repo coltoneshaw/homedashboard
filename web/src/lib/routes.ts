@@ -371,6 +371,6 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'PUT /todos/{source}/{id}/done': ['todos', 'stars', 'chores', 'goals', 'people'],
   'POST /tokens': ['tokens'],
   'DELETE /tokens/{id}': ['tokens'],
-  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
-  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'money', 'me', 'idle'],
+  'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
+  'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
 };

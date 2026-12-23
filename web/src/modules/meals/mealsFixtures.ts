@@ -23,7 +23,8 @@ const writtenMeals = [
       sides: ['rice', 'guacamole'],
       cook: jo,
       note: '30 minutes',
-      facts: ['30 minutes', 'Start at 5:30', 'Serves 4'],
+      serveTime: '17:30',
+      facts: ['30 minutes', 'Serves 4'],
     },
   },
   {
@@ -36,7 +37,8 @@ const writtenMeals = [
       cook: alex,
       note: '8 hours, hands off',
       facts: ['8 hours, hands off', 'Serves 6', 'Leftovers for Thursday'],
-      ahead: 'Start by 9 am',
+      serveTime: '18:00',
+      prep: [{ note: 'Start', atTime: '09:00' }],
     },
   },
   {
@@ -48,6 +50,7 @@ const writtenMeals = [
       sides: ['salad'],
       cook: jo,
       note: '45 minutes',
+      serveTime: '18:30',
     },
   },
   {
@@ -69,7 +72,7 @@ const writtenMeals = [
       sides: ['corn', 'chips'],
       cook: alex,
       note: '40 minutes',
-      ahead: 'Buy buns',
+      serveTime: '18:00',
     },
   },
   { date: '2026-12-20', day: 'Sun 20' },
@@ -211,7 +214,7 @@ const writtenRecipes: Readonly<Record<string, SampleRecipe>> = {
     when: 'Saturday',
     ingredients: [
       { id: 'i-beef', name: 'Ground beef', amount: '2 lb', store: costco },
-      { id: 'g-buns', name: 'Burger buns', amount: '2 packs', store: costco },
+      { id: 'g-buns', name: 'Buns', amount: '2 packs', store: costco },
       { id: 'i-cheese', name: 'Cheese slices', amount: '8' },
       { id: 'i-lettuce', name: 'Lettuce', amount: '1 head', store: traderJoes },
       { id: 'i-corn', name: 'Corn', amount: '6 ears', store: traderJoes },
@@ -223,7 +226,7 @@ const writtenRecipes: Readonly<Record<string, SampleRecipe>> = {
         text: 'Grill four minutes a side. Cheese on for the last minute.',
         uses: ['Cheese slices'],
       },
-      { text: 'Grill the corn alongside. Toast the buns.', uses: ['Corn', 'Burger buns'] },
+      { text: 'Grill the corn alongside. Toast the buns.', uses: ['Corn', 'Buns'] },
     ],
   },
 };

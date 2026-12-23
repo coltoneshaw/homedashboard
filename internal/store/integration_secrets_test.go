@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	registerRoundTrip("62_integration_secrets", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("63_integration_secrets", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		if err := db.IntegrationSecretSet(ctx, "seerr", "API_KEY", "sealed", nil); err != nil {
 			t.Errorf("set typed secret: %v", err)

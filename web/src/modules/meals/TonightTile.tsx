@@ -2,7 +2,7 @@ import { useNow, useOpenSheet } from '@/shared/board';
 import { DinnerBlock } from '@/shared/ds';
 import { useHave } from './haveStore';
 import { DINNER_SHEET } from './mealsBoard';
-import { sheetMeal, toBuyCount } from './sheetMeal';
+import { sheetMeal } from './sheetMeal';
 
 /**
 Tonight's dinner on a board. Recipe opens the dinner full screen.
@@ -20,7 +20,9 @@ export function TonightTile() {
       {...(meal.sides ? { sides: meal.sides } : {})}
       facts={meal.facts.slice(0, 2)}
       {...(meal.cook ? { cook: meal.cook } : {})}
-      toBuy={toBuyCount(today, today, have)}
+      {...('serveTime' in meal ? { serveTime: meal.serveTime } : {})}
+      prep={meal.prep}
+      {...(meal.toBuy ? { toBuy: meal.toBuy } : {})}
       onRecipe={() => {
         open(DINNER_SHEET, today);
       }}
