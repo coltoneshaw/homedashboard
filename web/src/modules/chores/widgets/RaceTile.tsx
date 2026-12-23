@@ -180,7 +180,7 @@ function Wide({ rows, isWider }: { rows: readonly RaceRow[]; isWider: boolean })
     <>
       <Stack
         ref={box}
-        gap={isCompact ? 'xs' : 'sm'}
+        gap={isCompact ? 0 : 'sm'}
         flex={1}
         mih={0}
         justify="space-around"

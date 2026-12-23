@@ -100,6 +100,14 @@ describe('rowsFor, by window', () => {
       true,
     ],
     [
+      'Money, 1200x900: four rows would be a seventh short, so three show and it scrolls',
+      { space: 740, columns: 4, gap: 16, unit: 188, cell: 280, least: 200 },
+      ['1x1', '1x1', '2x1', '2x1', '2x1', '2x1', '2x1', '2x1'] as const,
+      'fit',
+      236,
+      true,
+    ],
+    [
       'Chores at the wall, 2560x1440: four rows 1px short of the floor all show',
       { space: 1199, columns: 6, gap: 16, unit: 270, cell: 400, least: 288 },
       ['2x1', '2x1', '2x1', '2x1', '2x1', '2x1', '1x1', '1x1', '2x2'] as const,

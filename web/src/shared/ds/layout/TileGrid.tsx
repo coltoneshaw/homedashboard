@@ -148,14 +148,16 @@ function FittedGrid({
   children: ReactNode;
 }) {
   const { room, grid, probe, floor, counter, measured } = useRoom();
-  // All the columns, only narrower, when as many as the width counts would drop
-  // a wide tile under a tall one and leave the room beside it empty. Read from
-  // the tiles' own sizes, so what grows never changes the columns.
-  const isAllColumns =
-    measured !== undefined &&
-    measured.natural < most &&
-    hasHoles(sizes, measured.natural) &&
-    !hasHoles(sizes, most);
+  // More columns, only narrower, when as many as the width counts would drop
+  // a wide tile under a tall one and leave the room beside it empty: the
+  // fewest that do not. Read from the tiles' own sizes, so what grows never
+  // changes the columns.
+  const columns =
+    measured !== undefined && hasHoles(sizes, measured.natural)
+      ? Array.from({ length: most - measured.natural }, (_, at) => measured.natural + at + 1).find(
+          (count) => !hasHoles(sizes, count),
+        )
+      : undefined;
   // Rows given to growing tiles past their size, by their place among the tiles.
   const [grown, setGrownState] = useState<Grown>({});
   const setGrown = (next: Grown) => {
@@ -190,7 +192,7 @@ function FittedGrid({
           most,
           fill: true,
           fitted: fitted !== undefined,
-          'all-cols': isAllColumns,
+          cols: columns,
         }}
         {...(fitted && {
           __vars: { '--row-fit': `${fitted.height}px`, '--rows-end': String(fitted.end) },

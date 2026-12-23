@@ -219,15 +219,23 @@ it is room for a tile's count, which sits over its corner.
 
   /*
   From 59em across, a board that would drop a wide tile under a tall one and
-  leave the room beside it empty takes all its columns, only narrower
-  (data-all-cols, set by TileGrid from boardFit.ts hasHoles).
+  leave the room beside it empty takes more columns, only narrower: the fewest
+  that do not (data-cols, set by TileGrid from boardFit.ts hasHoles).
   */
   @container board (min-width: 59em) {
-    .grid[data-fill][data-all-cols][data-most='5'] {
+    .grid[data-fill][data-cols='3'] {
+      --sg-cols: 3;
+    }
+
+    .grid[data-fill][data-cols='4'] {
+      --sg-cols: 4;
+    }
+
+    .grid[data-fill][data-cols='5'] {
       --sg-cols: 5;
     }
 
-    .grid[data-fill][data-all-cols][data-most='6'] {
+    .grid[data-fill][data-cols='6'] {
       --sg-cols: 6;
     }
   }
