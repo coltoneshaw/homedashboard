@@ -630,18 +630,18 @@ func (s *Service) OnPinDayFull(fn func(ctx context.Context, deviceID int64, miss
 // next time it fills they are told again. Only a parent may ask; the route
 // sees to that. A device that is not there is store.ErrNotFound.
 func (s *Service) UnlockPIN(ctx context.Context, deviceID int64) (store.Device, error) {
-	// The write comes first and the read after, so a screen removed at any
-	// moment is one answer: a missing row is a foreign-key refusal inside the
-	// transaction, and a revoked one is not found by the read.
+	// The device row is held first, so a screen that is unknown or removed
+	// is refused before anything is written; then the writes; then the read
+	// for the answer.
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
+		if err := s.db.DeviceLiveForUpdateTx(ctx, tx, deviceID); err != nil {
+			return err
+		}
 		if _, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, s.clk.Now()); err != nil {
 			return err
 		}
 		return s.db.PinMissesClearDeviceTx(ctx, tx, deviceID)
 	})
-	if errors.Is(err, store.ErrReferenced) {
-		err = store.ErrNotFound
-	}
 	if err != nil {
 		return store.Device{}, fmt.Errorf("auth: unlock pin: %w", err)
 	}

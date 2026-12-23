@@ -141,6 +141,14 @@ func (db *DB) DeviceSetTokenHash(ctx context.Context, id int64, tokenHash string
 	return d, err
 }
 
+// DeviceLiveForUpdateTx holds a device's row until the transaction ends and
+// says it is there: store.ErrNotFound when the id is unknown or the device
+// is revoked, so a caller can refuse before it writes anything about it.
+func (db *DB) DeviceLiveForUpdateTx(ctx context.Context, tx Tx, id int64) error {
+	return ExecOne(ctx, tx, fmt.Sprintf("hold device %d", id),
+		`SELECT 1 FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE`, id)
+}
+
 // DeviceRevoke retires a device and ends any PIN session on it. Its name is
 // free for a new device at once.
 func (db *DB) DeviceRevoke(ctx context.Context, id int64) error {

@@ -511,3 +511,68 @@ func deactivateAlex(t *testing.T, f *fixture) {
 		t.Fatal(err)
 	}
 }
+
+// A removed screen is a soft revoke, so its rows stay. Unlocking it is a 404
+// that writes nothing: its misses and the mark that the parents were told
+// are as they were. An unknown id is a 404 too, and a live screen unlocks.
+func TestUnlockPINWritesNothingForAGoneScreen(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	ctx := t.Context()
+	for range 3 {
+		f.wrong(t)
+	}
+	told := start.Add(time.Minute)
+	err := f.db.InTx(ctx, func(tx store.Tx) error {
+		th, err := f.db.PinThrottleLockTx(ctx, tx, f.device.ID, start.Add(-time.Hour))
+		if err != nil {
+			return err
+		}
+		th.DayToldAt = &told
+		return f.db.PinThrottleSaveTx(ctx, tx, th)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func() (int, *time.Time) {
+		var th store.PinThrottle
+		err := f.db.InTx(ctx, func(tx store.Tx) error {
+			var err error
+			th, err = f.db.PinThrottleLockTx(ctx, tx, f.device.ID, start.Add(-time.Hour))
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(th.Misses), th.DayToldAt
+	}
+	if n, at := state(); n != 3 || at == nil {
+		t.Fatalf("before: %d misses, told %v", n, at)
+	}
+
+	if err := f.db.DeviceRevoke(ctx, f.device.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.UnlockPIN(ctx, f.device.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unlocking a removed screen: %v", err)
+	}
+	if n, at := state(); n != 3 || at == nil {
+		t.Fatalf("after: %d misses, told %v; a removed screen was written to", n, at)
+	}
+}
+
+// A live screen with misses unlocks: they go, and so does the mark.
+func TestUnlockPINClearsALiveScreen(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	for range 3 {
+		f.wrong(t)
+	}
+	d, err := f.svc.UnlockPIN(t.Context(), f.device.ID)
+	if err != nil || d.ID != f.device.ID {
+		t.Fatalf("unlock: %+v %v", d, err)
+	}
+	if e := f.wrong(t); e.TriesLeft != 4 {
+		t.Fatalf("after an unlock: %+v", e)
+	}
+}

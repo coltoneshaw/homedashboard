@@ -267,3 +267,16 @@ func TestTheDayWindowSlidesPastADay(t *testing.T) {
 		}
 	}
 }
+
+// Unlocking a removed screen is a 404 and says nothing in the log.
+func TestUnlockingARemovedScreenIsNotLogged(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	wall := ts.AsDevice(t)
+	parent := ts.AsParent(t)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodDelete, "/api/v1/devices/"+itoa(wall.DeviceID), nil), http.StatusNoContent)
+	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, "/api/v1/devices/"+itoa(wall.DeviceID)+"/pin-unlock", nil), http.StatusNotFound)
+	if got := logOf(t, ts, "pin_unlocked"); len(got) != 0 {
+		t.Fatalf("a removed screen's unlock was recorded: %+v", got)
+	}
+}
