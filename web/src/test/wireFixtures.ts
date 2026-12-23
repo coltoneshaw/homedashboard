@@ -1203,6 +1203,7 @@ export function goalContainerReference(
 export function goal(overrides: Partial<Goal> = {}): Goal {
   return {
     id: 21,
+    createdAt: '2026-01-05T14:00:00Z',
     seriesId: 21,
     containerId: 2,
     containerPath: [goalContainerReference(), goalContainerReference({ id: 2, name: 'Read more' })],
