@@ -35,13 +35,13 @@ phone. Three rows share the room between the header and the dock.
   position: relative;
   container-type: inline-size;
   border-radius: var(--mantine-radius-xl);
-  outline: calc(var(--mantine-spacing-xs) / 5) dashed var(--wall-active);
-  outline-offset: calc(var(--mantine-spacing-xs) / 3);
+  outline: 0.125em dashed var(--wall-active);
+  outline-offset: 0.2em;
 }
 
 .slot[data-selected] {
-  outline: calc(var(--mantine-spacing-xs) / 2.5) solid var(--wall-active);
-  outline-offset: calc(var(--mantine-spacing-xs) / 3);
+  outline: 0.3em solid var(--wall-active);
+  outline-offset: 0.2em;
 }
 
 .slot[data-dim] {
