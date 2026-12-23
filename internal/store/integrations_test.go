@@ -31,15 +31,15 @@ func TestIntegrations(t *testing.T) {
 	}
 
 	// A check on one with no settings keeps its own row.
-	changed, err := db.IntegrationChecked(ctx, "strava", "It did not answer.")
+	changed, err := db.IntegrationChecked(ctx, "strava", "It did not answer.", "unreachable", "")
 	if err != nil || !changed {
 		t.Fatalf("first check: changed %v, %v", changed, err)
 	}
 	// The same failure again is not news; coming back is.
-	if changed, err = db.IntegrationChecked(ctx, "strava", "It did not answer."); err != nil || changed {
+	if changed, err = db.IntegrationChecked(ctx, "strava", "It did not answer.", "unreachable", ""); err != nil || changed {
 		t.Fatalf("same failure again: changed %v, %v", changed, err)
 	}
-	if changed, err = db.IntegrationChecked(ctx, "strava", ""); err != nil || !changed {
+	if changed, err = db.IntegrationChecked(ctx, "strava", "", "", ""); err != nil || !changed {
 		t.Fatalf("back up: changed %v, %v", changed, err)
 	}
 	strava, err := db.Integration(ctx, "strava")
@@ -47,7 +47,7 @@ func TestIntegrations(t *testing.T) {
 		t.Fatalf("after it came back: %+v, %v", strava, err)
 	}
 	// A later failure keeps when it last answered.
-	if _, err = db.IntegrationChecked(ctx, "strava", strings.Repeat("x", 400)); err != nil {
+	if _, err = db.IntegrationChecked(ctx, "strava", strings.Repeat("x", 400), "unreachable", ""); err != nil {
 		t.Fatal(err)
 	}
 	strava, err = db.Integration(ctx, "strava")

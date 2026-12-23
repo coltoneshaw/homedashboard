@@ -299,7 +299,7 @@ func TestASeededShelfHasPostersAndTheFirstRealSyncReplacesIt(t *testing.T) {
 	}
 
 	// Connecting a real Seerr and its first sync makes the shelf its own.
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/seerr",
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/seerr",
 		wire.IntegrationInput{Settings: map[string]string{"address": seer.URL}}), http.StatusOK)
 	syncSeerr(t, env)
 	if got := readShelf(t, env.AsParent(t), "&limit=40"); !slices.Equal(shelfIDs(got), standShelf) {

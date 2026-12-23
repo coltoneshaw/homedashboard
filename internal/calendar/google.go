@@ -87,6 +87,8 @@ func (s *Service) Integrations() []home.Integration {
 			AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 			TokenURL: "https://oauth2.googleapis.com/token",
 			Scopes:   []string{scopeCalendars, scopeEvents},
+			// Google takes only an https redirect address, localhost aside.
+			NeedsHTTPS: true,
 			// Google gives a lasting permission only when asked for offline
 			// access, and only reliably when it asks the person again.
 			Params: map[string]string{"access_type": "offline", "prompt": "consent", "include_granted_scopes": "true"},

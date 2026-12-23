@@ -191,7 +191,7 @@ func TestTheFirstRealSyncKeepsASeededFilmSeerrHasAndRemovesTheRest(t *testing.T)
 	env.Seeded(t)
 	// Seerr does not list 1207, which the seed also wrote.
 	seer.set(func(s *stand) { s.listEdit = dropFilm(1207) })
-	apitest.WantStatus(t, apitest.Do(t, env.AsParent(t), http.MethodPut, "/api/v1/integrations/seerr",
+	apitest.WantStatus(t, apitest.Do(t, env.AsParentWithPIN(t), http.MethodPut, "/api/v1/integrations/seerr",
 		wire.IntegrationInput{Settings: map[string]string{"address": seer.URL}}), http.StatusOK)
 	syncSeerr(t, env)
 

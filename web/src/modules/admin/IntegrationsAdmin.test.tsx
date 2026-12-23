@@ -269,15 +269,42 @@ describe('IntegrationsAdmin', () => {
     expect(card.queryByText('The last try failed')).toBeNull();
   });
 
-  it('says what happened when a parent comes back from connecting', async () => {
+  it.each([
+    ['done', 'Budget is connected.'],
+    ['denied', 'Not connected. It was declined at Budget.'],
+    ['expired', 'That took too long. Connect again.'],
+    ['failed', 'Could not connect. Try again.'],
+  ])('says how connecting ended when a parent comes back: %s', async (outcome, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
       'GET /integrations': () => ({
         integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
       }),
     });
-    renderUi(<AdminPage />, { route: '/integrations?failed=budget', surface: 'admin' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Budget was not connected');
+    renderUi(<AdminPage />, {
+      route: `/integrations?connect=${outcome}&integration=budget`,
+      surface: 'admin',
+    });
+    expect(await screen.findByText(sentence)).toBeVisible();
+  });
+
+  it.each([
+    ['an unknown connect value', 'connect=sideways&integration=budget'],
+    ['an unknown integration key', 'connect=done&integration=whatever'],
+    ['an unknown key and an unknown value', 'connect=sideways&integration=whatever'],
+    ['no integration at all', 'connect=done'],
+  ])('says nothing for %s', async (_name, query) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [integration({ key: 'budget', name: 'Budget', fields: [] })],
+      }),
+    });
+    renderUi(<AdminPage />, { route: `/integrations?${query}`, surface: 'admin' });
+    expect(await screen.findByRole('listitem', { name: 'Budget' })).toBeVisible();
+    expect(
+      screen.queryByText(/is connected|Not connected|took too long|Could not connect/),
+    ).toBeNull();
   });
 
   it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {

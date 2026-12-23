@@ -73,6 +73,8 @@ import type {
   IntegrationAuthorize,
   IntegrationAuthorizeInput,
   IntegrationChoice,
+  IntegrationOAuth,
+  IntegrationTest,
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
@@ -245,6 +247,7 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     checkedAt: NOW,
     okAt: NOW,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
@@ -298,6 +301,18 @@ export function integrationAuthorizeInput(
   overrides: Partial<IntegrationAuthorizeInput> = {},
 ): IntegrationAuthorizeInput {
   return { personId: 1, ...overrides };
+}
+
+export function integrationOAuth(overrides: Partial<IntegrationOAuth> = {}): IntegrationOAuth {
+  return {
+    redirectUrl: 'http://wall.test/api/v1/integrations/ynab/authorize/callback',
+    canConnect: true,
+    ...overrides,
+  };
+}
+
+export function integrationTest(overrides: Partial<IntegrationTest> = {}): IntegrationTest {
+  return { state: 'connected', at: NOW, ...overrides };
 }
 
 export function integrationChoice(overrides: Partial<IntegrationChoice> = {}): IntegrationChoice {
@@ -468,6 +483,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     fields: [],
     canCheck: false,
     failure: '',
+    failureMissing: '',
     failures: 0,
     canSync: false,
     isPerPerson: false,
