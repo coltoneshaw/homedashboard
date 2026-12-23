@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { task, taskList, todo, todoList, todoResult } from '@/test/wireFixtures';
+import { personTodoList, task, taskList, todo, todoList, todoResult } from '@/test/wireFixtures';
 import type { Task, TaskChange, TaskInput, Todo } from '@/lib/wire';
 import { BoardPage, defineModule } from '@/shared/board';
 import { meModule } from './module';
@@ -49,7 +49,12 @@ function listFor(personId: number, added: readonly TaskInput[]): Todo[] {
   ];
 }
 
-function serve({ who, me, at = `/me/${String(FI)}`, add, change, remove }: Server): Sent {
+// A person's page with their To do sheet open: where whoever may add does it.
+function sheetOf(personId: number): string {
+  return `/me/${String(personId)}?sheet=me.todo&subject=${String(personId)}`;
+}
+
+function serve({ who, me, at = sheetOf(FI), add, change, remove }: Server): Sent {
   const sent: Sent = { added: [], changed: [], removed: [], taskReads: [] };
   const kept: TaskInput[] = [];
   renderModule(meModule, {
@@ -60,7 +65,8 @@ function serve({ who, me, at = `/me/${String(FI)}`, add, change, remove }: Serve
     api: {
       'GET /todos': ({ query }) => {
         const personId = Number(new URLSearchParams(String(query)).get('personId'));
-        return todoList({ items: listFor(personId, kept) });
+        const items = listFor(personId, kept);
+        return todoList({ items, list: personTodoList({ left: items.length, today: items }) });
       },
       'PUT /todos/{source}/{id}/done': () => todoResult(),
       'GET /tasks': ({ query }) => {
@@ -141,7 +147,7 @@ const who = [
 
 describe("adding a to-do on a person's page", () => {
   it.each(who)('$name', async ({ who, me, page, sends }) => {
-    const sent = serve({ who, ...(me !== undefined && { me }), at: `/me/${String(page)}` });
+    const sent = serve({ who, ...(me !== undefined && { me }), at: sheetOf(page) });
     await screen.findByRole('checkbox', { name: /Feed the dogs/ });
     if (sends === undefined) {
       expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
@@ -151,7 +157,8 @@ describe("adding a to-do on a person's page", () => {
       return;
     }
     const field = await typeAndAdd('Water the plants');
-    expect(await screen.findByRole('checkbox', { name: /Water the plants/ })).toBeVisible();
+    const sheet = screen.getByRole('dialog');
+    expect(await within(sheet).findByRole('checkbox', { name: /Water the plants/ })).toBeVisible();
     expect(sent.added).toEqual([{ title: 'Water the plants', personId: sends }]);
     expect(field).toHaveValue('');
   });
