@@ -386,6 +386,7 @@ func (s *Service) giveBack(ctx context.Context, id int64, allow func(*redemption
 		who = *made.PersonID
 		kit.Logs(ctx, kit.LogLine{
 			PersonID: who, Kind: "refunded", Title: fmt.Sprintf("Given back: %s (%+d %s)", made.Title, made.Cost, starWord(made.Cost)),
+			Private: true,
 		})
 	}
 	if err := kit.Record(context.WithoutCancel(ctx), s.deps, kit.Entry{
@@ -407,15 +408,15 @@ func named(c *wire.RewardChoice) *int64 {
 	return c.PersonID
 }
 
-// choiceLine is what a buy or a spin says in the chooser's log. Rewards and
-// the bank are the family's, sent to every reader, so the entry is about no
-// thing a parent can hide.
+// choiceLine is what a buy or a spin says in the chooser's log. What a person
+// bought is theirs and the parents' (GET /rewards/redemptions is parents
+// only), so the entry is private.
 func choiceLine(personID int64, kind, title string, cost int) kit.LogLine {
 	text := fmt.Sprintf("Got: %s (%+d %s)", title, -cost, starWord(cost))
 	if kind == "spin" {
 		text = fmt.Sprintf("Spun the wheel and won %s (%+d %s)", title, -cost, starWord(cost))
 	}
-	return kit.LogLine{PersonID: personID, Kind: kind, Title: text}
+	return kit.LogLine{PersonID: personID, Kind: kind, Title: text, Private: true}
 }
 
 // starWord is star or stars for a count.

@@ -20,7 +20,7 @@ type PersonLogEntry struct {
 	// ActorID is who did it, nil for the wall with nobody signed in or the
 	// system.
 	ActorID *int64
-	// Audience is AudienceEveryone or AudienceParents.
+	// Audience is AudienceEveryone, AudienceParents or AudiencePerson.
 	Audience string
 	// Thing is the visibility thing it is about, "" for none.
 	Thing string

@@ -35,6 +35,10 @@ type LogLine struct {
 	// nothing a parent can hide. A reader who may not see the thing is not
 	// sent the entry, by the same rule as the thing.
 	Thing string
+	// Private makes the entry the person's own: only they and the parents
+	// are sent it, whatever Thing says. For what a parent sees and a sibling
+	// does not, such as what the person bought.
+	Private bool
 	// Link is what the screen opens, nil for nothing.
 	Link *LogLink
 }
@@ -100,6 +104,9 @@ func entryOf(line LogLine, module string) store.PersonLogEntry {
 	e := store.PersonLogEntry{
 		PersonID: line.PersonID, Module: module, Kind: line.Kind, Title: title,
 		Audience: store.AudienceEveryone, Thing: line.Thing,
+	}
+	if line.Private {
+		e.Audience = store.AudiencePerson
 	}
 	if line.Link != nil {
 		e.LinkModule, e.LinkKey = line.Link.Module, line.Link.Key

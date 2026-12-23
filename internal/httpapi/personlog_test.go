@@ -406,7 +406,7 @@ func TestPersonLogPurge(t *testing.T) {
 func TestStarsLogForThePerson(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
-	fi := ts.Person(t, "Fi").ID
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
 	parent, fiC := ts.AsParent(t), ts.AsPerson(t, fi)
 	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/chores/jobs",
 		wire.ChoreJobInput{Title: "Feed the cat", Cadence: "daily", PersonID: &fi, Stars: 3, DayPart: "anytime"})
@@ -432,6 +432,86 @@ func TestStarsLogForThePerson(t *testing.T) {
 		}
 		if got := titles(readAll(t, parent, fi, 100)); !slices.Equal(got, want) {
 			t.Fatalf("after %s %s: %q, want %q", s.method, s.path, got, want)
+		}
+		for name, c := range map[string]*apitest.Client{"Fi": fiC, "a parent": parent} {
+			if got := titles(readAll(t, c, fi, 100)); !slices.Equal(got, want) {
+				t.Fatalf("%s after %s %s: %q, want %q", name, s.method, s.path, got, want)
+			}
+		}
+		for name, c := range map[string]*apitest.Client{"Wren": ts.AsPerson(t, wren), "the wall": ts.AsDevice(t), "a read token": ts.AsService(t, "read")} {
+			if slices.Contains(titles(readAll(t, c, fi, 100)), "Got: Ice cream (-2 stars)") {
+				t.Fatalf("%s is sent Fi's purchase", name)
+			}
+		}
+	}
+}
+
+// A private entry (what a person bought) goes to the person and the parents,
+// not to a sibling, the bare wall or a token that only reads.
+func TestPersonLogPrivateEntriesAreTheirOwn(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	jo, fi, wren := ts.Person(t, "Jo").ID, ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	addLog(t, ts,
+		store.PersonLogEntry{PersonID: fi, Title: "open"},
+		store.PersonLogEntry{PersonID: fi, Title: "bought", Audience: store.AudiencePerson},
+	)
+	readers := []struct {
+		name string
+		as   func() *apitest.Client
+		want []string
+	}{
+		{"a parent", func() *apitest.Client { return ts.AsParent(t) }, []string{"bought", "open"}},
+		{"the other parent", func() *apitest.Client { return ts.AsPerson(t, jo) }, []string{"bought", "open"}},
+		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }, []string{"bought", "open"}},
+		{"Wren", func() *apitest.Client { return ts.AsPerson(t, wren) }, []string{"open"}},
+		{"the wall", func() *apitest.Client { return ts.AsDevice(t) }, []string{"open"}},
+		{"a read token", func() *apitest.Client { return ts.AsService(t, "read") }, []string{"open"}},
+	}
+	for _, r := range readers {
+		t.Run(r.name, func(t *testing.T) {
+			if got := titles(readAll(t, r.as(), fi, 100)); !slices.Equal(got, r.want) {
+				t.Errorf("got %q, want %q", got, r.want)
+			}
+		})
+	}
+}
+
+// A tick about a person a parent hid from the race is cut as the race is: it
+// is in a parent's log and in nobody else's, the person's own included, as
+// GET /chores leaves their totals out for them too. Shown, everyone has it.
+func TestChoreTicksFollowTheRace(t *testing.T) {
+	t.Parallel()
+	ts := newTestServer(t)
+	fi, wren := ts.Person(t, "Fi").ID, ts.Person(t, "Wren").ID
+	parent := ts.AsParent(t)
+	resp := apitest.Do(t, parent, http.MethodPost, "/api/v1/chores/jobs",
+		wire.ChoreJobInput{Title: "Feed the cat", Cadence: "daily", PersonID: &fi, Stars: 3, DayPart: "anytime"})
+	apitest.WantStatus(t, resp, http.StatusCreated)
+	job := apitest.Decode[wire.ChoreJob](t, resp)
+	apitest.WantStatus(t, apitest.Do(t, ts.AsPerson(t, fi), http.MethodPut, fmt.Sprintf("/api/v1/chores/jobs/%d/done", job.ID), nil), http.StatusOK)
+	const tick = "Done: Feed the cat (+3 stars)"
+	readers := []struct {
+		name string
+		as   func() *apitest.Client
+	}{
+		{"a parent", func() *apitest.Client { return parent }},
+		{"Fi", func() *apitest.Client { return ts.AsPerson(t, fi) }},
+		{"Wren", func() *apitest.Client { return ts.AsPerson(t, wren) }},
+		{"the wall", func() *apitest.Client { return ts.AsDevice(t) }},
+		{"a read token", func() *apitest.Client { return ts.AsService(t, "read") }},
+	}
+	for _, hidden := range []bool{false, true} {
+		if hidden {
+			rule(t, ts, fmt.Sprintf("chores.race.%d", fi), store.AudienceParents)
+		}
+		for _, r := range readers {
+			t.Run(fmt.Sprintf("hidden %v, %s", hidden, r.name), func(t *testing.T) {
+				has := slices.Contains(titles(readAll(t, r.as(), fi, 100)), tick)
+				if want := !hidden || r.name == "a parent"; has != want {
+					t.Errorf("has the tick %v, want %v", has, want)
+				}
+			})
 		}
 	}
 }

@@ -206,8 +206,8 @@ func (s *Service) giveBack(ctx context.Context, j *job, t *tick, date dates.Date
 }
 
 // jobLine is what a tick or an un-tick says in the person's log. A job and
-// its stars are the family's, sent to every reader, so the entry is about no
-// thing a parent can hide.
+// its stars are the family's, but a person's totals are the race's to hide,
+// so the entry is about that person's place in it, cut as the race is.
 func jobLine(j *job, personID int64, kind string, stars int) kit.LogLine {
 	title := "Done: " + j.Title
 	if kind == "undone" {
@@ -217,7 +217,7 @@ func jobLine(j *job, personID int64, kind string, stars int) kit.LogLine {
 		title += fmt.Sprintf(" (%+d %s)", stars, starWord(stars))
 	}
 	return kit.LogLine{
-		PersonID: personID, Kind: kind, Title: title,
+		PersonID: personID, Kind: kind, Title: title, Thing: personRaceThing(personID),
 		Link: &kit.LogLink{Module: ID, Key: strconv.FormatInt(j.ID, 10)},
 	}
 }

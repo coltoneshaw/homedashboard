@@ -171,6 +171,9 @@ func (c *logCut) sees(ctx context.Context, e *store.PersonLogEntry) (bool, error
 	if c.sight.Parent() {
 		return true, nil
 	}
+	if e.Audience == store.AudiencePerson {
+		return kit.IsOwner(ctx, e.PersonID), nil
+	}
 	if e.Audience != store.AudienceEveryone {
 		return false, nil
 	}
