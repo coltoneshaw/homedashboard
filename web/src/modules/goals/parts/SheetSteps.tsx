@@ -34,7 +34,7 @@ export function SheetSteps({
   const row = (step: GoalStep) => (
     <li key={step.id}>
       <Group gap="sm" wrap="nowrap" miw={0}>
-        {!onTick || step.isDone || (step.isGate && !isGateTickable) ? (
+        {!onTick || step.isDone || (!isGateTickable && step.isGate) ? (
           <Icon
             of={step.isDone ? IconCircleCheck : IconCircle}
             tone={step.isDone ? 'active' : 'quiet'}
