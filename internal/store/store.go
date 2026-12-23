@@ -39,8 +39,9 @@ var (
 	// ErrInsufficientStars is returned when a ledger entry would take the star
 	// bank below zero. The CHECK on star_bank is what refuses it.
 	ErrInsufficientStars = errors.New("store: not enough stars")
-	// ErrInvalid is returned when a CHECK or NOT NULL in the schema refuses a
-	// value the service should have caught first. It names no constraint.
+	// ErrInvalid is returned when a CHECK in the schema refuses a value the
+	// service should have caught first. A NOT NULL is not one: reaching it
+	// means the server left a column out, so it is an opaque error.
 	ErrInvalid = errors.New("store: invalid value")
 	// ErrColorTaken is returned when a person is given a color another person
 	// has. It is also an ErrConflict.
@@ -54,8 +55,10 @@ const starBankCheck = "star_bank_balance_check"
 const peopleColorKey = "people_color_key"
 
 // pgErr maps pgx.ErrNoRows and the Postgres constraint codes to the errors
-// above. Any other Postgres error becomes an opaque one that carries only its
-// SQLSTATE, so no driver type leaves the package. Errors that are not
+// above. Any other Postgres error, a NOT NULL included, becomes an opaque one
+// that carries its SQLSTATE, constraint, table, column and the server's
+// message (never bound values or the SQL), so a bad query is findable in the
+// log and no driver type leaves the package. Errors that are not
 // Postgres's (a canceled context) pass through. Callers wrap the result:
 //
 //	return fmt.Errorf("store: create person: %w", pgErr(err))
@@ -82,10 +85,10 @@ func pgErr(err error) error {
 				return ErrInsufficientStars
 			}
 			return fmt.Errorf("%w (%s)", ErrInvalid, pg.ConstraintName)
-		case "23502": // not_null_violation
-			return fmt.Errorf("%w (column %q)", ErrInvalid, pg.ColumnName)
 		}
-		return fmt.Errorf("store: database error (SQLSTATE %s)", pg.Code)
+		// Includes 23502, not_null_violation: a missing column is our bug.
+		return fmt.Errorf("store: database error (SQLSTATE %s, constraint %q, table %q, column %q): %s",
+			pg.Code, pg.ConstraintName, pg.TableName, pg.ColumnName, pg.Message)
 	}
 	return err
 }
