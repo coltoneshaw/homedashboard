@@ -196,8 +196,8 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	w := wordsFor(g)
 	w.past = g.asOf != v.today
 	label, tone := chip(f, g.def, w.past)
-	if g.row.Outcome == "reached" {
-		label, tone = "Reached", toneGood
+	if g.row.Outcome != "" {
+		f.Health, label, tone = closedChip(g.row.Outcome)
 	}
 	ids := logPersonIDs(g.row, t.row, g.people, v.people, g.asOf)
 	out := wire.GoalTrack{
@@ -240,13 +240,30 @@ func presentTrack(v *view, g *scoredGoal, t *scoredTrack, o presentOpts) wire.Go
 	return out
 }
 
-// withRealTarget is a closed goal's facts with its own target in them. The
-// kernel cuts a period's target down to the days the goal lived, which is
-// right for judging a goal that ended on a date and wrong for one a parent
-// closed: that one shows what it asked for and what was really done, and
-// has no pace left to keep.
+// closedChip is the status of a closed goal, from how it was closed and not
+// from the kernel's judgment of a period it cut short: reached says so,
+// missed says it was not reached, and a goal that was dropped or replaced
+// has no chip.
+func closedChip(outcome string) (health score.Health, label, tone string) {
+	switch outcome {
+	case "reached":
+		return score.OnTrack, "Reached", toneGood
+	case "missed":
+		return score.NoHealth, "Not reached", toneQuiet
+	default:
+		return score.NoHealth, "", toneQuiet
+	}
+}
+
+// withRealTarget is the facts of a goal that has stopped, closed or put away,
+// with its own target in them. The kernel cuts a period's target down to the
+// days the goal lived, which is right for judging a goal that ended on a date
+// and wrong for one stopped part way through a period: that one shows what it
+// asked for and what was really done, with no pace to keep and no running
+// period.
 func withRealTarget(g *scoredGoal, t *scoredTrack, f score.Facts) score.Facts {
-	if g.row.Outcome == "" || g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
+	stopped := !g.def.ScoreUntil.IsZero() && !g.def.ScoreUntil.After(g.asOf)
+	if !stopped || g.row.Frame != string(score.FrameRepeating) || t.row.TargetMilli == nil || !f.HasTarget {
 		return f
 	}
 	target := *t.row.TargetMilli
@@ -255,13 +272,9 @@ func withRealTarget(g *scoredGoal, t *scoredTrack, f score.Facts) score.Facts {
 	if target > 0 {
 		f.PerMille = int(min(max(int64(f.Done)*1000/int64(target), 0), 1000))
 	}
-	f.ReachedTarget = f.Done >= target
+	f.ReachedTarget = g.def.Direction == score.AtLeast && f.Done >= target
 	f.HasDue, f.DuePerMille, f.ShortPerMille = false, 0, 0
-	if f.Running != nil {
-		r := *f.Running
-		r.Of, r.Met = target, r.Done >= target
-		f.Running = &r
-	}
+	f.Running = nil
 	return f
 }
 
