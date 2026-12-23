@@ -83,10 +83,47 @@ type Integration struct {
 	Accounts []IntegrationAccount `json:"accounts"`
 	// Secrets are the secrets it needs and where each stands. Never a value.
 	Secrets []IntegrationSecret `json:"secrets"`
+	// FailureKind is what sort of failure the last try ended in while it
+	// is failing: wrongKey (the key was not accepted, or it has to be
+	// connected again), missingPermission (the key works and may not do
+	// this; FailureMissing names the permission when the system said) or
+	// unreachable. "" while it is not failing.
+	FailureKind    string `json:"failureKind,omitempty" enum:"wrongKey,missingPermission,unreachable" tstype:"'wrongKey' | 'missingPermission' | 'unreachable'"`
+	FailureMissing string `json:"failureMissing"`
+	// OAuth is what a parent needs to connect an account, for a system
+	// each parent connects for themselves. Left out for any other.
+	OAuth *IntegrationOAuth `json:"oauth,omitempty"`
 	// SecretsCleared names the keys typed in Admin that a change of its
 	// address just forgot, so a parent can be asked to type them again. Only
 	// the answer to that change carries it.
 	SecretsCleared []string `json:"secretsCleared,omitempty"`
+}
+
+// IntegrationOAuth is what Admin shows to help connect an account.
+type IntegrationOAuth struct {
+	// RedirectURL is the address to register at the other system as the
+	// place it sends a person back to: exactly what the connecting link
+	// sends. Left out only when the server has no PUBLIC_URL to build it
+	// from.
+	RedirectURL string `json:"redirectUrl,omitempty"`
+	// CanConnect is whether connecting can work now.
+	CanConnect bool `json:"canConnect"`
+	// CannotConnectBecause is the first thing in the way when it cannot:
+	// noSealKey (the server has no INTEGRATIONS_SEAL_KEY), noPublicUrl,
+	// publicUrlNotHttps (the system takes only https), or missingClient
+	// (the client id or secret is neither in the environment nor typed).
+	CannotConnectBecause string `json:"cannotConnectBecause,omitempty" enum:"noSealKey,noPublicUrl,publicUrlNotHttps,missingClient" tstype:"'noSealKey' | 'noPublicUrl' | 'publicUrlNotHttps' | 'missingClient'"`
+}
+
+// IntegrationTest is the answer to one test of the connection.
+type IntegrationTest struct {
+	// State is connected, notSetUp (a key or setting is still missing:
+	// nothing was sent), wrongKey, missingPermission or unreachable.
+	State string `json:"state" enum:"connected,notSetUp,wrongKey,missingPermission,unreachable" tstype:"'connected' | 'notSetUp' | 'wrongKey' | 'missingPermission' | 'unreachable'"`
+	// Missing names the permission that is lacking, when the system said.
+	Missing string `json:"missing,omitempty"`
+	// At is when it was tried.
+	At time.Time `json:"at"`
 }
 
 // IntegrationSecret is one secret an outside system needs, as Admin shows

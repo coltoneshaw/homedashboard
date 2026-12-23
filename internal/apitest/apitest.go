@@ -279,6 +279,21 @@ func (ts *Env) AsParent(t *testing.T) *Client {
 	return ts.AsPerson(t, ts.Person(t, "Alex").ID)
 }
 
+// ParentPIN is the PIN AsParentWithPIN gives Alex.
+const ParentPIN = "73918264"
+
+// AsParentWithPIN is AsParent sending a parent's PIN with every request, as
+// a write that needs one (settings that change an integration's address, a
+// typed key) is made at an enrolled screen.
+func (ts *Env) AsParentWithPIN(t *testing.T) *Client {
+	t.Helper()
+	alex := ts.Person(t, "Alex")
+	if err := ts.Auth.SetPIN(t.Context(), alex.ID, ParentPIN); err != nil {
+		t.Fatal(err)
+	}
+	return ts.AsPerson(t, alex.ID).With(auth.ParentPINHeader, ParentPIN)
+}
+
 // AsService returns a client holding a new service token with the scope.
 func (ts *Env) AsService(t *testing.T, scope string) *Client {
 	t.Helper()

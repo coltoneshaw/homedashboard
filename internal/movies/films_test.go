@@ -36,11 +36,13 @@ const (
 // misbehave.
 type stand struct {
 	*httptest.Server
-	mu         sync.Mutex
-	calls      map[string]int
-	down       bool
-	posterBody []byte
-	movieEdit  func(map[string]any)
+	mu    sync.Mutex
+	calls map[string]int
+	down  bool
+	// detailsDown makes only film details fail.
+	detailsDown bool
+	posterBody  []byte
+	movieEdit   func(map[string]any)
 	// listEdit changes what a discover list answers; path is the list's.
 	listEdit  func(path string, page int, m map[string]any)
 	imageKeys atomic.Int32 // image calls that carried a key
@@ -57,6 +59,8 @@ func newStand(t *testing.T) *stand {
 			kind = "movie"
 		case strings.HasPrefix(r.URL.Path, "/api/v1/discover/"):
 			kind = "list"
+		case r.URL.Path == "/api/v1/search":
+			kind = "search"
 		case strings.HasPrefix(r.URL.Path, "/imageproxy/"):
 			kind = "poster"
 			if r.Header.Get("X-Api-Key") != "" {
@@ -67,9 +71,11 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
-		down, body, edit, listEdit := s.down, s.posterBody, s.movieEdit, s.listEdit
+		down, detailsDown, body, edit, listEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit
 		s.mu.Unlock()
 		switch {
+		case kind == "movie" && detailsDown:
+			w.WriteHeader(http.StatusInternalServerError)
 		case kind != "" && down:
 			// A proxy that quotes the key it was sent.
 			w.WriteHeader(http.StatusInternalServerError)

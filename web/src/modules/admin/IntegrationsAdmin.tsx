@@ -526,25 +526,19 @@ What happened when a parent came back from the system they were sent to.
 */
 function CameBack({ integrations }: { integrations: readonly Integration[] }) {
   const [parameters] = useSearchParams();
-  const nameOf = (key: string | null) => integrations.find((each) => each.key === key)?.name;
-  const connected = nameOf(parameters.get('connected'));
-  if (connected !== undefined) {
-    return (
-      <Callout kind="success" title={`${connected} is connected`}>
-        The account is connected, and it has been read once.
-      </Callout>
-    );
+  const integration = integrations.find((each) => each.key === parameters.get('integration'));
+  if (integration === undefined) {
+    return null;
   }
-  const failed = nameOf(parameters.get('failed'));
-  if (failed !== undefined) {
-    return (
-      <Callout kind="error" title={`${failed} was not connected`}>
-        Nothing was changed. Try connecting again; the server&apos;s log says why if it keeps
-        happening.
-      </Callout>
-    );
-  }
-  return null;
+  const name = integration.name;
+  const answers: Record<string, { kind: 'success' | 'attention' | 'error'; title: string }> = {
+    done: { kind: 'success', title: `${name} is connected.` },
+    denied: { kind: 'attention', title: `Not connected. It was declined at ${name}.` },
+    expired: { kind: 'attention', title: 'That took too long. Connect again.' },
+    failed: { kind: 'error', title: 'Could not connect. Try again.' },
+  };
+  const answer = answers[parameters.get('connect') ?? ''];
+  return answer === undefined ? null : <Callout kind={answer.kind} title={answer.title} />;
 }
 
 /**

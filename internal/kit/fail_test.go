@@ -37,6 +37,7 @@ func TestFailMapsErrorsToAnswers(t *testing.T) {
 		{kit.Refuse("The oven is on."), http.StatusConflict, "The oven is on."},
 		{kit.Invalid("The same tile is on the board twice."), http.StatusUnprocessableEntity, "The same tile is on the board twice."},
 		{kit.When(store.ErrConflict, store.ErrConflict, "That day already has a dinner."), http.StatusConflict, "That day already has a dinner."},
+		{kit.TryLater("Too many searches. Try again in a moment."), http.StatusTooManyRequests, "Too many searches. Try again in a moment."},
 		// Anything else is a 500 that says nothing about why.
 		{secret, http.StatusInternalServerError, "internal error"},
 		{fmt.Errorf("wrapped: %w", secret), http.StatusInternalServerError, "internal error"},

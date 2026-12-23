@@ -2,7 +2,6 @@ package kit
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -197,26 +196,4 @@ func connections(ctx context.Context, d home.Deps, key string) ([]*outside.Conn,
 		conns = append(conns, base.As(accounts[i].ID, accounts[i].PersonID, accessFor(d, &integration, base, accounts[i].ID)))
 	}
 	return conns, nil
-}
-
-// failureSentence says why reaching an outside system failed, for a parent.
-// It is one of a few fixed sentences: the error itself may name an address
-// or quote an answer, and stays in the log.
-func failureSentence(err error) string {
-	var refused home.Refused
-	switch {
-	case err == nil:
-		return ""
-	case errors.As(err, &refused):
-		// The module said what is wrong in a sentence of its own.
-		return refused.Msg
-	case errors.Is(err, outside.ErrRevoked):
-		return "It needs connecting again."
-	case errors.Is(err, outside.ErrRefused):
-		return "It answered and would not allow it. Check its token, and that it is switched on for this account."
-	case errors.Is(err, outside.ErrUnreachable):
-		return "It did not answer."
-	default:
-		return "The last attempt failed. The server's log says why."
-	}
 }

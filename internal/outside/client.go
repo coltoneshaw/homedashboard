@@ -126,7 +126,7 @@ func (c *Client) JSON(ctx context.Context, call Call, out any) error {
 	}
 	switch {
 	case got.status == http.StatusUnauthorized || got.status == http.StatusForbidden:
-		return fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrRefused)
+		return got.refusal()
 	case got.status < 200 || got.status > 299:
 		return fmt.Errorf("outside: %s %s answered %d: %w: %w", got.method, got.host, got.status, statusError(got.status), ErrUnreachable)
 	}
@@ -159,11 +159,21 @@ func (c *Client) Bytes(ctx context.Context, call Call) ([]byte, error) {
 	}
 	switch {
 	case got.status == http.StatusUnauthorized || got.status == http.StatusForbidden:
-		return nil, fmt.Errorf("outside: %s %s answered %d: %w", got.method, got.host, got.status, ErrRefused)
+		return nil, got.refusal()
 	case got.status < 200 || got.status > 299:
 		return nil, fmt.Errorf("outside: %s %s answered %d: %w: %w", got.method, got.host, got.status, statusError(got.status), ErrUnreachable)
 	}
 	return got.raw, nil
+}
+
+// refusal is the error for a 401 or 403. Only a 403 is read for the name of
+// a missing permission, and only that name is kept of its body.
+func (a answer) refusal() error {
+	r := refusal{method: a.method, host: a.host, status: a.status}
+	if a.status == http.StatusForbidden {
+		r.permission = permissionIn(a.raw)
+	}
+	return r
 }
 
 func (a answer) decode(out any) error {
