@@ -28,6 +28,7 @@ export function NeedsChoice({ integration }: { integration: Integration }) {
             key: needs.field,
             label: needs.message,
             options,
+            isRequired: true,
             isSearchable: options.length > 8,
           },
         ]}
@@ -37,6 +38,7 @@ export function NeedsChoice({ integration }: { integration: Integration }) {
         }}
         error={set.error?.message ?? choices.error?.message}
         isBusy={set.isPending}
+        isDisabled={value === ''}
         onSubmit={(next) => {
           set.mutate({
             key: integration.key,

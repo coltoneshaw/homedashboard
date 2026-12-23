@@ -516,7 +516,10 @@ describe('IntegrationsAdmin', () => {
       key: 'budget',
       name: 'Budget',
       state: 'needs_choice',
-      fields: [integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' })],
+      fields: [
+        integrationField({ key: 'address', label: 'Address', value: 'https://budget.test' }),
+        integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+      ],
       needs: { field: 'budget', message: 'Pick which budget to use.' },
     });
     const saved: unknown[] = [];
@@ -552,17 +555,21 @@ describe('IntegrationsAdmin', () => {
     // A choice waiting is not a failure.
     expect(row.queryByText('The last try failed')).toBeNull();
     await row.findByRole('option', { name: 'Trips' });
+    // Nothing picked: Save waits.
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
     await userEvent.selectOptions(row.getByRole('combobox'), 'Trips');
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     expect(await row.findByText('Connected')).toBeVisible();
     expect(row.queryByText('Pick which budget to use.')).toBeNull();
     expect(saved).toContain('budget/budget');
-    expect(saved).toContainEqual({ budget: 'b-2' });
+    // The other settings ride along: the server replaces them all.
+    expect(saved).toContainEqual({ address: 'https://budget.test', budget: 'b-2' });
   });
 
   it.each([
     [422, 'That budget is not in this account.'],
     [403, 'This needs a parent.'],
+    [423, 'This screen is locked.'],
   ])('shows the server sentence when a pick is refused with %i', async (status, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -590,6 +597,63 @@ describe('IntegrationsAdmin', () => {
     await userEvent.selectOptions(row.getByRole('combobox'), 'Family');
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     expect(await row.findByText(sentence)).toBeVisible();
+  });
+
+  it('says so and keeps Save off when there is nothing to pick from', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({ choices: [] }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText('Nothing to pick from.')).toBeVisible();
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('picks from a long list of long names', async () => {
+    const choices = Array.from({ length: 50 }, (_unused, index) => ({
+      value: `b-${String(index)}`,
+      label: `Household budget number ${String(index)} for the whole family and every trip we take`,
+    }));
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({ choices }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    const last = choices[49]?.label ?? '';
+    // A long list is searchable: the options are there once it is opened.
+    const search = await row.findByRole('combobox', { name: /Pick which budget/ });
+    await userEvent.click(search);
+    await userEvent.type(search, 'number 49 ');
+    await userEvent.click(await screen.findByRole('option', { name: last, hidden: true }));
+    expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('shows no picker for an integration that waits for nothing', async () => {
