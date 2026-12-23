@@ -28,6 +28,7 @@ export function dinnerOf(day: MealPlanDay, people: readonly FamilyPerson[]) {
   return {
     title: day.title ?? '',
     ...(note && { note }),
+    ...(day.photoUrl && { photo: day.photoUrl }),
     ...(cook && { cook: { name: cook.name, color: cook.color } }),
     ...(day.serveTime && { serveTime: day.serveTime }),
     prep: day.prep.map((step) => ({
