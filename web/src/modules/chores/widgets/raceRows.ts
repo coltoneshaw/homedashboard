@@ -15,16 +15,16 @@ export interface RaceRow {
 }
 
 /**
-The rows of the race in the order of the server's places, then stars. A person sent without stars is not drawn.
+The rows of the race in the order of the server's places, then stars; people with the same stars stay in the family's order. A person sent without stars is not drawn.
 */
 export function raceRows(
   board: ChoresBoard,
   people: readonly { id: number; name: string; color: string }[],
 ): RaceRow[] {
   const rows: RaceRow[] = [];
-  for (const each of board.people) {
-    const who = people.find((one) => one.id === each.personId);
-    if (!who || each.starsThisWeek === undefined) continue;
+  for (const who of people) {
+    const each = board.people.find((one) => one.personId === who.id);
+    if (each?.starsThisWeek === undefined) continue;
     rows.push({
       id: who.id,
       name: who.name,

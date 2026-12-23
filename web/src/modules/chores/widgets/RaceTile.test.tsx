@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
 import { refuse, renderModule } from '@/test/renderUi';
+import type { ChorePerson } from '@/lib/wire';
 import { chorePerson, choresBoard } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import type { TileSize } from '@/shared/ds';
@@ -25,6 +26,18 @@ function show(size: TileSize, api: ReturnType<typeof choresStubs>) {
   });
   return renderModule(host, { at: '/host', beside: [choresModule], api });
 }
+
+/** A person with no stars yet, as the server sends them: no place. */
+const start = (personId: number): ChorePerson => ({
+  personId,
+  starsThisWeek: 0,
+  starsLastWeek: 0,
+  doneSoFar: 0,
+  dueSoFar: 0,
+  leftThisWeek: 0,
+  leftStars: 0,
+  jobs: [],
+});
 
 describe('RaceTile', () => {
   it.each([
@@ -60,11 +73,21 @@ describe('RaceTile', () => {
     expect(screen.getByText('+2 on last week')).toBeVisible();
   });
 
-  it('says so when nobody has stars', async () => {
-    show('2x1', {
+  it.each([
+    ['1x1' as const, ['No stars yet']],
+    ['2x1' as const, []],
+  ])('draws the people at 0 when nobody has stars yet, at %s', async (size, words) => {
+    show(size, {
       ...choresStubs(),
-      'GET /chores': () => choresBoard({ people: [chorePerson({ personId: 2 })] }),
+      'GET /chores': () => choresBoard({ people: [start(3), start(2)] }),
     });
+    expect(await screen.findByText('Jo')).toBeVisible();
+    for (const word of words) expect(screen.getByText(word)).toBeVisible();
+    expect(screen.getByText('Fi')).toBeVisible();
+  });
+
+  it('keeps the words when the server sends no people', async () => {
+    show('2x1', { ...choresStubs(), 'GET /chores': () => choresBoard({ people: [] }) });
     expect(await screen.findByText('No stars yet')).toBeVisible();
   });
 

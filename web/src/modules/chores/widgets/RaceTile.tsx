@@ -128,12 +128,10 @@ function View({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const rows = raceRows(board, people);
   return (
     <Tile label="Star race" hint={size === '1x1' ? 'This week' : 'Resets Monday'}>
-      {rows.every((row) => row.stars === 0) ? <Text tone="quiet">No stars yet</Text> : null}
-      {size === '1x1' && rows.some((row) => row.stars > 0) ? <Smallest rows={rows} /> : null}
-      {size !== '1x1' && rows.some((row) => row.stars > 0) ? (
-        <Wide rows={rows} isWider={size === '4x1'} />
-      ) : null}
-      {size === '4x1' && rows.some((row) => row.stars > 0) ? <Closing board={board} /> : null}
+      {rows.length === 0 ? <Text tone="quiet">No stars yet</Text> : null}
+      {size === '1x1' && rows.length > 0 ? <Smallest rows={rows} /> : null}
+      {size !== '1x1' && rows.length > 0 ? <Wide rows={rows} isWider={size === '4x1'} /> : null}
+      {size === '4x1' && rows.length > 0 ? <Closing board={board} /> : null}
       <Box>
         <MoreForParentsLine isMore={board.isMoreForParents} />
       </Box>
