@@ -1,15 +1,17 @@
-import { use, useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { StayContext, useIdle } from '../useIdle';
+import { useIdle, useIdleSeconds } from '../useIdle';
 import { useSession } from '../useSession';
 import { useIsPhone } from '../useIsPhone';
 import { IdleScreen } from './IdleScreen';
+import { setIdle, useIsIdle } from './idleState';
 import { motion } from './motion';
 import { useIdleAlbum } from './useIdleAlbum';
 import { useWakeLock } from './useWakeLock';
 
 /**
-The wall when nobody is using it. Mounted once by `Screen`. After the
+The wall when nobody is using it. Mounted by each shell: `Screen` on the
+wall's pages and `ParentPlace` in Admin, so every page of a screen idles. After the
 screen's idle seconds (the same wait that forgets who is here) it draws the
 photo collage over everything. The first touch or key only wakes it: a
 screen enrolled as a wall opens Today, a browser the screen it was on, and
@@ -21,22 +23,23 @@ phone never shows it.
 */
 export function IdleHost() {
   const session = useSession().data;
-  const stay = use(StayContext);
   const isPhone = useIsPhone();
-  const [isIdle, setIsIdle] = useState(false);
-  const seconds = stay === 'long' ? session?.pinIdleSeconds : session?.idleSeconds;
-  const waits = !isPhone && session?.authenticated === true ? (seconds ?? 0) : 0;
+  const isIdle = useIsIdle();
+  const seconds = useIdleSeconds();
+  const waits = !isPhone && session?.authenticated === true ? seconds : 0;
   // Not idle where there is no idle screen (a phone): widening the window again
   // does not bring the wall back at once.
-  if (waits === 0 && isIdle) setIsIdle(false);
+  useEffect(() => {
+    if (waits === 0) setIdle(false);
+  }, [waits]);
   useIdle(waits, () => {
-    setIsIdle(true);
+    setIdle(true);
   });
   const navigate = useNavigate();
   // A wall wakes on Today, whatever it was on; a browser goes back to where it
   // was. The touch or key that wakes it does nothing else.
   const wake = () => {
-    setIsIdle(false);
+    setIdle(false);
     if (session?.deviceKind === 'wall') void navigate('/');
   };
 
@@ -69,7 +72,7 @@ export function IdleHost() {
   useEffect(() => {
     if (!isShown || isRevealed) return;
     const stop = () => {
-      setIsIdle(false);
+      setIdle(false);
     };
     document.addEventListener('pointerdown', stop, { capture: true, passive: true });
     document.addEventListener('keydown', stop, { capture: true, passive: true });
@@ -106,6 +109,9 @@ export function IdleHost() {
       isLeaving={!isShown}
       onReveal={() => {
         setIsRevealed(true);
+        // A wall leaves the page under the photos for Today at once: a form
+        // and whatever was typed in it go, not only on the wake.
+        if (session?.deviceKind === 'wall') void navigate('/');
       }}
       canConnect={session?.canAdmin === true}
       onWake={wake}

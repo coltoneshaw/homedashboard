@@ -48,10 +48,11 @@ afterEach(async () => {
   resetSampleStores();
   // Imported here, not at the top: a setup file's imports load before a test
   // file's vi.mock is in place, and would keep the real module in the cache.
-  const { resetBoards, resetHere, resetNumbersHidden } = await import('@/shared/board');
+  const { resetBoards, resetHere, resetIdle, resetNumbersHidden } = await import('@/shared/board');
   const { resetTimers } = await import('@/shared/sounds');
   resetBoards();
   resetHere();
+  resetIdle();
   resetNumbersHidden();
   resetTimers();
   vi.unstubAllGlobals();

@@ -1,11 +1,11 @@
 import { hashKey, useQueryClient } from '@tanstack/react-query';
-import { use, useEffect } from 'react';
+import { useEffect } from 'react';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
 import { PersonGate } from './PersonGate';
 import { useFamily } from './useFamily';
 import { changeHere, readHere, useHereState } from './useHere';
-import { StayContext, useIdle } from './useIdle';
+import { useIdle, useIdleSeconds } from './useIdle';
 import { useLeave } from './useScreenLock';
 import { useSession, useStartFace } from './useSession';
 
@@ -17,7 +17,8 @@ interface Seen {
 }
 
 /**
-Who is here, kept true. Mounted once by `Screen`, beside `LockHost`. It
+Who is here, kept true. Mounted by each shell: `Screen`, beside `LockHost`,
+and `ParentPlace` in Admin. It
 draws the pad a face opens, and holds two rules about the session changing
 under the screen:
 
@@ -32,11 +33,13 @@ under the screen:
   took the screen on purpose.
 
 And it forgets who is here when nobody touches the screen. After the
-screen's idle seconds (`session.idleSeconds`, or `pinIdleSeconds` on a page
-that asked to stay long) acting for a kid ends, and a session the shell
-opened is signed out. A parent who came in another way (the key at the
-top, a parent's PIN in front of Admin or a tile's action) keeps theirs until
-the server's own PIN idle time ends it, as the key promises.
+screen's idle seconds (`useIdleSeconds`: `pinIdleSeconds` on a page that
+asked to stay long and in Admin, longer while a form has unsaved text)
+acting for a kid ends, and a session the shell opened is signed out. On a
+wall every PIN session is signed out, however it began. Elsewhere a parent
+who came in another way (the key at the top, a parent's PIN in front of
+Admin or a tile's action) keeps theirs until the server's own PIN idle time
+ends it, as the key promises.
 
 The rules read every answer the session is given, not only the ones the
 screen is drawn with: kid lock's parent can come and go between two draws.
@@ -47,16 +50,18 @@ export function HereHost() {
   const here = useHereState();
   const { mutate: startFace } = useStartFace();
   const session = useSession().data;
-  const stay = use(StayContext);
   const leave = useLeave();
 
-  const keeps = stay === 'long' ? session?.pinIdleSeconds : session?.idleSeconds;
-  const idleSeconds = session?.personId === undefined ? 0 : (keeps ?? 0);
+  const seconds = useIdleSeconds();
+  const idleSeconds = session?.personId === undefined ? 0 : seconds;
   useIdle(idleSeconds, () => {
     const held = readHere();
     changeHere({ actingForId: undefined });
-    const isOpenedHere = held.openedForId !== undefined && held.openedForId === session?.personId;
-    if (!isOpenedHere || session.kind !== 'pin') return;
+    if (session?.kind !== 'pin') return;
+    const isOpenedHere = held.openedForId !== undefined && held.openedForId === session.personId;
+    // A wall signs out whoever is on it, however they came in: nobody is
+    // left signed in on the wall in the hall.
+    if (!isOpenedHere && session.deviceKind !== 'wall') return;
     changeHere({ openedForId: undefined, faceKidId: undefined });
     void leave();
   });
