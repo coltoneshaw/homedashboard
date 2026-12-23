@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import type { DefaultOptions } from '@tanstack/react-query';
+import { shareKeepingNote } from './sameAnswer';
 
 const MINUTE = 60_000;
 
@@ -18,11 +19,15 @@ time of their own: who is on the screen (`useSession`, never fresh), a claim
 being enrolled (`useClaim`), the calendar and the chime (asked every minute),
 leave times, weather, news, stocks, the sun, the idle photos, the server's
 health and the logs.
+
+Structural sharing keeps an answer's note that it is the same for every reader
+(`lib/sameAnswer`), so it stays on screen when the person signed in changes.
 */
 const queryDefaults = {
   retry: 1,
   staleTime: 5 * MINUTE,
   gcTime: 30 * MINUTE,
+  structuralSharing: shareKeepingNote,
 } satisfies DefaultOptions['queries'];
 
 /**

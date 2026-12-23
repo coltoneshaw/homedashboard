@@ -219,7 +219,7 @@ function body<Data>(
         return ifUnlinked;
       }
       case 'loading': {
-        return <Notice kind="loading" title="Loading" />;
+        return <Notice kind="waiting" title="Loading" />;
       }
       case 'failed': {
         return (
@@ -245,7 +245,7 @@ function body<Data>(
   }
   if (content.query === undefined) return content.children;
   const { query, isEmpty, emptyTitle = 'Nothing here yet', emptyDetail, children } = content;
-  if (query.isPending) return <Notice kind="loading" title="Loading" />;
+  if (query.isPending) return <Notice kind="waiting" title="Loading" />;
   if (query.isError && query.error instanceof ApiError) {
     // Says nothing about what is hidden: no name, no detail from the server.
     if (query.error.status === NOT_ALLOWED)

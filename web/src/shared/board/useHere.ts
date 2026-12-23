@@ -165,20 +165,24 @@ export function useSay(): (id: number, after?: AfterFace) => void {
 }
 
 /**
-What a tap on a face in the dock does: the one place that decides it. A face
-opens that person's page; who has to say who they are first is `useSay`'s
-table, with one difference: a parent here opens the other parent's page
-without that parent's PIN, and never acts as them.
+What a tap on a face in the dock does: the one place that decides it. A tap
+that signs someone in leaves the screen where it is: they are here now, on
+the page they were looking at. A tap by whoever is already here opens that
+person's page; who has to say who they are first is `useSay`'s table, with
+one difference: a parent here opens the other parent's page without that
+parent's PIN, and never acts as them.
 
-| Who is here | Face tapped                | What happens                        |
-| Nobody      | Anyone                     | as `useSay`, then their page        |
-| A kid       | Their own                  | their page                          |
-| A kid       | Anyone else                | as `useSay`, then their page        |
-| A parent    | Their own                  | acting ends, their page             |
-| A parent    | A kid                      | acts for that kid, the kid's page   |
+| Who is here | Face tapped                | What happens                            |
+| Nobody      | Anyone                     | as `useSay`; the page stays             |
+| A kid       | Their own                  | their page                              |
+| A kid       | Anyone else                | as `useSay`; the page stays             |
+| A parent    | Their own                  | acting ends, their page                 |
+| A parent    | A kid                      | acts for that kid, the kid's page       |
 | A parent    | The other parent           | that parent's page, no PIN, acting ends |
 
-Nothing opens when the pad is dismissed or the server says no.
+So signing in is one tap (and a PIN), and a second tap on their own face, in
+the pill beside Done, opens their page. Nothing opens when the pad is
+dismissed or the server says no.
 */
 function useFaceTap(): (id: number, go?: () => void) => void {
   const { family, person } = usePerson();
@@ -192,7 +196,10 @@ function useFaceTap(): (id: number, go?: () => void) => void {
       return;
     }
     say(id, (arrived) => {
-      if (arrived) go?.();
+      // A parent here only changes whom they act for; anyone else tapping
+      // another face signed that person in, and they stay on this page.
+      const isSamePerson = person !== undefined && (!person.isKid || arrived?.forId === person.id);
+      if (arrived && isSamePerson) go?.();
     });
   };
 }

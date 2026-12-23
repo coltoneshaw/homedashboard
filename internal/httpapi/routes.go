@@ -52,7 +52,8 @@ func (s *Server) areas() []area {
 
 // registerAreas registers each area and marks what it added as the
 // platform's or the module's. An operation that already says whose it is
-// (kit.OwnedBy) keeps that.
+// (kit.OwnedBy) keeps that. A SameForEveryone mark that cannot hold stops
+// the server here, once each operation's parameters are known.
 func registerAreas(api huma.API, list []area) {
 	for _, a := range list {
 		a.register(api)
@@ -66,6 +67,7 @@ func registerAreas(api huma.API, list []area) {
 				if _, marked := kit.ModuleOf(o); !marked {
 					kit.SetModule(o, a.module)
 				}
+				kit.CheckSame(o)
 			}
 		}
 	}

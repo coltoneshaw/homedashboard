@@ -27,7 +27,7 @@ const tag = "Goals"
 func (s *Service) registerReads(api huma.API) {
 	huma.Register(api, kit.Op("list-goal-types", http.MethodGet, "/goal-types",
 		"The types of goal there are", tag, auth.CapWall,
-		kit.Describe("Every type the new-goal form offers, in the order it offers them.")), s.listGoalTypes)
+		kit.Describe("Every type the new-goal form offers, in the order it offers them."), kit.SameForEveryone()), s.listGoalTypes)
 	huma.Register(api, kit.Op("list-goals", http.MethodGet, "/goals",
 		"Goals, scored for today", tag, auth.CapWall,
 		kit.Describe("With no range, every goal live today. With from and to, every goal that is not archived "+

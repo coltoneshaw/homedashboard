@@ -423,3 +423,16 @@ export const routeTopics: { readonly [R in keyof Routes]?: readonly string[] } =
   'DELETE /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
   'PUT /visibility/{thing}': ['visibility', 'modules', 'todos', 'people', 'dashboard', 'log', 'calendar', 'chores', 'goals', 'movies', 'money', 'me', 'idle'],
 };
+
+// The reads whose answer is the same for every reader of a screen: kit.SameForEveryone.
+// What they answered stays on screen when the person signed in changes; every
+// other answer is dropped at once.
+export const routesSameForEveryone: ReadonlySet<keyof Routes> = new Set<keyof Routes>([
+  'GET /goal-types',
+  'GET /health',
+  'GET /news/headlines',
+  'GET /stocks/quotes',
+  'GET /sun',
+  'GET /themes',
+  'GET /weather',
+]);

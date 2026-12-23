@@ -1,4 +1,4 @@
-import { Loader, Stack } from '@mantine/core';
+import { Box, Loader, Stack, VisuallyHidden } from '@mantine/core';
 import {
   IconAlertTriangle,
   IconEyeOff,
@@ -14,11 +14,14 @@ import { Title } from '../base/Title';
 
 interface NoticeProperties {
   /**
-  empty: nothing here yet. loading: on its way. error: it broke.
+  empty: nothing here yet. loading: on its way. waiting: on its way, on a
+  tile among many, drawn as a quiet empty space of the tile's size (no
+  spinner, the title only for a screen reader), so a board that fetches
+  again does not fill with spinners or jump. error: it broke.
   not-connected: this needs something that is not set up yet.
   locked: a parent has to unlock this first. not-shown: this reader is not shown it.
   */
-  kind: 'empty' | 'loading' | 'error' | 'not-connected' | 'locked' | 'not-shown';
+  kind: 'empty' | 'loading' | 'waiting' | 'error' | 'not-connected' | 'locked' | 'not-shown';
   title: string;
   /**
   One plain sentence: what it means and what to do.
@@ -33,6 +36,7 @@ interface NoticeProperties {
 const icons = {
   empty: <Icon of={IconMoodSmile} />,
   loading: <Loader size="sm" />,
+  waiting: null,
   error: <Icon of={IconAlertTriangle} />,
   'not-connected': <Icon of={IconPlugConnectedX} />,
   locked: <Icon of={IconLock} />,
@@ -44,6 +48,13 @@ What a block shows when it has nothing to show. Always says why in plain
 words; an error is never a blank space.
 */
 export function Notice({ kind, title, detail, action }: NoticeProperties) {
+  if (kind === 'waiting') {
+    return (
+      <Box role="status" h="100%" mih="100%">
+        <VisuallyHidden>{title}</VisuallyHidden>
+      </Box>
+    );
+  }
   return (
     <Panel kind="dashed" p="xl" role={kind === 'error' ? 'alert' : 'status'}>
       <Stack gap="xs" align="center" ta="center">

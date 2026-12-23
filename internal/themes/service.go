@@ -45,7 +45,7 @@ func New(deps home.Deps) *Service { return &Service{deps: deps} }
 // Routes are the themes' endpoints.
 func (s *Service) Routes(api huma.API) {
 	huma.Register(api, kit.Op("get-themes", http.MethodGet, "/themes", "Which theme the wall is drawn with",
-		"Themes", auth.CapWall), s.get)
+		"Themes", auth.CapWall, kit.SameForEveryone()), s.get)
 	huma.Register(api, kit.Op("show-theme", http.MethodPut, "/themes/shown", "Show a theme now, whatever the date",
 		"Themes", auth.CapParent, kit.Tells("theme.changed", topic)), s.show)
 	huma.Register(api, kit.Op("follow-theme-dates", http.MethodDelete, "/themes/shown", "Let the dates pick the theme again",

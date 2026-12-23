@@ -3,6 +3,7 @@ import { api, ApiError } from '@/lib/api';
 import { isLeaving, setLeaving } from '@/lib/leaving';
 import { qk } from '@/lib/queryKeys';
 import type { Session } from '@/lib/wire';
+import { dropWhatTheyWereSent, refetchDropped } from './forget';
 
 export { useIsLeaving } from '@/lib/leaving';
 
@@ -48,13 +49,6 @@ export function asLeft(session: Session): Session {
 }
 
 /**
-Drops every answer but who the screen is. What a parent was sent goes with it.
-*/
-async function forgetAll(client: QueryClient) {
-  await client.resetQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
-}
-
-/**
 Ends a sign-out on its way: the server confirmed it, or says nobody is signed
 in. The screen fetches again as itself.
 */
@@ -64,7 +58,9 @@ export function endLeaving(client: QueryClient) {
   run.tries = 0;
   if (!isLeaving()) return;
   setLeaving(false);
-  void forgetAll(client);
+  // Everything was dropped when the sign-out began, and nothing was asked
+  // since: what is on the screen is asked for now, as the bare wall.
+  refetchDropped(client);
 }
 
 async function tryOnce(client: QueryClient): Promise<Leave> {
@@ -124,7 +120,7 @@ function leaveNow(client: QueryClient): Promise<Leave> {
 /**
 Signs whoever is on the screen out, for sure. From this moment the screen is
 a bare wall (`lib/leaving`): the session reads as nobody, every answer is
-dropped, and nothing else is asked until the server confirms the sign-out or
+dropped (but what is the same for everyone), and nothing else is asked until the server confirms the sign-out or
 says nobody is signed in. It does not stop when the page that asked goes
 away.
 */
@@ -132,7 +128,9 @@ export async function startLeaving(client: QueryClient): Promise<Leave> {
   if (!isLeaving()) {
     setLeaving(true);
     run.tries = 0;
-    await forgetAll(client);
+    // The screen is nobody from now: what the person was sent goes at once,
+    // and nothing is asked until the server agrees.
+    dropWhatTheyWereSent(client, null, { refetch: false });
   }
   return leaveNow(client);
 }

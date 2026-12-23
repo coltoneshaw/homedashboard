@@ -73,7 +73,8 @@ Makes a list of modules the ones the shell is built from, as the server
 says whoever is at this screen has them: less any a parent has switched
 off, and less any page a parent keeps from this reader
 (`docs/visibility.md`). Until the server has answered it is what it last
-said to this screen; with no server to ask, every module and page is there.
+said to this screen, with no page in the dock when that was said to someone
+else; with no server to ask, every module and page is there.
 */
 export function RegistryProvider({
   modules,
@@ -84,7 +85,11 @@ export function RegistryProvider({
 }) {
   const said = useModulesSaid();
   const connections = useConnectionsSaid();
-  const on = said ? modules.flatMap((module) => asSaid(module, said)) : modules;
+  const listed = said ? modules.flatMap((module) => asSaid(module, said.modules)) : modules;
+  // What was said to someone else, while this reader's answer is on its way:
+  // the page on the screen stays, and the dock offers no page until the
+  // server says which are theirs.
+  const on = said?.isTheirs === false ? listed.map(({ nav: _nav, ...module }) => module) : listed;
   const { modules: shown, waiting } = connections
     ? whileConnected(on, connections)
     : { modules: on, waiting: undefined };

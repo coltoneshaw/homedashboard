@@ -1,10 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { useQueryClient } from '@tanstack/react-query';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
 import type { Module } from '@/lib/wire';
+import { api } from '@/lib/api';
+import { qk } from '@/lib/queryKeys';
 import { App } from './App';
 
 const KID = 3;
@@ -40,7 +43,13 @@ A wall whose reader changes with a PIN, a face or Done. `manifestReads` counts
 every ask for the manifest, so a test can tell it was fetched again.
 */
 function wallServer() {
-  const wall = { who: 'wall' as Who, manifestReads: 0 };
+  const wall = {
+    who: 'wall' as Who,
+    manifestReads: 0,
+    // While set, the manifest is held back until `release` is called.
+    isHeld: false,
+    release: (): void => undefined,
+  };
   stubApi({
     'GET /session': () =>
       session(
@@ -50,7 +59,13 @@ function wallServer() {
       ),
     'GET /modules': () => {
       wall.manifestReads += 1;
-      return manifestFor(wall.who);
+      const answer = manifestFor(wall.who);
+      if (!wall.isHeld) return answer;
+      return new Promise<{ modules: Module[] }>((resolve) => {
+        wall.release = () => {
+          resolve(answer);
+        };
+      });
     },
     'GET /people': () => ({ people: family }),
     'GET /themes': () => ({ active: 'everyday', shown: '', themes: [] }),
@@ -87,6 +102,30 @@ function Goto() {
       {`Go to ${to}`}
     </button>
   ));
+}
+
+/**
+Fi signing in from beside the page, not by a pad (Admin has no dock): the
+session the server answers is all the screen hears.
+*/
+function FiSignsIn() {
+  const client = useQueryClient();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        void api('POST /session/pin', { body: { personId: KID, pin: '2580' } }).then((now) => {
+          client.setQueryData(qk.session.all(), now);
+        });
+      }}
+    >
+      Fi signs in
+    </button>
+  );
+}
+
+function Where() {
+  return <p>{`At ${useLocation().pathname}`}</p>;
 }
 
 const dock = () => within(screen.getByRole('navigation', { name: 'Screens' }));
@@ -167,4 +206,106 @@ describe('the manifest follows the reader', () => {
       });
     },
   );
+});
+
+describe('the dock while a new reader’s pages are on their way', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('never offers a kid Admin, and offers their own pages at once the next time', async () => {
+    family[1] = person({
+      id: KID,
+      name: 'Fi',
+      color: '#9be7b8',
+      role: 'kid',
+      hasPin: true,
+      leftCount: 0,
+    });
+    const wall = wallServer();
+    renderUi(<App />, { route: '/today' });
+    expect(await dock().findByRole('link', { name: 'Admin' })).toBeVisible();
+    const signIn = async () => {
+      await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+      const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
+      for (const digit of '2580')
+        await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    };
+
+    wall.isHeld = true;
+    await signIn();
+    // Fi's pages are not known yet: the bare wall's Admin is not offered, nor anything.
+    expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
+    expect(dock().queryByRole('link', { name: 'Today' })).toBeNull();
+    wall.release();
+    expect(await dock().findByRole('link', { name: 'Today' })).toBeVisible();
+    expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
+
+    await userEvent.click(dock().getByRole('button', { name: 'Done' }));
+    expect(await dock().findByRole('link', { name: 'Admin' })).toBeVisible();
+
+    // The second time, what the server said to Fi is drawn while it is asked again.
+    await signIn();
+    expect(dock().getByRole('link', { name: 'Today' })).toBeVisible();
+    expect(dock().queryByRole('link', { name: 'Admin' })).toBeNull();
+    wall.release();
+  });
+});
+
+describe('a page the new reader may not open', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('goes to Today when a kid signs in on Admin, and a page typed later is Page not found', async () => {
+    family[1] = person({
+      id: KID,
+      name: 'Fi',
+      color: '#9be7b8',
+      role: 'kid',
+      hasPin: true,
+      leftCount: 0,
+    });
+    wallServer();
+    renderUi(
+      <>
+        <Goto />
+        <Where />
+        <FiSignsIn />
+        <App />
+      </>,
+      { route: '/admin' },
+    );
+    expect(await screen.findByRole('heading', { name: 'Admin needs a parent' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Fi signs in' }));
+    expect(await screen.findByText('At /today')).toBeVisible();
+    expect(notFound()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Go to /admin' }));
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeVisible();
+  });
+
+  it('stays on a page the new reader may open', async () => {
+    family[1] = person({
+      id: KID,
+      name: 'Fi',
+      color: '#9be7b8',
+      role: 'kid',
+      hasPin: true,
+      leftCount: 0,
+    });
+    wallServer();
+    renderUi(
+      <>
+        <Where />
+        <App />
+      </>,
+      { route: '/today' },
+    );
+    await userEvent.click(await dock().findByRole('button', { name: 'Fi' }));
+    const pad = await screen.findByRole('dialog', { name: "Fi's PIN" });
+    for (const digit of '2580')
+      await userEvent.click(within(pad).getByRole('button', { name: digit }));
+    expect(await dock().findByRole('button', { name: 'Signed in: Fi' })).toBeVisible();
+    expect(screen.getByText('At /today')).toBeVisible();
+  });
 });

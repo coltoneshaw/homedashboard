@@ -1,5 +1,6 @@
 import { AppShell, Group } from '@mantine/core';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { useState } from 'react';
+import { matchPath, Navigate, Route, Routes, useLocation } from 'react-router';
 import { ApiError } from '@/lib/api';
 import { useReloadOnNewVersion } from '@/lib/newVersion';
 import { useLiveUpdates } from '@/lib/useLiveUpdates';
@@ -46,6 +47,8 @@ function ModuleRoutes() {
   const registry = useRegistry();
   const session = useSession();
   const { pathname } = useLocation();
+  const reader = session.data === undefined ? undefined : (session.data.personId ?? null);
+  const isTakenAway = useIsTakenAway(pathname, registry.modules, reader);
   const isOpenToAll = pathname === '/enroll' || pathname === '/status';
   const isNobody =
     (session.error instanceof ApiError && session.error.status === 401) ||
@@ -60,6 +63,9 @@ function ModuleRoutes() {
         }
       />
     );
+  // The page on the screen went away under it (a kid signed in on Admin, a
+  // module switched off): the screen goes to Today, not to Page not found.
+  if (isTakenAway) return <Navigate to="/today" replace />;
   return (
     <Routes>
       {registry.modules.flatMap((module) =>
@@ -70,6 +76,40 @@ function ModuleRoutes() {
       <Route path="/" element={<Navigate to="/today" replace />} />
       <Route path="*" element={<AdminShell />} />
     </Routes>
+  );
+}
+
+/**
+Whether the person signed in changed and took the page at this address away
+with them: it was a page for whoever was here, and is not for whoever is
+here now. A page the server never listed for this reader (a typed address,
+a first load, a module switched off) is not taken away; it is Page not
+found.
+*/
+function useIsTakenAway(
+  pathname: string,
+  modules: ReturnType<typeof useRegistry>['modules'],
+  reader: number | null | undefined,
+) {
+  const isPage = modules.some((module) =>
+    (module.routes ?? []).some((route) => matchPath(route.path, pathname) !== null),
+  );
+  const [last, setLast] = useState({ pathname, isPage, reader });
+  // What to compare with next: a new address, this one a page again, or the
+  // first answer about who is here.
+  if (
+    last.pathname !== pathname ||
+    (isPage && !last.isPage) ||
+    (reader !== undefined && last.reader === undefined)
+  ) {
+    setLast({ pathname, isPage, reader });
+  }
+  return (
+    last.pathname === pathname &&
+    last.isPage &&
+    !isPage &&
+    last.reader !== undefined &&
+    last.reader !== reader
   );
 }
 

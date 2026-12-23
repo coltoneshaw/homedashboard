@@ -239,6 +239,15 @@ Every write is one of three, and `TestEveryWriteSaysWhatItTells` refuses one tha
 
 **When "it changed, read it again" is not enough.** It costs one small request per change per screen, which is nothing for a family's handful of screens and keeps permissions in one place. It is the wrong tool for something that changes many times a minute (a light being dimmed, a speaker's position). That is a second message type on the same stream carrying the data itself, for the owning module's screens to write straight into their cache; it is not built, and `docs/integrations.md` section 9 marks where it goes.
 
+### A read the same for every reader
+
+When the person signed in at a screen changes, the screen drops every answer it holds at once, so nothing one reader was sent is drawn for the next, and fetches again as the new reader. A read whose answer is the same for every reader of a screen (the weather, the sun, the news, the stocks, the goal types, the themes, the server's health) says so with `kit.SameForEveryone()` on its `kit.Op`; its answer stays on the screen through the change and is not asked again. It says the answer is the same, not that it never changes: the read is still refetched on its topics. It changes no header (no `Vary`, no shared cache).
+
+- `make openapi` writes the marked routes into `web/src/lib/routes.ts` (`routesSameForEveryone`). `api()` notes an answer from one of them (`lib/sameAnswer.ts`); a value a hook builds from it is not noted, and is dropped like any other.
+- The server refuses the mark at start on anything but a GET a wall may read, and on a route with a path or query parameter that names a person.
+- `TestSameForEveryoneIsTheSameForEveryone` (`internal/httpapi/same_test.go`) reads every marked route as the bare wall, two children, a parent by PIN and a parent through the household sign-in, with visibility rules set and kid lock off and on, and refuses one whose status or body differs. A route it refuses stays unmarked: the route is not changed to fit.
+- The bare wall is not a smaller view of a signed-in reader (Admin's page is listed to it and not to a kid, and many answers carry fields that differ by reader), so a sign-in over a bare wall drops answers too.
+
 ### Whose an endpoint is
 
 Every operation is the platform's or one module's. The endpoints a module's service registers are that module's; the ones in `internal/httpapi` are the platform's; `kit.OwnedBy("goals")` on one operation says it for an operation that is registered somewhere else. The OpenAPI document carries it as `x-module`.
