@@ -148,16 +148,16 @@ const who = [
 describe("adding a to-do on a person's page", () => {
   it.each(who)('$name', async ({ who, me, page, sends }) => {
     const sent = serve({ who, ...(me !== undefined && { me }), at: sheetOf(page) });
-    await screen.findByRole('checkbox', { name: /Feed the dogs/ });
+    const sheet = await screen.findByRole('dialog');
+    await within(sheet).findByRole('checkbox', { name: /Feed the dogs/ });
     if (sends === undefined) {
-      expect(screen.queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
+      expect(within(sheet).queryByRole('textbox', { name: 'New to-do' })).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Edit Pack the library books' }),
+        within(sheet).queryByRole('button', { name: 'Edit Pack the library books' }),
       ).not.toBeInTheDocument();
       return;
     }
-    const field = await typeAndAdd('Water the plants');
-    const sheet = screen.getByRole('dialog');
+    const field = await typeAndAdd('Water the plants', within(sheet));
     expect(await within(sheet).findByRole('checkbox', { name: /Water the plants/ })).toBeVisible();
     expect(sent.added).toEqual([{ title: 'Water the plants', personId: sends }]);
     expect(field).toHaveValue('');
