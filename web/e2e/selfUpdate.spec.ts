@@ -96,6 +96,7 @@ test.describe('a new version on an open screen', () => {
   test.skip(!binary, 'needs the binary: run through make ui-e2e');
 
   test.beforeAll(async () => {
+    if (test.info().project.name !== 'laptop') return;
     startServer();
     await serverIsUp();
     await new Promise<void>((resolve) => proxy.listen(proxyPort, host, resolve));
@@ -103,7 +104,7 @@ test.describe('a new version on an open screen', () => {
 
   test.afterAll(async () => {
     await stopServer();
-    await new Promise((resolve) => proxy.close(resolve));
+    if (proxy.listening) await new Promise((resolve) => proxy.close(resolve));
   });
 
   test('the wall and Admin reload after a restart behind a proxy', async ({
@@ -119,28 +120,33 @@ test.describe('a new version on an open screen', () => {
     });
     expect(signedIn.ok(), "the seed parent's PIN signs in").toBe(true);
 
-    const pages = await Promise.all(
-      ['/today', '/admin'].map(async (path) => {
-        const page = await context.newPage();
-        const streaming = page.waitForResponse('**/api/v1/events');
-        await page.goto(path);
-        await streaming;
-        return page;
-      }),
-    );
+    try {
+      const pages = await Promise.all(
+        ['/today', '/admin'].map(async (path) => {
+          const page = await context.newPage();
+          const streaming = page.waitForResponse('**/api/v1/events');
+          await page.goto(path);
+          await streaming;
+          return page;
+        }),
+      );
 
-    await stopServer();
-    // Long enough that the browser's own retry lands on the proxy's 502.
-    await new Promise((resolve) => setTimeout(resolve, 6000));
-    state.hasRestarted = true;
-    const reloads = pages.map((page) => page.waitForEvent('load', { timeout: 60_000 }));
-    startServer();
-    await serverIsUp();
-    await Promise.all(reloads);
+      await stopServer();
+      // Long enough that the browser's own retry lands on the proxy's 502.
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      state.hasRestarted = true;
+      const reloads = pages.map((page) => page.waitForEvent('load', { timeout: 60_000 }));
+      startServer();
+      await serverIsUp();
+      await Promise.all(reloads);
 
-    const admin = pages[1];
-    if (!admin) throw new Error('no Admin page');
-    await expect(admin.getByText(/^Server .*-next$/)).toBeVisible();
-    await context.close();
+      const admin = pages[1];
+      if (!admin) throw new Error('no Admin page');
+      await expect(admin.getByText(/^Server .*-next$/)).toBeVisible();
+    } finally {
+      // The device is the one every spec shares: leave nobody signed in on it.
+      await context.request.delete('/api/v1/session/pin');
+      await context.close();
+    }
   });
 });
