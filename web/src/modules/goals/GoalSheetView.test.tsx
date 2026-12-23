@@ -19,6 +19,28 @@ const sheet = (subject: string | undefined) => (
   <GoalSheetView subject={subject} onClose={vi.fn()} />
 );
 
+function plan() {
+  const ticked: { stepId: number; isDone: boolean }[] = [];
+  const items = [
+    goalStep({ id: 1, title: 'Buy marshmallows', sortOrder: 1 }),
+    goalStep({ id: 2, title: 'Check the car', sortOrder: 2, isGate: true }),
+    goalStep({ id: 3, title: 'Pack the tent', sortOrder: 3, isDone: true }),
+    goalStep({ id: 4, title: 'Find the lantern', sortOrder: 4 }),
+    goalStep({ id: 5, title: 'Wash the cooler', sortOrder: 5 }),
+    goalStep({ id: 6, title: 'Book the site', sortOrder: 6 }),
+  ];
+  stubApi({
+    ...goalsStubs(),
+    'GET /goal-series/{id}': () =>
+      goalDetail({ ...goal({ id: 7, seriesId: 7, shape: 'steps' }), steps: items }),
+    'PUT /goals/{id}/steps/{stepId}': ({ path, body }) => {
+      ticked.push({ stepId: Number(path.stepId), isDone: body.isDone });
+      return goalDetail();
+    },
+  });
+  return ticked;
+}
+
 describe('GoalSheetView', () => {
   it('shows a goal from its series with what was logged', async () => {
     stubApi(goalsStubs());
@@ -179,28 +201,6 @@ describe('GoalSheetView', () => {
   );
 
   describe('a checklist', () => {
-    const plan = () => {
-      const ticked: { stepId: number; isDone: boolean }[] = [];
-      const items = [
-        goalStep({ id: 1, title: 'Buy marshmallows', sortOrder: 1 }),
-        goalStep({ id: 2, title: 'Check the car', sortOrder: 2, isGate: true }),
-        goalStep({ id: 3, title: 'Pack the tent', sortOrder: 3, isDone: true }),
-        goalStep({ id: 4, title: 'Find the lantern', sortOrder: 4 }),
-        goalStep({ id: 5, title: 'Wash the cooler', sortOrder: 5 }),
-        goalStep({ id: 6, title: 'Book the site', sortOrder: 6 }),
-      ];
-      stubApi({
-        ...goalsStubs(),
-        'GET /goal-series/{id}': () =>
-          goalDetail({ ...goal({ id: 7, seriesId: 7, shape: 'steps' }), steps: items }),
-        'PUT /goals/{id}/steps/{stepId}': ({ path, body }) => {
-          ticked.push({ stepId: Number(path.stepId), isDone: body.isDone });
-          return goalDetail();
-        },
-      });
-      return ticked;
-    };
-
     it('lists every step whole, the parent step apart and last with its lock', async () => {
       plan();
       renderUi(sheet('7'));

@@ -34,7 +34,7 @@ export function SheetSteps({
   const row = (step: GoalStep) => (
     <li key={step.id}>
       <Group gap="sm" wrap="nowrap" miw={0}>
-        {step.isDone || !onTick || (step.isGate && !isGateTickable) ? (
+        {!onTick || step.isDone || (step.isGate && !isGateTickable) ? (
           <Icon
             of={step.isDone ? IconCircleCheck : IconCircle}
             tone={step.isDone ? 'active' : 'quiet'}
@@ -60,7 +60,7 @@ export function SheetSteps({
   return (
     <Stack gap="sm">
       <Stack component="ul" gap="xs" aria-label="Steps" p={0} m={0} style={{ listStyle: 'none' }}>
-        {ordered.map(row)}
+        {ordered.map((step) => row(step))}
       </Stack>
       {gates.length > 0 ? (
         <Stack gap="xs">
@@ -75,7 +75,7 @@ export function SheetSteps({
             m={0}
             style={{ listStyle: 'none' }}
           >
-            {gates.map(row)}
+            {gates.map((step) => row(step))}
           </Stack>
         </Stack>
       ) : null}
