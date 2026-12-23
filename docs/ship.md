@@ -76,3 +76,5 @@ Not done yet: signing the image (a later pull request) and a change to the platf
 - Never push to main, and never push, move or delete a `v*` tag.
 - Never skip or weaken a failing check to get a release out.
 - Changes to the workflows or this path need the owner's approval.
+
+Throwaway: docs-only path check.
