@@ -1438,9 +1438,9 @@ export interface GoalPerson {
   leftOn?: string;
 }
 /**
- * GoalNeighbour is the goal just before or just after one in its series.
+ * GoalNeighbor is the goal just before or just after one in its series.
  */
-export interface GoalNeighbour {
+export interface GoalNeighbor {
   id: number /* int64 */;
   title: string;
   /**
@@ -1460,12 +1460,12 @@ export interface GoalDetail extends Goal {
    * Before is the goal this one repeats or replaced; left out for the
    * first of a series.
    */
-  before?: GoalNeighbour;
+  before?: GoalNeighbor;
   /**
    * After is the goal that repeats or replaced this one; left out for the
    * newest.
    */
-  after?: GoalNeighbour;
+  after?: GoalNeighbor;
 }
 /**
  * GoalList is the answer of GET /goals.

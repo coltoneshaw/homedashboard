@@ -2462,7 +2462,7 @@
         "additionalProperties": false,
         "properties": {
           "after": {
-            "$ref": "#/components/schemas/GoalNeighbour"
+            "$ref": "#/components/schemas/GoalNeighbor"
           },
           "aggregate": {
             "enum": [
@@ -2483,7 +2483,7 @@
             "type": "string"
           },
           "before": {
-            "$ref": "#/components/schemas/GoalNeighbour"
+            "$ref": "#/components/schemas/GoalNeighbor"
           },
           "can": {
             "$ref": "#/components/schemas/GoalCan"
@@ -2943,7 +2943,7 @@
         ],
         "type": "object"
       },
-      "GoalNeighbour": {
+      "GoalNeighbor": {
         "additionalProperties": false,
         "properties": {
           "id": {
