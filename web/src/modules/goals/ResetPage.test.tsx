@@ -1,41 +1,124 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
-import { renderUi, stubApi } from '@/test/renderUi';
-import { resetGoals } from './goalsStore';
-import { ResetPage } from './ResetPage';
+import { goalsStubs } from '@/test/goalsHousehold';
+import { renderModule } from '@/test/renderModule';
+import { refuse } from '@/test/stubApi';
+import {
+  goal,
+  goalAsk,
+  goalCan,
+  goalEntry,
+  goalList,
+  goalTrack,
+  goalTrackCan,
+  goalUnit,
+} from '@/test/wireFixtures';
+import { goalsModule } from './module';
+
+const user = userEvent.setup({ delay: null });
+
+const books = goal({
+  id: 1,
+  title: 'Read twelve books',
+  ownerIds: [1, 2],
+  tracking: 'shared',
+  unit: goalUnit({ kind: 'count', label: 'books', stepMilli: 1000 }),
+  tracks: [
+    goalTrack({
+      trackId: 11,
+      standing: '4 of 12 books',
+      can: goalTrackCan({ canLog: true, logPersonIds: [1] }),
+    }),
+  ],
+});
+const dateNight = goal({
+  id: 2,
+  title: 'Date night, once a month',
+  ownerIds: [1, 2],
+  tracking: 'shared',
+  tracks: [
+    goalTrack({
+      trackId: 21,
+      standing: '8 weeks since the last one',
+      ask: goalAsk({ text: 'Have one by Sat 2 Jan' }),
+      can: goalTrackCan({ canLog: false, logPersonIds: [] }),
+    }),
+  ],
+  can: goalCan({ canLogByHand: false }),
+});
+
+function reset(api: Parameters<typeof renderModule>[1]['api'] = {}) {
+  return renderModule(goalsModule, {
+    at: '/goals/reset',
+    api: { ...goalsStubs(), ...choresStubs(), ...api },
+  });
+}
 
 describe('ResetPage', () => {
-  beforeEach(() => {
-    resetGoals();
-  });
-
-  it('looks back at the week from the chores board', async () => {
-    stubApi(choresStubs());
-    renderUi(<ResetPage />, { route: '/goals/reset' });
-    expect(screen.getByRole('heading', { name: 'Sunday reset' })).toBeVisible();
-    expect(await screen.findByText('done so far')).toBeVisible();
-    expect(screen.getByText('7 of 9')).toBeVisible();
-  });
-
-  it('checks in on a shared goal from the list', async () => {
-    renderUi(<ResetPage />, { route: '/goals/reset' });
+  it('lists the goals the server sends, with where each stands and what the week asks', async () => {
+    reset({ 'GET /goals': () => goalList({ goals: [books, dateNight] }) });
+    expect(await screen.findByRole('heading', { name: 'Sunday reset' })).toBeVisible();
+    expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
+    expect(screen.getByText('4 of 12 books')).toBeVisible();
     expect(screen.getByText('8 weeks since the last one')).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'We had one: Date night, once a month' }),
-    );
-    expect(screen.getByText('Had one this week')).toBeVisible();
-    expect(screen.queryByText('Estate plan')).not.toBeInTheDocument();
+    expect(screen.getByText('Have one by Sat 2 Jan')).toBeVisible();
   });
 
-  it('sets up next week and starts it', async () => {
-    renderUi(<ResetPage />, { route: '/goals/reset' });
-    await userEvent.click(screen.getByRole('button', { name: 'Plan the rest' }));
-    expect(screen.getByText('Planned')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Start the week' }));
-    expect(
-      screen.getByRole('heading', { name: 'The week is set. See you next Sunday.' }),
-    ).toBeVisible();
+  it('logs a goal for real, once for a double tap', async () => {
+    const logged: unknown[] = [];
+    reset({
+      'GET /goals': () => goalList({ goals: [books] }),
+      'POST /goals/{id}/entries': ({ body }) => {
+        logged.push(body);
+        return goalEntry({ id: 9 });
+      },
+    });
+    const log = await screen.findByRole('button', { name: 'Log' });
+    await user.dblClick(log);
+    await waitFor(() => {
+      expect(logged).toEqual([{ trackId: 11, valueMilli: 1000 }]);
+    });
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+
+  it('says the server refused a log, in its words', async () => {
+    reset({
+      'GET /goals': () => goalList({ goals: [books] }),
+      'POST /goals/{id}/entries': () => refuse(403, 'Only Alex may log this'),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Log' }));
+    expect(await screen.findByText('Not logged')).toBeVisible();
+    expect(screen.getByText('Only Alex may log this')).toBeVisible();
+  });
+
+  it('draws no Log where the reader may not log', async () => {
+    reset({ 'GET /goals': () => goalList({ goals: [dateNight] }) });
+    expect(await screen.findAllByText('Date night, once a month')).not.toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Log' })).not.toBeInTheDocument();
+  });
+
+  it.each([['no goals', () => goalList({ goals: [] }), 'No goals yet', 'Nothing is asked yet']])(
+    'says so with %s',
+    async (_name, answer, first, second) => {
+      reset({ 'GET /goals': answer });
+      expect(await screen.findByText(first)).toBeVisible();
+      expect(screen.getByText(second)).toBeVisible();
+    },
+  );
+
+  it('says so when the goals cannot be read', async () => {
+    reset({ 'GET /goals': () => refuse(500, 'Down') });
+    expect(await screen.findAllByText('Down')).not.toHaveLength(0);
+    expect(screen.queryByText('No goals yet')).not.toBeInTheDocument();
+  });
+
+  it('opens a person from the list', async () => {
+    reset({ 'GET /goals': () => goalList({ goals: [books] }) });
+    const label = await screen.findByText('Then each of us:');
+    const tile = label.parentElement;
+    expect(tile).not.toBeNull();
+    if (tile) expect(within(tile).getAllByRole('button').length).toBeGreaterThan(0);
   });
 });

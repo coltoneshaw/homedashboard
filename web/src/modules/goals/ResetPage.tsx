@@ -1,83 +1,98 @@
-import { Box, SimpleGrid, Group, Stack } from '@mantine/core';
-import { useState } from 'react';
+import { Group, SimpleGrid, Stack } from '@mantine/core';
 import { useNavigate } from 'react-router';
-import { Badge, Button, PersonAvatar, Text, Tile, Title } from '@/shared/ds';
+import { Badge, Button, Notice, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { Page, useFamily, WidgetSlot } from '@/shared/board';
-import { sampleNextWeek } from './resetFixtures';
-import { goalStanding } from './parts/goalProgress';
+import { QueryState } from '@/shared/ui/QueryState';
+import type { Goal } from '@/lib/wire';
+import { useGoalList } from './api/useGoalList';
 import { GoalStatus } from './parts/GoalStatus';
-import { wireOf } from './sampleWire';
-import { logLabel, useGoals } from './goalsStore';
+import { LogButton } from './parts/LogButton';
+import { trackOf } from './parts/trackOf';
 
 /**
-The Sunday reset: fifteen minutes, all together. Look back at the week,
-check in on each shared goal, and set up the week to come. Drafted on
-sample data: the jobs are the Chores module's own tile, the goals are the live
-ones, and "Start the week" only lasts while the app is open.
+One goal in the check-in: where it stands, how it is going, and Log when this
+reader may log it. Who may is the server's answer.
+*/
+function CheckIn({ goal }: { goal: Goal }) {
+  const track = trackOf(goal, undefined);
+  return (
+    <Group justify="space-between" gap="sm" align="flex-start" wrap="wrap">
+      <Stack gap={0} flex="1 1 auto" miw={0}>
+        <Text kind="strong" lineClamp={2}>
+          {goal.title}
+        </Text>
+        {track ? (
+          <Text tone="quiet" size="sm">
+            {track.standing}
+          </Text>
+        ) : null}
+      </Stack>
+      {track ? (
+        <Group gap="xs" wrap="wrap" align="flex-start">
+          <GoalStatus track={track} />
+          <LogButton goal={goal} track={track} />
+        </Group>
+      ) : null}
+    </Group>
+  );
+}
+
+/**
+What is asked of the family in the week to come, from each goal's own ask.
+*/
+function Asked({ goals }: { goals: readonly Goal[] }) {
+  const asks = goals
+    .map((goal) => ({ id: goal.id, title: goal.title, text: trackOf(goal, undefined)?.ask?.text }))
+    .filter((ask): ask is { id: number; title: string; text: string } => ask.text !== undefined);
+  if (asks.length === 0) return <Notice kind="empty" title="Nothing is asked yet" />;
+  return (
+    <Stack gap="sm">
+      {asks.map((ask) => (
+        <Tile key={ask.id}>
+          <Stack gap={0}>
+            <Text kind="strong" size="lg">
+              {ask.title}
+            </Text>
+            <Text tone="quiet">{ask.text}</Text>
+          </Stack>
+        </Tile>
+      ))}
+    </Stack>
+  );
+}
+
+/**
+The Sunday reset: fifteen minutes, all together. Look back at the week from the
+chores board, check in on each goal the server sends this reader, and see what
+the week to come asks.
 */
 export function ResetPage() {
   const { people: family } = useFamily();
   const navigate = useNavigate();
-  const { goals, log } = useGoals();
-  const [set, setSet] = useState<Readonly<Record<string, boolean>>>({});
-  const [isStarted, setIsStarted] = useState(false);
-
-  const shared = goals.filter(
-    (goal) =>
-      goal.ownerIds.length !== 1 &&
-      goal.isParentsOnly !== true &&
-      goal.isOnHome === true &&
-      goal.progress.kind !== 'group',
-  );
+  const query = useGoalList({ state: 'active' });
 
   return (
     <Page
       status={
-        <>
-          <Badge tone="plain" size="lg">
-            15 to 20 minutes, all together
-          </Badge>
-        </>
+        <Badge tone="plain" size="lg">
+          15 to 20 minutes, all together
+        </Badge>
       }
     >
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1}>
+      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="lg" flex={1} miw={0}>
         <Tile label="1 · How did last week go?" isRaised h="100%">
           <WidgetSlot widget="chores.week" isEmbedded />
-          <Text mt="auto" kind="strong">
-            {sampleNextWeek.streak}
-          </Text>
         </Tile>
         <Tile label="2 · Check in on goals" isRaised h="100%">
-          {shared.map((goal) => {
-            const label = logLabel(goal.progress);
-            return (
-              <Group key={goal.id} justify="space-between" gap="sm">
-                <Stack gap={0}>
-                  <Text kind="strong" lineClamp={1}>
-                    {goal.title}
-                  </Text>
-                  <Text tone="quiet" size="sm">
-                    {goalStanding(goal.progress)}
-                  </Text>
-                </Stack>
-                <Group gap="xs" wrap="nowrap">
-                  <GoalStatus track={wireOf(goal).track} />
-                  {label === undefined ? null : (
-                    <Button
-                      size="compact-md"
-                      kind="quiet"
-                      aria-label={`${label}: ${goal.title}`}
-                      onClick={() => {
-                        log(goal.id);
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  )}
-                </Group>
-              </Group>
-            );
-          })}
+          <QueryState query={query}>
+            {(list) =>
+              list.goals.length === 0 ? (
+                <Notice kind="empty" title="No goals yet" />
+              ) : (
+                list.goals.map((goal) => <CheckIn key={goal.id} goal={goal} />)
+              )
+            }
+          </QueryState>
           <Group mt="auto" gap="sm">
             <Text kind="strong">Then each of us:</Text>
             {family.map((person) => (
@@ -94,61 +109,17 @@ export function ResetPage() {
             ))}
           </Group>
         </Tile>
-        <Tile tone="sun" label="3 · Set up next week" isRaised h="100%">
-          {sampleNextWeek.items.map((item) => {
-            const isSet = set[item.id] ?? false;
-            return (
-              <Box key={item.id}>
-                <Tile>
-                  <Group justify="space-between" gap="sm">
-                    <Stack gap={0}>
-                      <Text kind="strong" size="lg">
-                        {item.title}
-                      </Text>
-                      <Text tone="quiet">{item.detail}</Text>
-                    </Stack>
-                    {isSet ? (
-                      <Badge tone="plain" size="lg">
-                        {item.done}
-                      </Badge>
-                    ) : (
-                      <Button
-                        onClick={() => {
-                          setSet((previous) => ({ ...previous, [item.id]: true }));
-                        }}
-                      >
-                        {item.action}
-                      </Button>
-                    )}
-                  </Group>
-                </Tile>
-              </Box>
-            );
-          })}
-          <Stack gap="xs" mt="auto">
-            {isStarted ? (
-              <>
-                <Title order={3}>The week is set. See you next Sunday.</Title>
-                <Button
-                  size="xl"
-                  onClick={() => {
-                    void navigate('/today');
-                  }}
-                >
-                  Go to Today
-                </Button>
-              </>
-            ) : (
-              <Button
-                size="xl"
-                onClick={() => {
-                  setIsStarted(true);
-                }}
-              >
-                Start the week
-              </Button>
-            )}
-          </Stack>
+        <Tile tone="sun" label="3 · The week to come" isRaised h="100%">
+          <QueryState query={query}>{(list) => <Asked goals={list.goals} />}</QueryState>
+          <Button
+            size="xl"
+            mt="auto"
+            onClick={() => {
+              void navigate('/today');
+            }}
+          >
+            Go to Today
+          </Button>
         </Tile>
       </SimpleGrid>
     </Page>
