@@ -11,6 +11,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/outside"
+	"github.com/coltoneshaw/homedashboard/internal/store"
 )
 
 // Seerr is the family's own request manager. Its API key is Seerr's one
@@ -68,7 +69,7 @@ func (s *Service) Integrations() []home.Integration {
 		Secrets: []home.Secret{{
 			Name: "API_KEY", Label: "API key", Help: "Seerr's API key, from Settings, General.",
 		}},
-		Hint:    hint,
+		Hint:    s.hint,
 		StandIn: &StandIn,
 		Fields: []home.Field{field, {
 			Key: fieldRequestUser, Label: "Seerr user for grown-ups' asks",
@@ -138,10 +139,43 @@ func check(ctx context.Context, conn *outside.Conn) error {
 }
 
 // hint says what is left to set once Seerr is connected: who asks are filed
-// as. While it is not connected the connection's own state speaks.
-func hint(settings map[string]string, state string) string {
-	if state != kit.IntegrationConnected || strings.TrimSpace(settings[fieldRequestUser]) != "" {
+// as. When that is set and a sync has gone through with no film in what it
+// kept, it says the key shows none. While it is not connected the
+// connection's own state speaks. It reads only what is kept.
+func (s *Service) hint(ctx context.Context, settings map[string]string, state string) string {
+	if state != kit.IntegrationConnected {
 		return ""
 	}
-	return "Asking is not set up. Pick who files asks."
+	if strings.TrimSpace(settings[fieldRequestUser]) == "" {
+		return "Asking is not set up. Pick who files asks."
+	}
+	if s.neverReadAFilm(ctx) {
+		return noFilmsHint
+	}
+	return ""
+}
+
+// noFilmsHint is what Admin says beside a Seerr that gave no film.
+const noFilmsHint = "Connected. Seerr shows this key no films."
+
+// neverReadAFilm is whether a real sync has read Seerr through (its shelf
+// has a time and no seeded film is left) and kept no film at all. A check
+// alone writes none of that, so it never counts.
+func (s *Service) neverReadAFilm(ctx context.Context) bool {
+	db := s.deps.DB
+	at, err := shelfTime(ctx, db, shelfNew)
+	if err != nil || at == nil {
+		return false
+	}
+	seeded, err := seededOn(ctx, db, shelfNew)
+	if err != nil || seeded {
+		return false
+	}
+	seeded, err = seededOn(ctx, db, stateHome)
+	if err != nil || seeded {
+		return false
+	}
+	has, err := store.QueryOne(ctx, db, "check for any read film", store.Value[bool], `
+SELECT EXISTS (SELECT 1 FROM movie_shelf_films) OR EXISTS (SELECT 1 FROM movie_seerr_films)`)
+	return err == nil && !has
 }

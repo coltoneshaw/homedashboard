@@ -88,7 +88,7 @@ func TestAClearAndATypingAtTheSameTimeNeverFail(t *testing.T) {
 			{http.MethodDelete, seerrSecret, nil},
 		})
 		for i, a := range answers {
-			if a.status != http.StatusNoContent {
+			if a.status != http.StatusOK {
 				t.Fatalf("round %d request %d: %d %s", round, i, a.status, a.body)
 			}
 		}

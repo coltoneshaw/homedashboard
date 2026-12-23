@@ -46,6 +46,7 @@ function show(overrides: Parameters<typeof integration>[0], writes: unknown[] = 
     },
     'DELETE /integrations/{key}/secrets/{name}': ({ path }) => {
       writes.push(['clear', path['name']]);
+      return kept;
     },
   });
   return renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });

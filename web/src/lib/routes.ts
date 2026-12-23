@@ -217,8 +217,8 @@ export interface Routes {
   'POST /integrations/{key}/check': { path: { key: string }; response: Integration };
   'GET /integrations/{key}/fields/{field}/choices': { path: { field: string; key: string }; response: IntegrationChoiceList };
   'GET /integrations/{key}/holds/{id}': { path: { id: string; key: string }; response: IntegrationHeldList };
-  'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: void };
-  'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: void };
+  'DELETE /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; response: Integration };
+  'PUT /integrations/{key}/secrets/{name}': { path: { key: string; name: string }; body: IntegrationSecretInput; response: Integration };
   'POST /integrations/{key}/sync': { path: { key: string }; response: Integration };
   'POST /integrations/{key}/test': { path: { key: string }; response: IntegrationTest };
   'GET /logs': { query?: { code?: string; kind?: string; level?: string; limit?: number; module?: string; q?: string; source?: 'api' | 'sync' | 'service'; subject?: string }; response: LogList };

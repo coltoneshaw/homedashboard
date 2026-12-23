@@ -103,8 +103,9 @@ func TestTheWallReadsAnImmichAlbumFromTheStandIn(t *testing.T) {
 	env := immichEnv(t, standIn.URL, immich.APIKey)
 	wall := env.AsDevice(t)
 
-	// Set up but not read yet: the wall still has the samples.
-	if got := immichState(t, env); got.State != "ready" {
+	// Set up and proved by the save, but not read yet: the wall still has
+	// the samples.
+	if got := immichState(t, env); got.State != "connected" {
 		t.Fatalf("after the address: %+v", got)
 	}
 	if got := photosAs(t, wall); got.State != "placeholder" {
@@ -447,6 +448,37 @@ func TestImmichKeyIsInNoLogNoticeOrResponseWhenACallFails(t *testing.T) {
 			said = append(said, logged.Bytes()...)
 			if bytes.Contains(said, []byte(immich.APIKey)) {
 				t.Errorf("the key reached a log line, notice or response")
+			}
+		})
+	}
+}
+
+// A connected Immich whose sync found the album and kept no photo says so. A
+// check alone never does, and an album with photos never does.
+func TestTheHintForAnImmichAlbumWithNoPhotos(t *testing.T) {
+	t.Parallel()
+	const hint = "Connected. That album has no photos."
+	cases := []struct {
+		name   string
+		album  string
+		synced bool
+		want   string
+	}{
+		{"checked only", "", false, ""},
+		{"synced, album with photos", "Dashboard", true, ""},
+		{"synced, empty album", "Nothing yet", true, hint},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			standIn := quickStandIn(t)
+			env := immichEnv(t, standIn.URL, immich.APIKey)
+			if tc.synced {
+				setAlbum(t, env, tc.album)
+				immichPost(t, env, "sync", http.StatusOK)
+			}
+			if got := immichState(t, env); got.State != "connected" || got.SetupHint != tc.want {
+				t.Fatalf("state %q hint %q, want %q", got.State, got.SetupHint, tc.want)
 			}
 		})
 	}
