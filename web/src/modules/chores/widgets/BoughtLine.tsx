@@ -4,11 +4,12 @@ import type { Redemption } from '@/lib/wire';
 import { useFamily, useNow } from '@/shared/board';
 import { Button, Callout, Text } from '@/shared/ds';
 import { useUndoRedemption } from '../api/useUndoRedemption';
-import { agoWords, isUndoable } from './shop';
+import { agoWords, byWords, isUndoable } from './shop';
 
 /**
 The last thing the family's stars got, as the server sent it: "Bought today",
-"Pick the movie, by Jo", what a spin won, or that it was given back. A buy
+"Pick the movie, by Jo" (or "for Fi, by Alex" when a parent chose it for
+her), what a spin won, or that it was given back. A buy
 can be taken back with Undo for a while.
 */
 export function BoughtLine({ last }: { last: Redemption }) {
@@ -24,13 +25,12 @@ export function BoughtLine({ last }: { last: Redemption }) {
   if (last.isRefunded) {
     return <Text tone="quiet">{`Given back: ${what}`}</Text>;
   }
-  const who = family.people.find((person) => person.id === last.personId)?.name;
   const when = agoWords(last.at, today, timezone);
   return (
     <Stack gap="xs">
       <Text tone="quiet">{`${last.kind === 'spin' ? 'Spun' : 'Bought'} ${when}`}</Text>
       <Group gap="sm" wrap="nowrap" justify="space-between">
-        <Text kind="strong">{who ? `${what}, by ${who}` : what}</Text>
+        <Text kind="strong">{`${what}${byWords(last, family.people)}`}</Text>
         {tried !== last.id && isUndoable(last, at) ? (
           <Button
             kind="quiet"
