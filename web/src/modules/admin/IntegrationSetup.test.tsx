@@ -197,7 +197,12 @@ describe('the one dialog', () => {
       name: 'Immich',
       state: 'needs_choice',
       fields: [
-        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({
+          key: 'url',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
         integrationField({
           key: 'album',
           label: 'Album',
@@ -221,7 +226,12 @@ describe('the one dialog', () => {
     show({
       state: 'connected',
       fields: [
-        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({
+          key: 'url',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
         integrationField({ key: 'album', label: 'Album name', value: 'Family' }),
       ],
     });
@@ -234,8 +244,13 @@ describe('the one dialog', () => {
     show({
       state: 'ready',
       fields: [
-        integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
-        integrationField({ key: 'publicUrl', label: 'Link address', value: '' }),
+        integrationField({
+          key: 'address',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
+        integrationField({ key: 'publicUrl', label: 'Link address', value: '', isLink: true }),
       ],
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -249,8 +264,18 @@ describe('the one dialog', () => {
     show({
       state: 'ready',
       fields: [
-        integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
-        integrationField({ key: 'publicUrl', label: 'Link address', value: 'https://b.test' }),
+        integrationField({
+          key: 'address',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
+        integrationField({
+          key: 'publicUrl',
+          label: 'Link address',
+          value: 'https://b.test',
+          isLink: true,
+        }),
       ],
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
@@ -436,8 +461,13 @@ describe('what the dialog keeps and sends', () => {
       {
         state: 'connected',
         fields: [
-          integrationField({ key: 'address', label: 'Address', value: 'https://a.test' }),
-          integrationField({ key: 'publicUrl', label: 'Link address', value: '' }),
+          integrationField({
+            key: 'address',
+            label: 'Address',
+            value: 'https://a.test',
+            isAddress: true,
+          }),
+          integrationField({ key: 'publicUrl', label: 'Link address', value: '', isLink: true }),
           integrationField({
             key: 'pick',
             label: 'A pick',
@@ -548,9 +578,15 @@ async function open() {
 
 describe('a pick the server wants saved alone', () => {
   const asks = [
-    integrationField({ key: 'address', label: 'Seerr address', value: 'https://a.test' }),
+    integrationField({
+      key: 'address',
+      label: 'Seerr address',
+      value: 'https://a.test',
+      isAddress: true,
+    }),
     integrationField({
       key: 'request_user_id',
+      isPickedAlone: true,
       label: 'Who files asks',
       kind: 'choice',
       value: '',
@@ -714,7 +750,7 @@ describe('Test', () => {
 });
 
 describe('a key that is set', () => {
-  const setKey = integrationSecret({
+  const keptKey = integrationSecret({
     label: 'API key',
     isSet: true,
     source: 'typed',
@@ -723,7 +759,7 @@ describe('a key that is set', () => {
   });
 
   it('has its line and Replace, no empty box and no star', async () => {
-    show({ state: 'connected', secrets: [setKey] });
+    show({ state: 'connected', secrets: [keptKey] });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
     expect(dialog.getByText('API key: Set Dec 23 by Alex')).toBeVisible();
@@ -747,8 +783,15 @@ describe('a key that is set', () => {
   it('shows the box at once when the address changes', async () => {
     show({
       state: 'connected',
-      fields: [integrationField({ key: 'url', label: 'Address', value: 'https://a.test' })],
-      secrets: [setKey],
+      fields: [
+        integrationField({
+          key: 'url',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
+      ],
+      secrets: [keptKey],
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
@@ -758,7 +801,7 @@ describe('a key that is set', () => {
 });
 
 describe('after a save', () => {
-  const setKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
+  const keptKey = integrationSecret({ label: 'API key', isSet: true, source: 'typed' });
 
   it.each([
     { case: 'a new key', change: 'key', checked: true },
@@ -768,10 +811,15 @@ describe('after a save', () => {
     show({
       state: 'ready',
       fields: [
-        integrationField({ key: 'url', label: 'Address', value: 'https://a.test' }),
+        integrationField({
+          key: 'url',
+          label: 'Address',
+          value: 'https://a.test',
+          isAddress: true,
+        }),
         integrationField({ key: 'note', label: 'Note', value: 'a' }),
       ],
-      secrets: [setKey],
+      secrets: [keptKey],
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Edit Home Assistant' }));
@@ -794,10 +842,6 @@ describe('after a save', () => {
   });
 
   it('says Checking... while the test runs, then the answer, and never Not tried yet after', async () => {
-    let finish: () => void = () => undefined;
-    const answered = new Promise<void>((resolve) => {
-      finish = resolve;
-    });
     let state: 'ready' | 'connected' = 'ready';
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -806,7 +850,8 @@ describe('after a save', () => {
       }),
       'PUT /integrations/{key}': () => integration({ state, secrets: [integrationSecret()] }),
       'POST /integrations/{key}/test': async () => {
-        await answered;
+        // The check takes a moment, so the card has to say so meanwhile.
+        await new Promise((resolve) => setTimeout(resolve, 300));
         state = 'connected';
         return integrationTest();
       },
@@ -817,9 +862,8 @@ describe('after a save', () => {
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     const card = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
-    expect((await card.findAllByText('Checking...')).length).toBeGreaterThan(0);
+    expect(await card.findAllByText('Checking...')).not.toHaveLength(0);
     expect(card.queryByText('Not tried yet')).toBeNull();
-    finish();
     expect(await card.findByText('Connected')).toBeVisible();
     expect(card.queryByText('Checking...')).toBeNull();
   });
@@ -852,11 +896,7 @@ describe('after a save', () => {
       'PUT /integrations/{key}': () => integration({ state: 'ready' }),
       'POST /integrations/{key}/test': () => refuse(429, 'Tested a moment ago. Try again soon.'),
     });
-    await userEvent.click(
-      await screen
-        .findByRole('button', { name: 'Set up' })
-        .catch(() => screen.findByRole('button', { name: 'Edit' })),
-    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const dialog = within(await screen.findByRole('dialog'));
     await userEvent.type(dialog.getByLabelText(/API key/), TYPED);
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));

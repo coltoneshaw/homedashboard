@@ -341,11 +341,6 @@ function Actions({
           {said}
         </Text>
       ) : null}
-      {test.isPending ? (
-        <Text size="sm" tone="quiet" role="status">
-          Checking...
-        </Text>
-      ) : null}
       {found && !test.isPending && found.tone !== 'error' ? (
         <Text size="sm" tone={found.tone === 'success' ? 'quiet' : 'attention'} role="status">
           {found.words}
@@ -427,6 +422,13 @@ function IntegrationRow({
     cameBack === undefined || (cameBack === 'done' && !doesServerAgree)
       ? undefined
       : connectWords[cameBack];
+  // A new key or address is tried at once, so the card never waits on a press
+  // of Test to say whether it works. The one place the screen asks for that:
+  // it goes when the server's answer to the save carries the fresh state.
+  const afterSave = (isCheckNeeded: boolean) => {
+    setSavedAt(integration.state);
+    if (isCheckNeeded) test.mutate(integration.key);
+  };
   const connect = (personId: number) => {
     if (authorize.isPending) return;
     authorize.mutate(
@@ -492,12 +494,7 @@ function IntegrationRow({
             isConnecting={authorize.isPending}
             canConnect={canConnect}
             onCleared={setCleared}
-            onSaved={(isCheckNeeded) => {
-              setSavedAt(integration.state);
-              // A new key or address is tried at once, so the card never waits
-              // on a press of Test to say whether it works.
-              if (isCheckNeeded) test.mutate(integration.key);
-            }}
+            onSaved={afterSave}
             test={test}
             error={authorize.error?.message}
           />

@@ -497,7 +497,8 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
     value: 'http://ha.local:8123',
     isRequired: true,
     isLink: false,
-    isAddress: false,
+    // The address is the field the server names; no other setting is.
+    isAddress: (overrides.key ?? 'url') === 'url',
     isPickedAlone: false,
     kind: 'text',
     ...overrides,

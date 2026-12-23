@@ -11,26 +11,12 @@ import { useAllIntegrationChoices, useClearSecret, useSetIntegration } from './u
 // The longest a key may be: what the server takes.
 const KEY_LIMIT = 4096;
 
-// The field that is where a link to the system opens, when it is not the
-// address the server calls. Hidden until it differs or a parent asks for it.
-// The backend's `isLink` flag on a field replaces this constant when it lands.
-const LINK_FIELD = 'publicUrl';
-
 // Fields a pick step on the card owns, by the integration whose card draws
 // the pick: the dialog does not draw them, and a pick is refused in the same
 // save as an address or a key. Only the place that draws a pick may hide its
-// field. A flag on the field from the server replaces this table.
+// field. The server has no flag for it: the card step owns it.
 const PICKED_ON_THE_CARD: Record<string, ReadonlySet<string>> = {
   immich: new Set([ALBUM]),
-};
-
-// Fields the server checks against the connection as it was kept, so it
-// refuses them in the same save as a key or a new address: they are saved
-// alone, in a second write. The `isPickedAlone` flag on a field from the
-// server replaces this table.
-const PICKED_ALONE: Record<string, ReadonlySet<string>> = {
-  immich: new Set([ALBUM]),
-  seerr: new Set(['request_user_id', 'kids_request_user_id']),
 };
 
 // Said on a field picked alone while the connection is not made yet.
@@ -61,7 +47,8 @@ function stateOf(
 }
 
 function settingField(field: IntegrationField, isLinkShown: boolean): FormField<Draft> | undefined {
-  if (!isLinkShown && field.key === LINK_FIELD) return undefined;
+  // The link address is hidden until it differs or a parent asks for it.
+  if (!isLinkShown && field.isLink) return undefined;
   return {
     kind: 'text',
     key: field.key,
@@ -89,8 +76,7 @@ export function IntegrationSetup({
   const family = useFamily();
   const nameOf = (personId: number) => family.people.find((person) => person.id === personId)?.name;
   const picked = PICKED_ON_THE_CARD[integration.key];
-  const alone = PICKED_ALONE[integration.key];
-  const isAlone = (key: string) => alone?.has(key) ?? false;
+  const isAlone = (key: string) => integration.fields.some((f) => f.key === key && f.isPickedAlone);
   // The connection is made once it is set up: a picker can ask for its list.
   const isConnected = integration.state !== 'needs_setup' && integration.state !== 'planned';
   // A key set by a person has no box until Replace is pressed.
@@ -113,16 +99,20 @@ export function IntegrationSetup({
   );
   const kept: Draft = Object.fromEntries(integration.fields.map((f) => [f.key, f.value]));
   const [draft = kept, setDraft] = useState<Draft>();
-  const address = integration.fields.find((f) => f.kind === 'text' && f.key !== LINK_FIELD);
-  const link = integration.fields.find((f) => f.key === LINK_FIELD);
+  const address = integration.fields.find((f) => f.kind === 'text' && !f.isLink);
+  const link = integration.fields.find((f) => f.isLink);
   const isLinkShown =
     isLinkAsked ||
     (link !== undefined && link.value !== '' && link.value !== (address?.value ?? ''));
   // Typing keys is off for the whole integration: said once, no inputs.
   const isOff = integration.secrets.length > 0 && !integration.canTypeSecrets;
 
+  const hasTypedKey = integration.secrets.some(
+    (secret) => secret.canType && (draft[secretKey(secret.name)] ?? '') !== '',
+  );
+  // The server says which setting is the address: changing it clears typed keys.
   const isAddressChanged = integration.fields.some(
-    (f) => f.kind === 'text' && f.key !== LINK_FIELD && (draft[f.key] ?? f.value) !== f.value,
+    (f) => f.isAddress && (draft[f.key] ?? f.value) !== f.value,
   );
   // A list that could not be had says so on its own field.
   const listErrors: Record<string, string> = {};
@@ -259,6 +249,11 @@ export function IntegrationSetup({
           onSubmit={save}
         >
           <Stack gap="xs">
+            {set.isPending && (isAddressChanged || hasTypedKey) ? (
+              <Text size="sm" tone="quiet" role="status">
+                Checking...
+              </Text>
+            ) : null}
             {integration.secrets
               .filter((secret) => secret.source === 'typed' && secret.isSet)
               .filter((secret) => isAddressChanged && (draft[secretKey(secret.name)] ?? '') === '')
@@ -291,7 +286,7 @@ export function IntegrationSetup({
                     {secret.label}: {stateOf(secret, timezone, nameOf)}
                   </Text>
                   <Group gap="xs">
-                    {replacing.includes(secret.name) || isAddressChanged ? null : (
+                    {isAddressChanged || replacing.includes(secret.name) ? null : (
                       <Button
                         kind="quiet"
                         size="compact-sm"
