@@ -1,8 +1,7 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
-import { use } from 'react';
-import { useElementSize } from '@mantine/hooks';
+import { useNavigate } from 'react-router';
 import type { TileSize } from '@/shared/ds';
-import { Badge, Panel, PersonAvatar, pick, Text, Tile, TileFrameContext, Title } from '@/shared/ds';
+import { Badge, FitList, Panel, PersonAvatar, pick, Text, Tile, Title } from '@/shared/ds';
 import { daySpan, weekdayName } from '@/lib/dates';
 import type { ChoreItem, ChoresBoard, ChorePerson } from '@/lib/wire';
 import { useFamily } from '@/shared/board';
@@ -145,27 +144,9 @@ function Faces({ rows }: { rows: readonly Row[] }) {
   );
 }
 
-/**
-The heights, in rem, a 2x2 tile needs for each part after the grid: the open jobs, a fourth of them, then the two closing lines. Embedded in another screen it has all the room it needs.
-*/
-const needs = { open: 23.2, closing: 27, fourth: 29.3 } as const;
-
-function roomFor(height: number | undefined) {
-  if (height === undefined) return { open: true, closing: true, fourth: true };
-  const rem =
-    height / Number(getComputedStyle(document.documentElement).fontSize.replace('px', ''));
-  return {
-    open: rem === 0 || rem >= needs.open,
-    closing: rem === 0 || rem >= needs.closing,
-    fourth: rem === 0 || rem >= needs.fourth,
-  };
-}
-
 function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
   const { people } = useFamily();
-  const isEmbedded = use(TileFrameContext)?.isEmbedded === true;
-  const { ref, height } = useElementSize();
-  const room = roomFor(isEmbedded ? undefined : height);
+  const navigate = useNavigate();
   const rows: Row[] = board.people
     .map((chores) => ({
       chores,
@@ -203,7 +184,7 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
       ) : null}
       {size === '2x1' ? <Rows rows={rows} /> : null}
       {size === '2x2' ? (
-        <Box ref={ref} flex={1} mih={0} style={{ overflow: 'hidden' }}>
+        <Stack gap="md" flex={1} mih={0}>
           <Stack gap="md">
             <Group justify="space-between" align="baseline" wrap="wrap">
               <Group align="baseline" gap="sm" wrap="nowrap">
@@ -213,33 +194,40 @@ function WeekView({ board, size }: { board: ChoresBoard; size: TileSize }) {
               <Badge tone="family" size="lg">{`${family.starsThisWeek} ★ to the bank`}</Badge>
             </Group>
             <Grid board={board} rows={rows} />
-            {open.length > 0 && room.open ? (
-              <Stack gap="xs">
-                <Text size="sm" kind="strong">
-                  Still open this week
-                </Text>
-                {open.slice(0, room.fourth ? 4 : 3).map(({ row, job }) => (
-                  <Group key={`${row.id}-${job.id}`} wrap="nowrap" gap="sm">
-                    <PersonAvatar name={row.name} color={row.color} size="sm" />
-                    <Text flex={1} miw={0}>
-                      {job.title}
-                    </Text>
-                    <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
-                    <Badge tone="family">{`${job.stars} ★`}</Badge>
-                  </Group>
-                ))}
-              </Stack>
-            ) : null}
-            {room.closing ? (
-              <Stack gap="xs">
-                {left ? (
-                  <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
-                ) : null}
-                <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
-              </Stack>
+            {/* The closing lines sit above the open jobs, which show as many as fit under them. */}
+            <Stack gap="xs">
+              {left ? (
+                <Text>{`Most left: ${left.name}, ${left.chores.leftThisWeek} of ${left.chores.dueSoFar}`}</Text>
+              ) : null}
+              <Text>{`Last week the family added ${family.starsLastWeek} ★`}</Text>
+            </Stack>
+            {open.length > 0 ? (
+              <Text size="sm" kind="strong">
+                Still open this week
+              </Text>
             ) : null}
           </Stack>
-        </Box>
+          <FitList
+            label="Still open this week"
+            noun="open jobs"
+            items={open}
+            onMore={() => {
+              void navigate('/chores');
+            }}
+            keyOf={({ row, job }) => `${row.id}-${job.id}`}
+          >
+            {({ row, job }) => (
+              <Group wrap="nowrap" gap="sm">
+                <PersonAvatar name={row.name} color={row.color} size="sm" />
+                <Text flex={1} miw={0}>
+                  {job.title}
+                </Text>
+                <Text size="sm">{job.cadence === 'monthly' ? 'This month' : 'This week'}</Text>
+                <Badge tone="family">{`${job.stars} ★`}</Badge>
+              </Group>
+            )}
+          </FitList>
+        </Stack>
       ) : null}
     </Tile>
   );

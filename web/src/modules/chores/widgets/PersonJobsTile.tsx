@@ -1,5 +1,5 @@
 import { Box, Group, Progress, Stack } from '@mantine/core';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import type { ChorePerson } from '@/lib/wire';
 import { shortDay } from '@/lib/dates';
 import type { WidgetProperties } from '@/shared/board';
@@ -12,8 +12,7 @@ import {
   Tile,
   Title,
   personColours,
-  MoreLine,
-  useFitting,
+  FitList,
   tileSpan,
 } from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
@@ -82,12 +81,9 @@ function Head({
 /**
 The 1x1 view: how many of the jobs due so far are done, and what is still to do, as many as fit.
 */
-function Glance({ person }: { person: ChorePerson }) {
+function Glance({ person, onMore }: { person: ChorePerson; onMore?: () => void }) {
   const open = person.jobs.filter((job) => !job.isDone);
   const percent = person.dueSoFar === 0 ? 0 : (person.doneSoFar / person.dueSoFar) * 100;
-  const { ref, shown } = useFitting<HTMLDivElement>(1, open.map((job) => job.id).join('|'));
-  const count = shown ?? open.length;
-  const more = open.length - count;
   return (
     <>
       <Stack gap="xs" justify="center">
@@ -100,14 +96,16 @@ function Glance({ person }: { person: ChorePerson }) {
       <Text size="sm" tone="quiet">
         {open.length === 0 ? 'All done' : 'Still to do'}
       </Text>
-      <Stack ref={ref} gap={0} flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
-        {open.slice(0, count).map((job) => (
-          <Text key={job.id} kind="strong">
-            {job.title}
-          </Text>
-        ))}
-        {more > 0 ? <MoreLine count={more} /> : null}
-      </Stack>
+      <FitList
+        label="Still to do"
+        noun="jobs to do"
+        items={open}
+        keyOf={(job) => String(job.id)}
+        isTight
+        {...(onMore ? { onMore } : {})}
+      >
+        {(job) => <Text kind="strong">{job.title}</Text>}
+      </FitList>
     </>
   );
 }
@@ -170,29 +168,29 @@ function JobList({
   person,
   rows,
   onTick,
-}: Pick<PersonJobsProperties, 'person' | 'onTick'> & { rows: number }) {
+  onMore,
+}: Pick<PersonJobsProperties, 'person' | 'onTick'> & { rows: number; onMore?: () => void }) {
+  if (person.jobs.length === 0) return <Text tone="quiet">No jobs this week</Text>;
   // As many jobs as the tile has room for, then how many were left out.
-  const { ref, shown: fitted } = useFitting<HTMLDivElement>(
-    1,
-    person.jobs.map((job) => `${job.id}${job.isDone ? 'd' : ''}`).join('|'),
-  );
-  const count = fitted ?? person.jobs.length;
-  const more = person.jobs.length - count;
   return (
-    <Stack ref={ref} gap="xs" flex={1} mih={0} miw={0} style={{ overflow: 'hidden' }}>
-      {person.jobs.slice(0, count).map((job) => (
+    <FitList
+      label="Jobs"
+      noun="jobs"
+      items={person.jobs}
+      keyOf={(job) => String(job.id)}
+      signature={person.jobs.map((job) => (job.isDone ? 'd' : '')).join(',')}
+      {...(onMore ? { onMore } : {})}
+    >
+      {(job) => (
         <JobRow
-          key={job.id}
           job={job}
           size={rows > 1 ? 'lg' : 'md'}
           onTick={(isDone) => {
             onTick(job.id, isDone);
           }}
         />
-      ))}
-      {more > 0 ? <MoreLine count={more} /> : null}
-      {person.jobs.length === 0 ? <Text tone="quiet">No jobs this week</Text> : null}
-    </Stack>
+      )}
+    </FitList>
   );
 }
 
@@ -208,6 +206,15 @@ function PersonJobs({
 }: PersonJobsProperties) {
   const { cols, rows } = tileSpan(size);
   const isGlance = cols === 1;
+  const navigate = useNavigate();
+  // "+N more" opens the person's own page, where every job is, when the reader may.
+  const more = href
+    ? {
+        onMore: () => {
+          void navigate(href);
+        },
+      }
+    : {};
   return (
     <Tile color={color} name={`${name}'s jobs`}>
       <Head name={name} color={color} person={person} href={href} isAddable={isAddable} />
@@ -217,9 +224,9 @@ function PersonJobs({
         </Callout>
       ) : null}
       {isGlance ? (
-        <Glance person={person} />
+        <Glance person={person} {...more} />
       ) : (
-        <JobList person={person} rows={rows} onTick={onTick} />
+        <JobList person={person} rows={rows} onTick={onTick} {...more} />
       )}
       {rows > 1 && cols > 1 ? <Summary person={person} /> : null}
     </Tile>

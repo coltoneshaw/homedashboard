@@ -1,0 +1,7 @@
+/* A line that opens the rest is as tall as a finger needs; its lane sits in the middle. */
+.button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--wall-touch);
+}

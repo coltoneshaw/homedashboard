@@ -1,0 +1,33 @@
+/* The list takes the room its tile has left: the clipped rows, then the line under them. */
+.list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--mantine-spacing-xs);
+}
+
+/* A row sizes itself by the room the list has (a container), not by the screen. */
+.rows,
+.cards {
+  container-type: inline-size;
+}
+
+/* One row under another. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+}
+
+.rows[data-tight] {
+  gap: 0;
+}
+
+/* Cards side by side, as many across as fit. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+  gap: var(--mantine-spacing-sm);
+}

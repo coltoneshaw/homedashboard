@@ -27,13 +27,23 @@ out. `signature` changes when what is drawn does, so the fit is worked out again
 `hasMore` says whether the caller draws a "+N more" line (MoreLine): if so one
 place is held back for it and at least one thing is kept. If not, nothing is
 held back and none may fit, so nothing is ever cut.
+
+`isBoxed` is FitList's way: the box is `fit.room` in a list that draws the
+"+N more" line after the box, outside it, so the line is never clipped. Then a
+height of 0 is no room rather than no height given, the line is checked
+against the list's foot, the list (not the box, which gives the line its
+room) is watched for a new size, and none may be kept: with room for no
+thing the line shows alone.
 */
 export function useFitting<Element extends HTMLElement>(
   levels: number,
   signature: string,
   hasMore = true,
+  isBoxed = false,
 ) {
   const reference = useRef<Element>(null);
+  // The fewest things kept beside a "+N more" line.
+  const least = isBoxed ? 0 : 1;
   const [state, setFit] = useState<Fit>({ signature, level: 0, shown: null });
   // What is drawn changed: start again, measuring everything.
   const fit: Fit = state.signature === signature ? state : { signature, level: 0, shown: null };
@@ -41,13 +51,14 @@ export function useFitting<Element extends HTMLElement>(
   useLayoutEffect(() => {
     const box = reference.current;
     if (!box) return undefined;
+    const watched = (isBoxed ? box.parentElement : null) ?? box;
     const observer = new ResizeObserver(() => {
-      const now = `${box.clientWidth}x${box.clientHeight}`;
+      const now = `${watched.clientWidth}x${watched.clientHeight}`;
       if (now === size.current) return;
       size.current = now;
       setFit({ signature, level: 0, shown: null });
     });
-    observer.observe(box);
+    observer.observe(watched);
     const stop = afterFonts(() => {
       setFit({ signature, level: 0, shown: null });
     });
@@ -55,7 +66,7 @@ export function useFitting<Element extends HTMLElement>(
       observer.disconnect();
       stop();
     };
-  }, [signature]);
+  }, [isBoxed, signature]);
   useLayoutEffect(() => {
     const box = reference.current;
     if (!box || fit.shown !== null) return;
@@ -66,7 +77,7 @@ export function useFitting<Element extends HTMLElement>(
     const room = box.clientHeight;
     const top = box.getBoundingClientRect().top;
     const fitting =
-      room === 0
+      room === 0 && !isBoxed
         ? things.length
         : things.filter((element) => element.getBoundingClientRect().bottom - top <= room + 1)
             .length;
@@ -77,33 +88,40 @@ export function useFitting<Element extends HTMLElement>(
       setFit({
         signature,
         level: fit.level,
-        shown: hasMore ? Math.max(1, fitting) : fitting,
+        shown: hasMore ? Math.max(least, fitting) : fitting,
         isChecked: !hasMore,
       });
-  }, [fit.level, fit.shown, fit.signature, hasMore, levels, signature]);
+  }, [fit.level, fit.shown, fit.signature, hasMore, isBoxed, least, levels, signature]);
   // The line that says how many are left out takes room too: where it does not
   // fit under the rows shown, one row gives way to it, and not before.
   const { level, shown, isChecked } = fit;
   useLayoutEffect(() => {
     const box = reference.current;
     if (!box || shown === null || isChecked) return;
-    const line = box.querySelector<HTMLElement>(':scope > [data-more]');
+    const after = box.nextElementSibling;
+    const line =
+      isBoxed && after instanceof HTMLElement && after.dataset['more'] !== undefined
+        ? after
+        : box.querySelector<HTMLElement>(':scope > [data-more]');
     const room = box.clientHeight;
     const top = box.getBoundingClientRect().top;
+    // Outside the box, the line has to end inside the list.
+    const foot =
+      isBoxed && box.parentElement ? box.parentElement.getBoundingClientRect().bottom : top + room;
     // The last row drawn and the line both end inside the box: a row is whole or not drawn.
     const last = [...box.children].findLast(
       (element) => element instanceof HTMLElement && element.dataset['more'] === undefined,
     );
-    const isLastWhole =
-      !last || room === 0 || last.getBoundingClientRect().bottom - top <= room + 1;
+    const isUnsized = room === 0 && !isBoxed;
+    const isLastWhole = !last || isUnsized || last.getBoundingClientRect().bottom - top <= room + 1;
     const isRoomy =
-      isLastWhole && (!line || room === 0 || line.getBoundingClientRect().bottom - top <= room + 1);
+      isLastWhole && (!line || isUnsized || line.getBoundingClientRect().bottom <= foot + 1);
     setFit(
-      isRoomy || shown <= 1
+      isRoomy || shown <= least
         ? { signature, level, shown, isChecked: true }
         : { signature, level, shown: shown - 1 },
     );
-  }, [level, shown, isChecked, signature]);
+  }, [level, shown, isChecked, isBoxed, least, signature]);
   // Once settled, a row that changes height on its own (a font arriving, a name
   // wrapping) without the box changing measures everything again.
   useLayoutEffect(() => {

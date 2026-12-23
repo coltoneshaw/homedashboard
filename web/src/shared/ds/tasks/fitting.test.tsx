@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderUi } from '@/test/renderUi';
 import { PersonCard } from '../people/PersonCard';
-import { TaskListBlock } from './TaskListBlock';
 
 /*
 jsdom has no layout. Every box is `box` tall and the nth child of a box is 40
@@ -54,19 +53,7 @@ function expectRows(shown: string[], more: string | null) {
   else expect(screen.queryByText(/more$/)).toBeNull();
 }
 
-describe('lists on Today that fit their tile', () => {
-  it.each(sizes)('Up for grabs in $box shows $shown and $more', ({ box, shown, more }) => {
-    layout(box);
-    renderUi(
-      <TaskListBlock
-        kind="grabs"
-        tasks={todos.map((todo) => ({ ...todo, stars: 1 }))}
-        onToggle={vi.fn()}
-      />,
-    );
-    expectRows(shown, more);
-  });
-
+describe('a person card on Today fits its tile', () => {
   it.each(sizes)('a person card in $box shows $shown and $more', ({ box, shown, more }) => {
     layout(box);
     renderUi(<PersonCard name="Fi" color="green" todos={todos} onToggle={vi.fn()} />);

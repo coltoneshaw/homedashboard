@@ -3,14 +3,13 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import type { ChoreItem, ChorePerson, ChoresBoard } from '@/lib/wire';
 import type { TileSize } from '@/shared/ds';
-import { Callout, MoreLine, pick, Text, Tile, Title, useFitting } from '@/shared/ds';
+import { Callout, FitList, Text, Tile, Title } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useTickChore } from '../api/useTickChore';
 import { useUntickChore } from '../api/useUntickChore';
 import { GrabRow } from '../parts/GrabRow';
 import { JobRow } from '../parts/JobRow';
 import { periodWords, splitJobs } from './mineJobs';
-import classes from './rows.module.css';
 import { useMine, useTileSize } from './useMine';
 
 interface Taps {
@@ -33,32 +32,23 @@ Rows that take the room the tile has left: as many as fit, then "+N more" to the
 */
 function Fitted({ entries }: { entries: readonly Entry[] }) {
   const navigate = useNavigate();
-  const { ref, shown } = useFitting<HTMLDivElement>(1, entries.map((entry) => entry.key).join('|'));
-  const count = shown ?? entries.length;
   return (
-    <Stack
-      ref={ref}
-      gap="xs"
-      flex={1}
-      mih={0}
-      className={pick(classes, 'rows')}
-      style={{ overflow: 'hidden' }}
+    <FitList
+      label="Jobs"
+      noun="jobs"
+      items={entries}
+      keyOf={(entry) => entry.key}
+      onMore={() => {
+        void navigate('/chores');
+      }}
     >
-      {entries.slice(0, count).map((entry) => (
-        <Stack key={entry.key} gap="xs">
+      {(entry) => (
+        <Stack gap="xs">
           {entry.heading ? <Text kind="label">{entry.heading}</Text> : null}
           {entry.node}
         </Stack>
-      ))}
-      {count < entries.length ? (
-        <MoreLine
-          count={entries.length - count}
-          onOpen={() => {
-            void navigate('/chores');
-          }}
-        />
-      ) : null}
-    </Stack>
+      )}
+    </FitList>
   );
 }
 

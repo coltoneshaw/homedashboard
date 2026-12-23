@@ -1,7 +1,19 @@
 import { Box, Stack } from '@mantine/core';
+import { useState } from 'react';
 import { OffBoard, useFamily, useNow, useOpenSheet, WidgetTile } from '@/shared/board';
 import type { WidgetProperties } from '@/shared/board';
-import { Badge, Button, PaceBar, RewardTile, Text, Title, pick, tileSpan } from '@/shared/ds';
+import {
+  Badge,
+  Button,
+  Dialog,
+  FitList,
+  PaceBar,
+  RewardTile,
+  Text,
+  Title,
+  pick,
+  tileSpan,
+} from '@/shared/ds';
 import type { TileSize } from '@/shared/ds';
 import type { RewardGot, RewardShop } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
@@ -34,6 +46,10 @@ interface ShopViewProperties {
   at: number;
   onBuy: (offer: { rewardId: number; title: string; cost: number }) => void;
   onSpin: () => void;
+  /**
+  Opens the whole shop, when the tile shows only some of it.
+  */
+  onMore: () => void;
 }
 
 function offersOf(
@@ -77,6 +93,34 @@ function lastGotWords(
   const who = people.find((person) => person.id === got.personId)?.name;
   const when = `Last got ${agoWords(got.at, today, timezone)}`;
   return who ? `${when}, ${who} chose` : when;
+}
+
+/**
+One offer as a row: its name, its cost, and Get it or how many more stars.
+*/
+function OfferRow({ offer }: { offer: Offer }) {
+  return (
+    <Box className={pick(classes, 'row')}>
+      <Text kind="strong" truncate>
+        {offer.title}
+      </Text>
+      <Badge tone="family">{`${String(offer.cost)} ★`}</Badge>
+      <Box className={pick(classes, 'end')}>
+        {offer.starsToGo > 0 ? (
+          <Text tone="quiet" size="sm">{`${String(offer.starsToGo)} more ★`}</Text>
+        ) : (
+          <Button
+            kind="family"
+            size="compact-md"
+            onClick={offer.get}
+            aria-label={`Get it: ${offer.title}`}
+          >
+            Get it
+          </Button>
+        )}
+      </Box>
+    </Box>
+  );
 }
 
 /**
@@ -124,30 +168,16 @@ function ShopView(properties: ShopViewProperties) {
     const isRecent = last !== undefined && isUndoable(last, at);
     return (
       <Box className={pick(classes, 'root')}>
-        <Box className={pick(classes, 'scroll')}>
-          {offers.map((offer) => (
-            <Box key={offer.key} className={pick(classes, 'row')}>
-              <Text kind="strong" truncate>
-                {offer.title}
-              </Text>
-              <Badge tone="family">{`${String(offer.cost)} ★`}</Badge>
-              <Box className={pick(classes, 'end')}>
-                {offer.starsToGo > 0 ? (
-                  <Text tone="quiet" size="sm">{`${String(offer.starsToGo)} more ★`}</Text>
-                ) : (
-                  <Button
-                    kind="family"
-                    size="compact-md"
-                    onClick={offer.get}
-                    aria-label={`Get it: ${offer.title}`}
-                  >
-                    Get it
-                  </Button>
-                )}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+        <FitList
+          label="Rewards"
+          noun="rewards"
+          items={offers}
+          keyOf={(offer) => offer.key}
+          onMore={properties.onMore}
+          signature={offers.map((offer) => offer.starsToGo).join(',')}
+        >
+          {(offer) => <OfferRow offer={offer} />}
+        </FitList>
         {isRecent ? <BoughtLine last={last} /> : null}
       </Box>
     );
@@ -155,21 +185,31 @@ function ShopView(properties: ShopViewProperties) {
 
   return (
     <Box className={pick(classes, 'root')}>
-      <Box className={pick(classes, 'scroll')}>
-        <Box className={pick(classes, 'cards')}>
-          {offers.map((offer) => (
-            <RewardTile
-              key={offer.key}
-              title={offer.title}
-              {...(offer.detail ? { detail: offer.detail } : {})}
-              cost={offer.cost}
-              starsToGo={offer.starsToGo}
-              lastGot={lastGotWords(offer.lastGot, people, today, timezone)}
-              onRedeem={offer.get}
-            />
-          ))}
-        </Box>
-      </Box>
+      <FitList
+        label="Rewards"
+        noun="rewards"
+        items={offers}
+        keyOf={(offer) => offer.key}
+        onMore={properties.onMore}
+        isCards
+        signature={offers
+          .map(
+            (offer) =>
+              `${String(offer.starsToGo)}:${lastGotWords(offer.lastGot, people, today, timezone)}`,
+          )
+          .join(',')}
+      >
+        {(offer) => (
+          <RewardTile
+            title={offer.title}
+            {...(offer.detail ? { detail: offer.detail } : {})}
+            cost={offer.cost}
+            starsToGo={offer.starsToGo}
+            lastGot={lastGotWords(offer.lastGot, people, today, timezone)}
+            onRedeem={offer.get}
+          />
+        )}
+      </FitList>
       {last ? <BoughtLine last={last} /> : null}
     </Box>
   );
@@ -185,12 +225,19 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
   const { today, timezone, at } = useNow();
   const { open } = useOpenSheet();
   const choice = useRewardChoice();
+  const [isAllShown, setIsAllShown] = useState(false);
   const balance = shop.data?.balance;
+  const onBuy = (offer: { rewardId: number; title: string; cost: number }) => {
+    choice.choose({ kind: 'buy', ...offer });
+  };
+  const onSpin = () => {
+    open(WHEEL);
+  };
   return (
     <WidgetTile
       label="What stars can buy"
       owner="family"
-      isLabelWrapping={tileSpan(size).cols < 2}
+      isLabelWrapping
       {...(balance === undefined
         ? {}
         : { status: <Text tone="quiet" size="sm">{`${String(balance)} ★ to spend`}</Text> })}
@@ -204,16 +251,38 @@ export function RewardsTile({ size }: WidgetProperties<Record<string, never>>) {
             today={today}
             timezone={timezone}
             at={at}
-            onBuy={(offer) => {
-              choice.choose({ kind: 'buy', ...offer });
-            }}
-            onSpin={() => {
-              open(WHEEL);
+            onBuy={onBuy}
+            onSpin={onSpin}
+            onMore={() => {
+              setIsAllShown(true);
             }}
           />
         )}
       </QueryState>
-      <OffBoard>{choice.dialogs}</OffBoard>
+      <OffBoard>
+        {choice.dialogs}
+        <Dialog
+          opened={isAllShown}
+          onClose={() => {
+            setIsAllShown(false);
+          }}
+          title="What stars can buy"
+        >
+          {shop.data
+            ? offersOf(shop.data, {
+                // Choosing one closes the shop: the choice asks over the wall, not over this.
+                onBuy: (offer) => {
+                  setIsAllShown(false);
+                  onBuy(offer);
+                },
+                onSpin: () => {
+                  setIsAllShown(false);
+                  onSpin();
+                },
+              }).map((offer) => <OfferRow key={offer.key} offer={offer} />)
+            : null}
+        </Dialog>
+      </OffBoard>
     </WidgetTile>
   );
 }
@@ -264,6 +333,7 @@ export function RewardsPreview() {
         at={0}
         onBuy={() => undefined}
         onSpin={() => undefined}
+        onMore={() => undefined}
       />
     </WidgetTile>
   );
