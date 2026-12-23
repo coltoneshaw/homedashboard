@@ -117,10 +117,7 @@ describe("a person's Log", () => {
   it('names who did it only when it was someone else, and marks parents-only entries', async () => {
     show({
       log: personLog({
-        entries: [
-          personLogEntry({ id: 2, title: 'Notice for parents', isParents: true }),
-          today,
-        ],
+        entries: [personLogEntry({ id: 2, title: 'Notice for parents', isParents: true }), today],
       }),
     });
     const rows = await screen.findAllByRole('listitem');
