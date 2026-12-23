@@ -654,3 +654,69 @@ func TestParentPINAnswersParentNeeded(t *testing.T) {
 		wantStill(t, tc.client, tc.was)
 	}
 }
+
+// A request that carries a PIN touches no session, whatever the PIN: a kid
+// cannot keep their own session alive past its idle time with guesses, and
+// the bare wall's device row is as an ordinary request leaves it.
+func TestParentPINTouchesNoSession(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		// pins are sent one after the other, each on its own write.
+		pins []string
+	}{
+		{"a right PIN", []string{alexPIN}},
+		{"a wrong PIN", []string{wrongPIN}},
+		{"a locked out try", []string{wrongPIN, wrongPIN, wrongPIN, wrongPIN, wrongPIN, wrongPIN}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ts := newTestServer(t)
+			_, _, fi := pinPeople(t, ts)
+			registerProbe(ts)
+			wall := ts.AsDevice(t)
+			token, sess, err := ts.Auth.OpenPinSession(t.Context(), wall.DeviceID, fi.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kid := wall.With("X-Signed-In", "yes")
+			kid.SetCookie(auth.PinCookieName, token)
+
+			// Past the touch interval, so an ordinary write would move both.
+			ts.Clock.Advance(time.Minute)
+			for _, pin := range tc.pins {
+				resp := apitest.Do(t, withPIN(kid, pin), http.MethodPost, "/api/v1/pin-probe", nil)
+				_ = resp.Body.Close()
+			}
+			after, err := ts.DB.PinSessionByTokenHash(t.Context(), auth.HashToken(token))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !after.LastSeenAt.Equal(sess.LastSeenAt) || !after.ExpiresAt.Equal(sess.ExpiresAt) || after.EndedAt != nil {
+				t.Errorf("the kid's session moved: last seen %v to %v, expires %v to %v, ended %v",
+					sess.LastSeenAt, after.LastSeenAt, sess.ExpiresAt, after.ExpiresAt, after.EndedAt)
+			}
+
+			// The bare wall's device row is as the ordinary path leaves it:
+			// the same as a twin that only asked who it is.
+			bare, twin := ts.AsDevice(t), ts.AsDevice(t)
+			ts.Clock.Advance(time.Minute)
+			for _, pin := range tc.pins {
+				resp := apitest.Do(t, withPIN(bare, pin), http.MethodPost, "/api/v1/pin-probe", nil)
+				_ = resp.Body.Close()
+			}
+			_ = whoIs(t, twin)
+			got, err := ts.DB.DeviceGet(t.Context(), bare.DeviceID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := ts.DB.DeviceGet(t.Context(), twin.DeviceID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.LastSeenAt == nil || want.LastSeenAt == nil || !got.LastSeenAt.Equal(*want.LastSeenAt) {
+				t.Errorf("the bare wall's device last seen %v, an ordinary request leaves %v", got.LastSeenAt, want.LastSeenAt)
+			}
+		})
+	}
+}

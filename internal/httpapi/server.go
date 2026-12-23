@@ -273,7 +273,8 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "This request came from another site.")
 			return
 		}
-		if pin, carried := parentPINFrom(ctx.Context()); carried {
+		pin, carried := parentPINFrom(ctx.Context())
+		if carried {
 			if refused := parentPINNotTaken(pin, write, need, ctx.Operation()); refused != "" {
 				_ = huma.WriteErr(api, ctx, http.StatusBadRequest, refused)
 				return
@@ -286,7 +287,9 @@ func (s *Server) authenticate(api huma.API) func(ctx huma.Context, next func(hum
 			Header:        ctx.Header,
 			DeviceToken:   cookieValue(ctx, auth.DeviceCookieName),
 			PinToken:      cookieValue(ctx, auth.PinCookieName),
-			Active:        write || ctx.Header("X-HD-Active") == "1",
+			// A request with a PIN touches no session: a wrong guess must
+			// not keep a kid's own session alive past its idle time.
+			Active: !carried && (write || ctx.Header("X-HD-Active") == "1"),
 		})
 		if errors.Is(err, auth.ErrBadToken) {
 			_ = huma.WriteErr(api, ctx, http.StatusUnauthorized, "That token is not valid.")

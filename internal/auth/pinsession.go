@@ -326,13 +326,13 @@ func (s *Service) matchPIN(
 		}
 		matched = *person
 		if parentOnly {
-			// The role is read again with the row held, so a role change
+			// Role and Active are read again with the row held, so a change
 			// committed since the PIN was matched is seen.
 			locked, err := s.db.PersonGetForUpdateTx(ctx, tx, person.ID)
 			if err != nil {
 				return err
 			}
-			if locked.Role != RoleParent {
+			if locked.Role != RoleParent || !locked.Active {
 				return ErrNotParent
 			}
 			matched = locked
