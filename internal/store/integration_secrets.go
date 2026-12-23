@@ -68,7 +68,7 @@ func (db *DB) IntegrationSecretClear(ctx context.Context, key, name string) (boo
 	return found, err
 }
 
-// IntegrationSetClearing is IntegrationSet that, when clear is set, also
+// IntegrationSetClearing is IntegrationSet that, when forget is set, also
 // forgets every typed secret of the system in the same transaction: its
 // address changed, and a key must not follow it somewhere new. It returns
 // the names of the secrets it cleared.
