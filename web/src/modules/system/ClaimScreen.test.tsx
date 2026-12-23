@@ -22,6 +22,7 @@ const claim = (over: Partial<DeviceClaim> = {}): DeviceClaim => ({
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('the screen of a browser that is not enrolled', () => {
@@ -32,8 +33,8 @@ describe('the screen of a browser that is not enrolled', () => {
       shows: [
         'Add this screen',
         'On a screen that is already signed in, open Admin, then Devices.',
-        'Tap Add a device and type this code.',
-        'This screen opens by itself.',
+        'Tap Add a device.',
+        'Type this code.',
         'First time?',
       ],
       hidden: ['Code ran out'],
@@ -128,10 +129,36 @@ describe('the screen of a browser that is not enrolled', () => {
       'POST /session/claim': () => claim(),
     });
     renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
-    await userEvent.click(await screen.findByRole('link', { name: 'First time?' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'First time?' }));
     expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: 'Back' }));
     expect(screen.getByText('Add this screen')).toBeVisible();
+  });
+
+  it('stays on the setup code after a reload, and not after Back', async () => {
+    stubApi({ 'POST /session/claim': () => claim() });
+    sessionStorage.clear();
+    const first = renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    await userEvent.click(await screen.findByRole('button', { name: 'First time?' }));
+    first.unmount();
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    expect(await screen.findByRole('textbox', { name: /Setup code/ })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(sessionStorage.getItem('claim.firstTime')).toBeNull();
+  });
+
+  it('still opens setup when storage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    stubApi({ 'POST /session/claim': () => claim() });
+    renderUi(<ClaimScreen serverClock={clockAt(NOW)} />, { surface: 'admin' });
+    expect(await screen.findByText('Add this screen')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'First time?' }));
+    expect(screen.getByRole('textbox', { name: /Setup code/ })).toBeVisible();
   });
 
   it('says why there is no code when the server fails', async () => {

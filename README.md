@@ -152,7 +152,7 @@ Environment only, read in `internal/config`:
 | `AUTH_SSO_GROUPS_HEADER` | `X-authentik-groups` | The header that carries the groups, separated by `\|` |
 | `AUTH_SSO_PARENT_GROUP` | `dashboard-parents` | Members of this group are parents |
 | `INTEGRATION_<KEY>_<NAME>` | none | A secret for an outside system: `INTEGRATION_HOME_ASSISTANT_TOKEN`. Admin, under Integrations, names the ones a module needs and has not been given. Secrets are only ever read from here (`docs/integrations.md`) |
-| `INTEGRATIONS_SEAL_KEY` | none | The key the permission a parent gives with OAuth (Google, YNAB) is sealed with before it is kept: 32 random bytes in base64, `openssl rand -base64 32`. Without it those cannot be connected. Changing it means everyone connects again |
+| `INTEGRATIONS_SEAL_KEY` | none | The key the permission a parent gives with OAuth (Google, YNAB), and every key a parent types in Admin, is sealed with before it is kept: 32 random bytes in base64, `openssl rand -base64 32`. Without it those cannot be connected or typed. Changing it means everyone connects again and every typed key is typed again |
 
 With `MIGRATE_ON_START=false` the server refuses to start against a schema with pending migrations, naming the fix, instead of failing later in whatever query first touches a missing column.
 
@@ -305,7 +305,7 @@ printf 'INTEGRATIONS_SEAL_KEY=%s\n' "$(openssl rand -base64 32)" > app.env
 chmod 600 app.env
 ```
 
-`INTEGRATIONS_SEAL_KEY` seals the refresh token a parent gives when they connect YNAB or Google. **It cannot be remade.** Lose it and every connection is made again; there is no rotation. Keep a copy in a password manager, apart from the database backup: a backup together with the key gives every refresh token to whoever holds both.
+`INTEGRATIONS_SEAL_KEY` seals the refresh token a parent gives when they connect YNAB or Google, and every key a parent types in Admin. **It cannot be remade.** Lose it and every connection is made again and every typed key typed again; there is no rotation. Keep a copy in a password manager, apart from the database backup: a backup holds the sealed keys, and together with the seal key gives every one of them to whoever holds both. A key in the environment still wins over a typed one.
 
 For a real connection, add its client id and secret to `app.env` as `INTEGRATION_<KEY>_<NAME>`, and register the redirect address with the system. The redirect is `PUBLIC_URL` plus the path below; Google accepts only `https` or `localhost`.
 
@@ -313,6 +313,8 @@ For a real connection, add its client id and secret to `app.env` as `INTEGRATION
 |---|---|---|
 | YNAB | `INTEGRATION_YNAB_CLIENT_ID`, `INTEGRATION_YNAB_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/ynab/authorize/callback` |
 | Google Calendar | `INTEGRATION_GOOGLE_CALENDAR_CLIENT_ID`, `INTEGRATION_GOOGLE_CALENDAR_CLIENT_SECRET` | `https://dashboard.example.com/api/v1/integrations/google_calendar/authorize/callback` |
+
+Seerr (Movies) needs no redirect. Add `INTEGRATION_SEERR_API_KEY` to `app.env`: it is Seerr's one administrator key (Seerr, Settings, General), so treat it as the strongest secret in the file. Then type Seerr's address in Admin, Integrations, Seerr. Posters come through Seerr's image proxy, which needs no sign-in; turning on Enable Image Caching in Seerr (Settings, General) only makes Seerr keep them.
 
 `app.env` is optional: without a client id and secret the app starts and the connection shows "Needs setting up". Put it elsewhere with `APP_ENV_FILE` (relative to the compose file). `deploy/app.env.example` lists the names. Both files are git-ignored in a checkout and hold secrets: never commit them.
 

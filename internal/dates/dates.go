@@ -196,6 +196,20 @@ type TimeOfDay struct {
 	Minute int
 }
 
+// ValidZone reports whether name is an IANA zone a household can live in. The
+// zone database must know it; "Local" loads but means the host's zone, so it
+// is refused.
+func ValidZone(name string) bool {
+	if name == "Local" {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
+}
+
+// ZoneSentence is what a refused zone name is answered with.
+const ZoneSentence = "timezone must be an IANA zone name, such as America/Chicago"
+
 // ParseTimeOfDay reads HH:MM on a 24-hour clock.
 func ParseTimeOfDay(s string) (TimeOfDay, error) {
 	bad := fmt.Errorf("dates: %q is not a time of day (want HH:MM)", s)

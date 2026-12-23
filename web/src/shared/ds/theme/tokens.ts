@@ -174,6 +174,13 @@ export const surfaces = {
     done: { surface: '#3b3a48', text: '#c8c5d8' },
   },
   /**
+  Words in the attention tone. The coral used for dots and badges is too pale
+  to read as text, so words use a deeper one: `light` on the page and a card,
+  `onFill` on yellow and a person's color, `onNight` on a dark surface (and
+  `dark` is the dark scheme's page and card). Each clears 4.5 to 1 on what it sits on.
+  */
+  attention: { light: coral[8], dark: coral[3], onFill: coral[9], onNight: coral[3] },
+  /**
   Text on a person color, yellow or coral is ink in both schemes.
   */
   onFill: '#1d1d27',

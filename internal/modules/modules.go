@@ -46,6 +46,7 @@ import (
 	"github.com/coltoneshaw/homedashboard/internal/meals"
 	"github.com/coltoneshaw/homedashboard/internal/money"
 	moneyynab "github.com/coltoneshaw/homedashboard/internal/money/ynab"
+	"github.com/coltoneshaw/homedashboard/internal/movies"
 	"github.com/coltoneshaw/homedashboard/internal/rewards"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -82,7 +83,8 @@ type Module struct {
 // off is also a thing a parent can show to some of the family and not the
 // rest (docs/visibility.md): someone who may not see it is not told of it,
 // so it is not in their dock and its address is not a page. A core module's
-// pages are everyone's, always: they are the wall, and the way to Admin.
+// pages are everyone's, always: they are the wall, except one marked
+// ParentsOrWallOnly (Admin's).
 type Page struct {
 	// Path is the route's path in the module's manifest: "/goals/year".
 	Path string
@@ -97,6 +99,17 @@ type Page struct {
 	Under string
 	// Closed is who sees it when no parent has said: the parents alone.
 	Closed bool
+	// ParentsOrWallOnly is a page that is not sent to anyone signed in who
+	// is not a parent: GET /modules sends it to a parent (signed in by PIN
+	// or the proxy, or a token with the admin scope) and to an enrolled
+	// screen with nobody signed in, and not to a signed-in kid, a token
+	// without the admin scope, or a browser nobody enrolled (which has no
+	// reads at all). The bare wall gets it because the page itself asks a
+	// parent for their PIN. Unlike Closed, no parent can open it to others:
+	// it is not a thing in Visibility, so it works on a core module's page,
+	// as Admin's does. It is what the server lists, not the gate: the
+	// module's endpoints refuse a reader who is not a parent on their own.
+	ParentsOrWallOnly bool
 	// KidName, when set, gives the page a child's own screen: a thing under
 	// the page ("money.page.kid"), open, named this in Admin. A child signed
 	// in as themselves is sent the page while the nearest rule on that
@@ -168,6 +181,12 @@ func (m Module) PageThings() []home.Thing {
 func (m Module) PagesFor(sight kit.Sight) []string {
 	paths := make([]string, 0, len(m.Pages))
 	for _, p := range m.Pages {
+		if p.ParentsOrWallOnly {
+			if sight.Parent() || sight.Wall() {
+				paths = append(paths, p.Path)
+			}
+			continue
+		}
 		if m.Core || sight.Can(!p.Closed, m.pageChain(p)...) || m.kidMaySee(sight, p) {
 			paths = append(paths, p.Path)
 		}
@@ -231,7 +250,7 @@ type Registry struct {
 // module's Integration carries, and a test holds the two lists equal. The
 // platform names no integration: it reads this.
 func StandIns() []home.StandIn {
-	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn}
+	return []home.StandIn{moneyynab.StandIn, calendar.StandIn, idle.StandIn, movies.StandIn, meals.StandIn}
 }
 
 // New builds every module's services from deps and connects them: it fills
@@ -278,7 +297,8 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "movies", Name: "Movies", About: "What to watch on family night.",
-			Pages: []Page{{Path: "/movies"}},
+			Pages:    []Page{{Path: "/movies"}},
+			Services: []any{movies.New(deps.For("movies"))},
 		},
 		{
 			ID: "money", Name: "Money", About: "The budget as shares, and what is waiting for a yes.",
@@ -313,7 +333,7 @@ func New(deps home.Deps) *Registry {
 		},
 		{
 			ID: "admin", Name: "Admin", About: "These pages.", Core: true,
-			Pages:    []Page{{Path: "/admin/*"}},
+			Pages:    []Page{{Path: "/admin/*", ParentsOrWallOnly: true}},
 			Services: []any{themes.New(deps.For("admin")), webhook.New(deps.For("admin"))},
 		},
 	})

@@ -41,6 +41,8 @@
 //     or a "+N more" (an element with data-more) inside it is left out.
 //  2d. hidden in a tile: the tile's content is taller than its box and there
 //     is no fade or "+N more" to say so.
+//  2e. empty: a list that fits its rows to the room (FitList) shows no row
+//     while it has some: only its "+N more" line ("6 jobs") is drawn.
 //  3b. small image: a picture or meal art drawn under 24px either way.
 //  4. sideways: the document is wider than the window.
 //  5. dock: scrolled to the end, the dock's box intersects the lowest tile.
@@ -315,6 +317,23 @@ function measure() {
         name,
         `hidden: ${describe(gone[0])} and ${gone.length - 1} more out of a clipped part, no "+N more" or fade`,
       );
+    }
+    // 2e. empty: a list that fits its rows to the room (FitList) shows no row
+    // while it has some, only its line ("6 jobs"): a tile at zero by
+    // showing nothing.
+    for (const list of tile.querySelectorAll('[role="list"]')) {
+      const line = list.nextElementSibling;
+      if (
+        list.children.length === 0 &&
+        line instanceof HTMLElement &&
+        line.dataset.more !== undefined &&
+        shown(line)
+      ) {
+        add(
+          name,
+          `empty: ${list.getAttribute('aria-label') ?? 'a list'} shows no row, only "${line.textContent.trim()}"`,
+        );
+      }
     }
     const inner = tile.firstElementChild;
     const body = inner?.querySelector(':scope > *') ?? inner;
@@ -860,6 +879,7 @@ const kinds = [
   ['sliced at rest', 'sliced'],
   ['sliced:', 'sliced in a tile'],
   ['hidden:', 'hidden in a tile'],
+  ['empty:', 'empty list'],
   ['wall hides', 'wall hides'],
   ['rows below', 'rows below'],
   ['runs past the fold', 'runs past on a row line'],

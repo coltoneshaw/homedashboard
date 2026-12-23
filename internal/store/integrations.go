@@ -76,16 +76,20 @@ func (db *DB) Integration(ctx context.Context, key string) (Integration, error) 
 // is known about reaching it is forgotten, because it was learned with the
 // old settings.
 func (db *DB) IntegrationSet(ctx context.Context, key string, settings map[string]string) error {
+	return integrationSet(ctx, db, db.Now(), key, settings)
+}
+
+func integrationSet(ctx context.Context, q Querier, now time.Time, key string, settings map[string]string) error {
 	raw, err := json.Marshal(settings)
 	if err != nil {
 		return fmt.Errorf("store: set integration %s: %w", key, err)
 	}
-	return Exec(ctx, db, "set integration "+key, `
+	return Exec(ctx, q, "set integration "+key, `
 		INSERT INTO integrations (integration_key, settings, failure, updated_at) VALUES ($1, $2, '', $3)
 		ON CONFLICT (integration_key) DO UPDATE
 		SET settings = EXCLUDED.settings, checked_at = NULL, ok_at = NULL, failure = '', failures = 0,
 		    updated_at = EXCLUDED.updated_at`,
-		key, raw, db.Now())
+		key, raw, now)
 }
 
 // IntegrationChecked records an attempt to reach an outside system: failure

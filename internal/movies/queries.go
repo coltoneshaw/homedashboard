@@ -1,0 +1,96 @@
+package movies
+
+import (
+	"context"
+	"time"
+
+	"github.com/coltoneshaw/homedashboard/internal/store"
+)
+
+// Film is one row of movie_films: what is remembered of a film from Seerr.
+type Film struct {
+	ID              int64
+	Title           string
+	ReleaseDate     *time.Time
+	RuntimeMin      *int
+	Certification   *string
+	Age             Age
+	Adult           bool
+	Overview        *string
+	PosterPath      *string
+	FetchedAt       time.Time
+	DetailFetchedAt *time.Time
+	IsSample        bool
+}
+
+const filmColumns = `tmdb_key, title, release_date, runtime_min, certification, age, adult, overview, poster_path, fetched_at, detail_fetched_at, is_sample`
+
+func scanFilm(row store.Row) (Film, error) {
+	var f Film
+	err := row.Scan(&f.ID, &f.Title, &f.ReleaseDate, &f.RuntimeMin, &f.Certification, &f.Age, &f.Adult,
+		&f.Overview, &f.PosterPath, &f.FetchedAt, &f.DetailFetchedAt, &f.IsSample)
+	return f, err
+}
+
+// upsertFilm writes a film. A write that carries no detail (DetailFetchedAt
+// nil: a list or a search, which has no running time or certification) keeps
+// what an earlier detail read found, so a list never makes a rated film
+// unrated again. A film flagged adult is for grown-ups whatever its age
+// says.
+func upsertFilm(ctx context.Context, q store.Querier, f Film) error {
+	if f.Adult {
+		f.Age = AgeGrownUps
+	}
+	return store.Exec(ctx, q, "upsert movie film", `
+INSERT INTO movie_films (`+filmColumns+`)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+ON CONFLICT (tmdb_key) DO UPDATE SET
+    title = EXCLUDED.title,
+    release_date = EXCLUDED.release_date,
+    runtime_min = CASE WHEN EXCLUDED.detail_fetched_at IS NULL THEN movie_films.runtime_min ELSE EXCLUDED.runtime_min END,
+    certification = CASE WHEN EXCLUDED.detail_fetched_at IS NULL THEN movie_films.certification ELSE EXCLUDED.certification END,
+    age = CASE WHEN EXCLUDED.adult THEN 'grownUps'
+               WHEN EXCLUDED.detail_fetched_at IS NULL THEN movie_films.age ELSE EXCLUDED.age END,
+    adult = EXCLUDED.adult,
+    overview = EXCLUDED.overview,
+    poster_path = EXCLUDED.poster_path,
+    fetched_at = EXCLUDED.fetched_at,
+    detail_fetched_at = COALESCE(EXCLUDED.detail_fetched_at, movie_films.detail_fetched_at),
+    is_sample = EXCLUDED.is_sample`,
+		f.ID, f.Title, f.ReleaseDate, f.RuntimeMin, f.Certification, f.Age, f.Adult,
+		f.Overview, f.PosterPath, f.FetchedAt, f.DetailFetchedAt, f.IsSample)
+}
+
+// getFilm reads one film. store.ErrNotFound when it is not kept.
+func getFilm(ctx context.Context, q store.Querier, id int64) (Film, error) {
+	return store.QueryOne(ctx, q, "get movie film", scanFilm,
+		`SELECT `+filmColumns+` FROM movie_films WHERE tmdb_key = $1`, id)
+}
+
+// getFilms reads the films kept among these ids, in the order asked. An id
+// that is not kept is left out.
+func getFilms(ctx context.Context, q store.Querier, ids []int64) ([]Film, error) {
+	return store.QueryAll(ctx, q, "get movie films", scanFilm,
+		`SELECT `+filmColumns+` FROM movie_films
+         JOIN unnest($1::bigint[]) WITH ORDINALITY AS want(id, n) ON want.id = tmdb_key
+         ORDER BY want.n`, ids)
+}
+
+// deleteOldPosters removes poster bytes fetched before cutoff, and says how
+// many.
+func deleteOldPosters(ctx context.Context, q store.Querier, cutoff time.Time) (int, error) {
+	return store.ExecCount(ctx, q, "delete old movie posters",
+		`DELETE FROM movie_posters WHERE fetched_at < $1`, cutoff)
+}
+
+// oldFilmIDs are the films fetched before cutoff.
+func oldFilmIDs(ctx context.Context, q store.Querier, cutoff time.Time) ([]int64, error) {
+	return store.QueryAll(ctx, q, "list old movie films", store.Value[int64],
+		`SELECT tmdb_key FROM movie_films WHERE fetched_at < $1 ORDER BY tmdb_key`, cutoff)
+}
+
+// deleteFilm removes one film and, by cascade, its poster. store.ErrReferenced
+// when a later table points at it, which is how that table keeps it.
+func deleteFilm(ctx context.Context, q store.Querier, id int64) error {
+	return store.ExecOne(ctx, q, "delete movie film", `DELETE FROM movie_films WHERE tmdb_key = $1`, id)
+}

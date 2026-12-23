@@ -1,0 +1,392 @@
+package meals
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/coltoneshaw/homedashboard/internal/auth"
+	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/home"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
+	"github.com/coltoneshaw/homedashboard/internal/store"
+	"github.com/coltoneshaw/homedashboard/internal/wire"
+)
+
+// The plan's limits.
+const (
+	// MaxPlanDays is the most days one read may ask for.
+	MaxPlanDays = 42
+	// maxDaysAhead is how far ahead a day may be planned.
+	maxDaysAhead = 365
+	// maxDaysBack is how far back a day may be planned.
+	maxDaysBack = 60
+)
+
+// The events a plan write tells.
+const (
+	eventPlanSet     = "meals.plan.set"
+	eventPlanCleared = "meals.plan.cleared"
+)
+
+// registerPlanRoutes wires the plan's endpoints. Any enrolled screen reads;
+// only a parent writes (CapParent: a bare wall is answered parent_needed, and
+// X-Parent-Pin on the one write is accepted).
+func (s *Service) registerPlanRoutes(api huma.API) {
+	huma.Register(api, kit.Op("get-meal-plan", http.MethodGet, "/meals/plan", "The dinners of some days", "Meals", auth.CapWall,
+		kit.Describe("One entry for every date from one day to another, both required, at most 42 days. A day with no dinner "+
+			"is planned false. cookPersonId is the day's cook, else the recipe's usual cook. serveTime is the day's, else the "+
+			"household's dinner time. servings is the day's, else the recipe's. A day whose recipe is archived or gone keeps its "+
+			"title and has no recipeId. toBuy is the day's open grocery items: count, and the first one's name. prep is empty until the ahead steps are built.")), s.readPlan)
+	huma.Register(api, kit.Op("set-meal-plan-day", http.MethodPut, "/meals/plan/{date}", "Plan a day's dinner", "Meals", auth.CapParent,
+		kit.Describe("Sets or replaces the day: a recipe or a title of its own, exactly one. What the body leaves out is cleared. "+
+			"Planning with a recipe copies its title onto the day. 422 for a recipe that is archived or unknown, a cook who is not "+
+			"a person, a day more than a year ahead or more than 60 days back."),
+		kit.Tells(eventPlanSet, ID, "today")), s.setPlanDay)
+	huma.Register(api, kit.Op("clear-meal-plan-day", http.MethodDelete, "/meals/plan/{date}", "Clear a day's dinner", "Meals", auth.CapParent,
+		kit.Status(http.StatusNoContent),
+		kit.Describe("Takes the day's dinner off. 204 whether or not the day was planned."),
+		kit.Tells(eventPlanCleared, ID, "today")), s.clearPlanDay)
+}
+
+// planned is one row of meal_plan with what a read falls back to. RecipeID is
+// nil when the day has no recipe or it is archived or gone.
+type planned struct {
+	ID           int64
+	On           dates.Date
+	Title        string
+	RecipeID     *int64
+	CookPersonID *int64
+	ServeTime    *string
+	Servings     *int
+	Note         string
+	RecipeMin    int
+}
+
+func scanPlanned(row store.Row) (planned, error) {
+	var p planned
+	err := row.Scan(&p.ID, &p.On, &p.Title, &p.RecipeID, &p.CookPersonID, &p.ServeTime, &p.Servings, &p.Note, &p.RecipeMin)
+	return p, err
+}
+
+// planColumns read a day with the fallbacks from its live recipe.
+const planColumns = `
+	p.id, p.on_date, COALESCE(p.title, r.title, ''), r.id,
+	COALESCE(p.cook_person_id, r.cook_person_id),
+	to_char(p.serve_time, 'HH24:MI'),
+	COALESCE(p.servings, r.servings), p.note,
+	COALESCE(r.prep_min + r.cook_min, 0)`
+
+// plannedBetween returns the planned days from one date to another, in order.
+func plannedBetween(ctx context.Context, q store.Querier, from, to dates.Date) ([]planned, error) {
+	return store.QueryAll(ctx, q, "planned days", scanPlanned, `
+		SELECT `+planColumns+`
+		FROM meal_plan p LEFT JOIN meal_recipes r ON r.id = p.recipe_id AND r.archived_at IS NULL
+		WHERE p.on_date BETWEEN $1 AND $2
+		ORDER BY p.on_date`, from, to)
+}
+
+// plannedOn returns one planned day. ErrNotFound when there is none.
+func plannedOn(ctx context.Context, q store.Querier, on dates.Date) (planned, error) {
+	return store.QueryOne(ctx, q, "planned day", scanPlanned, `
+		SELECT `+planColumns+`
+		FROM meal_plan p LEFT JOIN meal_recipes r ON r.id = p.recipe_id AND r.archived_at IS NULL
+		WHERE p.on_date = $1`, on)
+}
+
+// countPlanned is how many days from one date to another have a dinner.
+func countPlanned(ctx context.Context, q store.Querier, from, to dates.Date) (int, error) {
+	return store.QueryOne(ctx, q, "count planned days", store.Value[int],
+		`SELECT count(*) FROM meal_plan WHERE on_date BETWEEN $1 AND $2`, from, to)
+}
+
+// planWrite is a day as a parent sets it.
+type planWrite struct {
+	On           dates.Date
+	RecipeID     *int64
+	Title        string
+	CookPersonID *int64
+	ServeTime    *string
+	Servings     *int
+	Note         string
+	SetBy        *int64
+}
+
+// savePlanned sets or replaces a day.
+func savePlanned(ctx context.Context, q store.Querier, w *planWrite, at time.Time) error {
+	return store.Exec(ctx, q, "save planned day", `
+		INSERT INTO meal_plan (on_date, recipe_id, title, cook_person_id, serve_time, servings, note, set_by_id, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5::time, $6, $7, $8, $9, $9)
+		ON CONFLICT (on_date) DO UPDATE
+		SET recipe_id = EXCLUDED.recipe_id, title = EXCLUDED.title, cook_person_id = EXCLUDED.cook_person_id,
+		    serve_time = EXCLUDED.serve_time, servings = EXCLUDED.servings, note = EXCLUDED.note,
+		    set_by_id = EXCLUDED.set_by_id, updated_at = EXCLUDED.updated_at`,
+		w.On, w.RecipeID, w.Title, w.CookPersonID, w.ServeTime, w.Servings, w.Note, w.SetBy, at)
+}
+
+// clearPlanned takes a day off. It is fine when there was none.
+func clearPlanned(ctx context.Context, q store.Querier, on dates.Date) error {
+	return store.Exec(ctx, q, "clear planned day", `DELETE FROM meal_plan WHERE on_date = $1`, on)
+}
+
+// renamePlanned gives the days from today on that use a recipe its new title.
+// Days already past keep what was on the table. Today is the household's day
+// at the moment given.
+func renamePlanned(ctx context.Context, q store.Querier, recipeID int64, title string, at time.Time) error {
+	return store.Exec(ctx, q, "rename planned days", `
+		UPDATE meal_plan SET title = $2, updated_at = $3
+		WHERE recipe_id = $1 AND title IS DISTINCT FROM $2
+		  AND on_date >= ($3::timestamptz AT TIME ZONE (SELECT timezone FROM household_settings WHERE id = 1))::date`,
+		recipeID, title, at)
+}
+
+// toDay builds the wire day. dinnerTime is the household's.
+func toDay(p *planned, dinnerTime dates.TimeOfDay, toBuy wire.MealToBuy) wire.MealPlanDay {
+	serve := dinnerTime.String()
+	if p.ServeTime != nil {
+		serve = *p.ServeTime
+	}
+	var total *int
+	if p.RecipeID != nil && p.RecipeMin > 0 {
+		total = &p.RecipeMin
+	}
+	return wire.MealPlanDay{
+		TotalMin: total,
+		Date:     p.On.String(), Planned: true, Title: p.Title, RecipeID: p.RecipeID, CookPersonID: p.CookPersonID,
+		ServeTime: serve, Servings: p.Servings, Note: p.Note,
+		ToBuy: toBuy, Prep: []wire.MealPlanPrep{},
+	}
+}
+
+func unplannedDay(on dates.Date, toBuy wire.MealToBuy) wire.MealPlanDay {
+	return wire.MealPlanDay{Date: on.String(), ToBuy: toBuy, Prep: []wire.MealPlanPrep{}}
+}
+
+type planOutput struct{ Body wire.MealPlan }
+
+type planInput struct {
+	From string `query:"from" format:"date" required:"true" doc:"The first day."`
+	To   string `query:"to" format:"date" required:"true" doc:"The last day, at most 42 days from the first."`
+}
+
+func (s *Service) readPlan(ctx context.Context, in *planInput) (*planOutput, error) {
+	from, err := kit.ParseDate("from", in.From)
+	if err == nil {
+		var to dates.Date
+		if to, err = kit.ParseDate("to", in.To); err == nil {
+			var days []wire.MealPlanDay
+			if days, err = s.planRange(ctx, from, to); err == nil {
+				return &planOutput{Body: wire.MealPlan{Days: days}}, nil
+			}
+		}
+	}
+	return nil, kit.Fail(ctx, s.deps.Log, err)
+}
+
+// planRange is one entry for every date from one to another.
+func (s *Service) planRange(ctx context.Context, from, to dates.Date) ([]wire.MealPlanDay, error) {
+	if to.Before(from) {
+		return nil, kit.Invalid("The last day is before the first.")
+	}
+	if to.Sub(from) >= MaxPlanDays {
+		return nil, kit.Invalid(fmt.Sprintf("Ask for %d days or fewer.", MaxPlanDays))
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	rows, err := plannedBetween(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	byDay := make(map[dates.Date]*planned, len(rows))
+	for i := range rows {
+		byDay[rows[i].On] = &rows[i]
+	}
+	toBuy, err := toBuyBetween(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	days := make([]wire.MealPlanDay, 0, to.Sub(from)+1)
+	for d := from; !d.After(to); d = d.AddDays(1) {
+		if p, ok := byDay[d]; ok {
+			days = append(days, toDay(p, local.Settings.DinnerTime, toBuy[d]))
+		} else {
+			days = append(days, unplannedDay(d, toBuy[d]))
+		}
+	}
+	return days, nil
+}
+
+type dayOutput struct{ Body wire.MealPlanDay }
+
+type setDayInput struct {
+	Date string `path:"date" format:"date" doc:"The day, YYYY-MM-DD."`
+	Body wire.SetMealPlanDay
+}
+
+func (s *Service) setPlanDay(ctx context.Context, in *setDayInput) (*dayOutput, error) {
+	on, err := s.checkedDay(ctx, in.Date)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	day, err := s.savePlan(ctx, on, &in.Body)
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return &dayOutput{Body: day}, nil
+}
+
+// checkedDay reads a day that may be planned: not more than a year ahead and
+// not more than 60 days back, by the household's today.
+func (s *Service) checkedDay(ctx context.Context, raw string) (dates.Date, error) {
+	on, err := kit.ParseDate("date", raw)
+	if err != nil {
+		return on, err
+	}
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return on, fmt.Errorf("meals: %w", err)
+	}
+	switch {
+	case on.After(local.Today.AddDays(maxDaysAhead)):
+		return on, kit.Invalid("That day is more than a year away.")
+	case on.Before(local.Today.AddDays(-maxDaysBack)):
+		return on, kit.Invalid("That day is too far back to plan.")
+	}
+	return on, nil
+}
+
+// savePlan checks the body, saves the day and answers it.
+func (s *Service) savePlan(ctx context.Context, on dates.Date, b *wire.SetMealPlanDay) (wire.MealPlanDay, error) {
+	w := planWrite{On: on, CookPersonID: b.CookPersonID, Servings: b.Servings, ServeTime: b.ServeTime}
+	if b.Note != nil {
+		w.Note = strings.TrimSpace(*b.Note)
+	}
+	title := ""
+	if b.Title != nil {
+		title = strings.TrimSpace(*b.Title)
+	}
+	switch {
+	case b.RecipeID != nil && b.Title != nil:
+		return wire.MealPlanDay{}, kit.Invalid("Give a recipe or a title, not both.")
+	case b.RecipeID == nil && title == "":
+		return wire.MealPlanDay{}, kit.Invalid("Give a recipe or a title.")
+	}
+	if b.ServeTime != nil {
+		if _, err := dates.ParseTimeOfDay(*b.ServeTime); err != nil {
+			return wire.MealPlanDay{}, kit.Invalid("The time must be HH:MM.")
+		}
+	}
+	if b.CookPersonID != nil {
+		if _, err := s.deps.DB.PersonGet(ctx, *b.CookPersonID); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return wire.MealPlanDay{}, kit.Invalid("That cook is not someone in the family.")
+			}
+			return wire.MealPlanDay{}, fmt.Errorf("meals: cook: %w", err)
+		}
+	}
+	if actor, ok := kit.Actor(ctx); ok {
+		w.SetBy = &actor
+	}
+	if b.RecipeID != nil {
+		r, err := getRecipe(ctx, s.deps.DB, *b.RecipeID)
+		if errors.Is(err, store.ErrNotFound) {
+			return wire.MealPlanDay{}, kit.Invalid("That recipe is gone or put away.")
+		}
+		if err != nil {
+			return wire.MealPlanDay{}, fmt.Errorf("meals: recipe: %w", err)
+		}
+		w.RecipeID, title = &r.ID, r.Title
+	}
+	w.Title = title
+	if err := savePlanned(ctx, s.deps.DB, &w, s.deps.Clock.Now()); err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
+	}
+	return s.dayOn(ctx, on)
+}
+
+// dayOn is one planned day as the wire has it.
+func (s *Service) dayOn(ctx context.Context, on dates.Date) (wire.MealPlanDay, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: %w", err)
+	}
+	p, err := plannedOn(ctx, s.deps.DB, on)
+	if err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
+	}
+	toBuy, err := toBuyBetween(ctx, s.deps.DB, on, on)
+	if err != nil {
+		return wire.MealPlanDay{}, fmt.Errorf("meals: plan %s: %w", on, err)
+	}
+	return toDay(&p, local.Settings.DinnerTime, toBuy[on]), nil
+}
+
+type clearDayInput struct {
+	Date string `path:"date" format:"date" doc:"The day, YYYY-MM-DD."`
+}
+
+func (s *Service) clearPlanDay(ctx context.Context, in *clearDayInput) (*struct{}, error) {
+	on, err := kit.ParseDate("date", in.Date)
+	if err == nil {
+		err = clearPlanned(ctx, s.deps.DB, on)
+	}
+	if err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
+	return nil, nil
+}
+
+// Dinners returns one dinner per day in the range, from the plan. The serve
+// time is the day's, else the household's dinner time.
+func (s *Service) Dinners(ctx context.Context, from, to dates.Date) ([]home.Dinner, error) {
+	local, err := home.LocalNow(ctx, s.deps)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	rows, err := plannedBetween(ctx, s.deps.DB, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("meals: %w", err)
+	}
+	byDay := make(map[dates.Date]*planned, len(rows))
+	for i := range rows {
+		byDay[rows[i].On] = &rows[i]
+	}
+	out := make([]home.Dinner, 0, max(to.Sub(from)+1, 0))
+	for d := from; !d.After(to); d = d.AddDays(1) {
+		p, ok := byDay[d]
+		if !ok {
+			out = append(out, home.Dinner{Date: d})
+			continue
+		}
+		serve := local.Settings.DinnerTime
+		if p.ServeTime != nil {
+			if t, err := dates.ParseTimeOfDay(*p.ServeTime); err == nil {
+				serve = t
+			}
+		}
+		din := home.Dinner{
+			Date: d, MealID: p.ID, Title: p.Title, Note: p.Note, ServeTime: serve, DurationMin: p.RecipeMin, Planned: true,
+		}
+		if p.RecipeID != nil {
+			din.RecipeID = *p.RecipeID
+		}
+		out = append(out, din)
+	}
+	return out, nil
+}
+
+// PlannedNights counts the dinners planned in the seven days from monday.
+func (s *Service) PlannedNights(ctx context.Context, monday dates.Date) (planned, total int, err error) {
+	n, err := countPlanned(ctx, s.deps.DB, monday, monday.AddDays(6))
+	if err != nil {
+		return 0, 0, fmt.Errorf("meals: %w", err)
+	}
+	return n, 7, nil
+}

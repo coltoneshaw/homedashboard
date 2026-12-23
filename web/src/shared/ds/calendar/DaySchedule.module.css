@@ -2,6 +2,21 @@
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden auto;
+  /* A swipe that reaches the end of the hours stops there, not on the board behind. */
+  overscroll-behavior: contain;
+}
+
+/* At the hours' floor they scroll, and fade at the foot while there is more below. */
+.root[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5em), transparent);
+}
+
+/* The names stay over the hours as they scroll. */
+.who {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--wall-surface);
 }
 
 /* Every lane is the same width; only the first column shows the hours, and is wider by them. */
@@ -22,11 +37,6 @@
 
   .person[data-first] .who {
     padding-left: var(--mantine-spacing-lg);
-  }
-
-  /* "+3", not "+3 more": the count stays on one line in a narrow column. */
-  .moreWord {
-    display: none;
   }
 }
 
@@ -56,26 +66,27 @@
   border-inline: 0;
 }
 
-/* An event's words wrap inside its block; only the last way cuts them with dots. */
+/* An event's words wrap between words only; a word too wide sends the event to fewer words. */
 .words {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
-/* The last way: one line, cut with dots, and the block tall enough to hold it. */
-.cut {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.person [data-event-id]:has([data-cut]) {
-  min-height: calc(var(--mantine-spacing-xs) * 2);
-}
-
-/* The line under a name for what the day could not show: held in every column so the hours line up. */
+/* The place under a name for what the day could not show: held in every column so the hours line up. */
 .more {
-  min-height: var(--mantine-line-height-sm);
-  white-space: nowrap;
+  align-self: stretch;
+  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+}
+
+/* A finger's worth to press, however narrow the column; "2 more" wraps between its words. */
+.moreButton {
+  height: auto;
+  min-height: calc(var(--mantine-spacing-xl) * 1.5);
+  padding-inline: 0;
+}
+
+.moreButton :global(.mantine-Button-label) {
+  white-space: normal;
+  text-align: center;
 }
 
 /* An event that is over is drawn at half strength, under the hours still to come. */

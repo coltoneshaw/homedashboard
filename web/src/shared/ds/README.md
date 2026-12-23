@@ -15,7 +15,7 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
 | `calendar/` | `DaySchedule`, `WeekAhead`, `ComingUp`, `WeekStrip`, `MonthGrid`, `SpendCalendar`                                                                                                                                          |
 | `progress/` | `Segments`, `CountStrip`, `PaceBar`, `MarkRow` (done, missed, caught up, skipped, left out), `Ladder` (a `window` of steps), `Trend` (percentages, or real `values` with a `due` line), `StepList`, `Countdown`, `StarRow` |
 | `rewards/`  | `StarBank`, `RewardTile`, `SpinWheel`                                                                                                                                                                                      |
-| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                                                                                                             |
+| `meals/`    | `DinnerBlock`, `MealWeek`, `MealCard`, `DinnerMarks` (the row under a dinner: cook, time, to-dos; wraps whole items), `MealSheet`, `GroceryList`, `StockList`, `DinnerPicker`                                              |
 
 ## Rules
 
@@ -30,9 +30,14 @@ nowhere deeper (lint-enforced), and every part is shown with its usage at
   takes its other props (`size`, `leftSection`, `component={Link}`).
 - **A list in a tile is a `FitList`.** It takes the room the tile has left,
   draws only the rows that fit whole and ends with "+N more" (to the tile's
-  sheet or full list, with `onMore`); with room for no row the line shows
-  alone. A list never clips itself with overflow hidden or scrolls inside a
-  tile on a board. A tile whose content still runs past its foot fades there.
+  sheet or full list, with `onMore`). It keeps a floor of whole rows: three
+  where the tile grows with what is in it (a phone, a scrolling page), one
+  where something fixes the tile's height, all when there are fewer. The
+  floor is the measured foot of those rows, and the line keeps a finger of
+  room under them. Where the room cannot hold one row and the line, the line
+  shows alone, and the layout report counts that as an `empty` fault. A list
+  never clips itself with overflow hidden or scrolls inside a tile on a
+  board. A tile whose content still runs past its foot fades there.
   Cards (`isCards`) are wide by default, for a card of words. A poster or a
   picture with a title is `cardWidth="narrow"`, two across on a phone. Never
   set a font size around a list to fit more cards.
