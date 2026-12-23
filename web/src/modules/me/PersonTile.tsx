@@ -3,7 +3,7 @@ import { OffBoard, useFamily } from '@/shared/board';
 import { QueryState } from '@/shared/ui/QueryState';
 import type { Todo } from '@/lib/wire';
 import type { WidgetProperties } from '@/shared/board';
-import { Dialog, PersonCard, Segments } from '@/shared/ds';
+import { Dialog, PersonCard, personColours, Segments } from '@/shared/ds';
 import { sampleCards } from './cardFixtures';
 import { todoRows } from './api/todoRows';
 import { useTodoList } from './api/useTodoList';
@@ -101,5 +101,5 @@ const madeTodos = [
 The card with made-up to-dos, for the gallery.
 */
 export function PersonPreview() {
-  return <PersonCard name="Fi" color="#9be7b8" todos={madeTodos} onToggle={noop} />;
+  return <PersonCard name="Fi" color={personColours[2].value} todos={madeTodos} onToggle={noop} />;
 }

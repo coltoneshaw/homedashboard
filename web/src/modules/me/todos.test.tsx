@@ -175,6 +175,28 @@ describe("a person's to-dos from the server", () => {
     expect(calls.ticks[0]?.body).toEqual({ personId: PAGE });
   });
 
+  it("says the server's sentence when an untick is refused, keeps the row done and does not retry", async () => {
+    let asked = 0;
+    serve({
+      who: 'parent',
+      personId: 1,
+      more: {
+        'DELETE /todos/{source}/{id}/done': () => {
+          asked += 1;
+          return refuse(409, 'Someone logged this on the goal itself. Void it there.');
+        },
+      },
+    });
+    const done = await screen.findByRole('checkbox', { name: /Make my bed/ });
+    await userEvent.click(done);
+    expect(
+      await screen.findByText('Someone logged this on the goal itself. Void it there.'),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Not done' })).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /Make my bed/ })).toBeChecked();
+    expect(asked).toBe(1);
+  });
+
   it("says the server's refusal in its words", async () => {
     serve({
       who: 'kid',
