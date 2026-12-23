@@ -189,7 +189,6 @@ function StateTile({ state, shape }: { state: StateDrawing; shape: Shape }) {
 /**
 The tile states, drawn once: each state in a small and a large tile, with what
 exists today, what I would change, and the gallery's not-connected preview.
-Sample data only.
 */
 export function TileStatesMockup() {
   return (
@@ -199,7 +198,7 @@ export function TileStatesMockup() {
           <Title order={1}>Tile states</Title>
           <Text tone="quiet">
             Every tile draws these the same way, through the shared tile. A small tile is one cell,
-            a large tile is two by two. Sample content.
+            a large tile is two by two.
           </Text>
         </Stack>
         <Stack gap="xl">
@@ -262,7 +261,6 @@ export function TileStatesMockup() {
                   <Tile label="Dinner" h="100%">
                     <Stack flex={1} justify="center" align="center">
                       <Title order={3}>Tacos</Title>
-                      <Text tone="quiet">Sample preview, not your meals.</Text>
                     </Stack>
                   </Tile>
                 </Box>
