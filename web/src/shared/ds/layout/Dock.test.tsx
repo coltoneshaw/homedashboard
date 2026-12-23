@@ -436,7 +436,7 @@ function stubDock(row: number, linkWidth = 100) {
   });
 }
 
-const sevenScreens = [
+const allScreens = [
   { to: '/today', label: 'Today', icon: IconSun },
   { to: '/goals', label: 'Goals', icon: IconTarget },
   { to: '/meals', label: 'Meals', icon: IconSun },
@@ -444,13 +444,15 @@ const sevenScreens = [
   { to: '/chores', label: 'Chores', icon: IconSun },
   { to: '/house', label: 'House', icon: IconTarget },
   { to: '/movies', label: 'Movies', icon: IconSun },
+  { to: '/calendar', label: 'Calendar', icon: IconTarget },
+  { to: '/admin', label: 'Admin', icon: IconSun },
 ];
 
-function renderSeven(here: Partial<DockHere> | null, count = sevenScreens.length) {
+function renderAll(here: Partial<DockHere> | null, count = allScreens.length) {
   renderUi(
     <Dock
       active="/today"
-      items={sevenScreens.slice(0, count)}
+      items={allScreens.slice(0, count)}
       people={family}
       isReading={false}
       onToggleReading={() => undefined}
@@ -487,7 +489,7 @@ describe('Dock with room', () => {
     ),
   )('$0 at $2 wide: the full dock at step $3, nothing under Who', (_who, here, width, step) => {
     const stub = stubDock(width, 75);
-    const dock = renderSeven(here, 5);
+    const dock = renderAll(here, 5);
     expect(dock.step).toBe(step);
     expect(screen.queryByRole('button', { name: /^Who/ })).not.toBeInTheDocument();
     for (const name of ['Alex', 'Jo', 'Fi', 'Wren']) {
@@ -507,12 +509,12 @@ describe('Dock with room', () => {
         320, 360, 390, 430, 480, 560, 640, 768, 900, 1024, 1100, 1280, 1440, 1920, 2560,
       ]) {
         const stub = stubDock(width);
-        const { step, links } = renderSeven(here);
+        const { step, links } = renderAll(here);
         expect(links, `links at ${String(width)}`).toBeGreaterThanOrEqual(before);
         before = links;
         // 100 wide each, with the controls beside them: what is left over is the gap.
         const gap = width - links * 100 - (controlsAt[step] ?? 0);
-        if (links < sevenScreens.length && step < 7)
+        if (links < allScreens.length && step < 7)
           expect(gap, `gap at ${String(width)}`).toBeLessThan(100);
         stub.mockRestore();
         cleanup();
