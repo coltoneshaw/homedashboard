@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFamily, useNow } from '@/shared/board';
 import { Dialog, Form } from '@/shared/ds';
 import type { GoalDetail } from '@/lib/wire';
@@ -6,7 +6,7 @@ import { useChangeGoal } from '../api/useChangeGoal';
 import { useGoalContainers } from '../api/useGoalContainers';
 import { useGoalTypes } from '../api/useGoalTypes';
 import { useMakeGoal } from '../api/useMakeGoal';
-import { blankDraft, changeOf, draftOf, goalFields, newGoalOf } from './goalDraft';
+import { blankDraft, changeOf, draftOf, goalFields, newGoalOf, whoProblem } from './goalDraft';
 import type { GoalDraft } from './goalDraft';
 
 interface GoalFormDialogProperties {
@@ -50,6 +50,7 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
   const typeList = types.data?.types ?? [];
   const containerList = containers.data?.containers ?? [];
   const [draft, setDraft] = useState<GoalDraft | undefined>(undefined);
+  const [problem, setProblem] = useState<string | undefined>(undefined);
   const shown = draft ?? (goal ? draftOf(goal) : blankDraft(typeList, containerList, owners));
   const fields = goalFields({
     ...(goal && { goal }),
@@ -58,20 +59,38 @@ function GoalFormBody({ goal, owners = [], onClose }: GoalFormDialogProperties) 
     people: people.map((person) => ({ id: person.id, name: person.name, color: person.color })),
   });
   const attempt = goal ? change : make;
-  const done = { onSuccess: onClose };
+  // A second tap before the first answer is back sends nothing.
+  const sending = useRef(false);
+  const done = {
+    onSuccess: onClose,
+    onSettled: () => {
+      sending.current = false;
+    },
+  };
   return (
     <Form
       fields={fields}
       value={shown}
-      onChange={setDraft}
+      onChange={(next) => {
+        setProblem(undefined);
+        setDraft(next);
+      }}
       isBusy={attempt.isPending}
-      error={attempt.error?.message}
+      error={problem ?? attempt.error?.message}
       onCancel={onClose}
       submitLabel={goal ? 'Save' : 'Add goal'}
       onSubmit={(value) => {
+        if (sending.current) return;
         if (goal) {
+          const refused = whoProblem(value.owners, value.supporters, goal.audience === 'people');
+          if (refused) {
+            setProblem(refused);
+            return;
+          }
+          sending.current = true;
           change.mutate({ id: goal.id, change: changeOf(value, goal) }, done);
         } else {
+          sending.current = true;
           make.mutate(newGoalOf(value, typeList, now.today), done);
         }
       }}

@@ -1,4 +1,5 @@
 import { Group } from '@mantine/core';
+import { useState } from 'react';
 import { CrudAdmin, PersonCell, useAdminPeople } from '@/shared/admin';
 import { useNow } from '@/shared/board';
 import { Badge, Callout } from '@/shared/ds';
@@ -10,6 +11,7 @@ import { useEveryGoal } from './api/useEveryGoal';
 import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalTypes } from './api/useGoalTypes';
 import { useMakeGoal } from './api/useMakeGoal';
+import { isSameList, whoProblem } from './forms/goalDraft';
 
 interface GoalRow {
   id: string;
@@ -22,6 +24,14 @@ interface GoalRow {
   Who owns it; empty for the whole family. Chosen when the goal is made.
   */
   owners: readonly number[];
+  /**
+  Who cheers it on.
+  */
+  supporters: readonly number[];
+  /**
+  `household` goals have no owners to change.
+  */
+  audience: Goal['audience'];
   /**
   The goal type's key. Chosen when the goal is made.
   */
@@ -59,6 +69,8 @@ function rowOf(goal: Goal): GoalRow {
     title: goal.title,
     container: String(goal.containerId),
     owners: goal.ownerIds,
+    supporters: goal.supportIds,
+    audience: goal.audience,
     kind: goal.typeKey,
     target: '',
     status: goal.state === 'closed' ? 'closed' : 'open',
@@ -90,6 +102,7 @@ function newGoalOf(row: GoalRow, types: readonly GoalType[], today: string): Goa
     audience: row.owners.length === 0 ? 'household' : 'people',
     tracking: 'shared',
     ownerIds: [...row.owners],
+    supportIds: [...row.supporters],
     ...(isNumber(type) && { targetMilli: Math.round(Number(row.target) * 1000) }),
     ...(due !== '' && { dueOn: due }),
     ...(why !== '' && { why }),
@@ -106,6 +119,10 @@ function changeOf(row: GoalRow, goal: Goal): GoalChange {
     ...(Number(row.container) !== goal.containerId && { containerId: Number(row.container) }),
     ...(due !== '' && due !== goal.dueOn && { dueOn: due }),
     ...(why !== '' && { why }),
+    ...(goal.audience === 'people' &&
+      !isSameList(row.owners, goal.ownerIds) && { ownerIds: [...row.owners] }),
+    ...(goal.audience === 'people' &&
+      !isSameList(row.supporters, goal.supportIds) && { supportIds: [...row.supporters] }),
     ...(hasChangedEnding && { state: 'closed' as const, outcome: row.outcome }),
     ...(!isClosed && goal.state === 'closed' && { state: 'active' as const }),
   };
@@ -139,7 +156,8 @@ export function GoalsAdmin() {
     value: String(each.id),
     label: wayOf(each),
   }));
-  const refusal = make.error ?? change.error;
+  const [problem, setProblem] = useState<string | undefined>(undefined);
+  const refusal = problem ?? make.error?.message ?? change.error?.message;
   const typeAt = (row: GoalRow) => typeList.find((each) => each.key === row.kind);
   const containerName = (row: GoalRow) =>
     choices.find((each) => each.value === row.container)?.label ?? '';
@@ -157,6 +175,8 @@ export function GoalsAdmin() {
             title: '',
             container: choices[0]?.value ?? '',
             owners: [],
+            supporters: [],
+            audience: 'people' as const,
             kind: typeList[0]?.key ?? '',
             target: '',
             status: 'open',
@@ -222,7 +242,19 @@ export function GoalsAdmin() {
                 name: person.name,
                 color: person.color,
               })),
-              isShown: (draft) => draft.id === '',
+              isShown: (draft) => draft.id === '' || draft.audience === 'people',
+            },
+            {
+              kind: 'people',
+              key: 'supporters',
+              label: 'Helping',
+              description: 'Who cheers it on.',
+              people: people.map((person) => ({
+                id: Number(person.id),
+                name: person.name,
+                color: person.color,
+              })),
+              isShown: (draft) => draft.id === '' || draft.audience === 'people',
             },
             { kind: 'date', key: 'due', label: 'By when' },
             { kind: 'textarea', key: 'why', label: 'Why it matters' },
@@ -248,12 +280,19 @@ export function GoalsAdmin() {
           onSave={(row) => {
             const goal = goals.find((each) => String(each.id) === row.id);
             make.reset();
-            if (goal) change.mutate({ id: goal.id, change: changeOf(row, goal) });
+            if (!goal) return;
+            const refused = whoProblem(row.owners, row.supporters, goal.audience === 'people');
+            if (refused) {
+              setProblem(refused);
+              return;
+            }
+            setProblem(undefined);
+            change.mutate({ id: goal.id, change: changeOf(row, goal) });
           }}
         >
           {refusal ? (
             <Callout kind="error" title="That did not save">
-              {refusal.message}
+              {refusal}
             </Callout>
           ) : null}
         </CrudAdmin>

@@ -262,3 +262,115 @@ describe('what the server refuses', () => {
     expect(await within(dialog).findByText(says)).toBeVisible();
   });
 });
+
+async function openEdit(server: { api: Parameters<typeof stubApi>[0] }) {
+  stubApi(server.api);
+  renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
+  await user.click(await screen.findByRole('button', { name: 'Edit this goal' }));
+  return screen.findByRole('dialog', { name: 'Edit goal' });
+}
+
+describe('who owns and who supports', () => {
+  it.each([
+    { name: 'adds an owner', role: 'Whose', tap: ['Fi'], sent: { ownerIds: [1, 3] } },
+    { name: 'adds a supporter', role: 'Helping', tap: ['Wren'], sent: { supportIds: [2, 4] } },
+    { name: 'takes a supporter off', role: 'Helping', tap: ['Jo'], sent: { supportIds: [] } },
+    {
+      name: 'moves a supporter to owner',
+      role: 'Whose',
+      tap: ['Jo'],
+      alsoOff: 'Jo',
+      sent: { ownerIds: [1, 2], supportIds: [] },
+    },
+  ])('$name', async ({ role, tap, alsoOff, sent }) => {
+    const server = sheetServer({ canManage: true });
+    const dialog = await openEdit(server);
+    for (const name of tap) {
+      await user.click(
+        within(within(dialog).getByRole('group', { name: role })).getByRole('button', { name }),
+      );
+    }
+    if (alsoOff) {
+      await user.click(
+        within(within(dialog).getByRole('group', { name: 'Helping' })).getByRole('button', {
+          name: alsoOff,
+        }),
+      );
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(server.changed).toEqual([{ id: '1', change: sent }]);
+    });
+  });
+
+  it.each([
+    {
+      name: 'the last owner is taken off',
+      tap: [['Whose', 'Alex']],
+      says: 'A goal for people needs an owner.',
+    },
+    {
+      name: 'someone is owner and supporter',
+      tap: [['Whose', 'Jo']],
+      says: 'Someone cannot own a goal and help with it.',
+    },
+  ])('sends nothing when $name', async ({ tap, says }) => {
+    const server = sheetServer({ canManage: true });
+    const dialog = await openEdit(server);
+    for (const [role = '', name = ''] of tap) {
+      await user.click(
+        within(within(dialog).getByRole('group', { name: role })).getByRole('button', { name }),
+      );
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(says)).toBeVisible();
+    expect(server.changed).toHaveLength(0);
+  });
+
+  it('shows the server refusal as it is', async () => {
+    const server = sheetServer({ canManage: true });
+    const sentence = 'Fi is not in this household.';
+    const dialog = await openEdit({
+      ...server,
+      api: { ...server.api, 'PATCH /goals/{id}': () => refuse(422, sentence) },
+    });
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
+        name: 'Fi',
+      }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText(sentence)).toBeVisible();
+  });
+
+  it('sends one change for two taps on Save', async () => {
+    const server = sheetServer({ canManage: true });
+    const dialog = await openEdit(server);
+    await user.click(
+      within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
+        name: 'Fi',
+      }),
+    );
+    const save = within(dialog).getByRole('button', { name: 'Save' });
+    await user.dblClick(save);
+    await waitFor(() => {
+      expect(server.changed).toHaveLength(1);
+    });
+  });
+
+  it('leaves the pickers off a goal for the whole family', async () => {
+    const server = sheetServer({ canManage: true });
+    const dialog = await openEdit({
+      ...server,
+      api: {
+        ...server.api,
+        'GET /goal-series/{id}': () =>
+          goalDetail({
+            ...goal({ id: 1, seriesId: 1, audience: 'household', ownerIds: [], supportIds: [] }),
+          }),
+      },
+    });
+    expect(within(dialog).queryByRole('group', { name: 'Whose' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('group', { name: 'Helping' })).not.toBeInTheDocument();
+  });
+});

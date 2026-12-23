@@ -18,14 +18,22 @@ function serverWith(options: { onMake?: () => Response; onChange?: () => Respons
   const made: GoalNew[] = [];
   const changed: { id: string; change: GoalChange }[] = [];
   const closed = goal({ id: 22, title: 'Learn to swim', state: 'closed', outcome: 'missed' });
+  const mine = goal({ id: 23, title: 'Swim a mile', ownerIds: [1], supportIds: [2] });
   const api = {
     'GET /goals': ({ query }: { query: URLSearchParams }) =>
       goalList({
-        goals: [
+        goals:
           query.get('state') === 'closed'
-            ? closed
-            : goal({ ownerIds: [], title: 'Read twelve books' }),
-        ],
+            ? [closed]
+            : [
+                goal({
+                  ownerIds: [],
+                  supportIds: [],
+                  audience: 'household',
+                  title: 'Read twelve books',
+                }),
+                mine,
+              ],
       }),
     'GET /goal-types': () =>
       goalTypeList({
@@ -58,6 +66,11 @@ async function openRow(title: string) {
   await userEvent.click(await screen.findByRole('button', { name: `Edit ${title}` }));
   return screen.findByRole('dialog', { name: `Edit ${title}` });
 }
+
+const pick = (dialog: HTMLElement, group: string, name: string) =>
+  userEvent.click(
+    within(within(dialog).getByRole('group', { name: group })).getByRole('button', { name }),
+  );
 
 describe('GoalsAdmin', () => {
   it('lists the goals, the closed ones too, and whose they are', async () => {
@@ -160,5 +173,42 @@ describe('GoalsAdmin', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('That did not save')).toBeVisible();
     expect(screen.getByText(sentence)).toBeVisible();
+  });
+
+  it.each([
+    { name: 'adds an owner', group: 'Whose', who: 'Fi', sent: { ownerIds: [1, 3] } },
+    { name: 'adds a supporter', group: 'Helping', who: 'Wren', sent: { supportIds: [2, 4] } },
+  ])('$name', async ({ group, who, sent }) => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    const dialog = await openRow('Swim a mile');
+    await pick(dialog, group, who);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await screen.findByRole('row', { name: /Swim a mile/ });
+    expect(server.changed).toEqual([{ id: '23', change: sent }]);
+  });
+
+  it.each([
+    { name: 'the last owner is taken off', who: 'Alex', says: 'A goal for people needs an owner.' },
+    {
+      name: 'a supporter is also an owner',
+      who: 'Jo',
+      says: 'Someone cannot own a goal and help with it.',
+    },
+  ])('sends nothing when $name', async ({ who, says }) => {
+    const server = serverWith();
+    renderAdmin(goalsModule, 'goals', { api: server.api });
+    const dialog = await openRow('Swim a mile');
+    await pick(dialog, 'Whose', who);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(says)).toBeVisible();
+    expect(server.changed).toHaveLength(0);
+  });
+
+  it('shows no pickers on a goal for the whole family, and no kind on any edit', async () => {
+    renderAdmin(goalsModule, 'goals', { api: serverWith().api });
+    const dialog = await openRow('Read twelve books');
+    expect(within(dialog).queryByRole('group', { name: 'Whose' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Kind' })).not.toBeInTheDocument();
   });
 });
