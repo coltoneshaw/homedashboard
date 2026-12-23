@@ -153,22 +153,27 @@ func TestVoidEntry(t *testing.T) {
 	w := newWorld(t, march10)
 	habit := goals.AHabit(t, w.db, goals.ForEach(w.finn, w.wren))
 	supported := goals.AHabit(t, w.db, goals.ForEach(w.finn), goals.SupportedBy(w.wren))
+	house := goals.AHabit(t, w.db)
 	tracks := append(slices.Clone(habit.Tracks), supported.Tracks...)
 	onSupported := len(habit.Tracks)
+	onHouse := len(tracks)
+	tracks = append(tracks, house.Tracks...)
 	for _, tc := range []struct {
 		name   string
 		client func() *apitest.Client
 		track  int
 		status int
 		by     *int64
+		hidden bool // a household goal names nobody, so no one is told who voided
 	}{
-		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK, &w.alex.ID},
-		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK, nil},
-		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, 0, http.StatusOK, &w.finn.ID},
-		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden, nil},
-		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden, nil},
-		{"a supporter voids an owner's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, onSupported, http.StatusForbidden, nil},
-		{"a write token voids a kid's", func() *apitest.Client { return w.env.AsService(t, "write") }, 0, http.StatusForbidden, nil},
+		{"a parent voids a kid's", func() *apitest.Client { return w.parent(t) }, 0, http.StatusOK, &w.alex.ID, false},
+		{"a parent voids a household goal's, and the answer names nobody", func() *apitest.Client { return w.parent(t) }, onHouse, http.StatusOK, &w.alex.ID, true},
+		{"a parent with no person, an admin token, voids a kid's", func() *apitest.Client { return w.env.AsService(t, "admin") }, 0, http.StatusOK, nil, false},
+		{"a kid voids their own", func() *apitest.Client { return w.env.AsPerson(t, w.finn.ID) }, 0, http.StatusOK, &w.finn.ID, false},
+		{"a kid voids another's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, 0, http.StatusForbidden, nil, false},
+		{"the wall with nobody signed in", func() *apitest.Client { return w.wall(t) }, 0, http.StatusForbidden, nil, false},
+		{"a supporter voids an owner's", func() *apitest.Client { return w.env.AsPerson(t, w.wren.ID) }, onSupported, http.StatusForbidden, nil, false},
+		{"a write token voids a kid's", func() *apitest.Client { return w.env.AsService(t, "write") }, 0, http.StatusForbidden, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := goals.Logged(t, w.db, tracks[tc.track], march10, *goals.Whole(1))
@@ -180,8 +185,8 @@ func TestVoidEntry(t *testing.T) {
 			}
 			if got := apitest.Decode[wire.GoalEntry](t, resp); got.ID != e.ID || !got.IsVoided {
 				t.Errorf("answered %+v, want the entry voided", got)
-			} else if !samePerson(got.VoidedByID, tc.by) {
-				t.Errorf("voidedById = %v, want %v", got.VoidedByID, tc.by)
+			} else if want := tc.by; tc.hidden && got.VoidedByID != nil || !tc.hidden && !samePerson(got.VoidedByID, want) {
+				t.Errorf("voidedById = %v, want %v (hidden: %v)", got.VoidedByID, want, tc.hidden)
 			}
 			if kept, err := goals.GetEntry(t.Context(), w.db, e.ID); err != nil || !samePerson(kept.VoidedByID, tc.by) {
 				t.Errorf("stored voided by %v (%v), want %v", kept.VoidedByID, err, tc.by)
