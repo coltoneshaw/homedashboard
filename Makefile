@@ -267,7 +267,7 @@ port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 .PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check ui-e2e-browser tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
-        build build-linux run dev dev-backend dev-frontend \
+        build build-bundled build-linux run dev dev-backend dev-frontend \
         db-up db-down db-reset db-create db-recreate db-list db-drop dev-db-name-check ports mock-ynab mock-google mock worker-guard e2e-guard \
         migrate migrate-down migrate-status seed psql \
         docker-build docker-run docker-down compose-smoke smoke-guard clean
@@ -529,7 +529,7 @@ e2e-guard:
 # E2E_BASE_URL would point the browser test at a server already running,
 # which could be the household's: e2e-check refuses it, and it is removed
 # from playwright's environment as well.
-ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
+ui-e2e: worker-guard e2e-guard build-bundled ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
 	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
 	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
@@ -562,8 +562,16 @@ webui-check: ## Refuse a placeholder-only or relatively-referenced bundle
 	@test -f $(WEBUI_DIR)/.keep || { echo "!! $(WEBUI_DIR)/.keep is missing; web/public/.keep must exist"; exit 1; }
 
 # ── Build ───────────────────────────────────────────
+GO_BUILD = CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
+
 build: ui-build ## Build bin/homedashboard and bin/homedashboard-migrate (frontend embedded)
-	CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
+	$(GO_BUILD)
+
+# What the browser test runs: the same binary without the type check, which
+# the gate (web-static, ui-check) runs on every change, so each e2e shard
+# does not run it again.
+build-bundled: ui-bundle ## build, without the frontend type check
+	$(GO_BUILD)
 
 build-linux: ui-build ## Cross-build linux/amd64 into bin/linux-amd64/
 	GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)" -o bin/linux-amd64/ ./cmd/...

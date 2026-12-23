@@ -220,6 +220,8 @@ func TestCITargetsAreInTheLocalGate(t *testing.T) {
 		{"web-static checks the browser test shards", []string{"ci-web-static"}, []string{"playwright test --list --shard="}, nil},
 		{"check checks the browser test shards", []string{"check"}, []string{"playwright test --list --shard="}, nil},
 		{"no browser test shard", []string{"ui-e2e"}, []string{"test:e2e ;"}, []string{"--shard"}},
+		{"the browser test builds without the type check", []string{"ui-e2e"}, []string{"vite build", "go build -trimpath"}, []string{"yarn build", "typecheck", "tsc"}},
+		{"build keeps the type check", []string{"build"}, []string{"yarn build", "go build -trimpath"}, nil},
 		{"a shard", []string{"ui-test", "SHARD=2/4"}, []string{"yarn test --shard=2/4"}, nil},
 		{"no shard", []string{"ui-test"}, []string{"yarn test"}, []string{"--shard"}},
 	}

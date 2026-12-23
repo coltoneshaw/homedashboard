@@ -112,7 +112,7 @@ Some tests check the rules rather than a behavior, and fail with the rule in the
 
 The framework is in place and deliberately almost empty.
 
-- `make ui-e2e` builds the binary, creates an empty scratch database, starts the server on its own port (it migrates as it starts), seeds the sample family, runs `web/e2e`, and drops the database. It never touches the dev database. `E2E_VERBOSE=1` shows the server's log; `E2E_BASE_URL` runs against a server that is already up.
+- `make ui-e2e` builds the binary (without the type check, which the gate runs), creates an empty scratch database, starts the server on its own port (it migrates as it starts), seeds the sample family, runs `web/e2e`, and drops the database. It never touches the dev database. `E2E_VERBOSE=1` shows the server's log; `E2E_BASE_URL` runs against a server that is already up.
 - `web/e2e/wall.ts` gives a spec an enrolled browser: `import { test } from './wall'`, and `page` is the wall. Asking for `asParent` too gives it after a parent's PIN.
 - Every spec runs at three sizes, as Playwright projects: `wall` (2560 x 1440), `laptop` (1440 x 900) and `phone` (390 x 844, touch, mobile). A module's e2e test asks for phone by doing nothing: write it once and it runs at all three. To run one size, `yarn test:e2e --project=phone` in `web`. A flow that only makes sense at one size says so with `test.skip(test.info().project.name !== 'wall', 'why')`.
 - `import { test } from './shots'` (or `./wall`) saves a screenshot of every test at every size to `web/e2e-screenshots/<size>/`. CI uploads the folder as the `e2e-screenshots` artifact on the run; download it to attach the three sizes to a PR.
