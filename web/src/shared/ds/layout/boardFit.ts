@@ -271,9 +271,8 @@ function showRows({
     if (fit) return { count, ...fit };
   }
   for (let count = Math.max(atFloor + 1, tallest); count <= rows; count++) {
-    if ((space - (count - 1) * gap) / count < least * GIVE) break;
     // Every row at once was tried first, at the smaller give.
-    if (count === rows) break;
+    if ((space - (count - 1) * gap) / count < least * GIVE || count === rows) break;
     const fit = restRows(places, rows, count);
     if (fit) return { count, ...fit };
   }
