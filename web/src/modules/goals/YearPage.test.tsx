@@ -60,4 +60,11 @@ describe('YearPage', () => {
     expect(await screen.findByText('Read more')).toBeVisible();
     expect(await screen.findAllByText('Read twelve books')).not.toHaveLength(0);
   });
+
+  it('opens a goal from its row, and draws the year name as a plain label', async () => {
+    renderModule(goalsModule, { at: '/goals/year', api: goalsStubs() });
+    const rows = await screen.findAllByRole('button', { name: 'Open Read twelve books' });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Our year/ })).not.toBeInTheDocument();
+  });
 });
