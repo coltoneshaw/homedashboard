@@ -1,5 +1,5 @@
 import { rem } from '@mantine/core';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { IconLock } from '@tabler/icons-react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -277,6 +277,105 @@ describe('the bases', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    {
+      name: 'a refusal stays open and says why',
+      answer: () => Promise.reject(new Error('Kids bought it.')),
+      closes: false,
+    },
+    { name: 'a promise that resolves closes', answer: () => Promise.resolve(), closes: true },
+  ])('the question: $name', async ({ answer, closes }) => {
+    const onClose = vi.fn();
+    renderUi(
+      <ConfirmDialog
+        opened
+        title="Remove it?"
+        confirmLabel="Remove"
+        onConfirm={answer}
+        onClose={onClose}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    if (closes) {
+      await waitFor(() => {
+        expect(onClose).toHaveBeenCalled();
+      });
+    } else {
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('Kids bought it.');
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps focus in the question after a refusal', async () => {
+    renderUi(
+      <ConfirmDialog
+        opened
+        title="Remove it?"
+        confirmLabel="Remove"
+        onConfirm={() => Promise.reject(new Error('Kids bought it.'))}
+        onClose={vi.fn()}
+      >
+        This cannot be undone.
+      </ConfirmDialog>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    const remove = within(dialog).getByRole('button', { name: 'Remove' });
+    await userEvent.click(remove);
+    await within(dialog).findByRole('alert');
+    expect(remove).toBeEnabled();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it('does not show a refusal that arrives after the question was put away', async () => {
+    const answers: ((error: Error) => void)[] = [];
+    function Asking() {
+      const [opened, setOpened] = useState(true);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setOpened(true);
+            }}
+          >
+            Ask again
+          </button>
+          <ConfirmDialog
+            opened={opened}
+            title="Remove it?"
+            confirmLabel="Remove"
+            onConfirm={() =>
+              new Promise<void>((_resolve, reject) => {
+                answers.push(reject);
+              })
+            }
+            onClose={() => {
+              setOpened(false);
+            }}
+          >
+            This cannot be undone.
+          </ConfirmDialog>
+        </>
+      );
+    }
+    renderUi(<Asking />);
+    const dialog = await screen.findByRole('dialog', { name: 'Remove it?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    act(() => {
+      answers[0]?.(new Error('Old sentence.'));
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Ask again' }));
+    const again = await screen.findByRole('dialog', { name: 'Remove it?' });
+    expect(within(again).queryByText('Old sentence.')).not.toBeInTheDocument();
   });
 
   it('checks a form only once it is submitted, and hands back a draft that is right', async () => {
@@ -603,6 +702,26 @@ describe('Dialog and the Form in it', () => {
       expect(scroller).not.toContainElement(save);
     },
   );
+
+  it('puts a refusal beside the foot, outside what scrolls, so it is in view', () => {
+    renderUi(
+      <Dialog opened onClose={vi.fn()} title="Edit">
+        <Form
+          fields={fields}
+          value={{ name: '' }}
+          onChange={vi.fn()}
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+          error="Say how it is paced."
+        />
+      </Dialog>,
+    );
+    const alert = screen.getByRole('alert');
+    const save = screen.getByRole('button', { name: 'Save' });
+    const scroller = save.closest('form')?.firstElementChild;
+    expect(alert).toHaveTextContent('Say how it is paced.');
+    expect(scroller).not.toContainElement(alert);
+  });
 
   it('keeps the foot in the page outside a dialog', () => {
     renderUi(form);

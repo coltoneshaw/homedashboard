@@ -186,7 +186,12 @@ describe('RewardsAdmin', () => {
       const server = serverWith({ onWrite: () => refuse(status, sentence) });
       renderAdmin(choresModule, 'rewards', { api: server.api });
       await userEvent.click(await doings[doing]());
-      if (doing === 'add' || doing === 'edit') {
+      if (doing === 'remove') {
+        // The question stays open and says why, in view.
+        const dialog = await screen.findByRole('dialog', { name: 'Remove Ice cream trip?' });
+        expect(await within(dialog).findByText(sentence)).toBeVisible();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Keep it' }));
+      } else if (doing === 'add' || doing === 'edit') {
         // The form stays open, with what was typed, and says why.
         const dialog = await screen.findByRole('dialog');
         expect(await within(dialog).findByText(sentence)).toBeVisible();

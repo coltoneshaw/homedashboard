@@ -1,10 +1,10 @@
 import { Group } from '@mantine/core';
 import { CrudAdmin, PersonCell, useAdminPeople } from '@/shared/admin';
 import { useNow } from '@/shared/board';
-import { Badge, Callout } from '@/shared/ds';
+import { Badge, Text } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
-import type { Goal, GoalChange, GoalContainer, GoalNew, GoalType } from '@/lib/wire';
+import type { Goal, GoalChange, GoalNew, GoalType } from '@/lib/wire';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useDeleteGoal } from './api/useDeleteGoal';
 import { useEveryGoal } from './api/useEveryGoal';
@@ -12,6 +12,7 @@ import { useGoalContainers } from './api/useGoalContainers';
 import { useGoalTypes } from './api/useGoalTypes';
 import { useMakeGoal } from './api/useMakeGoal';
 import { isSameList } from './forms/goalDraft';
+import { pillarNames, pillarOptions } from './forms/pillars';
 import { blankNewGoal, newGoalBody, newGoalFields, settle } from './forms/newGoal';
 import type { NewGoalDraft } from './forms/newGoal';
 
@@ -106,11 +107,6 @@ function changeOf(row: GoalRow, goal: Goal): GoalChange {
   };
 }
 
-function wayOf(container: GoalContainer) {
-  const names = container.path.slice(1).map((part) => part.name);
-  return names.length === 0 ? container.name : names.join(' / ');
-}
-
 function statusOf(goal: Goal) {
   if (goal.state === 'closed') return 'Closed';
   return goal.state === 'done' ? 'Done' : 'Open';
@@ -131,12 +127,23 @@ export function GoalsAdmin() {
   const remove = useDeleteGoal();
 
   const typeList = types.data?.types ?? [];
-  const choices = (containers.data?.containers ?? []).map((each) => ({
-    value: String(each.id),
-    label: wayOf(each),
-  }));
-  const containerName = (row: GoalRow) =>
-    choices.find((each) => each.value === row.container)?.label ?? '';
+  const containerList = containers.data?.containers ?? [];
+  const choices = pillarOptions(containerList);
+  const pillarOf = (row: GoalRow) => {
+    const { name, parent } = pillarNames(
+      containerList.find((each) => String(each.id) === row.container),
+    );
+    return (
+      <>
+        {name}
+        {parent ? (
+          <Text size="xs" tone="quiet">
+            {parent}
+          </Text>
+        ) : null}
+      </>
+    );
+  };
 
   return (
     <QueryState query={live} errorTitle="Could not load the goals">
@@ -166,7 +173,7 @@ export function GoalsAdmin() {
           nameOf={(row) => row.title}
           columns={[
             { header: 'Goal', cell: (row) => row.title },
-            { header: 'Pillar', cell: containerName },
+            { header: 'Pillar', cell: pillarOf },
             {
               header: 'Whose',
               cell: (row) => {
@@ -253,17 +260,9 @@ export function GoalsAdmin() {
               : undefined;
           }}
           removeWord="Delete"
-          onRemove={(id) => {
-            if (remove.isPending) return;
-            remove.mutate(Number(id));
-          }}
-        >
-          {remove.error ? (
-            <Callout kind="error" title="That did not delete">
-              {remove.error.message}
-            </Callout>
-          ) : null}
-        </CrudAdmin>
+          onRemove={(id) => remove.mutateAsync(Number(id))}
+          isStacking
+        />
       )}
     </QueryState>
   );
