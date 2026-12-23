@@ -115,7 +115,6 @@ export function CrudAdmin<Row extends { id: string }>({
   const editing = rows.find((row) => row.id === draft?.id);
 
   const submit = async (row: Row) => {
-    if (isSending) return;
     const sent: unknown = isNew ? onAdd(row) : onSave(row);
     if (!(sent instanceof Promise)) {
       close();
@@ -202,9 +201,7 @@ export function CrudAdmin<Row extends { id: string }>({
             }}
             isBusy={isSending}
             error={refusal}
-            onSubmit={(row) => {
-              void submit(row);
-            }}
+            onSubmit={submit}
             onCancel={close}
           />
         )}

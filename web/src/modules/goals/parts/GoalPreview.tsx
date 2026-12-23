@@ -9,7 +9,7 @@ const ladder: GoalTrack = {
   ...previewTrack,
   fraction: 0.5,
   standing: '2 of 4 steps',
-  amounts: { currentMilli: 2000, targetMilli: 4000 },
+  amounts: { currentMilli: 2000, targetMilli: 4000, beside: 'of 4 books' },
   cells: [
     { label: 'One', state: 'done' },
     { label: 'Two', state: 'done' },

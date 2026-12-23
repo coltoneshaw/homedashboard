@@ -9,6 +9,7 @@ import {
   goalContainerList,
   goalContainerReference,
   goalDetail,
+  goalEntryList,
   goalList,
   goalType,
   goalTypeList,
@@ -79,6 +80,20 @@ const pick = (dialog: HTMLElement, group: string, name: string) =>
   userEvent.click(
     within(within(dialog).getByRole('group', { name: group })).getByRole('button', { name }),
   );
+
+describe('GoalsAdmin goal name', () => {
+  it('opens the goal sheet, for a closed goal too', async () => {
+    renderAdmin(goalsModule, 'goals', {
+      api: {
+        ...serverWith().api,
+        'GET /goal-series/{id}': () => goalDetail({ title: 'Learn to swim', state: 'closed' }),
+        'GET /goals/{id}/entries': () => goalEntryList(),
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Learn to swim' }));
+    expect(await screen.findByText('What has happened')).toBeVisible();
+  });
+});
 
 describe('GoalsAdmin pillar', () => {
   it('shows a child pillar by its own name with its parent as a quiet second line', async () => {

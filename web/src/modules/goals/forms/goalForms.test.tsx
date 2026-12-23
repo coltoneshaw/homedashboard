@@ -568,21 +568,23 @@ describe('who owns and who supports', () => {
     expect(server.changed).toHaveLength(0);
   });
 
-  it('shows the server refusal as it is', async () => {
-    const server = sheetServer({ canManage: true });
-    const sentence = 'Fi is not in this household.';
-    const dialog = await openEdit({
-      ...server,
-      api: { ...server.api, 'PATCH /goals/{id}': () => refuse(422, sentence) },
-    });
-    await user.click(
-      within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
-        name: 'Fi',
-      }),
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText(sentence)).toBeVisible();
-  });
+  it.each(['Fi is not in this household.', 'The target cannot cross where the goal starts.'])(
+    'shows the server refusal as it is: %s',
+    async (sentence) => {
+      const server = sheetServer({ canManage: true });
+      const dialog = await openEdit({
+        ...server,
+        api: { ...server.api, 'PATCH /goals/{id}': () => refuse(422, sentence) },
+      });
+      await user.click(
+        within(within(dialog).getByRole('group', { name: 'Whose' })).getByRole('button', {
+          name: 'Fi',
+        }),
+      );
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      expect(await within(dialog).findByText(sentence)).toBeVisible();
+    },
+  );
 
   it('sends one change for two taps on Save', async () => {
     const server = sheetServer({ canManage: true });

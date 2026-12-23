@@ -1,10 +1,11 @@
 import { Group } from '@mantine/core';
 import { CrudAdmin, PersonCell, useAdminPeople } from '@/shared/admin';
-import { useNow } from '@/shared/board';
-import { Badge, Text } from '@/shared/ds';
+import { useNow, useOpenSheet } from '@/shared/board';
+import { Badge, Text, TextLink } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { shortDay } from '@/lib/dates';
 import type { Goal, GoalChange, GoalNew, GoalType } from '@/lib/wire';
+import { GOAL_SHEET } from './goalsBoard';
 import { useChangeGoal } from './api/useChangeGoal';
 import { useDeleteGoal } from './api/useDeleteGoal';
 import { useEveryGoal } from './api/useEveryGoal';
@@ -125,6 +126,7 @@ export function GoalsAdmin() {
   const make = useMakeGoal();
   const change = useChangeGoal();
   const remove = useDeleteGoal();
+  const { open } = useOpenSheet();
 
   const typeList = types.data?.types ?? [];
   const containerList = containers.data?.containers ?? [];
@@ -172,7 +174,25 @@ export function GoalsAdmin() {
           settle={(row) => settle(row, typeList)}
           nameOf={(row) => row.title}
           columns={[
-            { header: 'Goal', cell: (row) => row.title },
+            {
+              header: 'Goal',
+              cell: (row) => {
+                const goal = goals.find((each) => String(each.id) === row.id);
+                return goal ? (
+                  <TextLink
+                    component="button"
+                    type="button"
+                    onClick={() => {
+                      open(GOAL_SHEET, String(goal.seriesId));
+                    }}
+                  >
+                    {row.title}
+                  </TextLink>
+                ) : (
+                  row.title
+                );
+              },
+            },
             { header: 'Pillar', cell: pillarOf },
             {
               header: 'Whose',

@@ -15,7 +15,7 @@ export const previewTrack: GoalTrack = {
   hasReachedTarget: false,
   cells: [],
   series: [],
-  amounts: { currentMilli: 12_000, targetMilli: 20_000 },
+  amounts: { currentMilli: 12_000, targetMilli: 20_000, beside: 'of 20 books' },
   can: { canLog: false, logPersonIds: [] },
 };
 

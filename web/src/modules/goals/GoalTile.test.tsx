@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { goalsStubs } from '@/test/goalsHousehold';
 import { renderUi, stubApi } from '@/test/renderUi';
 import { refuse } from '@/test/stubApi';
-import { goal, goalDetail } from '@/test/wireFixtures';
+import { goal, goalDetail, goalStreak, goalTrack } from '@/test/wireFixtures';
 import { GoalTile } from './GoalTile';
 
 const step = (id: number, title: string, isDone: boolean) => ({
@@ -23,6 +23,19 @@ describe('GoalTile', () => {
       expect(await screen.findByRole('heading', { name: 'Read twelve books' })).toBeVisible();
     },
   );
+
+  it.each([
+    { name: 'a streak of five', count: 5, shown: '5 wk streak' },
+    { name: 'a streak of zero', count: 0, shown: undefined },
+  ])('draws $name under a 1x1 tile', async ({ count, shown }) => {
+    const streak = goalStreak({ count, best: 5, label: `${String(count)} wk` });
+    const detail = goalDetail({ tracks: [goalTrack({ streak })] });
+    stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => detail });
+    renderUi(<GoalTile settings={{ seriesId: 1 }} size="1x1" />);
+    await screen.findByRole('heading', { name: 'Read twelve books' });
+    if (shown) expect(await screen.findByText(shown)).toBeVisible();
+    else expect(screen.queryByText(/wk/)).toBeNull();
+  });
 
   it('says so when the goal cannot be read', async () => {
     stubApi({ ...goalsStubs(), 'GET /goal-series/{id}': () => refuse(500, 'Down') });

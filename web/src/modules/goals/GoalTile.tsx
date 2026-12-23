@@ -137,9 +137,9 @@ function GoalTileView({
           />
         )}
       </GoalCardContent>
-      {size === '1x1' && streak ? (
+      {size === '1x1' && streak && streak.count > 0 ? (
         <Text size="sm" tone="quiet">
-          {streak.label}
+          {`${streak.label} streak`}
         </Text>
       ) : null}
       {size === '1x1' ? null : (
@@ -150,9 +150,9 @@ function GoalTileView({
               {track.ask.short}
             </Text>
           ) : null}
-          {streak ? (
+          {streak && streak.count > 0 ? (
             <Text size="sm" tone="quiet">
-              {`${streak.label}, best ${String(streak.best)}`}
+              {`${streak.label} streak, best ${String(streak.best)}`}
             </Text>
           ) : null}
         </Stack>

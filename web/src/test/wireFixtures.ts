@@ -1153,6 +1153,7 @@ export function goalAmounts(overrides: Partial<GoalAmounts> = {}): GoalAmounts {
     currentMilli: 4000,
     targetMilli: 12_000,
     remainingMilli: 8000,
+    beside: 'of 12 books',
     ...overrides,
   };
 }
