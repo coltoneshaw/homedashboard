@@ -1,12 +1,49 @@
-import { TextInput } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { Box, Group, Stack, TextInput, UnstyledButton } from '@mantine/core';
 import { IconSearch, IconX } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useOpenSheet } from '@/shared/board';
 import { Callout, FitList, Icon, IconButton, Text, Tile } from '@/shared/ds';
+import type { Film } from '@/lib/wire';
 import { QueryState } from '@/shared/ui/QueryState';
-import { ShelfFilm } from './ServerShelf';
+import { FilmPoster } from './FilmPoster';
+import { stateWord } from './filmState';
 import { MOST_LETTERS, useFilmSearch } from './useFilmSearch';
+
+/**
+One found film as a row: a small poster, its name, and a quiet line with its
+year and, when it has been asked for, where it stands. The whole row opens the
+film sheet.
+*/
+function SearchRow({ film }: { film: Film }) {
+  const { open } = useOpenSheet();
+  const year = film.releaseDate?.slice(0, 4);
+  const line = [year, stateWord(film.state)].filter(Boolean).join(' · ');
+  return (
+    <UnstyledButton
+      w="100%"
+      aria-label={film.title}
+      onClick={() => {
+        open('movies.film', String(film.id));
+      }}
+    >
+      <Group gap="md" wrap="nowrap">
+        <Box w="2.5em" style={{ flex: 'none' }}>
+          <FilmPoster id={film.id} title={film.title} version={film.posterVersion} isThumb />
+        </Box>
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Text kind="strong" lineClamp={2}>
+            {film.title}
+          </Text>
+          {line ? (
+            <Text size="sm" tone="quiet">
+              {line}
+            </Text>
+          ) : null}
+        </Stack>
+      </Group>
+    </UnstyledButton>
+  );
+}
 
 /**
 The search box, and under it the films the server finds for what is typed.
@@ -15,7 +52,6 @@ export function SearchTile() {
   const [typed, setTyped] = useState('');
   const box = useRef<HTMLInputElement>(null);
   const { query, isSearching, isLoading, searched, heldSentence } = useFilmSearch(typed);
-  const isPhone = useMediaQuery('(max-width: 36em)');
   const { open } = useOpenSheet();
   const hasAnswer = query.data !== undefined || (query.isError && !heldSentence);
   return (
@@ -68,14 +104,12 @@ export function SearchTile() {
                 noun="films"
                 items={films}
                 keyOf={(film) => String(film.id)}
-                isCards
-                cardWidth={isPhone ? 'narrow' : 'poster'}
                 signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
                 onMore={() => {
                   open('movies.shelf', `q:${searched}`);
                 }}
               >
-                {(film) => <ShelfFilm film={film} />}
+                {(film) => <SearchRow film={film} />}
               </FitList>
             );
           }}

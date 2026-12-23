@@ -221,6 +221,23 @@ describe('the search tile answers', () => {
   });
 });
 
+describe('a found film is a row', () => {
+  it.each([
+    { name: 'its year', state: 'available', line: '2024' },
+    {
+      name: 'its year and where it stands when asked for',
+      state: 'waiting',
+      line: '2024 · Waiting',
+    },
+  ] as const)('shows $name', async ({ state, line }) => {
+    open(() => live(found(1).map((film) => ({ ...film, state, releaseDate: '2024-11-27' }))));
+    await typer().type(box(), 'found');
+    await pass(400);
+    const row = await screen.findByRole('button', { name: 'Found film 1' });
+    expect(within(row).getByText(line)).toBeVisible();
+  });
+});
+
 describe('more results than the tile holds', () => {
   it('opens a sheet with every result, and a result there opens the film', async () => {
     layout(2 * 40 + 8 + 24);
