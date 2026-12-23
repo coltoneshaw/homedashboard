@@ -59,7 +59,8 @@ describe('PersonPage', () => {
         todoList({ items: [todo({ id: '5', title: 'Book the dentist', personId: 1 })] }),
     });
     renderUi(page, { route: '/me/1' });
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    // Admin is in the dock, not on the page.
+    expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
     expect(screen.queryByText("What's next")).not.toBeInTheDocument();
     expect(await screen.findByRole('checkbox', { name: /Book the dentist/ })).toBeVisible();
     expect(screen.getByText('1 of 1 to go')).toBeVisible();
