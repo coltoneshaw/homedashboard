@@ -12,6 +12,10 @@ const (
 	AudienceParents  = "parents"
 )
 
+// AudiencePerson is the audience of a person log entry that is for the person
+// it is about and the parents, and nobody else.
+const AudiencePerson = "person"
+
 // VisibilityRule says who besides the parents may see one thing.
 type VisibilityRule struct {
 	// Thing is the id its module gives it: "c-groceries", "money.categories".

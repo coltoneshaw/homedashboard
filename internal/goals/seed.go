@@ -8,6 +8,7 @@ import (
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
+	"github.com/coltoneshaw/homedashboard/internal/kit"
 	"github.com/coltoneshaw/homedashboard/internal/quantity"
 	"github.com/coltoneshaw/homedashboard/internal/seed"
 	"github.com/coltoneshaw/homedashboard/internal/store"
@@ -38,6 +39,8 @@ type seedWriter struct {
 	fam   seedFamily
 	setUp time.Time // when the containers were made
 	err   error
+	// series is each goal's series: the first goal it continues.
+	series map[int64]int64
 }
 
 // seedGoal is a goal the seed makes: its row, where it goes, and who it is
@@ -63,7 +66,7 @@ func (*Service) Seed(ctx context.Context, env *seed.Env) error {
 	var parentsOnly containerRow
 	var surprises madeGoal
 	err = env.DB.InTx(ctx, func(tx store.Tx) error {
-		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0)}
+		w := &seedWriter{tx: tx, env: env, fam: fam, setUp: env.At(env.Day(-7*61), 20, 0), series: map[int64]int64{}}
 		parentsOnly, surprises = w.write(ctx)
 		return w.err
 	})
@@ -529,6 +532,11 @@ func (w *seedWriter) goal(ctx context.Context, sg seedGoal) madeGoal {
 	made, err := createGoal(ctx, w.tx, in, w.madeAt(g.StartOn))
 	if err != nil {
 		w.err = fmt.Errorf("goal %q: %w", g.Title, err)
+		return made
+	}
+	w.series[made.Goal.ID] = made.Goal.ID
+	if c := made.Goal.ContinuesGoalID; c != nil {
+		w.series[made.Goal.ID] = w.series[*c]
 	}
 	return made
 }
@@ -568,8 +576,16 @@ func (w *seedWriter) entry(
 	}, at)
 	if err != nil {
 		w.err = fmt.Errorf("entry on %q: %w", g.Goal.Title, err)
+		return
+	}
+	// The last few days' check-ins are in the person's log.
+	if doer != nil && !on.Before(w.env.Today.AddDays(-seedLogDays)) {
+		w.env.Log(kit.SeedEntry(moduleID, at, recorder, checkinLine(g.Goal.ID, w.series[g.Goal.ID], g.Goal.Title, *doer)))
 	}
 }
+
+// seedLogDays is how many days back the seed's check-ins are in the log.
+const seedLogDays = 4
 
 // madeAt is when something for a day was written: the evening before it, or
 // the first minute of today for today, so nothing is written after the

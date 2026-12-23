@@ -563,7 +563,7 @@ func (r *Registry) stop(ctx context.Context, m Module) error {
 // A module's job checks the switch each time it is due and does nothing
 // while the module is off, so switching one off or back on needs no restart.
 func (r *Registry) Jobs() []worker.Job {
-	jobs := []worker.Job{home.DayJob(r.deps), auth.SweepJob(r.deps.DB)}
+	jobs := []worker.Job{home.DayJob(r.deps), auth.SweepJob(r.deps.DB), kit.LogPurgeJob(r.deps)}
 	for _, m := range r.list {
 		for _, svc := range m.Services {
 			v, ok := svc.(Jobber)
