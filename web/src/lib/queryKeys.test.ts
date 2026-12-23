@@ -40,6 +40,7 @@ describe('query keys', () => {
       'chores',
       'rewards',
       'meals',
+      'movies',
       'themes',
       'today',
       'basics',
