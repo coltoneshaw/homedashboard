@@ -25,6 +25,9 @@ func (s *Service) Jobs() []worker.Job {
 // goes one film at a time so that a film a later table still needs survives:
 // such a table points at movie_films with ON DELETE RESTRICT, the delete is
 // refused with store.ErrReferenced, and the film (and its poster row) stay.
+// A film held by a later table is kept past 150 days by the foreign key, so
+// every job that holds films must refresh the film from Seerr on its Sync (so
+// fetched_at stays under the cap); that is tracked on issue #476.
 // A poster's bytes are cleared whatever its film is: they are fetched again
 // when wanted. It says what it did only when it deleted something.
 func (s *Service) Purge(ctx context.Context) error {

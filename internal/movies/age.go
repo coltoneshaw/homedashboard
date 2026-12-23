@@ -57,10 +57,11 @@ func AgeOf(releases []Country, adult bool) (string, Age) {
 	return cert, ageFor(cert)
 }
 
-// ageFor maps a certification to an age. Anything not listed is for
-// grown-ups.
+// ageFor maps a certification to an age. It matches G and PG exactly, in the
+// upper case TMDB sends, after trimming whitespace. Anything else, lower case
+// included, is for grown-ups.
 func ageFor(cert string) Age {
-	switch strings.ToUpper(cert) {
+	switch strings.TrimSpace(cert) {
 	case "G":
 		return AgeEveryone
 	case "PG":

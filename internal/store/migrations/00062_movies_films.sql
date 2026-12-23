@@ -8,7 +8,7 @@
 -- age is derived from certification and adult (internal/movies/age.go) and is
 -- what Visibility is asked about. is_sample marks rows a dev seed wrote.
 CREATE TABLE movie_films (
-    tmdb_key           BIGINT      PRIMARY KEY CHECK (tmdb_key > 0),
+    tmdb_key          BIGINT      PRIMARY KEY CHECK (tmdb_key > 0),
     title             TEXT        NOT NULL CHECK (char_length(title) BETWEEN 1 AND 300),
     release_date      DATE        NULL,
     runtime_min       INT         NULL CHECK (runtime_min >= 0),

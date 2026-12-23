@@ -9,7 +9,8 @@ import (
 
 // The things a parent can show or hide. A catalog has no list to name each
 // film in, so a film is for whoever may see its age: the two ages that need a
-// rule are things, under Films. Everyone's films need none.
+// rule are things, under Films. Everyone's films answer to Films itself, so
+// closing it hides every film.
 const (
 	filmsThing    = ID + ".films"
 	sevenUpThing  = filmsThing + ".sevenup"
@@ -33,7 +34,7 @@ var _ home.Visibles = (*Service)(nil)
 func may(sight kit.Sight, age Age) bool {
 	switch age {
 	case AgeEveryone:
-		return true
+		return sight.Can(true, filmsThing)
 	case AgeSevenUp:
 		return sight.Can(true, sevenUpThing, filmsThing)
 	default:

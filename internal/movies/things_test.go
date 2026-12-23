@@ -103,6 +103,23 @@ func TestWhoSeesWhichFilms(t *testing.T) {
 	})
 }
 
+func TestClosingFilmsHidesEveryFilm(t *testing.T) {
+	t.Parallel()
+	env, svc, readers, _, _ := world(t)
+	setRule(t, env, "movies.films", wire.VisibilityInput{Audience: "parents"})
+	age := func(f filmAge) movies.Age { return f.age }
+	for _, name := range []string{"fi", "wren", "wall", "visitor"} {
+		got, kept, err := movies.Visible(readers[name], svc, shelf, age)
+		if err != nil || len(got) != 0 || !kept {
+			t.Errorf("%s sees %v kept %v err %v, want none kept", name, titles(got), kept, err)
+		}
+	}
+	got, kept, err := movies.Visible(readers["parent"], svc, shelf, age)
+	if err != nil || len(got) != len(shelf) || kept {
+		t.Errorf("parent sees %v kept %v err %v, want all not kept", titles(got), kept, err)
+	}
+}
+
 func TestMay(t *testing.T) {
 	t.Parallel()
 	_, svc, readers, _, _ := world(t)
