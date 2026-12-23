@@ -111,6 +111,7 @@ func TestMadeBoardNames(t *testing.T) {
 	t.Parallel()
 	ts := newTestServer(t)
 	parent := ts.AsParent(t)
+	// "" and 41 characters are refused by the schema, the rest by the module.
 	for _, name := range []string{"", "   ", "x\ny", fmt.Sprintf("%041d", 0)} {
 		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPost, madeBoards, wire.MadeBoardInput{Name: name}), http.StatusUnprocessableEntity)
 	}
@@ -127,7 +128,9 @@ func TestMadeBoardNames(t *testing.T) {
 	}
 	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, madeBoards+"/nothing", wire.MadeBoardRename{Name: "A"}), http.StatusNotFound)
 	b := apitest.Decode[wire.MadeBoardList](t, apitest.Do(t, parent, http.MethodGet, madeBoards, nil))
-	apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, madeBoards+"/"+b.Boards[0].Key, wire.MadeBoardRename{Name: " "}), http.StatusUnprocessableEntity)
+	for _, name := range []string{"", " ", fmt.Sprintf("%041d", 0)} {
+		apitest.WantStatus(t, apitest.Do(t, parent, http.MethodPut, madeBoards+"/"+b.Boards[0].Key, wire.MadeBoardRename{Name: name}), http.StatusUnprocessableEntity)
+	}
 }
 
 func TestMadeBoardEveryoneAtMakeTime(t *testing.T) {

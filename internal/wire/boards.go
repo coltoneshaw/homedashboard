@@ -30,13 +30,13 @@ type BoardItem struct {
 type Schedule struct {
 	// Hours is 7 masks, Monday first. Bit 0 of a mask is 00:00 to 01:00, bit
 	// 23 is 23:00 to 24:00.
-	Hours []int `json:"hours"`
+	Hours []int `json:"hours" minItems:"7" maxItems:"7"`
 	// WhileOff is "closeUp" (the other tiles fill the space) or "replace".
 	// Left out on a board's schedule, which has only hours.
-	WhileOff string `json:"whileOff,omitempty"`
+	WhileOff string `json:"whileOff,omitempty" enum:"closeUp,replace" tstype:"'closeUp' | 'replace'"`
 	// ReplaceWith is the id of another tile on the same board. Required when
 	// WhileOff is "replace", and left out otherwise.
-	ReplaceWith string `json:"replaceWith,omitempty"`
+	ReplaceWith string `json:"replaceWith,omitempty" maxLength:"120"`
 }
 
 // BoardGrid is a board's grid of square cells: how many go across the screen
@@ -98,7 +98,7 @@ type MadeBoardList struct {
 // MadeBoardInput is the body of POST /api/v1/made-boards.
 type MadeBoardInput struct {
 	// Name is trimmed, and is 1 to 40 characters.
-	Name string `json:"name" maxLength:"200"`
+	Name string `json:"name" minLength:"1" maxLength:"40"`
 	// Everyone shows the new board to the whole family. Left false, it is
 	// for the parents alone until a parent says otherwise in Admin.
 	Everyone bool `json:"everyone"`
@@ -106,5 +106,5 @@ type MadeBoardInput struct {
 
 // MadeBoardRename is the body of PUT /api/v1/made-boards/{key}.
 type MadeBoardRename struct {
-	Name string `json:"name" maxLength:"200"`
+	Name string `json:"name" minLength:"1" maxLength:"40"`
 }
