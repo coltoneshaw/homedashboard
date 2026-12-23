@@ -68,6 +68,8 @@ import type {
   IntegrationChoiceList,
   IntegrationField,
   IntegrationHeld,
+  IntegrationSecret,
+  IntegrationSecretInput,
   IntegrationHeldList,
   IntegrationInput,
   ConnectionState,
@@ -243,6 +245,18 @@ export function integration(overrides: Partial<Integration> = {}): Integration {
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
+    ...overrides,
+  };
+}
+
+export function integrationSecret(overrides: Partial<IntegrationSecret> = {}): IntegrationSecret {
+  return {
+    name: 'API_KEY',
+    label: 'API key',
+    isSet: false,
+    source: 'none',
+    canType: true,
     ...overrides,
   };
 }
@@ -422,6 +436,12 @@ export function integrationField(overrides: Partial<IntegrationField> = {}): Int
   };
 }
 
+export function integrationSecretInput(
+  overrides: Partial<IntegrationSecretInput> = {},
+): IntegrationSecretInput {
+  return { value: 'typed-key', ...overrides };
+}
+
 export function integrationInput(overrides: Partial<IntegrationInput> = {}): IntegrationInput {
   return { settings: { url: 'http://ha.local:8123' }, ...overrides };
 }
@@ -448,6 +468,7 @@ export function plannedIntegration(overrides: Partial<Integration> = {}): Integr
     holds: [],
     canOpenHolds: false,
     accounts: [],
+    secrets: [],
     ...overrides,
   };
 }
