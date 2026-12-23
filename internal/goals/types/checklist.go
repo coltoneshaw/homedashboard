@@ -23,9 +23,9 @@ var checklistType = Type{
 	Drawings:    []Drawing{DrawList, DrawBoxes, DrawBar},
 	DefaultSize: Size1x2,
 	Words: Words{
-		Standing: Line{Amount: "{done} of {of} steps", InWords: "Some steps done", Short: "{done}/{of}"},
-		Running:  Line{Amount: "{done} of {of} steps this {rhythm}", InWords: "Steps this {rhythm}", Short: "{done}/{of}"},
-		Share:    Line{Amount: "{of} steps each {rhythm}", InWords: "A step each {rhythm}", Short: "{of} a {rhythm}"},
+		Standing: Line{Amount: "{done} of {of} {unit}", InWords: "Some steps done", Short: "{done}/{of}"},
+		Running:  Line{Amount: "{done} of {of} {unit} this {rhythm}", InWords: "Steps this {rhythm}", Short: "{done}/{of}"},
+		Share:    Line{Amount: "{of} {unit} each {rhythm}", InWords: "A step each {rhythm}", Short: "{of} a {rhythm}"},
 		Ask:      Line{Amount: "Next step by {by}", InWords: "Next step by {by}", Short: "Next"},
 		Last:     Line{Amount: "Last step ticked {ago}", InWords: "Last step ticked {ago}", Short: "{ago}"},
 	},
