@@ -20,13 +20,13 @@ interface EndGoalDialogProperties {
 }
 
 /**
-Closes a goal with how it ended.
+Ends a goal with how it ended.
 */
 export function EndGoalDialog({ goal, isOpen, onClose }: EndGoalDialogProperties) {
   const change = useChangeGoal();
   const [draft, setDraft] = useState<EndDraft>({ outcome: 'reached' });
   return (
-    <Dialog opened={isOpen} onClose={onClose} title={`Close ${goal.title}`}>
+    <Dialog opened={isOpen} onClose={onClose} title={`End ${goal.title}`}>
       <Form
         fields={[{ kind: 'select', key: 'outcome', label: 'How did it end?', options: outcomes }]}
         value={draft}

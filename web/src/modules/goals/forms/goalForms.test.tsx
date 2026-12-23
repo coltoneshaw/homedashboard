@@ -340,7 +340,7 @@ describe('the goal sheet', () => {
   it.each([
     { name: 'a parent', canManage: true },
     { name: 'a kid or the bare wall', canManage: false },
-  ])('shows Edit and Close only to $name when $canManage', async ({ canManage }) => {
+  ])('shows Edit and End goal only to $name when $canManage', async ({ canManage }) => {
     stubApi(sheetServer({ canManage }).api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await screen.findByText('About this goal');
@@ -376,7 +376,7 @@ describe('the goal sheet', () => {
     stubApi(api);
     renderUi(<GoalSheetView subject="1" onClose={vi.fn()} />);
     await user.click(await screen.findByRole('button', { name: 'End goal' }));
-    const dialog = await screen.findByRole('dialog', { name: /Close/ });
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
     await user.selectOptions(within(dialog).getByLabelText('How did it end?'), 'dropped');
     await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     await waitFor(() => {
@@ -450,7 +450,7 @@ describe('what the server refuses', () => {
       return;
     }
     await user.click(await screen.findByRole('button', { name: 'End goal' }));
-    const dialog = await screen.findByRole('dialog', { name: /Close/ });
+    const dialog = await screen.findByRole('dialog', { name: /End/ });
     await user.click(within(dialog).getByRole('button', { name: 'End goal' }));
     expect(await within(dialog).findByText(says)).toBeVisible();
   });

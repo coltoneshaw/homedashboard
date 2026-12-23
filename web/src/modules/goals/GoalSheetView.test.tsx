@@ -72,6 +72,26 @@ describe('GoalSheetView', () => {
     expect(screen.getByText('Fi')).toBeVisible();
   });
 
+  it('does not ask for a range that ends before it starts, for a goal not begun', async () => {
+    const asked: string[] = [];
+    const books = goalsHousehold().goals[0] ?? goal();
+    stubApi({
+      ...goalsStubs(),
+      'GET /goal-series/{id}': () => goalDetail({ ...books, startOn: '2099-01-01' }),
+      'GET /goals/{id}/entries': ({ query }) => {
+        asked.push(String(query));
+        return goalEntryList({ entries: [] });
+      },
+    });
+    renderUi(sheet('1'));
+    expect(await screen.findByText('Nothing logged yet')).toBeVisible();
+    const [from = '', to = ''] = (asked.at(-1) ?? '')
+      .split('&')
+      .map((part) => part.split('=')[1] ?? '');
+    expect(from).toBe('2099-01-01');
+    expect(to >= from).toBe(true);
+  });
+
   it("asks for what was logged since the goal began, not only today's", async () => {
     const asked: unknown[] = [];
     stubApi({

@@ -217,7 +217,6 @@ describe('logging on a goal', () => {
           personId: 3,
           can: goalTrackCan({ canLog: false, logPersonIds: [3] }),
         }),
-        question: false,
         sent: { trackId: 11, valueMilli: 1000 },
       },
       {
@@ -230,7 +229,6 @@ describe('logging on a goal', () => {
           delete track.personId;
           return track;
         })(),
-        question: false,
         sent: { trackId: 11, valueMilli: 1000, personId: 3 },
       },
     ])('logs for $name once the parent has given their PIN', async ({ track, sent }) => {
