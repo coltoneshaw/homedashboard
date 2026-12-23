@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { choresStubs } from '@/test/choresHousehold';
@@ -112,6 +112,88 @@ describe('the + job button', () => {
       expect(within(dialog).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
     },
   );
+});
+
+// The parent's sign-in ran out while the form was open: Alex's PIN is 4821.
+function lapsed() {
+  const sent: (string | null)[] = [];
+  const post = ({ headers }: { headers: Headers }) => {
+    const pin = headers.get('X-Parent-Pin');
+    sent.push(pin);
+    if (pin === null) return refuse(403, 'This needs a parent.', { type: 'parent_needed' });
+    if (pin === '4821') return choreJob({ id: 99, title: 'Feed the cat' });
+    if (pin === '9999') {
+      return Response.json(
+        { status: 429, detail: 'Too many wrong PINs. Try again in 5 minutes.' },
+        { status: 429, headers: { 'Retry-After': '300' } },
+      );
+    }
+    return refuse(401, 'Wrong PIN. 3 tries left.');
+  };
+  show([person(3)], 'parent', { ...choresStubs(), 'POST /chores/jobs': post });
+  return sent;
+}
+
+async function save() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a job for Fi' }));
+  const form = await screen.findByRole('dialog', { name: 'Add job' });
+  await userEvent.type(within(form).getByRole('textbox', { name: /Job/ }), 'Feed the cat');
+  await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  return { form, pad: await screen.findByRole('dialog', { name: "Parent's PIN" }) };
+}
+
+async function tap(pad: HTMLElement, pin: string) {
+  for (const digit of pin) {
+    await userEvent.click(within(pad).getByRole('button', { name: digit }));
+  }
+}
+
+describe("the + job button, when the server wants a parent's PIN", () => {
+  it.each([
+    { typed: ['4821'], sent: [null, '4821'] },
+    { typed: ['1111', '4821'], sent: [null, '1111', '4821'] },
+  ])(
+    'asks for it, sends the job once more with it, and closes: $typed',
+    async ({ typed, sent }) => {
+      const requests = lapsed();
+      const { pad } = await save();
+      for (const pin of typed) {
+        await tap(pad, pin);
+        if (pin !== '4821')
+          expect(await within(pad).findByText('Wrong PIN. 3 tries left.')).toBeVisible();
+      }
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Add job' })).toBeNull();
+      });
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+      expect(requests).toEqual(sent);
+    },
+  );
+
+  it.each([
+    { name: 'closed', typed: '', sentence: undefined },
+    { name: 'locked out', typed: '9999', sentence: 'Too many wrong PINs. Try again in 5 minutes.' },
+  ])('$name: the form says the first refusal and keeps the title', async ({ typed, sentence }) => {
+    const requests = lapsed();
+    const { form, pad } = await save();
+    if (sentence !== undefined) {
+      await tap(pad, typed);
+      expect(await within(pad).findByText(sentence)).toBeVisible();
+      expect(within(pad).queryByRole('button', { name: '4' })).toBeNull();
+    }
+    if (sentence === undefined) {
+      // The pad's cross: Mantine draws it with no name of its own.
+      const cross = pad.querySelector<HTMLButtonElement>('.mantine-Modal-close');
+      if (!cross) throw new Error('the pad has no cross');
+      await userEvent.click(cross);
+    } else await userEvent.click(within(pad).getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Parent's PIN" })).toBeNull();
+    });
+    expect(await within(form).findByText('This needs a parent.')).toBeVisible();
+    expect(within(form).getByRole('textbox', { name: /Job/ })).toHaveValue('Feed the cat');
+    expect(requests).toEqual(typed === '' ? [null] : [null, typed]);
+  });
 });
 
 describe('a name on a person tile', () => {

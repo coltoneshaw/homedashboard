@@ -4,11 +4,13 @@ import type { Routes } from '@/lib/routes';
 
 /**
 What a stubbed route is handed: the parts of the address it was called
-with, its query, and the body that was sent, typed as the route's body.
+with, its query, the headers it carried, and the body that was sent, typed
+as the route's body.
 */
 interface Asked<R extends Route> {
   path: Readonly<Record<string, string>>;
   query: URLSearchParams;
+  headers: Headers;
   body: Routes[R] extends { body: infer Body } ? Body : undefined;
 }
 
@@ -63,7 +65,8 @@ export function stubApi(stubs: Stubs) {
         path[name] = decodeURIComponent(value);
       }
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
-      const answer = route.handler({ path, query: url.searchParams, body });
+      const headers = new Headers(init?.headers);
+      const answer = route.handler({ path, query: url.searchParams, headers, body });
       if (answer instanceof Response) return Promise.resolve(answer);
       return Promise.resolve(
         answer === undefined ? new Response(null, { status: 204 }) : Response.json(answer),
