@@ -23,6 +23,7 @@ import {
 } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
+import { ClearedKeys, IntegrationSecrets } from './IntegrationSecrets';
 import { stateWords } from './integrationWords';
 import {
   useAuthorizeIntegration,
@@ -228,10 +229,12 @@ function Settings({
   integration,
   isOpen,
   onClose,
+  onCleared,
 }: {
   integration: Integration;
   isOpen: boolean;
   onClose: () => void;
+  onCleared: (labels: string[]) => void;
 }) {
   const set = useSetIntegration();
   const chosen = integration.fields.find((field) => field.kind === 'choice');
@@ -268,7 +271,20 @@ function Settings({
         error={set.error?.message ?? choices.error?.message}
         isBusy={set.isPending}
         onSubmit={(settings) => {
-          set.mutate({ key: integration.key, settings }, { onSuccess: close });
+          set.mutate(
+            { key: integration.key, settings },
+            {
+              onSuccess: (answer) => {
+                const gone = answer.secretsCleared ?? [];
+                onCleared(
+                  answer.secrets
+                    .filter((secret) => gone.includes(secret.name))
+                    .map((secret) => secret.label),
+                );
+                close();
+              },
+            },
+          );
         }}
       >
         {chosen ? (
@@ -301,7 +317,6 @@ function Actions({
   const section = useRegistry().modules.find((each) => each.id === integration.module)?.admin?.[0];
   const sync = useSyncIntegration();
   const family = useFamily();
-  const [isSetting, setIsSetting] = useState(false);
   const isSetUp = integration.state !== 'needs_setup';
   const canAsk = isSetUp && integration.state !== 'needs_connecting';
   const isUnconnected = integration.accounts.length === 0;
@@ -329,16 +344,6 @@ function Actions({
             }}
           >
             {isUnconnected ? 'Connect an account' : 'Connect another account'}
-          </Button>
-        ) : null}
-        {integration.fields.length > 0 ? (
-          <Button
-            kind={shouldSet ? 'primary' : 'quiet'}
-            onClick={() => {
-              setIsSetting(true);
-            }}
-          >
-            Settings
           </Button>
         ) : null}
         {integration.canSync ? (
@@ -379,12 +384,47 @@ function Actions({
           {said}
         </Text>
       ) : null}
+    </Stack>
+  );
+}
+
+/**
+Where an integration is pointed: the address as it is set, with the button
+that opens its settings. A change of address that forgot typed keys says so.
+*/
+function Address({ integration }: { integration: Integration }) {
+  const [isSetting, setIsSetting] = useState(false);
+  const [cleared, setCleared] = useState<string[]>([]);
+  if (integration.fields.length === 0) return null;
+  const shown = integration.fields.map((field) => field.value).filter((value) => value !== '');
+  const shouldSet = integration.fields.some((field) => field.isRequired && field.value === '');
+  return (
+    <Stack gap="xs">
+      <Group justify="space-between" wrap="nowrap" gap="md">
+        <Stack gap={0} miw={0}>
+          <Text kind="label">Address</Text>
+          <Text style={{ overflowWrap: 'anywhere' }}>
+            {shown.length === 0 ? 'No address yet' : shown.join(' · ')}
+          </Text>
+        </Stack>
+        <Button
+          kind={shouldSet ? 'primary' : 'quiet'}
+          onClick={() => {
+            setCleared([]);
+            setIsSetting(true);
+          }}
+        >
+          Settings
+        </Button>
+      </Group>
+      <ClearedKeys labels={cleared} />
       <Settings
         integration={integration}
         isOpen={isSetting}
         onClose={() => {
           setIsSetting(false);
         }}
+        onCleared={setCleared}
       />
     </Stack>
   );
@@ -449,15 +489,19 @@ function IntegrationRow({ integration }: { integration: Integration }) {
             {integration.failure}
           </Callout>
         ) : null}
+        <Address integration={integration} />
+        <IntegrationSecrets integration={integration} />
         {integration.missingEnv.length > 0 ? (
           <Callout kind="info" title="The server needs starting with">
             <Stack gap={4}>
               {integration.missingEnv.map((name) => (
                 <Code key={name}>{name}</Code>
               ))}
-              <Text size="sm" tone="quiet">
-                Secrets are given to the server, never typed here.
-              </Text>
+              {integration.secrets.some((secret) => secret.canType) ? (
+                <Text size="sm" tone="quiet">
+                  Or type it under Keys.
+                </Text>
+              ) : null}
             </Stack>
           </Callout>
         ) : null}

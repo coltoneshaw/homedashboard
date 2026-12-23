@@ -26,6 +26,11 @@ interface ChangeOptions<R extends Route, Given, Held> {
   Does something with the answer: keeps it as the new value of a query.
   */
   after?: (answer: Routes[R]['response'], given: Given) => void;
+  /**
+  How long the finished write stays in the mutation cache with what it was
+  sent. 0 for a write that carries a secret: nothing is left behind.
+  */
+  gcTime?: number;
 }
 
 type Ask<R extends Route, Given> = (given: Given) => RouteInput<R>;
@@ -57,6 +62,7 @@ export function useChange<R extends Route, Given = void, Held = unknown>(
   const client = useQueryClient();
   const meanwhile = options?.meanwhile;
   return useMutation({
+    ...(options?.gcTime !== undefined && { gcTime: options.gcTime }),
     mutationFn: (given: Given) => call(route, ask?.(given)),
     onMutate: async (given: Given) => {
       if (!meanwhile) return;
