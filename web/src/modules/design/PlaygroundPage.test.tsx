@@ -149,7 +149,9 @@ describe('PlaygroundPage', () => {
     await user.clear(within(panel).getByRole('textbox', { name: 'Title' }));
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('img', { name: 'Groceries budget: 52 percent' })).toBeVisible();
-    // How the budget is going rides on the tile, in the budget's own words.
+    // How the budget is going rides on the tile, in the budget's own words,
+    // once the tile is put down and its own corner is clear again.
+    await user.keyboard('{Escape}');
     expect(screen.getByText(/^(On track|Needs a push|Behind)$/)).toBeVisible();
   });
 
