@@ -354,3 +354,60 @@ func TestEntriesOnAGoalThatTakesNone(t *testing.T) {
 		apitest.WantStatus(t, send(t, w.parent(t), http.MethodDelete, fmt.Sprintf("/api/v1/goal-entries/%d", e.ID), nil), http.StatusOK)
 	})
 }
+
+// TestSmallestValidBodyPerKind posts the least a body may say for each goal
+// type the server ships, and the one omission each type's refusal guards. The
+// comment on issue 251 is this table.
+func TestSmallestValidBodyPerKind(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t, march10)
+	box := goals.AContainer(t, w.db)
+	ten := int64(10000)
+	base := func(typeKey, frame string) wire.GoalNew {
+		return wire.GoalNew{
+			ContainerID: box.ID, Title: "Smallest", TypeKey: typeKey, Frame: frame, StartOn: "2027-03-10",
+			Audience: "household", Tracking: "shared", OwnerIDs: []int64{},
+		}
+	}
+	count := base("count", "open")
+	count.Rhythm, count.TargetMilli = "whole", &ten
+	habit := base("habit", "repeating")
+	habit.Period, habit.Rhythm, habit.TargetMilli = "week", "week", &ten
+	measure := base("measure", "open")
+	measure.Rhythm, measure.TargetMilli = "whole", &ten
+	list := base("checklist", "open")
+	list.Steps = []wire.GoalStepNew{{Title: "One"}}
+	countdown := base("countdown", "by_date")
+	countdown.DueOn = "2027-07-12"
+	for _, tc := range []struct {
+		name string
+		body wire.GoalNew
+	}{
+		{"count", count}, {"habit", habit}, {"measure", measure}, {"checklist", list}, {"countdown", countdown},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := send(t, w.parent(t), http.MethodPost, "/api/v1/goals", tc.body)
+			apitest.WantStatus(t, resp, http.StatusOK)
+		})
+	}
+	for _, tc := range []struct {
+		name     string
+		body     wire.GoalNew
+		change   func(*wire.GoalNew)
+		sentence string
+	}{
+		{"a count with no pace", count, func(b *wire.GoalNew) { b.Rhythm = "" }, "Choose how often it counts."},
+		{"a measure with no pace", measure, func(b *wire.GoalNew) { b.Rhythm = "" }, "Choose how often it counts."},
+		{"a habit with no period", habit, func(b *wire.GoalNew) { b.Period = "" }, "A repeating goal needs a period."},
+		{"a count that is not repeating, with a period", count, func(b *wire.GoalNew) { b.Period = "week" }, "Only a repeating goal has a period."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := tc.body
+			tc.change(&body)
+			resp := send(t, w.parent(t), http.MethodPost, "/api/v1/goals", body)
+			if got := apitest.WantProblem(t, resp, http.StatusUnprocessableEntity); got != tc.sentence {
+				t.Errorf("the refusal says %q, want %q", got, tc.sentence)
+			}
+		})
+	}
+}
