@@ -28,7 +28,7 @@ export function StepLines({ steps, onMore }: { steps: readonly GoalStep[]; onMor
             tone={step.isDone ? 'active' : 'quiet'}
             label={step.isDone ? 'Done' : 'To do'}
           />
-          <Text miw={0} flex="1 1 0">
+          <Text miw={0} flex="0 1 auto">
             {step.title}
           </Text>
           {step.isGate ? (

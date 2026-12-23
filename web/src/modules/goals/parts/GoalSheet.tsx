@@ -6,6 +6,7 @@ import { Button, Notice, PersonAvatar, pick, Sheet, Text, Tile, Title, Trend } f
 import type { TrendPoint } from '@/shared/ds';
 import { GoalDrawing } from './GoalDrawing';
 import { GoalStatus } from './GoalStatus';
+import { SheetSteps } from './SheetSteps';
 import classes from './GoalSheet.module.css';
 
 /**
@@ -98,6 +99,14 @@ interface GoalSheetBodyProperties {
   Closes the goal, or opens it again: its words ("End goal", "Open again"). Leave out to hide it.
   */
   onEnd?: { label: string; run: () => void; isBusy?: boolean };
+  /**
+  Ticks a step of a checklist. Leave out where this reader has no tick.
+  */
+  onTick?: (step: GoalStep) => void;
+  /**
+  Whether a step only a parent ticks is offered a tick too.
+  */
+  isGateTickable?: boolean;
 }
 
 /**
@@ -112,6 +121,8 @@ export function GoalSheetBody({
   log,
   onEdit,
   onEnd,
+  onTick,
+  isGateTickable = false,
 }: GoalSheetBodyProperties) {
   // Alone in a column it fills the card; stacked under the others it takes what it needs.
   const isThreeColumns = useMediaQuery('(min-width: 75em)');
@@ -132,14 +143,21 @@ export function GoalSheetBody({
             <GoalStatus track={goal.track} />
           </Group>
           <Stack>
-            <GoalDrawing
-              goal={goal.goal}
-              track={goal.track}
-              {...(goal.steps ? { steps: goal.steps } : {})}
-              size="lg"
-              isFilling={isThreeColumns}
-              {...(color ? { color } : {})}
-            />
+            {goal.steps && goal.steps.length > 0 ? (
+              <SheetSteps
+                steps={goal.steps}
+                {...(onTick ? { onTick } : {})}
+                isGateTickable={isGateTickable}
+              />
+            ) : (
+              <GoalDrawing
+                goal={goal.goal}
+                track={goal.track}
+                size="lg"
+                isFilling={isThreeColumns}
+                {...(color ? { color } : {})}
+              />
+            )}
           </Stack>
           {log ? <Group mt="auto">{log}</Group> : null}
         </Tile>
