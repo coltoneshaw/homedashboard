@@ -17,7 +17,9 @@ export function useSession() {
     queryFn: () => api('GET /session'),
     // A screen with no server behind it is nobody, at once.
     retry: false,
-    staleTime: 30_000,
+    // Never fresh: who is here, a PIN, kid lock and the server's clock change
+    // with no event, so any screen that mounts asks again.
+    staleTime: 0,
     // While a PIN, a parent's or a kid's, is on the screen, ask again: it runs out on the
     // server's clock, and nothing else tells the screen (see useSessionEnds).
     refetchInterval: (query) => (isPinAtScreen(query.state.data) ? ASK_WHILE_PIN : false),

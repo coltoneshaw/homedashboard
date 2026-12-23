@@ -42,7 +42,6 @@ export function useModuleSwitches() {
     },
     // A screen with no server behind it has everything on, at once.
     retry: false,
-    staleTime: 30_000,
   });
 }
 

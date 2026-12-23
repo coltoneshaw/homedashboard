@@ -46,6 +46,7 @@ export function useFamily(): Family {
     queryKey: qk.people.list(),
     queryFn: () => api('GET /people'),
     retry: false,
+    // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
   });
   if (!query.data) return sample;
@@ -72,6 +73,7 @@ export function usePeopleIds(): readonly number[] | undefined {
     queryKey: qk.people.list(),
     queryFn: () => api('GET /people'),
     retry: false,
+    // Shorter than the default: each face's number moves at midnight, and no event names people then.
     staleTime: 30_000,
   });
   return query.data?.people.map((person) => person.id);

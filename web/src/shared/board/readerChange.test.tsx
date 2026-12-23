@@ -4,19 +4,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageBar, Text } from '@/shared/ds';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { person, session } from '@/test/wireFixtures';
+import { newQueryClient } from '@/lib/queryClient';
 import type { Notice, NoticeList, Session } from '@/lib/wire';
 import { PinAsk } from './PinAsk';
 import { Screen } from './Screen';
 import { useStartPin } from './useSession';
 
 /**
-Fi's PIN pad beside the parent's page, as any screen that asks her draws it.
+Fi's and Alex's PIN pads beside the page, as any screen that asks them draws them.
 */
-function FiPad() {
+function Pad({ name, personId }: { name: string; personId: number }) {
   const start = useStartPin();
   return (
-    <section aria-label="Fi's PIN">
-      <PinAsk start={start} who={{ personId: 3 }} />
+    <section aria-label={`${name}'s PIN`}>
+      <PinAsk start={start} who={{ personId }} />
     </section>
   );
 }
@@ -38,9 +39,9 @@ const parentsOnly: Notice = {
 How the server answers notices once the parent is gone: held back (the
 refetch still running) or refused (the refetch failed). Either way the
 parent's notice must not be on screen: a screen that only marked it stale
-would still draw it.
+would still draw it. Or, for a wall a parent signs in to, nothing.
 */
-type Afterwards = 'held' | 'fails';
+type Afterwards = 'held' | 'fails' | 'none';
 
 /**
 A server that answers notices by reader, as #434 has it: a parent is sent
@@ -62,6 +63,7 @@ function wallServer(afterwards: Afterwards) {
     'GET /notices': () => {
       wall.noticeReads += 1;
       if (wall.who === 'parent') return { notices: [parentsOnly] };
+      if (afterwards === 'none') return { notices: [] };
       return afterwards === 'held'
         ? new Promise<NoticeList>(() => undefined)
         : refuse(500, 'internal error');
@@ -78,8 +80,9 @@ function wallServer(afterwards: Afterwards) {
     },
     'PUT /session/lock': ({ body }) => session({ isLocked: body.isLocked }),
     'POST /session/pin': ({ body }) => {
-      if (body.personId !== 3 || body.pin !== '2580') return refuse(401, 'Wrong PIN.');
-      wall.who = 'kid';
+      if (body.personId === 3 && body.pin === '2580') wall.who = 'kid';
+      else if (body.personId === 1 && body.pin === '1234') wall.who = 'parent';
+      else return refuse(401, 'Wrong PIN.');
       return sessionNow();
     },
   });
@@ -87,6 +90,15 @@ function wallServer(afterwards: Afterwards) {
 }
 
 type Wall = ReturnType<typeof wallServer>;
+
+/**
+How long answers are kept: the tests' own client (never fresh) and the app's
+(fresh for minutes). What a parent was sent must go at once with either.
+*/
+const times = [
+  { times: 'answers never fresh', client: () => ({}) },
+  { times: "the app's times", client: () => ({ client: newQueryClient() }) },
+];
 
 const ways: { name: string; leave: (wall: Wall) => Promise<void> }[] = [
   {
@@ -114,6 +126,15 @@ const ways: { name: string; leave: (wall: Wall) => Promise<void> }[] = [
     },
   },
   {
+    name: 'nobody touches the screen',
+    leave: async () => {
+      // A wall signs every PIN out after its idle seconds (90 in the fixture).
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(91_000);
+      });
+    },
+  },
+  {
     name: 'a kid signs in over them',
     leave: async () => {
       const pad = within(screen.getByRole('region', { name: "Fi's PIN" }));
@@ -129,19 +150,21 @@ afterEach(() => {
 describe('what a parent was sent, once they are gone', () => {
   it.each(
     ways.flatMap((way) =>
-      (['held', 'fails'] as const).map((afterwards) => ({ ...way, afterwards })),
+      (['held', 'fails'] as const).flatMap((afterwards) =>
+        times.map((time) => ({ ...way, afterwards, ...time })),
+      ),
     ),
   )(
-    'a parents-only notice is gone when $name, the wall answer $afterwards',
-    async ({ leave, afterwards }) => {
+    'a parents-only notice is gone when $name, the wall answer $afterwards, with $times',
+    async ({ leave, afterwards, client }) => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const wall = wallServer(afterwards);
       renderUi(
         <Screen active="/today" header={<PageBar title="Today" />}>
           <Text>Alex&apos;s page</Text>
-          <FiPad />
+          <Pad name="Fi" personId={3} />
         </Screen>,
-        { route: '/today' },
+        { route: '/today', ...client() },
       );
       expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
       const readsBefore = wall.noticeReads;
@@ -155,6 +178,30 @@ describe('what a parent was sent, once they are gone', () => {
         expect(screen.queryByText('Kitchen: 20 wrong PINs today')).toBeNull();
       });
       expect(screen.queryByRole('region', { name: 'Alerts' })).toBeNull();
+    },
+  );
+});
+
+describe('a parent signing in', () => {
+  it.each(times)(
+    'sees what is for parents at once, though the wall had just asked, with $times',
+    async ({ client }) => {
+      const wall = wallServer('none');
+      wall.who = 'wall';
+      renderUi(
+        <Screen active="/today" header={<PageBar title="Today" />}>
+          <Text>Alex&apos;s page</Text>
+          <Pad name="Alex" personId={1} />
+        </Screen>,
+        { route: '/today', ...client() },
+      );
+      await waitFor(() => {
+        expect(wall.noticeReads).toBeGreaterThan(0);
+      });
+      expect(screen.queryByText('Kitchen: 20 wrong PINs today')).toBeNull();
+      const pad = within(screen.getByRole('region', { name: "Alex's PIN" }));
+      for (const digit of '1234') await userEvent.click(pad.getByRole('button', { name: digit }));
+      expect(await screen.findByText('Kitchen: 20 wrong PINs today')).toBeVisible();
     },
   );
 });
