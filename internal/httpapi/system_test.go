@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -10,7 +9,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -329,27 +327,9 @@ func TestOpenAPIDocumentIsServed(t *testing.T) {
 	}
 }
 
-// syncBuffer is a log a test reads while the server is still writing it.
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p)
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
-}
-
 func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	t.Parallel()
-	var out syncBuffer
+	var out apitest.LogBuffer
 	env := apitest.Start(t, func(p apitest.Parts) http.Handler {
 		return New(Deps{Home: p.Home, Modules: p.Modules, Auth: p.Auth}).Handler()
 	}, apitest.WithLog(slog.New(slog.NewTextHandler(&out, nil))))
@@ -359,9 +339,10 @@ func TestEveryRequestHasAnIDThatIsInTheLog(t *testing.T) {
 	if len(id) != 12 {
 		t.Fatalf("X-Request-Id %q", id)
 	}
-	if line := out.String(); !strings.Contains(line, "request_id="+id) || !strings.Contains(line, "path=/api/v1/people") {
-		t.Fatalf("no request line with id %s in: %s", id, line)
-	}
+	// The request line is written after the response is sent.
+	out.WaitFor(t, "a request line with id "+id, func(log string) bool {
+		return strings.Contains(log, "request_id="+id) && strings.Contains(log, "path=/api/v1/people")
+	})
 	other := apitest.Do(t, env.AsDevice(t), http.MethodGet, "/api/v1/people", nil)
 	if other.Header.Get("X-Request-Id") == id {
 		t.Fatal("two requests share an id")

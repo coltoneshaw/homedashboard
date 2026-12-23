@@ -13,7 +13,7 @@
 // notes with no parsed ingredients, an ingredient of quantity 0, steps that
 // link their ingredients and steps that do not, times written as words, a
 // recipe with more ingredients than Meals keeps, and one that a test takes
-// away. Photos are not served yet: the media route answers 404.
+// away. Five of the six dinners have a picture, drawn in code, at the media route.
 package mealie
 
 import (
@@ -57,6 +57,10 @@ type Mock struct {
 	failing int
 	held    []recipe
 	calls   map[string]int
+	// images are the pictures by recipe id; mediaFailing is how many asks
+	// for one are answered 500.
+	images       map[string][2][]byte
+	mediaFailing int
 }
 
 // New builds the stand-in as a handler, for cmd/mock. now is unused: nothing
@@ -65,7 +69,7 @@ func New(_ func() time.Time) http.Handler { return NewMock() }
 
 // NewMock builds the stand-in with its recipes.
 func NewMock() *Mock {
-	m := &Mock{mux: http.NewServeMux(), calls: map[string]int{}}
+	m := &Mock{mux: http.NewServeMux(), calls: map[string]int{}, images: map[string][2][]byte{}}
 	for n := range meals.Dinners() {
 		raw, err := meals.SampleJSON(n)
 		if err != nil {
@@ -76,6 +80,17 @@ func NewMock() *Mock {
 			panic(err)
 		}
 		m.add(body)
+		if meals.SampleImageToken(n) != "" {
+			card, err := meals.SampleImage(n, false)
+			if err != nil {
+				panic(err)
+			}
+			full, err := meals.SampleImage(n, true)
+			if err != nil {
+				panic(err)
+			}
+			m.images[meals.DinnerID(n)] = [2][]byte{card, full}
+		}
 	}
 	for _, body := range edgeRecipes() {
 		m.add(body)
@@ -83,9 +98,7 @@ func NewMock() *Mock {
 	m.mux.HandleFunc("GET /api/users/self", m.keyed(m.self))
 	m.mux.HandleFunc("GET /api/recipes", m.keyed(m.list))
 	m.mux.HandleFunc("GET /api/recipes/{slug}", m.keyed(m.get))
-	m.mux.HandleFunc("GET /api/media/recipes/", m.keyed(func(w http.ResponseWriter, _ *http.Request) {
-		reply(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
-	}))
+	m.mux.HandleFunc("GET /api/media/recipes/{id}/images/{file}", m.keyed(m.media))
 	return m
 }
 
@@ -156,6 +169,72 @@ func (m *Mock) Edit(id, at string, change func(body map[string]any)) {
 	}
 }
 
+// SetImage gives a recipe a picture, as uploading one in Mealie does: the bytes
+// are what is served, the token is what the recipe says its picture is, and
+// the recipe's updatedAt becomes at. Whatever the bytes are is served as is, so
+// a test can send what is not an image. An empty token takes the picture away.
+func (m *Mock) SetImage(id, at, token string, raw []byte) {
+	m.Edit(id, at, func(body map[string]any) {
+		if token == "" {
+			body["image"] = nil
+		} else {
+			body["image"] = token
+		}
+	})
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if token == "" {
+		delete(m.images, id)
+		return
+	}
+	m.images[id] = [2][]byte{raw, raw}
+}
+
+// SetImages is SetImage with a different picture for the card (min-original)
+// and for the full size (original); a nil original is one Mealie does not have.
+func (m *Mock) SetImages(id, at, token string, card, original []byte) {
+	m.SetImage(id, at, token, card)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.images[id] = [2][]byte{card, original}
+}
+
+// FailMedia makes the next n asks for a picture answer 500.
+func (m *Mock) FailMedia(n int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.mediaFailing = n
+}
+
+// media serves a recipe's picture as Mealie's media route does. Mealie sends
+// WebP; the drawn ones are JPEG, which the reader takes as well.
+func (m *Mock) media(w http.ResponseWriter, r *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.mediaFailing > 0 {
+		m.mediaFailing--
+		reply(w, http.StatusInternalServerError, map[string]string{"detail": "Internal Server Error"})
+		return
+	}
+	both, ok := m.images[r.PathValue("id")]
+	var raw []byte
+	switch r.PathValue("file") {
+	case "min-original.webp":
+		raw = both[0]
+	case "original.webp":
+		raw = both[1]
+		ok = ok && raw != nil
+	default:
+		ok = false
+	}
+	if !ok {
+		reply(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
+		return
+	}
+	w.Header().Set("Content-Type", "image/webp")
+	_, _ = w.Write(raw)
+}
+
 // FailList makes the next n asks for the list answer 500, as a Mealie that
 // fell over would.
 func (m *Mock) FailList(n int) {
@@ -213,7 +292,7 @@ func (m *Mock) list(w http.ResponseWriter, r *http.Request) {
 	to := min(from+per, len(m.recipes))
 	items := make([]map[string]any, 0, to-from)
 	for _, rc := range m.recipes[from:to] {
-		items = append(items, map[string]any{"id": rc.id, "slug": rc.slug, "name": rc.name, "updatedAt": rc.updated})
+		items = append(items, map[string]any{"id": rc.id, "slug": rc.slug, "name": rc.name, "updatedAt": rc.updated, "image": rc.body["image"]})
 	}
 	reply(w, http.StatusOK, map[string]any{
 		"page": page, "per_page": per, "total": len(m.recipes), "total_pages": (len(m.recipes) + per - 1) / per,

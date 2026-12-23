@@ -67,6 +67,9 @@ func (d *Dinner) mealie(n int) mealieRecipe {
 		PrepTime: fmt.Sprintf("PT%dM", d.PrepMin), PerformTime: fmt.Sprintf("PT%dM", d.CookMin),
 		UpdatedAt: SampleUpdatedAt,
 	}
+	if t := SampleImageToken(n); t != "" {
+		m.Image = &t
+	}
 	refs := make([]refID, len(d.Ings))
 	for i, g := range d.Ings {
 		refs[i] = refID(fmt.Sprintf("%s-i%d", m.ID, i))

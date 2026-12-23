@@ -17,6 +17,18 @@ import {
 import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
+/**
+A budget whose server waits for a pick.
+*/
+const waitingBudget = () =>
+  integration({
+    key: 'budget',
+    name: 'Budget',
+    state: 'needs_choice',
+    fields: [integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' })],
+    needs: { field: 'budget', message: 'Pick which budget to use.' },
+  });
+
 function Where() {
   return <output aria-label="where">{useLocation().search}</output>;
 }
@@ -570,7 +582,6 @@ describe('IntegrationsAdmin', () => {
   it.each([
     [422, 'That budget is not in this account.'],
     [403, 'This needs a parent.'],
-    [423, 'This screen is locked.'],
   ])('shows the server sentence when a pick is refused with %i', async (status, sentence) => {
     stubApi({
       'GET /modules': () => ({ modules: [] }),
@@ -599,6 +610,78 @@ describe('IntegrationsAdmin', () => {
     await userEvent.click(row.getByRole('button', { name: 'Save' }));
     expect(await row.findByText(sentence)).toBeVisible();
   });
+
+  it.each([
+    { walksAway: false, log: ['refused', 'pin', 'saved', 'left'] },
+    { walksAway: true, log: ['refused'] },
+  ])(
+    "asks for a parent's PIN when a locked screen refuses a pick; walks away $walksAway",
+    async ({ walksAway, log: expected }) => {
+      const log: string[] = [];
+      const server = { isSignedIn: false };
+      let kept = waitingBudget();
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /people': () => personList(),
+        'GET /integrations': () => ({ integrations: [kept] }),
+        'GET /integrations/{key}/fields/{field}/choices': () => ({
+          choices: [{ value: 'b-1', label: 'Family' }],
+        }),
+        'POST /session/pin': () => {
+          server.isSignedIn = true;
+          log.push('pin');
+          return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+        },
+        'DELETE /session/pin': () => {
+          server.isSignedIn = false;
+          log.push('left');
+          return new Response(null, { status: 204 });
+        },
+        'PUT /integrations/{key}': () => {
+          if (!server.isSignedIn) {
+            log.push('refused');
+            return refuse(423, 'This screen is locked.');
+          }
+          log.push('saved');
+          kept = integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'connected',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: 'b-1', kind: 'choice' }),
+            ],
+          });
+          return kept;
+        },
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+      await row.findByRole('option', { name: 'Family' });
+      await userEvent.selectOptions(row.getByRole('combobox'), 'Family');
+      await userEvent.click(row.getByRole('button', { name: 'Save' }));
+      // Admin asks as the wall does: a parent's PIN, then the pick again.
+      const gate = await screen.findByRole('dialog', {
+        name: "A parent's PIN, to change this on a locked screen",
+      });
+      if (walksAway) {
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(gate).not.toBeInTheDocument();
+        });
+        // Nothing stored: the pick still waits, and Save is there to try again.
+        expect(row.getByText('Pick which budget to use.')).toBeVisible();
+        expect(row.getByRole('button', { name: 'Save' })).toBeVisible();
+      } else {
+        for (const digit of '1234') {
+          await userEvent.click(within(gate).getByRole('button', { name: digit }));
+        }
+        expect(await row.findByText('Connected')).toBeVisible();
+      }
+      await waitFor(() => {
+        expect(log).toEqual(expected);
+      });
+    },
+  );
 
   it('says so and keeps Save off when there is nothing to pick from', async () => {
     stubApi({

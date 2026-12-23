@@ -7,7 +7,7 @@ import { ClaimScreen } from '@/modules/system/ClaimScreen';
 import { EnrollPage } from '@/modules/system/EnrollPage';
 import { HealthBadge } from '@/modules/system/HealthBadge';
 import { StatusPage } from '@/modules/system/StatusPage';
-import { IdleRules, RegistryProvider, useRegistry, useSession } from '@/shared/board';
+import { RegistryProvider, ShellRules, useRegistry, useSession } from '@/shared/board';
 import { ThemedMantine, Title } from '@/shared/ds';
 import { modules } from './modules';
 import { NotFound } from './NotFound';
@@ -28,7 +28,7 @@ function AdminShell() {
             <Route path="/enroll" element={<EnrollPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
-          <IdleRules />
+          <ShellRules />
         </AppShell.Main>
       </AppShell>
     </ThemedMantine>
