@@ -234,3 +234,132 @@ describe('useLiveUpdates after the server goes away', () => {
     expect(FakeStream.opened).toBe(1);
   });
 });
+
+/**
+The hook as the shell runs it, told who the screen is.
+*/
+function follow(first: string | undefined) {
+  const client = new QueryClient();
+  vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(
+    ({ reader }: { reader: string | undefined }) => {
+      useLiveUpdates(true, reader);
+    },
+    { wrapper, initialProps: { reader: first } },
+  );
+}
+
+describe('useLiveUpdates when who the screen is changes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    FakeStream.opened = 0;
+    vi.stubGlobal('EventSource', FakeStream);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    FakeStream.last = undefined;
+  });
+
+  const wall = 'device::false';
+  const alex = 'pin:1:true';
+  const fi = 'pin:3:false';
+
+  it.each<{ name: string; readers: (string | undefined)[]; opened: number }>([
+    { name: 'a parent signs in', readers: [wall, alex], opened: 2 },
+    { name: 'a parent signs out', readers: [alex, wall], opened: 2 },
+    { name: 'a kid signs in', readers: [wall, fi], opened: 2 },
+    { name: 'a different person', readers: [fi, alex], opened: 2 },
+    { name: 'in and out again', readers: [wall, alex, wall], opened: 3 },
+    { name: 'the first answer about who it is', readers: [undefined, wall], opened: 1 },
+    { name: 'the session asked again, the same', readers: [alex, alex, alex], opened: 1 },
+    { name: 'the session not yet answered again', readers: [alex, undefined, alex], opened: 1 },
+  ])('$name: $opened streams opened', ({ readers, opened }) => {
+    const [first, ...rest] = readers;
+    const view = follow(first);
+    const streams = [FakeStream.last];
+    for (const reader of rest) {
+      view.rerender({ reader });
+      if (FakeStream.last !== streams.at(-1)) streams.push(FakeStream.last);
+    }
+    expect(FakeStream.opened).toBe(opened);
+    // Only the newest is open: each older one was closed when it was replaced.
+    expect(streams.map((stream) => stream?.isClosed)).toEqual([
+      ...Array.from({ length: opened - 1 }, () => true),
+      false,
+    ]);
+  });
+
+  it('does not fetch everything again when the new stream says hello', () => {
+    const client = new QueryClient();
+    const everything = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(
+      ({ reader }: { reader: string }) => {
+        useLiveUpdates(true, reader);
+      },
+      { wrapper, initialProps: { reader: wall } },
+    );
+    FakeStream.last?.say('hello', '{}');
+    view.rerender({ reader: fi });
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).not.toHaveBeenCalled();
+    // A stream of the same reader that comes back has missed things, and asks.
+    FakeStream.last?.drop();
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: 'refused',
+      fail: (stream: FakeStream) => {
+        stream.refuse();
+        wait(1000);
+      },
+    },
+    {
+      name: 'dropped',
+      fail: (stream: FakeStream) => {
+        stream.drop();
+      },
+    },
+  ])("fetches everything when a new reader's stream fails before its hello: $name", ({ fail }) => {
+    const client = new QueryClient();
+    const everything = vi.spyOn(client, 'invalidateQueries').mockResolvedValue();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(
+      ({ reader }: { reader: string }) => {
+        useLiveUpdates(true, reader);
+      },
+      { wrapper, initialProps: { reader: wall } },
+    );
+    FakeStream.last?.say('hello', '{}');
+    view.rerender({ reader: alex });
+    const opened = FakeStream.last;
+    if (!opened) throw new Error('no stream');
+    fail(opened);
+    FakeStream.last?.say('hello', '{}');
+    expect(everything).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the wait of a stream that is down, and opens it as the new reader', () => {
+    const view = follow(alex);
+    FakeStream.last?.refuse();
+    view.rerender({ reader: wall });
+    expect(FakeStream.opened).toBe(1);
+    wait(999);
+    expect(FakeStream.opened).toBe(1);
+    wait(1);
+    expect(FakeStream.opened).toBe(2);
+  });
+});

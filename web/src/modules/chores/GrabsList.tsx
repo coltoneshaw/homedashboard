@@ -1,41 +1,57 @@
-import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { OffBoard, useFamily } from '@/shared/board';
-import { TaskListBlock, WhoDialog } from '@/shared/ds';
-import { useGrabs } from './grabsStore';
+import { useFamily, useFrame, useNow } from '@/shared/board';
+import { TaskListBlock } from '@/shared/ds';
+import { QueryState } from '@/shared/ui/QueryState';
+import { useChoresBoard } from './api/useChoresBoard';
+import { useTickChore } from './api/useTickChore';
+import { useUntickChore } from './api/useUntickChore';
+import { dueWords } from './parts/grabWords';
+
+interface GrabsListProperties {
+  onOpen?: () => void;
+  actions?: ReactNode;
+}
 
 /**
-The jobs nobody owns. Ticking one asks who did it, and that person gets the credit.
+The jobs nobody owns, as the chores board sends them. Ticking one is "I'll do it": whoever is here gets the stars, and at a bare wall it asks who first. A parent on a person's page gives the stars to that person. What the server says when a tick is refused is shown above the list.
 */
-export function GrabsList({ onOpen, actions }: { onOpen?: () => void; actions?: ReactNode }) {
+export function GrabsList({ onOpen, actions }: GrabsListProperties) {
+  const query = useChoresBoard();
   const { people } = useFamily();
-  const { tasks, credit, undo } = useGrabs();
-  const [asking, setAsking] = useState<string>();
+  const { today } = useNow();
+  const pageId = useFrame()?.personId;
+  const ticking = useTickChore(undefined, pageId);
+  const unticking = useUntickChore();
+  const error = ticking.error ?? unticking.error;
   return (
     <>
-      <TaskListBlock
-        kind="grabs"
-        tasks={tasks}
-        onToggle={(id, isDone) => {
-          if (isDone) setAsking(id);
-          else undo(id);
-        }}
-        {...(onOpen ? { onOpen } : {})}
-        {...(actions ? { actions } : {})}
-      />
-      <OffBoard>
-        <WhoDialog
-          opened={asking !== undefined}
-          title="Who did it?"
-          people={people}
-          onPick={(personId) => {
-            if (asking !== undefined) credit(asking, personId);
-          }}
-          onClose={() => {
-            setAsking(undefined);
-          }}
-        />
-      </OffBoard>
+      <QueryState query={query} errorTitle="Could not load the jobs up for grabs">
+        {(board) => (
+          <TaskListBlock
+            kind="grabs"
+            error={error?.message}
+            tasks={board.grabs.map((job) => {
+              const by = job.isDone ? people.find((one) => one.id === job.creditId) : undefined;
+              const due = dueWords(job, today);
+              return {
+                id: String(job.id),
+                title: job.title,
+                stars: job.stars,
+                isDone: job.isDone,
+                isOverdue: job.due === 'late',
+                ...(by ? { detail: `${by.name} did it` } : due && { due }),
+              };
+            })}
+            onToggle={(id, isDone) => {
+              (isDone ? ticking.tick : unticking.untick)({ jobId: Number(id) });
+            }}
+            {...(onOpen ? { onOpen } : {})}
+            {...(actions ? { actions } : {})}
+          />
+        )}
+      </QueryState>
+      {ticking.dialog}
+      {unticking.dialog}
     </>
   );
 }

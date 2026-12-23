@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderUi, stubApi } from '@/test/renderUi';
-import { board, calendarEvent, personList } from '@/test/wireFixtures';
+import { choresStubs } from '@/test/choresHousehold';
+import { board, calendarEvent, choreTickResult, personList, session } from '@/test/wireFixtures';
 import { TodayPage } from './TodayPage';
 
 describe('TodayPage', () => {
@@ -34,13 +35,31 @@ describe('TodayPage', () => {
     expect(screen.getAllByText('2 left').length).toBeGreaterThan(0);
   });
 
-  it('asks who did an up-for-grabs job and gives them the credit', async () => {
+  it('asks who it is for an up-for-grabs job and takes it as them', async () => {
+    const asked: string[] = [];
+    let here = session({ kind: 'device', canAdmin: false });
+    stubApi({
+      ...choresStubs(),
+      'GET /people': () => personList(),
+      'GET /session': () => here,
+      'POST /session/face': () => {
+        here = session({ kind: 'pin', personId: 4, role: 'kid' });
+        return here;
+      },
+      'PUT /chores/jobs/{id}/done': ({ path }) => {
+        asked.push(String(path['id']));
+        return choreTickResult();
+      },
+    });
     renderUi(<TodayPage />, { route: '/today' });
-    await userEvent.click(screen.getByRole('checkbox', { name: /Take out the bins/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'Who did it?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: /Wren/ }));
-    expect(await screen.findByText('Wren did it')).toBeVisible();
-    expect(screen.getByRole('checkbox', { name: /Take out the bins/ })).toBeChecked();
+    await userEvent.click(
+      await screen.findByRole('checkbox', { name: /Return the library books/ }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Who is it?' });
+    await userEvent.click(within(dialog).getByText('Wren'));
+    await waitFor(() => {
+      expect(asked).toEqual(['14']);
+    });
   });
 
   it("opens tonight's dinner full screen from the Recipe button", async () => {
