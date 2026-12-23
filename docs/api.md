@@ -119,6 +119,8 @@ The Admin log for such a write says how the writer signed in: "enrolled screen w
 
 `PUT /integrations/{key}` takes the PIN the same way, but only when it changes a field marked `Address`: the handler asks `kit.RequirePIN(ctx)` where the change is decided (the middleware marks any write whose PIN opened as a parent's, so the handler can ask). A change to any other field needs none.
 
+A module may add routes under `/integrations/<its key>/` in its own `Routes`, parent only, where they need its own words (Immich's album list and preview, `internal/idle/albums.go`).
+
 Both tell `integration.changed` on `integrations`. The value is never returned, logged, put in a notice or echoed in an error: a request that fails validation is answered with where and why and never the value refused, on every route (`internal/kit/novalues.go`). `docs/integrations.md` section 1 is the rest of it.
 
 ### Whose thing, and who did it
@@ -139,6 +141,8 @@ The person is a field of the write that needs it (`personId`); no header says wh
 - **A list answers as an object with one plural key**, never a bare array, so a field can be added beside it later: `{"people": [...]}`. An empty list is `[]`, never `null`.
 - Validation is tags on the wire struct (`minLength`, `maxLength`, `minimum`, `maximum`, `pattern`, `maxItems`, `enum`). An `enum` tag carries a matching `tstype` union; a test fails when the two disagree. The same rule is also a constraint in the schema: the tag gives a good answer, the constraint makes it true.
 - A new wire type is added to the list in `internal/wire/wire_test.go`, which builds its schema so a bad tag fails there and not at start-up.
+
+- **A list in a query is comma separated** (`?ids=3,4,5`, huma's default for a slice; the typed route calls it a `string`). Bound it on the wire struct: `minItems`, `maxItems`, `uniqueItems`, and `minimum` for each item. `GET /goal-series` is the one so far.
 
 Spellings that are the same everywhere:
 
@@ -343,6 +347,19 @@ Recipes come from Mealie and are read-only here: `GET /meals/recipes` lists them
 - **Quantities are text and an absent one means the line does not scale.** An ingredient with no quantity has the field absent, never an empty string, and its words are in `name` and `text`. A client never does arithmetic on the quantity text: to scale, it asks the server with `?servings=N`, which scales only the ingredients that have a quantity. `servings` in the answer is the N asked and `baseServings` is the recipe's own; without the query they are equal. A scaled quantity is exact in thousandths and rounded toward zero to three decimals: a third of a cup, 0.333, halved is 0.166.
 - **Caps.** The sync refuses a recipe, whole, with more than 60 ingredients or 40 steps, and a new one past 500 recipes. A prep step is a parent's own, at most 10 per recipe.
 
+### A recipe's picture
+
+`photoUrl` is on every recipe (the list and the one), and on a plan day that has a recipe with a picture, and left out otherwise. It is a same-origin path under `/api/v1`: `/api/v1/meals/recipes/{id}/image?size=card&v={token}`. The recipe itself (`GET /meals/recipes/{id}`) also has `photoFullUrl`, the same route with `size=full` and the same `v`. A screen uses the addresses as sent and never edits one; list rows and plan days carry `photoUrl` only. The token is in it, so a new picture is a new address and a copy may be kept for good.
+
+`GET /meals/recipes/{id}/image` answers the picture as `image/jpeg` or `image/webp`. Any enrolled screen may ask, the same readers as the recipe. 404, with the same body, for a recipe that is unknown, archived or has no picture, and when the picture could not be fetched and none is kept. `size` is `card` (the default) or `full`; anything else is 422. No other query is read: `v` only makes the address.
+
+- **The token.** Mealie's `image` field, a short token that Mealie changes when the picture is replaced, read by the sync (the list row's, and the recipe's own, which is what is stored). A recipe whose token changed is read again even if its `updatedAt` did not. Mealie's "none", "null" and "unknown" and any token that is not letters, digits, `_` or `-` of at most 64 characters count as no picture.
+- **Sizes.** Mealie makes three files for a recipe: `original.webp`, `min-original.webp` (about 600 pixels wide) and `tiny-original.webp`. `card` is `min-original` and `full` is `original`; `tiny` is not used. Nothing is resized here. Each size is its own fetch and its own kept row, each under the cap. `full` is the best size we hold, not a promise of the original: when Mealie's original is over the cap, missing or not a JPEG or WebP by its first bytes, `full` answers the card's bytes (its `Content-Type` and `ETag` are the card's), so the swap always gets a picture. Only a recipe with no usable picture at all is 404. Such an answer is cached for a minute, not for good, so a later good original is seen.
+- **Where the bytes come from.** `{Mealie address}/api/media/recipes/{source id}/images/{file}` through the connection, with the token as a bearer. The id is our own stored value and only one shaped like a UUID is put in the path. Fetched on the first ask of a size, never by the sync, and again only when the recipe's token no longer matches the kept copy. Mealie sends WebP; a JPEG is taken too. What the bytes are is decided by their first bytes only (`FF D8 FF`, or `RIFF`, four bytes, `WEBP`), never by what Mealie says; at most 2 MiB; anything else is refused and nothing is kept.
+- **Mealie down.** A kept copy under the current token is served without asking. A kept copy under an older token is served until a fetch works (a replaced picture is kept until then; one taken off is deleted by the sync). With none, 404. A failed fetch is not tried again for ten minutes (by recipe, token and size, in memory), and two asks at once make one call.
+- **Headers.** `Content-Type` from the bytes, `ETag` from the recipe, size and token, `X-Content-Type-Options: nosniff`. `Cache-Control` is `private, max-age=31536000, immutable` for a copy under the current token and `private, max-age=60` for an older one served while Mealie is out of reach. `If-None-Match` with the ETag answers 304.
+- **Seeded builds.** `make seed` keeps a drawn picture, both sizes, for five of the six sample dinners under the token the stand-in Mealie gives them, so they travel this route with Mealie not running.
+
 ### The plan
 
 One dinner a day. `GET /meals/plan?from=YYYY-MM-DD&to=YYYY-MM-DD` (both required, `to` not before `from`, at most 42 days, else 422; any enrolled screen) answers `{days: [...]}` with one entry for every date in the range, in order. A day with no dinner is `{date, planned: false, toBuy: {count: 0}, prep: []}`.
@@ -367,7 +384,7 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 
 ### A shelf: New releases
 
-`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new` (the only one yet); `limit` is 1 to 40, default 20 (else 422), and counts films the reader may see.
+`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new`, `home`, `coming` or `waiting` (see At home and on its way); `limit` is 1 to 100, default 20 (else 422), and counts films the reader may see.
 
 - **What is on it.** Up to 40 films: the films released in the last 42 days by popularity (`/discover/movies` with a release window, `sortBy=popularity.desc`), then the coming ones soonest first (`/discover/movies/upcoming`). Two pages of each list at most, so a run makes at most 4 list calls. A film in both is listed once.
 - **When it is read.** The Seerr `Sync`, every 6 hours, or at once from Admin. Each film is kept with the title, date, poster path and media status the list gives. A film with no details yet, or details older than 30 days, is read from `/movie/{id}` for its certification, at most 20 a run (never-read first). Until it is read a film has no age and is for grown-ups. A film Seerr will not detail does not hold up the run; when no detail can be read at all the run fails.
@@ -375,6 +392,16 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Who sees it.** Only films the reader's sight allows (as One film); a parent sees all.
 - **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
 - **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
+
+
+### At home and on its way
+
+`GET /movies/films?shelf=home|coming|waiting&limit=` answers the same `{films, kept, syncedAt?}` from what Seerr's requests last said, with no call to Seerr. Only films the reader may see are sent, cut before `limit`, with no totals. `home` is ready to watch (by title), `coming` is approved or being fetched, `waiting` is asked for and waits for a yes in Seerr (both newest change first). Each film's `state` is `home`, `coming`, `waiting` or `declined` for a film in a set (declined has no shelf) and `available` for any other film once the requests have been read, on every route that sends a `Film`. `askedByName` is the Seerr user's name (plain text, never an email); `askedBy` is absent until the settings that map Seerr users to people exist. `seerrStatus` (`pendingApproval`, `approved`, `declined`, `failed`) is on a film that has a request, and left out for one that has none. `failed` goes only to a parent: a kid, a visitor or a bare wall gets `approved` for it, with the same `state` (`coming`) as the parent.
+
+- **The Sync.** The one Sync on `seerr` now runs every 5 minutes. Each run reads `GET /request?take=100&filter=all&mediaType=movie&sort=modified`, at most 10 pages (1,000 requests). The films at home are `GET /media?filter=available`, at most 10 pages, once an hour (a run in between carries the last list over, and adds a request that completed). New releases is read when it is 6 hours old. A film asked for twice is the one furthest along (home, coming, waiting, declined). Request status 1 is waiting, 2 and 4 coming, 3 declined, 5 or media status 5 home; any other number is left out. A film with no row is read in full first, at most 40 a run, and kept films are read again every 30 days, so a held film stays inside the cache limit. A film with no row yet is left out of the sets until it is read.
+- **The swap.** `movie_seerr_films` (`tmdb_key`, `state`, `seerr_status`, `asked_by_name`, `position`) is replaced in one transaction with the read times in `movie_shelves` (`home`, `coming`, `waiting`). `movie_seerr_unread` holds the library films not yet read in full, so each five minute run reads the next 40 and a library fills at 40 films a run, without waiting for the hourly library read. A list cut by the page bound (10 pages of 100) says so in the Sync's summary ("Read N of M ...; the rest is cut."). A library film whose full read fails keeps an attempt count there (`attempts`, `tried_at`): untried films are read first, then retries, and after 3 failed tries it is parked, read again only on a run that read the library and at most hourly; the Sync's summary says how many are parked. A failed run, or Seerr down, leaves the last sets. A film leaving Seerr's lists leaves the sets and its `movie_films` row stays for the purge.
+- **The notice.** A request Seerr says failed raises `movies.failed` for parents (subject: the film's id) on every run, and it is cleared when the request is no longer failed.
+- **Seeded builds.** `make seed` also writes six films into the sets, with drawn posters. The first real Sync replaces them.
 
 ### Search
 
@@ -395,3 +422,14 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Where the bytes come from.** `{Seerr address}/imageproxy/tmdb/t/p/w500{poster path}` through the connection, with no key sent (the proxy needs none). The path is only the film's own row, which holds only paths of the shape `/name.jpg`. At most 2 MiB, and only if the bytes begin as a JPEG (Seerr says `image/jpg`); stored as `image/jpeg`. Fetched on the first ask and again after 30 days; if Seerr is down then, the old copy is served.
 - **Headers.** `Content-Type: image/jpeg`, `ETag` from the poster path and the time it was fetched, `Cache-Control: private, max-age=86400`, `X-Content-Type-Options: nosniff`. `If-None-Match` with the ETag answers 304.
 - **A failed fetch** (Seerr down, not a JPEG, too big) answers 404 and is not tried again for 10 minutes, so a broken Seerr is not hit by every tile.
+
+## 13. Goals
+
+### Several series in one read
+
+`GET /goal-series?ids=3,4,5&span=period` (`list-goal-series`) answers `{goals: GoalDetail[], isMoreForParents}`: for each series asked for, what `GET /goal-series/{id}` answers for this reader, field for field, in the order asked. A test holds the two equal for every seeded series and reader.
+
+- **ids** is 1 to 50 distinct positive ids; anything else is a 422. **span** is the single route's enum, with the same default (`period`).
+- **A series that does not exist and one the reader may not see are both left out**, alike: the answer holds no count of what was asked and no error for a hidden id, so a reader cannot tell the two apart.
+- **isMoreForParents is the bit `GET /goals` has**, from the same code: true when any goal in Goals was left out for this reader. It reveals only that something in Goals is hidden from them, never which series or how many, and it does not change with the ids asked, so it cannot tell a hidden id from a missing one.
+- **The cost is a fixed number of statements** however many ids are asked: the links and goals are read once, the goals asked for with `id = ANY($1)`, and everything else through the same batch reads a list of goals uses. `store.DB.Statements()` counts them in a test.

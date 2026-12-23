@@ -32,7 +32,23 @@
   gap: var(--mantine-spacing-sm);
 }
 
+/* Posters, packed from the left at their own width, never stretched across the row. */
+.cards[data-poster] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 12em));
+  justify-content: start;
+}
+
 /* Narrow cards, a picture with a title: two across on a phone. */
 .cards[data-narrow] {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 9em), 1fr));
+}
+
+/*
+The rows are as tall as the rows shown, so the line sits under the last row,
+not at the list's foot. They still shrink to the room the list has, so the
+fit measures the same room. Room left over goes under the line.
+*/
+.list > .rows,
+.list > .cards {
+  flex: 0 1 auto;
 }

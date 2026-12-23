@@ -50,6 +50,7 @@ import type {
   GoalNeighbor,
   GoalDetail,
   GoalList,
+  GoalSeriesList,
   GoalType,
   GoalTypeList,
   GoalHealthCounts,
@@ -64,7 +65,10 @@ import type {
   GoalEntryList,
   GoalEntryLog,
   Health,
+  IdleAlbum,
+  IdleAlbums,
   IdlePhoto,
+  IdlePreview,
   IdlePhotos,
   IdleSettings,
   CalendarEvent,
@@ -197,6 +201,31 @@ export function idlePhoto(overrides: Partial<IdlePhoto> = {}): IdlePhoto {
     ...IDLE_SIZES[shape],
     color: '#9bd0f5',
     url: `/api/v1/idle/photos/${id}/image`,
+    ...overrides,
+  };
+}
+
+/**
+One album of a photo service, as its list gives it.
+*/
+export function idleAlbum(overrides: Partial<IdleAlbum> = {}): IdleAlbum {
+  return { id: 'a-1', name: 'Family', count: 120, ...overrides };
+}
+
+/**
+The albums of a photo service, answering.
+*/
+export function idleAlbums(overrides: Partial<IdleAlbums> = {}): IdleAlbums {
+  return { state: 'connected', albums: [idleAlbum()], more: false, ...overrides };
+}
+
+/**
+Up to six photos of one album, answering.
+*/
+export function idlePreview(overrides: Partial<IdlePreview> = {}): IdlePreview {
+  return {
+    state: 'connected',
+    photos: ['p-1', 'p-2', 'p-3'].map((id) => idlePhoto({ id })),
     ...overrides,
   };
 }
@@ -1432,6 +1461,10 @@ export function goalList(overrides: Partial<GoalList> = {}): GoalList {
     isMoreForParents: false,
     ...overrides,
   };
+}
+
+export function goalSeriesList(overrides: Partial<GoalSeriesList> = {}): GoalSeriesList {
+  return { goals: [goalDetail()], isMoreForParents: false, ...overrides };
 }
 
 export function goalType(overrides: Partial<GoalType> = {}): GoalType {

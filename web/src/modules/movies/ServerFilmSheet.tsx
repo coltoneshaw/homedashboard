@@ -6,16 +6,7 @@ import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { TmdbCredit } from './TmdbCredit';
 import { useFilm } from './useFilm';
-import { runtimeWords } from './filmWords';
-
-/**
-The words for who a film is for. The server decides which; this only says it.
-*/
-const ageWords = {
-  everyone: 'For everyone',
-  sevenUp: '7 and up',
-  grownUps: 'Grown-ups',
-} as const satisfies Record<FilmDetail['age'], string>;
+import { ageWords, runtimeWords } from './filmWords';
 
 /**
 The words for where a film stands.

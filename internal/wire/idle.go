@@ -1,5 +1,7 @@
 package wire
 
+import "time"
+
 // IdlePhoto is one picture the idle wall may show. The bytes are not here:
 // the wall asks for them at URL, in the size its slot needs.
 type IdlePhoto struct {
@@ -45,4 +47,33 @@ type IdlePhotos struct {
 	Settings IdleSettings `json:"settings"`
 	// Version changes when the set of photos does.
 	Version string `json:"version" doc:"The same while the photos are the same, so a screen can skip a redraw."`
+}
+
+// IdleAlbum is one album of the photo server, as a parent picks from a list.
+type IdleAlbum struct {
+	ID    string `json:"id" doc:"The photo server's id for the album."`
+	Name  string `json:"name" maxLength:"200" doc:"Cleaned of control characters and cut to 200 characters."`
+	Count int    `json:"count" minimum:"0" doc:"How many items it has, as the photo server counts."`
+	// UpdatedAt is when the album last changed, when the server says.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+}
+
+// IdleAlbums is the response of GET /api/v1/integrations/immich/albums.
+type IdleAlbums struct {
+	// State is what asking found: the same words as a connection test.
+	State string `json:"state" enum:"connected,not_set_up,wrong_key,missing_permission,unreachable" tstype:"'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable'"`
+	// Missing names the permission the key lacks, when the server said.
+	Missing string `json:"missing,omitempty"`
+	// Albums are sorted by name, at most 200.
+	Albums []IdleAlbum `json:"albums"`
+	// More is true when there were more albums than the list holds.
+	More bool `json:"more"`
+}
+
+// IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
+type IdlePreview struct {
+	State   string `json:"state" enum:"connected,not_set_up,wrong_key,missing_permission,unreachable" tstype:"'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable'"`
+	Missing string `json:"missing,omitempty"`
+	// Photos are up to 6 of the album's newest, with urls through our own route.
+	Photos []IdlePhoto `json:"photos"`
 }

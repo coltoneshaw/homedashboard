@@ -17,6 +17,18 @@ import {
 import { holdWrites } from '@/test/holdWrites';
 import { AdminPage } from './AdminPage';
 
+/**
+A budget whose server waits for a pick.
+*/
+const waitingBudget = () =>
+  integration({
+    key: 'budget',
+    name: 'Budget',
+    state: 'needs_choice',
+    fields: [integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' })],
+    needs: { field: 'budget', message: 'Pick which budget to use.' },
+  });
+
 function Where() {
   return <output aria-label="where">{useLocation().search}</output>;
 }
@@ -38,7 +50,8 @@ describe('IntegrationsAdmin', () => {
     expect(list.getAllByRole('listitem')).toHaveLength(1);
     const home = within(list.getByRole('listitem', { name: 'Home Assistant' }));
     expect(home.getByText('Needs setting up')).toBeVisible();
-    expect(home.getByText('INTEGRATION_HOME_ASSISTANT_TOKEN')).toBeVisible();
+    expect(home.queryByText(/INTEGRATION_/)).toBeNull();
+    expect(home.queryByText('The server needs starting with')).toBeNull();
     expect(home.getByRole('button', { name: 'Check now' })).toBeDisabled();
     expect(home.queryByRole('textbox')).toBeNull();
 
@@ -509,6 +522,262 @@ describe('IntegrationsAdmin', () => {
     expect(
       screen.queryByText(/is connected|Not connected|took too long|Could not connect/),
     ).toBeNull();
+  });
+
+  it('shows a pick the server waits for, saves it, and the row reads connected', async () => {
+    let kept = integration({
+      key: 'budget',
+      name: 'Budget',
+      state: 'needs_choice',
+      fields: [
+        integrationField({ key: 'address', label: 'Address', value: 'https://budget.test' }),
+        integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+      ],
+      needs: { field: 'budget', message: 'Pick which budget to use.' },
+    });
+    const saved: unknown[] = [];
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [kept] }),
+      'GET /integrations/{key}/fields/{field}/choices': ({ path }) => {
+        saved.push(`${path['key']}/${path['field']}`);
+        return {
+          choices: [
+            { value: 'b-1', label: 'Family' },
+            { value: 'b-2', label: 'Trips' },
+          ],
+        };
+      },
+      'PUT /integrations/{key}': ({ body }) => {
+        saved.push(body.settings);
+        kept = integration({
+          key: 'budget',
+          name: 'Budget',
+          state: 'connected',
+          fields: [
+            integrationField({ key: 'budget', label: 'Budget', value: 'b-2', kind: 'choice' }),
+          ],
+        });
+        return kept;
+      },
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(row.getByText('Needs a choice')).toBeVisible();
+    expect(row.getByText('Pick which budget to use.')).toBeVisible();
+    // A choice waiting is not a failure.
+    expect(row.queryByText('The last try failed')).toBeNull();
+    await row.findByRole('option', { name: 'Trips' });
+    // Nothing picked: Save waits.
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await userEvent.selectOptions(row.getByRole('combobox'), 'Trips');
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    expect(await row.findByText('Connected')).toBeVisible();
+    expect(row.queryByText('Pick which budget to use.')).toBeNull();
+    expect(saved).toContain('budget/budget');
+    // The other settings ride along: the server replaces them all.
+    expect(saved).toContainEqual({ address: 'https://budget.test', budget: 'b-2' });
+  });
+
+  it.each([
+    [422, 'That budget is not in this account.'],
+    [403, 'This needs a parent.'],
+  ])('shows the server sentence when a pick is refused with %i', async (status, sentence) => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({
+        choices: [{ value: 'b-1', label: 'Family' }],
+      }),
+      'PUT /integrations/{key}': () => refuse(status, sentence),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    await row.findByRole('option', { name: 'Family' });
+    await userEvent.selectOptions(row.getByRole('combobox'), 'Family');
+    await userEvent.click(row.getByRole('button', { name: 'Save' }));
+    expect(await row.findByText(sentence)).toBeVisible();
+  });
+
+  it.each([
+    { walksAway: false, log: ['refused', 'pin', 'saved', 'left'] },
+    { walksAway: true, log: ['refused'] },
+  ])(
+    "asks for a parent's PIN when a locked screen refuses a pick; walks away $walksAway",
+    async ({ walksAway, log: expected }) => {
+      const log: string[] = [];
+      const server = { isSignedIn: false };
+      let kept = waitingBudget();
+      stubApi({
+        'GET /modules': () => ({ modules: [] }),
+        'GET /people': () => personList(),
+        'GET /integrations': () => ({ integrations: [kept] }),
+        'GET /integrations/{key}/fields/{field}/choices': () => ({
+          choices: [{ value: 'b-1', label: 'Family' }],
+        }),
+        'POST /session/pin': () => {
+          server.isSignedIn = true;
+          log.push('pin');
+          return session({ kind: 'pin', canAdmin: true, personId: 1, role: 'parent' });
+        },
+        'DELETE /session/pin': () => {
+          server.isSignedIn = false;
+          log.push('left');
+          return new Response(null, { status: 204 });
+        },
+        'PUT /integrations/{key}': () => {
+          if (!server.isSignedIn) {
+            log.push('refused');
+            return refuse(423, 'This screen is locked.');
+          }
+          log.push('saved');
+          kept = integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'connected',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: 'b-1', kind: 'choice' }),
+            ],
+          });
+          return kept;
+        },
+      });
+      renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+      const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+      await row.findByRole('option', { name: 'Family' });
+      await userEvent.selectOptions(row.getByRole('combobox'), 'Family');
+      await userEvent.click(row.getByRole('button', { name: 'Save' }));
+      // Admin asks as the wall does: a parent's PIN, then the pick again.
+      const gate = await screen.findByRole('dialog', {
+        name: "A parent's PIN, to change this on a locked screen",
+      });
+      if (walksAway) {
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => {
+          expect(gate).not.toBeInTheDocument();
+        });
+        // Nothing stored: the pick still waits, and Save is there to try again.
+        expect(row.getByText('Pick which budget to use.')).toBeVisible();
+        expect(row.getByRole('button', { name: 'Save' })).toBeVisible();
+      } else {
+        for (const digit of '1234') {
+          await userEvent.click(within(gate).getByRole('button', { name: digit }));
+        }
+        expect(await row.findByText('Connected')).toBeVisible();
+      }
+      await waitFor(() => {
+        expect(log).toEqual(expected);
+      });
+    },
+  );
+
+  it('says so and keeps Save off when there is nothing to pick from', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({ choices: [] }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText('Nothing to pick from.')).toBeVisible();
+    expect(row.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('picks from a long list of long names', async () => {
+    const choices = Array.from({ length: 50 }, (_unused, index) => ({
+      value: `b-${String(index)}`,
+      label: `Household budget number ${String(index)} for the whole family and every trip we take`,
+    }));
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({ key: 'budget', label: 'Budget', value: '', kind: 'choice' }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => ({ choices }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    const last = choices[49]?.label ?? '';
+    // A long list is searchable: the options are there once it is opened.
+    const search = await row.findByRole('combobox', { name: /Pick which budget/ });
+    await userEvent.click(search);
+    await userEvent.type(search, 'number 49 ');
+    await userEvent.click(await screen.findByRole('option', { name: last, hidden: true }));
+    expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('keeps Save on for the budget that is shown, and says why the list failed', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({
+        integrations: [
+          integration({
+            key: 'budget',
+            name: 'Budget',
+            state: 'needs_choice',
+            fields: [
+              integrationField({
+                key: 'budget',
+                label: 'Budget',
+                value: 'last-used',
+                kind: 'choice',
+              }),
+            ],
+            needs: { field: 'budget', message: 'Pick which budget to use.' },
+          }),
+        ],
+      }),
+      'GET /integrations/{key}/fields/{field}/choices': () => refuse(502, 'YNAB did not answer.'),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(await row.findByText('YNAB did not answer.')).toBeVisible();
+    expect(row.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('shows no picker for an integration that waits for nothing', async () => {
+    stubApi({
+      'GET /modules': () => ({ modules: [] }),
+      'GET /integrations': () => ({ integrations: [integration({ name: 'Budget' })] }),
+    });
+    renderUi(<AdminPage />, { route: '/integrations', surface: 'admin' });
+    const row = within(await screen.findByRole('listitem', { name: 'Budget' }));
+    expect(row.queryByRole('combobox')).toBeNull();
+    expect(row.queryByText('Needs a choice')).toBeNull();
   });
 
   it('folds what an integration has brought in under its name, and opens one onto what is inside', async () => {

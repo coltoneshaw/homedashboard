@@ -70,7 +70,7 @@ func (s *Service) Integrations() []home.Integration {
 		StandIn: &StandIn,
 		Fields:  []home.Field{field},
 		Check:   check,
-		Sync:    &home.Sync{Every: syncEvery, Run: s.pull},
+		Sync:    &home.Sync{Every: mirrorEvery, Run: s.pull},
 	}}
 }
 

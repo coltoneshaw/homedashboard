@@ -1513,6 +1513,21 @@ export interface GoalList {
   isMoreForParents: boolean;
 }
 /**
+ * GoalSeriesList is the answer of GET /goal-series: the newest goal of each
+ * series asked for that the reader may see, as GET /goal-series/{id} gives
+ * it, in the order asked. A series that does not exist and one the reader may
+ * not see are both left out.
+ */
+export interface GoalSeriesList {
+  goals: GoalDetail[];
+  /**
+   * IsMoreForParents is the bit GoalList has: true when any goal in Goals
+   * was left out for this reader, whatever was asked for. One bit: no
+   * count and no name, and it does not change with the ids.
+   */
+  isMoreForParents: boolean;
+}
+/**
  * GoalType is one type of goal the new-goal form offers.
  */
 export interface GoalType {
@@ -2003,6 +2018,50 @@ export interface IdlePhotos {
    */
   version: string;
 }
+/**
+ * IdleAlbum is one album of the photo server, as a parent picks from a list.
+ */
+export interface IdleAlbum {
+  id: string;
+  name: string;
+  count: number /* int */;
+  /**
+   * UpdatedAt is when the album last changed, when the server says.
+   */
+  updatedAt?: string /* RFC3339 */;
+}
+/**
+ * IdleAlbums is the response of GET /api/v1/integrations/immich/albums.
+ */
+export interface IdleAlbums {
+  /**
+   * State is what asking found: the same words as a connection test.
+   */
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  /**
+   * Missing names the permission the key lacks, when the server said.
+   */
+  missing?: string;
+  /**
+   * Albums are sorted by name, at most 200.
+   */
+  albums: IdleAlbum[];
+  /**
+   * More is true when there were more albums than the list holds.
+   */
+  more: boolean;
+}
+/**
+ * IdlePreview is the response of GET /api/v1/integrations/immich/albums/{id}/preview.
+ */
+export interface IdlePreview {
+  state: 'connected' | 'not_set_up' | 'wrong_key' | 'missing_permission' | 'unreachable';
+  missing?: string;
+  /**
+   * Photos are up to 6 of the album's newest, with urls through our own route.
+   */
+  photos: IdlePhoto[];
+}
 
 //////////
 // source: log.go
@@ -2205,6 +2264,14 @@ export interface MealRecipeSummary {
    * it, and only once the address is set in Admin.
    */
   editUrl?: string;
+  /**
+   * PhotoURL is where the recipe's picture is: a path under /api/v1 that an
+   * enrolled screen may ask for, with ?size=card and ?v= (the picture's
+   * version, so a new picture is a new address and this one may be cached for
+   * good). Change size=card to size=full for the larger one. Left out when
+   * the recipe has no picture.
+   */
+  photoUrl?: string;
 }
 /**
  * MealRecipeList is the answer from GET /api/v1/meals/recipes: the recipes
@@ -2219,8 +2286,10 @@ export interface MealRecipeList {
 export interface MealIngredient {
   id: number /* int64 */;
   /**
-   * Name is the ingredient alone ("onion"); empty when the recipe gave only a
-   * line, which is in Text.
+   * Name is the ingredient alone ("onion"). For a line Mealie never parsed
+   * (no food, only words) it is the whole line, as long as the line is at
+   * most 80 characters, and empty past that; Text is the line in either case.
+   * Quantity and Unit are then left out and empty.
    */
   name: string;
   /**
@@ -2268,6 +2337,12 @@ export interface MealRecipe extends MealRecipeSummary {
    * same as BaseServings.
    */
   baseServings: number /* int */;
+  /**
+   * PhotoFullURL is the larger picture: PhotoURL's route with size=full and
+   * the same v. A screen uses both addresses as sent. Left out with no
+   * picture. When the recipe's original is not usable it answers the card.
+   */
+  photoFullUrl?: string;
   sourceUrl?: string;
   ingredients: MealIngredient[];
   steps: MealStep[];
@@ -2316,6 +2391,11 @@ export interface MealPlanDay {
    */
   totalMin?: number /* int */;
   note?: string;
+  /**
+   * PhotoURL is the day's recipe's, as on MealRecipeSummary; left out for a
+   * day with no recipe or a recipe with no picture.
+   */
+  photoUrl?: string;
   toBuy: MealToBuy;
   prep: MealPlanPrep[];
 }
@@ -3010,10 +3090,14 @@ export interface MoneyKidFamilyGoal {
  * Film is one film as a list and a sheet read it. id is TMDB's id.
  * state is what the film is to the family: home (ready to watch), available
  * (not at home, a parent can say yes), waiting (asked for, waiting for a
- * parent), coming (on its way) or declined. Today the server derives it from
- * Seerr's media status alone: 5 is home, 2 and 3 are coming and anything else
- * is available. waiting, declined, askedBy and askedByName come with the
- * requests, and isFriday is false until the Friday pick exists.
+ * parent), coming (on its way) or declined. The server derives it from
+ * Seerr: a film at home is home, one approved or being fetched is coming, one
+ * asked for that waits for a yes in Seerr is waiting, a request Seerr turned
+ * down is declined and any other film is available. Before Seerr's requests
+ * are first read, it comes from the film's media status alone (5 is home, 2
+ * and 3 are coming). askedByName is the Seerr user's name for a request made
+ * in Seerr; askedBy comes with the settings that map those users to people,
+ * and isFriday is false until the Friday pick exists.
  */
 export interface Film {
   id: number /* int64 */;
@@ -3042,11 +3126,21 @@ export interface Film {
   posterVersion?: string;
   state: 'home' | 'available' | 'waiting' | 'coming' | 'declined';
   /**
-   * AskedBy is the person who asked for the film. Not sent yet.
+   * SeerrStatus is where the film's request stands in Seerr, for a film that
+   * has one: pendingApproval, approved, declined or failed. failed is sent
+   * only to a parent; anyone else, a bare wall included, gets approved, and
+   * the film's state is the same for everyone. Left out for a film with no
+   * request.
+   */
+  seerrStatus?: 'pendingApproval' | 'approved' | 'declined' | 'failed';
+  /**
+   * AskedBy is the person who asked for the film. Not sent yet: nothing maps
+   * a Seerr user to a person.
    */
   askedBy?: number /* int64 */;
   /**
-   * AskedByName is that person's name. Not sent yet.
+   * AskedByName is the Seerr user's name for a request filed in Seerr, plain
+   * text and never an email address; left out for a film nobody asked for.
    */
   askedByName?: string;
   /**
@@ -4247,6 +4341,13 @@ export interface IntegrationField {
    * outside system gives, asked for when the settings are opened.
    */
   kind: 'text' | 'choice';
+  /**
+   * ValueName and ValueCount say what Value stands for when it is an id the
+   * system gave: an album's name and how many photos it has. Absent for a
+   * field that has no such thing, or that is not set.
+   */
+  valueName?: string;
+  valueCount?: number /* int */;
 }
 /**
  * IntegrationInput is what a parent sets for an integration: a value for

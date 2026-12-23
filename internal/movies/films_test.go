@@ -44,7 +44,12 @@ type stand struct {
 	posterBody  []byte
 	movieEdit   func(map[string]any)
 	// listEdit changes what a discover list answers; path is the list's.
-	listEdit  func(path string, page int, m map[string]any)
+	listEdit func(path string, page int, m map[string]any)
+	// mirrorEdit changes what the request and media lists answer.
+	mirrorEdit func(path string, m map[string]any)
+	// missing are film ids Seerr answers 404 for; hits counts the reads of each.
+	missing   map[int]bool
+	hits      map[int]int
 	imageKeys atomic.Int32 // image calls that carried a key
 }
 
@@ -59,6 +64,10 @@ func newStand(t *testing.T) *stand {
 			kind = "movie"
 		case strings.HasPrefix(r.URL.Path, "/api/v1/discover/"):
 			kind = "list"
+		case r.URL.Path == "/api/v1/request" && r.Method == http.MethodGet:
+			kind = "request"
+		case r.URL.Path == "/api/v1/media":
+			kind = "media"
 		case r.URL.Path == "/api/v1/search":
 			kind = "search"
 		case strings.HasPrefix(r.URL.Path, "/imageproxy/"):
@@ -71,9 +80,20 @@ func newStand(t *testing.T) *stand {
 		if kind != "" {
 			s.calls[kind]++
 		}
-		down, detailsDown, body, edit, listEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit
+		gone := false
+		if kind == "movie" {
+			id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"))
+			if s.hits == nil {
+				s.hits = map[int]int{}
+			}
+			s.hits[id]++
+			gone = s.missing[id]
+		}
+		down, detailsDown, body, edit, listEdit, mirrorEdit := s.down, s.detailsDown, s.posterBody, s.movieEdit, s.listEdit, s.mirrorEdit
 		s.mu.Unlock()
 		switch {
+		case gone:
+			w.WriteHeader(http.StatusNotFound)
 		case kind == "movie" && detailsDown:
 			w.WriteHeader(http.StatusInternalServerError)
 		case kind != "" && down:
@@ -93,6 +113,17 @@ func newStand(t *testing.T) *stand {
 			}
 			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 			listEdit(r.URL.Path, page, m)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(m)
+		case (kind == "request" || kind == "media") && mirrorEdit != nil:
+			rec := httptest.NewRecorder()
+			inner.ServeHTTP(rec, r)
+			var m map[string]any
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &m) != nil {
+				inner.ServeHTTP(w, r)
+				return
+			}
+			mirrorEdit(r.URL.Path, m)
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(m)
 		case kind == "movie" && strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1/movie/"), "7"):
@@ -332,7 +363,7 @@ func TestUnknownIdsAreBudgetedAcrossReaders(t *testing.T) {
 func TestWhenSeerrIsDown(t *testing.T) {
 	t.Parallel()
 	seer := newStand(t)
-	var logged bytes.Buffer
+	var logged apitest.LogBuffer
 	log := slog.New(slog.NewTextHandler(&logged, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	env := seerrEnv(t, seer.URL, seerr.APIKey, apitest.WithLog(log))
 	parent := env.AsParent(t)

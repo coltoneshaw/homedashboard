@@ -832,11 +832,10 @@
           "id": "movies.new",
           "name": "New releases",
           "sizes": [
-            "4x1",
             "4x2",
             "3x2",
-            "6x1",
-            "2x2"
+            "2x2",
+            "6x2"
           ],
           "isRepeatable": false,
           "settings": [],

@@ -1,7 +1,6 @@
 package goals_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -275,24 +273,6 @@ func TestTheWallIsToldThereIsMore(t *testing.T) {
 	}
 }
 
-// lockedBuffer is a log the server writes from many goroutines.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf bytes.Buffer
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
 func TestNoAmountInALogOrAnEvent(t *testing.T) {
 	t.Parallel()
 	const (
@@ -300,7 +280,7 @@ func TestNoAmountInALogOrAnEvent(t *testing.T) {
 		entrySentinel  = 5291743
 		noteSentinel   = "Quokka marmalade under the stairs"
 	)
-	var logged lockedBuffer
+	var logged apitest.LogBuffer
 	noTime := func(_ []string, a slog.Attr) slog.Attr {
 		if a.Key == slog.TimeKey {
 			return slog.Attr{}

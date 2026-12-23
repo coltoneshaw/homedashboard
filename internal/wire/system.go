@@ -252,6 +252,11 @@ type IntegrationField struct {
 	// Kind is text for something typed, or choice for one of a list the
 	// outside system gives, asked for when the settings are opened.
 	Kind string `json:"kind" enum:"text,choice" tstype:"'text' | 'choice'"`
+	// ValueName and ValueCount say what Value stands for when it is an id the
+	// system gave: an album's name and how many photos it has. Absent for a
+	// field that has no such thing, or that is not set.
+	ValueName  string `json:"valueName,omitempty"`
+	ValueCount *int   `json:"valueCount,omitempty"`
 }
 
 // IntegrationInput is what a parent sets for an integration: a value for
