@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -68,7 +69,9 @@ func (s *Service) list(ctx context.Context, conn *outside.Conn, root, path strin
 		}
 		for _, r := range p.Results {
 			title := strings.TrimSpace(outside.Clip(r.Title, 300))
-			if r.ID <= 0 || r.ID > 2147483647 || title == "" {
+			if r.ID <= 0 || r.ID > 2147483647 || title == "" || !textOK(r.Title) || !textOK(r.Overview) {
+				// A character Postgres refuses would fail the whole run: that
+				// one film is left out.
 				continue
 			}
 			f := Film{ID: r.ID, Title: title, Adult: r.Adult, Age: AgeGrownUps, FetchedAt: now}
@@ -93,6 +96,9 @@ func (s *Service) list(ctx context.Context, conn *outside.Conn, root, path strin
 	}
 	return films, nil
 }
+
+// textOK is whether Postgres will keep this text: valid UTF-8 and no NUL.
+func textOK(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
 
 // pull is the Sync: it reads what is just out and what is coming, keeps each
 // film, reads the details of the ones not yet known, and only then makes the
@@ -161,14 +167,11 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, lastErr
 	}
 
-	changed, err := replaceShelf(ctx, s.deps.DB, shelfNew, ids, now)
+	// Seeded films are not Seerr's: once a real read has made the shelf,
+	// those that did not make it are gone, in the same step.
+	changed, err := swapShelf(ctx, s.deps.DB, shelfNew, ids, now)
 	if err != nil {
 		return home.SyncReport{}, fmt.Errorf("movies: keep the shelf: %w", err)
-	}
-	// Seeded films are not Seerr's: once a real read has made the shelf,
-	// those that did not make it are gone.
-	if _, err := deleteOffShelfSamples(ctx, s.deps.DB); err != nil {
-		return home.SyncReport{}, fmt.Errorf("movies: clear sample films: %w", err)
 	}
 	report := home.SyncReport{
 		Fetched: len(justOut) + len(coming),

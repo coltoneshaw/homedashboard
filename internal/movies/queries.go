@@ -3,6 +3,7 @@ package movies
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -41,7 +42,8 @@ func scanFilm(row store.Row) (Film, error) {
 // nil: a list or a search, which has no running time or certification) keeps
 // what an earlier detail read found, so a list never makes a rated film
 // unrated again. A film flagged adult is for grown-ups whatever its age
-// says.
+// says. Seerr's media status is the exception: a list carries it, so a write
+// that has one takes it, and only a list that sent none keeps the old one.
 func upsertFilm(ctx context.Context, q store.Querier, f Film) error {
 	if f.Adult {
 		f.Age = AgeGrownUps
@@ -62,7 +64,7 @@ ON CONFLICT (tmdb_key) DO UPDATE SET
     fetched_at = EXCLUDED.fetched_at,
     detail_fetched_at = COALESCE(EXCLUDED.detail_fetched_at, movie_films.detail_fetched_at),
     is_sample = EXCLUDED.is_sample,
-    media_status = CASE WHEN EXCLUDED.detail_fetched_at IS NULL THEN movie_films.media_status ELSE EXCLUDED.media_status END`,
+    media_status = CASE WHEN EXCLUDED.detail_fetched_at IS NULL THEN COALESCE(EXCLUDED.media_status, movie_films.media_status) ELSE EXCLUDED.media_status END`,
 		f.ID, f.Title, f.ReleaseDate, f.RuntimeMin, f.Certification, f.Age, f.Adult,
 		f.Overview, f.PosterPath, f.FetchedAt, f.DetailFetchedAt, f.IsSample, f.MediaStatus)
 }
@@ -135,8 +137,27 @@ ON CONFLICT (tmdb_key) DO UPDATE SET
 // shelfNew is the one shelf there is: films that are out or about to be.
 const shelfNew = "new"
 
+// swapShelf makes the shelf these films and removes the seeded films that
+// are on no shelf, in one transaction: a reader sees the old shelf or the new
+// one, never none, and a failure leaves the old one whole. It reports whether
+// the list changed. No call outside the database belongs inside it.
+func swapShelf(ctx context.Context, db *store.DB, shelf string, ids []int64, at time.Time) (changed bool, err error) {
+	err = db.InTx(ctx, func(tx store.Tx) error {
+		var err error
+		if changed, err = replaceShelf(ctx, tx, shelf, ids, at); err != nil {
+			return err
+		}
+		if _, err = deleteOffShelfSamples(ctx, tx); err != nil {
+			return fmt.Errorf("movies: clear seeded films: %w", err)
+		}
+		return nil
+	})
+	return changed, err
+}
+
 // replaceShelf makes a shelf exactly these films, in this order, and says when
 // it was read. The films must be kept. It reports whether the list changed.
+// Run it in a transaction.
 func replaceShelf(ctx context.Context, q store.Querier, shelf string, ids []int64, at time.Time) (bool, error) {
 	before, err := store.QueryAll(ctx, q, "list movie shelf ids", store.Value[int64],
 		`SELECT tmdb_key FROM movie_shelf_films WHERE shelf_key = $1 ORDER BY position`, shelf)
