@@ -484,18 +484,14 @@ function CameBack({ integrations }: { integrations: readonly Integration[] }) {
   const [parameters] = useSearchParams();
   const name =
     integrations.find((each) => each.key === parameters.get('integration'))?.name ?? 'It';
-  switch (parameters.get('connect')) {
-    case 'done':
-      return <Callout kind="success" title={`${name} is connected.`} />;
-    case 'denied':
-      return <Callout kind="attention" title={`Not connected. It was declined at ${name}.`} />;
-    case 'expired':
-      return <Callout kind="attention" title="That took too long. Connect again." />;
-    case 'failed':
-      return <Callout kind="error" title="Could not connect. Try again." />;
-    default:
-      return null;
-  }
+  const answers: Record<string, { kind: 'success' | 'attention' | 'error'; title: string }> = {
+    done: { kind: 'success', title: `${name} is connected.` },
+    denied: { kind: 'attention', title: `Not connected. It was declined at ${name}.` },
+    expired: { kind: 'attention', title: 'That took too long. Connect again.' },
+    failed: { kind: 'error', title: 'Could not connect. Try again.' },
+  };
+  const answer = answers[parameters.get('connect') ?? ''];
+  return answer === undefined ? null : <Callout kind={answer.kind} title={answer.title} />;
 }
 
 /**
