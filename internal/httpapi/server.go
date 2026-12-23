@@ -345,6 +345,12 @@ func (s *Server) recordRequest(
 	if read && !changes && status < http.StatusInternalServerError {
 		return
 	}
+	// A reader who left (a tab that moved on, a dropped connection) cancels
+	// the request, and whatever the server was reading then fails with it.
+	// Nothing broke and nobody hears the answer, so it is not an error.
+	if read && !changes && errors.Is(ctx.Err(), context.Canceled) {
+		return
+	}
 	module, _ := kit.ModuleOf(op)
 	if module == "" {
 		module = platformModule
