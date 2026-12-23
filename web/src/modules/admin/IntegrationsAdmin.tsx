@@ -1,4 +1,4 @@
-import { Code, Group, Stack } from '@mantine/core';
+import { Group, Stack } from '@mantine/core';
 import { IconCopy } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -27,6 +27,7 @@ import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
 import { ClearedKeys, IntegrationSecrets } from './IntegrationSecrets';
+import { NeedsChoice } from './NeedsChoice';
 import {
   cannotConnectWords,
   connectWords,
@@ -574,6 +575,7 @@ function IntegrationRow({
           />
         </Group>
         {back ? <Callout kind={back.kind} title={back.title} /> : null}
+        <NeedsChoice integration={integration} />
         {integration.failure ? (
           <Callout kind="error" title="The last try failed">
             {integration.failureKind
@@ -584,20 +586,6 @@ function IntegrationRow({
         <SignIn integration={integration} />
         <Address integration={integration} />
         <IntegrationSecrets integration={integration} />
-        {integration.missingEnv.length > 0 ? (
-          <Callout kind="info" title="The server needs starting with">
-            <Stack gap={4}>
-              {integration.missingEnv.map((name) => (
-                <Code key={name}>{name}</Code>
-              ))}
-              {integration.secrets.some((secret) => secret.canType) ? (
-                <Text size="sm" tone="quiet">
-                  Or type it under Keys.
-                </Text>
-              ) : null}
-            </Stack>
-          </Callout>
-        ) : null}
         <Accounts
           integration={integration}
           onConnect={begin}

@@ -76,8 +76,7 @@ A module whose opened thing is worth arranging (a recipe, a trip) gives the
 board's key and its starting tiles, and whoever the server says may arrange
 it does so inside the sheet, with the gallery and the tile editor over it.
 Its board, and the request for it, exist only while the sheet is open, so a
-`SheetHost` that keeps every sheet mounted asks for nothing; arranging ends
-when the sheet closes.
+sheet that is closing asks for nothing; arranging ends when the sheet closes.
 */
 export function BoardSheet(properties: BoardSheetProperties) {
   return properties.isOpen ? <OpenBoardSheet {...properties} /> : null;

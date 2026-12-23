@@ -1,3 +1,14 @@
+import type { Film } from '@/lib/wire';
+
+/**
+The words for who a film is for. The server decides which; this only says it.
+*/
+export const ageWords = {
+  everyone: 'For everyone',
+  sevenUp: '7 and up',
+  grownUps: 'Grown-ups',
+} as const satisfies Record<Film['age'], string>;
+
 const MINUTES_IN_HOUR = 60;
 
 /**

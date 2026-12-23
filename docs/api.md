@@ -119,6 +119,8 @@ The Admin log for such a write says how the writer signed in: "enrolled screen w
 
 `PUT /integrations/{key}` takes the PIN the same way, but only when it changes a field marked `Address`: the handler asks `kit.RequirePIN(ctx)` where the change is decided (the middleware marks any write whose PIN opened as a parent's, so the handler can ask). A change to any other field needs none.
 
+A module may add routes under `/integrations/<its key>/` in its own `Routes`, parent only, where they need its own words (Immich's album list and preview, `internal/idle/albums.go`).
+
 Both tell `integration.changed` on `integrations`. The value is never returned, logged, put in a notice or echoed in an error: a request that fails validation is answered with where and why and never the value refused, on every route (`internal/kit/novalues.go`). `docs/integrations.md` section 1 is the rest of it.
 
 ### Whose thing, and who did it
@@ -322,6 +324,10 @@ A service is built from `home.Deps` (the store, the clock, the bus, the logger, 
 
 ## 10. Tasks
 
+### A person's list
+
+`GET /todos?personId=N` also answers `list`, for the household's today only: with a `date` that is another day, `list` is left out, because the face is always today's. The list is: `left`, `overdue`, `today`, `notices` (each `{id, type, title, count}`) and `comingUp`. `left` is the number on the person's face and is always `len(overdue) + len(today)` plus the `count` of each notice. `comingUp` is open later work, up to 14 days ahead for dated things, and is not in `left`. Done to-dos are in no group. Only notices for that person that everyone is told, from a module that is switched on, count: a notice only parents are told never counts on a face, for any reader. `GET /people`'s `leftCount` comes from the same function (`home.TodoListsFor`), so the two cannot differ. A to-do carries `dueOn` where the source has a day for it (tasks, weekly chores with a weekday, one-off chores) and `givenBy` where the source records who gave it and it was not the person themselves (tasks, goals); chores record no giver. `givenBy` is left out when that person is not in `GET /people`.
+
 A task is a plain to-do: a title, one person, an optional day it is due and an optional note. `internal/tasks` is the module that owns them (the `me` module), and it is a to-do source with the key `task`. Its routes are `GET /tasks`, `POST /tasks`, `PATCH /tasks/{id}` and `DELETE /tasks/{id}`. Ticking one is the shared to-do route, `PUT` and `DELETE /todos/task/{id}/done`, like every source.
 
 - **Who may add.** Somebody has to be signed in. A kid adds only for themselves; a parent adds for anyone. The made-by name is the signed-in person.
@@ -363,7 +369,7 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 
 ### A shelf: New releases
 
-`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new` (the only one yet); `limit` is 1 to 40, default 20 (else 422), and counts films the reader may see.
+`GET /movies/films?shelf=new&limit=` answers `{films, kept, syncedAt?}`: `films` are `Film`s (as in One film, without `overview`), `kept` says some were left out for this reader, `syncedAt` is when the shelf was last read from Seerr. `shelf` is `new`, `home`, `coming` or `waiting` (see At home and on its way); `limit` is 1 to 100, default 20 (else 422), and counts films the reader may see.
 
 - **What is on it.** Up to 40 films: the films released in the last 42 days by popularity (`/discover/movies` with a release window, `sortBy=popularity.desc`), then the coming ones soonest first (`/discover/movies/upcoming`). Two pages of each list at most, so a run makes at most 4 list calls. A film in both is listed once.
 - **When it is read.** The Seerr `Sync`, every 6 hours, or at once from Admin. Each film is kept with the title, date, poster path and media status the list gives. A film with no details yet, or details older than 30 days, is read from `/movie/{id}` for its certification, at most 20 a run (never-read first). Until it is read a film has no age and is for grown-ups. A film Seerr will not detail does not hold up the run; when no detail can be read at all the run fails.
@@ -371,6 +377,16 @@ Films come from Seerr and are kept as a cache, never the family's own data (the 
 - **Who sees it.** Only films the reader's sight allows (as One film); a parent sees all.
 - **Not set up.** Seerr not set up, or never read: `films` is empty and `syncedAt` is left out, never an error. Posters are fetched on first ask through the poster route, never by the Sync.
 - **Seeded builds.** `make seed` writes seven sample films, their drawn posters and the shelf the same way the Sync does. The first successful Sync replaces the shelf and deletes sample films that are not on it.
+
+
+### At home and on its way
+
+`GET /movies/films?shelf=home|coming|waiting&limit=` answers the same `{films, kept, syncedAt?}` from what Seerr's requests last said, with no call to Seerr. Only films the reader may see are sent, cut before `limit`, with no totals. `home` is ready to watch (by title), `coming` is approved or being fetched, `waiting` is asked for and waits for a yes in Seerr (both newest change first). Each film's `state` is `home`, `coming`, `waiting` or `declined` for a film in a set (declined has no shelf) and `available` for any other film once the requests have been read, on every route that sends a `Film`. `askedByName` is the Seerr user's name (plain text, never an email); `askedBy` is absent until the settings that map Seerr users to people exist. `seerrStatus` (`pendingApproval`, `approved`, `declined`, `failed`) is on a film that has a request, and left out for one that has none. `failed` goes only to a parent: a kid, a visitor or a bare wall gets `approved` for it, with the same `state` (`coming`) as the parent.
+
+- **The Sync.** The one Sync on `seerr` now runs every 5 minutes. Each run reads `GET /request?take=100&filter=all&mediaType=movie&sort=modified`, at most 10 pages (1,000 requests). The films at home are `GET /media?filter=available`, at most 10 pages, once an hour (a run in between carries the last list over, and adds a request that completed). New releases is read when it is 6 hours old. A film asked for twice is the one furthest along (home, coming, waiting, declined). Request status 1 is waiting, 2 and 4 coming, 3 declined, 5 or media status 5 home; any other number is left out. A film with no row is read in full first, at most 40 a run, and kept films are read again every 30 days, so a held film stays inside the cache limit. A film with no row yet is left out of the sets until it is read.
+- **The swap.** `movie_seerr_films` (`tmdb_key`, `state`, `seerr_status`, `asked_by_name`, `position`) is replaced in one transaction with the read times in `movie_shelves` (`home`, `coming`, `waiting`). `movie_seerr_unread` holds the library films not yet read in full, so each five minute run reads the next 40 and a library fills at 40 films a run, without waiting for the hourly library read. A list cut by the page bound (10 pages of 100) says so in the Sync's summary ("Read N of M ...; the rest is cut."). A library film whose full read fails keeps an attempt count there (`attempts`, `tried_at`): untried films are read first, then retries, and after 3 failed tries it is parked, read again only on a run that read the library and at most hourly; the Sync's summary says how many are parked. A failed run, or Seerr down, leaves the last sets. A film leaving Seerr's lists leaves the sets and its `movie_films` row stays for the purge.
+- **The notice.** A request Seerr says failed raises `movies.failed` for parents (subject: the film's id) on every run, and it is cleared when the request is no longer failed.
+- **Seeded builds.** `make seed` also writes six films into the sets, with drawn posters. The first real Sync replaces them.
 
 ### Search
 

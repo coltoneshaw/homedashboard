@@ -72,3 +72,23 @@ export function testWords(
   } as const;
   return words[state];
 }
+
+/**
+What a key held by the server's environment says, with no variable name.
+*/
+export const environmentWords = 'Set on the server. It cannot be changed here.';
+
+/**
+Said once on a card when keys cannot be typed because the server has no seal
+key. The server sends no sentence for this, so these are the words.
+*/
+export const noTypingWords = 'Keys cannot be typed on this server yet.';
+
+/**
+True for a key that cannot be typed because the server has no seal key. The
+one place that compares the server's reason, so a change of its spelling is
+one line.
+*/
+export function isSealKeyMissing(secret: { cannotTypeBecause?: string | undefined }): boolean {
+  return secret.cannotTypeBecause === 'noSealKey';
+}

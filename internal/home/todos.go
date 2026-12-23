@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/coltoneshaw/homedashboard/internal/auth"
 	"github.com/coltoneshaw/homedashboard/internal/dates"
@@ -93,12 +94,17 @@ func liveSources(ctx context.Context, d Deps) ([]TodoSource, error) {
 	}
 	out := make([]TodoSource, 0, len(all))
 	for _, src := range all {
-		on, switched := switches[d.Src.TodoModule[src.Key()]]
-		if !switched || on {
+		if moduleOn(switches, d.Src.TodoModule[src.Key()]) {
 			out = append(out, src)
 		}
 	}
 	return out, nil
+}
+
+// moduleOn is whether a module is on: one a parent never switched is on.
+func moduleOn(switches map[string]bool, module string) bool {
+	on, switched := switches[module]
+	return !switched || on
 }
 
 // SetTodoDone ticks or un-ticks one todo through the source that owns it. An
@@ -118,25 +124,116 @@ func SetTodoDone(
 	return TodoChange{}, fmt.Errorf("home: todo source %q: %w", source, store.ErrNotFound)
 }
 
-// LeftCounts is how many of today's todos each person still has to do: not
-// done, and due today. It is the number on a person's card and on their face
-// in the dock.
-func LeftCounts(ctx context.Context, d Deps, today dates.Date, viewer auth.Principal) (map[int64]int, error) {
+// comingUpDays is how far ahead a dated to-do is listed as coming up.
+const comingUpDays = 14
+
+// TodoLists is one person's list: what is in their number, grouped, and what
+// is coming up outside it. Left is the number on their face, and always the
+// sizes of Overdue and Today plus the Count of each of Notices.
+type TodoLists struct {
+	// Overdue and Today are the open to-dos due on an earlier day or today.
+	Overdue, Today []Todo
+	// Notices are the person's own notices for everyone, up now. A notice
+	// only parents are told never counts on a face, so it is not here.
+	Notices []store.Notice
+	// ComingUp is the open to-dos for later. It is not in Left.
+	ComingUp []Todo
+	// Left is the number on the person's face.
+	Left int
+}
+
+// TodoListsFor is every person's list for a day, from the one reading of the
+// sources and the notices. The number on a face (LeftCounts) and the list a
+// page shows both come from here, so they cannot disagree. A person with
+// nothing has no entry.
+func TodoListsFor(ctx context.Context, d Deps, today dates.Date, viewer auth.Principal) (map[int64]*TodoLists, error) {
 	todos, err := ListTodos(ctx, d, TodoQuery{Date: today, Viewer: viewer}, "")
 	if err != nil {
 		return nil, err
 	}
-	return CountLeft(todos), nil
+	return TodoListsFrom(ctx, d, todos, today)
 }
 
-// CountLeft counts, per person, the todos that are not done and due today or
-// overdue.
-func CountLeft(todos []Todo) map[int64]int {
-	left := map[int64]int{}
+// TodoListsFrom is TodoListsFor for todos already read for today with no
+// person or source filter, so a caller that also needs the todos reads the
+// sources once. Notices of a module a parent has switched off do not count,
+// as the screen shows none of them.
+func TodoListsFrom(ctx context.Context, d Deps, todos []Todo, today dates.Date) (map[int64]*TodoLists, error) {
+	notices, err := d.DB.NoticeList(ctx, false)
+	if err != nil {
+		return nil, fmt.Errorf("home: list notices for todos: %w", err)
+	}
+	if len(notices) > 0 {
+		switches, err := d.DB.ModuleSwitches(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("home: read module switches: %w", err)
+		}
+		notices = slices.DeleteFunc(notices, func(n store.Notice) bool {
+			module, _, _ := strings.Cut(n.Type, ".")
+			return !moduleOn(switches, module)
+		})
+	}
+	return GroupTodos(todos, notices, today), nil
+}
+
+// GroupTodos sorts todos and notices into each person's TodoLists. It is the
+// one rule of what counts: an open to-do due today or overdue, and a notice
+// for that person that everyone is told. Done to-dos are in no group. A dated
+// to-do more than comingUpDays ahead is left out.
+func GroupTodos(todos []Todo, notices []store.Notice, today dates.Date) map[int64]*TodoLists {
+	out := map[int64]*TodoLists{}
+	of := func(person int64) *TodoLists {
+		if out[person] == nil {
+			out[person] = &TodoLists{}
+		}
+		return out[person]
+	}
 	for i := range todos {
-		if !todos[i].Done && (todos[i].Due == DueToday || todos[i].Due == DueLate) {
-			left[todos[i].PersonID]++
+		t := todos[i]
+		if t.Done {
+			continue
+		}
+		switch t.Due {
+		case DueLate:
+			l := of(t.PersonID)
+			l.Overdue = append(l.Overdue, t)
+			l.Left++
+		case DueToday:
+			l := of(t.PersonID)
+			l.Today = append(l.Today, t)
+			l.Left++
+		case DueLater, DueMonth:
+			if t.DueOn != nil && t.DueOn.Sub(today) > comingUpDays {
+				continue
+			}
+			l := of(t.PersonID)
+			l.ComingUp = append(l.ComingUp, t)
 		}
 	}
-	return left
+	for i := range notices {
+		n := notices[i]
+		if n.PersonID == nil || n.Audience != store.AudienceEveryone {
+			continue
+		}
+		l := of(*n.PersonID)
+		l.Notices = append(l.Notices, n)
+		l.Left += n.Count
+	}
+	return out
+}
+
+// LeftCounts is the number on each person's face: what TodoListsFor says is
+// left. A person with nothing left has no entry.
+func LeftCounts(ctx context.Context, d Deps, today dates.Date, viewer auth.Principal) (map[int64]int, error) {
+	lists, err := TodoListsFor(ctx, d, today, viewer)
+	if err != nil {
+		return nil, err
+	}
+	left := map[int64]int{}
+	for person, l := range lists {
+		if l.Left > 0 {
+			left[person] = l.Left
+		}
+	}
+	return left, nil
 }

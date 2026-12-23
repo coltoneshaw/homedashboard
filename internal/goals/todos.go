@@ -132,11 +132,15 @@ func (g *scoredGoal) todosOf(t *scoredTrack, r reading, person int64, day dates.
 				byHand = true
 			}
 		}
+		todo := home.Todo{
+			Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: person,
+			Done: len(entries) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
+		}
+		if by := g.row.CreatedByID; by != nil && *by != person {
+			todo.GivenBy = *by
+		}
 		return todoItem{
-			todo: home.Todo{
-				Source: "goal", ID: todoID(t.row.ID, stepID), Title: title, PersonID: person,
-				Done: len(entries) > 0, Due: home.DueToday, DayPart: home.DayPartAnytime, Order: order + n,
-			},
+			todo: todo,
 			goal: g, track: t, stepID: stepID, entryIDs: ticks, byHand: byHand,
 		}
 	}
