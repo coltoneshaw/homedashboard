@@ -7,13 +7,15 @@ import type { TaskChange, TaskInput } from '@/lib/wire';
 const keys = keysFor('me');
 
 /**
-One person's tasks as the edit form needs them: the real due day, the note
-and who gave it. What the task routes tell `me` makes it stale.
+Tasks as the edit form and Admin need them: the real due day, the note and
+who gave it. One person's, or everyone's when no one is named. What the
+task routes tell `me` makes it stale.
 */
-export function useTasks(personId: number) {
+export function useTasks(personId?: number) {
+  const query = personId === undefined ? {} : { personId };
   return useQuery({
-    queryKey: keys.list({ personId }),
-    queryFn: () => api('GET /tasks', { query: { personId } }),
+    queryKey: keys.list(query),
+    queryFn: () => api('GET /tasks', { query }),
   });
 }
 
