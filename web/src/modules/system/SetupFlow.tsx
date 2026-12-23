@@ -1,6 +1,6 @@
 import { Box } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError } from '@/lib/api';
@@ -9,12 +9,14 @@ import { useAdoptSession } from '@/shared/board';
 import { Button, Form, Icon, Panel, Text, TextLink, Title } from '@/shared/ds';
 import type { FormField } from '@/shared/ds';
 import { Frame } from './ClaimFrame';
+import { keepFirstTime, keepStep, wasOnDetails } from './setupMemory';
 import { useCheckSetup, useFinishSetup } from './useSetup';
 
 const TOO_MANY = 429;
 const PIN_TRIES = 5;
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
+const PHONE_SHORT_SIDE = 600;
 
 interface CodeDraft {
   setupCode: string;
@@ -27,6 +29,15 @@ interface ParentDraft {
   kind: string;
 }
 
+/**
+A phone is the one screen that is never a wall: its short side is under 600
+pixels whichever way it is held. A screen that cannot say (no size) stays Wall.
+*/
+function firstKind(): 'wall' | 'browser' {
+  const short = Math.min(screen.width, screen.height);
+  return short > 0 && short < PHONE_SHORT_SIDE ? 'browser' : 'wall';
+}
+
 const kinds = [
   { value: 'wall', label: 'Wall' },
   { value: 'browser', label: 'Browser' },
@@ -35,7 +46,7 @@ const kinds = [
 const digits = /^\d{4,8}$/;
 
 const codeFields: readonly FormField<CodeDraft>[] = [
-  { kind: 'text', key: 'setupCode', label: 'Setup code', isRequired: true },
+  { kind: 'text', key: 'setupCode', label: 'Setup code from the server log', isRequired: true },
 ];
 
 const newParentFields: readonly FormField<ParentDraft>[] = [
@@ -47,7 +58,7 @@ const newParentFields: readonly FormField<ParentDraft>[] = [
     description: '4 to 8 digits',
     isRequired: true,
     pattern: digits,
-    patternError: '4 to 8 digits',
+    patternError: 'Not 4 to 8 digits.',
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
@@ -60,14 +71,13 @@ const existingParentFields: readonly FormField<ParentDraft>[] = [
     label: 'Parent PIN',
     isRequired: true,
     pattern: digits,
-    patternError: '4 to 8 digits',
+    patternError: 'Not 4 to 8 digits.',
   },
   { kind: 'text', key: 'deviceName', label: 'Screen name', isRequired: true },
   { kind: 'select', key: 'kind', label: 'Kind', options: kinds },
 ];
 
-const DEAD_CODE =
-  'That code is used up. A new one prints in the server log, on the hour and when the server starts.';
+const DEAD_CODE = 'Code used up. A new one prints in the server log on the hour.';
 
 /**
 A refusal of the setup code in plain words. A 429 says how long to wait.
@@ -113,6 +123,7 @@ function Done({ session, name }: { session: Session; name: string }) {
   const [isGoing, setIsGoing] = useState(false);
   const go = (to: string) => {
     setIsGoing(true);
+    keepFirstTime(false);
     void adopt(session).then(() => navigate(to, { replace: true }));
   };
   return (
@@ -164,13 +175,24 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
   const finish = useFinishSetup();
   const [code, setCode] = useState<CodeDraft>({ setupCode: '' });
   const [next, setNext] = useState<SetupCheck['firstParent']>();
-  const [parent, setParent] = useState<ParentDraft>({
+  const [parent, setParent] = useState<ParentDraft>(() => ({
     name: '',
     pin: '',
     deviceName: '',
-    kind: 'wall',
-  });
+    kind: firstKind(),
+  }));
   const [done, setDone] = useState<Session>();
+  const [isResumed] = useState(wasOnDetails);
+  const isOnDetails = next !== undefined;
+  useEffect(() => {
+    keepStep(isOnDetails ? 'details' : undefined);
+  }, [isOnDetails]);
+  useEffect(
+    () => () => {
+      keepStep(undefined);
+    },
+    [],
+  );
   const [deadCode, setDeadCode] = useState(false);
   const [wrongPins, setWrongPins] = useState(0);
 
@@ -198,7 +220,7 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
     let error: string | undefined;
     if (check.error instanceof ApiError && check.error.status === TOO_MANY)
       error = waitWords(check.error);
-    else if (check.error) error = 'That code does not work.';
+    else if (check.error) error = 'Wrong code.';
     return (
       <Frame foot={<Back onBack={onBack} />}>
         <Card>
@@ -218,7 +240,9 @@ export function SetupFlow({ onBack }: { onBack: () => void }) {
             isBusy={check.isPending}
             error={error}
           >
-            <Text tone="quiet">It is in the server log.</Text>
+            {isResumed && !code.setupCode ? (
+              <Text tone="quiet">Type the setup code again.</Text>
+            ) : null}
           </Form>
         </Card>
       </Frame>

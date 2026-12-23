@@ -41,7 +41,7 @@ func init() {
 }
 
 func init() {
-	registerRoundTrip("64_meal_groceries", func(ctx context.Context, t *testing.T, db *store.DB) {
+	registerRoundTrip("65_meal_groceries", func(ctx context.Context, t *testing.T, db *store.DB) {
 		t.Helper()
 		foundationExec(ctx, t, db, `
 			INSERT INTO grocery_items (name, quantity_milli, unit, store, note, recipe_id, for_date, added_by_id, ticked_at, ticked_by_id, created_at)

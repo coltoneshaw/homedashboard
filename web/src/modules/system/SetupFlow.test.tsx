@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { refuse, renderUi, stubApi } from '@/test/renderUi';
 import { session } from '@/test/wireFixtures';
 import { SetupFlow } from './SetupFlow';
@@ -33,6 +33,10 @@ async function fillExisting() {
 const tooMany = () =>
   Response.json({ detail: 'Slow down.' }, { status: 429, headers: { 'Retry-After': '720' } });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('first time setup', () => {
   it.each([
     {
@@ -59,7 +63,7 @@ describe('first time setup', () => {
     {
       case: 'a wrong code',
       answer: () => refuse(404, 'That code does not work.'),
-      says: 'That code does not work.',
+      says: 'Wrong code.',
     },
     {
       case: 'too many tries',
@@ -135,7 +139,7 @@ describe('first time setup', () => {
       expect(await screen.findByText('Wrong PIN.')).toBeVisible();
       await userEvent.clear(screen.getByLabelText(/Screen name/));
     }
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(tries).toBe(5);
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
@@ -153,7 +157,7 @@ describe('first time setup', () => {
     open();
     await typeCode();
     await fillExisting();
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
   });
@@ -166,7 +170,7 @@ describe('first time setup', () => {
     open();
     await typeCode();
     await fillExisting();
-    expect(await screen.findByText(/A new one prints in the server log/)).toBeVisible();
+    expect(await screen.findByText(/A new one prints in the server log on the hour/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Set up' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Get a new code' })).toBeVisible();
   });
@@ -198,6 +202,76 @@ describe('first time setup', () => {
     await fillExisting();
     expect(await screen.findByText(sentence)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Set up' })).toBeVisible();
+  });
+
+  it.each([
+    { case: 'a phone', width: 390, height: 844, kind: 'Browser' },
+    { case: 'a phone held sideways', width: 844, height: 390, kind: 'Browser' },
+    { case: 'a tablet', width: 768, height: 1024, kind: 'Wall' },
+    { case: 'a wall', width: 2560, height: 1440, kind: 'Wall' },
+    { case: 'a screen that gives no size', width: 0, height: 0, kind: 'Wall' },
+  ])('starts Kind as $kind on $case', async ({ width, height, kind }) => {
+    vi.spyOn(globalThis.screen, 'width', 'get').mockReturnValue(width);
+    vi.spyOn(globalThis.screen, 'height', 'get').mockReturnValue(height);
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    expect(await screen.findByRole('combobox', { name: /Kind/ })).toHaveDisplayValue(kind);
+  });
+
+  it('asks for the code again after a reload on the details step, storing neither code nor PIN', async () => {
+    sessionStorage.clear();
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    const first = renderUi(<SetupFlow onBack={() => undefined} />, { surface: 'admin' });
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Parent PIN/), '1111');
+    expect(JSON.stringify(Object.entries(sessionStorage))).not.toMatch(/K7QM|1111/);
+    first.unmount();
+    sessionStorage.setItem('claim.setupStep', 'details');
+    renderUi(<SetupFlow onBack={() => undefined} />, { surface: 'admin' });
+    expect(await screen.findByText('Type the setup code again.')).toBeVisible();
+  });
+
+  it.each([
+    { case: 'a short PIN', pin: '11' },
+    { case: 'letters', pin: 'abcd' },
+    { case: 'nine digits', pin: '123456789' },
+  ])('says what is wrong with $case', async ({ pin }) => {
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    await userEvent.type(await screen.findByLabelText(/Parent PIN/), pin);
+    await userEvent.type(screen.getByLabelText(/Screen name/), 'Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Set up' }));
+    expect(await screen.findByText('Not 4 to 8 digits.')).toBeVisible();
+  });
+
+  it('forgets the setup screen once setup is done', async () => {
+    sessionStorage.setItem('claim.firstTime', '1');
+    stubApi({
+      'POST /session/setup/check': () => ({ firstParent: 'existing' }),
+      'POST /session/setup': () => session({ kind: 'pin', canAdmin: true }),
+      'GET /session': () => session({ kind: 'pin', canAdmin: true }),
+    });
+    open();
+    await typeCode();
+    await fillExisting();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the wall' }));
+    expect(await screen.findByText('Today page')).toBeVisible();
+    expect(sessionStorage.getItem('claim.firstTime')).toBeNull();
+  });
+
+  it('still works when storage throws', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('off');
+    });
+    stubApi({ 'POST /session/setup/check': () => ({ firstParent: 'existing' }) });
+    open();
+    await typeCode();
+    expect(await screen.findByLabelText(/Parent PIN/)).toBeVisible();
   });
 
   it('sends kind browser when Browser is picked', async () => {

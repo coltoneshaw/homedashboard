@@ -13,12 +13,12 @@ import {
   Icon,
   Panel,
   Text,
-  TextLink,
   ThemedMantine,
   Title,
 } from '@/shared/ds';
 import { useCopy } from '@/shared/ui/useCopy';
 import { Frame } from './ClaimFrame';
+import { keepFirstTime, wasFirstTime } from './setupMemory';
 import { SetupFlow } from './SetupFlow';
 import { useClaimState, useStartClaim } from './useClaim';
 
@@ -61,8 +61,8 @@ The three plain steps for a person who has never done this.
 function Steps({ left }: { left: string }) {
   const steps = [
     'On a screen that is already signed in, open Admin, then Devices.',
-    'Tap Add a device and type this code.',
-    'This screen opens by itself.',
+    'Tap Add a device.',
+    'Type this code.',
   ];
   return (
     <Panel kind="surface" p="xl" w="100%" maw="44rem">
@@ -123,7 +123,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
   const start = useStartClaim();
   const finish = useFinishClaim();
   const [held, setHeld] = useState<DeviceClaim>();
-  const [isFirstTime, setIsFirstTime] = useState(false);
+  const [isFirstTime, setIsFirstTime] = useState(wasFirstTime);
   const [blocked, setBlocked] = useState<{ at: number; ms: number }>();
   const asked = useRef(false);
 
@@ -170,17 +170,16 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
   }, [isClaimed, held, finish]);
 
   const foot = (
-    <TextLink
-      href="#first-time"
+    <Button
+      kind="quiet"
       size="lg"
-      kind="link"
-      onClick={(event) => {
-        event.preventDefault();
+      onClick={() => {
+        keepFirstTime(true);
         setIsFirstTime(true);
       }}
     >
       First time?
-    </TextLink>
+    </Button>
   );
 
   let body: ReactNode;
@@ -188,6 +187,7 @@ export function ClaimScreen({ serverClock }: { serverClock?: ServerClock | undef
     body = (
       <SetupFlow
         onBack={() => {
+          keepFirstTime(false);
           setIsFirstTime(false);
         }}
       />
@@ -305,9 +305,6 @@ function Live({
         </Text>
       </Group>
       <Steps left={left} />
-      <Text size="sm" tone="quiet" ta="center">
-        The first screen in this home? Tap First time? below.
-      </Text>
     </Frame>
   );
 }
