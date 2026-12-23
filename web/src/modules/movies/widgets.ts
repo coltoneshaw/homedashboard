@@ -1,5 +1,5 @@
 import { defineSheet, defineWidget, noSettings } from '@/shared/board';
-import { NewShelfPreview } from './ServerShelf';
+import { ComingPreview, HomeShelfPreview, NewShelfPreview, WaitingPreview } from './ServerShelf';
 import { SearchTile } from './SearchTile';
 import {
   ComingTile,
@@ -25,6 +25,9 @@ export const waitingWidget = defineWidget({
   sizes: ['2x1', '1x1', '2x2', '1x2'],
   parse: noSettings,
   Component: WaitingTile,
+  Preview: WaitingPreview,
+  // What the server sends before Seerr has listed anything.
+  emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },
 });
 
 export const comingWidget = defineWidget({
@@ -33,6 +36,9 @@ export const comingWidget = defineWidget({
   sizes: ['2x1', '1x1', '1x2'],
   parse: noSettings,
   Component: ComingTile,
+  Preview: ComingPreview,
+  // What the server sends before Seerr has listed anything.
+  emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },
 });
 
 export const searchWidget = defineWidget({
@@ -49,6 +55,9 @@ export const homeShelfWidget = defineWidget({
   sizes: ['4x1', '4x2', '3x2', '6x1', '2x2'],
   parse: noSettings,
   Component: HomeShelfTile,
+  Preview: HomeShelfPreview,
+  // What the server sends before Seerr has listed anything.
+  emptyState: { 'GET /movies/films': () => ({ films: [], kept: false }) },
 });
 
 export const newShelfWidget = defineWidget({

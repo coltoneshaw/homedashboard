@@ -1,8 +1,8 @@
-import { SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
+import { Group, SimpleGrid, Stack, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { Film } from '@/lib/wire';
-import { useOpenSheet } from '@/shared/board';
-import { FitList, Text, Tile } from '@/shared/ds';
+import { useFamily, useOpenSheet } from '@/shared/board';
+import { FitList, PersonAvatar, Text, Tile } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { FilmPoster } from './FilmPoster';
 import { stateWord } from './filmState';
@@ -41,21 +41,29 @@ export function ShelfFilm({ film }: { film: Film }) {
 }
 
 /**
-The New releases shelf from the server, as many posters as the tile holds
-and "+N more" for the rest. Nothing on the shelf says so in words.
+A shelf of posters from the server, as many as the tile holds and "+N more"
+for the rest. A shelf with nothing on it says so in plain words.
 */
-export function NewShelf() {
-  const query = useShelf('new');
+function PosterShelf({
+  shelf,
+  label,
+  empty,
+}: {
+  shelf: 'new' | 'home';
+  label: string;
+  empty: string;
+}) {
+  const query = useShelf(shelf);
   const { open } = useOpenSheet();
   const isPhone = useMediaQuery('(max-width: 36em)');
   return (
-    <QueryState query={query} errorTitle="Could not load new releases">
+    <QueryState query={query} errorTitle={`Could not load ${label.toLowerCase()}`}>
       {(films) =>
         films.length === 0 ? (
-          <Text tone="quiet">Nothing new yet.</Text>
+          <Text tone="quiet">{empty}</Text>
         ) : (
           <FitList
-            label="New releases"
+            label={label}
             noun="films"
             items={films}
             keyOf={(film) => String(film.id)}
@@ -63,7 +71,7 @@ export function NewShelf() {
             cardWidth={isPhone ? 'narrow' : 'poster'}
             signature={films.map((film) => `${film.id}:${film.state}`).join(',')}
             onMore={() => {
-              open(SHELF, 'new');
+              open(SHELF, shelf);
             }}
           >
             {(film) => <ShelfFilm film={film} />}
@@ -75,16 +83,168 @@ export function NewShelf() {
 }
 
 /**
-The gallery's drawing of New releases: three made-up films with no poster.
+The New releases shelf from the server.
 */
-export function NewShelfPreview() {
+export function NewShelf() {
+  return <PosterShelf shelf="new" label="New releases" empty="Nothing new yet." />;
+}
+
+/**
+The Ready to watch at home shelf from the server.
+*/
+export function HomeShelf() {
+  return <PosterShelf shelf="home" label="Ready to watch at home" empty="Nothing is ready yet." />;
+}
+
+/**
+What a queue row says under the title: who asked and where it stands, in
+plain words. A film the system could not get says so; a film a parent turned
+down says so too, wherever the server sent it.
+*/
+function queueLine(film: Film, askedBy: string | undefined): string {
+  const who = askedBy ? `${askedBy} asked` : undefined;
+  let stands: string;
+  if (film.state === 'declined') stands = 'Not this one.';
+  else if (film.seerrStatus === 'failed') stands = 'Could not get this one.';
+  else if (film.state === 'coming') stands = 'a parent said yes';
+  else stands = ageWords[film.age];
+  return who ? `${who} · ${stands}` : stands;
+}
+
+/**
+One film in a queue: a face for who asked when they are one of the family,
+the title, and a quiet line. Pressing it opens the film sheet.
+*/
+export function QueueRow({ film }: { film: Film }) {
+  const { people } = useFamily();
+  const { open } = useOpenSheet();
+  const asker = film.askedBy === undefined ? undefined : people.find((p) => p.id === film.askedBy);
+  const askedBy = asker?.name ?? film.askedByName;
   return (
-    <Tile label="New releases" hint="Tap a film">
+    <UnstyledButton
+      w="100%"
+      aria-label={film.title}
+      onClick={() => {
+        open(FILM, String(film.id));
+      }}
+    >
+      <Group gap="sm" wrap="nowrap">
+        {asker ? <PersonAvatar name={asker.name} color={asker.color} /> : null}
+        <Stack gap={0} style={{ minWidth: 0 }}>
+          <Text kind="strong" lineClamp={2}>
+            {film.title}
+          </Text>
+          <Text size="sm" tone="quiet">
+            {queueLine(film, askedBy)}
+          </Text>
+        </Stack>
+      </Group>
+    </UnstyledButton>
+  );
+}
+
+/**
+A queue of films from the server as rows, as many as the tile holds and
+"+N more" for the rest: Waiting for a parent, or On its way.
+*/
+export function Queue({
+  shelf,
+  label,
+  empty,
+}: {
+  shelf: 'waiting' | 'coming';
+  label: string;
+  empty: string;
+}) {
+  const query = useShelf(shelf);
+  const { open } = useOpenSheet();
+  return (
+    <QueryState query={query} errorTitle={`Could not load ${label.toLowerCase()}`}>
+      {(films) =>
+        films.length === 0 ? (
+          <Text tone="quiet">{empty}</Text>
+        ) : (
+          <FitList
+            label={label}
+            noun="films"
+            items={films}
+            keyOf={(film) => String(film.id)}
+            signature={films
+              .map((film) => `${film.id}:${film.state}:${film.seerrStatus ?? ''}`)
+              .join(',')}
+            onMore={() => {
+              open(SHELF, shelf);
+            }}
+          >
+            {(film) => <QueueRow film={film} />}
+          </FitList>
+        )
+      }
+    </QueryState>
+  );
+}
+
+const made = ['The Night Kite', 'Paper Boats', 'Lantern Parade'];
+
+/**
+The gallery's drawing of a poster shelf: three made-up films with no poster.
+*/
+function PosterPreview({ label }: { label: string }) {
+  return (
+    <Tile label={label} hint="Tap a film">
       <SimpleGrid cols={3} spacing="sm">
-        {['The Night Kite', 'Paper Boats', 'Lantern Parade'].map((title, place) => (
+        {made.map((title, place) => (
           <FilmPoster key={title} id={place + 1} title={title} />
         ))}
       </SimpleGrid>
     </Tile>
   );
+}
+
+/**
+The gallery's drawing of New releases.
+*/
+export function NewShelfPreview() {
+  return <PosterPreview label="New releases" />;
+}
+
+/**
+The gallery's drawing of Ready to watch at home.
+*/
+export function HomeShelfPreview() {
+  return <PosterPreview label="Ready to watch at home" />;
+}
+
+/**
+The gallery's drawing of a queue: two made-up films and a line each.
+*/
+function QueuePreview({ label, line }: { label: string; line: string }) {
+  return (
+    <Tile label={label}>
+      <Stack gap="sm">
+        {made.slice(0, 2).map((title) => (
+          <Stack key={title} gap={0}>
+            <Text kind="strong">{title}</Text>
+            <Text size="sm" tone="quiet">
+              {line}
+            </Text>
+          </Stack>
+        ))}
+      </Stack>
+    </Tile>
+  );
+}
+
+/**
+The gallery's drawing of Waiting for a parent.
+*/
+export function WaitingPreview() {
+  return <QueuePreview label="Waiting for a parent" line="Asked by someone · 7 and up" />;
+}
+
+/**
+The gallery's drawing of On its way.
+*/
+export function ComingPreview() {
+  return <QueuePreview label="On its way" line="a parent said yes" />;
 }
