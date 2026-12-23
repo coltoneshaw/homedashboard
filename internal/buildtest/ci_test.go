@@ -126,28 +126,76 @@ func TestCISummaryJobsGateEveryShard(t *testing.T) {
 	}
 }
 
-// The web-test matrix and the Makefile's WEB_SHARDS are one number.
-func TestCIWebShardsMatchTheMakefile(t *testing.T) {
+// Each sharded job's matrix and its count in the Makefile are one number, and
+// the job runs its make target with that count.
+func TestCIShardsMatchTheMakefile(t *testing.T) {
 	t.Parallel()
 	_, jobs := ciJobs(t)
-	var n int
-	if _, err := fmt.Sscan(makeVar(t, "WEB_SHARDS"), &n); err != nil || n < 1 {
-		t.Fatalf("WEB_SHARDS is not a number: %v", err)
+	for _, tc := range []struct {
+		job, count, run string
+	}{
+		{"web-test", "WEB_SHARDS", "make ui-test SHARD=${{ matrix.shard }}/%d"},
+		{"e2e-test", "E2E_SHARDS", "make ui-e2e SHARD=${{ matrix.shard }}/%d"},
+	} {
+		t.Run(tc.job, func(t *testing.T) {
+			t.Parallel()
+			var n int
+			if _, err := fmt.Sscan(makeVar(t, tc.count), &n); err != nil || n < 1 {
+				t.Fatalf("%s is not a number: %v", tc.count, err)
+			}
+			var want []string
+			for i := 1; i <= n; i++ {
+				want = append(want, fmt.Sprint(i))
+			}
+			body := jobs[tc.job]
+			m := regexp.MustCompile(`shard: \[(.*)\]`).FindStringSubmatch(body)
+			if m == nil {
+				t.Fatalf("%s has no shard matrix", tc.job)
+			}
+			if got := strings.ReplaceAll(m[1], " ", ""); got != strings.Join(want, ",") {
+				t.Errorf("%s matrix is [%s], want %s shards", tc.job, got, strings.Join(want, ", "))
+			}
+			if !strings.Contains(body, fmt.Sprintf(tc.run, n)) {
+				t.Errorf("%s must run %s", tc.job, fmt.Sprintf(tc.run, n))
+			}
+			if !strings.Contains(body, "fail-fast: false") {
+				t.Errorf("%s must not cancel the other shards when one fails", tc.job)
+			}
+		})
 	}
-	var want []string
-	for i := 1; i <= n; i++ {
-		want = append(want, fmt.Sprint(i))
-	}
-	body := jobs["web-test"]
-	m := regexp.MustCompile(`shard: \[(.*)\]`).FindStringSubmatch(body)
-	if m == nil {
-		t.Fatal("web-test has no shard matrix")
-	}
-	if got := strings.ReplaceAll(m[1], " ", ""); got != strings.Join(want, ",") {
-		t.Errorf("web-test matrix is [%s], want %s shards", got, strings.Join(want, ", "))
-	}
-	if !strings.Contains(body, fmt.Sprintf("make ui-test SHARD=${{ matrix.shard }}/%d", n)) {
-		t.Errorf("web-test must run make ui-test SHARD=<shard>/%d", n)
+}
+
+// SHARD reaches playwright's command line only as i/N.
+func TestE2EShardIsChecked(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		shard string
+		ok    bool
+	}{
+		{"1/3", true},
+		{"3/3", true},
+		{"12/40", true},
+		{"2", false},
+		{"1//3", false},
+		{"01/3", false},
+		{"1/3 x", false},
+		{"1/3;true", false},
+		{"a/3", false},
+		{"/3", false},
+	} {
+		t.Run(tc.shard, func(t *testing.T) {
+			t.Parallel()
+			out, err := runMake(t, nil, "ui-e2e", "SHARD="+tc.shard)
+			if tc.ok {
+				if err != nil || !strings.Contains(out, "test:e2e --shard="+tc.shard+";") {
+					t.Errorf("want playwright run with --shard=%s: %v\n%s", tc.shard, err, out)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(out, "SHARD must be i/N") {
+				t.Errorf("SHARD=%q must be refused:\n%s", tc.shard, out)
+			}
+		})
 	}
 }
 
@@ -169,6 +217,9 @@ func TestCITargetsAreInTheLocalGate(t *testing.T) {
 		{"the static group needs no database", []string{"test-static"}, []string{"-race -cover -count=1 ./internal/buildtest"}, []string{"test-db", "docker compose"}},
 		{"test-b leaves the static group out", []string{"test-b"}, []string{"<(go list ./internal/httpapi ", " ./internal/buildtest | sort)"}, nil},
 		{"web-static has no unit tests", []string{"ci-web-static"}, []string{"vitest list --filesOnly", "vite build", "yarn deadcode"}, []string{"yarn test", "yarn vitest run"}},
+		{"web-static checks the browser test shards", []string{"ci-web-static"}, []string{"playwright test --list --shard="}, nil},
+		{"check checks the browser test shards", []string{"check"}, []string{"playwright test --list --shard="}, nil},
+		{"no browser test shard", []string{"ui-e2e"}, []string{"test:e2e ;"}, []string{"--shard"}},
 		{"a shard", []string{"ui-test", "SHARD=2/4"}, []string{"yarn test --shard=2/4"}, nil},
 		{"no shard", []string{"ui-test"}, []string{"yarn test"}, []string{"--shard"}},
 	}

@@ -32,6 +32,11 @@ go-group-b = comm -23 <(go list $(PKGS) | sort) <(go list $(GO_TEST_A) $(GO_TEST
 # matrix in ci.yml lists the same count and a buildtest holds the two equal.
 WEB_SHARDS := 4
 
+# CI runs the browser test as this many shards (playwright --shard=i/N), each
+# on its own runner with its own binary, server and database. The e2e-test
+# matrix in ci.yml lists the same count and a buildtest holds the two equal.
+E2E_SHARDS := 3
+
 WEB_DIR   := web
 # Where Vite writes and //go:embed reads. Untracked apart from .keep.
 WEBUI_DIR := internal/httpapi/webui
@@ -157,6 +162,7 @@ MOCK_PORT := $(lastword $(subst :, ,$(MOCK_ADDR)))
 #   is-ident   a lower-case identifier of at most 63 characters
 #   is-addr    host characters, a colon and a port, like 127.0.0.1:8402
 #   is-sha     a full commit sha: 40 lower-case hex digits
+#   is-shard   i/N, two numbers like is-port, as playwright --shard takes
 override DIGITS := 0 1 2 3 4 5 6 7 8 9
 override LOWER  := a b c d e f g h i j k l m n o p q r s t u v w x y z
 override UPPER  := A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
@@ -168,6 +174,7 @@ override is-ident   = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),
 override is-addr    = $(if $(and $(call exact,$(1)),$(findstring :,$(1)),$(if $(call drop-chars,$(1),$(LOWER) $(UPPER) $(DIGITS) . : - [ ]),,yes)),$(call is-port,$(lastword $(subst :, ,$(1)))))
 override port-of    = $(lastword $(subst :, ,$(1)))
 override HEX := $(DIGITS) a b c d e f
+override is-shard   = $(and $(call exact,$(1)),$(filter $(1),$(firstword $(subst /, ,$(1)))/$(lastword $(subst /, ,$(1)))),$(filter 2,$(words $(subst /, ,$(1)))),$(call is-port,$(firstword $(subst /, ,$(1)))),$(call is-port,$(lastword $(subst /, ,$(1)))))
 override is-sha     = $(if $(and $(call exact,$(1)),$(if $(call drop-chars,$(1),$(HEX)),,yes),$(word 40,$(call spread,$(1),$(HEX)))),$(if $(word 41,$(call spread,$(1),$(HEX))),,yes))
 
 # With WORKER set, DATABASE_URL is always the one built here from DEV_DB, so
@@ -257,7 +264,7 @@ DB_ADMIN := docker compose exec -T db
 port-free = if (exec 3<>/dev/tcp/127.0.0.1/$(1)) 2>/dev/null; then \
 	echo "!! port $(1) is taken: another checkout or a server left running. Stop it, or export $(2)=... (see make ports)"; exit 1; fi
 
-.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check tools print-tool-versions \
+.PHONY: help check ci-go ci-go-static ci-web ci-web-static test-a test-b test-static go-groups-check ci-changes ui-shards-check ui-e2e-shards-check tools print-tool-versions \
         k8s-check fmt fmt-check lint lint-fix vet test cover vuln types types-check openapi catalogue migrations-lock test-db-up test-db-down \
         ui-install ui-fmt ui-fmt-check ui-lint ui-typecheck ui-test ui-test-changed ui-deadcode ui-build ui-bundle ui-e2e ui-layout-report webui-check ui-check \
         build build-linux run dev dev-backend dev-frontend \
@@ -283,11 +290,11 @@ ci-go-static: fmt-check vet lint types-check k8s-check go-groups-check ## Go che
 # runs vite alone (ui-bundle): ui-check has already type-checked everything
 # `tsc -b` would, so the gate and CI do not do it twice. `make build`, `yarn
 # build` and the image keep the full ui-build.
-ci-web: ui-check ui-shards-check ui-bundle ## Frontend half of the gate
+ci-web: ui-check ui-shards-check ui-e2e-shards-check ui-bundle ## Frontend half of the gate
 
 # What CI's web-static job runs: everything but the unit tests, which run as
 # shards (ui-test SHARD=i/N).
-ci-web-static: ui-fmt-check ui-lint ui-typecheck ui-deadcode ui-shards-check ui-bundle ## Frontend checks that are not unit tests
+ci-web-static: ui-fmt-check ui-lint ui-typecheck ui-deadcode ui-shards-check ui-e2e-shards-check ui-bundle ## Frontend checks that are not unit tests
 
 # ── Tools ───────────────────────────────────────────
 $(GOLANGCI_LINT):
@@ -470,6 +477,15 @@ ui-shards-check: ## Fail unless the WEB_SHARDS shards together run every test fi
 	  test "$$got" = "$$all" || { echo "!! the $(WEB_SHARDS) shards do not run each test file exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
 	  echo "==> $(WEB_SHARDS) shards cover $$(echo "$$all" | wc -l) test files"
 
+# Listing starts no server and no browser, so this runs in web-static.
+ui-e2e-shards-check: ## Fail unless the E2E_SHARDS browser test shards together run every test once
+	@cd $(WEB_DIR) && all=$$($(YARN) playwright test --list | grep ' › ' | sort); \
+	  test -n "$$all" || { echo "!! playwright lists no tests"; exit 1; }; \
+	  dup=$$(echo "$$all" | uniq -d); test -z "$$dup" || { echo "!! two tests list the same:"; echo "$$dup"; exit 1; }; \
+	  got=$$(for i in $$(seq 1 $(E2E_SHARDS)); do $(YARN) playwright test --list --shard=$$i/$(E2E_SHARDS) | grep ' › '; done | sort); \
+	  test "$$got" = "$$all" || { echo "!! the $(E2E_SHARDS) browser test shards do not run each test exactly once:"; diff <(echo "$$all") <(echo "$$got"); exit 1; }; \
+	  echo "==> $(E2E_SHARDS) browser test shards cover $$(echo "$$all" | wc -l) tests"
+
 # Work in progress only: the tests that import what this branch changed. The
 # gate and CI run the whole suite (ui-test), so this never replaces it.
 ui-test-changed: ## vitest on what this branch changed against origin/main (fast, not the gate)
@@ -501,7 +517,8 @@ e2e-check = $(strip \
   $(if $(filter $(HOUSEHOLD_DB),$(E2E_DB)),$(error E2E_DB is the household's database '$(HOUSEHOLD_DB)', which ui-e2e would drop. Unset E2E_DB: the browser test's own is $(DEV_DB)_e2e)) \
   $(if $(filter $(DEV_DB) postgres template0 template1,$(E2E_DB)),$(error E2E_DB cannot be '$(E2E_DB)', which ui-e2e would drop. Unset E2E_DB)) \
   $(if $(call is-addr,$(E2E_ADDR)),,$(error E2E_ADDR must be a host and a port, like 127.0.0.1:9402, got '$(E2E_ADDR)' (empty when LISTEN_ADDR does not end in a port). Unset E2E_ADDR, see make ports)) \
-  $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)))
+  $(if $(filter-out undefined,$(origin E2E_BASE_URL)),$(error E2E_BASE_URL is set, which would run the browser test against that server, not its own. Unset it)) \
+  $(if $(SHARD),$(if $(call is-shard,$(SHARD)),,$(error SHARD must be i/N, like 2/$(E2E_SHARDS), got '$(SHARD)'))))
 
 e2e-guard:
 	@$(e2e-check)
@@ -509,10 +526,10 @@ e2e-guard:
 # E2E_BASE_URL would point the browser test at a server already running,
 # which could be the household's: e2e-check refuses it, and it is removed
 # from playwright's environment as well.
-ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`)
+ui-e2e: worker-guard e2e-guard build ## Playwright against the real binary on a scratch database (needs `make db-up`; SHARD=i/N runs one shard, as CI does)
 	@$(worker-check)$(e2e-check)$(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB)
 	@$(DB_ADMIN) createdb -U $(APP) -O $(APP) $(E2E_DB)
-	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e; \
+	@cd $(WEB_DIR) && env -u E2E_BASE_URL E2E_BIN=$(CURDIR)/bin/$(APP) E2E_DATABASE_URL='$(E2E_DATABASE_URL)' E2E_ADDR=$(E2E_ADDR) $(YARN) test:e2e $(if $(SHARD),--shard=$(SHARD)); \
 	  status=$$?; cd $(CURDIR) && $(DB_ADMIN) dropdb -U $(APP) --if-exists --force $(E2E_DB); exit $$status
 
 # A report of overlapping and cut tiles at 12 widths on every page a parent can
