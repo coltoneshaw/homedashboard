@@ -133,6 +133,7 @@ export function aheadOf(
   people: readonly FamilyPerson[],
   from: Day,
   timeZone: string,
+  today: Day = from,
 ) {
   return Array.from({ length: 7 }, (_, index) => {
     const day = addDays(from, index);
@@ -140,7 +141,7 @@ export function aheadOf(
       date: day,
       weekday: weekdayName(day).slice(0, 3),
       day: Number(day.slice(8)),
-      isToday: index === 0,
+      isToday: day === today,
       lines: events
         .filter((event) => isOn(event, day, timeZone) && !isSpan(event, timeZone))
         .map((event) => ({

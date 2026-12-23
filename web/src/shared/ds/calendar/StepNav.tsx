@@ -7,7 +7,7 @@ interface StepNavProperties {
   /**
   What one step is, for the arrows' names: "week" gives "Last week" and "Next week".
   */
-  unit: 'week' | 'month';
+  unit: 'day' | 'week' | 'month';
   /**
   Steps back (-1) or on (1).
   */
@@ -19,6 +19,7 @@ interface StepNavProperties {
 }
 
 const names = {
+  day: { back: 'Yesterday', next: 'Tomorrow' },
   week: { back: 'Last week', next: 'Next week' },
   month: { back: 'Last month', next: 'Next month' },
 } as const;

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderModule } from '@/test/renderModule';
@@ -160,5 +160,47 @@ describe('a parent whose Google calendar is not connected', () => {
     expect(shown.length).toBeGreaterThan(0);
     expect(screen.getByText('This month')).toBeVisible();
     expect(screen.queryByText(/did not load/)).toBeNull();
+  });
+});
+
+describe('back, next and Today on the Calendar page', () => {
+  // Today is Monday, Dec 14 in the tests.
+  it.each([
+    {
+      tile: 'day',
+      back: 'Yesterday',
+      next: 'Tomorrow',
+      asks: ['2026-12-13 to 2026-12-13', '2026-12-15 to 2026-12-15'],
+    },
+    {
+      tile: 'week',
+      back: 'Last week',
+      next: 'Next week',
+      asks: ['2026-12-07 to 2026-12-13', '2026-12-21 to 2026-12-27'],
+    },
+  ])('step the $tile and Today comes home', async ({ back, next, asks }) => {
+    const asked: string[] = [];
+    renderModule(calendarModule, {
+      at: '/calendar',
+      api: {
+        'GET /calendar/events': ({ query }) => {
+          asked.push(`${query.get('from') ?? ''} to ${query.get('to') ?? ''}`);
+          return { events: [] };
+        },
+      },
+    });
+    const todays = () => screen.getAllByRole('button', { name: 'Today' });
+    await screen.findByText('This month');
+    expect(todays().every((button) => button.hasAttribute('disabled'))).toBe(true);
+    await userEvent.click(await screen.findByRole('button', { name: back }));
+    await userEvent.click(await screen.findByRole('button', { name: next }));
+    await userEvent.click(await screen.findByRole('button', { name: next }));
+    await waitFor(() => {
+      expect(asked).toEqual(expect.arrayContaining(asks));
+    });
+    const live = todays().filter((button) => !button.hasAttribute('disabled'));
+    expect(live).toHaveLength(1);
+    await userEvent.click(live[0] ?? document.body);
+    expect(todays().every((button) => button.hasAttribute('disabled'))).toBe(true);
   });
 });

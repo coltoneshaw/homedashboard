@@ -12,11 +12,11 @@ export function CalendarBoard() {
   return (
     <Box className={pick(classes, 'board')}>
       <Box className={pick(classes, 'day')}>
-        <DayView isOpenable={false} />
+        <DayView isOpenable={false} hasSteps />
       </Box>
       <Box className={pick(classes, 'right')}>
         <Box>
-          <WeekView isOpenable={false} maxLines={3} />
+          <WeekView isOpenable={false} hasSteps maxLines={3} />
         </Box>
         <Box className={pick(classes, 'month')}>
           <MonthTile />
