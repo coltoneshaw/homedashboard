@@ -130,13 +130,29 @@ function wait(ms: number) {
 describe('useLiveUpdates after the server goes away', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    // The longest of each jittered wait, so the steps below are exact.
+    vi.spyOn(Math, 'random').mockReturnValue(1);
     FakeStream.opened = 0;
     resetNewVersion();
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     FakeStream.last = undefined;
+  });
+
+  it.each([
+    { name: 'half', random: 0, opensAfter: 500 },
+    { name: 'all', random: 1, opensAfter: 1000 },
+  ])('waits a random part of the step, at least half: $name', ({ random, opensAfter }) => {
+    vi.spyOn(Math, 'random').mockReturnValue(random);
+    const { stream } = connect();
+    stream.refuse();
+    wait(opensAfter - 1);
+    expect(FakeStream.opened).toBe(1);
+    wait(1);
+    expect(FakeStream.opened).toBe(2);
   });
 
   it('opens the stream again after a proxy error, waiting longer each time', () => {

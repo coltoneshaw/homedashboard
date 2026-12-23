@@ -35,7 +35,8 @@ Whatever happened while the stream was down was missed, so every `hello`
 after the first refetches the lot. The browser reconnects a stream that
 merely dropped, but gives up for good on an answer that is not a stream: a
 502 from a proxy while the server restarts, or a refusal. Then this opens it
-again, after one second, then two, four, and so on up to thirty, and at once
+again, after about one second, then two, four, and so on up to thirty
+(each a random half to whole of that), and at once
 when the screen wakes: shown again, focused or back online. A stream
 silent past three pings is opened again too. Waking also asks
 the server's version, for a screen that slept through the stream's word.
@@ -76,7 +77,9 @@ export function useLiveUpdates(isEnrolled = true) {
     };
     const onError = () => {
       if (retry !== undefined || stream?.readyState !== CLOSED) return;
-      retry = setTimeout(open, wait);
+      // Between half the wait and all of it, so screens that lost the same
+      // server do not all come back in the same instant.
+      retry = setTimeout(open, wait / 2 + (Math.random() * wait) / 2);
       wait = Math.min(wait * 2, RETRY_MOST);
     };
     const shut = () => {

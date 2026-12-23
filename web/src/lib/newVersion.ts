@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { api } from './api';
 
@@ -120,23 +121,31 @@ function isPending(s: State): s is State & { seen: string } {
 }
 
 /**
-Nobody is in the middle of something: no dialog, no field in use, nothing
-being arranged, and no input for 30 seconds unless nobody can see the page.
+Something is under way that a reload would lose: a write in flight, a dialog
+(the PIN pad is one), something being arranged, or a field in use.
 */
-function isSafe(now: number): boolean {
-  const isHidden = document.visibilityState === 'hidden';
+function isBusy(writesInFlight: number): boolean {
   if (
-    (!isHidden && now - store.lastInput < QUIET_FOR) ||
+    writesInFlight > 0 ||
     document.querySelector('[aria-modal="true"], [role="dialog"], [data-own-drag]')
   )
-    return false;
+    return true;
   const focus = document.activeElement;
-  return !(
+  return (
     focus instanceof HTMLInputElement ||
     focus instanceof HTMLTextAreaElement ||
     focus instanceof HTMLSelectElement ||
     (focus instanceof HTMLElement && focus.isContentEditable)
   );
+}
+
+/**
+Nobody is in the middle of something, and there has been no input for 30
+seconds unless nobody can see the page.
+*/
+function isSafe(now: number, writesInFlight: number): boolean {
+  const isHidden = document.visibilityState === 'hidden';
+  return (isHidden || now - store.lastInput >= QUIET_FOR) && !isBusy(writesInFlight);
 }
 
 /**
@@ -153,18 +162,21 @@ function touch() {
 
 /**
 The shell's: reloads the page by itself when the server runs a new version
-and nobody is in the middle of something, and at once when the reader moves
-to another page (`path`, the address it is on). Reloads at most once per version.
+and nobody is in the middle of something, and on the reader's next move to
+another page (`path`, the address it is on) unless a write is in flight or a
+dialog is open. Reloads at most once per version.
 */
 export function useReloadOnNewVersion(path?: string) {
+  const client = useQueryClient();
   const { seen } = useSyncExternalStore(subscribe, getState);
   const lastPath = useRef(path);
   useEffect(() => {
     if (path === lastPath.current) return;
     lastPath.current = path;
     // The router has already moved to the new address, so a reload opens it.
-    if (isPending(store.state)) updateNow();
-  }, [path]);
+    // Busy (a write in flight, the PIN pad open), it is left to the timer.
+    if (isPending(store.state) && !isBusy(client.isMutating())) updateNow();
+  }, [client, path]);
   useEffect(() => {
     const events = ['pointerdown', 'keydown', 'wheel', 'input'] as const;
     for (const name of events) document.addEventListener(name, touch, { capture: true });
@@ -178,7 +190,7 @@ export function useReloadOnNewVersion(path?: string) {
       if (!isPending(store.state)) return;
       const now = Date.now();
       store.waitingSince ??= now;
-      if (isSafe(now)) {
+      if (isSafe(now, client.isMutating())) {
         updateNow();
         return;
       }
@@ -192,7 +204,7 @@ export function useReloadOnNewVersion(path?: string) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [seen]);
+  }, [client, seen]);
 }
 
 function subscribe(listener: () => void) {

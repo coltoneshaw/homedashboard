@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, act } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubApi } from '@/test/renderUi';
 import { health } from '@/test/wireFixtures';
@@ -12,8 +14,13 @@ import {
 } from './newVersion';
 
 const reload = vi.fn();
+const queries = { client: new QueryClient() };
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={queries.client}>{children}</QueryClientProvider>
+);
 
 beforeEach(() => {
+  queries.client = new QueryClient();
   vi.useFakeTimers();
   vi.stubGlobal('location', { reload });
   sessionStorage.clear();
@@ -37,9 +44,12 @@ function setHidden(isHidden: boolean) {
 }
 
 function open(versions: string[], before?: () => void) {
-  renderHook(() => {
-    useReloadOnNewVersion();
-  });
+  renderHook(
+    () => {
+      useReloadOnNewVersion();
+    },
+    { wrapper },
+  );
   noteServerVersion('1');
   before?.();
   act(() => {
@@ -121,7 +131,7 @@ describe('reload on a new version, wherever the reader is', () => {
       ({ path }) => {
         useReloadOnNewVersion(path);
       },
-      { initialProps: { path: '/today' } },
+      { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
     act(() => {
@@ -132,12 +142,52 @@ describe('reload on a new version, wherever the reader is', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    {
+      name: 'a write is in flight',
+      busy: () => {
+        const writes = vi.spyOn(queries.client, 'isMutating').mockReturnValue(1);
+        return () => writes.mockReturnValue(0);
+      },
+    },
+    {
+      name: 'the PIN pad is open',
+      busy: () => {
+        const pad = document.createElement('div');
+        pad.setAttribute('role', 'dialog');
+        document.body.append(pad);
+        return () => {
+          pad.remove();
+        };
+      },
+    },
+  ])('waits on moving while $name, then reloads when it is over', ({ busy }) => {
+    const view = renderHook(
+      ({ path }) => {
+        useReloadOnNewVersion(path);
+      },
+      { initialProps: { path: '/today' }, wrapper },
+    );
+    noteServerVersion('1');
+    act(() => {
+      noteServerVersion('2');
+    });
+    const done = busy();
+    view.rerender({ path: '/admin' });
+    expect(reload).not.toHaveBeenCalled();
+    wait(60_000);
+    expect(reload).not.toHaveBeenCalled();
+    done();
+    wait(6000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('does not reload on moving when nothing is waiting', () => {
     const view = renderHook(
       ({ path }) => {
         useReloadOnNewVersion(path);
       },
-      { initialProps: { path: '/today' } },
+      { initialProps: { path: '/today' }, wrapper },
     );
     noteServerVersion('1');
     view.rerender({ path: '/admin' });
@@ -176,9 +226,12 @@ describe('reload on a new version, wherever the reader is', () => {
     document.head.append(meta);
     resetNewVersion();
     const versions = renderHook(() => useVersions());
-    renderHook(() => {
-      useReloadOnNewVersion();
-    });
+    renderHook(
+      () => {
+        useReloadOnNewVersion();
+      },
+      { wrapper },
+    );
     act(() => {
       noteServerVersion('new');
     });
