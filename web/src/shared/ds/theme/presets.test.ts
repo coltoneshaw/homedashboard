@@ -135,6 +135,37 @@ describe('presets', () => {
   );
 });
 
+/*
+Words in the attention tone, on every surface a Text can sit on: the page and
+a card in each scheme, the yellow tile, a person's tile color, and the dark
+tiles. Each pairs the word color the surface's text takes (see Paper.module.css)
+with what it sits on.
+*/
+describe('attention words', () => {
+  const { light, dark, attention } = surfaces;
+  const rows = presets.flatMap((preset) => {
+    const primary = fill(preset.primary);
+    return [
+      ['page', attention.light, preset.ground],
+      ['card', attention.light, light.surface],
+      ['finished card', attention.light, light.done.surface],
+      ['yellow tile', attention.onFill, fill(sun)],
+      ...personColours.map((color) => [`${color.name} tile`, attention.onFill, color.value]),
+      ['dark tile', attention.onNight, primary],
+      ['night tile', attention.onNight, surfaces.night],
+      ['dark page', attention.dark, dark.ground],
+      ['dark card', attention.dark, dark.surface],
+      ['dark lane', attention.dark, dark.lane],
+      ['dark finished card', attention.dark, dark.done.surface],
+      ['dark contrast tile', attention.onNight, dark.contrast],
+    ].map(([surface, word, ground]) => [preset.name, surface, word, ground] as const);
+  });
+
+  it.each(rows)('%s: attention words on the %s read', (_preset, _surface, word, ground) => {
+    expect(contrast(word ?? '', ground ?? '')).toBeGreaterThanOrEqual(READABLE);
+  });
+});
+
 describe('finished things', () => {
   it.each([
     ['light', surfaces.light],
