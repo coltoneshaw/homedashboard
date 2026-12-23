@@ -1611,6 +1611,7 @@
     {
       "id": "admin",
       "name": "Admin",
+      "dock": "/admin",
       "pages": [
         "/admin/*"
       ],
