@@ -12,9 +12,7 @@ import {
   Callout,
   ConfirmDialog,
   DataTable,
-  Dialog,
   Expander,
-  Form,
   Icon,
   Panel,
   SidePanel,
@@ -23,15 +21,16 @@ import {
   Title,
   WhoDialog,
 } from '@/shared/ds';
-import type { FormField } from '@/shared/ds';
 import { QueryState } from '@/shared/ui/QueryState';
 import { useCopy } from '@/shared/ui/useCopy';
 import { AlbumPick } from './AlbumPick';
-import { ClearedKeys, IntegrationSecrets } from './IntegrationSecrets';
+import { IntegrationSetup } from './IntegrationSetup';
+import { ClearedKeys } from './IntegrationSecrets';
 import { NeedsChoice } from './NeedsChoice';
 import {
   cannotConnectWords,
   connectWords,
+  missingWords,
   stateWords,
   testWords,
   toDoAfter,
@@ -40,10 +39,8 @@ import {
   useAuthorizeIntegration,
   useCheckIntegration,
   useDisconnectIntegration,
-  useIntegrationChoices,
   useIntegrationHeld,
   useIntegrations,
-  useSetIntegration,
   useSyncIntegration,
   useTestIntegration,
 } from './useIntegrations';
@@ -235,83 +232,6 @@ function Accounts({
 }
 
 /**
-The fields a parent sets for one integration, in a dialog of their own so
-the list stays a list. A field that is a choice asks the service for its
-list while the dialog is open; until that answers it offers what is set now.
-*/
-function Settings({
-  integration,
-  isOpen,
-  onClose,
-  onCleared,
-}: {
-  integration: Integration;
-  isOpen: boolean;
-  onClose: () => void;
-  onCleared: (labels: string[]) => void;
-}) {
-  const set = useSetIntegration();
-  const chosen = integration.fields.find((field) => field.kind === 'choice');
-  const choices = useIntegrationChoices(integration.key, isOpen ? chosen?.key : undefined);
-  const kept = Object.fromEntries(integration.fields.map((field) => [field.key, field.value]));
-  const [draft = kept, setDraft] = useState<Record<string, string>>();
-  const fields: readonly FormField<Record<string, string>>[] = integration.fields.map((field) =>
-    field.kind === 'choice'
-      ? {
-          kind: 'select',
-          key: field.key,
-          label: field.label,
-          options: choices.data?.choices ?? [{ value: field.value, label: field.value }],
-        }
-      : {
-          kind: 'text',
-          key: field.key,
-          label: field.label,
-          description: field.help,
-          isRequired: field.isRequired,
-        },
-  );
-  const close = () => {
-    setDraft(undefined);
-    onClose();
-  };
-  return (
-    <Dialog opened={isOpen} onClose={close} title={`${integration.name} settings`}>
-      <Form
-        fields={fields}
-        value={draft}
-        onChange={setDraft}
-        onCancel={close}
-        error={set.error?.message ?? choices.error?.message}
-        isBusy={set.isPending}
-        onSubmit={(settings) => {
-          set.mutate(
-            { key: integration.key, settings },
-            {
-              onSuccess: (answer) => {
-                const gone = answer.secretsCleared ?? [];
-                onCleared(
-                  answer.secrets
-                    .filter((secret) => gone.includes(secret.name))
-                    .map((secret) => secret.label),
-                );
-                close();
-              },
-            },
-          );
-        }}
-      >
-        {chosen ? (
-          <Text size="sm" tone="quiet">
-            {chosen.help}
-          </Text>
-        ) : null}
-      </Form>
-    </Dialog>
-  );
-}
-
-/**
 What a parent can do with one integration. One button is the main thing to
 do next: connect an account, set it up, or read it now.
 */
@@ -321,12 +241,14 @@ function Actions({
   isConnecting,
   canConnect,
   error,
+  onCleared,
 }: {
   integration: Integration;
   onConnect: (personId?: number) => void;
   isConnecting: boolean;
   canConnect: boolean;
   error: string | undefined;
+  onCleared: (labels: string[]) => void;
 }) {
   const check = useCheckIntegration();
   const test = useTestIntegration();
@@ -352,6 +274,9 @@ function Actions({
   return (
     <Stack gap="xs" align="flex-end">
       <Group gap="sm" justify="flex-end">
+        {integration.fields.length > 0 || integration.secrets.length > 0 ? (
+          <IntegrationSetup integration={integration} onCleared={onCleared} />
+        ) : null}
         {canAdd && canConnect ? (
           <Button
             kind={isUnconnected ? 'primary' : 'quiet'}
@@ -465,53 +390,6 @@ function SignIn({ integration }: { integration: Integration }) {
 }
 
 /**
-Where an integration is pointed: the address as it is set, with the button
-that opens its settings. A change of address that forgot typed keys says so.
-*/
-function Address({ integration }: { integration: Integration }) {
-  const [isSetting, setIsSetting] = useState(false);
-  const [cleared, setCleared] = useState<string[]>([]);
-  if (integration.fields.length === 0) return null;
-  // An id the system gave (a picked budget or album) is not an address: its
-  // own pick says it by name.
-  const shown = integration.fields
-    .filter((field) => field.kind !== 'choice' && field.valueName === undefined)
-    .map((field) => field.value)
-    .filter((value) => value !== '');
-  const shouldSet = integration.fields.some((field) => field.isRequired && field.value === '');
-  return (
-    <Stack gap="xs">
-      <Group justify="space-between" wrap="nowrap" gap="md">
-        <Stack gap={0} miw={0}>
-          <Text kind="label">Address</Text>
-          <Text style={{ overflowWrap: 'anywhere' }}>
-            {shown.length === 0 ? 'No address yet' : shown.join(' · ')}
-          </Text>
-        </Stack>
-        <Button
-          kind={shouldSet ? 'primary' : 'quiet'}
-          onClick={() => {
-            setCleared([]);
-            setIsSetting(true);
-          }}
-        >
-          Settings
-        </Button>
-      </Group>
-      <ClearedKeys labels={cleared} />
-      <Settings
-        integration={integration}
-        isOpen={isSetting}
-        onClose={() => {
-          setIsSetting(false);
-        }}
-        onCleared={setCleared}
-      />
-    </Stack>
-  );
-}
-
-/**
 One outside system a module has built: what it brings, how it is doing,
 what it still needs, whose accounts are connected, and what to do next.
 Connecting asks whose profile the account is for, then sends the browser to
@@ -529,6 +407,7 @@ function IntegrationRow({
   const session = useSession();
   const family = useFamily();
   const [isAsking, setIsAsking] = useState(false);
+  const [cleared, setCleared] = useState<string[]>([]);
   const canConnect = integration.oauth?.canConnect ?? true;
   // The address can be typed by anyone: Connected. shows only when the server
   // says so too. The failures may stay from the address.
@@ -571,12 +450,18 @@ function IntegrationRow({
             </Group>
             <Text tone="quiet">{integration.detail}</Text>
             <Health integration={integration} />
+            {integration.state === 'needs_setup' && missingWords(integration) !== '' ? (
+              <Text size="sm" tone="attention">
+                {missingWords(integration)}
+              </Text>
+            ) : null}
           </Stack>
           <Actions
             integration={integration}
             onConnect={begin}
             isConnecting={authorize.isPending}
             canConnect={canConnect}
+            onCleared={setCleared}
             error={authorize.error?.message}
           />
         </Group>
@@ -591,8 +476,7 @@ function IntegrationRow({
           </Callout>
         ) : null}
         <SignIn integration={integration} />
-        <Address integration={integration} />
-        <IntegrationSecrets integration={integration} />
+        <ClearedKeys labels={cleared} />
         <Accounts
           integration={integration}
           onConnect={begin}

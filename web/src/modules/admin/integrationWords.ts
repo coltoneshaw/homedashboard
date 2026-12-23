@@ -92,3 +92,23 @@ one line.
 export function isSealKeyMissing(secret: { cannotTypeBecause?: string | undefined }): boolean {
   return secret.cannotTypeBecause === 'no_seal_key';
 }
+
+/**
+The words for what is still missing, once, in the server's labels: the
+required settings with nothing in them and the keys that are not set.
+*/
+export function missingWords(integration: {
+  fields: readonly { isRequired: boolean; value: string; label: string }[];
+  secrets: readonly { isSet: boolean; label: string }[];
+}): string {
+  const missing = [
+    ...integration.fields
+      .filter((field) => field.isRequired && field.value === '')
+      .map((field) => field.label),
+    ...integration.secrets.filter((secret) => !secret.isSet).map((secret) => secret.label),
+  ];
+  if (missing.length === 0) return '';
+  const last = missing.at(-1) ?? '';
+  const list = missing.length === 1 ? last : `${missing.slice(0, -1).join(', ')} and ${last}`;
+  return `Needs ${list}.`;
+}

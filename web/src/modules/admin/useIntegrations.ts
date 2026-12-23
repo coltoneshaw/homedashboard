@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { qk } from '@/lib/queryKeys';
 import { useChange } from '@/lib/useChange';
@@ -30,6 +30,22 @@ export function useIntegrationChoices(key: string, field: string | undefined) {
     retry: false,
     // Never fresh: asked of the outside system, which tells nobody when it changes.
     staleTime: 0,
+  });
+}
+
+/**
+What each choice field of one system can be set to, asked while its settings
+are open: one list per field, each with its own way to fail.
+*/
+export function useAllIntegrationChoices(key: string, fields: readonly string[], isOpen: boolean) {
+  return useQueries({
+    queries: fields.map((field) => ({
+      queryKey: qk.integrations.sub('choices', { key, field }),
+      queryFn: () =>
+        api('GET /integrations/{key}/fields/{field}/choices', { path: { key, field } }),
+      enabled: isOpen,
+      retry: false,
+    })),
   });
 }
 
