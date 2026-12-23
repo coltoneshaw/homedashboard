@@ -189,3 +189,29 @@ func TestPinHashHoldsNoThrottleLock(t *testing.T) {
 		}
 	}
 }
+
+// An unlock and wrong PINs on one screen at once never fail: each answer is
+// a wrong PIN, a refusal while locked, or a clean unlock. A lock order that
+// crossed would deadlock and one caller would get a database error.
+func TestUnlockPINAndWrongPINsInParallelNeverFail(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, start)
+	for round := range 25 {
+		errs := burst(8, func(i int) error {
+			if i%4 == 0 {
+				_, err := f.svc.UnlockPIN(t.Context(), f.device.ID)
+				return err
+			}
+			_, _, err := f.svc.StartPIN(t.Context(), f.device.ID, "0000", false)
+			return err
+		})
+		for i, err := range errs {
+			if err == nil {
+				continue
+			}
+			if _, ok := errors.AsType[*auth.PinError](err); !ok {
+				t.Fatalf("round %d call %d: %v, want a wrong PIN, a refusal or success", round, i, err)
+			}
+		}
+	}
+}

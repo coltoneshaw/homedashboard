@@ -634,7 +634,7 @@ func (s *Service) UnlockPIN(ctx context.Context, deviceID int64) (store.Device, 
 	// is refused before anything is written; then the writes; then the read
 	// for the answer.
 	err := s.db.InTx(ctx, func(tx store.Tx) error {
-		if err := s.db.DeviceLiveForUpdateTx(ctx, tx, deviceID); err != nil {
+		if err := s.db.DeviceLiveHoldTx(ctx, tx, deviceID); err != nil {
 			return err
 		}
 		if _, err := s.db.PinThrottleLockTx(ctx, tx, deviceID, s.clk.Now()); err != nil {
