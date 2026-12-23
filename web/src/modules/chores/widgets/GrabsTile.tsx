@@ -1,7 +1,7 @@
 import { useOpenSheet } from '@/shared/board';
 import type { SheetProperties } from '@/shared/board';
 import { Sheet, TaskListBlock } from '@/shared/ds';
-import { GrabsList } from '../GrabsList';
+import { GrabsSheetBody, GrabsTileBody } from '../Grabs';
 import { AddJobButton } from '../parts/AddJobButton';
 import { GRABS } from './ids';
 
@@ -11,7 +11,7 @@ The jobs nobody owns on a board. It opens the list full screen.
 export function GrabsTile() {
   const { open } = useOpenSheet();
   return (
-    <GrabsList
+    <GrabsTileBody
       actions={<AddJobButton />}
       onOpen={() => {
         open(GRABS);
@@ -48,7 +48,7 @@ export function GrabsSheet({ subject, onClose }: SheetProperties) {
       title="Up for grabs"
       actions={<AddJobButton />}
     >
-      <GrabsList isSheet />
+      <GrabsSheetBody />
     </Sheet>
   );
 }

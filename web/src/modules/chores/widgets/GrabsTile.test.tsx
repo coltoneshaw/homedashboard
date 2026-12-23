@@ -7,7 +7,7 @@ import { choreItem, choreTickResult, session } from '@/test/wireFixtures';
 import { BoardPage, defineModule } from '@/shared/board';
 import { choresModule } from '../module';
 
-type Who = 'parent' | 'kid' | 'wall';
+type Who = 'parent' | 'kid' | 'wall' | 'nobody';
 type Api = ReturnType<typeof choresStubs>;
 
 interface Shown {
@@ -229,12 +229,24 @@ async function openSheet(shown: Shown) {
 }
 
 describe('Up for grabs, full screen', () => {
-  it.each<{ who: Who; personId?: number; canAdd: boolean }>([
+  it.each<{ who: Who | 'service'; personId?: number; canAdd: boolean }>([
     { who: 'parent', canAdd: true },
     { who: 'wall', canAdd: true },
     { who: 'kid', personId: 3, canAdd: false },
+    { who: 'nobody', canAdd: false },
+    { who: 'service', canAdd: false },
   ])('says its name once, for a $who, with the + $canAdd', async ({ who, personId, canAdd }) => {
-    const sheet = await openSheet({ who, ...(personId !== undefined && { personId }) });
+    const sheet = await openSheet(
+      who === 'service'
+        ? {
+            who: 'wall',
+            api: {
+              ...choresStubs(),
+              'GET /session': () => session({ kind: 'service', canAdmin: true }),
+            },
+          }
+        : { who, ...(personId !== undefined && { personId }) },
+    );
     expect(await sheet.findByRole('checkbox', { name: /Return the library books/ })).toBeVisible();
     expect(sheet.getAllByText(/up for grabs/i)).toHaveLength(1);
     expect(sheet.queryByText('Anyone can do these')).toBeNull();
