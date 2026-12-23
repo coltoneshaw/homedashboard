@@ -14,6 +14,7 @@ describe('modules', () => {
       'House',
       'Movies',
       'Money',
+      'Admin',
     ]);
   });
 
