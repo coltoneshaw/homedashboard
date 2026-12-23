@@ -15964,6 +15964,46 @@
       "put": {
         "description": "Needs an enrolled device, a signed-in person or a service token. A service token needs the write scope.\n\nFor today, unless a parent asks for an earlier day (422 otherwise). A parent may send personId to tick for that person on their page: they get the stars or the goal entry and the parent is kept as who tapped. Anyone else may only name themselves.",
         "operationId": "complete-todo",
+        "parameters": [
+          {
+            "description": "Which feature the todo comes from.",
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "description": "Which feature the todo comes from.",
+              "enum": [
+                "chore",
+                "task",
+                "mealPrep",
+                "goal"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The source's own id for the todo.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The source's own id for the todo.",
+              "pattern": "^[0-9]+(-[0-9]+)*$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The local date to tick for. Today unless a parent asks otherwise.",
+            "explode": false,
+            "in": "query",
+            "name": "date",
+            "schema": {
+              "description": "The local date to tick for. Today unless a parent asks otherwise.",
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
