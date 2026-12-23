@@ -32,14 +32,91 @@ var sampleFilms = []sampleFilm{
 	{1207, "A Minecraft Movie", 35, 101, "PG", "Four misfits are pulled into a blocky world and have to build their way out."},
 }
 
-// Seed writes the sample shelf for make seed: the films, a drawn poster each
-// (kept as the poster route keeps one fetched from Seerr, so it answers with
-// nothing behind it) and the shelf in order, as the sync would write them. A
-// shelf a real sync has written is left alone.
+// sampleRequest is a film Seerr's requests have a say about: at home, on its
+// way, waiting for a yes or declined. The ids are the stand-in Seerr's, so a
+// sync against it finds the same films.
+type sampleRequest struct {
+	sampleFilm
+	state, status, by string
+}
+
+var sampleRequests = []sampleRequest{
+	{sampleFilm{1003, "Finding Nemo", -8400, 100, "G", "A worried clownfish crosses the ocean to find his lost son."}, stateHome, seerrAvailable, ""},
+	{sampleFilm{1002, "The Lion King", -11800, 88, "G", "A lion cub must grow up and take his place as king."}, stateHome, seerrAvailable, ""},
+	{sampleFilm{1001, "Toy Story", -10950, 81, "G", "Toys that live when nobody is looking learn to share a bedroom."}, stateHome, seerrAvailable, ""},
+	{sampleFilm{1010, "Paddington 2", -3300, 103, "PG", "A polite bear takes odd jobs to buy a gift and is blamed for a theft."}, stateComing, seerrApproved, "heron"},
+	{sampleFilm{1008, "Matilda", -10300, 98, "PG", "A small girl who loves books finds she can move things with her mind."}, stateWaiting, seerrPending, "tern"},
+	{sampleFilm{1006, "E.T. the Extra-Terrestrial", -16000, 115, "PG", "A boy hides a visitor from space in his closet and helps him get home."}, stateDeclined, seerrDeclined, "tern"},
+}
+
+// keepSample writes one seeded film and its drawn poster, kept as the poster
+// route keeps one fetched from Seerr, so it answers with nothing behind it.
+func keepSample(ctx context.Context, env *seed.Env, sf sampleFilm) error {
+	now := env.Clock.Now()
+	cert := sf.cert
+	path := "/mockposter" + fmt.Sprint(sf.id) + ".jpg"
+	runtime := sf.runtime
+	about := sf.about
+	day := env.Today.AddDays(sf.days)
+	date := time.Date(day.Year, day.Month, day.Day, 0, 0, 0, 0, time.UTC)
+	f := Film{
+		ID: sf.id, Title: sf.title, ReleaseDate: &date, RuntimeMin: &runtime, Certification: &cert,
+		Age: ageFor(cert), Overview: &about, PosterPath: &path, FetchedAt: now, DetailFetchedAt: &now, IsSample: true,
+	}
+	if err := upsertFilm(ctx, env.DB, f); err != nil {
+		return err
+	}
+	b, err := DrawPoster(sf.id, sf.title)
+	if err != nil {
+		return err
+	}
+	return putPoster(ctx, env.DB, Poster{ID: sf.id, Path: path, Bytes: b, FetchedAt: now})
+}
+
+// Seed writes the sample shelf and the sample requests for make seed: the
+// films, a drawn poster each and the sets in order, as the sync would write
+// them. What a real sync has written is left alone.
 func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
+	if err := s.seedShelf(ctx, env); err != nil {
+		return fmt.Errorf("movies: seed: %w", err)
+	}
+	if err := s.seedMirror(ctx, env); err != nil {
+		return fmt.Errorf("movies: seed: %w", err)
+	}
+	return nil
+}
+
+// seedMirror writes the films at home, on their way, waiting and declined,
+// unless a real sync has.
+func (s *Service) seedMirror(ctx context.Context, env *seed.Env) error {
+	at, err := shelfTime(ctx, env.DB, stateComing)
+	if err != nil {
+		return err
+	}
+	if at != nil {
+		return nil
+	}
+	sets := make([]mirrored, 0, len(sampleRequests))
+	for _, r := range sampleRequests {
+		if err := keepSample(ctx, env, r.sampleFilm); err != nil {
+			return err
+		}
+		m := mirrored{ID: r.id, State: r.state, Seerr: r.status}
+		if r.by != "" {
+			name := r.by
+			m.Name = &name
+		}
+		sets = append(sets, m)
+	}
+	_, err = replaceMirror(ctx, env.DB, sets, nil, true, env.Clock.Now())
+	return err
+}
+
+// seedShelf writes the New releases shelf unless a real sync has.
+func (s *Service) seedShelf(ctx context.Context, env *seed.Env) error {
 	have, _, err := shelfFilms(ctx, env.DB, shelfNew)
 	if err != nil {
-		return fmt.Errorf("movies: seed: %w", err)
+		return err
 	}
 	for i := range have {
 		if !have[i].IsSample {
@@ -49,30 +126,11 @@ func (s *Service) Seed(ctx context.Context, env *seed.Env) error {
 	now := env.Clock.Now()
 	ids := make([]int64, 0, len(sampleFilms))
 	for _, sf := range sampleFilms {
-		cert := sf.cert
-		path := "/mockposter" + fmt.Sprint(sf.id) + ".jpg"
-		runtime := sf.runtime
-		about := sf.about
-		day := env.Today.AddDays(sf.days)
-		date := time.Date(day.Year, day.Month, day.Day, 0, 0, 0, 0, time.UTC)
-		f := Film{
-			ID: sf.id, Title: sf.title, ReleaseDate: &date, RuntimeMin: &runtime, Certification: &cert,
-			Age: ageFor(cert), Overview: &about, PosterPath: &path, FetchedAt: now, DetailFetchedAt: &now, IsSample: true,
-		}
-		if err := upsertFilm(ctx, env.DB, f); err != nil {
-			return fmt.Errorf("movies: seed: %w", err)
-		}
-		b, err := DrawPoster(sf.id, sf.title)
-		if err != nil {
-			return fmt.Errorf("movies: seed: %w", err)
-		}
-		if err := putPoster(ctx, env.DB, Poster{ID: sf.id, Path: path, Bytes: b, FetchedAt: now}); err != nil {
-			return fmt.Errorf("movies: seed: %w", err)
+		if err := keepSample(ctx, env, sf); err != nil {
+			return err
 		}
 		ids = append(ids, sf.id)
 	}
-	if _, err := replaceShelf(ctx, env.DB, shelfNew, ids, now); err != nil {
-		return fmt.Errorf("movies: seed: %w", err)
-	}
-	return nil
+	_, err = replaceShelf(ctx, env.DB, shelfNew, ids, now)
+	return err
 }

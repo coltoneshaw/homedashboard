@@ -70,12 +70,21 @@ func setAlbum(t *testing.T, env *apitest.Env, name string) {
 // stand-in's own.
 func quickStandIn(t *testing.T) *httptest.Server {
 	t.Helper()
+	server := httptest.NewServer(quickHandler(t))
+	t.Cleanup(server.Close)
+	return server
+}
+
+// quickHandler is quickStandIn without the server, for a test that puts its
+// own behavior in front of it.
+func quickHandler(t *testing.T) http.Handler {
+	t.Helper()
 	var tiny bytes.Buffer
 	if err := jpeg.Encode(&tiny, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil); err != nil {
 		t.Fatal(err)
 	}
 	stub := immich.New(nil)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/assets/") && strings.HasSuffix(r.URL.Path, "/thumbnail") &&
 			r.Header.Get("X-Api-Key") == immich.APIKey {
 			w.Header().Set("Content-Type", "image/jpeg")
@@ -83,9 +92,7 @@ func quickStandIn(t *testing.T) *httptest.Server {
 			return
 		}
 		stub.ServeHTTP(w, r)
-	}))
-	t.Cleanup(server.Close)
-	return server
+	})
 }
 
 // Connect, sync, list, bytes, an album that is empty, one that is not there:
@@ -161,12 +168,15 @@ func TestTheWallReadsAnImmichAlbumFromTheStandIn(t *testing.T) {
 	if got := photosAs(t, wall); got.State != "empty" || len(got.Photos) != 0 || got.Settings.Album != "Nothing yet" {
 		t.Fatalf("an empty album: %s with %d photos", got.State, len(got.Photos))
 	}
-	// An album that is not there, and its old photos no longer served.
+	// An album that is not there: the wall keeps what it has (the empty
+	// album it last read) and Admin says why, until a read of one succeeds.
 	setAlbum(t, env, "No such album")
-	if got := photosAs(t, wall); got.State != "notFound" || len(got.Photos) != 0 {
+	if got := photosAs(t, wall); got.State != "empty" || len(got.Photos) != 0 {
 		t.Fatalf("a missing album: %s with %d photos", got.State, len(got.Photos))
 	}
-	apitest.WantStatus(t, apitest.Do(t, wall, http.MethodGet, got.Photos[0].URL, nil), http.StatusNotFound)
+	if got := immichState(t, env); got.Failure != "The album was not found in Immich. Pick one in Admin." {
+		t.Fatalf("a missing album is said as %+v", got)
+	}
 	// And back: the name is matched without regard to case.
 	setAlbum(t, env, "dashboard")
 	if got := photosAs(t, wall); got.State != "photos" || len(got.Photos) != 9 {

@@ -86,10 +86,14 @@ func toTodo(t *task, on dates.Date) home.Todo {
 			due = home.DueLater
 		}
 	}
-	return home.Todo{
+	todo := home.Todo{
 		Source: Source, ID: strconv.FormatInt(t.ID, 10), Title: t.Title, PersonID: t.PersonID,
-		Done: t.DoneOn != nil, Due: due, Note: t.Note, DayPart: home.DayPartAnytime,
+		Done: t.DoneOn != nil, Due: due, Note: t.Note, DayPart: home.DayPartAnytime, DueOn: t.DueOn,
 	}
+	if t.CreatedBy != nil && *t.CreatedBy != t.PersonID {
+		todo.GivenBy = *t.CreatedBy
+	}
+	return todo
 }
 
 // Todos lists the tasks a viewer may see for a date: the open ones, and the

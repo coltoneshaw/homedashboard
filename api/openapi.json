@@ -1802,6 +1802,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "seerrStatus": {
+            "enum": [
+              "pendingApproval",
+              "approved",
+              "declined",
+              "failed"
+            ],
+            "type": "string"
+          },
           "state": {
             "enum": [
               "home",
@@ -1867,6 +1876,15 @@
           "runtimeMin": {
             "format": "int64",
             "type": "integer"
+          },
+          "seerrStatus": {
+            "enum": [
+              "pendingApproval",
+              "approved",
+              "declined",
+              "failed"
+            ],
+            "type": "string"
           },
           "state": {
             "enum": [
@@ -4015,6 +4033,72 @@
         ],
         "type": "object"
       },
+      "IdleAlbum": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many items it has, as the photo server counts.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "The photo server's id for the album.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Cleaned of control characters and cut to 200 characters.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "type": "object"
+      },
+      "IdleAlbums": {
+        "additionalProperties": false,
+        "properties": {
+          "albums": {
+            "items": {
+              "$ref": "#/components/schemas/IdleAlbum"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "missing": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
+              "unreachable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "albums",
+          "more"
+        ],
+        "type": "object"
+      },
       "IdlePhoto": {
         "additionalProperties": false,
         "properties": {
@@ -4093,6 +4177,38 @@
           "photos",
           "settings",
           "version"
+        ],
+        "type": "object"
+      },
+      "IdlePreview": {
+        "additionalProperties": false,
+        "properties": {
+          "missing": {
+            "type": "string"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/IdlePhoto"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "connected",
+              "not_set_up",
+              "wrong_key",
+              "missing_permission",
+              "unreachable"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "photos"
         ],
         "type": "object"
       },
@@ -4431,6 +4547,13 @@
             "type": "string"
           },
           "value": {
+            "type": "string"
+          },
+          "valueCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "valueName": {
             "type": "string"
           }
         },
@@ -6868,6 +6991,59 @@
         ],
         "type": "object"
       },
+      "PersonTodoList": {
+        "additionalProperties": false,
+        "properties": {
+          "comingUp": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "left": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/TodoNotice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "today": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "left",
+          "overdue",
+          "today",
+          "notices",
+          "comingUp"
+        ],
+        "type": "object"
+      },
       "Pillar": {
         "additionalProperties": false,
         "properties": {
@@ -8314,6 +8490,14 @@
             ],
             "type": "string"
           },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "givenBy": {
+            "format": "int64",
+            "type": "integer"
+          },
           "helperIds": {
             "items": {
               "format": "int64",
@@ -8379,11 +8563,40 @@
               "array",
               "null"
             ]
+          },
+          "list": {
+            "$ref": "#/components/schemas/PersonTodoList"
           }
         },
         "required": [
           "date",
           "items"
+        ],
+        "type": "object"
+      },
+      "TodoNotice": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "count"
         ],
         "type": "object"
       },
@@ -12672,6 +12885,228 @@
         ]
       }
     },
+    "/integrations/immich/albums": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nAsks Immich through the stored address. Answers 200 with state connected and the albums, sorted by name (at most 200; more is true when there were more), or with the same states as a connection test: not_set_up, wrong_key, missing_permission (missing names it) or unreachable. Never Immich's own words.",
+        "operationId": "list-immich-albums",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdleAlbums"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The albums Immich's key can see",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/integrations/immich/albums/{id}/preview": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nThe album's newest photos, so a parent can see what picking it would play, with urls under this route. Nothing is kept. 404 for an id that is not an album the key sees. The same states as the list otherwise.",
+        "operationId": "get-immich-album-preview",
+        "parameters": [
+          {
+            "description": "The album's Immich id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The album's Immich id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdlePreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "Up to six photos of an Immich album",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
+      }
+    },
+    "/integrations/immich/albums/{id}/preview/photos/{photoId}/image": {
+      "get": {
+        "description": "Needs a parent: a parent's PIN, a parent signed in through the proxy, or a service token with the admin scope.\n\nOnly a photo among the preview's six; any other id is 404.",
+        "operationId": "get-immich-album-preview-image",
+        "parameters": [
+          {
+            "description": "The album's Immich id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The album's Immich id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The photo's id.",
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "description": "The photo's id.",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag the screen already has.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag the screen already has.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The screen's copy is current"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          },
+          {
+            "sso": []
+          },
+          {
+            "serviceToken": []
+          }
+        ],
+        "summary": "The bytes of one photo of a preview",
+        "tags": [
+          "Integrations"
+        ],
+        "x-module": "idle"
+      }
+    },
     "/integrations/states": {
       "get": {
         "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe same state as the list Admin reads (the same code builds it), cut to the key, the name and the state: no settings, accounts or failure text, so any reader may have it. The wall leaves out the widgets of a system that is planned, needs_setup or needs_connecting.",
@@ -15253,18 +15688,21 @@
     },
     "/movies/films": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nA shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), `coming` what is approved or being fetched, and `waiting` what is asked for and waits for a yes in Seerr; those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, `syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title contains `q` are answered. Search has its own allowance, shared by the house, and a short wait between one reader's searches: past it the answer is 429.",
         "operationId": "list-movie-films",
         "parameters": [
           {
-            "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+            "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
             "explode": false,
             "in": "query",
             "name": "shelf",
             "schema": {
-              "description": "Which shelf. Only new, the films just out and coming soon, for now.",
+              "description": "Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr).",
               "enum": [
-                "new"
+                "new",
+                "home",
+                "coming",
+                "waiting"
               ],
               "type": "string"
             }
@@ -15278,7 +15716,7 @@
               "default": 20,
               "description": "How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most.",
               "format": "int64",
-              "maximum": 40,
+              "maximum": 100,
               "minimum": 1,
               "type": "integer"
             }
@@ -15336,7 +15774,7 @@
     },
     "/movies/films/{id}": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film with its description, from what Seerr last said (asked again after 7 days). A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr cannot be asked about when nothing is kept. `state` comes from Seerr's media status alone for now.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nThe film with its description, from what Seerr last said (asked again after 7 days). A film the reader may not see answers 404, the same as an id nobody knows, and so does one Seerr cannot be asked about when nothing is kept. `state` is what Seerr's requests say once they have been read, else its media status.",
         "operationId": "get-movie-film",
         "parameters": [
           {
@@ -18427,7 +18865,7 @@
     },
     "/todos": {
       "get": {
-        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them.",
+        "description": "Needs an enrolled device, a signed-in person or a service token.\n\nEvery source's todos for the date, in the order the wall shows them. With personId and the household's today, the response also has that person's list (what is left, overdue, today, coming up, notices): the same number as their face. For any other date the list is left out, because the face is always today's.",
         "operationId": "list-todos",
         "parameters": [
           {

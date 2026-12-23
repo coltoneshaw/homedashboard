@@ -240,15 +240,7 @@ func (s *Service) loadImage(ctx context.Context, r *recipe, size string) (keptIm
 		s.loading[key] = done
 		s.mu.Unlock()
 
-		// A read that finished while this one was on its way has kept it.
-		k, err := getImage(ctx, s.deps.DB, r.ID, size)
-		if err != nil || k.Token != r.ImageToken {
-			k, err = s.fetchImage(ctx, r, size)
-		}
-		s.mu.Lock()
-		delete(s.loading, key)
-		s.mu.Unlock()
-		close(done)
+		k, err := s.readOrFetchHeld(ctx, r, size, key, done)
 		if err != nil && ctx.Err() == nil {
 			kit.Log(ctx, s.deps.Log).Warn("meals: could not read a recipe picture from mealie", "recipe", r.ID, "error", err)
 			s.imageFailed(key)
@@ -256,6 +248,25 @@ func (s *Service) loadImage(ctx context.Context, r *recipe, size string) (keptIm
 		return k, err
 	}
 	return keptImage{}, fmt.Errorf("meals: recipe %d image: %w", r.ID, outside.ErrUnreachable)
+}
+
+// readOrFetchHeld reads the picture from the store, or fetches it from Mealie
+// when the store does not have this token. The caller holds key in s.loading
+// under done; the hold is released in a defer, so a panic in the fetch cannot
+// leave the next ask waiting on it forever.
+func (s *Service) readOrFetchHeld(ctx context.Context, r *recipe, size string, key imageAsk, done chan struct{}) (keptImage, error) {
+	defer func() {
+		s.mu.Lock()
+		delete(s.loading, key)
+		s.mu.Unlock()
+		close(done)
+	}()
+	// A read that finished while this one was on its way has kept it.
+	k, err := getImage(ctx, s.deps.DB, r.ID, size)
+	if err != nil || k.Token != r.ImageToken {
+		k, err = s.fetchImage(ctx, r, size)
+	}
+	return k, err
 }
 
 func (s *Service) fetchImage(ctx context.Context, r *recipe, size string) (keptImage, error) {

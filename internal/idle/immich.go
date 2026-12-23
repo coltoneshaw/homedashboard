@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/coltoneshaw/homedashboard/internal/home"
 	"github.com/coltoneshaw/homedashboard/internal/kit"
@@ -23,7 +25,7 @@ import (
 // What is asked of it, from its published OpenAPI document:
 //
 //	GET  {url}/api/albums                      albums the key can read: id, albumName
-//	POST {url}/api/search/metadata             the album's pictures, a page of up to 1000
+//	POST {url}/api/search/metadata             the album's pictures, a page of 250, read up to 12 times (searchPage, searchPages)
 //	GET  {url}/api/assets/{id}/thumbnail?size=preview   the picture, JPEG
 //
 // all with the key in the x-api-key header. The search is
@@ -46,6 +48,11 @@ const (
 	// (internal/mock/immich) accepts, used in place of the real one.
 	StandInAPIKey = "mock-immich-key" //nolint:gosec // G101: made up, and the only one the stand-in takes
 
+	// fieldAlbum is the integration's setting that keeps the chosen album's
+	// Immich id. Empty means the album is found by the name in the idle
+	// settings, which is how it was kept before an album could be picked.
+	fieldAlbum = "album"
+
 	immichSyncEvery = time.Hour
 	// neutral is the color of a photo whose own could not be worked out.
 	neutral = "#777777"
@@ -59,6 +66,12 @@ const (
 	// (by the date taken, as Immich orders them), and is not an error.
 	searchPage  = 250
 	searchPages = 12
+	// maxUpstreamAlbums is the most albums read from Immich's list: the rest
+	// are dropped before anything is sorted, searched or offered. An account
+	// with more is not one a family photo server has.
+	maxUpstreamAlbums = 2000
+	// maxAlbumName is the most runes of an album's name that is kept or shown.
+	maxAlbumName = 200
 )
 
 // StandIn is how the platform reroutes Immich to its stand-in. Immich has no
@@ -92,7 +105,11 @@ func (s *Service) Integrations() []home.Integration {
 		// Immich answers 403 for a key that lacks a permission, and 401 for
 		// one it does not know.
 		Refusals: map[int]string{http.StatusForbidden: home.MissingPermission},
-		Fields:   []home.Field{field},
+		Fields: []home.Field{field, {
+			Key: fieldAlbum, Label: "Album",
+			Help:  "The album the wall plays, picked from the list in Admin. Until one is picked, the album named in the idle settings is used.",
+			Named: s.pickedAlbum, Valid: s.validAlbum, Resync: true,
+		}},
 		Check: func(ctx context.Context, conn *outside.Conn) error {
 			_, err := s.albums(ctx, conn)
 			return err
@@ -135,9 +152,10 @@ func refused(err error) error {
 }
 
 type immichAlbum struct {
-	ID         string `json:"id"`
-	Name       string `json:"albumName"`
-	AssetCount int    `json:"assetCount"`
+	ID         string     `json:"id"`
+	Name       string     `json:"albumName"`
+	AssetCount int        `json:"assetCount"`
+	UpdatedAt  *time.Time `json:"updatedAt"`
 }
 
 // immichSearch is the search's answer: a page of an album's pictures and the
@@ -190,7 +208,82 @@ func (s *Service) albums(ctx context.Context, conn *outside.Conn) ([]immichAlbum
 	if err := conn.JSON(ctx, c, &out); err != nil {
 		return nil, fmt.Errorf("idle: list immich albums: %w", refused(err))
 	}
+	if len(out) > maxUpstreamAlbums {
+		out = out[:maxUpstreamAlbums]
+	}
+	for i := range out {
+		out[i].Name = cleanName(out[i].Name)
+	}
 	return out, nil
+}
+
+// cleanName makes an album's name safe to keep and to put in a sentence: no
+// control or format characters (which includes line breaks and the marks that
+// turn text around), no space at either end, at most maxAlbumName runes.
+func cleanName(name string) string {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
+			return -1
+		}
+		return r
+	}, name)
+	clean = strings.TrimSpace(clean)
+	if r := []rune(clean); len(r) > maxAlbumName {
+		clean = strings.TrimSpace(string(r[:maxAlbumName]))
+	}
+	return clean
+}
+
+// validAlbum is what a parent may pick: an id of the shape Immich uses, and
+// one of the albums the key can see. Anything else is not stored.
+func (s *Service) validAlbum(ctx context.Context, conn *outside.Conn, value string) error {
+	unknown := home.Refused{Msg: "That album is not in Immich. Pick one from the list."}
+	if !validID(value) {
+		return unknown
+	}
+	list, err := s.albums(ctx, conn)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(list, func(a immichAlbum) bool { return a.ID == value }) {
+		return unknown
+	}
+	return nil
+}
+
+// findAlbum is the album the wall wants: the one a parent picked, by id, or
+// else the one the idle settings name, exactly first and then ignoring case.
+// A name that more than one album answers to is ambiguous, and none is taken.
+func findAlbum(list []immichAlbum, chosen, name string) (found *immichAlbum, refusal error) {
+	if chosen != "" {
+		for i := range list {
+			if list[i].ID == chosen {
+				return &list[i], nil
+			}
+		}
+		return nil, home.Refused{Msg: "The album was not found in Immich. Pick one in Admin."}
+	}
+	name = cleanName(name)
+	var exact, folded []int
+	for i := range list {
+		switch {
+		case list[i].Name == name:
+			exact = append(exact, i)
+		case strings.EqualFold(list[i].Name, name):
+			folded = append(folded, i)
+		}
+	}
+	candidates := exact
+	if len(candidates) == 0 {
+		candidates = folded
+	}
+	switch len(candidates) {
+	case 0:
+		return nil, home.Refused{Msg: "The album was not found in Immich. Pick one in Admin."}
+	case 1:
+		return &list[candidates[0]], nil
+	}
+	return nil, home.Refused{Msg: fmt.Sprintf("Two albums are called %s. Pick one in Admin.", name)}
 }
 
 // pull reads the album named in the settings and keeps what the wall needs.
@@ -203,29 +296,31 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 	if err != nil {
 		return home.SyncReport{}, err
 	}
-	var found *immichAlbum
-	for i := range list {
-		if list[i].Name == set.Album || (found == nil && strings.EqualFold(list[i].Name, set.Album)) {
-			found = &list[i]
-			if list[i].Name == set.Album {
-				break
+	found, refusal := findAlbum(list, strings.TrimSpace(conn.Setting(fieldAlbum)), set.Album)
+	if refusal != nil {
+		// The wanted album is not there to read. What was kept stays and
+		// keeps playing; the Sync says why. Only a wall that has never read
+		// an album is told there is none.
+		if err := s.deps.DB.InTx(ctx, func(tx store.Tx) error {
+			if _, err := getKeptAlbum(ctx, tx); err == nil || !errors.Is(err, store.ErrNotFound) {
+				return err
 			}
+			return setKeptAlbum(ctx, tx, keptAlbum{Name: set.Album, SyncedAt: s.deps.Clock.Now()})
+		}); err != nil {
+			return home.SyncReport{}, fmt.Errorf("idle: keep immich album: %w", err)
 		}
+		return home.SyncReport{}, refusal
 	}
-	kept := keptAlbum{Name: set.Album, SyncedAt: s.deps.Clock.Now()}
-	var photos []keptPhoto
-	if found != nil {
-		kept.Found, kept.AlbumID, kept.Name = true, found.ID, found.Name
-		root, err := base(conn)
-		if err != nil {
-			return home.SyncReport{}, err
-		}
-		assets, err := s.albumAssets(ctx, conn, root, found.ID)
-		if err != nil {
-			return home.SyncReport{}, err
-		}
-		photos = keep(assets)
+	kept := keptAlbum{Found: true, AlbumID: found.ID, Name: found.Name, SyncedAt: s.deps.Clock.Now()}
+	root, err := base(conn)
+	if err != nil {
+		return home.SyncReport{}, err
 	}
+	assets, err := s.albumAssets(ctx, conn, root, found.ID)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	photos := keep(assets)
 	report := home.SyncReport{Fetched: len(photos)}
 	err = s.deps.DB.InTx(ctx, func(tx store.Tx) error {
 		before, err := listKeptPhotos(ctx, tx)
@@ -255,9 +350,6 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 		return home.SyncReport{}, fmt.Errorf("idle: keep immich album: %w", err)
 	}
 	report.Summary = fmt.Sprintf("%d photos in the album.", len(photos))
-	if found == nil {
-		report.Summary = "No album with that name."
-	}
 	return report, nil
 }
 
@@ -267,22 +359,9 @@ func (s *Service) albumAssets(ctx context.Context, conn *outside.Conn, root, alb
 	var all []immichAsset
 	cursor := ""
 	for range searchPages {
-		c := call(conn, root, "/search/metadata")
-		c.Method = http.MethodPost
-		body := map[string]any{
-			"filter": map[string]any{
-				"albumIds": map[string]any{"any": []string{albumID}},
-				"type":     map[string]any{"eq": "IMAGE"},
-			},
-			"size": searchPage,
-		}
-		if cursor != "" {
-			body["cursor"] = cursor
-		}
-		c.Body = body
-		var page immichSearch
-		if err := conn.JSON(ctx, c, &page); err != nil {
-			return nil, fmt.Errorf("idle: read immich album: %w", refused(err))
+		page, err := searchAlbum(ctx, conn, root, albumID, searchPage, cursor)
+		if err != nil {
+			return nil, err
 		}
 		all = append(all, page.Assets.Items...)
 		next := page.Assets.NextCursor
@@ -292,6 +371,28 @@ func (s *Service) albumAssets(ctx context.Context, conn *outside.Conn, root, alb
 		cursor = next
 	}
 	return all, nil
+}
+
+// searchAlbum asks Immich for one page of an album's pictures.
+func searchAlbum(ctx context.Context, conn *outside.Conn, root, albumID string, size int, cursor string) (immichSearch, error) {
+	c := call(conn, root, "/search/metadata")
+	c.Method = http.MethodPost
+	body := map[string]any{
+		"filter": map[string]any{
+			"albumIds": map[string]any{"any": []string{albumID}},
+			"type":     map[string]any{"eq": "IMAGE"},
+		},
+		"size": size,
+	}
+	if cursor != "" {
+		body["cursor"] = cursor
+	}
+	c.Body = body
+	var page immichSearch
+	if err := conn.JSON(ctx, c, &page); err != nil {
+		return immichSearch{}, fmt.Errorf("idle: read immich album: %w", refused(err))
+	}
+	return page, nil
 }
 
 // keep turns an album's assets into what is kept: pictures only, in the
@@ -378,19 +479,37 @@ type immichSource struct{ s *Service }
 // Key names the source.
 func (immichSource) Key() string { return ImmichKey }
 
-// Album is what the sync kept. An album that is not there, or that is not
-// the one the settings name now (a sync is on its way), is not found.
+// Album is what the sync kept, whichever album that is: a pick, a rename or
+// a name changed in the settings is not followed until a sync has read the
+// album now wanted, so the wall never goes blank while it waits. Only a wall
+// that has not read an album, or whose first read found none, is not found.
 func (i immichSource) Album(ctx context.Context, name string) (Album, error) {
-	kept, err := getKeptAlbum(ctx, i.s.deps.DB)
-	if err != nil {
-		return Album{}, fmt.Errorf("idle: kept album: %w", err)
-	}
-	if !kept.Found || !strings.EqualFold(kept.Name, name) {
-		return Album{State: StateNotFound, Name: name}, nil
-	}
-	rows, err := listKeptPhotos(ctx, i.s.deps.DB)
-	if err != nil {
-		return Album{}, fmt.Errorf("idle: kept photos: %w", err)
+	// The album row and the photos are written in one transaction but read
+	// apart: a swap that lands between the two reads is seen as a changed row
+	// (every sync writes its time), and the read is done again, so an answer
+	// never carries the photos of one album under the name of another.
+	var (
+		kept keptAlbum
+		rows []keptPhoto
+	)
+	for range 3 {
+		var err error
+		if kept, err = getKeptAlbum(ctx, i.s.deps.DB); err != nil {
+			return Album{}, fmt.Errorf("idle: kept album: %w", err)
+		}
+		if !kept.Found {
+			return Album{State: StateNotFound, Name: name}, nil
+		}
+		if rows, err = listKeptPhotos(ctx, i.s.deps.DB); err != nil {
+			return Album{}, fmt.Errorf("idle: kept photos: %w", err)
+		}
+		again, err := getKeptAlbum(ctx, i.s.deps.DB)
+		if err != nil {
+			return Album{}, fmt.Errorf("idle: kept album: %w", err)
+		}
+		if again.SyncedAt.Equal(kept.SyncedAt) && again.AlbumID == kept.AlbumID {
+			break
+		}
 	}
 	album := Album{State: StatePhotos, ID: kept.AlbumID, Name: kept.Name, Photos: make([]Photo, 0, len(rows))}
 	for _, r := range rows {
@@ -412,6 +531,17 @@ func (i immichSource) Image(ctx context.Context, id string, _ Size) (Image, erro
 	conn, err := kit.Connect(ctx, i.s.deps, ImmichKey)
 	if err != nil {
 		return Image{}, fmt.Errorf("idle: immich image: %w", err)
+	}
+	return fetchPreview(ctx, conn, id)
+}
+
+// fetchPreview is the one place a photo's bytes are asked of Immich, for the
+// wall's route and for a parent's preview alike: only a valid id, the
+// preview size, at most 4 MiB, and a JPEG, PNG or WebP. Whether the photo
+// belongs to the album that is being shown is the caller's check.
+func fetchPreview(ctx context.Context, conn *outside.Conn, id string) (Image, error) {
+	if !validID(id) {
+		return Image{}, fmt.Errorf("idle: immich photo %q: %w", id, store.ErrNotFound)
 	}
 	root, err := base(conn)
 	if err != nil {

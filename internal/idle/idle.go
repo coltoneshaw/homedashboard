@@ -156,6 +156,7 @@ func (s *Service) Routes(api huma.API) {
 	// operation would otherwise lose the 404 and the 422.
 	image.Errors = []int{http.StatusNotFound, http.StatusUnprocessableEntity}
 	huma.Register(api, image, s.image)
+	s.albumRoutes(api)
 	huma.Register(api, kit.Op("get-idle-settings", http.MethodGet, "/idle/settings", "The idle wall's settings",
 		"Idle", auth.CapWall), s.getSettings)
 	huma.Register(api, kit.Op("put-idle-settings", http.MethodPut, "/idle/settings", "Set the idle wall's album and pace",

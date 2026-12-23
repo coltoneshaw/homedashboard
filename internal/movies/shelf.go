@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -23,7 +24,8 @@ import (
 // What the New releases shelf reads, and how much of it. Every number here is
 // a promise to Seerr, and through it to TMDB, not to read more.
 const (
-	// syncEvery is how often the shelf is read.
+	// syncEvery is how often the New releases shelf is read. The Sync itself
+	// runs every mirrorEvery and leaves the shelf alone until it is due.
 	syncEvery = 6 * time.Hour
 	// outWithin is how far back a film counts as just out.
 	outWithin = 42 * 24 * time.Hour
@@ -114,19 +116,62 @@ func (s *Service) list(ctx context.Context, conn *outside.Conn, root, path strin
 	return films, nil
 }
 
+// plainText is a name or title as one line a person reads: control and
+// format characters (newline, tab, bidi overrides, zero width) are dropped,
+// then it is clipped and trimmed.
+func plainText(s string, limit int) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
+	return strings.TrimSpace(outside.Clip(s, limit))
+}
+
 // textOK is whether Postgres will keep this text: valid UTF-8 and no NUL.
 func textOK(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
 
-// pull is the Sync: it reads what is just out and what is coming, keeps each
-// film, reads the details of the ones not yet known, and only then makes the
-// shelf what it read. A run that fails anywhere leaves the last shelf as it
-// was.
+// pull is the Sync. Each run reads Seerr's requests and keeps which films are
+// at home, on their way, waiting and declined (pullMirror); when the shelf is
+// six hours old it also reads what is just out and what is coming
+// (pullShelf). A run that fails anywhere leaves what it had as it was.
 func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport, error) {
 	root, err := base(conn)
 	if err != nil {
 		return home.SyncReport{}, err
 	}
 	now := s.deps.Clock.Now()
+	report, err := s.pullMirror(ctx, conn, root, now)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	at, err := shelfTime(ctx, s.deps.DB, shelfNew)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: read when the shelf was read: %w", err)
+	}
+	seeded, err := seededOn(ctx, s.deps.DB, shelfNew)
+	if err != nil {
+		return home.SyncReport{}, fmt.Errorf("movies: check for seeded films: %w", err)
+	}
+	if at != nil && !seeded && now.Sub(*at) < syncEvery-time.Minute {
+		return report, nil
+	}
+	shelf, err := s.pullShelf(ctx, conn, root, now)
+	if err != nil {
+		return home.SyncReport{}, err
+	}
+	return home.SyncReport{
+		Fetched: report.Fetched + shelf.Fetched,
+		Changed: report.Changed + shelf.Changed,
+		Summary: report.Summary + " " + shelf.Summary,
+	}, nil
+}
+
+// pullShelf reads what is just out and what is coming, keeps each film,
+// reads the details of the ones not yet known, and only then makes the shelf
+// what it read.
+func (s *Service) pullShelf(ctx context.Context, conn *outside.Conn, root string, now time.Time) (home.SyncReport, error) {
 	today := now.UTC()
 	out := url.Values{
 		"primaryReleaseDateGte": {today.Add(-outWithin).Format(time.DateOnly)},
@@ -201,8 +246,8 @@ func (s *Service) pull(ctx context.Context, conn *outside.Conn) (home.SyncReport
 }
 
 type shelfInput struct {
-	Shelf string `query:"shelf" enum:"new" doc:"Which shelf. Only new, the films just out and coming soon, for now."`
-	Limit int    `query:"limit" minimum:"1" maximum:"40" default:"20" doc:"How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most."`
+	Shelf string `query:"shelf" enum:"new,home,coming,waiting" doc:"Which shelf: new (films just out and coming soon), home (ready to watch), coming (on their way) or waiting (asked for, waiting for a yes in Seerr)."`
+	Limit int    `query:"limit" minimum:"1" maximum:"100" default:"20" doc:"How many films, at most, after the ones the reader may not see are left out. A search answers 10 at most."`
 	Q     string `query:"q" doc:"Search Seerr for films by title instead of reading the shelf: 1 to 80 characters once trimmed, no control characters."`
 }
 
@@ -210,9 +255,11 @@ type shelfOutput struct{ Body wire.FilmList }
 
 func registerShelf(s *Service, api huma.API) {
 	huma.Register(api, kit.Op("list-movie-films", http.MethodGet, "/movies/films", "A shelf of films", "Movies", auth.CapWall,
-		kit.Describe("The New releases shelf as Seerr last listed it (read every 6 hours): films just out by popularity, "+
-			"then films coming soon, in that order. Only films the reader may see are sent, and `kept` says some were "+
-			"left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or "+
+		kit.Describe("A shelf as Seerr last said it. `new` (the default) is New releases, read every 6 hours: films just "+
+			"out by popularity, then films coming soon. `home` is what is ready to watch (by title, read every hour), "+
+			"`coming` what is approved or being fetched, and `waiting` what is asked for and waits for a yes in Seerr; "+
+			"those two are read every 5 minutes, newest change first. A film's `state` says which. Only films the reader may see are sent, "+
+			"cut before the limit, and `kept` says some were left out. `syncedAt` is when it was read, and is left out with an empty list when Seerr is not set up or "+
 			"was never read. When Seerr cannot be reached the last shelf is still answered. With `q` it is a search "+
 			"of Seerr's films by title instead: at most 10 films, in Seerr's order, only those the reader may see, "+
 			"`syncedAt` is when Seerr answered, and when it cannot be asked the films already kept whose title "+
@@ -225,7 +272,14 @@ func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, erro
 	if in.Q != "" {
 		return s.find(ctx, in)
 	}
-	films, at, err := shelfFilms(ctx, s.deps.DB, shelfNew)
+	var films []Film
+	var at *time.Time
+	var err error
+	if in.Shelf == "" || in.Shelf == shelfNew {
+		films, at, err = shelfFilms(ctx, s.deps.DB, shelfNew)
+	} else {
+		films, at, err = mirrorShelf(ctx, s.deps.DB, in.Shelf)
+	}
 	if err != nil {
 		return nil, kit.Fail(ctx, s.deps.Log, fmt.Errorf("movies: read the shelf: %w", err))
 	}
@@ -234,6 +288,9 @@ func (s *Service) shelf(ctx context.Context, in *shelfInput) (*shelfOutput, erro
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	films = slices.Clip(films[:min(len(films), in.Limit)])
+	if films, err = s.stated(ctx, films); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), Kept: kept, SyncedAt: at}
 	for i := range films {
 		out.Films = append(out.Films, toFilm(films[i]))

@@ -190,6 +190,9 @@ func (s *Service) find(ctx context.Context, in *shelfInput) (*shelfOutput, error
 		return nil, kit.Fail(ctx, s.deps.Log, err)
 	}
 	films = slices.Clip(films[:min(len(films), in.Limit, searchMax)])
+	if films, err = s.stated(ctx, films); err != nil {
+		return nil, kit.Fail(ctx, s.deps.Log, err)
+	}
 	out := wire.FilmList{Films: make([]wire.Film, 0, len(films)), Kept: kept, SyncedAt: at}
 	for i := range films {
 		out.Films = append(out.Films, toFilm(films[i]))
