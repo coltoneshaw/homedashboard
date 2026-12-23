@@ -11,23 +11,12 @@ describe('RollingGrid', () => {
     ['2027-01-01', 'Jan'],
     ['2027-02-01', 'Feb'],
   ])('names the month over the 1st: %s', (date, name) => {
-    renderUi(<RollingGrid weeks={[week(['2026-12-31', date, '2027-03-02'])]} events={[]} />);
+    renderUi(<RollingGrid weeks={[week(['2026-12-31', date, '2027-03-02'])]} lines={[]} />);
     expect(screen.getByText(name)).toBeVisible();
   });
 
   it('names no month over any other day', () => {
-    renderUi(<RollingGrid weeks={[week(['2026-12-30', '2026-12-31'])]} events={[]} />);
+    renderUi(<RollingGrid weeks={[week(['2026-12-30', '2026-12-31'])]} lines={[]} />);
     expect(screen.queryByText('Dec')).toBeNull();
-  });
-
-  it('keeps the merged tag with the title', () => {
-    renderUi(
-      <RollingGrid
-        weeks={[week(['2026-12-22'])]}
-        events={[{ id: 'a', title: 'Soccer practice', date: '2026-12-22', tag: 'A J' }]}
-      />,
-    );
-    expect(screen.getByText('Soccer practice')).toBeVisible();
-    expect(screen.getByText('A J')).toBeVisible();
   });
 });

@@ -54,7 +54,7 @@ test('the calendar month shows all seven days inside its tile', async ({ page, a
   await page.goto('/calendar');
   // The month's own box is as wide as its tile; a week too wide for it runs out
   // of it, and the tile cuts that off.
-  const tile = page.locator('.mantine-MonthView-monthView');
+  const tile = page.locator('[data-month-days]');
   await expect(tile).toBeVisible();
   const box = await tile.boundingBox();
   if (!box) throw new Error('the month is not on the page');
@@ -88,3 +88,36 @@ test('the rolling month is named, ranged and always has its navigation', async (
   // Five weeks always cross a month: its name is over the 1st.
   await expect(page.getByText(/^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/)).toBeVisible();
 });
+
+// jsdom has no layout, so only a browser can show the full sheet keeping its
+// height: the month and the day columns each get real room (collapsed, they
+// were under 100 px), not a sliver.
+for (const size of [
+  { name: 'laptop', width: 1440, height: 900 },
+  { name: 'phone', width: 390, height: 844 },
+]) {
+  test(`the full calendar sheet gives the day and the month their height at ${size.name} size`, async ({
+    page,
+    asParent,
+  }, info) => {
+    test.skip(info.project.name !== 'wall', 'the sizes are set in the test itself');
+    expect(asParent).toBeUndefined();
+    const saved = await page.request.put('/api/v1/modules/calendar/settings', {
+      data: { settings: { monthView: 'calendar' } },
+    });
+    expect(saved.ok()).toBe(true);
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto('/calendar');
+    await page.getByRole('button', { name: "Open Everyone's day full screen" }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Calendar' });
+    await settled(page, sheet);
+    for (const [what, part] of [
+      ['the month', sheet.locator('[data-month-days]')],
+      ['the day', sheet.locator('[data-person]').first()],
+    ] as const) {
+      await expect(part).toBeVisible();
+      const box = await part.boundingBox();
+      expect(box?.height ?? 0, `${what} has room in the sheet`).toBeGreaterThan(200);
+    }
+  });
+}

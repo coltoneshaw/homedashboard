@@ -66,17 +66,19 @@ Every color on a screen is one of these, and each says one thing. A screen
 never names one: it says `kind`, `tone` or whose something is, and the theme
 answers.
 
-| Color                | It says                                       | Where it comes from                      | Reached with                                           |
-| -------------------- | --------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                    | `Button kind="primary"`, `Badge tone="strong"`         |
-| Family (yellow)      | all of us                                     | the theme's `accent`                     | `Button kind="family"`, `Badge tone="family"`          |
-| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent | `Icon tone="active"`, `IconButton isActive`, hover     |
-| Attention (coral)    | someone should look at this                   | tokens                                   | `tone="attention"`                                     |
-| Urgent, danger (red) | it failed; it removes something               | Mantine                                  | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
-| Good (green)         | done, on, working                             | Mantine                                  | `Badge tone="good"`                                    |
-| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                  | `tone="quiet"`, a soft `IconButton` at rest            |
-| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                | a done `TickRow`                                       |
-| A person's           | theirs                                        | `personColours`, picked in Admin, People | `personColor`, `PersonAvatar`                          |
+| Color                | It says                                       | Where it comes from                          | Reached with                                           |
+| -------------------- | --------------------------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| Primary (dark)       | the one most important thing; the main button | the theme's `primary`                        | `Button kind="primary"`, `Badge tone="strong"`         |
+| Family (yellow)      | all of us                                     | the theme's `accent`                         | `Button kind="family"`, `Badge tone="family"`          |
+| Date (pale yellow)   | a date that matters: a birthday, a holiday    | the theme's `accent`, palest (`--wall-date`) | the calendar's `EventLine` with a `kind`               |
+| Now (dark)           | the time now on a day                         | the color of the words (`--wall-text`)       | the day view's now line and its pill                   |
+| Active               | on, picked, the one being used                | the theme's `active`; Admin's own accent     | `Icon tone="active"`, `IconButton isActive`, hover     |
+| Attention (coral)    | someone should look at this                   | tokens                                       | `tone="attention"`                                     |
+| Urgent, danger (red) | it failed; it removes something               | Mantine                                      | `tone="urgent"`, `kind="danger"`, `kind="soft-danger"` |
+| Good (green)         | done, on, working                             | Mantine                                      | `Badge tone="good"`                                    |
+| Quiet (gray)         | there, and not in use                         | the theme's dimmed text                      | `tone="quiet"`, a soft `IconButton` at rest            |
+| Done (gray, lighter) | finished                                      | tokens, `surfaces.*.done`                    | a done `TickRow`                                       |
+| A person's           | theirs                                        | `personColours`, picked in Admin, People     | `personColor`, `PersonAvatar`                          |
 
 - **A person's color is one of a list, and theirs alone.** `personColours`
   in `theme/tokens.ts` is every color a person can be. They are pale, and
