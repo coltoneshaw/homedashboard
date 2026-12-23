@@ -37,7 +37,7 @@ func TestAShortFirstWeekReadsItsOwnTarget(t *testing.T) {
 				goals.Logged(t, w.db, g.Tracks[0], d, 1000)
 			}
 			detail := read[wire.GoalDetail](t, w.parent(t), fmt.Sprintf("/api/v1/goals/%d", g.Goal.ID))
-			if got := trackLine(detail.Goal.Tracks[0]); got != tc.want {
+			if got := trackLine(detail.Tracks[0]); got != tc.want {
 				t.Errorf("\n got %s\nwant %s", got, tc.want)
 			}
 		})
