@@ -66,7 +66,7 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
       radius="md"
       p="sm"
       h="100%"
-      mih="calc(var(--mantine-spacing-xl) * 7)"
+      mih="calc(var(--mantine-spacing-xl) * 3)"
     >
       <Stack gap="xs" h="100%">
         {isPictureOnly ? null : (
@@ -75,7 +75,10 @@ export function Poster({ film, word, onPress, isPictureOnly = false }: PosterPro
           </Badge>
         )}
         <Center flex={1} mih={0}>
-          <Picture aria-hidden style={{ width: '45%', height: 'auto', opacity: 0.8 }} />
+          <Picture
+            aria-hidden
+            style={{ width: 'calc(var(--mantine-spacing-xl) * 2)', height: 'auto', opacity: 0.8 }}
+          />
         </Center>
         {isPictureOnly ? null : (
           <Stack gap={0}>

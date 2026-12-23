@@ -1,12 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderUi } from '@/test/renderUi';
-import { MoviesPage } from './MoviesPage';
+import { renderModule } from '@/test/renderModule';
+import { moviesModule } from './module';
 
 describe('MoviesPage', () => {
   it('shows the Friday film, both shelves and the queue', () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     expect(screen.getByRole('heading', { name: 'Movies' })).toBeVisible();
     expect(screen.getByText('Family movie night')).toBeVisible();
     expect(screen.getByRole('heading', { level: 2, name: 'The Snowy Owl Express' })).toBeVisible();
@@ -18,7 +18,7 @@ describe('MoviesPage', () => {
   });
 
   it('filters the films by what is typed in the search box', async () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     await userEvent.type(screen.getByRole('textbox', { name: 'Search for a film' }), 'robot');
     expect(screen.getByRole('button', { name: /Robot in the Rhubarb/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /A Dragon in Apartment 4/ })).toBeNull();
@@ -26,7 +26,7 @@ describe('MoviesPage', () => {
   });
 
   it('changes the film for Friday from what is ready at home', async () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: 'Change the film' }));
     const dialog = await screen.findByRole('dialog', { name: 'Pick a film for Friday' });
     expect(within(dialog).queryByRole('button', { name: /The Quiet Harbor/ })).toBeNull();
@@ -35,7 +35,7 @@ describe('MoviesPage', () => {
   });
 
   it('opens a film, asks for it and puts it in the queue with who asked', async () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     await userEvent.click(screen.getByRole('button', { name: /A Dragon in Apartment 4/ }));
     const sheet = await screen.findByRole('dialog', { name: /A Dragon in Apartment 4/ });
     expect(within(sheet).getByText('1 hr 33 min')).toBeVisible();
@@ -48,7 +48,7 @@ describe('MoviesPage', () => {
   });
 
   it('lets a parent say yes, which moves the film to on its way', async () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     const row = screen.getByRole('group', { name: 'Otters in Orbit' });
     await userEvent.click(within(row).getByRole('button', { name: 'Yes' }));
     expect(screen.getByText('Fi asked · a parent said yes')).toBeVisible();
@@ -56,7 +56,7 @@ describe('MoviesPage', () => {
   });
 
   it('lets a parent say not this one, which takes it out of the queue', async () => {
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     const row = screen.getByRole('group', { name: 'Otters in Orbit' });
     await userEvent.click(within(row).getByRole('button', { name: 'Not this one' }));
     expect(screen.getByText('Nobody is waiting.')).toBeVisible();
@@ -106,7 +106,7 @@ describe('the shelves in a short tile', () => {
     { shelf: 'New releases', kept: 0, line: '6 films', room: 24 },
   ])('shows $kept whole posters and "$line" on $shelf', ({ shelf, kept, line, room }) => {
     layout(room);
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     const list = screen.getByRole('list', { name: shelf });
     expect(within(list).queryAllByRole('listitem')).toHaveLength(kept);
     expect(screen.getAllByText(line, { exact: false }).length).toBeGreaterThan(0);
@@ -114,7 +114,7 @@ describe('the shelves in a short tile', () => {
 
   it('opens every film on the shelf from the line', async () => {
     layout(2 * 40 + 8 + 24);
-    renderUi(<MoviesPage />, { route: '/movies' });
+    renderModule(moviesModule, { at: '/movies' });
     const homeLine = screen.getAllByRole('button', { name: /Show all 6 films/ }).at(0);
     expect(homeLine).toBeDefined();
     if (homeLine) await userEvent.click(homeLine);
