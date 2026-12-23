@@ -96,6 +96,7 @@ func TestAShortPeriodKeepsItsTarget(t *testing.T) {
 		{"fixed days, last day of first week", fixed, habitTrack, ticked, "2027-01-10", "push/ done 1.0 of 3.0 (333) due 2.0 share 1.0 short 1000 running Jan 5..Jan 10 1.0 of 3.0 left 0.0 streak 0/0"},
 		{"fixed days, nothing ticked, last day of first week", fixed, habitTrack, nil, "2027-01-10", "push/ done 0.0 of 3.0 (0) due 2.0 share 1.0 short 2000 running Jan 5..Jan 10 0.0 of 3.0 left 0.0 streak 0/0"},
 		{"fixed days, nothing ticked, stopped mid-week", stopped(fixed), habitTrack, ticksOn("2027-01-06"), "2027-01-14", "push/ done 0.0 of 3.0 (0) due 1.0 share 1.0 short 1000 running Jan 11..Jan 13 0.0 of 3.0 left 0.0 ask 1.0 by Jan 13 streak 0/0 [Jan 5..Jan 10 left_out]"},
+		{"fixed days, two missed, stopped on Friday", with(fixed, func(d *Definition) { d.ScoreUntil = day("2027-01-15") }), habitTrack, ticksOn("2027-01-06"), "2027-01-16", "push/ done 0.0 of 3.0 (0) due 2.0 share 1.0 short 2000 running Jan 11..Jan 15 0.0 of 3.0 left 0.0 ask 1.0 by Jan 15 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		{"fixed days, a full week", fixed, habitTrack, ticked, "2027-01-14", "on_track/ done 2.0 of 3.0 (666) due 2.0 share 1.0 short 0 running Jan 11..Jan 17 2.0 of 3.0 left 0.0 ask 1.0 by Jan 15 streak 0/0 [Jan 5..Jan 10 left_out]"},
 		// Thirty a month paced by the week (rule 1), from the 20th.
 		{"books by the month, first day", booksMonth, booksTrack, books, "2027-01-20", "none/not_started done 0.0 of 30.0 (0) due 0.0 share 6.4 short 0 running Jan 20..Jan 24 0.0 of 5.0 left 0.0 ask 5.0 by Jan 24 streak 0/0"},
