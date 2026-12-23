@@ -15,15 +15,15 @@ const page = (
 );
 
 describe('PersonPage', () => {
-  it('gives a kid the next thing in big type, and switches to someone else', async () => {
-    stubApi(choresStubs());
+  it('gives a kid the next thing in big type and their list, and switches to someone else', async () => {
+    stubApi({ ...choresStubs(), 'GET /todos': () => todoList({ items: [] }) });
     renderUi(page, { route: '/me/3' });
     expect(screen.getByRole('heading', { name: "Fi's day" })).toBeVisible();
     expect(screen.getByText("What's next")).toBeVisible();
     expect(screen.getByRole('heading', { name: 'BJJ' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'at 5:00' })).toBeVisible();
     expect(await screen.findByText("Fi's stars this week")).toBeVisible();
-    expect(screen.queryByText('Quick to-dos')).not.toBeInTheDocument();
+    expect(await screen.findByText('Quick to-dos')).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Switch to Jo' }));
@@ -38,7 +38,7 @@ describe('PersonPage', () => {
     expect(screen.getByText('1st this week')).toBeVisible();
   });
 
-  it('gives a grown-up their own list from the server, and no way to add yet', async () => {
+  it('gives a grown-up their own list from the server, and no Add while nobody is signed in', async () => {
     stubApi({
       'GET /people': () =>
         personList({

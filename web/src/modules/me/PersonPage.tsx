@@ -18,7 +18,8 @@ const grownUp: readonly Placement[] = [
 ];
 
 /**
-A kid's starts with the very next thing in huge type, and has no quick list.
+A kid's starts with the very next thing in huge type, and ends with their
+list, where they add their own to-dos.
 */
 const kid: readonly Placement[] = [
   { id: 'me.next', widget: 'me.next', size: '2x1' },
@@ -26,6 +27,7 @@ const kid: readonly Placement[] = [
   { id: 'goals.mine', widget: 'goals.mine', size: '2x2' },
   { id: 'me.day', widget: 'me.day', size: '2x2' },
   { id: 'chores.stars', widget: 'chores.stars', size: '2x1' },
+  { id: 'me.todos', widget: 'me.todos', size: '2x1' },
 ];
 
 /**
@@ -89,8 +91,8 @@ function PersonBoard({
 /**
 One person's own dashboard, reached by tapping their face in the dock: a
 board of their day, their jobs and stars, and their goals. A kid gets the
-very next thing in huge type; a grown-up gets a quick to-do list, the way
-into Admin and can arrange the board. What is on it comes from the other
+very next thing in huge type; a grown-up gets the way into Admin and can
+arrange the board. Both get a to-do list. What is on it comes from the other
 modules as widgets that show whoever the board is for.
 */
 export function PersonPage() {

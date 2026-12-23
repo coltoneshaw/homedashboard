@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { calendarFeed } from '@/test/wireFixtures';
-import { keepFeed, moved, newDraft, startingFeed, writableOf } from './eventDraft';
+import { blocksOf, keepFeed, moved, newDraft, startingFeed, writableOf } from './eventDraft';
 
 const people = [
   { id: 1, name: 'Alex' },
@@ -24,11 +24,10 @@ describe('the calendars to add to', () => {
       labels: ['Alex, Work', 'Alex, Home', 'Jo'],
     },
     {
-      what: 'leaving out what cannot be written or is not shown whole',
+      what: 'only those the server says Add works on',
       feeds: [
         calendarFeed({ id: 1, canWrite: false }),
-        calendarFeed({ id: 2, shows: 'busy' }),
-        calendarFeed({ id: 3, shows: 'hidden' }),
+        calendarFeed({ id: 2, canWrite: false, shows: 'busy' }),
         calendarFeed({ id: 4, personId: 2 }),
       ],
       labels: ['Jo'],
@@ -80,5 +79,34 @@ describe('moving the day', () => {
 
   it('keeps an end day changed on its own', () => {
     expect(moved(draft, { ...draft, endDay: '2026-12-20' }).endDay).toBe('2026-12-20');
+  });
+});
+
+describe('why no calendar takes an event', () => {
+  it.each([
+    {
+      what: 'each reason once, in order',
+      blocks: ['notConnected', 'private', 'readOnlyGrant', 'private'] as const,
+      said: ['readOnlyGrant', 'private', 'notConnected'],
+    },
+    { what: 'nothing for writable calendars', blocks: [undefined, undefined] as const, said: [] },
+    {
+      what: 'one it does not know last, once',
+      blocks: ['fromANewerServer', 'private', 'alsoNew'] as const,
+      said: ['private', 'other'],
+    },
+    {
+      what: 'every reason',
+      blocks: ['private', 'notShown', 'readOnlyCalendar', 'readOnlyGrant', 'notConnected'] as const,
+      said: ['readOnlyGrant', 'readOnlyCalendar', 'notShown', 'private', 'notConnected'],
+    },
+  ])('says $what', ({ blocks, said }) => {
+    // A newer server may send a reason this screen does not know yet.
+    const feeds = blocks.map((writeBlock, index) =>
+      Object.assign(calendarFeed({ id: index + 1, canWrite: writeBlock === undefined }), {
+        writeBlock,
+      }),
+    );
+    expect(blocksOf(feeds)).toEqual(said);
   });
 });
