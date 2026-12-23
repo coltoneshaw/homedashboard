@@ -132,6 +132,13 @@ func archiveBySource(ctx context.Context, q store.Querier, sourceID string, at t
 		`UPDATE meal_recipes SET archived_at = $2, updated_at = $2 WHERE source_id = $1 AND archived_at IS NULL`, sourceID, at)
 }
 
+// dropImagesBySource removes the kept pictures of the recipe with the source's
+// id.
+func dropImagesBySource(ctx context.Context, q store.Querier, sourceID string) error {
+	return store.Exec(ctx, q, "drop images of archived recipe",
+		`DELETE FROM meal_recipe_images WHERE recipe_id IN (SELECT id FROM meal_recipes WHERE source_id = $1)`, sourceID)
+}
+
 // clearRecipeChildren removes a recipe's ingredients and steps, which the
 // source owns. What a step uses goes with them. The prep steps are ours and
 // stay.

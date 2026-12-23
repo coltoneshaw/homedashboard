@@ -332,6 +332,16 @@ func row(ref string, quantity *float64, unit, food, note, original string) map[s
 	return g
 }
 
+// unparsed builds an ingredient row as Mealie 3.33 sends one nobody ran the
+// parser on: quantity 0.0, no unit or food, no originalText, and the words
+// in note and display.
+func unparsed(ref, line string) map[string]any {
+	return map[string]any{
+		"referenceId": ref, "quantity": 0.0, "unit": nil, "food": nil, "note": line,
+		"originalText": nil, "display": line, "title": nil,
+	}
+}
+
 func step(text string, refs ...string) map[string]any {
 	links := make([]map[string]any, 0, len(refs))
 	for _, r := range refs {
@@ -355,13 +365,16 @@ func edgeRecipes() []map[string]any {
 	for i := range meals.MaxIngredients + 1 {
 		many = append(many, row(fmt.Sprintf("%s-i%d", FeastID, i), nil, "", "", "", fmt.Sprintf("Ingredient number %d", i+1)))
 	}
+	soup := edge(NotesID, "garden-soup", "Garden soup", nil, "", "",
+		[]map[string]any{
+			unparsed(NotesID+"-i0", "a good handful of parsley"),
+			unparsed(NotesID+"-i1", "whatever vegetables are left"),
+		},
+		[]map[string]any{step("Chop everything and simmer until soft.")})
+	// Mealie 3.33 writes times with six decimals and a Z.
+	soup["updatedAt"] = "2026-12-01T09:00:00.477741Z"
 	return []map[string]any{
-		edge(NotesID, "garden-soup", "Garden soup", nil, "", "",
-			[]map[string]any{
-				row(NotesID+"-i0", nil, "", "", "a good handful of parsley", "a good handful of parsley"),
-				row(NotesID+"-i1", nil, "", "", "whatever vegetables are left", "whatever vegetables are left"),
-			},
-			[]map[string]any{step("Chop everything and simmer until soft.")}),
+		soup,
 		edge(PancakeID, "weekend-pancakes", "Weekend pancakes", 4.0, "15 minutes", "1 hr 30 min",
 			[]map[string]any{
 				row(PancakeID+"-i0", &two, "cup", "Flour", "", "2 cups flour"),
